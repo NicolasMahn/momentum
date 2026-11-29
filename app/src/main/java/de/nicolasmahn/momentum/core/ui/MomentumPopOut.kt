@@ -88,10 +88,16 @@ internal fun MomentumPopOut(
                     slab(grey, alpha, outline = MomentumButtonDefaults.BorderWidth.toPx())
                 },
         ) {
-            content()
+            CompositionLocalProvider(LocalInPopOut provides true, content = content)
         }
     }
 }
+
+/**
+ * Whether what is composed here already stands in a [MomentumPopOut]. A fold inside one shares
+ * its box instead of popping out again: pop-outs do not nest.
+ */
+internal val LocalInPopOut = staticCompositionLocalOf { false }
 
 /**
  * The page a set of [MomentumPopOut]s share: it keeps one popped out at a time, and lets Back fold

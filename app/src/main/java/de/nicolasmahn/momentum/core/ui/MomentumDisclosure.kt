@@ -42,7 +42,10 @@ import de.nicolasmahn.momentum.R
  * The toggle reads as a setting: its [label] on the left, and on the right [summary], what the
  * folded section is set to, so a hidden value can never be saved unnoticed. Callers pass
  * `expanded = true` while the section holds a validation error, so an error cannot hide behind
- * the fold. Wrapped with its owner in a [MomentumPopOut], the open fold pops out.
+ * the fold.
+ *
+ * Unfolded, it pops out of the page as a box ([MomentumPopOut]): nothing in the app unfolds bare.
+ * A fold wrapped with its owner in a pop-out of their own shares that box instead.
  *
  * Tags: the toggle is [testTag], the revealed content is `${testTag}_content`.
  */
@@ -56,6 +59,28 @@ internal fun MomentumDisclosure(
     summary: String? = null,
     enabled: Boolean = true,
     motionEnabled: Boolean = platformAnimationsEnabled(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (LocalInPopOut.current) {
+        Fold(label, expanded, onExpandedChange, testTag, modifier, summary, enabled, motionEnabled, content)
+    } else {
+        MomentumPopOut(open = expanded, onClose = { onExpandedChange(false) }, modifier = modifier, motionEnabled = motionEnabled) {
+            Fold(label, expanded, onExpandedChange, testTag, Modifier, summary, enabled, motionEnabled, content)
+        }
+    }
+}
+
+/** The toggle and what it reveals, in whichever box holds them. */
+@Composable
+private fun Fold(
+    label: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    testTag: String,
+    modifier: Modifier,
+    summary: String?,
+    enabled: Boolean,
+    motionEnabled: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
