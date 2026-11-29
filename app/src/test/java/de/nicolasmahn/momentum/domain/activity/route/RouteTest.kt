@@ -9,8 +9,8 @@ class RouteTest {
     private val start = 1_700_000_000_000L
 
     /** A fix [meters] north of the start line, [seconds] in, as sure as a phone outdoors is. */
-    private fun north(meters: Double, seconds: Long, accuracy: Float = 5f) =
-        LocationFix(Origin.latitude + meters / MetersPerDegreeLatitude, Origin.longitude, accuracy, start + seconds * 1000)
+    private fun north(meters: Double, seconds: Long, accuracy: Float = 5f, speed: Float? = null) =
+        LocationFix(Origin.latitude + meters / MetersPerDegreeLatitude, Origin.longitude, accuracy, start + seconds * 1000, speed)
 
     private fun recorded(vararg fixes: LocationFix): RouteRecording =
         fixes.fold(RouteRecording("act_run", start)) { recording, fix -> recording.taking(fix) }
@@ -92,6 +92,33 @@ class RouteTest {
         // A phone left on a bench drifts slowly: kept points, but no distance.
         val drifting = recorded(north(0.0, 0), north(100.0, 30), north(106.0, 60), north(112.0, 90)).route
         assertEquals(100.0, drifting.distanceMeters, 1.0)
+    }
+
+    /**
+     * Indoors a position jumps farther than the phone admits, at a speed a cyclist could reach.
+     * The phone's own speed does not jump with it, and while that says standing, nothing is kept.
+     */
+    @Test
+    fun aPositionThatJumpsWhileThePhoneSaysItStandsAddsNoDistance() {
+        // Five minutes on a chair: every seven seconds the position jumps 20 to 39 m away and back.
+        fun sitting(speed: Float?) = recorded(
+            *(0..300L).map { second -> north(if (second % 7 == 3L) 20.0 + second % 20 else (second % 3).toDouble(), second, accuracy = 8f, speed = speed) }.toTypedArray(),
+        ).route
+        assertEquals(0.0, sitting(speed = 0f).distanceMeters, 0.0)
+        assertEquals(1, sitting(speed = 0.2f).points.size)
+        // The same fixes without a speed are what a jumping position does to a route on its own.
+        assertTrue(sitting(speed = null).distanceMeters > 300.0)
+
+        // Moving, the speed says so, and the route is what it was without one.
+        fun jog(speed: Float?) = recorded(*(0..300L).map { north(it * 3.0, it, speed = speed) }.toTypedArray()).route
+        assertEquals(jog(speed = null), jog(speed = 3f))
+    }
+
+    /** A phone whose speed says standing while it is carried away is believed only so far: the route goes on, in longer steps. */
+    @Test
+    fun aPhoneThatSaysItStandsWhileItMovesStillRecords() {
+        val walk = recorded(*(0..600L).map { north(it * 1.4, it, speed = 0f) }.toTypedArray()).route
+        assertEquals(840.0, walk.distanceMeters, 60.0)
     }
 
     @Test
@@ -293,7 +320,17 @@ class RouteTest {
         assertTrue(longBars.kilometersPerHour.all { it in 6.0..8.5 })
 
         // A few seconds are no chart yet.
-        assertNull(recorded(north(0.0, 0), north(20.0, 8)).route.speedBars())
+        val begun = recorded(north(0.0, 0), north(20.0, 8)).route
+        assertNull(begun.speedBars())
+
+        // A recording under way gives its clock: the time since its last point stands at the end as gaps.
+        val sitting = requireNotNull(begun.speedBars(seconds = 65))
+        assertEquals(7, sitting.kilometersPerHour.size)
+        assertEquals(7.2, sitting.kilometersPerHour.first(), 0.1)
+        assertTrue(sitting.kilometersPerHour.drop(1).all { it == 0.0 })
+        // Before any fix the clock alone makes the bars, all of them gaps.
+        assertNull(Route.Empty.speedBars(seconds = 8))
+        assertEquals(listOf(0.0, 0.0, 0.0), requireNotNull(Route.Empty.speedBars(seconds = 25)).kilometersPerHour)
     }
 
     private companion object {

@@ -195,4 +195,10 @@ private fun Location.ageMillis(): Long = (SystemClock.elapsedRealtimeNanos() - e
 
 /** When the fix was measured, on the wall clock the recording counts by: fixes can arrive batched. */
 private fun Location.toFix(): LocationFix =
-    LocationFix(latitude = latitude, longitude = longitude, accuracyMeters = if (hasAccuracy()) accuracy else Float.MAX_VALUE, timeMillis = System.currentTimeMillis() - ageMillis())
+    LocationFix(
+        latitude = latitude,
+        longitude = longitude,
+        accuracyMeters = if (hasAccuracy()) accuracy else Float.MAX_VALUE,
+        timeMillis = System.currentTimeMillis() - ageMillis(),
+        speedMetersPerSecond = if (hasSpeed()) speed else null,
+    )

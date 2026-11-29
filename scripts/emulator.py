@@ -753,14 +753,39 @@ def geo_walk(start, heading, kmh, seconds, pause_at, pause_seconds):
             if on_phone:
                 shell("cmd", "location", "providers", "set-test-provider-location", "gps", "--location", f"{latitude:.6f},{longitude:.6f}", "--accuracy", "4")
             else:
-                # The console takes longitude first.
-                run_adb("emu", "geo", "fix", f"{longitude:.6f}", f"{latitude:.6f}", timeout=10)
+                # The console takes longitude first, then altitude, satellites and the speed in
+                # knots. Without a speed the emulator's GPS says it stands, and the app believes
+                # that over a position that moves.
+                knots = 0.0 if standing else kmh / 1.852
+                run_adb("emu", "geo", "fix", f"{longitude:.6f}", f"{latitude:.6f}", "0", "10", f"{knots:.2f}", timeout=10)
             time.sleep(1)
     finally:
         if on_phone:
             shell("cmd", "location", "providers", "remove-test-provider", "gps", check=False)
             shell("appops", "set", "com.android.shell", "android:mock_location", "default", check=False)
     print(f"Walked {moved} s at {kmh} km/h, ending at {latitude:.5f},{longitude:.5f}")
+
+
+def geo_fixes(samples, seconds):
+    """Prints what the device's GPS says of itself, [samples] times [seconds] apart, and never where it is.
+
+    For each new fix: how sure the phone is of the position (metres), the speed the chip measures
+    (m/s) and how sure it is of that. A phone lying still shows what its GPS invents: a filter for
+    wandering fixes is judged against these numbers. Something has to be using GPS meanwhile, such
+    as a recording under way, or the fix shown is an old one.
+    """
+    require_test_device()
+    seen = None
+    for sample in range(samples):
+        fix = re.search(r"Location\[gps [^\]]*\]", shell("dumpsys", "location"))
+        fields = dict(re.findall(r"(hAcc|vel|sAcc|et)=(\S+)", fix.group(0))) if fix else {}
+        if fields and fields.get("et") != seen:
+            seen = fields.get("et")
+            print(f"accuracy {fields.get('hAcc', '?'):>6} m   speed {fields.get('vel', 'none'):>6} m/s   speed accuracy {fields.get('sAcc', 'none'):>5} m/s")
+        elif not fields:
+            print("no GPS fix known")
+        if sample + 1 < samples:
+            time.sleep(seconds)
 
 
 def notifications():
@@ -889,6 +914,9 @@ def main():
     walking.add_argument("--seconds", type=int, default=120)
     walking.add_argument("--pause-at", type=int, help="stand still after this many seconds")
     walking.add_argument("--pause-seconds", type=int, default=60)
+    listening = geo_commands.add_parser("fixes", help="what the GPS says of itself: accuracy and speed, never the place")
+    listening.add_argument("--samples", type=int, default=30)
+    listening.add_argument("--seconds", type=float, default=2.0)
     commands.add_parser("alarms", help="the app's pending alarms")
     commands.add_parser("notifications", help="the app's notifications on show")
     commands.add_parser("crashes", help="the app's crashes since the last launch")
@@ -936,6 +964,7 @@ def dispatch(args):
         case "shade": shade(args.state)
         case "shot": shot(args.name, args.run)
         case "reverse": reverse(args.port)
+        case "geo" if args.geo == "fixes": geo_fixes(args.samples, args.seconds)
         case "geo": geo_walk(args.start, args.heading, args.kmh, args.seconds, args.pause_at, args.pause_seconds)
         case "alarms": alarms()
         case "notifications": notifications()

@@ -66,12 +66,16 @@ data class Route(val stretches: List<List<RoutePoint>>, val seconds: Long = 0) {
     )
 
     /**
-     * The route's speed over the time it was measured, as at most [maxBars] bars of one round
+     * The route's speed over the time its recording ran, as at most [maxBars] bars of one round
      * length each ([SpeedBars.sliceSeconds]): the stretches in a row, without the pauses between
      * them. A bar is what the moving steps covered in its slice, as a speed, so standing still is
      * a gap and the bars add up to the distance. Null before there are two bars to show.
+     *
+     * [seconds] is the time the recording ran, which a recording under way gives as its clock so
+     * far: the time since the last point stands at the end as gaps, so the bars go on while a
+     * person stands.
      */
-    fun speedBars(maxBars: Int = 30): SpeedBars? {
+    fun speedBars(maxBars: Int = SpeedBars.Most, seconds: Long = this.seconds): SpeedBars? {
         // Each moving step with when it began and ended, on a clock that skips the pauses.
         var offset = 0L
         val timed = stretches.flatMap { stretch ->
@@ -80,7 +84,7 @@ data class Route(val stretches: List<List<RoutePoint>>, val seconds: Long = 0) {
                 Triple(offset + from.secondsIn - start, offset + to.secondsIn - start, Step(metersBetween(from, to), to.secondsIn - from.secondsIn))
             }.also { offset += stretch.last().secondsIn - start }
         }
-        val total = offset
+        val total = maxOf(offset, seconds)
         val slice = SpeedSliceSeconds.firstOrNull { total <= it * maxBars } ?: SpeedSliceSeconds.last()
         val count = ((total + slice - 1) / slice).toInt()
         if (count < 2) return null
@@ -123,7 +127,18 @@ data class Route(val stretches: List<List<RoutePoint>>, val seconds: Long = 0) {
 }
 
 /** A route's speed as bars, each over [sliceSeconds] in a row and in km/h, in the order they were run. */
-data class SpeedBars(val sliceSeconds: Long, val kilometersPerHour: List<Double>)
+data class SpeedBars(val sliceSeconds: Long, val kilometersPerHour: List<Double>) {
+    /** The tallest bar, or 0 where nothing moved. */
+    val top: Double get() = kilometersPerHour.maxOrNull() ?: 0.0
+
+    companion object {
+        /** The most bars a chart holds; a longer recording's bars each stand for more time. */
+        const val Most = 30
+
+        /** A recording's bars before there are any: of the shortest length, which its first ones will have. */
+        val None = SpeedBars(SpeedSliceSeconds.first(), emptyList())
+    }
+}
 
 /** The lengths a bar's slice may have: round ones, so "a bar every 30 s" can be said. */
 private val SpeedSliceSeconds = listOf(10L, 15L, 30L, 60L, 120L, 300L, 600L, 900L, 1800L, 3600L)

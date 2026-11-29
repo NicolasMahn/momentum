@@ -1,7 +1,20 @@
 package de.nicolasmahn.momentum.domain.activity.route
 
-/** One fix as the phone reports it: where, how sure (metres), and when. */
-data class LocationFix(val latitude: Double, val longitude: Double, val accuracyMeters: Float, val timeMillis: Long)
+/**
+ * One fix as the phone reports it: where, how sure (metres), and when. [speedMetersPerSecond] is
+ * the speed the GPS measures by itself, from the satellites' signals and not from where it was
+ * before, or null where the phone gives none: it stays near zero while a position jumps about.
+ */
+data class LocationFix(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMeters: Float,
+    val timeMillis: Long,
+    val speedMetersPerSecond: Float? = null,
+) {
+    /** Whether the phone's own speed says it is not moving. */
+    val saysStanding: Boolean get() = speedMetersPerSecond != null && speedMetersPerSecond < Route.MovingMetersPerSecond
+}
 
 /**
  * A recording under way, of the activity [activityId], started at [startedAtMillis]: the route so
@@ -66,6 +79,12 @@ data class RouteRecording(
      * a slow one, which adds no distance. The first fix after a start or a resume is kept however
      * near: it begins a stretch, and no step leads to it.
      *
+     * Indoors and between houses a position also jumps farther than the phone admits, and such a
+     * jump would count as a few fast metres. The phone's own speed does not jump with it: while it
+     * says the phone stands ([LocationFix.saysStanding]), a fix is dropped up to
+     * [StandingBelievedMeters] from the last point. Farther away the position is believed over
+     * the speed, so a phone whose speed is wrong still records, in longer steps.
+     *
      * A jump is usually one wrong fix, and is dropped. But when [JumpsToReanchor] fixes in a row
      * are too far, the last point was the wrong one, such as a stale first fix from where the
      * phone was last: the route goes on from here in a new stretch, so nothing is measured across
@@ -86,7 +105,9 @@ data class RouteRecording(
                 return copy(route = kept.adding(point, newStretch = true), stretchEnded = false, jumpsInARow = 0, lastSeen = point, lastFixSecondsIn = point.secondsIn)
             }
             // Inside the circle: it agrees with the last point, so jumps before it were stray ones.
-            if (metersBetween(last, point) < maxOf(MinStepMeters, fix.accuracyMeters.toDouble())) {
+            // The circle of a phone that says it stands is as wide as that word is believed.
+            val circle = if (fix.saysStanding) StandingBelievedMeters else maxOf(MinStepMeters, fix.accuracyMeters.toDouble())
+            if (metersBetween(last, point) < circle) {
                 return copy(jumpsInARow = 0, lastSeen = point, lastFixSecondsIn = point.secondsIn)
             }
             // A step within one second measures no time, so its metres would count for nothing: the
@@ -108,6 +129,9 @@ data class RouteRecording(
     companion object {
         const val MaxAccuracyMeters = 25f
         const val MinStepMeters = 5.0
+
+        /** Farther than a position wanders indoors, and near enough that a wrong speed costs a route only its finer turns. */
+        const val StandingBelievedMeters = 50.0
 
         /** About 108 km/h: faster than anyone on foot or by bike, slower than most GPS jumps. */
         const val MaxMetersPerSecond = 30.0

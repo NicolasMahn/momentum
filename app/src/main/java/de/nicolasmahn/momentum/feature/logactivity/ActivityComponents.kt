@@ -475,7 +475,8 @@ private fun ActivityTimelineRow(
                             // How far and for how long stand in the row above; these say how fast.
                             RouteStats(route = route, unit = configuration.distanceUnit, modifier = Modifier.padding(start = RowTextInset))
                             RouteMap(route = route, finished = true, testTag = "activity_route_map_${item.id}")
-                            route.speedBars()?.let { RouteSpeedBars(it, configuration.distanceUnit) }
+                            // A run that never moved has no bars worth a chart.
+                            route.speedBars()?.takeIf { it.top > 0.0 }?.let { RouteSpeedBars(it, configuration.distanceUnit) }
                         }
                     }
                 }

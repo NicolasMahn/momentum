@@ -140,8 +140,10 @@ internal fun RoutePanel(
             testTag = "activity_route_finish",
         )
         ReservedMessage(text = message, testTag = "activity_route_message", reserving = reservedMessages)
-        // Last on the page, in the room under the buttons, so it moves nothing when it appears.
-        route.speedBars()?.let { RouteSpeedBars(it, unit) }
+        // Last on the page, in the room under the buttons. It stands from the start and fills from
+        // the left, a bar for every stretch of the clock, so a recording is seen to run while the
+        // person stands and nothing moves when the first bar comes.
+        RouteSpeedBars(route.speedBars(seconds = recording.runSeconds(now)) ?: SpeedBars.None, unit, slots = SpeedBars.Most)
     }
 }
 
@@ -190,14 +192,14 @@ private fun RouteCountdown(seconds: Long, onStartNow: () -> Unit, onCancel: () -
 }
 
 /**
- * A route's speed over its time as bars, under a line that says how long one bar stands for and
- * how fast the tallest was. Standing still is a gap. The bars are drawn in the view's accent, as
- * the route's line is.
+ * A route's speed over its time as bars, under a line that says how long one bar stands for and,
+ * once something moved, how fast the tallest was. Standing still is a gap. The bars are drawn in
+ * the view's accent, as the route's line is. A finished route's bars fill the width; a recording
+ * gives [slots], the most it may get, and fills them from the left.
  */
 @Composable
-internal fun RouteSpeedBars(bars: SpeedBars, unit: DistanceUnit, modifier: Modifier = Modifier) {
-    val top = bars.kilometersPerHour.max()
-    if (top <= 0.0) return
+internal fun RouteSpeedBars(bars: SpeedBars, unit: DistanceUnit, modifier: Modifier = Modifier, slots: Int = bars.kilometersPerHour.size) {
+    val top = bars.top
     Column(modifier = modifier.fillMaxWidth().testTag("activity_route_bars"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
@@ -210,23 +212,30 @@ internal fun RouteSpeedBars(bars: SpeedBars, unit: DistanceUnit, modifier: Modif
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
+            if (top > 0.0) Text(
                 text = stringResource(unit.words.barsTop, formatSpeed(top, unit, currentLocale())),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        SpeedBarsChart(bars.kilometersPerHour)
+        SpeedBarsChart(bars.kilometersPerHour, slots = slots)
     }
 }
 
-/** Speeds in a row as bars in the view's accent, the fastest as tall as the chart; one of 0 is a gap. */
+/**
+ * Speeds in a row as bars in the view's accent over a ground line, the fastest as tall as the
+ * chart; one of 0 is a gap. The line stands with no bar on it too, so an empty chart reads as one
+ * that waits. The bars share the width among [slots], which may be more than there are bars yet.
+ */
 @Composable
-internal fun SpeedBarsChart(speeds: List<Double>, modifier: Modifier = Modifier) {
+internal fun SpeedBarsChart(speeds: List<Double>, modifier: Modifier = Modifier, slots: Int = speeds.size) {
     val accent = LocalViewColors.current.accent
-    val top = speeds.max()
+    val ground = MaterialTheme.colorScheme.outlineVariant
+    val top = speeds.maxOrNull() ?: 0.0
     Canvas(modifier = modifier.fillMaxWidth().height(BarsHeight)) {
-        val slot = size.width / speeds.size
+        drawLine(color = ground, start = Offset(0f, size.height), end = Offset(size.width, size.height), strokeWidth = GroundLine.toPx())
+        if (top <= 0.0) return@Canvas
+        val slot = size.width / maxOf(slots, speeds.size)
         val width = (slot * BarWidthFraction).coerceAtLeast(1f)
         val corner = CornerRadius(minOf(width / 2f, BarCorner.toPx()))
         speeds.forEachIndexed { index, speed ->
@@ -246,6 +255,7 @@ internal fun SpeedBarsChart(speeds: List<Double>, modifier: Modifier = Modifier)
 private val BarsHeight = 64.dp
 private val BarCorner = 3.dp
 private val MinimumBarHeight = 2.dp
+private val GroundLine = 1.dp
 private const val BarWidthFraction = 0.7f
 
 /**
