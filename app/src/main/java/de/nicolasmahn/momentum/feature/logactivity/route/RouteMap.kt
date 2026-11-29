@@ -138,16 +138,21 @@ internal fun RouteMap(route: Route, finished: Boolean, modifier: Modifier = Modi
         frame(loadedMap, route, context)
     }
 
-    Box(modifier) {
+    Box(modifier.clip(RoundedCornerShape(12.dp))) {
         AndroidView(
             factory = { mapView },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
-                .clip(RoundedCornerShape(12.dp))
                 .testTag(testTag),
         )
-        MapCredit(Modifier.align(Alignment.BottomEnd))
+        if (route.isEmpty) {
+            // Before the first fix the map has nowhere to be and would show the whole world:
+            // a plain ground stands in its place until the phone knows where it is.
+            Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerHigh))
+        } else {
+            MapCredit(Modifier.align(Alignment.BottomEnd))
+        }
     }
 }
 
