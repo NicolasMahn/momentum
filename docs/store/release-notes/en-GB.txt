@@ -1,4 +1,4 @@
-Activity: switch on “Record the route with GPS”, and today’s log records distance, time, speed and your route on a map. Entries have no pencil any more: remove one and log it again.
+Activity: add “GPS recording” to an activity, and today’s log records distance, time, speed and your route on a map. Entries have no pencil any more: remove one and log it again.
 Checklists can be weekly (under Items).
 Mo is redrawn in many scenes. Nothing of him is cut off in the widget. If the widget is gone, add it again.
 Reading: before Sunday, no reminder on a day you read, and “Zz” quiets Mo for the day, on Home too. On Sunday it is ticked only at the goal; a token covers a short week.

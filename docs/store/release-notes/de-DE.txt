@@ -1,4 +1,4 @@
-Aktivität: Mit „Strecke per GPS aufzeichnen“ zeichnet der heutige Eintrag Strecke, Zeit, km/h und den Weg auf einer Karte auf. Einträge haben keinen Stift mehr: entfernen und neu eintragen.
+Aktivität: Mit „GPS-Aufzeichnung“ zeichnet der heutige Eintrag Strecke, Zeit, km/h und den Weg auf einer Karte auf. Einträge haben keinen Stift mehr: entfernen und neu eintragen.
 Checklisten können wöchentlich sein (unter „Punkte“).
 Mo ist vielfach neu gezeichnet und im Widget ganz zu sehen. Fehlt es, füge es neu hinzu.
 Reading: vor Sonntag keine Erinnerung an Lesetagen; „Zz“ lässt Mo heute schweigen, auch auf Home. Sonntags Haken erst beim Wochenziel, sonst deckt ein Token sie.

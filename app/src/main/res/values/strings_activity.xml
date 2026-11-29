@@ -161,6 +161,8 @@
     <string name="activity_settings_no_routine">No routine</string>
     <string name="activity_settings_add_routine">Add a routine</string>
     <string name="activity_settings_added">%1$s is added. Give it a routine now, or later on its page.</string>
+    <!-- The same line on a phone that can record a route. -->
+    <string name="activity_settings_added_with_route">%1$s is added. Give it a routine or GPS recording now, or later on its page.</string>
     <string name="activity_settings_new_activity_done">Done</string>
     <string name="activity_settings_remove_routine">Remove routine</string>
     <!-- The name fields of a routine day and of an exercise. -->
@@ -230,6 +232,8 @@
     <string name="activity_route_channel_description">Shows while Momentum records a route with GPS.</string>
     <string name="activity_route_notification_title">Recording your route</string>
     <!-- On an activity's settings page. -->
-    <string name="activity_settings_records_route">Record the route with GPS</string>
-    <string name="activity_settings_records_route_note">Today\'s log then offers Start recording: distance, time, speed and the route on a map. The route is kept with your records and never sent to the map server. The map is loaded from Momentum\'s server, which sees the area it shows.</string>
+    <string name="activity_settings_route">GPS recording</string>
+    <string name="activity_settings_add_route">Add GPS recording</string>
+    <string name="activity_settings_remove_route">Remove GPS recording</string>
+    <string name="activity_settings_route_note">Today\'s log offers Start recording: distance, time, speed and the route on a map. The route is kept with your records and never sent to the map server. The map is loaded from Momentum\'s server, which sees the area it shows.</string>
 </resources>

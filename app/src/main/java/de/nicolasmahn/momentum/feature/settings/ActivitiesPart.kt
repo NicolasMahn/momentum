@@ -168,12 +168,13 @@ internal fun ActivitiesPart(
             UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { onLevel(shown.up) }
             val activity = requireNotNull(view.activity(shown.activityId))
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                val added = if (RouteRecordingService.phoneHasGps(LocalContext.current)) R.string.activity_settings_added_with_route else R.string.activity_settings_added
                 Text(
-                    text = stringResource(R.string.activity_settings_added, activity.label),
+                    text = stringResource(added, activity.label),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                RoutineRows(
+                LoggingRows(
                     view = view,
                     activity = activity,
                     draft = draft,
@@ -226,7 +227,9 @@ internal fun ActivitiesPart(
 private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDraft, testTag: String, onNew: () -> Unit, onOpen: (String) -> Unit) {
     val toFixLine = stringResource(R.string.activity_settings_to_fix)
     val noRoutine = stringResource(R.string.activity_settings_no_routine)
-    val lines = listOf(routineSummary(RoutineDays.last), noRoutine, toFixLine)
+    val gpsRecording = stringResource(R.string.activity_settings_route)
+    val phoneHasGps = RouteRecordingService.phoneHasGps(LocalContext.current)
+    val lines = listOf(routineSummary(RoutineDays.last), noRoutine, gpsRecording, toFixLine)
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             view.retainedActivities.forEachIndexed { index, activity ->
@@ -238,7 +241,11 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
                         icon = look.icon,
                         iconTint = look.containerColor,
                         title = activity.label,
-                        summary = if (toFix) toFixLine else activity.routine?.takeIf { it.isOffered }?.let { routineSummary(it.retainedDays.size) } ?: noRoutine,
+                        summary = when {
+                            toFix -> toFixLine
+                            activity.offersRecording && phoneHasGps -> gpsRecording
+                            else -> activity.routine?.takeIf { it.isOffered }?.let { routineSummary(it.retainedDays.size) } ?: noRoutine
+                        },
                         summaryIsWarning = toFix,
                         reserving = lines,
                         onClick = { onOpen(activity.id) },
@@ -309,12 +316,11 @@ private fun routineSummary(days: Int): String =
 
 /**
  * One activity's page: its name, refused in the field where another activity has it; its icon
- * behind a disclosure whose summary names the icon it wears; whether it is recorded with GPS,
- * while it has no routine; its routine ([RoutineRows]); and last the two-step remove of the
- * activity, which goes back to the list ([onRemoved]). A removal belongs with the thing it
- * removes, so it is here and not on the list's row. Tags follow from the activity's,
- * `<testTag>_activity_<id>`: its field `…_name`, the disclosure `…_icon`, an icon
- * `…_icon_<icon>`, the GPS switch `…_records_route` and the remove `…_remove`.
+ * behind a disclosure whose summary names the icon it wears; how it is logged ([LoggingRows]);
+ * and last the two-step remove of the activity, which goes back to the list ([onRemoved]). A
+ * removal belongs with the thing it removes, so it is here and not on the list's row. Tags follow
+ * from the activity's, `<testTag>_activity_<id>`: its field `…_name`, the disclosure `…_icon`, an
+ * icon `…_icon_<icon>` and the remove `…_remove`.
  */
 @Composable
 private fun ActivityPage(
@@ -354,22 +360,63 @@ private fun ActivityPage(
                 }
             }
         }
-        // A routine is what its log is, so an activity with one is not recorded with GPS; nor is
-        // anything on a phone without GPS.
-        if (!activity.hasRoutine && RouteRecordingService.phoneHasGps(LocalContext.current)) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            EditorSwitch(
-                label = stringResource(R.string.activity_settings_records_route),
-                checked = activity.recordsRoute,
-                testTag = "${tag}_records_route",
-                onCheckedChange = { draft.recordRoute(activity.id, it) },
-            )
-            EditorNote(stringResource(R.string.activity_settings_records_route_note), testTag = "${tag}_records_route_note")
-        }
-        RoutineRows(view = view, activity = activity, draft = draft, named = named, rowTag = tag, testTag = testTag, onOpenDay = onOpenDay)
+        LoggingRows(view = view, activity = activity, draft = draft, named = named, rowTag = tag, testTag = testTag, onOpenDay = onOpenDay)
         RemoveRow(
             text = stringResource(R.string.checklist_editor_remove, activity.label),
             testTag = "${tag}_remove",
         ) { if (draft.removeActivity(activity.id)) onRemoved() }
+    }
+}
+
+/**
+ * How an activity is logged, on its page and in the step that follows making it: plainly, by a
+ * routine ([RoutineRows]) or with its route recorded by GPS ([GpsRecordingGroup]). The last two
+ * are the same kind of choice, so each is added by a button of the same look, and the one that
+ * is there takes the place of both buttons: a routine is what its log is, and leaves no room for
+ * a route. A phone without GPS offers the routine alone. Tags follow from [rowTag], the
+ * activity's: the GPS button is `<rowTag>_add_route`.
+ */
+@Composable
+private fun LoggingRows(
+    view: ActivityConfiguration,
+    activity: ListedActivity,
+    draft: ActivitySettingsDraft,
+    named: NamedActivityIds,
+    rowTag: String,
+    testTag: String,
+    onOpenDay: (String) -> Unit,
+) {
+    val phoneHasGps = RouteRecordingService.phoneHasGps(LocalContext.current)
+    if (activity.offersRecording && phoneHasGps) {
+        GpsRecordingGroup(rowTag = rowTag) { draft.recordRoute(activity.id, false) }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        RoutineRows(view = view, activity = activity, draft = draft, named = named, rowTag = rowTag, testTag = testTag, onOpenDay = onOpenDay)
+        if (!activity.hasRoutine && phoneHasGps) {
+            MomentumButton(
+                text = stringResource(R.string.activity_settings_add_route),
+                onClick = { draft.recordRoute(activity.id, true) },
+                modifier = Modifier.fillMaxWidth(),
+                variant = MomentumButtonVariant.Secondary,
+                icon = Icons.Rounded.Add,
+                testTag = "${rowTag}_add_route",
+            )
+        }
+    }
+}
+
+/**
+ * An activity recorded with GPS, on its page, as a routine stands there: under its title, what it
+ * adds to today's log and what the map loads from where, and the two-step remove. There is
+ * nothing more to set, so nothing opens from it. Tags follow from [rowTag], the activity's: the
+ * line `<rowTag>_route_note` and the remove `<rowTag>_remove_route`.
+ */
+@Composable
+private fun GpsRecordingGroup(rowTag: String, onRemove: () -> Unit) {
+    EditorGroup(stringResource(R.string.activity_settings_route)) {
+        EditorNote(stringResource(R.string.activity_settings_route_note), testTag = "${rowTag}_route_note")
+        RemoveRow(text = stringResource(R.string.activity_settings_remove_route), testTag = "${rowTag}_remove_route", onRemove = onRemove)
     }
 }
 

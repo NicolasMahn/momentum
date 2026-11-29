@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +61,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -375,6 +378,39 @@ class ActivityPartsTest {
         type("${tag}_activity_cycling_name", "Bike")
         assertNoError("${tag}_activity_cycling_name")
         assertFalse(draft.heldBack)
+    }
+
+    /**
+     * GPS recording is added as a routine is, by a button of its own. Added, it takes the place of
+     * both buttons, and its two-step remove brings them back. An activity with a routine offers none.
+     */
+    @Test
+    fun gpsRecordingIsAddedAsARoutineIsAndTakesThePlaceOfBothButtons() {
+        shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, true)
+        showScrolling()
+        val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
+        activities(draft, ActivitiesLevel.Activity("cycling"))
+        val cycling = "${tag}_activity_cycling"
+        compose.onNodeWithTag("${cycling}_add_routine").assertExists()
+
+        click("${cycling}_add_route")
+        assertTrue(draft.edited.activity("cycling")!!.recordsRoute)
+        compose.onNodeWithTag("${cycling}_route_note").assertExists()
+        compose.onNodeWithTag("${cycling}_add_route").assertDoesNotExist()
+        compose.onNodeWithTag("${cycling}_add_routine").assertDoesNotExist()
+        back()
+        compose.onNodeWithTag(cycling).assertTextEquals("Cycling", "GPS recording")
+
+        click(cycling)
+        click("${cycling}_remove_route")
+        click("${cycling}_remove_route")
+        assertFalse(draft.edited.activity("cycling")!!.recordsRoute)
+        compose.onNodeWithTag("${cycling}_add_route").assertExists()
+        compose.onNodeWithTag("${cycling}_add_routine").assertExists()
+
+        back()
+        click("${tag}_activity_gym")
+        compose.onNodeWithTag("${tag}_activity_gym_add_route").assertDoesNotExist()
     }
 
     /** A routine given while an activity is made stays a step of making it: up from its day is that step, across process death too. */
