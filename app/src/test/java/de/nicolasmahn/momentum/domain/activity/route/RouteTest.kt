@@ -216,6 +216,33 @@ class RouteTest {
         assertEquals(0.0, route.kilometersPerHour(seconds = 0), 0.0)
     }
 
+    @Test
+    fun theSpeedNowFollowsTheLastSecondsAndStandingStillReadsZero() {
+        // A minute at 2 m/s, then a sprint of ten seconds at 6 m/s.
+        val jog = (0..60).map { north(it * 2.0, it.toLong()) }
+        val sprint = (1..10).map { north(120.0 + it * 6.0, 60L + it) }
+        assertEquals(7.2, recorded(*jog.toTypedArray()).route.kilometersPerHourAt(60), 0.4)
+        val route = recorded(*(jog + sprint).toTypedArray()).route
+        // The step that led into the ten seconds is still in them, so the sprint reads a little under its 21.6 km/h.
+        assertEquals(20.0, route.kilometersPerHourAt(70), 2.0)
+        // Twenty seconds without a point: standing, or no GPS.
+        assertEquals(0.0, route.kilometersPerHourAt(90), 0.0)
+        assertEquals(0.0, Route.Empty.kilometersPerHourAt(5), 0.0)
+    }
+
+    @Test
+    fun theTopSpeedIsTheFastestTenSecondsNotASingleStep() {
+        val jog = (0..60).map { north(it * 2.0, it.toLong()) }
+        val sprint = (1..10).map { north(120.0 + it * 6.0, 60L + it) }
+        // One step of 25 m in a second, 90 km/h, as a GPS spike would be: it lifts ten seconds a little, not to itself.
+        val spike = listOf(north(205.0, 71), north(207.0, 72), north(209.0, 73))
+        val route = recorded(*(jog + sprint + spike).toTypedArray()).route
+        val top = requireNotNull(route.topKilometersPerHour())
+        assertTrue(top > 21.0 && top < 30.0)
+        // A stretch shorter than the window has no top speed to give.
+        assertNull(recorded(north(0.0, 0), north(20.0, 4)).route.topKilometersPerHour())
+    }
+
     private companion object {
         val Origin = RoutePoint.of(48.7758, 9.1829, 0)
         const val MetersPerDegreeLatitude = 111_195.0

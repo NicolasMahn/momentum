@@ -66,7 +66,7 @@ import de.nicolasmahn.momentum.feature.logactivity.gym.GymPlanPicker
 import de.nicolasmahn.momentum.feature.logactivity.gym.GymWorkoutEditor
 import de.nicolasmahn.momentum.feature.logactivity.gym.sessionFor
 import de.nicolasmahn.momentum.feature.logactivity.gym.unfoldingFrom
-import de.nicolasmahn.momentum.feature.logactivity.route.RecordingBanner
+import de.nicolasmahn.momentum.feature.logactivity.route.RecordingPage
 import de.nicolasmahn.momentum.feature.logactivity.route.RoutePanel
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecordingService
@@ -89,6 +89,8 @@ internal fun ActivityLogScreen(
     /** The week as the streak counts it: active days kept so far, and the days it asks for. */
     week: MoWeekProgress? = null,
     leave: LeaveGuard = LeaveGuard.None,
+    /** Whether the recording's page is open, which the app keeps so its banner can open it from any screen. */
+    recordingPage: RecordingPage = remember { RecordingPage() },
     modifier: Modifier = Modifier,
 ) {
     val rules = state.activityRules
@@ -263,10 +265,9 @@ internal fun ActivityLogScreen(
     var routeMessage by remember { mutableStateOf<Int?>(null) }
     // A recording has the screen to itself, as a page of its own over this one: no tiles, no
     // calendar, nothing else to press. Back, or the arrow, closes it onto the screen behind, which
-    // works as ever and leads back to it by a banner. Coming to the screen finds it open again.
-    var recordingOpen by rememberSaveable { mutableStateOf(true) }
-    BackHandler(enabled = recording != null && recordingOpen) { recordingOpen = false }
-    LaunchedEffect(recording == null) { if (recording == null) recordingOpen = true }
+    // works as ever; the app's banner leads back to it. A new recording opens on its page.
+    BackHandler(enabled = recording != null && recordingPage.open) { recordingPage.open = false }
+    LaunchedEffect(recording == null) { if (recording == null) recordingPage.open = true }
 
     /** Whether the phone can measure a route now, location allowed and switched on; the line under the button says what is missing. */
     fun canMeasure(): Boolean {
@@ -395,7 +396,7 @@ internal fun ActivityLogScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val current = recording
-            if (current != null && recordingOpen) {
+            if (current != null && recordingPage.open) {
                 RoutePanel(
                     recording = current,
                     activityLabel = rules.activity(current.activityId)?.label.orEmpty(),
@@ -413,11 +414,6 @@ internal fun ActivityLogScreen(
                 )
                 return@Column
             }
-            if (current != null) RecordingBanner(
-                recording = current,
-                activityLabel = rules.activity(current.activityId)?.label.orEmpty(),
-                onOpen = { recordingOpen = true },
-            )
 
             SelectedDayLine(
                 selectedDateKey = selectedDateKey,
@@ -491,7 +487,7 @@ internal fun ActivityLogScreen(
 
                 // A recording measures what happens now, so it is offered on today alone, above
                 // whatever else logs the activity: its routine's days, or the plain save. One runs
-                // at a time, so while one does the banner above stands for it.
+                // at a time, so while one does the app's banner stands for it.
                 val recordable = selectedActivity?.takeIf {
                     current == null && openDay == null && it.recordsRoute && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
                 }

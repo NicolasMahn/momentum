@@ -23,6 +23,7 @@ import de.nicolasmahn.momentum.domain.activity.route.Route
 import de.nicolasmahn.momentum.domain.activity.route.RoutePoint
 import de.nicolasmahn.momentum.domain.activity.route.RouteRecording
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
+import de.nicolasmahn.momentum.feature.logactivity.route.RecordingPage
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -141,21 +142,23 @@ class ActivityRouteTest {
 
     /**
      * A recording has the screen to itself: no tiles, no calendar. Back closes its page onto the
-     * Activity screen, which works as ever, offers no second recording, and leads back by its banner.
+     * Activity screen, which works as ever and offers no second recording; the page opens again
+     * when the app, whose banner leads there, says so.
      */
     @Test
-    fun aRecordingHasTheScreenToItselfAndBackLeavesABannerToIt() {
+    fun aRecordingHasTheScreenToItselfUntilBackClosesItsPage() {
         shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, true)
         val recorder = RouteRecorder.of(RuntimeEnvironment.getApplication())
         recorder.clear()
         recorder.start(CyclingActivityId, started)
         recorder.pause(started + 60_000)
+        val page = RecordingPage()
         try {
             var back: OnBackPressedDispatcher? = null
             compose.setContent {
                 back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                 WorkoutTrackerTheme {
-                    ActivityLogScreen(state = AppState(activity = configuration), onStateChange = { true }, onWorkoutFinished = {}, todayKey = today)
+                    ActivityLogScreen(state = AppState(activity = configuration), onStateChange = { true }, onWorkoutFinished = {}, todayKey = today, recordingPage = page)
                 }
             }
             compose.onNodeWithTag("activity_route_panel").assertIsDisplayed()
@@ -165,12 +168,12 @@ class ActivityRouteTest {
             compose.runOnUiThread { requireNotNull(back).onBackPressed() }
             compose.waitForIdle()
             compose.onNodeWithTag("activity_route_panel").assertDoesNotExist()
-            compose.onNodeWithText("To the paused recording: Cycling").assertIsDisplayed()
             click("activity_choice_$CyclingActivityId")
             compose.onNodeWithTag("activity_route_start").assertDoesNotExist()
             compose.onNodeWithTag("activity_save").assertIsDisplayed()
 
-            click("activity_route_banner")
+            compose.runOnUiThread { page.open = true }
+            compose.waitForIdle()
             compose.onNodeWithTag("activity_route_panel").assertIsDisplayed()
         } finally {
             recorder.clear()

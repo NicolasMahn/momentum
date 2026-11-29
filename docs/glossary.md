@@ -87,6 +87,8 @@ Mo's game has its own objects. They keep one name in every language, like a bran
 | recording (of a route) | Aufzeichnung | Started with "Start recording", "Aufzeichnung starten"; "Pause", "Pausieren"; "Resume", "Weiter"; "Finish", "Beenden"; "Discard the recording", "Aufzeichnung verwerfen". Never "Tracking". |
 | pace | Pace | Minutes a kilometre took, "5:32 min/km", as German runners say it. Never "Tempo", which is ambiguous with speed. Speed is "km/h" in both languages, and stands before the pace. |
 | time (of a recording) | Zeit | How long a recording ran, from Start to Finish without its pauses: a stopwatch, which the screen shows as a plain clock and the entry keeps as its minutes. It runs whether or not the phone finds GPS, and a wait at a crossing is in it unless the person pauses. |
+| now, average, top speed (a route's speeds) | Jetzt, Schnitt, Spitze | The words over a route's speeds: "Now" is the last ten seconds of a recording under way, "Average" the distance over the whole time, "Top speed" the fastest ten seconds of a finished route. Each stands over its number, "Schnitt 10,8 km/h". |
+| go back to the recording | Zurück zur Aufzeichnung | The strip under the header of every screen while a route is recorded or waits paused: "Go back to the recording: Jogging", "Zurück zur Aufzeichnung: Jogging (pausiert)". |
 | Home | Startseite | |
 | phone | Handy | |
 | workout | Training | |

@@ -6,16 +6,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,9 +34,12 @@ import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
+import de.nicolasmahn.momentum.core.ui.ViewColors
 import de.nicolasmahn.momentum.domain.activity.route.Route
 import de.nicolasmahn.momentum.domain.activity.route.RouteRecording
 import de.nicolasmahn.momentum.domain.activity.route.kilometersPerHour
+import de.nicolasmahn.momentum.domain.activity.route.kilometersPerHourAt
+import de.nicolasmahn.momentum.domain.activity.route.topKilometersPerHour
 import de.nicolasmahn.momentum.domain.activity.route.secondsPerKilometer
 import kotlinx.coroutines.delay
 
@@ -77,7 +88,7 @@ internal fun RoutePanel(
             color = colors.label,
             modifier = Modifier.testTag("activity_route_state"),
         )
-        RouteNumbers(route = route, seconds = recording.runSeconds(now))
+        RouteNumbers(route = route, seconds = recording.runSeconds(now), nowSecondsIn = recording.secondsIn(now))
         RouteMap(route = route, finished = false)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             MomentumButton(
@@ -106,30 +117,52 @@ internal fun RoutePanel(
 }
 
 /**
- * The way back to a recording whose page was closed, at the top of the Activity screen: the one
- * filled button there, since a recording left running must not be lost sight of. It says whether
- * the recording runs or waits paused, and of what.
+ * Whether the recording's page is open on the Activity screen. The app keeps it, since its banner
+ * leads there from every screen and stands aside while the page shows.
+ */
+@Stable
+internal class RecordingPage {
+    var open by mutableStateOf(true)
+}
+
+/**
+ * The way back to a recording, under the header of every screen but the recording's own page: a
+ * strip in Activity's own color ([colors]), so one left running is seen wherever the person is
+ * and not found hours later. It says what is recorded and whether it waits paused.
  */
 @Composable
-internal fun RecordingBanner(recording: RouteRecording, activityLabel: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    MomentumButton(
-        text = stringResource(if (recording.paused) R.string.activity_route_open_paused else R.string.activity_route_open, activityLabel),
+internal fun RecordingBanner(recording: RouteRecording, activityLabel: String, colors: ViewColors, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
         onClick = onOpen,
-        modifier = modifier.fillMaxWidth(),
-        icon = Icons.Rounded.LocationOn,
-        testTag = "activity_route_banner",
-    )
+        modifier = modifier.fillMaxWidth().testTag("activity_route_banner"),
+        color = colors.accent,
+        contentColor = colors.onAccent,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(imageVector = Icons.Rounded.LocationOn, contentDescription = null)
+            Text(
+                text = stringResource(if (recording.paused) R.string.activity_route_open_paused else R.string.activity_route_open, activityLabel),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
 }
 
 /**
  * A recording's numbers, read at a glance mid-run: how far and for how long, large, and under them
- * how fast.
+ * how fast, each number under its name: now ([nowSecondsIn] on the route's clock), on average,
+ * and as a pace.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RouteNumbers(route: Route, seconds: Long, modifier: Modifier = Modifier) {
+internal fun RouteNumbers(route: Route, seconds: Long, nowSecondsIn: Long, modifier: Modifier = Modifier) {
     val locale = currentLocale()
-    Column(modifier = modifier.testTag("activity_route_numbers"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier.testTag("activity_route_numbers"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Side by side where they fit; a long run at a large font puts the time under the distance.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Text(
@@ -145,30 +178,63 @@ internal fun RouteNumbers(route: Route, seconds: Long, modifier: Modifier = Modi
                 modifier = Modifier.testTag("activity_route_time"),
             )
         }
-        RouteSpeed(route = route, seconds = seconds)
+        RouteStatRow(
+            RouteStat(R.string.activity_route_stat_now, speedText(route.kilometersPerHourAt(nowSecondsIn))),
+            RouteStat(R.string.activity_route_stat_average, speedText(route.kilometersPerHour(seconds))),
+            RouteStat(R.string.activity_route_stat_pace, paceText(route.secondsPerKilometer(seconds))),
+        )
     }
 }
 
 /**
- * How fast a route was over [seconds]: its speed, which a cyclist reads, and once it went far
- * enough to say, its pace, which a runner reads. The speed is there from the start, 0 while
- * nothing is covered, so the line never appears out of nowhere.
+ * A finished route's speeds, each under its name: on average, as a pace, and at its fastest. How
+ * far it went and for how long stand in its entry's row.
  */
 @Composable
-internal fun RouteSpeed(route: Route, modifier: Modifier = Modifier, seconds: Long = route.seconds) {
-    val speed = formatSpeed(route.kilometersPerHour(seconds), currentLocale())
-    val pace = route.secondsPerKilometer(seconds)
-    Text(
-        text = if (pace == null) {
-            stringResource(R.string.activity_route_speed, speed)
-        } else {
-            stringResource(R.string.activity_route_speed_and_pace, speed, formatClock(pace))
-        },
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.testTag("activity_route_speed"),
+internal fun RouteStats(route: Route, modifier: Modifier = Modifier) {
+    RouteStatRow(
+        RouteStat(R.string.activity_route_stat_average, speedText(route.kilometersPerHour())),
+        RouteStat(R.string.activity_route_stat_pace, paceText(route.secondsPerKilometer())),
+        RouteStat(R.string.activity_route_stat_top, route.topKilometersPerHour()?.let { speedText(it) } ?: NotYet),
+        modifier = modifier,
     )
 }
+
+/** One number of a route under the word that says what it is. */
+private class RouteStat(@param:StringRes val label: Int, val value: String)
+
+/** Numbers side by side, each under its name; at a large font the last ones go to a second line. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RouteStatRow(vararg stats: RouteStat, modifier: Modifier = Modifier) {
+    FlowRow(
+        modifier = modifier.testTag("activity_route_stats"),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        stats.forEach { stat ->
+            // One element for TalkBack: "Average, 10.8 km/h".
+            Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                Text(
+                    text = stringResource(stat.label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(text = stat.value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun speedText(kilometersPerHour: Double): String = stringResource(R.string.activity_route_speed, formatSpeed(kilometersPerHour, currentLocale()))
+
+/** A pace, or a dash before the route went far enough for one to mean anything. */
+@Composable
+private fun paceText(secondsPerKilometer: Long?): String =
+    secondsPerKilometer?.let { stringResource(R.string.activity_route_pace, formatClock(it)) } ?: NotYet
+
+private const val NotYet = "–"
 
 /** Without a fix for this long the phone is looking for satellites again, under a roof or in a tunnel. */
 private const val SearchingAfterMillis = 15_000L

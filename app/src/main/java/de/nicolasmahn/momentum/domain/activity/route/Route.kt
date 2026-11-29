@@ -114,3 +114,40 @@ fun Route.kilometersPerHour(seconds: Long = this.seconds): Double = if (seconds 
 
 /** Below this, a pace says more about GPS noise than about the person. */
 private const val MeasurableMeters = 50.0
+
+/**
+ * The speed at [secondsIn] on the route's own clock, for a recording still running: what its last
+ * stretch covered over the [SpeedWindowSeconds] before then. No point that recent is standing
+ * still, or no GPS, and reads 0.
+ */
+fun Route.kilometersPerHourAt(secondsIn: Long): Double {
+    val stretch = stretches.lastOrNull() ?: return 0.0
+    val first = stretch.indexOfFirst { it.secondsIn >= secondsIn - SpeedWindowSeconds }
+    if (first < 0) return 0.0
+    // The step that led into the window belongs to it, so one recent point still has a speed.
+    val window = stretch.subList((first - 1).coerceAtLeast(0), stretch.size)
+    val seconds = window.last().secondsIn - window.first().secondsIn
+    return if (seconds > 0) window.zipWithNext(::metersBetween).sum() / seconds * 3.6 else 0.0
+}
+
+/**
+ * The fastest the route went over [SpeedWindowSeconds] in a row within one stretch, or null where
+ * no stretch lasted that long. A single step can be a GPS spike; ten seconds are a speed someone
+ * held.
+ */
+fun Route.topKilometersPerHour(): Double? = stretches.mapNotNull { stretch ->
+    // Metres along the stretch up to each point, so any window's distance is a difference.
+    val metersTo = stretch.zipWithNext(::metersBetween).runningFold(0.0) { sum, step -> sum + step }
+    var from = 0
+    var best: Double? = null
+    for (to in stretch.indices) {
+        // The shortest window ending here that still lasts long enough.
+        while (from + 1 <= to && stretch[to].secondsIn - stretch[from + 1].secondsIn >= SpeedWindowSeconds) from++
+        val seconds = stretch[to].secondsIn - stretch[from].secondsIn
+        if (seconds >= SpeedWindowSeconds) best = maxOf(best ?: 0.0, (metersTo[to] - metersTo[from]) / seconds * 3.6)
+    }
+    best
+}.maxOrNull()
+
+/** Long enough to smooth a GPS spike away, short enough to follow a sprint. */
+const val SpeedWindowSeconds = 10L

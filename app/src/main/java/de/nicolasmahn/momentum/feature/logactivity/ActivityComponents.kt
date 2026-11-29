@@ -70,7 +70,7 @@ import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.activityNameKey
 import de.nicolasmahn.momentum.feature.logactivity.gym.formatExerciseSets
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteMap
-import de.nicolasmahn.momentum.feature.logactivity.route.RouteSpeed
+import de.nicolasmahn.momentum.feature.logactivity.route.RouteStats
 
 internal enum class ActivityFormField {
     Name,
@@ -388,8 +388,8 @@ private fun ActivityTimelineRow(
                         // speed read as the record's own detail; the map takes the whole width.
                         if (workout != null) Box(Modifier.padding(start = RowTextInset)) { WorkoutSetReview(workout) }
                         if (route != null) {
-                            // How far and for how long stand in the row above; this is how fast.
-                            RouteSpeed(route = route, modifier = Modifier.padding(start = RowTextInset))
+                            // How far and for how long stand in the row above; these say how fast.
+                            RouteStats(route = route, modifier = Modifier.padding(start = RowTextInset))
                             RouteMap(route = route, finished = true, testTag = "activity_route_map_${item.id}")
                         }
                     }
