@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -101,6 +103,22 @@ internal fun RoutePanel(
         )
         ReservedMessage(text = message, testTag = "activity_route_message", reserving = reservedMessages)
     }
+}
+
+/**
+ * The way back to a recording whose page was closed, at the top of the Activity screen: the one
+ * filled button there, since a recording left running must not be lost sight of. It says whether
+ * the recording runs or waits paused, and of what.
+ */
+@Composable
+internal fun RecordingBanner(recording: RouteRecording, activityLabel: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    MomentumButton(
+        text = stringResource(if (recording.paused) R.string.activity_route_open_paused else R.string.activity_route_open, activityLabel),
+        onClick = onOpen,
+        modifier = modifier.fillMaxWidth(),
+        icon = Icons.Rounded.LocationOn,
+        testTag = "activity_route_banner",
+    )
 }
 
 /**

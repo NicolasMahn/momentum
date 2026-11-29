@@ -1,6 +1,8 @@
 package de.nicolasmahn.momentum.feature.logactivity
 
 import android.content.pm.PackageManager
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,6 +23,7 @@ import de.nicolasmahn.momentum.domain.activity.route.Route
 import de.nicolasmahn.momentum.domain.activity.route.RoutePoint
 import de.nicolasmahn.momentum.domain.activity.route.RouteRecording
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
+import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -134,6 +137,44 @@ class ActivityRouteTest {
         // With a day open, the editor has the screen to itself.
         click("gym_plan_a")
         compose.onNodeWithTag("activity_route_start").assertDoesNotExist()
+    }
+
+    /**
+     * A recording has the screen to itself: no tiles, no calendar. Back closes its page onto the
+     * Activity screen, which works as ever, offers no second recording, and leads back by its banner.
+     */
+    @Test
+    fun aRecordingHasTheScreenToItselfAndBackLeavesABannerToIt() {
+        shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, true)
+        val recorder = RouteRecorder.of(RuntimeEnvironment.getApplication())
+        recorder.clear()
+        recorder.start(CyclingActivityId, started)
+        recorder.pause(started + 60_000)
+        try {
+            var back: OnBackPressedDispatcher? = null
+            compose.setContent {
+                back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                WorkoutTrackerTheme {
+                    ActivityLogScreen(state = AppState(activity = configuration), onStateChange = { true }, onWorkoutFinished = {}, todayKey = today)
+                }
+            }
+            compose.onNodeWithTag("activity_route_panel").assertIsDisplayed()
+            compose.onNodeWithTag("activity_standard_choices").assertDoesNotExist()
+            compose.onNodeWithTag("activity_history").assertDoesNotExist()
+
+            compose.runOnUiThread { requireNotNull(back).onBackPressed() }
+            compose.waitForIdle()
+            compose.onNodeWithTag("activity_route_panel").assertDoesNotExist()
+            compose.onNodeWithText("To the paused recording: Cycling").assertIsDisplayed()
+            click("activity_choice_$CyclingActivityId")
+            compose.onNodeWithTag("activity_route_start").assertDoesNotExist()
+            compose.onNodeWithTag("activity_save").assertIsDisplayed()
+
+            click("activity_route_banner")
+            compose.onNodeWithTag("activity_route_panel").assertIsDisplayed()
+        } finally {
+            recorder.clear()
+        }
     }
 
     @Test

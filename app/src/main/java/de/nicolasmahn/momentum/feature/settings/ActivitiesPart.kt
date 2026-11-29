@@ -78,7 +78,7 @@ import java.util.Locale
 internal sealed interface ActivitiesLevel {
     val path: String
 
-    /** Where Back goes from here: the list from an activity, the activity from its day. */
+    /** Where Back goes from here: the list. */
     val up: ActivitiesLevel
 
     data object List : ActivitiesLevel {
@@ -102,15 +102,6 @@ internal sealed interface ActivitiesLevel {
         override val up: ActivitiesLevel get() = List
     }
 
-    /** A routine day's page; one opened while its activity is being made ([settingUp]) goes up to that step. */
-    data class Day(val activityId: String, val dayId: String, val settingUp: Boolean = false) : ActivitiesLevel {
-        override val path: String get() = if (settingUp) "new/$activityId/day/$dayId" else "activity/$activityId/day/$dayId"
-        override val up: ActivitiesLevel get() = if (settingUp) Extras(activityId) else Activity(activityId)
-    }
-
-    /** Whether this level is a step of making an activity, where the bar holds that step's button. */
-    val makesAnActivity: Boolean get() = this == New || this is Extras || (this is Day && settingUp)
-
     companion object {
         /** The level [path] names, or the list for a path that names none. */
         fun of(path: String): ActivitiesLevel {
@@ -119,7 +110,6 @@ internal sealed interface ActivitiesLevel {
                 path == New.path -> New
                 parts.size == 2 && parts[0] == "new" -> Extras(parts[1])
                 parts.size == 2 && parts[0] == "activity" -> Activity(parts[1])
-                parts.size == 4 && parts[0] in setOf("activity", "new") && parts[2] == "day" -> Day(parts[1], parts[3], settingUp = parts[0] == "new")
                 else -> List
             }
         }
@@ -133,21 +123,20 @@ private fun ActivitiesLevel.shownIn(view: ActivityConfiguration): ActivitiesLeve
         ActivitiesLevel.List, ActivitiesLevel.New -> true
         is ActivitiesLevel.Activity -> offered(activityId) != null
         is ActivitiesLevel.Extras -> offered(activityId) != null
-        is ActivitiesLevel.Day -> offered(activityId)?.routine?.retainedDays?.any { it.id == dayId } == true
     }
     return if (stands) this else ActivitiesLevel.List
 }
 
 /**
  * What Activity is made of, over [view] as [draft] is changing it, at [level]: the activities a
- * person lists ([ActivityList]), one activity's page ([ActivityPage]) or one routine day's
- * ([RoutineDayPage]), each moving to another through [onLevel]. A level naming what the draft no
- * longer offers shows the list. While a page is open, Back goes up one level: composed inside the
- * screen, this handler is registered after the app's and so answers first, and the header's arrow
- * goes through it as the system's Back does. A page also opens with the way up, named by where it
- * leads ([UpButton]), so a day's page says whose day it is. Removing an activity goes to the list,
- * removing a day to its activity, and a day added opens on its page, where its exercise waits for
- * a name.
+ * person lists ([ActivityList]) or one activity's page ([ActivityPage]), each moving to the other
+ * through [onLevel]. A level naming what the draft no longer offers shows the list. While a page
+ * is open, Back goes up to the list: composed inside the screen, this handler is registered after
+ * the app's and so answers first, and the header's arrow goes through it as the system's Back
+ * does. A page also opens with the way up, named by where it leads ([UpButton]). Removing an
+ * activity goes to the list. An activity's routine is planned on its page, inside the routine's
+ * own box, so no page lies under an activity's. [unfolded] names a routine's day that stands
+ * unfolded when the part is first shown, as the gallery shows one without a tap.
  */
 @Composable
 internal fun ActivitiesPart(
@@ -157,12 +146,14 @@ internal fun ActivitiesPart(
     level: ActivitiesLevel,
     onLevel: (ActivitiesLevel) -> Unit,
     testTag: String,
+    unfolded: UnfoldedDay? = null,
 ) {
     val shown = level.shownIn(view)
-    // Kept above the pages, so what stood unfolded on an activity's page still does on the way
-    // back from one of its days.
-    var unfoldedKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val unfolding = Unfolding(unfoldedKey) { unfoldedKey = it }
+    // Kept above the pages, so what a person unfolded while making an activity is still unfolded
+    // on its page.
+    var unfoldedSection by rememberSaveable { mutableStateOf(unfolded?.let { routineSection(it.activityId) }) }
+    var unfoldedDay by rememberSaveable { mutableStateOf(unfolded?.dayId) }
+    val unfolding = Unfolding(section = unfoldedSection, day = unfoldedDay, unfold = { unfoldedSection = it }, unfoldDay = { unfoldedDay = it })
     BackHandler(enabled = shown != ActivitiesLevel.List) { onLevel(shown.up) }
     when (shown) {
         ActivitiesLevel.List -> ActivityList(view = view, draft = draft, testTag = testTag, onNew = { onLevel(ActivitiesLevel.New) }) { onLevel(ActivitiesLevel.Activity(it)) }
@@ -181,39 +172,23 @@ internal fun ActivitiesPart(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 LoggingRows(
-                    view = view,
                     activity = activity,
                     draft = draft,
                     named = named,
-                    rowTag = "${testTag}_activity_${activity.id}",
+                    testTag = testTag,
                     unfolding = unfolding,
-                    onOpenDay = { onLevel(ActivitiesLevel.Day(activity.id, it, settingUp = true)) },
                 )
             }
         }
         is ActivitiesLevel.Activity -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { onLevel(shown.up) }
             ActivityPage(
-                view = view,
                 activity = requireNotNull(view.activity(shown.activityId)),
                 draft = draft,
                 named = named,
                 testTag = testTag,
                 unfolding = unfolding,
-                onOpenDay = { onLevel(ActivitiesLevel.Day(shown.activityId, it)) },
                 onRemoved = { onLevel(ActivitiesLevel.List) },
-            )
-        }
-        is ActivitiesLevel.Day -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val activity = requireNotNull(view.activity(shown.activityId))
-            UpButton(to = activity.label, testTag = "${testTag}_up") { onLevel(shown.up) }
-            RoutineDayPage(
-                activity = activity,
-                day = requireNotNull(activity.day(shown.dayId)),
-                draft = draft,
-                named = named,
-                testTag = testTag,
-                onRemoved = { onLevel(shown.up) },
             )
         }
     }
@@ -330,13 +305,11 @@ private fun routineSummary(days: Int): String =
  */
 @Composable
 private fun ActivityPage(
-    view: ActivityConfiguration,
     activity: ListedActivity,
     draft: ActivitySettingsDraft,
     named: NamedActivityIds,
     testTag: String,
     unfolding: Unfolding,
-    onOpenDay: (String) -> Unit,
     onRemoved: () -> Unit,
 ) {
     val tag = "${testTag}_activity_${activity.id}"
@@ -364,7 +337,7 @@ private fun ActivityPage(
                 IconGrid(selected = activity.icon, testTag = tag, icons = ActivityIcons) { draft.setActivityIcon(activity.id, it) }
             }
         }
-        LoggingRows(view = view, activity = activity, draft = draft, named = named, rowTag = tag, unfolding = unfolding, onOpenDay = onOpenDay)
+        LoggingRows(activity = activity, draft = draft, named = named, testTag = testTag, unfolding = unfolding)
         RemoveRow(
             text = stringResource(R.string.checklist_editor_remove, activity.label),
             testTag = "${tag}_remove",
@@ -372,18 +345,26 @@ private fun ActivityPage(
     }
 }
 
+/** A routine's day that stands unfolded on its activity's page. */
+internal data class UnfoldedDay(val activityId: String, val dayId: String)
+
+/** The key of the routine's section on [activityId]'s page. */
+private fun routineSection(activityId: String): String = "$activityId/routine"
+
 /**
- * Which section of an activity's page stands unfolded, by its [key], and how another takes its
- * place ([unfold]). One at a time: a page with three boxes open is a page to scroll.
+ * What stands unfolded on an activity's page: one [section] of it, by its key, and inside the
+ * routine one [day], by its ID. One of each at a time: a page with everything open is a page to
+ * scroll. [unfold] and [unfoldDay] put another, or none, in their place.
  */
-private class Unfolding(val key: String?, val unfold: (String?) -> Unit)
+private class Unfolding(val section: String?, val day: String?, val unfold: (String?) -> Unit, val unfoldDay: (String?) -> Unit)
 
 /**
  * A part of an activity's page folded under its [label], with what it is set to beside it
  * ([summary]). Unfolded, it pops out of the page as a box with [content], as everything that
- * unfolds does, and so what is in it, such as its remove, is plainly its own. [keepOpen] holds it
- * open while it has something to fix, so an error cannot hide behind the fold. The fold is tagged
- * [testTag].
+ * unfolds does, and so what is in it, such as its remove, is plainly its own. One that is
+ * [standing] is a box folded too: a thing the person added, there to be pressed. [keepOpen] holds
+ * it open while it has something to fix, so an error cannot hide behind the fold. The fold is
+ * tagged [testTag].
  */
 @Composable
 private fun FoldedSection(
@@ -392,11 +373,12 @@ private fun FoldedSection(
     section: String,
     unfolding: Unfolding,
     testTag: String,
+    standing: Boolean = false,
     keepOpen: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val open = keepOpen || unfolding.key == section
-    MomentumPopOut(open = open, onClose = { if (unfolding.key == section) unfolding.unfold(null) }) {
+    val open = keepOpen || unfolding.section == section
+    MomentumPopOut(open = open, onClose = { if (unfolding.section == section) unfolding.unfold(null) }, standing = standing) {
         MomentumDisclosure(
             label = label,
             expanded = open,
@@ -413,32 +395,30 @@ private fun FoldedSection(
  * How an activity is logged beyond the plain entry, on its page and in the step that follows
  * making it: by a routine ([RoutineSection]), with its route recorded by GPS ([GpsSection]), or
  * both, which is the person's to judge. The two are the same kind of thing, so each is added by a
- * button of the same look and then stands folded in its place, the button gone. A routine's first
- * day opens on its page; GPS recording has nothing more to set, so it unfolds where it stands. A
- * phone without GPS offers the routine alone. Tags follow from [rowTag], the activity's: the
- * buttons are `<rowTag>_add_routine` and `<rowTag>_add_route`.
+ * button of the same look and then stands as a box in its place, the button gone. A routine added
+ * unfolds on its first day, where its exercise waits for a name; GPS recording unfolds on what it
+ * means. A phone without GPS offers the routine alone. Tags follow from the activity's,
+ * `<testTag>_activity_<id>`: the buttons are `…_add_routine` and `…_add_route`.
  */
 @Composable
 private fun LoggingRows(
-    view: ActivityConfiguration,
     activity: ListedActivity,
     draft: ActivitySettingsDraft,
     named: NamedActivityIds,
-    rowTag: String,
+    testTag: String,
     unfolding: Unfolding,
-    onOpenDay: (String) -> Unit,
 ) {
+    val rowTag = "${testTag}_activity_${activity.id}"
     val routine = activity.routine?.takeIf { it.isOffered }
     val recordsRoute = activity.recordsRoute && RouteRecordingService.phoneHasGps(LocalContext.current)
     val offersRoute = !activity.recordsRoute && RouteRecordingService.phoneHasGps(LocalContext.current)
-    val routineSection = "${activity.id}/routine"
     val routeSection = "${activity.id}/route"
-    val addDay = dayAdder(activity, draft, named) {
-        unfolding.unfold(routineSection)
-        onOpenDay(it)
+    val addDay = dayAdder(activity, draft, named) { dayId ->
+        unfolding.unfold(routineSection(activity.id))
+        unfolding.unfoldDay(dayId)
     }
-    if (routine != null || recordsRoute) Column {
-        if (routine != null) RoutineSection(view, activity, routine, draft, rowTag, routineSection, unfolding, addDay, onOpenDay)
+    if (routine != null || recordsRoute) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (routine != null) RoutineSection(activity, routine, draft, named, testTag, routineSection(activity.id), unfolding, addDay)
         if (recordsRoute) GpsSection(rowTag, routeSection, unfolding) {
             draft.recordRoute(activity.id, false)
             unfolding.unfold(null)
@@ -481,45 +461,51 @@ private fun dayAdder(activity: ListedActivity, draft: ActivitySettingsDraft, nam
 }
 
 /**
- * An activity recorded with GPS, folded on its page as a routine is: beside its name nothing,
+ * An activity recorded with GPS, a box on its page as a routine is: beside its name nothing,
  * since it is there or not, and unfolded what it adds to today's log, what the map loads from
  * where, and its two-step remove. Tags follow from [rowTag], the activity's: the fold
  * `<rowTag>_route`, the line `<rowTag>_route_note` and the remove `<rowTag>_remove_route`.
  */
 @Composable
 private fun GpsSection(rowTag: String, section: String, unfolding: Unfolding, onRemove: () -> Unit) {
-    FoldedSection(label = stringResource(R.string.activity_settings_route), summary = null, section = section, unfolding = unfolding, testTag = "${rowTag}_route") {
+    FoldedSection(
+        label = stringResource(R.string.activity_settings_route),
+        summary = null,
+        section = section,
+        unfolding = unfolding,
+        testTag = "${rowTag}_route",
+        standing = true,
+    ) {
         EditorNote(stringResource(R.string.activity_settings_route_note), testTag = "${rowTag}_route_note")
         RemoveRow(text = stringResource(R.string.activity_settings_remove_route), testTag = "${rowTag}_remove_route", onRemove = onRemove)
     }
 }
 
 /**
- * An activity's routine, folded on its page under how many days it has. Unfolded, one pressable
- * row per retained day: its name and what it asks, "5 exercises · 14 sets", which says instead
- * that a field on its page has something to fix while one does, keeping the height of the longest
- * it may say, with a quiet button that moves it up; the row opens the day's page ([onOpenDay]).
- * Under them "Add a day", which opens the day it adds ([addDay]), and the two-step remove of the
- * whole routine, which keeps the days for the sessions that name them. It stays unfolded while a
- * day has something to fix. Tags follow from [rowTag], the activity's: the fold
- * `<rowTag>_routine`, a day's row `<rowTag>_day_<dayId>` with `…_up`, and `<rowTag>_add_day` and
- * `<rowTag>_remove_routine`.
+ * An activity's routine, a box on its page under how many days it has, and the whole of its
+ * planning inside that box: nothing about a routine is set on another page. Unfolded, one fold
+ * per retained day: its name and what it asks, "5 exercises · 14 sets", which says instead that a
+ * field in it has something to fix while one does, and which unfolds the day ([RoutineDayEditor])
+ * in place, one day at a time. Under the days "Add a day", which unfolds the day it adds, and the
+ * two-step remove of the whole routine, which keeps the days for the sessions that name them. The
+ * routine and a day stay unfolded while they have something to fix. Tags follow from the
+ * activity's, `<testTag>_activity_<id>`: the routine's fold `…_routine`, a day's fold
+ * `…_day_<dayId>`, and `…_add_day` and `…_remove_routine`.
  */
 @Composable
 private fun RoutineSection(
-    view: ActivityConfiguration,
     activity: ListedActivity,
     routine: Routine,
     draft: ActivitySettingsDraft,
-    rowTag: String,
+    named: NamedActivityIds,
+    testTag: String,
     section: String,
     unfolding: Unfolding,
     addDay: () -> Unit,
-    onOpenDay: (String) -> Unit,
 ) {
+    val rowTag = "${testTag}_activity_${activity.id}"
     val days = routine.retainedDays
     val toFixLine = stringResource(R.string.activity_settings_to_fix)
-    val lines = listOf(daySummary(ExercisesADay.last, ExercisesADay.last * SetsAnExercise.last), toFixLine)
     val toFix = days.filter { day -> draft.holdsAnError(dayKey(activity.id, day.id)) || day.exercises.any { draft.holdsAnError(exerciseKey(activity.id, it.id)) } }
     FoldedSection(
         label = stringResource(R.string.activity_settings_routine),
@@ -527,24 +513,23 @@ private fun RoutineSection(
         section = section,
         unfolding = unfolding,
         testTag = "${rowTag}_routine",
+        standing = true,
         keepOpen = toFix.isNotEmpty(),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column {
             days.forEachIndexed { index, day ->
                 key(day.id) {
-                    val tag = "${rowTag}_day_${day.id}"
-                    val look = view.lookOf(ActivityMark.RoutineDay(activity.id, day.id))
-                    SettingsLinkRow(
-                        icon = look.icon,
-                        iconTint = look.containerColor,
-                        title = day.label,
+                    MomentumDisclosure(
+                        label = day.label,
+                        expanded = unfolding.day == day.id || day in toFix,
+                        onExpandedChange = { unfolding.unfoldDay(if (it) day.id else null) },
+                        testTag = "${rowTag}_day_${day.id}",
                         summary = if (day in toFix) toFixLine else daySummary(day.retainedExercises.size, day.totalSets),
-                        summaryIsWarning = day in toFix,
-                        reserving = lines,
-                        onClick = { onOpenDay(day.id) },
-                        testTag = tag,
-                        action = { MoveUpButton(name = day.label, enabled = index > 0, testTag = "${tag}_up") { draft.moveDayUp(day.id) } },
-                    )
+                    ) {
+                        RoutineDayEditor(activity = activity, day = day, first = index == 0, draft = draft, named = named, testTag = testTag) {
+                            unfolding.unfoldDay(null)
+                        }
+                    }
                 }
             }
         }
@@ -574,34 +559,47 @@ private fun dayLetter(index: Int): String = if (index < Alphabet) ('A' + index).
 private const val Alphabet = 26
 
 /**
- * One routine day's page: its name; its exercises as Block 34 built them ([ExerciseEditor]), why
- * a day's last exercise stays and "Add an exercise"; and last the two-step remove of the day,
- * which goes back to its activity ([onRemoved]), disabled with why while the day is its routine's
- * last. Tags follow from [testTag]: the field is `<testTag>_day_<id>_name`, the remove `…_remove`
- * with its line `…_keep_day`, the last exercise's line `…_keep` and the button `…_add_exercise`.
+ * One routine day, unfolded inside the routine's box: its name beside the button that moves the
+ * day up; its exercises as Block 34 built them ([ExerciseEditor]), why a day's last exercise
+ * stays and "Add an exercise"; and last the two-step remove of the day ([onRemoved]), disabled
+ * with why while the day is its routine's last. Tags follow from [testTag]: the field is
+ * `<testTag>_day_<id>_name`, the button `…_up`, the remove `…_remove` with its line
+ * `…_keep_day`, the last exercise's line `…_keep` and the button `…_add_exercise`.
  */
 @Composable
-private fun RoutineDayPage(activity: ListedActivity, day: RoutineDay, draft: ActivitySettingsDraft, named: NamedActivityIds, testTag: String, onRemoved: () -> Unit) {
+private fun RoutineDayEditor(
+    activity: ListedActivity,
+    day: RoutineDay,
+    first: Boolean,
+    draft: ActivitySettingsDraft,
+    named: NamedActivityIds,
+    testTag: String,
+    onRemoved: () -> Unit,
+) {
     val tag = "${testTag}_day_${day.id}"
     val key = dayKey(activity.id, day.id)
     val exercises = day.retainedExercises
     val last = activity.routine?.retainedDays?.size == 1
     val exerciseWord = stringResource(R.string.activity_settings_exercise_name)
     var typedIn by rememberSaveable(day.id) { mutableStateOf(draft.textOf(key) != "") }
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        NameField(
-            name = draft.textOf(key) ?: day.label,
-            key = key,
-            label = stringResource(R.string.activity_settings_day_name),
-            testTag = "${tag}_name",
-            onName = { draft.nameDay(day.id, it) },
-            settled = true,
-            missingShown = typedIn,
-            onText = {
-                typedIn = true
-                draft.keepText(key, it)
-            },
-        )
+    Column(modifier = Modifier.padding(top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NameField(
+                name = draft.textOf(key) ?: day.label,
+                key = key,
+                label = stringResource(R.string.activity_settings_day_name),
+                testTag = "${tag}_name",
+                onName = { draft.nameDay(day.id, it) },
+                modifier = Modifier.weight(1f),
+                settled = true,
+                missingShown = typedIn,
+                onText = {
+                    typedIn = true
+                    draft.keepText(key, it)
+                },
+            )
+            MoveUpButton(name = day.label, enabled = !first, testTag = "${tag}_up") { draft.moveDayUp(day.id) }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             exercises.forEachIndexed { index, exercise ->
                 key(exercise.id) { ExerciseEditor(activity = activity, exercise = exercise, first = index == 0, removable = exercises.size > 1, draft = draft, testTag = testTag) }

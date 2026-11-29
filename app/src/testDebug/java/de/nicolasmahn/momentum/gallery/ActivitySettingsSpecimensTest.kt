@@ -50,8 +50,6 @@ class ActivitySettingsSpecimensTest {
         compose.onNodeWithTag("feature_settings_activity_gym").assertTextContains("Routine · 3 days")
         show("ActivitySettingsPage, Activities, the gym's page")
         compose.onNodeWithTag("feature_settings_activity_gym_routine").assertExists()
-        show("ActivitySettingsPage, Activities, the gym's Day A")
-        compose.onNodeWithTag("feature_settings_day_A_name").assertExists()
         show("ActivitySettingsPage, Week")
         compose.onNodeWithTag("feature_settings_tab_week").assertIsSelected()
         compose.onNodeWithTag("feature_settings_week_plan_1").assertExists()

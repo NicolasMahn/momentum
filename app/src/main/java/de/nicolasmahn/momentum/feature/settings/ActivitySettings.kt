@@ -578,15 +578,18 @@ internal fun ActivitySettingsPage(
         partTagName = ActivityOwnPart::tagNameOf,
         scrollKey = level,
         switchesOn = switchesOn,
-        // Making an activity is a setup of its own inside the part: its steps hold the bar.
+        // Under the list, the bar holds the step a person is on: Next while an activity is being
+        // made, and Done on an activity's page and on what a new one comes with, which goes back
+        // up to the list. Save stands under the list alone, so it never takes a person out of
+        // Settings from the middle of an activity.
         barButton = { shown ->
             val at = ActivitiesLevel.of(level)
             when {
-                shown != ChecklistPage.Items || !at.makesAnActivity -> null
+                shown != ChecklistPage.Items || at == ActivitiesLevel.List -> null
                 at == ActivitiesLevel.New -> BarButton(next, draft.canAddNewActivity, "feature_settings_new_activity_next") {
                     draft.addNewActivity(named)?.let { level = ActivitiesLevel.Extras(it).path }
                 }
-                else -> BarButton(done, enabled = true, testTag = "feature_settings_new_activity_done") { level = ActivitiesLevel.List.path }
+                else -> BarButton(done, enabled = true, testTag = "feature_settings_activity_done") { level = ActivitiesLevel.List.path }
             }
         },
         dialogs = {

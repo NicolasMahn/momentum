@@ -66,6 +66,7 @@ import de.nicolasmahn.momentum.feature.logactivity.gym.GymPlanPicker
 import de.nicolasmahn.momentum.feature.logactivity.gym.GymWorkoutEditor
 import de.nicolasmahn.momentum.feature.logactivity.gym.sessionFor
 import de.nicolasmahn.momentum.feature.logactivity.gym.unfoldingFrom
+import de.nicolasmahn.momentum.feature.logactivity.route.RecordingBanner
 import de.nicolasmahn.momentum.feature.logactivity.route.RoutePanel
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecordingService
@@ -260,6 +261,12 @@ internal fun ActivityLogScreen(
     val lastFixMillis by recorder.lastFixMillis.collectAsState()
     val unsavedOnPhone by recorder.unsavedOnPhone.collectAsState()
     var routeMessage by remember { mutableStateOf<Int?>(null) }
+    // A recording has the screen to itself, as a page of its own over this one: no tiles, no
+    // calendar, nothing else to press. Back, or the arrow, closes it onto the screen behind, which
+    // works as ever and leads back to it by a banner. Coming to the screen finds it open again.
+    var recordingOpen by rememberSaveable { mutableStateOf(true) }
+    BackHandler(enabled = recording != null && recordingOpen) { recordingOpen = false }
+    LaunchedEffect(recording == null) { if (recording == null) recordingOpen = true }
 
     /** Whether the phone can measure a route now, location allowed and switched on; the line under the button says what is missing. */
     fun canMeasure(): Boolean {
@@ -387,6 +394,31 @@ internal fun ActivityLogScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            val current = recording
+            if (current != null && recordingOpen) {
+                RoutePanel(
+                    recording = current,
+                    activityLabel = rules.activity(current.activityId)?.label.orEmpty(),
+                    lastFixMillis = lastFixMillis,
+                    // What the person must do comes first; a recording kept only in memory is said otherwise.
+                    message = (routeMessage ?: R.string.activity_route_unsaved.takeIf { unsavedOnPhone })?.let { stringResource(it) },
+                    reservedMessages = RouteMessages.map { stringResource(it) },
+                    onPause = recorder::pause,
+                    onResume = ::resumeRecording,
+                    onFinish = ::finishRecording,
+                    onDiscard = {
+                        recorder.clear()
+                        routeMessage = null
+                    },
+                )
+                return@Column
+            }
+            if (current != null) RecordingBanner(
+                recording = current,
+                activityLabel = rules.activity(current.activityId)?.label.orEmpty(),
+                onOpen = { recordingOpen = true },
+            )
+
             SelectedDayLine(
                 selectedDateKey = selectedDateKey,
                 openingDateKey = todayKey,
@@ -404,29 +436,14 @@ internal fun ActivityLogScreen(
                     modifier = Modifier.testTag("activity_week_days"),
                 )
             }
-            val current = recording
-            if (current != null) RoutePanel(
-                recording = current,
-                activityLabel = rules.activity(current.activityId)?.label.orEmpty(),
-                lastFixMillis = lastFixMillis,
-                // What the person must do comes first; a recording kept only in memory is said otherwise.
-                message = (routeMessage ?: R.string.activity_route_unsaved.takeIf { unsavedOnPhone })?.let { stringResource(it) },
-                reservedMessages = RouteMessages.map { stringResource(it) },
-                onPause = recorder::pause,
-                onResume = ::resumeRecording,
-                onFinish = ::finishRecording,
-                onDiscard = {
-                    recorder.clear()
-                    routeMessage = null
-                },
-            ) else ActivityTileRow(
+            ActivityTileRow(
                 tiles = tiles,
                 configuration = rules,
                 selected = selectedMark,
                 onSelect = ::selectActivity,
             )
 
-            if (current == null) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (openDay == null && (selectedMark == ActivityMark.Other || !hasRoutine)) {
                     // Other owns the overflow picker, including activities with a routine.
                     val other = selectedMark == ActivityMark.Other
@@ -473,9 +490,10 @@ internal fun ActivityLogScreen(
                 )
 
                 // A recording measures what happens now, so it is offered on today alone, above
-                // whatever else logs the activity: its routine's days, or the plain save.
+                // whatever else logs the activity: its routine's days, or the plain save. One runs
+                // at a time, so while one does the banner above stands for it.
                 val recordable = selectedActivity?.takeIf {
-                    openDay == null && it.recordsRoute && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
+                    current == null && openDay == null && it.recordsRoute && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
                 }
                 if (recordable != null) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     MomentumButton(

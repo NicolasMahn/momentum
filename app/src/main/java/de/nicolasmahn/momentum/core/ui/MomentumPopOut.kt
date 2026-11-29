@@ -40,17 +40,28 @@ import androidx.compose.ui.unit.dp
  * The face is as wide as the pop-out, so a pop-out that fills the page stands edge to edge with a
  * button that does, and the page keeps one margin. What it holds stands in from its sides by
  * [MomentumPopOutDefaults.Inset], open or closed, and the face reaches up and down into room the
- * pop-out always keeps and rises by a draw-phase offset, so popping out moves nothing. Pop-outs
- * do not nest: a group of them is a section with a heading, never a pop-out itself.
+ * pop-out always keeps and rises by a draw-phase offset, so popping out moves nothing.
+ *
+ * One that is [standing] stands up whether or not it is open: a thing a person added to the page,
+ * such as an activity's routine, is a box in its own right, there to be pressed, and grows when
+ * it is opened. [open] still says whether it is the page's one unfolded thing.
+ *
+ * Pop-outs do not nest: one inside another shares that box, and a group of them is a section
+ * with a heading, never a pop-out itself.
  */
 @Composable
 internal fun MomentumPopOut(
     open: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    standing: Boolean = false,
     motionEnabled: Boolean = platformAnimationsEnabled(),
     content: @Composable () -> Unit,
 ) {
+    if (LocalInPopOut.current) {
+        Box(modifier) { content() }
+        return
+    }
     val group = LocalPopOutGroup.current
     val close by rememberUpdatedState(onClose)
     val self = remember { PoppedOut(close = { close() }) }
@@ -61,7 +72,7 @@ internal fun MomentumPopOut(
         }
     }
     val lift by animateFloatAsState(
-        targetValue = if (open) 1f else 0f,
+        targetValue = if (open || standing) 1f else 0f,
         animationSpec = if (motionEnabled) spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow) else snap(),
         label = "pop out",
     )

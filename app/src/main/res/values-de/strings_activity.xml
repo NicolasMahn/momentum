@@ -181,6 +181,8 @@
     <string name="activity_route_recording">%s wird aufgezeichnet</string>
     <string name="activity_route_paused">%s pausiert</string>
     <string name="activity_route_searching">%s · GPS wird gesucht …</string>
+    <string name="activity_route_open">Zur Aufzeichnung: %s</string>
+    <string name="activity_route_open_paused">Zur pausierten Aufzeichnung: %s</string>
     <string name="activity_route_kilometers">%s km</string>
     <string name="activity_route_speed">%s km/h</string>
     <string name="activity_route_speed_and_pace">%1$s km/h · %2$s min/km</string>

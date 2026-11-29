@@ -212,6 +212,9 @@
     <string name="activity_route_recording">Recording %s</string>
     <string name="activity_route_paused">%s paused</string>
     <string name="activity_route_searching">%s · looking for GPS…</string>
+    <!-- The button at the top of the Activity screen that leads back to a recording whose page was closed. %s: the activity's name, as typed. -->
+    <string name="activity_route_open">To the recording: %s</string>
+    <string name="activity_route_open_paused">To the paused recording: %s</string>
     <!-- %s: kilometres in the screen's decimal style, for example "2.31". -->
     <string name="activity_route_kilometers">%s km</string>
     <!-- %s: kilometres an hour over the whole recording, for example "10.8". -->

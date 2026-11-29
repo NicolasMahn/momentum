@@ -117,9 +117,9 @@ class ActivityPartsTest {
 
     private fun input(tag: String): String = compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
-    private fun activities(draft: ActivitySettingsDraft, at: ActivitiesLevel = ActivitiesLevel.List) {
+    private fun activities(draft: ActivitySettingsDraft, at: ActivitiesLevel = ActivitiesLevel.List, unfolded: UnfoldedDay? = null) {
         level = at
-        show(draft) { view -> ActivitiesPart(view = view, draft = draft, named = NamedActivityIds(), level = level, onLevel = { level = it }, testTag = tag) }
+        show(draft) { view -> ActivitiesPart(view = view, draft = draft, named = NamedActivityIds(), level = level, onLevel = { level = it }, testTag = tag, unfolded = unfolded) }
     }
 
     /**
@@ -170,7 +170,7 @@ class ActivityPartsTest {
      * goes up one level at a time. Every number says what it means, on the rows and in the folds.
      */
     @Test
-    fun theListOpensAnActivityAndADayAndBackGoesUpALevel() {
+    fun theListOpensAnActivityWhoseRoutineUnfoldsToADayInPlace() {
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
         activities(draft)
@@ -184,16 +184,19 @@ class ActivityPartsTest {
         click("${tag}_activity_gym")
         assertEquals("Gym", input("${tag}_activity_gym_name"))
         compose.onNodeWithTag("${tag}_activity_gym_icon").assertTextEquals("Icon", "Dumbbell")
-        // The routine stands folded under how many days it has, and unfolds to them.
+        // The routine is a box under how many days it has, and unfolds to them.
         compose.onNodeWithTag("${tag}_activity_gym_routine").assertTextEquals("Routine", "3 days")
         compose.onNodeWithTag("${tag}_activity_gym_day_A").assertDoesNotExist()
         click("${tag}_activity_gym_routine")
         compose.onNodeWithTag("${tag}_activity_gym_day_A").assertTextContains("Day A").assertTextContains("5 exercises · 14 sets")
-        compose.onNodeWithTag("${tag}_activity_gym_day_A_up").assertIsNotEnabled()
         compose.onNodeWithTag("${tag}_activity_bouldering").assertDoesNotExist()
+        compose.onNodeWithTag("${tag}_day_A_name").assertDoesNotExist()
 
+        // A day unfolds inside the routine's box: no page lies under the activity's.
         click("${tag}_activity_gym_day_A")
+        assertEquals(ActivitiesLevel.Activity("gym"), level)
         assertEquals("Day A", input("${tag}_day_A_name"))
+        compose.onNodeWithTag("${tag}_day_A_up").assertIsNotEnabled()
         compose.onNodeWithTag("${tag}_exercise_bench_press_plan").assertTextContains("3 sets · 8–10 reps · ±2.5 kg")
         compose.onNodeWithTag("${tag}_exercise_bench_press_sets_value").assertDoesNotExist()
         click("${tag}_exercise_bench_press_plan")
@@ -202,24 +205,23 @@ class ActivityPartsTest {
         compose.onNodeWithTag("${tag}_exercise_bench_press_start_weight").assertTextContains("22.5")
         click("${tag}_exercise_bench_press_sets_more")
         compose.onNodeWithTag("${tag}_exercise_bench_press_plan").assertTextContains("4 sets · 8–10 reps · ±2.5 kg")
-
-        // Back from the day, the routine is still unfolded.
-        back()
         compose.onNodeWithTag("${tag}_activity_gym_day_A").assertTextContains("5 exercises · 15 sets")
-        back()
-        compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Routine · 3 days")
-        assertEquals(ActivitiesLevel.List, level)
 
-        // Each page opens with the way up, named by where it leads.
-        click("${tag}_activity_gym")
+        // One day at a time: another takes its place.
         click("${tag}_activity_gym_day_B")
-        compose.onNodeWithTag("${tag}_up").assertContentDescriptionEquals("Back to Gym")
-        click("${tag}_up")
-        assertEquals(ActivitiesLevel.Activity("gym"), level)
+        compose.onNodeWithTag("${tag}_day_A_name").assertDoesNotExist()
+        compose.onNodeWithTag("${tag}_day_B_up").assertIsEnabled()
+
+        // The page opens with the way up, named by where it leads, and Back goes there too.
         compose.onNodeWithTag("${tag}_up").assertContentDescriptionEquals("Back to Activities")
-        click("${tag}_up")
+        back()
         assertEquals(ActivitiesLevel.List, level)
+        compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Routine · 3 days")
         compose.onNodeWithTag("${tag}_up").assertDoesNotExist()
+
+        // Opened again, the page is as it was left.
+        click("${tag}_activity_gym")
+        compose.onNodeWithTag("${tag}_day_B_name").assertExists()
     }
 
     /**
@@ -257,7 +259,7 @@ class ActivityPartsTest {
     fun aRefusedNumberKeepsItsFoldOpenAndMovesNothingBelow() {
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
-        activities(draft, ActivitiesLevel.Day("gym", "A"))
+        activities(draft, ActivitiesLevel.Activity("gym"), UnfoldedDay("gym", "A"))
         click("${tag}_exercise_bench_press_plan")
         val squat = top("${tag}_exercise_back_squat")
         val add = top("${tag}_day_A_add_exercise")
@@ -281,26 +283,29 @@ class ActivityPartsTest {
         type("${tag}_exercise_bench_press_start_weight", "1000")
         assertError("${tag}_exercise_bench_press_start_weight", "−200 to 500 kg")
 
-        // Up a level, the day's row says something on its page waits to be fixed.
-        back()
+        // The day's fold says something in it waits to be fixed, and a tap does not fold it away.
         compose.onNodeWithTag("${tag}_activity_gym_day_A").assertTextContains("Something to fix")
         compose.onNodeWithTag("${tag}_activity_gym_day_B").assertTextContains("4 exercises · 12 sets")
+        click("${tag}_activity_gym_day_A")
+        compose.onNodeWithTag("${tag}_day_A_name").assertExists()
     }
 
     /**
-     * A refused number shown again after going up a level opens its fold, and the fold stays open
-     * while it is corrected: the first digit that settles it folds nothing away.
+     * A refused number shown again after going up to the list stands unfolded, routine, day and
+     * exercise, and stays so while it is corrected: the first digit that settles it folds nothing
+     * away.
      */
     @Test
     fun aRefusedNumberShownAgainStaysOpenWhileItIsCorrected() {
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
-        activities(draft, ActivitiesLevel.Day("gym", "A"))
+        activities(draft, ActivitiesLevel.Activity("gym"), UnfoldedDay("gym", "A"))
         click("${tag}_exercise_bench_press_plan")
         type("${tag}_exercise_bench_press_start_weight", "1000")
         assertError("${tag}_exercise_bench_press_start_weight", "−200 to 500 kg")
         back()
-        click("${tag}_activity_gym_day_A")
+        compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Something to fix")
+        click("${tag}_activity_gym")
         assertEquals("1000", input("${tag}_exercise_bench_press_start_weight"))
 
         type("${tag}_exercise_bench_press_start_weight", "2")
@@ -319,7 +324,7 @@ class ActivityPartsTest {
     fun withWeightOffTheWeightFieldsLeaveAndTakeWhatTheyHeld() {
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
-        activities(draft, ActivitiesLevel.Day("gym", "A"))
+        activities(draft, ActivitiesLevel.Activity("gym"), UnfoldedDay("gym", "A"))
         click("${tag}_exercise_bench_press_plan")
         compose.onNodeWithTag("${tag}_exercise_bench_press_weight").assertIsOn()
         type("${tag}_exercise_bench_press_step", "no")
@@ -423,18 +428,17 @@ class ActivityPartsTest {
         compose.onNodeWithTag("${cycling}_add_route").assertExists()
     }
 
-    /** A routine given while an activity is made stays a step of making it: up from its day is that step, across process death too. */
+    /** A routine given while an activity is made is planned in that step, in the routine's box: its first day stands unfolded, and up from there is the list. */
     @Test
-    fun aRoutineDayOpenedWhileMakingAnActivityGoesBackUpToThatStep() {
+    fun aRoutineGivenWhileMakingAnActivityIsPlannedInThatStep() {
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
         activities(draft, ActivitiesLevel.Extras("cycling"))
         click("${tag}_activity_cycling_add_routine")
-        val day = level as ActivitiesLevel.Day
-        assertTrue(day.settingUp)
-        assertEquals(day, ActivitiesLevel.of(day.path))
-        back()
         assertEquals(ActivitiesLevel.Extras("cycling"), level)
+        val day = draft.edited.activity("cycling")!!.routine!!.retainedDays.single()
+        assertEquals("Day A", input("${tag}_day_${day.id}_name"))
+        compose.onNodeWithTag("${tag}_activity_cycling_add_routine").assertDoesNotExist()
         back()
         assertEquals(ActivitiesLevel.List, level)
     }
@@ -475,8 +479,10 @@ class ActivityPartsTest {
         restoration.emulateSavedInstanceStateRestore()
         assertEquals("Gym", input("${tag}_activity_bouldering_name"))
         assertError("${tag}_activity_bouldering_name", "Already in use")
+        // On an activity's page the bar offers the way back up, never Save, which would leave Settings from there.
+        compose.onNodeWithTag("${tag}_save").assertDoesNotExist()
+        click("${tag}_activity_done")
         compose.onNodeWithTag("${tag}_save").assertIsNotEnabled()
-        back()
         click("${tag}_new_activity")
         assertEquals("Swim", input("${tag}_add_activity"))
         back()
@@ -606,14 +612,14 @@ class ActivityPartsTest {
             )
         }
         val whole = ActivitySettingsDraft(testActivityConfiguration(), today)
-        activities(whole, ActivitiesLevel.Day("gym", "A"))
+        activities(whole, ActivitiesLevel.Activity("gym"), UnfoldedDay("gym", "A"))
         compose.onNodeWithTag("${tag}_day_A_keep_day").assertDoesNotExist()
         compose.onNodeWithTag("${tag}_day_A_keep").assertDoesNotExist()
         compose.onNodeWithTag("${tag}_day_A_remove").assertIsEnabled()
         compose.onNodeWithTag("${tag}_exercise_bench_press_remove").assertIsEnabled()
 
         val draft = ActivitySettingsDraft(onlyBench, today)
-        activities(draft, ActivitiesLevel.Day("gym", "A"))
+        activities(draft, ActivitiesLevel.Activity("gym"), UnfoldedDay("gym", "A"))
         compose.onNodeWithTag("${tag}_day_A_keep_day").assertTextEquals("A routine keeps at least one day.")
         compose.onNodeWithTag("${tag}_day_A_remove").assertIsNotEnabled()
         compose.onNodeWithTag("${tag}_exercise_bench_press_remove").assertIsNotEnabled()
@@ -621,19 +627,19 @@ class ActivityPartsTest {
     }
 
     /**
-     * A day added opens on its page, where its exercise waits for a name; removing a day goes back
-     * to its activity, and removing an activity to the list. A level naming what is gone shows the
-     * list.
+     * A day added stands unfolded in the routine's box, where its exercise waits for a name;
+     * removing a day folds it away, and removing an activity goes to the list. A level naming what
+     * is gone shows the list.
      */
     @Test
-    fun aDayAddedOpensOnItsPageAndARemovalGoesUpALevel() {
+    fun aDayAddedStandsUnfoldedAndRemovingTheActivityGoesToTheList() {
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
         activities(draft, ActivitiesLevel.Activity("gym"))
         click("${tag}_activity_gym_routine")
         click("${tag}_activity_gym_add_day")
         val added = draft.edited.activity("gym")!!.routine!!.retainedDays.last()
-        assertEquals(ActivitiesLevel.Day("gym", added.id), level)
+        assertEquals(ActivitiesLevel.Activity("gym"), level)
         assertEquals("Day D", input("${tag}_day_${added.id}_name"))
         // A new exercise is not scolded for a name nobody has typed yet; Save still waits for one.
         assertNoError(nameFieldOf(added.exercises.single().id))
@@ -641,31 +647,30 @@ class ActivityPartsTest {
 
         click("${tag}_day_${added.id}_remove")
         click("${tag}_day_${added.id}_remove")
-        assertEquals(ActivitiesLevel.Activity("gym"), level)
         compose.onNodeWithTag("${tag}_activity_gym_day_${added.id}").assertDoesNotExist()
+        compose.onNodeWithTag("${tag}_activity_gym_day_A").assertExists()
         assertFalse(draft.heldBack)
 
         click("${tag}_activity_gym_remove")
         click("${tag}_activity_gym_remove")
         assertEquals(ActivitiesLevel.List, level)
         compose.onNodeWithTag("${tag}_activity_gym").assertDoesNotExist()
-        level = ActivitiesLevel.Day("gym", "A")
+        level = ActivitiesLevel.Activity("gym")
         compose.waitForIdle()
         compose.onNodeWithTag("${tag}_activity_bouldering").assertExists()
     }
 
     private fun nameFieldOf(exerciseId: String) = "${tag}_exercise_${exerciseId}_name"
 
-    /** Removed, the routine's days leave the page and what their fields held goes with them, so Save is no longer held back; added again, the activity gets a first day, on its page. */
+    /** Removed, the routine's days leave the page and what their fields held goes with them, so Save is no longer held back; added again, the activity gets a first day, unfolded in the routine's box. */
     @Test
     fun removingTheRoutineHidesItsDaysAndDropsWhatTheirFieldsHeld() {
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
-        activities(draft, ActivitiesLevel.Day("gym", "A"))
+        activities(draft, ActivitiesLevel.Activity("gym"), UnfoldedDay("gym", "A"))
         click("${tag}_exercise_bench_press_plan")
         type("${tag}_exercise_bench_press_step", "no")
         assertTrue(draft.heldBack)
-        back()
         click("${tag}_activity_gym_remove_routine")
         click("${tag}_activity_gym_remove_routine")
         compose.onNodeWithTag("${tag}_activity_gym_day_A").assertDoesNotExist()
@@ -674,15 +679,12 @@ class ActivityPartsTest {
         assertFalse(draft.heldBack)
         click("${tag}_activity_gym_add_routine")
         val added = draft.edited.activity("gym")!!.routine!!.retainedDays.single()
-        assertEquals(ActivitiesLevel.Day("gym", added.id), level)
+        assertEquals(ActivitiesLevel.Activity("gym"), level)
         assertEquals(listOf("A", "B", "C"), draft.edited.activity("gym")!!.routine!!.days.filter { it.removed }.map { it.id })
         assertEquals("Day D", added.label)
-        // Its exercise waits for a name, which the day's row says until it has one.
-        back()
+        // Its exercise waits for a name, which the day's fold says until it has one.
         compose.onNodeWithTag("${tag}_activity_gym_day_${added.id}").assertTextContains("Something to fix")
-        click("${tag}_activity_gym_day_${added.id}")
         type(nameFieldOf(added.exercises.single().id), "Squat")
-        back()
         compose.onNodeWithTag("${tag}_activity_gym_day_${added.id}").assertTextContains("1 exercise · 3 sets")
         back()
         compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Routine · 1 day")
