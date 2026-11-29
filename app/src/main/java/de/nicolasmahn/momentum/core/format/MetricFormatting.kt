@@ -57,10 +57,11 @@ fun typedDecimal(raw: String): String {
 }
 
 /**
- * [parseTypedNumber] accepting an optional trailing "kg", in any case. The suffix is removed
- * without converting the value; callers remain responsible for its unit.
+ * [parseTypedNumber] accepting an optional trailing "kg", "lb" or "lbs", in any case. The suffix
+ * is removed without converting the value; callers remain responsible for its unit.
  */
-fun parseMetricNumber(raw: String): Double? = parseTypedNumber(raw.trim().lowercase(Locale.ROOT).removeSuffix("kg"))
+fun parseMetricNumber(raw: String): Double? =
+    parseTypedNumber(raw.trim().lowercase(Locale.ROOT).removeSuffix("kg").removeSuffix("lbs").removeSuffix("lb"))
 
 private const val MinusSign = '\u2212'
 private const val ArabicDecimalSeparator = '\u066B'

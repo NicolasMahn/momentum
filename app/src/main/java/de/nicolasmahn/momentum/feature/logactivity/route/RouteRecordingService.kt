@@ -24,6 +24,7 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.app.activityDestinationPendingIntent
 import de.nicolasmahn.momentum.core.locale.locale
 import de.nicolasmahn.momentum.core.locale.withAppLanguage
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.route.LocationFix
 import de.nicolasmahn.momentum.domain.activity.route.RouteRecording
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +50,9 @@ internal class RouteRecordingService : Service() {
     private var listening = false
     private var shown: String? = null
 
+    /** The unit the notification says the distance in: the screen that starts the service hands over the one Activity is set to. */
+    private var unit = DistanceUnit.Kilometers
+
     // Not the platform's LocationListener: before Android 11 it has no default for the provider
     // callbacks, and switching location off mid-run would end the app.
     private val listener = LocationListenerCompat { location ->
@@ -59,6 +63,7 @@ internal class RouteRecordingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        intent?.getStringExtra(UnitExtra)?.let(DistanceUnit::fromStorageId)?.let { unit = it }
         val recording = recorder.recording.value
         createChannel(this)
         // Android ends the app unless a service started this way goes to the foreground, even one
@@ -117,7 +122,7 @@ internal class RouteRecordingService : Service() {
 
     private fun notificationText(recording: RouteRecording): String {
         val context = withAppLanguage()
-        return context.getString(R.string.activity_route_kilometers, formatKilometers(recording.route.distanceMeters, context.resources.locale))
+        return context.getString(unit.words.distance, formatDistance(recording.route.distanceMeters, unit, context.resources.locale))
     }
 
     private fun notification(recording: RouteRecording): Notification {
@@ -156,9 +161,11 @@ internal class RouteRecordingService : Service() {
         private const val FixIntervalMillis = 1_000L
         private const val MaxFixAgeMillis = 10_000L
 
-        /** Starts measuring the recording the recorder holds; the screen calls it on start and on resume, while it is in front. */
-        fun start(context: Context) {
-            ContextCompat.startForegroundService(context, Intent(context, RouteRecordingService::class.java))
+        private const val UnitExtra = "distanceUnit"
+
+        /** Starts measuring the recording the recorder holds, its distance said in [unit]; the screen calls it on start and on resume, while it is in front. */
+        fun start(context: Context, unit: DistanceUnit) {
+            ContextCompat.startForegroundService(context, Intent(context, RouteRecordingService::class.java).putExtra(UnitExtra, unit.storageId))
         }
 
         /** Whether the phone has GPS at all; without it there is nothing to record a route with. */

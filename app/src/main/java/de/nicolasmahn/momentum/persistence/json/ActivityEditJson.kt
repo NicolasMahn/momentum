@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.persistence.json
 
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.routine.ExerciseWeight
@@ -27,6 +29,8 @@ private fun ActivityEdit.encode(): JSONObject = when (this) {
     is ActivityEdit.SetIcon -> edit("icon").put("icon", icon.storageId)
     is ActivityEdit.SetHue -> edit("hue").put("hue", hue.storageId)
     is ActivityEdit.SetLogsDuration -> edit("logsDuration").put("logsDuration", logsDuration)
+    is ActivityEdit.SetDistanceUnit -> edit("distanceUnit").put("unit", unit.storageId)
+    is ActivityEdit.SetWeightUnit -> edit("weightUnit").put("unit", unit.storageId)
     is ActivityEdit.SetWeek -> edit("week").put("week", plan.encode())
     is ActivityEdit.SetTokenSteps -> edit("tokenSteps").put("tokenSteps", steps.encode())
     is ActivityEdit.SetWhenAway -> edit("whenAway").put("whenAway", whenAway.storageId)
@@ -62,6 +66,8 @@ private fun JSONObject.decodeActivityEdit(): ActivityEdit = when (val kind = tex
     "icon" -> ActivityEdit.SetIcon(icon())
     "hue" -> ActivityEdit.SetHue(ViewHue.fromStorageId(text("hue")) ?: error("Unknown hue"))
     "logsDuration" -> ActivityEdit.SetLogsDuration(get("logsDuration") as? Boolean ?: error("logsDuration must be a Boolean"))
+    "distanceUnit" -> ActivityEdit.SetDistanceUnit(DistanceUnit.fromStorageId(text("unit")) ?: error("Unknown distance unit"))
+    "weightUnit" -> ActivityEdit.SetWeightUnit(WeightUnit.fromStorageId(text("unit")) ?: error("Unknown weight unit"))
     "week" -> ActivityEdit.SetWeek(getJSONObject("week").decodeWeekPlan())
     "tokenSteps" -> ActivityEdit.SetTokenSteps(getJSONObject("tokenSteps").decodeActivityTokenSteps())
     "whenAway" -> ActivityEdit.SetWhenAway(WhenAway.fromStorageId(text("whenAway")) ?: error("Unknown whenAway"))

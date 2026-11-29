@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
@@ -279,9 +281,9 @@ class ActivityPartsTest {
         type("${tag}_exercise_bench_press_start_weight", "22,5")
         assertNoError("${tag}_exercise_bench_press_start_weight")
         type("${tag}_exercise_bench_press_step", "0.2")
-        assertError("${tag}_exercise_bench_press_step", "0.25 to 20 kg")
-        type("${tag}_exercise_bench_press_start_weight", "1000")
-        assertError("${tag}_exercise_bench_press_start_weight", "−200 to 500 kg")
+        assertError("${tag}_exercise_bench_press_step", "0.25 to 45 kg")
+        type("${tag}_exercise_bench_press_start_weight", "2000")
+        assertError("${tag}_exercise_bench_press_start_weight", "−450 to 1100 kg")
 
         // The day's fold says something in it waits to be fixed, and a tap does not fold it away.
         compose.onNodeWithTag("${tag}_activity_gym_day_A").assertTextContains("Something to fix")
@@ -301,12 +303,12 @@ class ActivityPartsTest {
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
         activities(draft, ActivitiesLevel.Activity("gym"), UnfoldedDay("gym", "A"))
         click("${tag}_exercise_bench_press_plan")
-        type("${tag}_exercise_bench_press_start_weight", "1000")
-        assertError("${tag}_exercise_bench_press_start_weight", "−200 to 500 kg")
+        type("${tag}_exercise_bench_press_start_weight", "2000")
+        assertError("${tag}_exercise_bench_press_start_weight", "−450 to 1100 kg")
         back()
         compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Something to fix")
         click("${tag}_activity_gym")
-        assertEquals("1000", input("${tag}_exercise_bench_press_start_weight"))
+        assertEquals("2000", input("${tag}_exercise_bench_press_start_weight"))
 
         type("${tag}_exercise_bench_press_start_weight", "2")
         assertNoError("${tag}_exercise_bench_press_start_weight")
@@ -388,6 +390,28 @@ class ActivityPartsTest {
         type("${tag}_activity_cycling_name", "Bike")
         assertNoError("${tag}_activity_cycling_name")
         assertFalse(draft.heldBack)
+    }
+
+    /** Under the list stand the units Activity speaks in: kilometres and kilograms until a person chooses miles or pounds. */
+    @Test
+    fun theUnitsAreChosenUnderTheListAndAnExerciseSaysItsWeightsInThem() {
+        showScrolling()
+        val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
+        activities(draft)
+        compose.onNodeWithTag("${tag}_distance_km").assertIsSelected()
+        compose.onNodeWithTag("${tag}_weight_kg").assertIsSelected()
+
+        click("${tag}_distance_mi")
+        click("${tag}_weight_lb")
+        assertEquals(DistanceUnit.Miles, draft.edited.distanceUnit)
+        assertEquals(WeightUnit.Pounds, draft.edited.weightUnit)
+        compose.onNodeWithTag("${tag}_distance_mi").assertIsSelected()
+        // The numbers stay; the word beside them is the new one.
+        assertEquals(testActivityConfiguration().routineExercise("bench_press"), draft.edited.routineExercise("bench_press"))
+        click("${tag}_activity_gym")
+        click("${tag}_activity_gym_routine")
+        click("${tag}_activity_gym_day_A")
+        compose.onNodeWithTag("${tag}_exercise_bench_press_plan").assertTextContains("3 sets · 8–10 reps · ±2.5 lb")
     }
 
     /**

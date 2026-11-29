@@ -73,9 +73,11 @@
     <string name="activity_gym_preset_last">Zuvor</string>
     <string name="activity_gym_preset_last_description">Letztes Training übernehmen</string>
     <!-- %s: the step in kilograms, for example "2.5". -->
-    <string name="activity_gym_weight_down">Jeden Satz um %s kg verringern</string>
-    <string name="activity_gym_weight_up">Jeden Satz um %s kg erhöhen</string>
+    <string name="activity_gym_weight">%1$s %2$s</string>
+    <string name="activity_gym_weight_down">Jeden Satz um %1$s %2$s verringern</string>
+    <string name="activity_gym_weight_up">Jeden Satz um %1$s %2$s erhöhen</string>
     <string name="activity_gym_weight_field">kg</string>
+    <string name="activity_gym_weight_field_lb">lb</string>
     <string name="activity_gym_reps_field">Wdh.</string>
     <string name="activity_gym_save_set_failed">Der Satz konnte nicht gespeichert werden. Versuch es noch einmal.</string>
     <string name="activity_gym_save_sets_failed">Die Sätze konnten nicht gespeichert werden. Versuch es noch einmal.</string>
@@ -89,7 +91,7 @@
     <!-- A set's load. BW is bodyweight: nothing on the bar. -->
     <string name="activity_gym_load_bodyweight">KG</string>
     <!-- Bodyweight with an assist band taking %s kilograms off, for example "BW −3 kg". -->
-    <string name="activity_gym_load_assisted">KG −%s kg</string>
+    <string name="activity_gym_load_assisted">KG −%1$s %2$s</string>
     <!-- %1$s: the load, for example "25 kg"; %2$s: the reps, for example "10" or "10 · 9 · 9". -->
     <string name="activity_gym_set">%1$s × %2$s</string>
 
@@ -149,7 +151,7 @@
     <string name="activity_settings_exercise_name">Übung</string>
     <string name="activity_settings_day_lettered">Tag %s</string>
     <string name="activity_settings_reps_range">%1$d–%2$d Wdh.</string>
-    <string name="activity_settings_step_summary">±%s kg</string>
+    <string name="activity_settings_step_summary">±%1$s %2$s</string>
     <string name="activity_settings_sets">Sätze</string>
     <string name="activity_settings_target">Vorgabe</string>
     <string name="activity_settings_reps_from">Wdh. von</string>
@@ -159,8 +161,8 @@
     <string name="activity_settings_reps_invalid">1–100</string>
     <string name="activity_settings_reps_at_most">Höchstens %d</string>
     <string name="activity_settings_reps_at_least">Mindestens %d</string>
-    <string name="activity_settings_weight_invalid">−200 bis 500 kg</string>
-    <string name="activity_settings_step_invalid">0,25 bis 20 kg</string>
+    <string name="activity_settings_weight_invalid">−450 bis 1100 %s</string>
+    <string name="activity_settings_step_invalid">0,25 bis 45 %s</string>
     <string name="activity_settings_add_exercise">Übung hinzufügen</string>
     <string name="activity_settings_add_day">Tag hinzufügen</string>
     <string name="activity_settings_last_day">Eine Routine behält mindestens einen Tag.</string>
@@ -193,6 +195,10 @@
     <string name="activity_route_open">Zurück zur Aufzeichnung: %s</string>
     <string name="activity_route_open_paused">Zurück zur Aufzeichnung: %s (pausiert)</string>
     <string name="activity_route_kilometers">%s km</string>
+    <string name="activity_route_miles">%s mi</string>
+    <string name="activity_route_speed_miles">%s mph</string>
+    <string name="activity_route_stat_pace_miles">Zeit pro Meile</string>
+    <string name="activity_route_bars_top_miles">bis %s mph</string>
     <string name="activity_route_speed">%s km/h</string>
     <string name="activity_route_pace">%s min</string>
     <string name="activity_route_stat_now">Jetzt</string>
@@ -215,4 +221,13 @@
     <string name="activity_settings_add_route">GPS-Aufzeichnung hinzufügen</string>
     <string name="activity_settings_remove_route">GPS-Aufzeichnung entfernen</string>
     <string name="activity_settings_route_note">Der heutige Eintrag bietet „Aufzeichnung starten“: Strecke, Zeit, Geschwindigkeit und der Weg auf einer Karte. Die Strecke bleibt bei deinen Einträgen und geht nie an den Kartenserver. Die Karte kommt von Momentums Server, der den gezeigten Ausschnitt sieht.</string>
+    <string name="activity_settings_units">Einheiten</string>
+    <string name="activity_settings_distance_unit">Strecke</string>
+    <string name="activity_settings_distance_km">Kilometer</string>
+    <string name="activity_settings_distance_mi">Meilen</string>
+    <string name="activity_settings_distance_unit_note">Jede aufgezeichnete Strecke wird darin angezeigt, auch frühere.</string>
+    <string name="activity_settings_weight_unit">Gewichte</string>
+    <string name="activity_settings_weight_kg">Kilogramm</string>
+    <string name="activity_settings_weight_lb">Pfund</string>
+    <string name="activity_settings_weight_unit_note">Die Änderung rechnet nichts um: Die Zahlen einer Routine bleiben, wie sie eingetragen wurden.</string>
 </resources>

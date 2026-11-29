@@ -284,7 +284,7 @@ class WorkoutEditorTest {
         assertEquals("2.5", input("workout_ex_hang_step_field"))
 
         val before = writes
-        type("workout_ex_hang_step_field", "25")
+        type("workout_ex_hang_step_field", "50")
         click("workout_ex_hang_step_save")
         assertEquals(before, writes)
         compose.onNodeWithTag("workout_ex_hang_step_field").assertExists()

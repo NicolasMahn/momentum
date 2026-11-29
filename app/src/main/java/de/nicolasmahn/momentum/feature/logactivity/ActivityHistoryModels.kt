@@ -12,7 +12,8 @@ import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.activityRules
 import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
-import de.nicolasmahn.momentum.feature.logactivity.route.KilometerDecimals
+import de.nicolasmahn.momentum.feature.logactivity.route.DistanceDecimals
+import de.nicolasmahn.momentum.feature.logactivity.route.words
 import de.nicolasmahn.momentum.feature.logactivity.route.formatClock
 
 /**
@@ -66,7 +67,7 @@ fun activityTimelineForDate(
                 // A recorded route says how far and for how long, to the second; its minutes are that same time.
                 detail = entry.route?.let { route ->
                     listOf(
-                        uiText(R.string.activity_route_kilometers, UiText.Number(route.distanceMeters / 1000, decimals = KilometerDecimals)),
+                        uiText(rules.distanceUnit.words.distance, UiText.Number(route.distanceMeters / rules.distanceUnit.meters, decimals = DistanceDecimals)),
                         UiText.Verbatim(formatClock(route.seconds)),
                     ).joinedBy(" · ")
                 } ?: entry.durationMinutes?.let { uiText(R.string.activity_duration_minutes, it) },

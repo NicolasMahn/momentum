@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.persistence.backup
 
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.LoggedViewKind
@@ -49,6 +51,8 @@ internal object CurrentBackupFixture {
                 ListedActivity("act_run", "Running", ViewIcon.Running, recordsRoute = true)),
             mo = TrackerMoPolicy(true, MoMotif.Running),
             logsDuration = true,
+            distanceUnit = DistanceUnit.Miles,
+            weightUnit = WeightUnit.Pounds,
         ),
         sessions = listOf(WorkoutSession("session", "act_climb", "route_a", "2026-10-14", 102,
             listOf(ExerciseLog("pull", "Original exercise name", listOf(LoggedSet(-15.0, 8.0), LoggedSet(null, 6.0)))), 75)),

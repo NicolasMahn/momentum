@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.persistence
 
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.checklist.ChecklistRewards
 import de.nicolasmahn.momentum.domain.measurement.applyingMeasurementEdits
 import de.nicolasmahn.momentum.domain.measurement.EarlierWeeks
@@ -88,6 +90,8 @@ class StoredGrowthTest {
             AddedField(StoredPayload.TrackerState, "substances", "icon", WhenAbsent.Fallback("science")),
             AddedField(StoredPayload.TrackerState, "substances", "hue", WhenAbsent.Fallback("pink")),
             AddedField(StoredPayload.TrackerState, "activity", "logsDuration", WhenAbsent.Fallback(false)),
+            AddedField(StoredPayload.TrackerState, "activity", "distanceUnit", WhenAbsent.Fallback("km")),
+            AddedField(StoredPayload.TrackerState, "activity", "weightUnit", WhenAbsent.Fallback("kg")),
             AddedField(StoredPayload.TrackerState, "activity.activities[]", "recordsRoute", WhenAbsent.Fallback(false)),
             AddedField(StoredPayload.TrackerState, "activityEntries[]", "route", WhenAbsent.NotRecorded),
             AddedField(StoredPayload.PassChoices, "", "checkpointChoices", WhenAbsent.NoRecords),
@@ -113,6 +117,9 @@ class StoredGrowthTest {
         assertEquals(ViewHue.Pink, state.substances.hue)
         // Activity asks for no duration until Settings switches it on, and what was recorded stays.
         assertEquals(false, requireNotNull(state.activity).logsDuration)
+        // Routes were measured in kilometres and weights said in kilograms before either could be chosen.
+        assertEquals(DistanceUnit.Kilometers, requireNotNull(state.activity).distanceUnit)
+        assertEquals(WeightUnit.Kilograms, requireNotNull(state.activity).weightUnit)
         assertTrue(state.sessions.any { it.durationMinutes != null })
         // The choices schema 32 stored name whole tasks alone: no checkpoint and no week was chosen.
         val choices = PassChoicesCodec.decode(older.stores.getValue(PreferencesTrackerRepository.PREFERENCES_NAME).getValue(PreferencesPassChoiceRepository.SettingsKey))

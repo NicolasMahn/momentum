@@ -45,6 +45,12 @@ sealed interface ActivityEdit {
     /** Whether logging an activity asks how long it took. Turning it off removes the field and no recorded duration. */
     data class SetLogsDuration(val logsDuration: Boolean) : ActivityEdit
 
+    /** The unit routes are measured in. Routes are stored as points, so every one of them reads in it at once. */
+    data class SetDistanceUnit(val unit: DistanceUnit) : ActivityEdit
+
+    /** The unit a routine's weights are said in. The numbers stay as they were typed. */
+    data class SetWeightUnit(val unit: WeightUnit) : ActivityEdit
+
     /**
      * The week's chosen days with what is planned on each, from today on. Fewer days on holiday
      * is for more than one day a week, so one day turns it into still due in the same edit, and a
@@ -141,6 +147,8 @@ fun ActivityConfiguration.applyEdit(edit: ActivityEdit, today: LocalDate, firstR
     is ActivityEdit.SetIcon -> copy(icon = edit.icon)
     is ActivityEdit.SetHue -> copy(hue = edit.hue)
     is ActivityEdit.SetLogsDuration -> copy(logsDuration = edit.logsDuration)
+    is ActivityEdit.SetDistanceUnit -> copy(distanceUnit = edit.unit)
+    is ActivityEdit.SetWeightUnit -> copy(weightUnit = edit.unit)
     is ActivityEdit.SetWeek -> edit.plan.size.let { days ->
         copy(
             week = week.changedFrom(today, edit.plan),

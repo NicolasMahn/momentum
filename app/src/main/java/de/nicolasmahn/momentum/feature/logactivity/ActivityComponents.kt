@@ -70,6 +70,7 @@ import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.platformAnimationsEnabled
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import de.nicolasmahn.momentum.domain.activity.activityNameKey
 import de.nicolasmahn.momentum.feature.logactivity.gym.formatExerciseSets
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteMap
@@ -469,12 +470,12 @@ private fun ActivityTimelineRow(
                     ) {
                         // Indented under the row's text, not under its icon, so the sets and the
                         // speed read as the record's own detail; the map takes the whole width.
-                        if (workout != null) Box(Modifier.padding(start = RowTextInset)) { WorkoutSetReview(workout) }
+                        if (workout != null) Box(Modifier.padding(start = RowTextInset)) { WorkoutSetReview(workout, configuration.weightUnit) }
                         if (route != null) {
                             // How far and for how long stand in the row above; these say how fast.
-                            RouteStats(route = route, modifier = Modifier.padding(start = RowTextInset))
+                            RouteStats(route = route, unit = configuration.distanceUnit, modifier = Modifier.padding(start = RowTextInset))
                             RouteMap(route = route, finished = true, testTag = "activity_route_map_${item.id}")
-                            route.speedBars()?.let { RouteSpeedBars(it) }
+                            route.speedBars()?.let { RouteSpeedBars(it, configuration.distanceUnit) }
                         }
                     }
                 }
@@ -553,7 +554,7 @@ private fun QuietIconButton(
  * same load four times over.
  */
 @Composable
-private fun WorkoutSetReview(source: ActivityTimelineSource.Workout) {
+private fun WorkoutSetReview(source: ActivityTimelineSource.Workout, unit: WeightUnit) {
     val loggedExercises = source.session.exerciseLogs.filter { it.sets.isNotEmpty() }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         loggedExercises.forEach { exerciseLog ->
@@ -572,7 +573,7 @@ private fun WorkoutSetReview(source: ActivityTimelineSource.Workout) {
                     maxLines = 2,
                 )
                 Text(
-                    text = formatExerciseSets(exerciseLog.sets).resolve(),
+                    text = formatExerciseSets(exerciseLog.sets, unit).resolve(),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -195,7 +195,7 @@ class ActivitySettingsDraftTest {
         draft.typeNumber(bench, ExerciseNumber.StartWeight, "-19")
         assertEquals(-19.0, bench().weight!!.startKg, 0.0)
         assertEquals("-19", draft.numberText(bench, ExerciseNumber.StartWeight))
-        listOf("", "abc", "600", "-201", "1.234", "1e2").forEach { refused ->
+        listOf("", "abc", "1200", "-451", "1.234", "1e2").forEach { refused ->
             draft.typeNumber(bench, ExerciseNumber.StartWeight, refused)
             assertTrue(refused, draft.numberRefused(bench, ExerciseNumber.StartWeight))
             assertEquals(refused, -19.0, bench().weight!!.startKg, 0.0)

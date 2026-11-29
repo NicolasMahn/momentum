@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.logactivity.gym
 
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.core.text.UiText
@@ -13,6 +14,18 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class WorkoutFormattingTest {
+    // Kilograms unless a test says otherwise: the unit is a word beside the number.
+    private fun formatSetLoad(weight: Double) = formatSetLoad(weight, WeightUnit.Kilograms)
+    private fun formatExerciseSets(sets: List<LoggedSet>) = formatExerciseSets(sets, WeightUnit.Kilograms)
+    private fun formatAverageWorkoutSummary(summary: ExerciseWorkoutSummary) = formatAverageWorkoutSummary(summary, WeightUnit.Kilograms)
+
+    @Test
+    fun aWeightIsSaidInTheUnitActivityIsSetToAndItsNumberStays() {
+        assertEquals("135 lb", formatSetLoad(135.0, WeightUnit.Pounds))
+        assertEquals("BW −20 lb", formatSetLoad(-20.0, WeightUnit.Pounds))
+        assertEquals("135 lb × 5 · 5", formatExerciseSets(listOf(LoggedSet(135.0, 5.0), LoggedSet(135.0, 5.0)), WeightUnit.Pounds))
+    }
+
     @Test
     fun formatSetLoad_readsAssistanceAsBodyweightMinusTheBand() {
         assertEquals("BW −3 kg", formatSetLoad(-3.0))

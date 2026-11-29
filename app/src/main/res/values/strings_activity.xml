@@ -73,9 +73,12 @@
     <string name="activity_gym_preset_last">Last</string>
     <string name="activity_gym_preset_last_description">Use last workout</string>
     <!-- %s: the step in kilograms, for example "2.5". -->
-    <string name="activity_gym_weight_down">Take %s kg off every set</string>
-    <string name="activity_gym_weight_up">Add %s kg to every set</string>
+    <!-- %1$s: a weight's number; %2$s: its unit, "kg" or "lb" as Activity's settings say. -->
+    <string name="activity_gym_weight">%1$s %2$s</string>
+    <string name="activity_gym_weight_down">Take %1$s %2$s off every set</string>
+    <string name="activity_gym_weight_up">Add %1$s %2$s to every set</string>
     <string name="activity_gym_weight_field">kg</string>
+    <string name="activity_gym_weight_field_lb">lb</string>
     <string name="activity_gym_reps_field">reps</string>
     <string name="activity_gym_save_set_failed">Couldn\'t save this set. Try again.</string>
     <string name="activity_gym_save_sets_failed">Couldn\'t save these sets. Try again.</string>
@@ -89,7 +92,7 @@
     <!-- A set's load. BW is bodyweight: nothing on the bar. -->
     <string name="activity_gym_load_bodyweight">BW</string>
     <!-- Bodyweight with an assist band taking %s kilograms off, for example "BW −3 kg". -->
-    <string name="activity_gym_load_assisted">BW −%s kg</string>
+    <string name="activity_gym_load_assisted">BW −%1$s %2$s</string>
     <!-- %1$s: the load, for example "25 kg"; %2$s: the reps, for example "10" or "10 · 9 · 9". -->
     <string name="activity_gym_set">%1$s × %2$s</string>
 
@@ -173,7 +176,7 @@
     <!-- The fold of an exercise's numbers reads them out, for example "3 sets · 8–10 reps · ±2.5 kg". Inside it: %1$d and %2$d, the rep range's ends. -->
     <string name="activity_settings_reps_range">%1$d–%2$d reps</string>
     <!-- Inside that summary: what the − and + buttons add and take. %s: the step in kilograms, for example "2.5". -->
-    <string name="activity_settings_step_summary">±%s kg</string>
+    <string name="activity_settings_step_summary">±%1$s %2$s</string>
     <!-- The exercise's numbers: a stepper and typed fields, each labelled, with the rule in the label's place while a field holds no number it may. -->
     <string name="activity_settings_sets">Sets</string>
     <string name="activity_settings_target">Target</string>
@@ -185,8 +188,8 @@
     <!-- Where "from" is above "to", or "to" below "from". %d: the other end. -->
     <string name="activity_settings_reps_at_most">At most %d</string>
     <string name="activity_settings_reps_at_least">At least %d</string>
-    <string name="activity_settings_weight_invalid">−200 to 500 kg</string>
-    <string name="activity_settings_step_invalid">0.25 to 20 kg</string>
+    <string name="activity_settings_weight_invalid">−450 to 1100 %s</string>
+    <string name="activity_settings_step_invalid">0.25 to 45 %s</string>
     <string name="activity_settings_add_exercise">Add an exercise</string>
     <string name="activity_settings_add_day">Add a day</string>
     <!-- Why the remove button of the last day, or of a day's last exercise, is disabled. -->
@@ -229,6 +232,11 @@
     <string name="activity_route_open_paused">Go back to the recording: %s (paused)</string>
     <!-- %s: kilometres in the screen's decimal style, for example "2.31". -->
     <string name="activity_route_kilometers">%s km</string>
+    <!-- The same in miles, for a person who chose them in Activity's settings. -->
+    <string name="activity_route_miles">%s mi</string>
+    <string name="activity_route_speed_miles">%s mph</string>
+    <string name="activity_route_stat_pace_miles">Time per mile</string>
+    <string name="activity_route_bars_top_miles">up to %s mph</string>
     <!-- %s: kilometres an hour over the whole recording, for example "10.8". -->
     <string name="activity_route_speed">%s km/h</string>
     <!-- %s: minutes and seconds a kilometre took, for example "5:32". -->
@@ -261,4 +269,14 @@
     <string name="activity_settings_add_route">Add GPS recording</string>
     <string name="activity_settings_remove_route">Remove GPS recording</string>
     <string name="activity_settings_route_note">Today\'s log offers Start recording: distance, time, speed and the route on a map. The route is kept with your records and never sent to the map server. The map is loaded from Momentum\'s server, which sees the area it shows.</string>
+    <!-- Under the list of activities: the units Activity speaks in, about every activity alike. -->
+    <string name="activity_settings_units">Units</string>
+    <string name="activity_settings_distance_unit">Distance</string>
+    <string name="activity_settings_distance_km">Kilometres</string>
+    <string name="activity_settings_distance_mi">Miles</string>
+    <string name="activity_settings_distance_unit_note">Every recorded route is shown in it, earlier ones too.</string>
+    <string name="activity_settings_weight_unit">Weights</string>
+    <string name="activity_settings_weight_kg">Kilograms</string>
+    <string name="activity_settings_weight_lb">Pounds</string>
+    <string name="activity_settings_weight_unit_note">Changing it converts nothing: a routine\'s numbers stay as they were entered.</string>
 </resources>

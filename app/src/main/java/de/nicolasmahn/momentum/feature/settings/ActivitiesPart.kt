@@ -1,5 +1,11 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import de.nicolasmahn.momentum.feature.logactivity.gym.symbol
+import androidx.compose.foundation.layout.fillMaxHeight
+import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
+import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalContext
@@ -245,6 +251,65 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
             testTag = "${testTag}_new_activity",
         )
         DurationSwitch(logsDuration = view.logsDuration, testTag = testTag) { draft.logDuration(it) }
+        UnitChoices(view = view, draft = draft, testTag = testTag)
+    }
+}
+
+/**
+ * The units Activity speaks in. They are about every activity alike, so they stand under the list
+ * and on no activity's page: what a route's distance and speed are measured in, which changes how
+ * every route reads, and the word beside a routine's weights, which changes no number. A choice
+ * is tagged `<testTag>_distance_<unit>` or `<testTag>_weight_<unit>`.
+ */
+@Composable
+private fun UnitChoices(view: ActivityConfiguration, draft: ActivitySettingsDraft, testTag: String) {
+    EditorGroup(stringResource(R.string.activity_settings_units)) {
+        UnitChoice(
+            label = stringResource(R.string.activity_settings_distance_unit),
+            note = stringResource(R.string.activity_settings_distance_unit_note),
+            options = DistanceUnit.entries,
+            chosen = view.distanceUnit,
+            name = { stringResource(if (it == DistanceUnit.Kilometers) R.string.activity_settings_distance_km else R.string.activity_settings_distance_mi) },
+            tag = { "${testTag}_distance_${it.storageId}" },
+            onChoose = { draft.measureIn(it) },
+        )
+        UnitChoice(
+            label = stringResource(R.string.activity_settings_weight_unit),
+            note = stringResource(R.string.activity_settings_weight_unit_note),
+            options = WeightUnit.entries,
+            chosen = view.weightUnit,
+            name = { stringResource(if (it == WeightUnit.Kilograms) R.string.activity_settings_weight_kg else R.string.activity_settings_weight_lb) },
+            tag = { "${testTag}_weight_${it.storageId}" },
+            onChoose = { draft.weighIn(it) },
+        )
+    }
+}
+
+/** One unit to choose: what it is the unit of, the units side by side, and what choosing does. */
+@Composable
+private fun <T> UnitChoice(
+    label: String,
+    note: String,
+    options: List<T>,
+    chosen: T,
+    name: @Composable (T) -> String,
+    tag: (T) -> String,
+    onChoose: (T) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+        MomentumChoiceTileRow {
+            options.forEach { option ->
+                MomentumChoiceTile(
+                    label = name(option),
+                    selected = option == chosen,
+                    onClick = { onChoose(option) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    testTag = tag(option),
+                )
+            }
+        }
+        EditorNote(note)
     }
 }
 
@@ -644,7 +709,8 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
     var open by rememberSaveable(exercise.id) { mutableStateOf(false) }
     // One just added waits for its name without calling it missing until something was typed.
     var typedIn by rememberSaveable(exercise.id) { mutableStateOf(draft.textOf(key) != "") }
-    val kg = stringResource(R.string.activity_gym_weight_field)
+    // The unit is a word beside the numbers, the one Activity's units say.
+    val kg = stringResource(draft.edited.weightUnit.symbol)
     val refused = ExerciseNumber.entries.any { draft.numberRefused(exercise.id, it) }
     MomentumPopOut(open = open || refused, onClose = { if (!refused) open = false }) {
         Column(modifier = Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -677,7 +743,7 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
             LaunchedEffect(refused) { if (refused) open = true }
             MomentumDisclosure(
                 label = stringResource(R.string.activity_settings_target),
-                summary = exerciseSummary(exercise, locale),
+                summary = exerciseSummary(exercise, kg, locale),
                 expanded = open || refused,
                 onExpandedChange = { if (!refused) open = it },
                 testTag = "${tag}_plan",
@@ -720,17 +786,17 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
 
 /** What an exercise asks, in one line: its sets, its rep range and, done with a weight, the step of its − and + buttons. */
 @Composable
-private fun exerciseSummary(exercise: RoutineExercise, locale: Locale): String = listOfNotNull(
+private fun exerciseSummary(exercise: RoutineExercise, weightUnit: String, locale: Locale): String = listOfNotNull(
     pluralStringResource(R.plurals.activity_sets, exercise.sets, exercise.sets),
     stringResource(R.string.activity_settings_reps_range, exercise.reps.first, exercise.reps.last),
-    exercise.weight?.let { stringResource(R.string.activity_settings_step_summary, formatMetricNumber(it.stepKg, locale)) },
+    exercise.weight?.let { stringResource(R.string.activity_settings_step_summary, formatMetricNumber(it.stepKg, locale), weightUnit) },
 ).joinToString(" · ")
 
 /**
  * One typed number of an exercise, kept by the draft as typed ([ActivitySettingsDraft.typeNumber]):
  * [text] is the number as the exercise has it, shown while nothing typed waits. Refused text says
  * the rule in the label's place: a count of reps, the other end of the range where that is what
- * refuses it, or the kilograms a weight or a step may be.
+ * refuses it, or what a weight or a step may be.
  */
 @Composable
 private fun ExerciseNumberField(
@@ -753,8 +819,8 @@ private fun ExerciseNumberField(
         error = when {
             !refused -> null
             bound != null -> stringResource(if (number == ExerciseNumber.RepsFrom) R.string.activity_settings_reps_at_most else R.string.activity_settings_reps_at_least, bound)
-            number == ExerciseNumber.StartWeight -> stringResource(R.string.activity_settings_weight_invalid)
-            number == ExerciseNumber.Step -> stringResource(R.string.activity_settings_step_invalid)
+            number == ExerciseNumber.StartWeight -> stringResource(R.string.activity_settings_weight_invalid, stringResource(draft.edited.weightUnit.symbol))
+            number == ExerciseNumber.Step -> stringResource(R.string.activity_settings_step_invalid, stringResource(draft.edited.weightUnit.symbol))
             else -> stringResource(R.string.activity_settings_reps_invalid)
         },
         // The draft keeps what was typed, so the field only ever mirrors it.

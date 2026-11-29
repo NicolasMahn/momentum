@@ -70,6 +70,10 @@ data class ActivityConfiguration(
      * no day, week or token is judged by one.
      */
     val logsDuration: Boolean = false,
+    /** The unit routes are measured in, on every screen that shows one. */
+    val distanceUnit: DistanceUnit = DistanceUnit.Kilometers,
+    /** The unit a routine's weights are said in: a word beside the numbers, which it does not convert. */
+    val weightUnit: WeightUnit = WeightUnit.Kilograms,
 ) : ViewLook {
     init {
         requireLabel(label)

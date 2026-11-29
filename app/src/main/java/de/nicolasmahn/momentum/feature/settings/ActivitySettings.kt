@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -189,6 +191,12 @@ internal class ActivitySettingsDraft(
 
     /** Logging an activity asks how long it took, or does not. */
     fun logDuration(logsDuration: Boolean): Boolean = edit(ActivityEdit.SetLogsDuration(logsDuration))
+
+    /** Routes are measured in [unit]. */
+    fun measureIn(unit: DistanceUnit): Boolean = edit(ActivityEdit.SetDistanceUnit(unit))
+
+    /** A routine's weights are said in [unit]; their numbers stay. */
+    fun weighIn(unit: WeightUnit): Boolean = edit(ActivityEdit.SetWeightUnit(unit))
 
     /** The week's chosen days become [chosen], at least one; a day that stays keeps what is planned on it. */
     fun setWeekDays(chosen: Set<DayOfWeek>): Boolean = runCatching { edited.week.on(today).withDays(chosen) }.map { edit(ActivityEdit.SetWeek(it)) }.getOrDefault(false)

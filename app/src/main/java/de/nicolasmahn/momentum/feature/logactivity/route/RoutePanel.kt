@@ -44,6 +44,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.ViewColors
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.route.Route
 import de.nicolasmahn.momentum.domain.activity.route.RouteRecording
 import de.nicolasmahn.momentum.domain.activity.route.SpeedBars
@@ -70,6 +71,7 @@ import kotlinx.coroutines.delay
 internal fun RoutePanel(
     recording: RouteRecording,
     activityLabel: String,
+    unit: DistanceUnit,
     lastFixMillis: Long?,
     message: String?,
     /** Every line [message] may be, so the reserved space fits the longest. */
@@ -106,7 +108,7 @@ internal fun RoutePanel(
             color = colors.label,
             modifier = Modifier.testTag("activity_route_state"),
         )
-        RouteNumbers(route = route, seconds = recording.runSeconds(now), nowSecondsIn = recording.secondsIn(now))
+        RouteNumbers(route = route, seconds = recording.runSeconds(now), nowSecondsIn = recording.secondsIn(now), unit = unit)
         if (starting) {
             RouteCountdown(seconds = recording.secondsToStart(now), onStartNow = onStartNow, onCancel = onDiscard)
         } else {
@@ -139,7 +141,7 @@ internal fun RoutePanel(
         )
         ReservedMessage(text = message, testTag = "activity_route_message", reserving = reservedMessages)
         // Last on the page, in the room under the buttons, so it moves nothing when it appears.
-        route.speedBars()?.let { RouteSpeedBars(it) }
+        route.speedBars()?.let { RouteSpeedBars(it, unit) }
     }
 }
 
@@ -193,7 +195,7 @@ private fun RouteCountdown(seconds: Long, onStartNow: () -> Unit, onCancel: () -
  * the route's line is.
  */
 @Composable
-internal fun RouteSpeedBars(bars: SpeedBars, modifier: Modifier = Modifier) {
+internal fun RouteSpeedBars(bars: SpeedBars, unit: DistanceUnit, modifier: Modifier = Modifier) {
     val top = bars.kilometersPerHour.max()
     if (top <= 0.0) return
     val accent = LocalViewColors.current.accent
@@ -210,7 +212,7 @@ internal fun RouteSpeedBars(bars: SpeedBars, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = stringResource(R.string.activity_route_bars_top, formatSpeed(top, currentLocale())),
+                text = stringResource(unit.words.barsTop, formatSpeed(top, unit, currentLocale())),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -283,13 +285,13 @@ internal fun RecordingBanner(recording: RouteRecording, activityLabel: String, c
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RouteNumbers(route: Route, seconds: Long, nowSecondsIn: Long, modifier: Modifier = Modifier) {
+internal fun RouteNumbers(route: Route, seconds: Long, nowSecondsIn: Long, unit: DistanceUnit, modifier: Modifier = Modifier) {
     val locale = currentLocale()
     Column(modifier = modifier.testTag("activity_route_numbers"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Side by side where they fit; a long run at a large font puts the time under the distance.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Text(
-                text = stringResource(R.string.activity_route_kilometers, formatKilometers(route.distanceMeters, locale)),
+                text = stringResource(unit.words.distance, formatDistance(route.distanceMeters, unit, locale)),
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.testTag("activity_route_distance"),
@@ -302,10 +304,10 @@ internal fun RouteNumbers(route: Route, seconds: Long, nowSecondsIn: Long, modif
             )
         }
         RouteStatRow(
-            RouteStat(R.string.activity_route_stat_now, speedText(route.kilometersPerHourAt(nowSecondsIn))),
-            RouteStat(R.string.activity_route_stat_average, speedText(route.kilometersPerHour(seconds))),
+            RouteStat(R.string.activity_route_stat_now, speedText(route.kilometersPerHourAt(nowSecondsIn), unit)),
+            RouteStat(R.string.activity_route_stat_average, speedText(route.kilometersPerHour(seconds), unit)),
             // It joins the row once the route went far enough for it to mean anything.
-            RouteStat(R.string.activity_route_stat_pace, route.secondsPerKilometer(seconds)?.let { paceText(it) }),
+            RouteStat(unit.words.timePer, route.secondsPerKilometer(seconds)?.let { paceText(it, unit) }),
         )
     }
 }
@@ -316,11 +318,11 @@ internal fun RouteNumbers(route: Route, seconds: Long, nowSecondsIn: Long, modif
  * in its entry's row.
  */
 @Composable
-internal fun RouteStats(route: Route, modifier: Modifier = Modifier) {
+internal fun RouteStats(route: Route, unit: DistanceUnit, modifier: Modifier = Modifier) {
     RouteStatRow(
-        RouteStat(R.string.activity_route_stat_average, speedText(route.kilometersPerHour())),
-        RouteStat(R.string.activity_route_stat_pace, route.secondsPerKilometer()?.let { paceText(it) }),
-        RouteStat(R.string.activity_route_stat_top, route.topKilometersPerHour()?.let { speedText(it) }),
+        RouteStat(R.string.activity_route_stat_average, speedText(route.kilometersPerHour(), unit)),
+        RouteStat(unit.words.timePer, route.secondsPerKilometer()?.let { paceText(it, unit) }),
+        RouteStat(R.string.activity_route_stat_top, route.topKilometersPerHour()?.let { speedText(it, unit) }),
         modifier = modifier,
     )
 }
@@ -353,10 +355,12 @@ private fun RouteStatRow(vararg stats: RouteStat, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun speedText(kilometersPerHour: Double): String = stringResource(R.string.activity_route_speed, formatSpeed(kilometersPerHour, currentLocale()))
+private fun speedText(kilometersPerHour: Double, unit: DistanceUnit): String =
+    stringResource(unit.words.speed, formatSpeed(kilometersPerHour, unit, currentLocale()))
 
 @Composable
-private fun paceText(secondsPerKilometer: Long): String = stringResource(R.string.activity_route_pace, formatClock(secondsPerKilometer))
+private fun paceText(secondsPerKilometer: Long, unit: DistanceUnit): String =
+    stringResource(R.string.activity_route_pace, formatClock(secondsPer(unit, secondsPerKilometer)))
 
 /** Without a fix for this long the phone is looking for satellites again, under a roof or in a tunnel. */
 private const val SearchingAfterMillis = 15_000L

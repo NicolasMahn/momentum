@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.logactivity
 
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import android.content.pm.PackageManager
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -192,6 +193,20 @@ class ActivityRouteTest {
             }
         }
         compose.onNodeWithText("2.00 km · 8:00", substring = true).assertIsDisplayed()
+    }
+
+    /** Set to miles, Activity shows every route in them, one recorded before the choice too: a route is stored as points. */
+    @Test
+    fun aRouteReadsInMilesOnceActivityIsSetToThem() {
+        val state = (recordRoute(AppState(activity = configuration), recording, today) as RecordActivityResult.Success).state
+        val inMiles = state.copy(activity = requireNotNull(state.activity).applyingEdits(listOf(ActivityEdit.SetDistanceUnit(DistanceUnit.Miles)), LocalDate.parse(today)))
+        assertEquals(state.activityEntries, inMiles.activityEntries)
+        compose.setContent {
+            WorkoutTrackerTheme {
+                ActivityLogScreen(state = inMiles, onStateChange = { true }, onWorkoutFinished = {}, todayKey = today)
+            }
+        }
+        compose.onNodeWithText("1.24 mi · 8:00", substring = true).assertIsDisplayed()
     }
 
     private fun click(tag: String) {

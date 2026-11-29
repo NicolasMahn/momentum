@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.persistence.json
 
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -43,6 +45,8 @@ internal object AddedAfterBaseline {
         AddedField(StoredPayload.TrackerState, SubstancesOwner, SubstancesIconField, WhenAbsent.Fallback(SubstancesIconWhenAbsent)),
         AddedField(StoredPayload.TrackerState, SubstancesOwner, SubstancesHueField, WhenAbsent.Fallback(SubstancesHueWhenAbsent)),
         AddedField(StoredPayload.TrackerState, ActivityOwner, LogsDurationField, WhenAbsent.Fallback(LogsDurationWhenAbsent)),
+        AddedField(StoredPayload.TrackerState, ActivityOwner, DistanceUnitField, WhenAbsent.Fallback(DistanceUnitWhenAbsent.storageId)),
+        AddedField(StoredPayload.TrackerState, ActivityOwner, WeightUnitField, WhenAbsent.Fallback(WeightUnitWhenAbsent.storageId)),
         AddedField(StoredPayload.TrackerState, ListedActivitiesOwner, RecordsRouteField, WhenAbsent.Fallback(RecordsRouteWhenAbsent)),
         AddedField(StoredPayload.TrackerState, ActivityEntriesOwner, RouteField, WhenAbsent.NotRecorded),
         AddedField(StoredPayload.PassChoices, "", CheckpointChoicesField, WhenAbsent.NoRecords),
@@ -130,6 +134,18 @@ internal const val LogsDurationField = "logsDuration"
  * it. A duration recorded before stays with its entry or session. Never changes.
  */
 internal const val LogsDurationWhenAbsent = false
+
+/** The unit routes are measured in. */
+internal const val DistanceUnitField = "distanceUnit"
+
+/** Activity stored without [DistanceUnitField] measured its routes in kilometres, the only unit before the choice. Never changes. */
+internal val DistanceUnitWhenAbsent = DistanceUnit.Kilometers
+
+/** The unit a routine's weights are said in. */
+internal const val WeightUnitField = "weightUnit"
+
+/** Activity stored without [WeightUnitField] said its weights in kilograms, the only unit before the choice. Never changes. */
+internal val WeightUnitWhenAbsent = WeightUnit.Kilograms
 
 /** Where the activities a person lists stand in the tracker state. */
 internal const val ListedActivitiesOwner = "activity.activities[]"

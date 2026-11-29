@@ -69,7 +69,8 @@ import de.nicolasmahn.momentum.feature.logactivity.gym.GymWorkoutEditor
 import de.nicolasmahn.momentum.feature.logactivity.gym.sessionFor
 import de.nicolasmahn.momentum.feature.logactivity.gym.unfoldingFrom
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordingPage
-import de.nicolasmahn.momentum.feature.logactivity.route.formatKilometers
+import de.nicolasmahn.momentum.feature.logactivity.route.formatDistance
+import de.nicolasmahn.momentum.feature.logactivity.route.words
 import de.nicolasmahn.momentum.feature.logactivity.route.RoutePanel
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecordingService
@@ -300,13 +301,13 @@ internal fun ActivityLogScreen(
     }
 
     fun startRecording(activity: ListedActivity) = withLocation {
-        if (canMeasure() && recorder.start(activity.id, System.currentTimeMillis())) RouteRecordingService.start(context)
+        if (canMeasure() && recorder.start(activity.id, System.currentTimeMillis())) RouteRecordingService.start(context, rules.distanceUnit)
     }
 
     fun resumeRecording() = withLocation {
         if (canMeasure()) {
             recorder.resume()
-            RouteRecordingService.start(context)
+            RouteRecordingService.start(context, rules.distanceUnit)
         }
     }
 
@@ -403,6 +404,7 @@ internal fun ActivityLogScreen(
                 RoutePanel(
                     recording = current,
                     activityLabel = rules.activity(current.activityId)?.label.orEmpty(),
+                    unit = rules.distanceUnit,
                     lastFixMillis = lastFixMillis,
                     // What the person must do comes first; a recording kept only in memory is said otherwise.
                     message = (routeMessage ?: R.string.activity_route_unsaved.takeIf { unsavedOnPhone })?.let { stringResource(it) },
@@ -515,7 +517,7 @@ internal fun ActivityLogScreen(
                             LogStartCard(
                                 title = stringResource(R.string.activity_route_back),
                                 line = stringResource(if (current.paused) R.string.activity_route_back_paused else R.string.activity_route_back_running),
-                                detail = stringResource(R.string.activity_route_kilometers, formatKilometers(current.route.distanceMeters, locale)),
+                                detail = stringResource(rules.distanceUnit.words.distance, formatDistance(current.route.distanceMeters, rules.distanceUnit, locale)),
                                 badgeColor = look.containerColor,
                                 badgeContentColor = look.contentColor,
                                 onClick = { recordingPage.open = true },
