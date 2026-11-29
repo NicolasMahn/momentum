@@ -2,7 +2,10 @@ package de.nicolasmahn.momentum.persistence.json
 
 import de.nicolasmahn.momentum.persistence.storedDocument
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
+import de.nicolasmahn.momentum.domain.activity.applyingEdits
+import de.nicolasmahn.momentum.domain.activity.asksDuration
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.domain.checklist.AboutDay
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
@@ -200,6 +203,23 @@ class CurrentTrackerJsonTest {
         listOf<Any>("true", 1, JSONObject.NULL).forEach { value -> assertRefused(JSONObject(raw).also { it.getJSONObject("activity").put("logsDuration", value) }) }
         val before = JSONObject(raw).also { it.getJSONObject("activity").remove("logsDuration") }
         assertEquals(state.activity!!.copy(logsDuration = false), AppStateJsonCodec.decodeVersion32(before.toString()).activity)
+    }
+
+    /**
+     * What one activity says about its duration is written only once it was said, as a Boolean;
+     * an activity stored without it never said, and is asked what all of them were.
+     */
+    @Test fun whetherOneActivityAsksForADurationIsStoredOnlyOnceItWasSaid() {
+        val rules = testActivityConfiguration().copy(logsDuration = true).applyingEdits(listOf(ActivityEdit.SetActivityLogsDuration("cycling", false)), LocalDate.parse("2026-10-21"))
+        val raw = AppStateJsonCodec.encode(AppState(activity = rules))
+        fun stored(json: JSONObject, id: String): JSONObject =
+            json.getJSONObject("activity").getJSONArray("activities").let { all -> (0 until all.length()).map(all::getJSONObject).single { it.getString("id") == id } }
+        assertEquals(false, stored(JSONObject(raw), "cycling").get("logsDuration"))
+        assertFalse(stored(JSONObject(raw), "bouldering").has("logsDuration"))
+        val read = requireNotNull(AppStateJsonCodec.decodeVersion32(raw).activity)
+        assertEquals(rules, read)
+        assertEquals(listOf("cycling"), read.activities.filterNot(read::asksDuration).map { it.id })
+        listOf<Any>("false", 0, JSONObject.NULL).forEach { value -> assertRefused(JSONObject(raw).also { stored(it, "cycling").put("logsDuration", value) }) }
     }
 
     @Test fun aDamagedRecordRefusesTheWholePayloadInsteadOfDroppingOrRepairingIt() {

@@ -42,8 +42,8 @@ sealed interface ActivityEdit {
 
     data class SetHue(val hue: ViewHue) : ActivityEdit
 
-    /** Whether logging an activity asks how long it took. Turning it off removes the field and no recorded duration. */
-    data class SetLogsDuration(val logsDuration: Boolean) : ActivityEdit
+    /** Whether logging [activityId] asks how long it took. Turning it off removes the field and no recorded duration. */
+    data class SetActivityLogsDuration(val activityId: String, val logsDuration: Boolean) : ActivityEdit
 
     /** The unit routes are measured in. Routes are stored as points, so every one of them reads in it at once. */
     data class SetDistanceUnit(val unit: DistanceUnit) : ActivityEdit
@@ -146,7 +146,7 @@ fun ActivityConfiguration.applyEdit(edit: ActivityEdit, today: LocalDate, firstR
     is ActivityEdit.Rename -> copy(label = edit.label)
     is ActivityEdit.SetIcon -> copy(icon = edit.icon)
     is ActivityEdit.SetHue -> copy(hue = edit.hue)
-    is ActivityEdit.SetLogsDuration -> copy(logsDuration = edit.logsDuration)
+    is ActivityEdit.SetActivityLogsDuration -> withActivity(edit.activityId) { it.copy(logsDuration = edit.logsDuration) }
     is ActivityEdit.SetDistanceUnit -> copy(distanceUnit = edit.unit)
     is ActivityEdit.SetWeightUnit -> copy(weightUnit = edit.unit)
     is ActivityEdit.SetWeek -> edit.plan.size.let { days ->

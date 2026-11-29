@@ -1,27 +1,18 @@
 package de.nicolasmahn.momentum.feature.settings
 
-import de.nicolasmahn.momentum.feature.logactivity.gym.symbol
-import androidx.compose.foundation.layout.fillMaxHeight
-import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
-import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
-import de.nicolasmahn.momentum.domain.activity.WeightUnit
-import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -38,12 +29,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
@@ -53,25 +47,33 @@ import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
+import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
+import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
 import de.nicolasmahn.momentum.core.ui.MomentumDisclosure
 import de.nicolasmahn.momentum.core.ui.MomentumPopOut
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
+import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
+import de.nicolasmahn.momentum.domain.activity.asksDuration
 import de.nicolasmahn.momentum.domain.activity.routine.ExercisesADay
 import de.nicolasmahn.momentum.domain.activity.routine.Routine
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDays
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
 import de.nicolasmahn.momentum.domain.activity.routine.SetsAnExercise
+import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
+import de.nicolasmahn.momentum.feature.logactivity.gym.symbol
+import de.nicolasmahn.momentum.feature.logactivity.lookOf
+import de.nicolasmahn.momentum.feature.logactivity.route.RouteExample
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecordingService
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.activityKey
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.dayKey
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.exerciseKey
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.numberKey
-import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
-import de.nicolasmahn.momentum.feature.logactivity.lookOf
 import java.util.Locale
 
 /**
@@ -171,9 +173,9 @@ internal fun ActivitiesPart(
             UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { onLevel(shown.up) }
             val activity = requireNotNull(view.activity(shown.activityId))
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                val added = if (RouteRecordingService.phoneHasGps(LocalContext.current)) R.string.activity_settings_added_with_route else R.string.activity_settings_added
+                // The buttons under it name what can be added, on this phone and from now on.
                 Text(
-                    text = stringResource(added, activity.label),
+                    text = stringResource(R.string.activity_settings_added, activity.label),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -250,7 +252,6 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
             icon = Icons.Rounded.Add,
             testTag = "${testTag}_new_activity",
         )
-        DurationSwitch(logsDuration = view.logsDuration, testTag = testTag) { draft.logDuration(it) }
         UnitChoices(view = view, draft = draft, testTag = testTag)
     }
 }
@@ -310,24 +311,6 @@ private fun <T> UnitChoice(
             }
         }
         EditorNote(note)
-    }
-}
-
-/**
- * Whether logging an activity asks how long it took, with the line that says what that adds. It is
- * about every activity alike, so it stands under their list and on no activity's page. Tagged
- * `<testTag>_logs_duration`, the line `…_note`.
- */
-@Composable
-private fun DurationSwitch(logsDuration: Boolean, testTag: String, onChange: (Boolean) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        EditorSwitch(
-            label = stringResource(R.string.activity_settings_logs_duration),
-            checked = logsDuration,
-            testTag = "${testTag}_logs_duration",
-            onCheckedChange = onChange,
-        )
-        EditorNote(stringResource(R.string.activity_settings_logs_duration_note), testTag = "${testTag}_logs_duration_note")
     }
 }
 
@@ -458,12 +441,13 @@ private fun FoldedSection(
 
 /**
  * How an activity is logged beyond the plain entry, on its page and in the step that follows
- * making it: by a routine ([RoutineSection]), with its route recorded by GPS ([GpsSection]), or
- * both, which is the person's to judge. The two are the same kind of thing, so each is added by a
- * button of the same look and then stands as a box in its place, the button gone. A routine added
- * unfolds on its first day, where its exercise waits for a name; GPS recording unfolds on what it
- * means. A phone without GPS offers the routine alone. Tags follow from the activity's,
- * `<testTag>_activity_<id>`: the buttons are `…_add_routine` and `…_add_route`.
+ * making it: by a routine ([RoutineSection]), with its route recorded by GPS ([GpsSection]), with
+ * the minutes it took ([DurationSection]), or any of them together, which is the person's to
+ * judge. They are the same kind of thing, so each is added by a button of the same look and then
+ * stands as a box in its place, the button gone. A routine added unfolds on its first day, where
+ * its exercise waits for a name; the others unfold on what they mean. A phone without GPS offers
+ * no recording. Tags follow from the activity's, `<testTag>_activity_<id>`: the buttons are
+ * `…_add_routine`, `…_add_route` and `…_add_duration`.
  */
 @Composable
 private fun LoggingRows(
@@ -473,6 +457,8 @@ private fun LoggingRows(
     testTag: String,
     unfolding: Unfolding,
 ) {
+    val asksDuration = draft.edited.asksDuration(activity)
+    val durationSection = "${activity.id}/duration"
     val rowTag = "${testTag}_activity_${activity.id}"
     val routine = activity.routine?.takeIf { it.isOffered }
     val recordsRoute = activity.recordsRoute && RouteRecordingService.phoneHasGps(LocalContext.current)
@@ -482,14 +468,18 @@ private fun LoggingRows(
         unfolding.unfold(routineSection(activity.id))
         unfolding.unfoldDay(dayId)
     }
-    if (routine != null || recordsRoute) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (routine != null || recordsRoute || asksDuration) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (routine != null) RoutineSection(activity, routine, draft, named, testTag, routineSection(activity.id), unfolding, addDay)
         if (recordsRoute) GpsSection(rowTag, routeSection, unfolding) {
             draft.recordRoute(activity.id, false)
             unfolding.unfold(null)
         }
+        if (asksDuration) DurationSection(rowTag, durationSection, unfolding) {
+            draft.logDuration(activity.id, false)
+            unfolding.unfold(null)
+        }
     }
-    if (routine == null || offersRoute) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (routine == null || offersRoute || !asksDuration) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (routine == null) MomentumButton(
             text = stringResource(R.string.activity_settings_add_routine),
             onClick = addDay,
@@ -509,6 +499,38 @@ private fun LoggingRows(
             icon = Icons.Rounded.Add,
             testTag = "${rowTag}_add_route",
         )
+        if (!asksDuration) MomentumButton(
+            text = stringResource(R.string.activity_settings_add_duration),
+            onClick = {
+                draft.logDuration(activity.id, true)
+                unfolding.unfold(durationSection)
+            },
+            modifier = Modifier.fillMaxWidth(),
+            variant = MomentumButtonVariant.Secondary,
+            icon = Icons.Rounded.Add,
+            testTag = "${rowTag}_add_duration",
+        )
+    }
+}
+
+/**
+ * An activity whose log asks how long it took, a box on its page as a routine is: unfolded, what
+ * that adds, and its two-step remove, which takes the field away and no minutes already recorded.
+ * Tags follow from [rowTag], the activity's: the fold `<rowTag>_duration`, the line
+ * `<rowTag>_duration_note` and the remove `<rowTag>_remove_duration`.
+ */
+@Composable
+private fun DurationSection(rowTag: String, section: String, unfolding: Unfolding, onRemove: () -> Unit) {
+    FoldedSection(
+        label = stringResource(R.string.activity_settings_duration),
+        summary = null,
+        section = section,
+        unfolding = unfolding,
+        testTag = "${rowTag}_duration",
+        standing = true,
+    ) {
+        EditorNote(stringResource(R.string.activity_settings_logs_duration_note), testTag = "${rowTag}_duration_note")
+        RemoveRow(text = stringResource(R.string.activity_settings_remove_duration), testTag = "${rowTag}_remove_duration", onRemove = onRemove)
     }
 }
 
@@ -527,9 +549,9 @@ private fun dayAdder(activity: ListedActivity, draft: ActivitySettingsDraft, nam
 
 /**
  * An activity recorded with GPS, a box on its page as a routine is: beside its name nothing,
- * since it is there or not, and unfolded what it adds to today's log, what the map loads from
- * where, and its two-step remove. Tags follow from [rowTag], the activity's: the fold
- * `<rowTag>_route`, the line `<rowTag>_route_note` and the remove `<rowTag>_remove_route`.
+ * since it is there or not, and unfolded the pictures a recording gives ([RouteExample]) over
+ * its two-step remove. Tags follow from [rowTag], the activity's: the fold `<rowTag>_route`, the
+ * example `<rowTag>_route_example` and the remove `<rowTag>_remove_route`.
  */
 @Composable
 private fun GpsSection(rowTag: String, section: String, unfolding: Unfolding, onRemove: () -> Unit) {
@@ -541,7 +563,7 @@ private fun GpsSection(rowTag: String, section: String, unfolding: Unfolding, on
         testTag = "${rowTag}_route",
         standing = true,
     ) {
-        EditorNote(stringResource(R.string.activity_settings_route_note), testTag = "${rowTag}_route_note")
+        RouteExample(testTag = "${rowTag}_route_example")
         RemoveRow(text = stringResource(R.string.activity_settings_remove_route), testTag = "${rowTag}_remove_route", onRemove = onRemove)
     }
 }

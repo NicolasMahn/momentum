@@ -132,8 +132,10 @@
         <item quantity="other">Eine Woche mit %1$d aktiven Tagen oder mehr bekommt %2$s.</item>
     </plurals>
     <string name="activity_settings_new_activity">Neue Aktivität</string>
-    <string name="activity_settings_logs_duration">Dauer erfassen</string>
-    <string name="activity_settings_logs_duration_note">Fügt beim Erfassen einer Aktivität ein Feld für die Minuten hinzu.</string>
+    <string name="activity_settings_duration">Dauer</string>
+    <string name="activity_settings_add_duration">Dauer hinzufügen</string>
+    <string name="activity_settings_remove_duration">Dauer entfernen</string>
+    <string name="activity_settings_logs_duration_note">Beim Eintragen gibt es ein Feld für die Minuten. Bereits erfasste Minuten bleiben, wenn du sie entfernst.</string>
     <string name="activity_settings_name_taken">Schon vergeben</string>
     <string name="activity_settings_move_up">%s nach oben</string>
     <string name="activity_settings_routine">Routine</string>
@@ -143,8 +145,7 @@
     </plurals>
     <string name="activity_settings_no_routine">Keine Routine</string>
     <string name="activity_settings_add_routine">Routine hinzufügen</string>
-    <string name="activity_settings_added">%1$s ist hinzugefügt. Eine Routine kannst du jetzt hinzufügen oder später auf der Seite der Aktivität.</string>
-    <string name="activity_settings_added_with_route">%1$s ist hinzugefügt. Eine Routine oder GPS-Aufzeichnung kannst du jetzt hinzufügen oder später auf der Seite der Aktivität.</string>
+    <string name="activity_settings_added">%1$s ist hinzugefügt. Was dazugehört, kannst du jetzt hinzufügen oder später auf der Seite der Aktivität.</string>
     <string name="activity_settings_new_activity_done">Fertig</string>
     <string name="activity_settings_remove_routine">Routine entfernen</string>
     <string name="activity_settings_day_name">Tag</string>
@@ -220,7 +221,7 @@
     <string name="activity_settings_route">GPS-Aufzeichnung</string>
     <string name="activity_settings_add_route">GPS-Aufzeichnung hinzufügen</string>
     <string name="activity_settings_remove_route">GPS-Aufzeichnung entfernen</string>
-    <string name="activity_settings_route_note">Der heutige Eintrag bietet „Aufzeichnung starten“: Strecke, Zeit, Geschwindigkeit und der Weg auf einer Karte. Die Strecke bleibt bei deinen Einträgen und geht nie an den Kartenserver. Die Karte kommt von Momentums Server, der den gezeigten Ausschnitt sieht.</string>
+    <string name="activity_route_example">Beispiel einer Aufzeichnung: der Weg auf einer Karte und die Geschwindigkeit als Balken.</string>
     <string name="activity_settings_units">Einheiten</string>
     <string name="activity_settings_distance_unit">Strecke</string>
     <string name="activity_settings_distance_km">Kilometer</string>

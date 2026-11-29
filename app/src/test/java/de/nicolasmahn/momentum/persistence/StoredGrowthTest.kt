@@ -93,6 +93,7 @@ class StoredGrowthTest {
             AddedField(StoredPayload.TrackerState, "activity", "distanceUnit", WhenAbsent.Fallback("km")),
             AddedField(StoredPayload.TrackerState, "activity", "weightUnit", WhenAbsent.Fallback("kg")),
             AddedField(StoredPayload.TrackerState, "activity.activities[]", "recordsRoute", WhenAbsent.Fallback(false)),
+            AddedField(StoredPayload.TrackerState, "activity.activities[]", "logsDuration", WhenAbsent.NotRecorded),
             AddedField(StoredPayload.TrackerState, "activityEntries[]", "route", WhenAbsent.NotRecorded),
             AddedField(StoredPayload.PassChoices, "", "checkpointChoices", WhenAbsent.NoRecords),
             AddedField(StoredPayload.PassChoices, "", "weekChoices", WhenAbsent.NoRecords),

@@ -12,16 +12,19 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.BoulderingActivityId
 import de.nicolasmahn.momentum.domain.activity.CyclingActivityId
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
+import de.nicolasmahn.momentum.domain.activity.applyingEdits
 import de.nicolasmahn.momentum.domain.activity.routine.ExerciseLog
 import de.nicolasmahn.momentum.domain.activity.routine.LoggedSet
 import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.withActivity
 import de.nicolasmahn.momentum.feature.weight.transcript
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -59,9 +62,15 @@ class ActivityDurationSettingTest {
         compose.waitForIdle()
     }
 
-    /** Settings stores the switch, as its page does on Save; the records stay as they are. */
+    /** What one switch said for every activity, before each could be asked; the records stay as they are. */
     private fun logDurations(on: Boolean) {
         state = state.withActivity(state.activity!!.copy(logsDuration = on))
+        compose.waitForIdle()
+    }
+
+    /** Settings stores what one activity says, as its page does on Save. */
+    private fun logDuration(activityId: String, on: Boolean) {
+        state = state.withActivity(state.activity!!.applyingEdits(listOf(ActivityEdit.SetActivityLogsDuration(activityId, on)), LocalDate.parse("2026-10-21")))
         compose.waitForIdle()
     }
 
@@ -98,6 +107,25 @@ class ActivityDurationSettingTest {
         assertTrue(top("activity_duration") < top("finish_workout"))
 
         logDurations(false)
+        assertNoField()
+    }
+
+    /** The field belongs to the activity it was added to, whatever the others say or said. */
+    @Test
+    fun eachActivityIsAskedByItself() {
+        show()
+        logDuration(CyclingActivityId, true)
+        assertNoField()
+        click("activity_choice_cycling")
+        assertTrue(top("activity_duration") < top("activity_save"))
+        click("activity_choice_bouldering")
+        assertNoField()
+
+        // Where every activity was asked, one that dropped the field is the one without it.
+        logDurations(true)
+        logDuration(CyclingActivityId, false)
+        compose.onNodeWithTag("activity_duration").assertExists()
+        click("activity_choice_cycling")
         assertNoField()
     }
 

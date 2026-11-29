@@ -189,8 +189,8 @@ internal class ActivitySettingsDraft(
 
     override fun setHue(hue: ViewHue): Boolean = edit(ActivityEdit.SetHue(hue))
 
-    /** Logging an activity asks how long it took, or does not. */
-    fun logDuration(logsDuration: Boolean): Boolean = edit(ActivityEdit.SetLogsDuration(logsDuration))
+    /** Logging [activityId] asks how long it took, or does not. */
+    fun logDuration(activityId: String, logsDuration: Boolean): Boolean = edit(ActivityEdit.SetActivityLogsDuration(activityId, logsDuration))
 
     /** Routes are measured in [unit]. */
     fun measureIn(unit: DistanceUnit): Boolean = edit(ActivityEdit.SetDistanceUnit(unit))

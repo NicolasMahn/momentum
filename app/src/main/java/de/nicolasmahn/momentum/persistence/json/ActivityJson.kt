@@ -71,6 +71,7 @@ private fun ListedActivity.encode(): JSONObject = JSONObject()
     .putOptional(RemovedField, removed.takeIf { it })
     .putOptional(RoutineField, routine?.encode())
     .put(RecordsRouteField, recordsRoute)
+    .putOptional(ActivityLogsDurationField, logsDuration)
 
 private fun Routine.encode(): JSONObject = JSONObject()
     .put("days", JSONArray().apply { days.forEach { put(it.encode()) } })
@@ -121,7 +122,7 @@ internal fun JSONObject.decodeActivityConfiguration(): ActivityConfiguration {
 }
 
 private fun JSONObject.decodeListedActivity(): ListedActivity {
-    requireFields(required = setOf("id", "label", "icon"), optional = setOf(RemovedField, RoutineField, RecordsRouteField))
+    requireFields(required = setOf("id", "label", "icon"), optional = setOf(RemovedField, RoutineField, RecordsRouteField, ActivityLogsDurationField))
     return ListedActivity(
         id = text("id"),
         label = text("label"),
@@ -129,6 +130,7 @@ private fun JSONObject.decodeListedActivity(): ListedActivity {
         removed = removed(),
         routine = if (has(RoutineField)) (get(RoutineField) as? JSONObject ?: error("A routine must be an object")).decodeRoutine() else null,
         recordsRoute = setting(RecordsRouteField, RecordsRouteWhenAbsent) { it as? Boolean ?: error("$RecordsRouteField must be a Boolean") },
+        logsDuration = optionalFact(ActivityLogsDurationField) { it as? Boolean ?: error("$ActivityLogsDurationField must be a Boolean") },
     )
 }
 

@@ -159,6 +159,19 @@ class BackupCompatibilityTest {
         rejected { requireTrackerRestored(before, current()) }
     }
 
+    /** What one activity says about its duration is restored as stored: neither flipped, nor dropped, nor said for one that never did. */
+    @Test fun whetherOneActivityAsksForADurationIsRestoredAsStored() {
+        fun JSONObject.listed(id: String): JSONObject =
+            getJSONObject("activity").getJSONArray("activities").let { all -> (0 until all.length()).map(all::getJSONObject).single { it.getString("id") == id } }
+        val original = current()
+        assertEquals(false, original.listed("act_run").get("logsDuration"))
+        assertFalse(original.listed("act_climb").has("logsDuration"))
+        requireTrackerRestored(original, current())
+        rejected { requireTrackerRestored(original, current().apply { listed("act_run").put("logsDuration", true) }) }
+        rejected { requireTrackerRestored(original, current().apply { listed("act_run").remove("logsDuration") }) }
+        rejected { requireTrackerRestored(original, current().apply { listed("act_climb").put("logsDuration", true) }) }
+    }
+
     @Test fun moPoliciesArePreservedForAllSixTrackerKinds() {
         fun policies(json: JSONObject): List<JSONObject> = listOf(json.getJSONObject("activity"), json.getJSONObject("substances")) +
             listOf("checklists", "measurements", "questions", "time").map { json.getJSONArray(it).getJSONObject(0) }

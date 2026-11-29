@@ -48,7 +48,7 @@ internal object CurrentBackupFixture {
                 routine = Routine(listOf(RoutineDay("route_a", "Technique", listOf(
                     RoutineExercise("pull", "Pull ups", 2, 4..10, null, 6),
                 ))))),
-                ListedActivity("act_run", "Running", ViewIcon.Running, recordsRoute = true)),
+                ListedActivity("act_run", "Running", ViewIcon.Running, recordsRoute = true, logsDuration = false)),
             mo = TrackerMoPolicy(true, MoMotif.Running),
             logsDuration = true,
             distanceUnit = DistanceUnit.Miles,

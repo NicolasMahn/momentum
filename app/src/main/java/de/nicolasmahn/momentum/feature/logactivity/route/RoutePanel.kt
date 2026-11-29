@@ -198,7 +198,6 @@ private fun RouteCountdown(seconds: Long, onStartNow: () -> Unit, onCancel: () -
 internal fun RouteSpeedBars(bars: SpeedBars, unit: DistanceUnit, modifier: Modifier = Modifier) {
     val top = bars.kilometersPerHour.max()
     if (top <= 0.0) return
-    val accent = LocalViewColors.current.accent
     Column(modifier = modifier.fillMaxWidth().testTag("activity_route_bars"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
@@ -217,21 +216,29 @@ internal fun RouteSpeedBars(bars: SpeedBars, unit: DistanceUnit, modifier: Modif
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Canvas(modifier = Modifier.fillMaxWidth().height(BarsHeight)) {
-            val slot = size.width / bars.kilometersPerHour.size
-            val width = (slot * BarWidthFraction).coerceAtLeast(1f)
-            val corner = CornerRadius(minOf(width / 2f, BarCorner.toPx()))
-            bars.kilometersPerHour.forEachIndexed { index, speed ->
-                if (speed <= 0.0) return@forEachIndexed
-                // Even a slow slice stays visible as more than a hairline.
-                val barHeight = (size.height * (speed / top).toFloat()).coerceAtLeast(MinimumBarHeight.toPx())
-                drawRoundRect(
-                    color = accent,
-                    topLeft = Offset(slot * index + (slot - width) / 2f, size.height - barHeight),
-                    size = Size(width, barHeight),
-                    cornerRadius = corner,
-                )
-            }
+        SpeedBarsChart(bars.kilometersPerHour)
+    }
+}
+
+/** Speeds in a row as bars in the view's accent, the fastest as tall as the chart; one of 0 is a gap. */
+@Composable
+internal fun SpeedBarsChart(speeds: List<Double>, modifier: Modifier = Modifier) {
+    val accent = LocalViewColors.current.accent
+    val top = speeds.max()
+    Canvas(modifier = modifier.fillMaxWidth().height(BarsHeight)) {
+        val slot = size.width / speeds.size
+        val width = (slot * BarWidthFraction).coerceAtLeast(1f)
+        val corner = CornerRadius(minOf(width / 2f, BarCorner.toPx()))
+        speeds.forEachIndexed { index, speed ->
+            if (speed <= 0.0) return@forEachIndexed
+            // Even a slow slice stays visible as more than a hairline.
+            val barHeight = (size.height * (speed / top).toFloat()).coerceAtLeast(MinimumBarHeight.toPx())
+            drawRoundRect(
+                color = accent,
+                topLeft = Offset(slot * index + (slot - width) / 2f, size.height - barHeight),
+                size = Size(width, barHeight),
+                cornerRadius = corner,
+            )
         }
     }
 }

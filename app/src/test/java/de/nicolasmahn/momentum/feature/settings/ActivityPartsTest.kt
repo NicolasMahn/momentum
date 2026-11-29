@@ -48,6 +48,7 @@ import de.nicolasmahn.momentum.domain.activity.WeekPlan
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
 import de.nicolasmahn.momentum.domain.activity.applyingEdits
+import de.nicolasmahn.momentum.domain.activity.asksDuration
 import de.nicolasmahn.momentum.domain.activity.routine.Routine
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
@@ -379,7 +380,7 @@ class ActivityPartsTest {
         assertEquals("Swimming", swimming.label)
         assertEquals(ViewIcon.Swimming, swimming.icon)
         // Added, the next step offers what it may come with; up from there is the list.
-        compose.onNodeWithText("Swimming is added. Give it a routine now, or later on its page.").assertExists()
+        compose.onNodeWithText("Swimming is added. Add what goes with it now, or later on its page.").assertExists()
         compose.onNodeWithTag("${tag}_activity_${swimming.id}_add_routine").assertExists()
         back()
         compose.onNodeWithTag("${tag}_activity_${swimming.id}").assertTextEquals("Swimming", "No routine")
@@ -416,7 +417,7 @@ class ActivityPartsTest {
 
     /**
      * GPS recording is added as a routine is, by a button of its own, and then stands folded in
-     * the button's place with what it means and its own two-step remove. A routine can be added
+     * the button's place with the pictures a recording gives and its own two-step remove. A routine can be added
      * beside it, and it beside a routine: which goes with which is the person's to judge.
      */
     @Test
@@ -430,7 +431,8 @@ class ActivityPartsTest {
         click("${cycling}_add_route")
         assertTrue(draft.edited.activity("cycling")!!.recordsRoute)
         // Added, it is unfolded where it stands; the routine is still offered.
-        compose.onNodeWithTag("${cycling}_route_note").assertExists()
+        // Two pictures and no number; TalkBack is told what they show.
+        compose.onNodeWithTag("${cycling}_route_example").assertContentDescriptionEquals("Example of a recording: the route on a map and the speed as bars.")
         compose.onNodeWithTag("${cycling}_add_route").assertDoesNotExist()
         compose.onNodeWithTag("${cycling}_add_routine").assertExists()
         back()
@@ -444,7 +446,7 @@ class ActivityPartsTest {
 
         // Cycling's stands folded again, since the gym's was unfolded last.
         click(cycling)
-        compose.onNodeWithTag("${cycling}_route_note").assertDoesNotExist()
+        compose.onNodeWithTag("${cycling}_route_example").assertDoesNotExist()
         click("${cycling}_route")
         click("${cycling}_remove_route")
         click("${cycling}_remove_route")
@@ -715,38 +717,45 @@ class ActivityPartsTest {
     }
 
     /**
-     * Under the list, "Log how long it took" is off until it is switched on and says what it adds;
-     * it shows what the stored configuration holds, and no activity's page has it, since it is
-     * about every activity alike.
+     * Whether logging asks how long it took is each activity's own, added and dropped as a routine
+     * or GPS recording is: a button, then a box in its place with what it adds and its two-step
+     * remove. An activity that never said is asked what one switch said for all of them, so
+     * nobody's field went when the question moved.
      */
     @Test
-    fun loggingHowLongItTookIsOffUntilSwitchedOnAndShowsWhatIsStored() {
+    fun durationIsAddedToAnActivityAndDroppedFromIt() {
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
-        activities(draft)
-        compose.onNodeWithTag("${tag}_logs_duration").assertIsOff().assertContentDescriptionEquals("Log how long it took")
-        compose.onNodeWithTag("${tag}_logs_duration_note").assertTextEquals("Adds a field for the minutes when you log an activity.")
-        assertTrue(top("${tag}_new_activity") < top("${tag}_logs_duration"))
-        assertFalse(draft.canSave)
+        activities(draft, ActivitiesLevel.Activity("cycling"))
+        val cycling = "${tag}_activity_cycling"
+        compose.onNodeWithTag("${cycling}_duration").assertDoesNotExist()
 
-        click("${tag}_logs_duration")
-        compose.onNodeWithTag("${tag}_logs_duration").assertIsOn()
-        assertEquals(listOf(ActivityEdit.SetLogsDuration(true)), draft.edits)
-        assertTrue(draft.edited.logsDuration)
-        assertTrue(draft.canSave)
+        click("${cycling}_add_duration")
+        assertEquals(listOf(ActivityEdit.SetActivityLogsDuration("cycling", true)), draft.edits)
+        assertEquals(listOf("cycling"), draft.edited.activities.filter(draft.edited::asksDuration).map { it.id })
+        // Added, it is unfolded where it stands, and the button is gone.
+        compose.onNodeWithTag("${cycling}_duration_note").assertTextEquals("Logging it has a field for the minutes it took. Minutes already recorded stay when you remove it.")
+        compose.onNodeWithTag("${cycling}_add_duration").assertDoesNotExist()
 
-        // Stored, a page opened afresh shows it on, and switching it off is a change of its own.
-        val stored = ActivitySettingsDraft(draft.edited, today)
-        activities(stored)
-        compose.onNodeWithTag("${tag}_logs_duration").assertIsOn()
-        assertFalse(stored.canSave)
-        click("${tag}_logs_duration")
-        compose.onNodeWithTag("${tag}_logs_duration").assertIsOff()
-        assertFalse(stored.edited.logsDuration)
-        assertTrue(stored.canSave)
+        click("${cycling}_remove_duration")
+        click("${cycling}_remove_duration")
+        assertFalse(draft.edited.asksDuration(draft.edited.activity("cycling")!!))
+        compose.onNodeWithTag("${cycling}_add_duration").assertExists()
 
-        activities(stored, ActivitiesLevel.Activity("bouldering"))
+        // The switch that asked every activity alike is gone from under the list; where it was on,
+        // each activity still has the field until it is dropped there.
+        val asked = ActivitySettingsDraft(testActivityConfiguration().copy(logsDuration = true), today)
+        activities(asked)
         compose.onNodeWithTag("${tag}_logs_duration").assertDoesNotExist()
+        click("${tag}_activity_bouldering")
+        compose.onNodeWithTag("${tag}_activity_bouldering_duration").assertExists()
+        compose.onNodeWithTag("${tag}_activity_bouldering_add_duration").assertDoesNotExist()
+        click("${tag}_activity_bouldering_duration")
+        click("${tag}_activity_bouldering_remove_duration")
+        click("${tag}_activity_bouldering_remove_duration")
+        assertEquals(listOf(ActivityEdit.SetActivityLogsDuration("bouldering", false)), asked.edits)
+        assertFalse(asked.edited.asksDuration(asked.edited.activity("bouldering")!!))
+        assertTrue(asked.edited.asksDuration(asked.edited.activity("cycling")!!))
     }
 
     /**

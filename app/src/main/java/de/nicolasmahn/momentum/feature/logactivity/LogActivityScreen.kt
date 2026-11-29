@@ -60,6 +60,7 @@ import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.activityRules
+import de.nicolasmahn.momentum.domain.activity.asksDuration
 import de.nicolasmahn.momentum.domain.activity.nextRoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.mo.MoWeekProgress
@@ -69,11 +70,11 @@ import de.nicolasmahn.momentum.feature.logactivity.gym.GymWorkoutEditor
 import de.nicolasmahn.momentum.feature.logactivity.gym.sessionFor
 import de.nicolasmahn.momentum.feature.logactivity.gym.unfoldingFrom
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordingPage
-import de.nicolasmahn.momentum.feature.logactivity.route.formatDistance
-import de.nicolasmahn.momentum.feature.logactivity.route.words
 import de.nicolasmahn.momentum.feature.logactivity.route.RoutePanel
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecordingService
+import de.nicolasmahn.momentum.feature.logactivity.route.formatDistance
+import de.nicolasmahn.momentum.feature.logactivity.route.words
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -131,7 +132,8 @@ internal fun ActivityLogScreen(
     val openDay = selectedRoutineDayId
         ?.let { dayId -> rules.activityOfDay(dayId)?.let { activity -> OpenRoutineDay(activity, requireNotNull(activity.day(dayId))) } }
         ?.takeIf { (activity, day) -> (hasRoutine && activity.id == selectedActivityId && !day.removed) || state.sessionFor(activity, day, selectedDateKey) != null }
-    val logsDuration = rules.logsDuration
+    // Each activity says whether its log asks how long it took.
+    val logsDuration = rules.asksDuration(openDay?.activity ?: selectedActivity)
     // Without the field nothing typed is read: text the form still holds from before the setting
     // was switched off, or from the session it opened, neither blocks a save nor reaches one.
     val typedDuration = if (logsDuration) durationText else ""

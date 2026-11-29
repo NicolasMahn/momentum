@@ -48,6 +48,7 @@ internal object AddedAfterBaseline {
         AddedField(StoredPayload.TrackerState, ActivityOwner, DistanceUnitField, WhenAbsent.Fallback(DistanceUnitWhenAbsent.storageId)),
         AddedField(StoredPayload.TrackerState, ActivityOwner, WeightUnitField, WhenAbsent.Fallback(WeightUnitWhenAbsent.storageId)),
         AddedField(StoredPayload.TrackerState, ListedActivitiesOwner, RecordsRouteField, WhenAbsent.Fallback(RecordsRouteWhenAbsent)),
+        AddedField(StoredPayload.TrackerState, ListedActivitiesOwner, ActivityLogsDurationField, WhenAbsent.NotRecorded),
         AddedField(StoredPayload.TrackerState, ActivityEntriesOwner, RouteField, WhenAbsent.NotRecorded),
         AddedField(StoredPayload.PassChoices, "", CheckpointChoicesField, WhenAbsent.NoRecords),
         AddedField(StoredPayload.PassChoices, "", WeekChoicesField, WhenAbsent.NoRecords),
@@ -155,6 +156,13 @@ internal const val RecordsRouteField = "recordsRoute"
 
 /** An activity stored without [RecordsRouteField] was never recorded with GPS, which no build before it could. Never changes. */
 internal const val RecordsRouteWhenAbsent = false
+
+/**
+ * Whether logging one activity asks how long it took. Where it is missing, the activity was never
+ * asked, and does what [LogsDurationField] says for all of them, as it did before the question
+ * moved to the activity.
+ */
+internal const val ActivityLogsDurationField = "logsDuration"
 
 /** Where Activity's entries stand in the tracker state. */
 internal const val ActivityEntriesOwner = "activityEntries[]"

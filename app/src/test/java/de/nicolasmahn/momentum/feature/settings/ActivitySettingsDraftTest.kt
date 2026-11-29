@@ -6,6 +6,7 @@ import de.nicolasmahn.momentum.domain.activity.ActivityTokenSteps
 import de.nicolasmahn.momentum.domain.activity.ActivityViewId
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
 import de.nicolasmahn.momentum.domain.activity.applyingEdits
+import de.nicolasmahn.momentum.domain.activity.asksDuration
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
@@ -50,7 +51,7 @@ class ActivitySettingsDraftTest {
         assertTrue(draft.rename("Sport"))
         assertTrue(draft.setIcon(ViewIcon.Ball))
         assertTrue(draft.setHue(ViewHue.Teal))
-        assertTrue(draft.logDuration(true))
+        assertTrue(draft.logDuration("jogging", true))
         assertTrue(draft.setWeekDays(setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY)))
         assertFalse("A week chooses at least one day", draft.setWeekDays(emptySet()))
         assertTrue(draft.planOn(DayOfWeek.THURSDAY, "jogging"))
@@ -77,7 +78,7 @@ class ActivitySettingsDraftTest {
         val edited = draft.edited
         assertEquals("Sport", edited.label)
         assertEquals(ViewIcon.Ball to ViewHue.Teal, edited.icon to edited.hue)
-        assertTrue(edited.logsDuration)
+        assertEquals(listOf("jogging"), edited.activities.filter(edited::asksDuration).map { it.id })
         // Activity's weeks were always judged, so each rule changes from today on.
         assertEquals(listOf(5, 4), edited.week.revisions.map { it.value.size })
         assertEquals(today, edited.week.revisions.last().from)
