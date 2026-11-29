@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -70,6 +71,7 @@ import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.activityNameKey
 import de.nicolasmahn.momentum.feature.logactivity.gym.formatExerciseSets
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteMap
+import de.nicolasmahn.momentum.feature.logactivity.route.RouteSpeedBars
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteStats
 
 internal enum class ActivityFormField {
@@ -261,6 +263,74 @@ private fun IconContainer(
 }
 
 /**
+ * One way today's log of an activity begins, as the pressable card they all share, so a routine's
+ * day and a route recording stand alike: a [badge] in the thing's own color, its [title] with a
+ * [pill] beside it where it has something to say, what it holds in a [line], and a [detail] under
+ * that. A card that is one choice of several says so with [selected].
+ */
+@Composable
+internal fun LogStartCard(
+    title: String,
+    line: String,
+    detail: String,
+    badgeColor: Color,
+    badgeContentColor: Color,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean? = null,
+    role: Role = Role.Button,
+    pill: (@Composable () -> Unit)? = null,
+    badge: @Composable () -> Unit,
+) {
+    MomentumCard(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        selected = selected,
+        // A chosen one wears its own color.
+        selectedColors = MomentumCardDefaults.selectedColors(accent = badgeColor),
+        role = role,
+        testTag = testTag,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                modifier = Modifier.size(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = badgeColor,
+                contentColor = badgeContentColor,
+            ) {
+                Box(contentAlignment = Alignment.Center) { badge() }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = title,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    pill?.invoke()
+                }
+                Text(text = line, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/**
  * What the chosen day holds. Every row carries its one act, remove, at the right, where the thumb
  * already is. A record is corrected by removing it and logging it again on its day; a gym session
  * opens again from its day on the plan. A gym session and a recorded route additionally unfold,
@@ -391,6 +461,7 @@ private fun ActivityTimelineRow(
                             // How far and for how long stand in the row above; these say how fast.
                             RouteStats(route = route, modifier = Modifier.padding(start = RowTextInset))
                             RouteMap(route = route, finished = true, testTag = "activity_route_map_${item.id}")
+                            route.speedBars()?.let { RouteSpeedBars(it) }
                         }
                     }
                 }

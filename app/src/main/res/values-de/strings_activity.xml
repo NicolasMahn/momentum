@@ -174,6 +174,15 @@
 
     <!-- Recording an activity with GPS (an activity whose settings switch it on). -->
     <string name="activity_route_start">Aufzeichnung starten</string>
+    <string name="activity_route_start_line">Mit GPS</string>
+    <string name="activity_route_start_detail">Strecke, Zeit, Geschwindigkeit und der Weg auf einer Karte</string>
+    <string name="activity_route_back">Zurück zur Aufzeichnung</string>
+    <string name="activity_route_back_running">Läuft gerade</string>
+    <string name="activity_route_back_paused">Pausiert</string>
+    <string name="activity_route_starts_in">Startet in</string>
+    <string name="activity_route_start_now">Jetzt starten</string>
+    <string name="activity_route_cancel">Abbrechen</string>
+    <string name="activity_route_ready">%s · GPS gefunden</string>
     <string name="activity_route_pause">Pausieren</string>
     <string name="activity_route_resume">Weiter</string>
     <string name="activity_route_finish">Beenden</string>
@@ -185,11 +194,14 @@
     <string name="activity_route_open_paused">Zurück zur Aufzeichnung: %s (pausiert)</string>
     <string name="activity_route_kilometers">%s km</string>
     <string name="activity_route_speed">%s km/h</string>
-    <string name="activity_route_pace">%s min/km</string>
+    <string name="activity_route_pace">%s min</string>
     <string name="activity_route_stat_now">Jetzt</string>
     <string name="activity_route_stat_average">Schnitt</string>
-    <string name="activity_route_stat_pace">Pace</string>
+    <string name="activity_route_stat_pace">Zeit pro km</string>
     <string name="activity_route_stat_top">Spitze</string>
+    <string name="activity_route_bars_seconds">Geschwindigkeit, ein Balken je %d s</string>
+    <string name="activity_route_bars_minutes">Geschwindigkeit, ein Balken je %d min</string>
+    <string name="activity_route_bars_top">bis %s km/h</string>
     <string name="activity_route_location_needed">Erlaube Momentum den genauen Standort, um die Strecke aufzuzeichnen. Fragt Android nicht mehr, erlaube ihn in den Einstellungen des Handys.</string>
     <string name="activity_route_location_off">Schalte den Standort ein, um die Strecke aufzuzeichnen.</string>
     <string name="activity_route_unsaved">Diese Aufzeichnung lässt sich gerade nicht auf dem Handy festhalten. Beende sie, um sie zu speichern.</string>

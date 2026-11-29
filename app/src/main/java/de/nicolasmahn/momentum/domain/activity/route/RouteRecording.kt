@@ -7,6 +7,9 @@ data class LocationFix(val latitude: Double, val longitude: Double, val accuracy
  * A recording under way, of the activity [activityId], started at [startedAtMillis]: the route so
  * far, and its pauses. It is plain data so the recorder can keep it in a file and pick it up again
  * after the system stopped the app.
+ *
+ * It is made a few seconds before it starts ([hasStarted]), so the phone can find GPS before the
+ * clock runs: until then no fix is kept and no time counts.
  */
 data class RouteRecording(
     val activityId: String,
@@ -30,6 +33,15 @@ data class RouteRecording(
     val lastFixSecondsIn: Long? = null,
 ) {
     val paused: Boolean get() = pausedAtMillis != null
+
+    /** Whether its clock runs at [timeMillis], or it still waits for its start. */
+    fun hasStarted(timeMillis: Long): Boolean = timeMillis >= startedAtMillis
+
+    /** The seconds left at [timeMillis] until it starts, counted as a countdown says them: 10 down to 1, and 0 once it has. */
+    fun secondsToStart(timeMillis: Long): Long = ((startedAtMillis - timeMillis + 999) / 1000).coerceAtLeast(0)
+
+    /** This recording starting at [timeMillis], for a person who does not wait the countdown out; one that has started stays as it is. */
+    fun startingAt(timeMillis: Long): RouteRecording = if (hasStarted(timeMillis)) this else copy(startedAtMillis = timeMillis)
 
     /** The seconds since the start at [timeMillis], pauses included: when a point was, on the route's own clock. */
     fun secondsIn(timeMillis: Long): Long = ((timeMillis - startedAtMillis) / 1000).coerceAtLeast(0)
@@ -84,7 +96,9 @@ data class RouteRecording(
         return copy(route = route.adding(point, newStretch = stretchEnded), stretchEnded = false, jumpsInARow = 0, lastSeen = point, lastFixSecondsIn = point.secondsIn)
     }
 
-    fun pausing(timeMillis: Long): RouteRecording = if (paused) this else copy(pausedAtMillis = timeMillis, stretchEnded = true)
+    /** Paused at [timeMillis]. One paused before it started starts there, paused, so no pause reaches back before its start. */
+    fun pausing(timeMillis: Long): RouteRecording =
+        if (paused) this else startingAt(timeMillis).copy(pausedAtMillis = timeMillis, stretchEnded = true)
 
     fun resuming(timeMillis: Long): RouteRecording {
         val since = pausedAtMillis ?: return this

@@ -65,6 +65,38 @@ data class Route(val stretches: List<List<RoutePoint>>, val seconds: Long = 0) {
         stretches = if (newStretch || stretches.isEmpty()) stretches + listOf(listOf(point)) else stretches.dropLast(1) + listOf(stretches.last() + point),
     )
 
+    /**
+     * The route's speed over the time it was measured, as at most [maxBars] bars of one round
+     * length each ([SpeedBars.sliceSeconds]): the stretches in a row, without the pauses between
+     * them. A bar is what the moving steps covered in its slice, as a speed, so standing still is
+     * a gap and the bars add up to the distance. Null before there are two bars to show.
+     */
+    fun speedBars(maxBars: Int = 30): SpeedBars? {
+        // Each moving step with when it began and ended, on a clock that skips the pauses.
+        var offset = 0L
+        val timed = stretches.flatMap { stretch ->
+            val start = stretch.first().secondsIn
+            stretch.zipWithNext { from, to ->
+                Triple(offset + from.secondsIn - start, offset + to.secondsIn - start, Step(metersBetween(from, to), to.secondsIn - from.secondsIn))
+            }.also { offset += stretch.last().secondsIn - start }
+        }
+        val total = offset
+        val slice = SpeedSliceSeconds.firstOrNull { total <= it * maxBars } ?: SpeedSliceSeconds.last()
+        val count = ((total + slice - 1) / slice).toInt()
+        if (count < 2) return null
+        val meters = DoubleArray(count)
+        for ((begins, ends, step) in timed) {
+            if (!step.isMoving) continue
+            // A step that crosses a slice's end gives each slice its share of the metres, by time.
+            for (index in (begins / slice).toInt()..((ends - 1) / slice).toInt()) {
+                val shared = minOf(ends, (index + 1) * slice) - maxOf(begins, index * slice)
+                meters[index] += step.meters * shared / step.seconds
+            }
+        }
+        // The last slice may be cut short by the route's end, and is measured over what there was of it.
+        return SpeedBars(slice, meters.mapIndexed { index, covered -> covered / minOf(slice, total - index * slice) * 3.6 })
+    }
+
     private fun steps(): List<Step> = stretches.flatMap(::steps)
 
     private fun steps(stretch: List<RoutePoint>): List<Step> = stretch.zipWithNext { from, to ->
@@ -89,6 +121,12 @@ data class Route(val stretches: List<List<RoutePoint>>, val seconds: Long = 0) {
         const val LongestGapSeconds = 120L
     }
 }
+
+/** A route's speed as bars, each over [sliceSeconds] in a row and in km/h, in the order they were run. */
+data class SpeedBars(val sliceSeconds: Long, val kilometersPerHour: List<Double>)
+
+/** The lengths a bar's slice may have: round ones, so "a bar every 30 s" can be said. */
+private val SpeedSliceSeconds = listOf(10L, 15L, 30L, 60L, 120L, 300L, 600L, 900L, 1800L, 3600L)
 
 /** Metres between two points along the globe's surface (haversine), close enough for anything on foot or by bike. */
 fun metersBetween(from: RoutePoint, to: RoutePoint): Double {

@@ -39,12 +39,20 @@ internal class RouteRecorder private constructor(private val journal: File) {
     /** Whether the last change could not be written to the file: the recording then lives only while the app does. */
     val unsavedOnPhone: StateFlow<Boolean> = unsaved.asStateFlow()
 
-    /** Starts recording [activityId]; refused while another recording waits to be saved or discarded. */
-    fun start(activityId: String, nowMillis: Long): Boolean {
+    /**
+     * Makes a recording of [activityId] that starts [delayMillis] from now, the time the phone
+     * usually needs to find GPS; refused while another recording waits to be saved or discarded.
+     */
+    fun start(activityId: String, nowMillis: Long, delayMillis: Long = StartDelayMillis): Boolean {
         if (current.value != null) return false
         lastFix.value = null
-        update(RouteRecording(activityId = activityId, startedAtMillis = nowMillis))
+        update(RouteRecording(activityId = activityId, startedAtMillis = nowMillis + delayMillis))
         return true
+    }
+
+    /** Starts the recording that still waits for its start, for a person who does not wait the countdown out. */
+    fun startNow(nowMillis: Long = System.currentTimeMillis()) {
+        current.value?.takeUnless { it.hasStarted(nowMillis) }?.let { update(it.startingAt(nowMillis)) }
     }
 
     fun take(fix: LocationFix) {
@@ -104,6 +112,9 @@ internal class RouteRecorder private constructor(private val journal: File) {
 
     companion object {
         private const val Tag = "RouteRecorder"
+
+        /** How long after Start the clock begins: about what a phone outdoors needs for its first fix. */
+        const val StartDelayMillis = 10_000L
 
         @Volatile
         private var instance: RouteRecorder? = null

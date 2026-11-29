@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +69,7 @@ import de.nicolasmahn.momentum.feature.logactivity.gym.GymWorkoutEditor
 import de.nicolasmahn.momentum.feature.logactivity.gym.sessionFor
 import de.nicolasmahn.momentum.feature.logactivity.gym.unfoldingFrom
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordingPage
+import de.nicolasmahn.momentum.feature.logactivity.route.formatKilometers
 import de.nicolasmahn.momentum.feature.logactivity.route.RoutePanel
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecordingService
@@ -404,6 +407,7 @@ internal fun ActivityLogScreen(
                     // What the person must do comes first; a recording kept only in memory is said otherwise.
                     message = (routeMessage ?: R.string.activity_route_unsaved.takeIf { unsavedOnPhone })?.let { stringResource(it) },
                     reservedMessages = RouteMessages.map { stringResource(it) },
+                    onStartNow = { recorder.startNow() },
                     onPause = recorder::pause,
                     onResume = ::resumeRecording,
                     onFinish = ::finishRecording,
@@ -486,21 +490,35 @@ internal fun ActivityLogScreen(
                 )
 
                 // A recording measures what happens now, so it is offered on today alone, above
-                // whatever else logs the activity: its routine's days, or the plain save. One runs
-                // at a time, so while one does the app's banner stands for it.
+                // whatever else logs the activity: its routine's days, or the plain save. It is a
+                // card as a routine's day is. One recording runs at a time: while this activity's
+                // does, the card leads back to it, since this is where a person looks for it.
                 val recordable = selectedActivity?.takeIf {
-                    current == null && openDay == null && it.recordsRoute && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
+                    openDay == null && it.recordsRoute && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
                 }
-                if (recordable != null) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    MomentumButton(
-                        text = stringResource(R.string.activity_route_start),
-                        onClick = { startRecording(recordable) },
-                        icon = Icons.Rounded.LocationOn,
-                        modifier = Modifier.fillMaxWidth(),
-                        // What logs the activity under it stays what the screen leads to.
-                        variant = MomentumButtonVariant.Secondary,
-                        testTag = "activity_route_start",
-                    )
+                if (recordable != null && (current == null || current.activityId == recordable.id)) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val look = rules.lookOf(ActivityMark.Listed(recordable.id))
+                    if (current == null) {
+                        LogStartCard(
+                            title = stringResource(R.string.activity_route_start),
+                            line = stringResource(R.string.activity_route_start_line),
+                            detail = stringResource(R.string.activity_route_start_detail),
+                            badgeColor = look.containerColor,
+                            badgeContentColor = look.contentColor,
+                            onClick = { startRecording(recordable) },
+                            testTag = "activity_route_start",
+                        ) { Icon(imageVector = Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(28.dp)) }
+                    } else {
+                        LogStartCard(
+                            title = stringResource(R.string.activity_route_back),
+                            line = stringResource(if (current.paused) R.string.activity_route_back_paused else R.string.activity_route_back_running),
+                            detail = stringResource(R.string.activity_route_kilometers, formatKilometers(current.route.distanceMeters, locale)),
+                            badgeColor = look.containerColor,
+                            badgeContentColor = look.contentColor,
+                            onClick = { recordingPage.open = true },
+                            testTag = "activity_route_back",
+                        ) { Icon(imageVector = Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(28.dp)) }
+                    }
                     ReservedMessage(
                         text = routeMessage?.let { stringResource(it) },
                         testTag = "activity_route_start_message",

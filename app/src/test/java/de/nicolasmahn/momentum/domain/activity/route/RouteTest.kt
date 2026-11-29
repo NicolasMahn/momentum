@@ -56,6 +56,30 @@ class RouteTest {
     }
 
     @Test
+    fun aRecordingWaitsForItsStartAndNothingCountsBeforeIt() {
+        // Made ten seconds ahead, so the phone finds GPS first: no time and no fix counts until then.
+        val waiting = RouteRecording("act_run", at(10))
+        assertEquals(false, waiting.hasStarted(at(4)))
+        assertEquals(6L, waiting.secondsToStart(at(4)))
+        assertEquals(1L, waiting.secondsToStart(start + 9_400))
+        assertEquals(0L, waiting.runSeconds(at(4)))
+        assertTrue(waiting.taking(LocationFix(Origin.latitude, Origin.longitude, 5f, at(4))).route.isEmpty)
+        assertEquals(true, waiting.hasStarted(at(10)))
+        assertEquals(0L, waiting.secondsToStart(at(12)))
+        assertEquals(5L, waiting.runSeconds(at(15)))
+
+        // Started by hand, it runs from that moment; once it runs, the moment stays.
+        val early = waiting.startingAt(at(4))
+        assertEquals(3L, early.runSeconds(at(7)))
+        assertEquals(early, early.startingAt(at(6)))
+
+        // Paused before its start, it starts there, paused, and no pause reaches back before it.
+        val held = waiting.pausing(at(3))
+        assertEquals(0L, held.runSeconds(at(60)))
+        assertEquals(20L, held.resuming(at(60)).runSeconds(at(80)))
+    }
+
+    @Test
     fun standingStillAddsNoDistance() {
         // 500 m at 10 m every 3 s, two minutes at a crossing while GPS wanders by a few metres, 500 m more.
         val out = (0..50).map { north(it * 10.0, it * 3L) }
@@ -241,6 +265,35 @@ class RouteTest {
         assertTrue(top > 21.0 && top < 30.0)
         // A stretch shorter than the window has no top speed to give.
         assertNull(recorded(north(0.0, 0), north(20.0, 4)).route.topKilometersPerHour())
+    }
+
+    @Test
+    fun theSpeedBarsShowAStopAsAGapAndAddUpToTheDistance() {
+        // Two minutes at 2 m/s, a minute standing with the GPS wandering, two minutes at 3 m/s.
+        val slow = (0..120).map { north(it * 2.0, it.toLong()) }
+        val wait = (1..60).map { north(240.0 + it % 3, 120L + it) }
+        val fast = (1..120).map { north(240.0 + it * 3.0, 180L + it) }
+        val route = recorded(*(slow + wait + fast).toTypedArray()).route
+        val bars = requireNotNull(route.speedBars())
+        assertEquals(10L, bars.sliceSeconds)
+        assertEquals(30, bars.kilometersPerHour.size)
+        assertEquals(7.2, bars.kilometersPerHour[5], 1.0)
+        assertEquals(0.0, bars.kilometersPerHour[15], 0.5)
+        assertEquals(10.8, bars.kilometersPerHour[25], 1.0)
+        assertEquals(route.distanceMeters, bars.kilometersPerHour.sum() / 3.6 * bars.sliceSeconds, 1.0)
+
+        // A longer route takes longer slices rather than more bars, and a pause is not in them.
+        val long = (0..600).map { north(it * 2.0, it.toLong()) }
+        val paused = recorded(*long.toTypedArray()).pausing(at(600)).resuming(at(900)).let { resumed ->
+            (0..600).fold(resumed) { recording, step -> recording.taking(north(1200.0 + step * 2.0, 900L + step)) }
+        }.route
+        val longBars = requireNotNull(paused.speedBars())
+        assertEquals(60L, longBars.sliceSeconds)
+        assertEquals(20, longBars.kilometersPerHour.size)
+        assertTrue(longBars.kilometersPerHour.all { it in 6.0..8.5 })
+
+        // A few seconds are no chart yet.
+        assertNull(recorded(north(0.0, 0), north(20.0, 8)).route.speedBars())
     }
 
     private companion object {

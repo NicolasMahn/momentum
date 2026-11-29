@@ -5,8 +5,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material3.Icon
@@ -22,10 +26,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.locale.currentLocale
@@ -37,6 +46,7 @@ import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.ViewColors
 import de.nicolasmahn.momentum.domain.activity.route.Route
 import de.nicolasmahn.momentum.domain.activity.route.RouteRecording
+import de.nicolasmahn.momentum.domain.activity.route.SpeedBars
 import de.nicolasmahn.momentum.domain.activity.route.kilometersPerHour
 import de.nicolasmahn.momentum.domain.activity.route.kilometersPerHourAt
 import de.nicolasmahn.momentum.domain.activity.route.topKilometersPerHour
@@ -46,7 +56,12 @@ import kotlinx.coroutines.delay
 /**
  * The recording under way, in place of the form while it lasts: what it is of, its distance and
  * the time it has run large, how fast under them, the route so far on the map, and what can be
- * done with it. The clock is a stopwatch: it runs from Start and stands only while paused. Pause and Resume share one place, so the buttons never move under the thumb;
+ * done with it. The clock is a stopwatch: it runs from its start and stands only while paused.
+ *
+ * A recording waits a few seconds before it starts, so the phone finds GPS first. Until then the
+ * map's place holds the countdown, with Start now and Cancel, and the buttons under it wait: the
+ * countdown's own buttons stand where a tap a moment too late lands on the map, which takes none,
+ * and never on Pause or Finish. Pause and Resume share one place, so the buttons never move under the thumb;
  * Finish, the end of it all, is the one wide button under them.
  * Discard is the two-step remove every removal is. [message] says what the person must do for the
  * recording to measure, such as allow location, in the reserved line under the buttons.
@@ -59,6 +74,7 @@ internal fun RoutePanel(
     message: String?,
     /** Every line [message] may be, so the reserved space fits the longest. */
     reservedMessages: List<String> = emptyList(),
+    onStartNow: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onFinish: () -> Unit,
@@ -75,6 +91,7 @@ internal fun RoutePanel(
     }
     val route = recording.route
     val searching = !recording.paused && (lastFixMillis == null || now - lastFixMillis > SearchingAfterMillis)
+    val starting = !recording.paused && !recording.hasStarted(now)
     val colors = LocalViewColors.current
 
     Column(modifier = modifier.fillMaxWidth().testTag("activity_route_panel"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -82,6 +99,7 @@ internal fun RoutePanel(
             text = when {
                 recording.paused -> stringResource(R.string.activity_route_paused, activityLabel)
                 searching -> stringResource(R.string.activity_route_searching, activityLabel)
+                starting -> stringResource(R.string.activity_route_ready, activityLabel)
                 else -> stringResource(R.string.activity_route_recording, activityLabel)
             },
             style = MaterialTheme.typography.titleMedium,
@@ -89,13 +107,18 @@ internal fun RoutePanel(
             modifier = Modifier.testTag("activity_route_state"),
         )
         RouteNumbers(route = route, seconds = recording.runSeconds(now), nowSecondsIn = recording.secondsIn(now))
-        RouteMap(route = route, finished = false)
+        if (starting) {
+            RouteCountdown(seconds = recording.secondsToStart(now), onStartNow = onStartNow, onCancel = onDiscard)
+        } else {
+            RouteMap(route = route, finished = false)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             MomentumButton(
                 text = stringResource(if (recording.paused) R.string.activity_route_resume else R.string.activity_route_pause),
                 onClick = if (recording.paused) onResume else onPause,
                 variant = MomentumButtonVariant.Secondary,
                 modifier = Modifier.weight(1f),
+                enabled = !starting,
                 testTag = "activity_route_pause",
             )
             MomentumRemoveButton(
@@ -103,6 +126,7 @@ internal fun RoutePanel(
                 onRemove = onDiscard,
                 testTag = "activity_route_discard",
                 resetKey = recording.startedAtMillis,
+                enabled = !starting,
             )
         }
         // A row of its own: in German or at a large font, half a row breaks the word.
@@ -110,11 +134,110 @@ internal fun RoutePanel(
             text = stringResource(R.string.activity_route_finish),
             onClick = onFinish,
             modifier = Modifier.fillMaxWidth(),
+            enabled = !starting,
             testTag = "activity_route_finish",
         )
         ReservedMessage(text = message, testTag = "activity_route_message", reserving = reservedMessages)
+        // Last on the page, in the room under the buttons, so it moves nothing when it appears.
+        route.speedBars()?.let { RouteSpeedBars(it) }
     }
 }
+
+/**
+ * The seconds before a recording starts, in the map's place and of its [height]: how many are
+ * left, and the two ways out of waiting, Start now and Cancel, which lets go of the recording.
+ */
+@Composable
+private fun RouteCountdown(seconds: Long, onStartNow: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier, height: Dp = 220.dp) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(16.dp)
+            .testTag("activity_route_countdown"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        // One element for TalkBack: "Starts in 8".
+        Column(modifier = Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = stringResource(R.string.activity_route_starts_in),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(text = seconds.toString(), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MomentumButton(
+                text = stringResource(R.string.activity_route_cancel),
+                onClick = onCancel,
+                variant = MomentumButtonVariant.Secondary,
+                modifier = Modifier.weight(1f),
+                testTag = "activity_route_cancel",
+            )
+            MomentumButton(
+                text = stringResource(R.string.activity_route_start_now),
+                onClick = onStartNow,
+                modifier = Modifier.weight(1f),
+                testTag = "activity_route_start_now",
+            )
+        }
+    }
+}
+
+/**
+ * A route's speed over its time as bars, under a line that says how long one bar stands for and
+ * how fast the tallest was. Standing still is a gap. The bars are drawn in the view's accent, as
+ * the route's line is.
+ */
+@Composable
+internal fun RouteSpeedBars(bars: SpeedBars, modifier: Modifier = Modifier) {
+    val top = bars.kilometersPerHour.max()
+    if (top <= 0.0) return
+    val accent = LocalViewColors.current.accent
+    Column(modifier = modifier.fillMaxWidth().testTag("activity_route_bars"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = if (bars.sliceSeconds < 60) {
+                    stringResource(R.string.activity_route_bars_seconds, bars.sliceSeconds.toInt())
+                } else {
+                    stringResource(R.string.activity_route_bars_minutes, (bars.sliceSeconds / 60).toInt())
+                },
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.activity_route_bars_top, formatSpeed(top, currentLocale())),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Canvas(modifier = Modifier.fillMaxWidth().height(BarsHeight)) {
+            val slot = size.width / bars.kilometersPerHour.size
+            val width = (slot * BarWidthFraction).coerceAtLeast(1f)
+            val corner = CornerRadius(minOf(width / 2f, BarCorner.toPx()))
+            bars.kilometersPerHour.forEachIndexed { index, speed ->
+                if (speed <= 0.0) return@forEachIndexed
+                // Even a slow slice stays visible as more than a hairline.
+                val barHeight = (size.height * (speed / top).toFloat()).coerceAtLeast(MinimumBarHeight.toPx())
+                drawRoundRect(
+                    color = accent,
+                    topLeft = Offset(slot * index + (slot - width) / 2f, size.height - barHeight),
+                    size = Size(width, barHeight),
+                    cornerRadius = corner,
+                )
+            }
+        }
+    }
+}
+
+private val BarsHeight = 64.dp
+private val BarCorner = 3.dp
+private val MinimumBarHeight = 2.dp
+private const val BarWidthFraction = 0.7f
 
 /**
  * Whether the recording's page is open on the Activity screen. The app keeps it, since its banner
@@ -181,27 +304,29 @@ internal fun RouteNumbers(route: Route, seconds: Long, nowSecondsIn: Long, modif
         RouteStatRow(
             RouteStat(R.string.activity_route_stat_now, speedText(route.kilometersPerHourAt(nowSecondsIn))),
             RouteStat(R.string.activity_route_stat_average, speedText(route.kilometersPerHour(seconds))),
-            RouteStat(R.string.activity_route_stat_pace, paceText(route.secondsPerKilometer(seconds))),
+            // It joins the row once the route went far enough for it to mean anything.
+            RouteStat(R.string.activity_route_stat_pace, route.secondsPerKilometer(seconds)?.let { paceText(it) }),
         )
     }
 }
 
 /**
- * A finished route's speeds, each under its name: on average, as a pace, and at its fastest. How
- * far it went and for how long stand in its entry's row.
+ * A finished route's speeds, each under its name: on average, the time a kilometre took, and its
+ * fastest. One a route too short cannot say is left out. How far it went and for how long stand
+ * in its entry's row.
  */
 @Composable
 internal fun RouteStats(route: Route, modifier: Modifier = Modifier) {
     RouteStatRow(
         RouteStat(R.string.activity_route_stat_average, speedText(route.kilometersPerHour())),
-        RouteStat(R.string.activity_route_stat_pace, paceText(route.secondsPerKilometer())),
-        RouteStat(R.string.activity_route_stat_top, route.topKilometersPerHour()?.let { speedText(it) } ?: NotYet),
+        RouteStat(R.string.activity_route_stat_pace, route.secondsPerKilometer()?.let { paceText(it) }),
+        RouteStat(R.string.activity_route_stat_top, route.topKilometersPerHour()?.let { speedText(it) }),
         modifier = modifier,
     )
 }
 
-/** One number of a route under the word that says what it is. */
-private class RouteStat(@param:StringRes val label: Int, val value: String)
+/** One number of a route under the word that says what it is; without a [value] it is not shown. */
+private class RouteStat(@param:StringRes val label: Int, val value: String?)
 
 /** Numbers side by side, each under its name; at a large font the last ones go to a second line. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -213,6 +338,7 @@ private fun RouteStatRow(vararg stats: RouteStat, modifier: Modifier = Modifier)
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         stats.forEach { stat ->
+            val value = stat.value ?: return@forEach
             // One element for TalkBack: "Average, 10.8 km/h".
             Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                 Text(
@@ -220,7 +346,7 @@ private fun RouteStatRow(vararg stats: RouteStat, modifier: Modifier = Modifier)
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(text = stat.value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(text = value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -229,12 +355,8 @@ private fun RouteStatRow(vararg stats: RouteStat, modifier: Modifier = Modifier)
 @Composable
 private fun speedText(kilometersPerHour: Double): String = stringResource(R.string.activity_route_speed, formatSpeed(kilometersPerHour, currentLocale()))
 
-/** A pace, or a dash before the route went far enough for one to mean anything. */
 @Composable
-private fun paceText(secondsPerKilometer: Long?): String =
-    secondsPerKilometer?.let { stringResource(R.string.activity_route_pace, formatClock(it)) } ?: NotYet
-
-private const val NotYet = "–"
+private fun paceText(secondsPerKilometer: Long): String = stringResource(R.string.activity_route_pace, formatClock(secondsPerKilometer))
 
 /** Without a fix for this long the phone is looking for satellites again, under a roof or in a tunnel. */
 private const val SearchingAfterMillis = 15_000L

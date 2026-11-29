@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -142,8 +143,8 @@ class ActivityRouteTest {
 
     /**
      * A recording has the screen to itself: no tiles, no calendar. Back closes its page onto the
-     * Activity screen, which works as ever and offers no second recording; the page opens again
-     * when the app, whose banner leads there, says so.
+     * Activity screen, which works as ever and offers no second recording: the recorded activity's
+     * card leads back to the page instead, as the app's banner does.
      */
     @Test
     fun aRecordingHasTheScreenToItselfUntilBackClosesItsPage() {
@@ -168,13 +169,15 @@ class ActivityRouteTest {
             compose.runOnUiThread { requireNotNull(back).onBackPressed() }
             compose.waitForIdle()
             compose.onNodeWithTag("activity_route_panel").assertDoesNotExist()
+            // Where Start recording stood, the same card now leads back; the ride can still be logged plainly.
             click("activity_choice_$CyclingActivityId")
             compose.onNodeWithTag("activity_route_start").assertDoesNotExist()
+            compose.onNodeWithTag("activity_route_back").assertIsDisplayed().assertTextContains("Go back to the recording").assertTextContains("Paused")
             compose.onNodeWithTag("activity_save").assertIsDisplayed()
 
-            compose.runOnUiThread { page.open = true }
-            compose.waitForIdle()
+            click("activity_route_back")
             compose.onNodeWithTag("activity_route_panel").assertIsDisplayed()
+            assertEquals(true, page.open)
         } finally {
             recorder.clear()
         }

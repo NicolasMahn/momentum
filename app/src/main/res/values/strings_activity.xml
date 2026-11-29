@@ -203,6 +203,18 @@
 
     <!-- Recording an activity with GPS (an activity whose settings switch it on). -->
     <string name="activity_route_start">Start recording</string>
+    <!-- Under "Start recording" on its card, as a routine day's card says what the day holds. -->
+    <string name="activity_route_start_line">With GPS</string>
+    <string name="activity_route_start_detail">Distance, time, speed and your route on a map</string>
+    <!-- The same card while this activity is being recorded: it leads back to the recording. -->
+    <string name="activity_route_back">Go back to the recording</string>
+    <string name="activity_route_back_running">Recording now</string>
+    <string name="activity_route_back_paused">Paused</string>
+    <!-- The seconds before a recording starts, while the phone finds GPS. -->
+    <string name="activity_route_starts_in">Starts in</string>
+    <string name="activity_route_start_now">Start now</string>
+    <string name="activity_route_cancel">Cancel</string>
+    <string name="activity_route_ready">%s · GPS found</string>
     <string name="activity_route_pause">Pause</string>
     <string name="activity_route_resume">Resume</string>
     <string name="activity_route_finish">Finish</string>
@@ -220,12 +232,17 @@
     <!-- %s: kilometres an hour over the whole recording, for example "10.8". -->
     <string name="activity_route_speed">%s km/h</string>
     <!-- %s: minutes and seconds a kilometre took, for example "5:32". -->
-    <string name="activity_route_pace">%s min/km</string>
-    <!-- The words over a route's numbers: the speed right now, over the whole recording, as a pace, and the fastest ten seconds. -->
+    <string name="activity_route_pace">%s min</string>
+    <!-- The words over a route's numbers: the speed right now, over the whole recording, the time a kilometre took, and the fastest ten seconds. -->
     <string name="activity_route_stat_now">Now</string>
     <string name="activity_route_stat_average">Average</string>
-    <string name="activity_route_stat_pace">Pace</string>
+    <string name="activity_route_stat_pace">Time per km</string>
     <string name="activity_route_stat_top">Top speed</string>
+    <!-- Over the bars that show a route's speed over its time. %d: how long one bar stands for. -->
+    <string name="activity_route_bars_seconds">Speed, one bar per %d s</string>
+    <string name="activity_route_bars_minutes">Speed, one bar per %d min</string>
+    <!-- %s: the tallest bar's speed, for example "12.4". -->
+    <string name="activity_route_bars_top">up to %s km/h</string>
     <string name="activity_route_location_needed">Allow precise location for Momentum to record the route. If Android no longer asks, allow it in the phone\'s settings.</string>
     <string name="activity_route_location_off">Turn on location to record the route.</string>
     <!-- The phone could not keep the recording in its file; it lives only while the app does. -->
