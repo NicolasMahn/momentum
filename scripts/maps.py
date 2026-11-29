@@ -51,7 +51,8 @@ def run(*command):
 
 def latest_build():
     """The newest daily planet build Protomaps lists, as its URL."""
-    with urllib.request.urlopen(BUILDS) as response:
+    # The list turns away Python's own client name.
+    with urllib.request.urlopen(urllib.request.Request(BUILDS, headers={"User-Agent": "map-extract/1.0"})) as response:
         builds = json.load(response)
     return f"https://build.protomaps.com/{builds[-1]['key']}"
 
