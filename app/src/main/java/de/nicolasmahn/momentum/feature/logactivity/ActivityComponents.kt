@@ -42,8 +42,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -266,7 +268,8 @@ private fun IconContainer(
  * One way today's log of an activity begins, as the pressable card they all share, so a routine's
  * day and a route recording stand alike: a [badge] in the thing's own color, its [title] with a
  * [pill] beside it where it has something to say, what it holds in a [line], and a [detail] under
- * that. A card that is one choice of several says so with [selected].
+ * that, which may instead say what stands in its way ([detailIsWarning]). A card that is one
+ * choice of several says so with [selected]. Several stand [LogStartCardSpacing] apart.
  */
 @Composable
 internal fun LogStartCard(
@@ -278,6 +281,7 @@ internal fun LogStartCard(
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier = Modifier,
+    detailIsWarning: Boolean = false,
     selected: Boolean? = null,
     role: Role = Role.Button,
     pill: (@Composable () -> Unit)? = null,
@@ -324,11 +328,20 @@ internal fun LogStartCard(
                     pill?.invoke()
                 }
                 Text(text = line, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(text = detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = detail,
+                    // What stands in the way is news when it appears, so TalkBack says it.
+                    modifier = if (detailIsWarning) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (detailIsWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
 }
+
+/** How far apart the cards that begin a log stand, a routine's days and a recording alike. */
+internal val LogStartCardSpacing = 14.dp
 
 /**
  * What the chosen day holds. Every row carries its one act, remove, at the right, where the thumb

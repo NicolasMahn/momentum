@@ -492,38 +492,37 @@ internal fun ActivityLogScreen(
                 // A recording measures what happens now, so it is offered on today alone, above
                 // whatever else logs the activity: its routine's days, or the plain save. It is a
                 // card as a routine's day is. One recording runs at a time: while this activity's
-                // does, the card leads back to it, since this is where a person looks for it.
+                // does, the card leads back to it, since this is where a person looks for it. What
+                // the phone still needs before it can record, such as location, the card says itself.
                 val recordable = selectedActivity?.takeIf {
                     openDay == null && it.recordsRoute && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
                 }
-                if (recordable != null && (current == null || current.activityId == recordable.id)) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val look = rules.lookOf(ActivityMark.Listed(recordable.id))
-                    if (current == null) {
-                        LogStartCard(
-                            title = stringResource(R.string.activity_route_start),
-                            line = stringResource(R.string.activity_route_start_line),
-                            detail = stringResource(R.string.activity_route_start_detail),
-                            badgeColor = look.containerColor,
-                            badgeContentColor = look.contentColor,
-                            onClick = { startRecording(recordable) },
-                            testTag = "activity_route_start",
-                        ) { Icon(imageVector = Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(28.dp)) }
-                    } else {
-                        LogStartCard(
-                            title = stringResource(R.string.activity_route_back),
-                            line = stringResource(if (current.paused) R.string.activity_route_back_paused else R.string.activity_route_back_running),
-                            detail = stringResource(R.string.activity_route_kilometers, formatKilometers(current.route.distanceMeters, locale)),
-                            badgeColor = look.containerColor,
-                            badgeContentColor = look.contentColor,
-                            onClick = { recordingPage.open = true },
-                            testTag = "activity_route_back",
-                        ) { Icon(imageVector = Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(28.dp)) }
+                val recordingCard: (@Composable () -> Unit)? = recordable?.takeIf { current == null || current.activityId == it.id }?.let { activity ->
+                    {
+                        val look = rules.lookOf(ActivityMark.Listed(activity.id))
+                        if (current == null) {
+                            LogStartCard(
+                                title = stringResource(R.string.activity_route_start),
+                                line = stringResource(R.string.activity_route_start_line),
+                                detail = stringResource(routeMessage ?: R.string.activity_route_start_detail),
+                                detailIsWarning = routeMessage != null,
+                                badgeColor = look.containerColor,
+                                badgeContentColor = look.contentColor,
+                                onClick = { startRecording(activity) },
+                                testTag = "activity_route_start",
+                            ) { Icon(imageVector = Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(28.dp)) }
+                        } else {
+                            LogStartCard(
+                                title = stringResource(R.string.activity_route_back),
+                                line = stringResource(if (current.paused) R.string.activity_route_back_paused else R.string.activity_route_back_running),
+                                detail = stringResource(R.string.activity_route_kilometers, formatKilometers(current.route.distanceMeters, locale)),
+                                badgeColor = look.containerColor,
+                                badgeContentColor = look.contentColor,
+                                onClick = { recordingPage.open = true },
+                                testTag = "activity_route_back",
+                            ) { Icon(imageVector = Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(28.dp)) }
+                        }
                     }
-                    ReservedMessage(
-                        text = routeMessage?.let { stringResource(it) },
-                        testTag = "activity_route_start_message",
-                        reserving = RouteMessages.map { stringResource(it) },
-                    )
                 }
 
                 if (openDay != null) {
@@ -559,32 +558,37 @@ internal fun ActivityLogScreen(
                     }
                 } else if (hasRoutine) {
                     val activity = requireNotNull(selectedActivity)
-                    GymPlanPicker(
-                        configuration = rules,
-                        activity = activity,
-                        nextDayId = activity.nextRoutineDay(state.sessions)?.id,
-                        modifier = Modifier.unfoldingFrom(key = activity.id, fromY = 0f, animate = pickerReturns),
-                        onPlanSelected = { day, cardTop ->
-                            when {
-                                !durationIsValid -> message = ActivityFormMessage(
-                                    text = R.string.activity_duration_invalid,
-                                    errorField = ActivityFormField.Duration,
-                                )
+                    // The ways today's log begins stand as one list, as far apart as the days are.
+                    Column(verticalArrangement = Arrangement.spacedBy(LogStartCardSpacing)) {
+                        recordingCard?.invoke()
+                        GymPlanPicker(
+                            configuration = rules,
+                            activity = activity,
+                            nextDayId = activity.nextRoutineDay(state.sessions)?.id,
+                            modifier = Modifier.unfoldingFrom(key = activity.id, fromY = 0f, animate = pickerReturns),
+                            onPlanSelected = { day, cardTop ->
+                                when {
+                                    !durationIsValid -> message = ActivityFormMessage(
+                                        text = R.string.activity_duration_invalid,
+                                        errorField = ActivityFormField.Duration,
+                                    )
 
-                                else -> {
-                                    // A recorded session opens on its own minutes, as it does from
-                                    // the day's records; a new one takes what was typed for it.
-                                    activity.day(day)?.let { state.sessionFor(activity, it, selectedDateKey) }?.durationMinutes
-                                        ?.let { durationText = it.toString() }
-                                    message = null
-                                    unfoldFrom = cardTop
-                                    pickerReturns = false
-                                    selectedRoutineDayId = day
+                                    else -> {
+                                        // A recorded session opens on its own minutes, as it does from
+                                        // the day's records; a new one takes what was typed for it.
+                                        activity.day(day)?.let { state.sessionFor(activity, it, selectedDateKey) }?.durationMinutes
+                                            ?.let { durationText = it.toString() }
+                                        message = null
+                                        unfoldFrom = cardTop
+                                        pickerReturns = false
+                                        selectedRoutineDayId = day
+                                    }
                                 }
-                            }
-                        },
-                    )
+                            },
+                        )
+                    }
                 } else {
+                    recordingCard?.invoke()
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         // Momentary because the same activity can honestly be logged
                         // twice in a day.

@@ -34,6 +34,7 @@ import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
 import de.nicolasmahn.momentum.feature.logactivity.LogStartCard
+import de.nicolasmahn.momentum.feature.logactivity.LogStartCardSpacing
 import de.nicolasmahn.momentum.feature.logactivity.lookOf
 import java.util.Locale
 
@@ -57,7 +58,7 @@ internal fun GymPlanPicker(
     Column(
         modifier = modifier
             .fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(LogStartCardSpacing),
     ) {
         activity.routine?.retainedDays.orEmpty().forEach { day ->
             GymPlanCard(
