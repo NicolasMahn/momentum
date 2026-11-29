@@ -132,41 +132,25 @@ class ActivityDurationSettingTest {
     }
 
     @Test
-    fun anEntrysRecordedDurationStaysShownAndSurvivesAnEditWithTheSettingOff() {
+    fun recordedDurationsStayShownWithTheSettingOff() {
         show()
         click("activity_history_$recordedDay")
         assertTrue(shows("90 min"))
         assertTrue(shows("50 min · 1 set"))
-
-        // The edit moves the entry to another activity; its minutes are not the form's to change.
-        click("activity_entry_edit_activity:entry-b")
-        assertNoField()
-        click("activity_choice_cycling")
-        click("activity_save")
-        assertEquals(listOf(bouldering.copy(activityId = CyclingActivityId, name = "Cycling")), state.activityEntries)
-        assertTrue(shows("90 min"))
     }
 
-    /**
-     * A session finished again keeps its minutes, opened from the day's records or continued
-     * through its activity's days, where the form never read what the session holds.
-     */
+    /** A session finished again keeps its minutes: with the setting off, the form never reads what the session holds. */
     @Test
     fun aSessionsRecordedDurationSurvivesBeingFinishedAgainWithTheSettingOff() {
         show()
         click("activity_history_$recordedDay")
-        click("activity_entry_edit_workout:$recordedDay-A")
+        click("activity_choice_gym")
+        click("gym_plan_a")
         assertNoField()
         compose.onNodeWithTag("workout_bench_press_reps_0").performTextReplacement("11")
         click("finish_workout")
         assertEquals(50, state.sessions.single().durationMinutes)
         assertEquals(11.0, state.sessions.single().exerciseLogs.single { it.exerciseId == "bench_press" }.sets.first().reps, 0.0)
-
-        click("gym_plan_a")
-        compose.onNodeWithTag("workout_bench_press_reps_0").performTextReplacement("12")
-        click("finish_workout")
-        assertEquals(50, state.sessions.single().durationMinutes)
-        assertEquals(12.0, state.sessions.single().exerciseLogs.single { it.exerciseId == "bench_press" }.sets.first().reps, 0.0)
         assertTrue(shows("50 min"))
     }
 }

@@ -15,14 +15,33 @@ class RouteTest {
     private fun recorded(vararg fixes: LocationFix): RouteRecording =
         fixes.fold(RouteRecording("act_run", start)) { recording, fix -> recording.taking(fix) }
 
+    /** The moment [seconds] after the recording started. */
+    private fun at(seconds: Long): Long = start + seconds * 1000
+
     @Test
-    fun aRunMeasuresItsDistanceAndTheTimeItMoved() {
+    fun aRunMeasuresItsDistanceAndHowFastItWasOverTheTimeItRan() {
         // One kilometre north in 300 seconds: a 5:00 pace, 12 km/h.
-        val route = recorded(*(0..100).map { north(it * 10.0, it * 3L) }.toTypedArray()).route
+        val recording = recorded(*(0..100).map { north(it * 10.0, it * 3L) }.toTypedArray())
+        val route = recording.finished(at(300))
         assertEquals(1000.0, route.distanceMeters, 2.0)
-        assertEquals(300L, route.movingSeconds)
+        assertEquals(300L, route.seconds)
         assertEquals(300L, route.secondsPerKilometer())
-        assertEquals(12.0, requireNotNull(route.kilometersPerHour()), 0.05)
+        assertEquals(12.0, route.kilometersPerHour(), 0.05)
+    }
+
+    @Test
+    fun theClockRunsFromTheStartAndStandsOnlyWhilePaused() {
+        // No fix ever comes, as indoors: the time still counts.
+        val recording = RouteRecording("act_run", start)
+        assertEquals(75L, recording.runSeconds(at(75)))
+        val paused = recording.pausing(at(80))
+        assertEquals(80L, paused.runSeconds(at(200)))
+        val resumed = paused.resuming(at(200))
+        assertEquals(90L, resumed.runSeconds(at(210)))
+        // A second pause adds to the first, and the finished route keeps the time it ran.
+        val pausedAgain = resumed.pausing(at(210))
+        assertEquals(90L, pausedAgain.finished(at(500)).seconds)
+        assertEquals(95L, pausedAgain.resuming(at(300)).runSeconds(at(305)))
     }
 
     @Test
@@ -37,47 +56,42 @@ class RouteTest {
     }
 
     @Test
-    fun standingStillAddsNeitherDistanceNorMovingTime() {
+    fun standingStillAddsNoDistance() {
         // 500 m at 10 m every 3 s, two minutes at a crossing while GPS wanders by a few metres, 500 m more.
         val out = (0..50).map { north(it * 10.0, it * 3L) }
         val wander = (1..40).map { north(500.0 + (it % 3), 150L + it * 3) }
         val back = (1..50).map { north(500.0 + it * 10.0, 270L + it * 3) }
         val route = recorded(*(out + wander + back).toTypedArray()).route
-        // The first step out of the wait is slow, so the wait is not moving, and those 10 m and 3 s go with it.
+        // The first step out of the wait is slow, so it is no moving step, and its 10 m go with the wait.
         assertEquals(990.0, route.distanceMeters, 2.0)
-        assertEquals(297L, route.movingSeconds)
 
-        // A phone left on a bench drifts slowly: kept points, but neither distance nor moving time.
+        // A phone left on a bench drifts slowly: kept points, but no distance.
         val drifting = recorded(north(0.0, 0), north(100.0, 30), north(106.0, 60), north(112.0, 90)).route
-        assertEquals(30L, drifting.movingSeconds)
         assertEquals(100.0, drifting.distanceMeters, 1.0)
     }
 
     @Test
-    fun aSteadyJogUnderPoorGpsKeepsItsTime() {
+    fun aSteadyJogUnderPoorGpsKeepsItsDistance() {
         // Two minutes at 2 m/s, a fix a second, the phone sure only to 23 m.
         val jog = recorded(*(0..120).map { north(it * 2.0, it.toLong(), accuracy = 23f) }.toTypedArray()).route
         assertEquals(240.0, jog.distanceMeters, 25.0)
-        assertTrue(jog.movingSeconds >= 108)
     }
 
     @Test
-    fun aWalkUnderPoorGpsKeepsItsTime() {
+    fun aWalkUnderPoorGpsKeepsItsDistance() {
         // Ten minutes at 1.4 m/s, a fix a second, the phone sure only to 15 m.
         val walk = recorded(*(0..600).map { north(it * 1.4, it.toLong(), accuracy = 15f) }.toTypedArray()).route
         assertEquals(840.0, walk.distanceMeters, 16.0)
-        assertTrue(walk.movingSeconds >= 585)
     }
 
     @Test
-    fun aLongGapWithoutAnyFixIsNotMoving() {
+    fun aLongGapWithoutAnyFixAddsNoDistance() {
         // Four minutes without a fix, 150 m on: a stop indoors, not a run through a tunnel.
         val gap = recorded(north(0.0, 0), north(30.0, 10), north(180.0, 250), north(210.0, 260)).route
         assertEquals(60.0, gap.distanceMeters, 1.0)
-        assertEquals(20L, gap.movingSeconds)
         // A minute through an underpass still counts.
         val underpass = recorded(north(0.0, 0), north(30.0, 10), north(180.0, 70)).route
-        assertEquals(70L, underpass.movingSeconds)
+        assertEquals(180.0, underpass.distanceMeters, 1.0)
     }
 
     @Test
@@ -86,7 +100,6 @@ class RouteTest {
         val ride = recorded(*(0..60).map { north(it * 12.0, it.toLong(), accuracy = 25f) }.toTypedArray()).route
         assertEquals(1, ride.stretches.size)
         assertEquals(720.0, ride.distanceMeters, 30.0)
-        assertTrue(ride.movingSeconds >= 57)
     }
 
     @Test
@@ -106,12 +119,12 @@ class RouteTest {
     }
 
     @Test
-    fun aSlowClimbKeepsItsTime() {
+    fun aSlowClimbKeepsItsDistance() {
         val climb = recorded(*(0..100).map { north(it * 0.6, it.toLong()) }.toTypedArray()).route
         // Every step of it is moving, from the start to the last point kept.
-        assertEquals(climb.points.last().secondsIn, climb.movingSeconds)
-        assertTrue(climb.movingSeconds >= 85)
-        assertEquals(climb.movingSeconds * 0.6, climb.distanceMeters, 3.0)
+        val lastSeconds = climb.points.last().secondsIn
+        assertTrue(lastSeconds >= 85)
+        assertEquals(lastSeconds * 0.6, climb.distanceMeters, 3.0)
     }
 
     @Test
@@ -137,7 +150,7 @@ class RouteTest {
 
     @Test
     fun aResumedFixBeforeTheLastPointIsNotKept() {
-        val resumed = recorded(north(0.0, 0), north(30.0, 10)).pausing().resuming().taking(north(40.0, 5))
+        val resumed = recorded(north(0.0, 0), north(30.0, 10)).pausing(at(12)).resuming(at(14)).taking(north(40.0, 5))
         assertEquals(listOf(0L, 10L), resumed.route.points.map { it.secondsIn })
     }
 
@@ -147,24 +160,23 @@ class RouteTest {
         val wander = (1..30).map { north(if (it % 2 == 0) 0.0 else 6.0 + it % 5, it.toLong(), accuracy = 12f) }
         val standing = recorded(north(0.0, 0, accuracy = 12f), *wander.toTypedArray()).route
         assertEquals(0.0, standing.distanceMeters, 0.0)
-        assertEquals(0L, standing.movingSeconds)
     }
 
     @Test
     fun theFirstFixAfterAResumeBeginsTheNewStretchWhereverItIs() {
-        val resumed = recorded(north(0.0, 0), north(100.0, 30)).pausing().resuming().taking(north(101.0, 33))
+        val resumed = recorded(north(0.0, 0), north(100.0, 30)).pausing(at(31)).resuming(at(32)).taking(north(101.0, 33))
         assertEquals(listOf(listOf(0L, 30L), listOf(33L)), resumed.route.stretches.map { stretch -> stretch.map { it.secondsIn } })
     }
 
     @Test
     fun nothingIsMeasuredAcrossAPause() {
         val beforePause = recorded(north(0.0, 0), north(300.0, 90))
-        val paused = beforePause.pausing()
+        val paused = beforePause.pausing(at(90))
         // Fixes while paused are not kept; after the resume the first point starts a new stretch.
-        val resumed = paused.taking(north(400.0, 120)).resuming().taking(north(2000.0, 600)).taking(north(2300.0, 690))
+        val resumed = paused.taking(north(400.0, 120)).resuming(at(600)).taking(north(2000.0, 600)).taking(north(2300.0, 690))
         assertEquals(2, resumed.route.stretches.size)
         assertEquals(600.0, resumed.route.distanceMeters, 2.0)
-        assertEquals(180L, resumed.route.movingSeconds)
+        assertEquals(180L, resumed.runSeconds(at(690)))
     }
 
     @Test
@@ -194,22 +206,14 @@ class RouteTest {
     }
 
     @Test
-    fun theLiveClockRunsBetweenPointsOnlyWhileTheRunnerMoves() {
-        val recording = recorded(north(0.0, 0), north(30.0, 10))
-        assertEquals(10L, recording.route.movingSeconds)
-        assertEquals(15L, recording.route.movingSecondsAt(15, recording = true))
-        // Long without a point, or paused, the clock stands at what the points measured.
-        assertEquals(10L, recording.route.movingSecondsAt(40, recording = true))
-        assertEquals(10L, recording.route.movingSecondsAt(15, recording = false))
-    }
-
-    @Test
-    fun aRouteTooShortToMeasureHasNoPace() {
+    fun aRouteTooShortToMeasureHasASpeedButNoPace() {
         val route = recorded(north(0.0, 0), north(20.0, 8)).route
-        assertNull(route.secondsPerKilometer())
-        assertNull(route.kilometersPerHour())
+        assertNull(route.secondsPerKilometer(seconds = 8))
+        assertEquals(9.0, route.kilometersPerHour(seconds = 8), 0.1)
+        // Nothing covered, or no time yet, is standing still.
         assertTrue(Route.Empty.isEmpty)
-        assertEquals(0L, Route.Empty.movingSecondsAt(100, recording = true))
+        assertEquals(0.0, Route.Empty.kilometersPerHour(seconds = 100), 0.0)
+        assertEquals(0.0, route.kilometersPerHour(seconds = 0), 0.0)
     }
 
     private companion object {

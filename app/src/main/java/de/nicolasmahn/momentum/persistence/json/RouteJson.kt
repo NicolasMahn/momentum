@@ -7,22 +7,24 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /*
- * A route as it is stored: `{"stretches": ["…", "…"]}`, each stretch one text in the polyline
- * format maps use, extended by a third number per point. A point is its latitude and longitude in
- * hundred-thousandths of a degree and its seconds since the start, each written as the difference
- * from the point before it. An hour's run is a few kilobytes, small enough to stay inside its
- * entry, so rows, backups and sync carry it without a store of its own.
+ * A route as it is stored: `{"stretches": ["…", "…"], "seconds": 1920}`, the seconds its recording
+ * ran and each stretch one text in the polyline format maps use, extended by a third number per
+ * point. A point is its latitude and longitude in hundred-thousandths of a degree and its seconds
+ * since the start, each written as the difference from the point before it. An hour's run is a
+ * few kilobytes, small enough to stay inside its entry, so rows, backups and sync carry it
+ * without a store of its own.
  */
 
-internal fun Route.encode(): JSONObject =
-    JSONObject().put(StretchesField, JSONArray().apply { stretches.forEach { put(encodeStretch(it)) } })
+internal fun Route.encode(): JSONObject = JSONObject()
+    .put(StretchesField, JSONArray().apply { stretches.forEach { put(encodeStretch(it)) } })
+    .put(SecondsField, seconds)
 
-/** A stored route, refused unless it is exactly what [encode] writes: stretches of points in time order. */
+/** A stored route, refused unless it is exactly what [encode] writes: stretches of points in time order, and the time it ran. */
 internal fun JSONObject.decodeRoute(): Route {
-    requireFields(required = setOf(StretchesField))
+    requireFields(required = setOf(StretchesField, SecondsField))
     val stretches = array(StretchesField).let { array -> (0 until array.length()).map { array.get(it) as? String ?: error("A stretch is text") } }
     require(stretches.isNotEmpty()) { "A stored route has a stretch" }
-    return Route(stretches.map(::decodeStretch))
+    return Route(stretches.map(::decodeStretch), seconds = wholeNumber(SecondsField))
 }
 
 private fun encodeStretch(points: List<RoutePoint>): String = buildString {
@@ -78,28 +80,37 @@ private fun StringBuilder.appendNumber(number: Long) {
 
 private const val CharOffset = 63
 private const val StretchesField = "stretches"
+private const val SecondsField = "seconds"
+
+private fun JSONObject.wholeNumber(field: String): Long = when (val value = get(field)) {
+    is Int -> value.toLong()
+    is Long -> value
+    else -> error("$field must be a whole number")
+}
 
 /*
  * The recording under way, as the recorder keeps it in a file of its own until it is saved or
- * discarded: what it is of, when it started, the route so far, and whether it was paused. It is
- * no record yet, so it is not in the rows or in a backup.
+ * discarded: what it is of, when it started, the route so far, and its pauses. It is no record
+ * yet, so it is not in the rows or in a backup.
  */
 
 internal fun RouteRecording.encodeJournal(): String = JSONObject()
     .put("activity", activityId)
     .put("startedAtMillis", startedAtMillis)
-    .put("paused", paused)
+    .putOptional("pausedAtMillis", pausedAtMillis)
+    .put("pausedMillis", pausedMillis)
     .put("stretchEnded", stretchEnded)
     .putOptional(RouteField, route.takeUnless { it.isEmpty }?.encode())
     .toString()
 
 internal fun decodeRecordingJournal(raw: String): RouteRecording = parseObject(raw).run {
-    requireFields(required = setOf("activity", "startedAtMillis", "paused", "stretchEnded"), optional = setOf(RouteField))
+    requireFields(required = setOf("activity", "startedAtMillis", "pausedMillis", "stretchEnded"), optional = setOf("pausedAtMillis", RouteField))
     RouteRecording(
         activityId = text("activity"),
-        startedAtMillis = (get("startedAtMillis") as? Number)?.toLong() ?: error("startedAtMillis must be a number"),
+        startedAtMillis = wholeNumber("startedAtMillis"),
         route = if (has(RouteField)) getJSONObject(RouteField).decodeRoute() else Route.Empty,
-        paused = get("paused") as? Boolean ?: error("paused must be a Boolean"),
+        pausedAtMillis = if (has("pausedAtMillis")) wholeNumber("pausedAtMillis") else null,
+        pausedMillis = wholeNumber("pausedMillis"),
         stretchEnded = get("stretchEnded") as? Boolean ?: error("stretchEnded must be a Boolean"),
     )
 }

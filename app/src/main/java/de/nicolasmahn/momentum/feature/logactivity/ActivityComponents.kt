@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
@@ -58,6 +57,8 @@ import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonDefaults
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
+import de.nicolasmahn.momentum.core.ui.MomentumPopOut
+import de.nicolasmahn.momentum.core.ui.MomentumPopOutGroup
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.MomentumCard
 import de.nicolasmahn.momentum.core.ui.MomentumCardDefaults
@@ -69,7 +70,7 @@ import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.activityNameKey
 import de.nicolasmahn.momentum.feature.logactivity.gym.formatExerciseSets
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteMap
-import de.nicolasmahn.momentum.feature.logactivity.route.RouteNumbers
+import de.nicolasmahn.momentum.feature.logactivity.route.RouteSpeed
 
 internal enum class ActivityFormField {
     Name,
@@ -260,9 +261,10 @@ private fun IconContainer(
 }
 
 /**
- * What the chosen day holds. Every row carries its two acts — edit and remove — at the right,
- * where the thumb already is; nothing has to be opened first. A gym session additionally expands,
- * because its sets are worth reading and there is no other place that shows them.
+ * What the chosen day holds. Every row carries its one act, remove, at the right, where the thumb
+ * already is. A record is corrected by removing it and logging it again on its day; a gym session
+ * opens again from its day on the plan. A gym session and a recorded route additionally unfold,
+ * because the sets and the map are worth seeing and no other place shows them.
  */
 @Composable
 internal fun ActivityTimeline(
@@ -271,43 +273,45 @@ internal fun ActivityTimeline(
     dayLabel: String,
     expandedItemId: String?,
     onExpandedItemChange: (String?) -> Unit,
-    onEdit: ((ActivityTimelineItem) -> Unit)?,
     onRemove: (ActivityTimelineItem) -> Boolean,
 ) {
     if (items.isEmpty()) return
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("activity_timeline"),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // The list sits under a calendar of 28 days, so it has to say which one it is showing.
-        Text(
-            text = dayLabel,
-            modifier = Modifier.testTag("activity_timeline_day"),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        items.forEach { item ->
-            ActivityTimelineRow(
-                item = item,
-                configuration = configuration,
-                expanded = item.id == expandedItemId,
-                onExpandedChange = { expanded ->
-                    onExpandedItemChange(if (expanded) item.id else null)
-                },
-                onEdit = onEdit?.let { { it(item) } },
-                onRemove = { onRemove(item) },
+    // One row is unfolded at a time, and Back folds it before it leaves the screen.
+    MomentumPopOutGroup {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("activity_timeline"),
+        ) {
+            // The list sits under a calendar of 28 days, so it has to say which one it is showing.
+            Text(
+                text = dayLabel,
+                modifier = Modifier.testTag("activity_timeline_day"),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            items.forEach { item ->
+                ActivityTimelineRow(
+                    item = item,
+                    configuration = configuration,
+                    expanded = item.id == expandedItemId,
+                    onExpandedChange = { expanded ->
+                        onExpandedItemChange(if (expanded) item.id else null)
+                    },
+                    onRemove = { onRemove(item) },
+                )
+            }
         }
     }
 }
 
 /**
  * Every entry is the same bare row on the background, whatever it holds: a ledge would promise a
- * press, and the row itself is not the pressable thing — its buttons are. A gym session adds a
- * chevron in the slot the others leave empty, so pencil and trash still line up down the day.
+ * press, and the row itself is not the pressable thing; its buttons are. One that unfolds has a
+ * chevron in the slot the others leave empty, so the trash cans line up down the day, and while
+ * it is unfolded it pops out of the page with what it shows ([MomentumPopOut]). Each row keeps
+ * the pop-out's room, unfolding or not, so the rows stand evenly apart.
  */
 @Composable
 private fun ActivityTimelineRow(
@@ -315,85 +319,79 @@ private fun ActivityTimelineRow(
     configuration: ActivityConfiguration,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
-    onEdit: (() -> Unit)?,
     onRemove: () -> Boolean,
 ) {
     var removeError by remember(item.id) { mutableStateOf<Int?>(null) }
     val workout = item.source as? ActivityTimelineSource.Workout
     val route = (item.source as? ActivityTimelineSource.Logged)?.entry?.route
+    val unfolds = workout != null || route != null
     val title = item.title.resolve()
     val motionEnabled = platformAnimationsEnabled()
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("activity_timeline_item_${item.id}"),
-    ) {
-        TimelineRowHeader(item = item, configuration = configuration) {
-            if (workout != null || route != null) {
-                QuietIconButton(
-                    icon = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    description = stringResource(
-                        when {
-                            route != null && expanded -> R.string.activity_entry_hide_route
-                            route != null -> R.string.activity_entry_show_route
-                            expanded -> R.string.activity_entry_hide_sets
-                            else -> R.string.activity_entry_show_sets
+    MomentumPopOut(open = unfolds && expanded, onClose = { onExpandedChange(false) }) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("activity_timeline_item_${item.id}"),
+        ) {
+            TimelineRowHeader(item = item, configuration = configuration) {
+                if (unfolds) {
+                    QuietIconButton(
+                        icon = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        description = stringResource(
+                            when {
+                                route != null && expanded -> R.string.activity_entry_hide_route
+                                route != null -> R.string.activity_entry_show_route
+                                expanded -> R.string.activity_entry_hide_sets
+                                else -> R.string.activity_entry_show_sets
+                            },
+                            title,
+                        ),
+                        onClick = {
+                            removeError = null
+                            onExpandedChange(!expanded)
                         },
-                        title,
-                    ),
-                    onClick = {
-                        removeError = null
-                        onExpandedChange(!expanded)
+                        testTag = "activity_entry_expand_${item.id}",
+                    )
+                } else {
+                    // The empty slot is kept, so the button every row has stays in one column.
+                    Spacer(modifier = Modifier.width(MomentumButtonDefaults.QuietMinHeight))
+                }
+                MomentumRemoveButton(
+                    description = stringResource(R.string.activity_entry_remove, title),
+                    onRemove = {
+                        removeError = if (onRemove()) null else R.string.activity_entry_remove_failed
                     },
-                    testTag = "activity_entry_expand_${item.id}",
+                    testTag = "activity_entry_remove_${item.id}",
+                    resetKey = item.id,
+                    variant = MomentumButtonVariant.Quiet,
                 )
-            } else {
-                // The empty slot is kept, so the two buttons every row has share one column.
-                Spacer(modifier = Modifier.width(MomentumButtonDefaults.QuietMinHeight))
             }
-            if (onEdit != null) {
-                QuietIconButton(
-                    icon = Icons.Rounded.Edit,
-                    description = stringResource(R.string.activity_entry_edit, title),
-                    onClick = onEdit,
-                    testTag = "activity_entry_edit_${item.id}",
-                )
-            } else {
-                Spacer(modifier = Modifier.width(MomentumButtonDefaults.QuietMinHeight))
-            }
-            MomentumRemoveButton(
-                description = stringResource(R.string.activity_entry_remove, title),
-                onRemove = {
-                    removeError = if (onRemove()) null else R.string.activity_entry_remove_failed
-                },
-                testTag = "activity_entry_remove_${item.id}",
-                resetKey = item.id,
-                variant = MomentumButtonVariant.Quiet,
+            ReservedMessage(
+                text = removeError?.let { stringResource(it) },
+                testTag = "activity_entry_message_${item.id}",
             )
-        }
-        ReservedMessage(
-            text = removeError?.let { stringResource(it) },
-            testTag = "activity_entry_message_${item.id}",
-        )
-        if (workout != null || route != null) {
-            AnimatedVisibility(
-                visible = expanded,
-                enter = if (motionEnabled) expandVertically() + fadeIn() else EnterTransition.None,
-                exit = if (motionEnabled) shrinkVertically() + fadeOut() else ExitTransition.None,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // Indented under the row's text, not under its icon, so the sets read as
-                        // the session's own detail.
-                        .padding(start = RowTextInset, bottom = 4.dp)
-                        .testTag("activity_timeline_detail_${item.id}"),
+            if (unfolds) {
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = if (motionEnabled) expandVertically() + fadeIn() else EnterTransition.None,
+                    exit = if (motionEnabled) shrinkVertically() + fadeOut() else ExitTransition.None,
                 ) {
-                    if (workout != null) WorkoutSetReview(workout)
-                    if (route != null) {
-                        RouteNumbers(route = route, movingSeconds = route.movingSeconds, large = false)
-                        RouteMap(route = route, modifier = Modifier.padding(top = 8.dp), testTag = "activity_route_map_${item.id}")
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
+                            .testTag("activity_timeline_detail_${item.id}"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        // Indented under the row's text, not under its icon, so the sets and the
+                        // speed read as the record's own detail; the map takes the whole width.
+                        if (workout != null) Box(Modifier.padding(start = RowTextInset)) { WorkoutSetReview(workout) }
+                        if (route != null) {
+                            // How far and for how long stand in the row above; this is how fast.
+                            RouteSpeed(route = route, modifier = Modifier.padding(start = RowTextInset))
+                            RouteMap(route = route, finished = true, testTag = "activity_route_map_${item.id}")
+                        }
                     }
                 }
             }
@@ -445,7 +443,7 @@ private fun TimelineRowHeader(
     }
 }
 
-/** A pencil beside a trash can needs no caption either, and two captions would not fit the row. */
+/** A chevron beside a trash can needs no caption, and a caption would not fit the row. */
 @Composable
 private fun QuietIconButton(
     icon: ImageVector,

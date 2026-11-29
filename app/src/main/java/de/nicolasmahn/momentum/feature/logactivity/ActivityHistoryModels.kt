@@ -63,11 +63,11 @@ fun activityTimelineForDate(
             ActivityTimelineItem(
                 id = "activity:${entry.id}",
                 title = rules.labelOf(entry.mark, entry.name.trim()),
-                // A recorded route says how far and for how long; its minutes are that same moving time.
+                // A recorded route says how far and for how long, to the second; its minutes are that same time.
                 detail = entry.route?.let { route ->
                     listOf(
                         uiText(R.string.activity_route_kilometers, UiText.Number(route.distanceMeters / 1000, decimals = KilometerDecimals)),
-                        UiText.Verbatim(formatClock(route.movingSeconds)),
+                        UiText.Verbatim(formatClock(route.seconds)),
                     ).joinedBy(" · ")
                 } ?: entry.durationMinutes?.let { uiText(R.string.activity_duration_minutes, it) },
                 timestampMillis = entry.timestampMillis,

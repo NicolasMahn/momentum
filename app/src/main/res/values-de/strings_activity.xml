@@ -14,7 +14,6 @@
     <!-- %s: the record's title, for example "Gym · Day A" or "Bowling". -->
     <string name="activity_entry_show_sets">Sätze für %s einblenden</string>
     <string name="activity_entry_hide_sets">Sätze für %s ausblenden</string>
-    <string name="activity_entry_edit">%s bearbeiten</string>
     <string name="activity_entry_remove">%s entfernen</string>
     <string name="activity_entry_remove_failed">Der Eintrag konnte nicht entfernt werden. Versuch es noch einmal.</string>
 
@@ -33,9 +32,7 @@
     <string name="activity_duration_invalid">Gib ganze Minuten über 0 ein</string>
     <string name="activity_change_plan">Tag wechseln</string>
     <string name="activity_save">Aktivität speichern</string>
-    <string name="activity_save_changes">Änderungen speichern</string>
     <string name="activity_saved">Gespeichert</string>
-    <string name="activity_cancel">Abbrechen</string>
     <string name="activity_save_failed">Die Aktivität konnte nicht gespeichert werden. Versuch es noch einmal.</string>
 
     <string name="activity_error_missing_name">Gib einen Namen für die Aktivität ein.</string>
@@ -184,7 +181,8 @@
     <string name="activity_route_paused">%s pausiert</string>
     <string name="activity_route_searching">%s · GPS wird gesucht …</string>
     <string name="activity_route_kilometers">%s km</string>
-    <string name="activity_route_pace_and_speed">%1$s /km · %2$s km/h</string>
+    <string name="activity_route_speed">%s km/h</string>
+    <string name="activity_route_speed_and_pace">%1$s km/h · %2$s min/km</string>
     <string name="activity_route_location_needed">Erlaube Momentum den genauen Standort, um die Strecke aufzuzeichnen. Fragt Android nicht mehr, erlaube ihn in den Einstellungen des Handys.</string>
     <string name="activity_route_location_off">Schalte den Standort ein, um die Strecke aufzuzeichnen.</string>
     <string name="activity_route_unsaved">Diese Aufzeichnung lässt sich gerade nicht auf dem Handy festhalten. Beende sie, um sie zu speichern.</string>
@@ -194,11 +192,6 @@
     <string name="activity_route_channel_name">Streckenaufzeichnung</string>
     <string name="activity_route_channel_description">Erscheint, während Momentum eine Strecke per GPS aufzeichnet.</string>
     <string name="activity_route_notification_title">Deine Strecke wird aufgezeichnet</string>
-    <string name="activity_route_notification_text">%1$s km · %2$s</string>
-    <plurals name="activity_route_minutes">
-        <item quantity="one">%d Min.</item>
-        <item quantity="other">%d Min.</item>
-    </plurals>
     <string name="activity_settings_records_route">Strecke per GPS aufzeichnen</string>
-    <string name="activity_settings_records_route_note">Der heutige Eintrag bietet dann „Aufzeichnung starten“: Strecke, Zeit, Pace und der Weg auf einer Karte. Die Strecke bleibt bei deinen Einträgen und geht nie an den Kartenserver. Die Karte kommt von Momentums Server, der den gezeigten Ausschnitt sieht.</string>
+    <string name="activity_settings_records_route_note">Der heutige Eintrag bietet dann „Aufzeichnung starten“: Strecke, Zeit, Geschwindigkeit und der Weg auf einer Karte. Die Strecke bleibt bei deinen Einträgen und geht nie an den Kartenserver. Die Karte kommt von Momentums Server, der den gezeigten Ausschnitt sieht.</string>
 </resources>

@@ -65,7 +65,7 @@ internal class RouteRecordingService : Service() {
         // cannot go there, because location was taken away meanwhile, Android may still end the
         // app; the recording is paused first, so it comes back with every point.
         val promoted = runCatching {
-            ServiceCompat.startForeground(this, NotificationId, notification(recording ?: RouteRecording("", 0L)), foregroundType())
+            ServiceCompat.startForeground(this, NotificationId, notification(recording ?: RouteRecording("", System.currentTimeMillis())), foregroundType())
         }.isSuccess
         if (!promoted || recording == null || recording.paused || !hasLocationPermission(this)) {
             recorder.pause()
@@ -95,7 +95,7 @@ internal class RouteRecordingService : Service() {
             .requestLocationUpdates(LocationManager.GPS_PROVIDER, FixIntervalMillis, 0f, listener, Looper.getMainLooper())
     }.isSuccess
 
-    /** The notification follows the recording, but only when what it says changes: once a minute or so, not on every fix. */
+    /** The notification follows the recording, but only when its distance changes as shown: every ten metres, not on every fix. */
     private fun show(recording: RouteRecording) {
         val text = notificationText(recording)
         if (text == shownText) return
@@ -104,20 +104,21 @@ internal class RouteRecordingService : Service() {
 
     private fun notificationText(recording: RouteRecording): String {
         val context = withAppLanguage()
-        val minutes = recording.route.movingSeconds / 60
-        return context.getString(
-            R.string.activity_route_notification_text,
-            formatKilometers(recording.route.distanceMeters, context.resources.locale),
-            context.resources.getQuantityString(R.plurals.activity_route_minutes, minutes.toInt(), minutes.toInt()),
-        )
+        return context.getString(R.string.activity_route_kilometers, formatKilometers(recording.route.distanceMeters, context.resources.locale))
     }
 
     private fun notification(recording: RouteRecording): Notification {
         val context = withAppLanguage()
+        val now = System.currentTimeMillis()
         return NotificationCompat.Builder(this, ChannelId)
             .setSmallIcon(R.drawable.ic_notification_workout)
             .setContentTitle(context.getString(R.string.activity_route_notification_title))
             .setContentText(notificationText(recording).also { shownText = it })
+            // Android counts the clock itself, from the moment the time it ran so far began: it
+            // ticks with the screen off, and no update is needed for it.
+            .setWhen(now - recording.runSeconds(now) * 1000)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
             .setContentIntent(activityDestinationPendingIntent(this))
             .setOngoing(true)
             .setOnlyAlertOnce(true)

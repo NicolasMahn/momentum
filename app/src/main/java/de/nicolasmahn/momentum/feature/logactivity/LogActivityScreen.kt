@@ -56,7 +56,6 @@ import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.SelectedDayLine
 import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.domain.AppState
-import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.activityRules
 import de.nicolasmahn.momentum.domain.activity.nextRoutineDay
@@ -107,7 +106,6 @@ internal fun ActivityLogScreen(
     var selectedDateKey by rememberSaveable { mutableStateOf(todayKey) }
     var durationText by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf<ActivityFormMessage?>(null) }
-    var editingEntryId by rememberSaveable { mutableStateOf<String?>(null) }
     var expandedTimelineItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedMark = tiles.firstOrNull { it.choice == selectedChoice } ?: tiles.first()
     // The activity chosen, by its tile or under Other, while Activity still offers it; a name
@@ -116,25 +114,20 @@ internal fun ActivityLogScreen(
         ?.let(rules::activity)
         ?.takeUnless { it.removed }
     val selectedActivityId = selectedActivity?.id
-    val isEditingEntry = editingEntryId != null
-    // The chosen activity's routine takes the place of the plain entry wherever the activity was
-    // chosen; a record opened as an entry stays one, whether or not its activity has a routine since.
-    val hasRoutine = !isEditingEntry && selectedActivity?.hasRoutine == true
+    // The chosen activity's routine takes the place of the plain entry.
+    val hasRoutine = selectedActivity?.hasRoutine == true
     // The day open in the editor, resolved through the whole configuration with removed ones kept:
     // the chosen activity's retained day, for a new or continued session, or any day a session on
-    // the date was recorded on, so an old session opens whatever its routine or the tiles offer now.
+    // the date was recorded on, so a session stays open though its day left the routine meanwhile.
     // A day the routine no longer offers with nothing recorded on the date is no selection, nor
     // is another activity's day the screen was saved with.
     val openDay = selectedRoutineDayId
         ?.let { dayId -> rules.activityOfDay(dayId)?.let { activity -> OpenRoutineDay(activity, requireNotNull(activity.day(dayId))) } }
         ?.takeIf { (activity, day) -> (hasRoutine && activity.id == selectedActivityId && !day.removed) || state.sessionFor(activity, day, selectedDateKey) != null }
     val logsDuration = rules.logsDuration
-    val editedEntry = editingEntryId?.let { id -> state.activityEntries.firstOrNull { it.id == id } }
-    // A recorded route's minutes are its moving time, which the route measures: no one types them.
-    val showsDuration = logsDuration && editedEntry?.route == null
     // Without the field nothing typed is read: text the form still holds from before the setting
-    // was switched off, or from the record it opened, neither blocks a save nor reaches one.
-    val typedDuration = if (showsDuration) durationText else ""
+    // was switched off, or from the session it opened, neither blocks a save nor reaches one.
+    val typedDuration = if (logsDuration) durationText else ""
     val parsedDuration = typedDuration
         .trim()
         .takeIf { it.isNotEmpty() }
@@ -142,27 +135,19 @@ internal fun ActivityLogScreen(
     val durationIsValid = typedDuration.isBlank() || (parsedDuration != null && parsedDuration > 0)
 
     /**
-     * The duration a save stores: what the field holds, or, with no field, what the record being
-     * saved over has [recorded]. A recorded duration is a fact, so switching the field off never
-     * takes one away; a new record then gets none.
+     * The minutes a session's save stores: what the field holds, or, with no field, what the
+     * session being saved over has [recorded]. A recorded duration is a fact, so switching the
+     * field off never takes one away.
      */
-    fun durationToStore(recorded: Int?): Int? = if (showsDuration) parsedDuration else recorded
+    fun durationToStore(recorded: Int?): Int? = if (logsDuration) parsedDuration else recorded
 
-    /** The tile an entry opens on: its activity's own, or Other, which then holds its name. */
-    fun openingMark(entry: ActivityEntry): ActivityMark = tiles.firstOrNull { it == entry.mark } ?: ActivityMark.Other
-    fun openingName(entry: ActivityEntry): String =
-        if (openingMark(entry) == ActivityMark.Other) rules.activityLabel(entry.activityId, entry.name) else ""
-
-    // What the form holds and has not saved: something typed for a new entry, anything changed on
-    // one opened in Edit, or an open routine day's minutes, which only Finish stores; its sets store
-    // themselves as they go. An activity picked from Other's list is a choice, not typing.
-    val unsaved = when {
-        openDay != null -> logsDuration &&
-            durationText.trim() != state.sessionFor(openDay.activity, openDay.day, selectedDateKey)?.durationMinutes?.toString().orEmpty()
-        editedEntry == null -> typedDuration.isNotBlank() || (selectedMark == ActivityMark.Other && chosenOtherId == null && nameText.isNotBlank())
-        else -> selectedMark != openingMark(editedEntry) ||
-            nameText != openingName(editedEntry) ||
-            (showsDuration && durationText.trim() != editedEntry.durationMinutes?.toString().orEmpty())
+    // What the form holds and has not saved: something typed for a new entry, or an open routine
+    // day's minutes, which only Finish stores; its sets store themselves as they go. An activity
+    // picked from Other's list is a choice, not typing.
+    val unsaved = if (openDay != null) {
+        logsDuration && durationText.trim() != state.sessionFor(openDay.activity, openDay.day, selectedDateKey)?.durationMinutes?.toString().orEmpty()
+    } else {
+        typedDuration.isNotBlank() || (selectedMark == ActivityMark.Other && chosenOtherId == null && nameText.isNotBlank())
     }
     val focusManager = LocalFocusManager.current
     val screenScrollState = rememberScrollState()
@@ -189,7 +174,6 @@ internal fun ActivityLogScreen(
         canFollow = { previousTodayKey ->
             selectedDateKey == previousTodayKey &&
                 openDay == null &&
-                editingEntryId == null &&
                 nameText.isBlank() &&
                 typedDuration.isBlank()
         },
@@ -210,19 +194,6 @@ internal fun ActivityLogScreen(
 
     BackHandler(enabled = openDay != null) {
         if (unsaved) closeDayAsked = true else closeDay()
-    }
-
-    /**
-     * Lets go of the entry open in Edit with what it brought: its duration, and under Other its
-     * name, which left in the form would read as typed for a new entry.
-     */
-    fun letGoOfEntry() {
-        editingEntryId = null
-        durationText = ""
-        if (selectedMark == ActivityMark.Other) {
-            nameText = ""
-            chosenOtherId = null
-        }
     }
 
     fun selectActivity(mark: ActivityMark) {
@@ -250,11 +221,8 @@ internal fun ActivityLogScreen(
         // screen as it is; a session already open on the requested activity is not disturbed.
         val activity = rules.activity(requested)?.takeUnless { it.removed }
         if (activity != null && (selectedActivityId != activity.id || openDay == null)) {
+            // The reminder asks for today's log of the activity it named.
             chooseActivity(activity)
-            // The reminder asks for today's log of the activity it named, never for a record
-            // opened from the timeline to move there: that edit is let go, with its duration.
-            editingEntryId = null
-            durationText = ""
             selectedDateKey = todayKey
             coroutineScope.launch { screenScrollState.animateScrollTo(0) }
         }
@@ -263,44 +231,13 @@ internal fun ActivityLogScreen(
 
     /** A calendar tap chooses the day the form works on; nothing opens on top of the screen. */
     fun selectDay(day: ActivityHistoryDay) {
-        // The tap lets go of an entry or session being edited, with the duration it brought: left
-        // in the form, it would be saved with the next record as if it had been typed for it.
-        if (editingEntryId != null) letGoOfEntry() else if (openDay != null) durationText = ""
+        // The tap lets go of a session open in the editor, with the minutes it brought: left in the
+        // form, they would be saved with the next record as if they had been typed for it.
+        if (openDay != null) durationText = ""
         selectedDateKey = day.dateKey
         selectedRoutineDayId = null
         expandedTimelineItemId = null
         message = null
-    }
-
-    fun editTimelineItem(item: ActivityTimelineItem) {
-        when (val source = item.source) {
-            is ActivityTimelineSource.Logged -> {
-                val entry = source.entry
-                selectedChoice = openingMark(entry).choice
-                selectedRoutineDayId = null
-                nameText = openingName(entry)
-                chosenOtherId = null
-                selectedDateKey = entry.dateKey
-                durationText = entry.durationMinutes?.toString().orEmpty()
-                editingEntryId = entry.id
-            }
-
-            is ActivityTimelineSource.Workout -> {
-                val session = source.session
-                // The session opens on its own activity's day, removed or not; the tiles show
-                // its activity where they still offer it, and Other as it is otherwise.
-                rules.activity(session.activityId)?.takeUnless { it.removed }?.let(::chooseActivity) ?: selectActivity(ActivityMark.Other)
-                unfoldFrom = -1f
-                selectedRoutineDayId = session.day
-                selectedDateKey = session.dateKey
-                durationText = session.durationMinutes?.toString().orEmpty()
-                editingEntryId = null
-            }
-        }
-        expandedTimelineItemId = null
-        message = null
-        focusManager.clearFocus()
-        coroutineScope.launch { screenScrollState.animateScrollTo(0) }
     }
 
     fun removeTimelineItem(item: ActivityTimelineItem): Boolean {
@@ -309,9 +246,6 @@ internal fun ActivityLogScreen(
             is ActivityTimelineSource.Workout -> deleteWorkoutSession(state, source.session.id)
         }
         if (result !is DeleteActivityResult.Success || !onStateChange(result.state)) return false
-
-        val removedEntryId = (item.source as? ActivityTimelineSource.Logged)?.entry?.id
-        if (removedEntryId != null && removedEntryId == editingEntryId) letGoOfEntry()
         expandedTimelineItemId = null
         return true
     }
@@ -366,16 +300,17 @@ internal fun ActivityLogScreen(
     }
 
     fun finishRecording() {
-        val finished = recording ?: return
+        // Paused first: the time it ran ends here, and a save that fails leaves it waiting.
         recorder.pause()
+        val finished = recorder.recording.value ?: return
         val dateKey = habitDate(Instant.ofEpochMilli(finished.startedAtMillis).atZone(ZoneId.systemDefault())).toString()
         val result = recordRoute(state, finished, dateKey)
         if (result is RecordActivityResult.Success && onStateChange(result.state)) {
             recorder.clear()
             routeMessage = null
-            // The run's day is shown, unless a record opened for editing before the run still waits
-            // under the panel: its day is the one it is saved on.
-            if (editingEntryId == null && openDay == null) selectedDateKey = dateKey
+            // The run's day is shown, unless a session opened before the run still waits under the
+            // panel: its day is the one it is saved on.
+            if (openDay == null) selectedDateKey = dateKey
         } else {
             // Kept, paused, so nothing of the run is lost: Finish can be tried again, or the recording discarded.
             routeMessage = R.string.activity_save_failed
@@ -391,13 +326,10 @@ internal fun ActivityLogScreen(
             return
         }
 
-        val entryId = editingEntryId
-        val duration = durationToStore(recorded = state.activityEntries.firstOrNull { it.id == entryId }?.durationMinutes)
-        val result = when {
-            entryId == null && selectedActivityId != null -> recordActivityOf(state, selectedActivityId, selectedDateKey, duration, notes = null)
-            entryId == null -> recordActivity(state, rawName = nameText, dateKey = selectedDateKey, durationMinutes = duration, notes = null)
-            selectedActivityId != null -> updateActivityOf(state, entryId, selectedActivityId, selectedDateKey, duration)
-            else -> updateActivity(state, entryId, rawName = nameText, dateKey = selectedDateKey, durationMinutes = duration)
+        val result = if (selectedActivityId != null) {
+            recordActivityOf(state, selectedActivityId, selectedDateKey, parsedDuration, notes = null)
+        } else {
+            recordActivity(state, rawName = nameText, dateKey = selectedDateKey, durationMinutes = parsedDuration, notes = null)
         }
 
         when (result) {
@@ -405,7 +337,6 @@ internal fun ActivityLogScreen(
                 if (onStateChange(result.state)) {
                     // The button celebrates the save; a second confirmation only pushes the page down.
                     saveCelebrationSignal += 1
-                    editingEntryId = null
                     if (selectedMark == ActivityMark.Other) {
                         nameText = ""
                         chosenOtherId = null
@@ -522,7 +453,7 @@ internal fun ActivityLogScreen(
 
                 // Only where Settings asks for it. The duration belongs to the entry the button
                 // below saves, so it stands above it.
-                if (showsDuration) MomentumTextField(
+                if (logsDuration) MomentumTextField(
                     value = durationText,
                     onValueChange = {
                         durationText = it
@@ -604,7 +535,7 @@ internal fun ActivityLogScreen(
                         // A recording measures what happens now, so it is offered on today alone;
                         // the button under it still logs the activity without one.
                         val recordable = selectedActivity?.takeIf {
-                            it.offersRecording && !isEditingEntry && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
+                            it.offersRecording && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
                         }
                         if (recordable != null) {
                             MomentumButton(
@@ -625,9 +556,7 @@ internal fun ActivityLogScreen(
                         // Momentary because the same activity can honestly be logged
                         // twice in a day.
                         MomentaryCompletionButton(
-                            actionLabel = stringResource(
-                                if (isEditingEntry) R.string.activity_save_changes else R.string.activity_save,
-                            ),
+                            actionLabel = stringResource(R.string.activity_save),
                             completedLabel = stringResource(R.string.activity_saved),
                             onClick = ::saveActivity,
                             icon = formIcon,
@@ -647,19 +576,6 @@ internal fun ActivityLogScreen(
                                 ?.let { stringResource(it) },
                             testTag = "activity_form_message",
                         )
-                        if (isEditingEntry) {
-                            MomentumButton(
-                                text = stringResource(R.string.activity_cancel),
-                                onClick = {
-                                    letGoOfEntry()
-                                    message = null
-                                    focusManager.clearFocus()
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                variant = MomentumButtonVariant.Quiet,
-                                testTag = "activity_edit_cancel",
-                            )
-                        }
                     }
                 }
             }
@@ -680,8 +596,6 @@ internal fun ActivityLogScreen(
                     .orEmpty(),
                 expandedItemId = expandedTimelineItemId,
                 onExpandedItemChange = { expandedTimelineItemId = it },
-                // Under a recording the form is not shown, so nothing can be opened into it.
-                onEdit = if (recording == null) ::editTimelineItem else null,
                 onRemove = ::removeTimelineItem,
             )
         }

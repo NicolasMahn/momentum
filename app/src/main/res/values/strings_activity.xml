@@ -14,7 +14,6 @@
     <!-- %s: the record's title, for example "Gym · Day A" or "Bowling". -->
     <string name="activity_entry_show_sets">Show sets for %s</string>
     <string name="activity_entry_hide_sets">Hide sets for %s</string>
-    <string name="activity_entry_edit">Edit %s</string>
     <string name="activity_entry_remove">Remove %s</string>
     <string name="activity_entry_remove_failed">Couldn\'t remove this record. Try again.</string>
 
@@ -33,9 +32,7 @@
     <string name="activity_duration_invalid">Enter minutes as a whole number above 0</string>
     <string name="activity_change_plan">Change day</string>
     <string name="activity_save">Save activity</string>
-    <string name="activity_save_changes">Save changes</string>
     <string name="activity_saved">Saved</string>
-    <string name="activity_cancel">Cancel</string>
     <string name="activity_save_failed">Couldn\'t save the activity. Try again.</string>
 
     <string name="activity_error_missing_name">Enter an activity name.</string>
@@ -215,28 +212,24 @@
     <string name="activity_route_searching">%s · looking for GPS…</string>
     <!-- %s: kilometres in the screen's decimal style, for example "2.31". -->
     <string name="activity_route_kilometers">%s km</string>
-    <!-- %1$s: minutes and seconds a kilometre took, for example "5:32"; %2$s: kilometres an hour, for example "10.8". -->
-    <string name="activity_route_pace_and_speed">%1$s /km · %2$s km/h</string>
+    <!-- %s: kilometres an hour over the whole recording, for example "10.8". -->
+    <string name="activity_route_speed">%s km/h</string>
+    <!-- %1$s: kilometres an hour, for example "10.8"; %2$s: minutes and seconds a kilometre took, for example "5:32". -->
+    <string name="activity_route_speed_and_pace">%1$s km/h · %2$s min/km</string>
     <string name="activity_route_location_needed">Allow precise location for Momentum to record the route. If Android no longer asks, allow it in the phone\'s settings.</string>
     <string name="activity_route_location_off">Turn on location to record the route.</string>
     <!-- The phone could not keep the recording in its file; it lives only while the app does. -->
     <string name="activity_route_unsaved">This recording cannot be kept on the phone right now. Finish it to save it.</string>
-    <!-- Under every route map: the map data's licence asks for it. -->
+    <!-- In a corner of every route map: the map data's licence asks for it. -->
     <string name="activity_route_map_attribution">© OpenStreetMap contributors</string>
-    <!-- The quiet button that opens a recorded entry's numbers and map. %s: the activity's name. -->
+    <!-- The quiet button that opens a recorded entry's map and speed. %s: the activity's name. -->
     <string name="activity_entry_show_route">Show the route of %s</string>
     <string name="activity_entry_hide_route">Hide the route of %s</string>
     <!-- The ongoing notification while a route is recorded. -->
     <string name="activity_route_channel_name">Route recording</string>
     <string name="activity_route_channel_description">Shows while Momentum records a route with GPS.</string>
     <string name="activity_route_notification_title">Recording your route</string>
-    <!-- %1$s: kilometres, for example "2.31"; %2$s: the moving time, for example "12 min". -->
-    <string name="activity_route_notification_text">%1$s km · %2$s</string>
-    <plurals name="activity_route_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
-    </plurals>
     <!-- On an activity's settings page. -->
     <string name="activity_settings_records_route">Record the route with GPS</string>
-    <string name="activity_settings_records_route_note">Today\'s log then offers Start recording: distance, time, pace and the route on a map. The route is kept with your records and never sent to the map server. The map is loaded from Momentum\'s server, which sees the area it shows.</string>
+    <string name="activity_settings_records_route_note">Today\'s log then offers Start recording: distance, time, speed and the route on a map. The route is kept with your records and never sent to the map server. The map is loaded from Momentum\'s server, which sees the area it shows.</string>
 </resources>

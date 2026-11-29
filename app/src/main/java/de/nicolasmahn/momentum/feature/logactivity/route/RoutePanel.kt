@@ -9,11 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -35,8 +32,8 @@ import kotlinx.coroutines.delay
 
 /**
  * The recording under way, in place of the form while it lasts: what it is of, its distance and
- * moving time large, its pace and speed beside them, the route so far on the map, and what can be
- * done with it. Pause and Resume share one place, so the buttons never move under the thumb;
+ * the time it has run large, how fast under them, the route so far on the map, and what can be
+ * done with it. The clock is a stopwatch: it runs from Start and stands only while paused. Pause and Resume share one place, so the buttons never move under the thumb;
  * Finish, the end of it all, is the one wide button under them.
  * Discard is the two-step remove every removal is. [message] says what the person must do for the
  * recording to measure, such as allow location, in the reserved line under the buttons.
@@ -64,13 +61,6 @@ internal fun RoutePanel(
         value = System.currentTimeMillis()
     }
     val route = recording.route
-    // The live clock counts on between points while the runner moves, and learns of a stop only
-    // from the next point, seconds later. It holds what it showed rather than run backwards; paused,
-    // it shows the measured time that Finish saves.
-    val shownMoving = remember(recording.startedAtMillis) { mutableLongStateOf(0L) }
-    val measured = route.movingSecondsAt(recording.secondsIn(now), recording = !recording.paused && !recording.stretchEnded)
-    val moving = if (recording.paused) measured else maxOf(shownMoving.longValue, measured)
-    SideEffect { shownMoving.longValue = moving }
     val searching = !recording.paused && (lastFixMillis == null || now - lastFixMillis > SearchingAfterMillis)
     val colors = LocalViewColors.current
 
@@ -85,8 +75,8 @@ internal fun RoutePanel(
             color = colors.label,
             modifier = Modifier.testTag("activity_route_state"),
         )
-        RouteNumbers(route = route, movingSeconds = moving, large = true)
-        RouteMap(route = route)
+        RouteNumbers(route = route, seconds = recording.runSeconds(now))
+        RouteMap(route = route, finished = false)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             MomentumButton(
                 text = stringResource(if (recording.paused) R.string.activity_route_resume else R.string.activity_route_pause),
@@ -114,44 +104,53 @@ internal fun RoutePanel(
 }
 
 /**
- * A route's numbers: distance and moving time, then its pace, which a runner reads, and its speed,
- * which a cyclist reads. Before it went anywhere measurable the pace and speed are a dash, rather
- * than something GPS noise made up. [large] is the live recording, read at a glance mid-run.
+ * A recording's numbers, read at a glance mid-run: how far and for how long, large, and under them
+ * how fast.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RouteNumbers(route: Route, movingSeconds: Long, large: Boolean, modifier: Modifier = Modifier) {
+internal fun RouteNumbers(route: Route, seconds: Long, modifier: Modifier = Modifier) {
     val locale = currentLocale()
-    val big = if (large) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge
-    val pace = route.secondsPerKilometer(movingSeconds)
-    val speed = route.kilometersPerHour(movingSeconds)
     Column(modifier = modifier.testTag("activity_route_numbers"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Side by side where they fit; a long run at a large font puts the time under the distance.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Text(
                 text = stringResource(R.string.activity_route_kilometers, formatKilometers(route.distanceMeters, locale)),
-                style = big,
+                style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.testTag("activity_route_distance"),
             )
             Text(
-                text = formatClock(movingSeconds),
-                style = big,
+                text = formatClock(seconds),
+                style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.testTag("activity_route_time"),
             )
         }
-        // Always there, a dash until it can be measured, so nothing under it moves when it appears.
-        Text(
-            text = stringResource(R.string.activity_route_pace_and_speed, pace?.let(::formatClock) ?: NotYet, speed?.let { formatSpeed(it, locale) } ?: NotYet),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("activity_route_pace"),
-        )
+        RouteSpeed(route = route, seconds = seconds)
     }
 }
 
-private const val NotYet = "–"
+/**
+ * How fast a route was over [seconds]: its speed, which a cyclist reads, and once it went far
+ * enough to say, its pace, which a runner reads. The speed is there from the start, 0 while
+ * nothing is covered, so the line never appears out of nowhere.
+ */
+@Composable
+internal fun RouteSpeed(route: Route, modifier: Modifier = Modifier, seconds: Long = route.seconds) {
+    val speed = formatSpeed(route.kilometersPerHour(seconds), currentLocale())
+    val pace = route.secondsPerKilometer(seconds)
+    Text(
+        text = if (pace == null) {
+            stringResource(R.string.activity_route_speed, speed)
+        } else {
+            stringResource(R.string.activity_route_speed_and_pace, speed, formatClock(pace))
+        },
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.testTag("activity_route_speed"),
+    )
+}
 
 /** Without a fix for this long the phone is looking for satellites again, under a roof or in a tunnel. */
 private const val SearchingAfterMillis = 15_000L

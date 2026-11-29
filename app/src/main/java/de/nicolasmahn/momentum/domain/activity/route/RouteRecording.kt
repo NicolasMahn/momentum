@@ -5,14 +5,17 @@ data class LocationFix(val latitude: Double, val longitude: Double, val accuracy
 
 /**
  * A recording under way, of the activity [activityId], started at [startedAtMillis]: the route so
- * far, and whether it is paused. It is plain data so the recorder can keep it in a file and pick
- * it up again after the system stopped the app.
+ * far, and its pauses. It is plain data so the recorder can keep it in a file and pick it up again
+ * after the system stopped the app.
  */
 data class RouteRecording(
     val activityId: String,
     val startedAtMillis: Long,
     val route: Route = Route.Empty,
-    val paused: Boolean = false,
+    /** When the pause under way began, or null while the recording runs. */
+    val pausedAtMillis: Long? = null,
+    /** How long the pauses it came back from lasted, together. */
+    val pausedMillis: Long = 0,
     /** Whether the next kept point begins a new stretch: true after a resume, so no step spans the pause. */
     val stretchEnded: Boolean = false,
     /** Fixes refused in a row as too far from the last point; enough of them say the last point was the wrong one. */
@@ -26,7 +29,20 @@ data class RouteRecording(
     /** The seconds of the last fix taken in at all, refused ones included: a spike of two fixes is judged a second apart, not two. */
     val lastFixSecondsIn: Long? = null,
 ) {
+    val paused: Boolean get() = pausedAtMillis != null
+
+    /** The seconds since the start at [timeMillis], pauses included: when a point was, on the route's own clock. */
     fun secondsIn(timeMillis: Long): Long = ((timeMillis - startedAtMillis) / 1000).coerceAtLeast(0)
+
+    /**
+     * The seconds it has run at [timeMillis]: since the start, without its pauses. This is the
+     * time the clock shows and the entry keeps. It runs whether or not the phone finds GPS and
+     * whether or not the person moves; a wait at a red light counts unless they pause.
+     */
+    fun runSeconds(timeMillis: Long): Long = (((pausedAtMillis ?: timeMillis) - startedAtMillis - pausedMillis) / 1000).coerceAtLeast(0)
+
+    /** The route as an entry keeps it once the recording ends at [timeMillis]: with the time it ran. */
+    fun finished(timeMillis: Long): Route = route.copy(seconds = runSeconds(timeMillis))
 
     /**
      * This recording with [fix] kept where it says something: not while paused, not when the phone
@@ -35,8 +51,8 @@ data class RouteRecording(
      * it lies closer to the last point than the phone is sure of, or than [MinStepMeters]. GPS
      * wanders within its accuracy while a person stands still, and those wanders are dropped.
      * When the person moves on, the first fix outside that circle is kept, and the step to it is
-     * a slow one: the wait is not mistaken for moving. The first fix after a start or a resume is
-     * kept however near: it begins a stretch, and no step leads to it.
+     * a slow one, which adds no distance. The first fix after a start or a resume is kept however
+     * near: it begins a stretch, and no step leads to it.
      *
      * A jump is usually one wrong fix, and is dropped. But when [JumpsToReanchor] fixes in a row
      * are too far, the last point was the wrong one, such as a stale first fix from where the
@@ -68,9 +84,12 @@ data class RouteRecording(
         return copy(route = route.adding(point, newStretch = stretchEnded), stretchEnded = false, jumpsInARow = 0, lastSeen = point, lastFixSecondsIn = point.secondsIn)
     }
 
-    fun pausing(): RouteRecording = copy(paused = true, stretchEnded = true)
+    fun pausing(timeMillis: Long): RouteRecording = if (paused) this else copy(pausedAtMillis = timeMillis, stretchEnded = true)
 
-    fun resuming(): RouteRecording = copy(paused = false)
+    fun resuming(timeMillis: Long): RouteRecording {
+        val since = pausedAtMillis ?: return this
+        return copy(pausedAtMillis = null, pausedMillis = pausedMillis + (timeMillis - since).coerceAtLeast(0))
+    }
 
     companion object {
         const val MaxAccuracyMeters = 25f

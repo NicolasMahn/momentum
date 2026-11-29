@@ -14,7 +14,7 @@ class RouteJsonTest {
     private val route = Route(listOf(
         listOf(RoutePoint.of(48.77586, 9.18293, 0), RoutePoint.of(48.77612, 9.18355, 4), RoutePoint.of(48.77601, 9.18401, 9)),
         listOf(RoutePoint.of(-33.86882, 151.20929, 3_600), RoutePoint.of(-33.86900, 151.20950, 3_603)),
-    ))
+    ), seconds = 14)
 
     @Test
     fun aRouteReadsBackAsItWasWrittenAndStaysSmall() {
@@ -31,12 +31,15 @@ class RouteJsonTest {
     @Test
     fun aDamagedRouteIsRefused() {
         val damaged = listOf(
-            """{"stretches":[]}""",
-            """{"stretches":[""]}""",
-            """{"stretches":[7]}""",
-            """{"stretches":["_p~iF~ps|U"]}""", // two numbers: a point has three
-            """{"stretches":["_p~iF~ps|U_"]}""", // ends inside a number
-            """{"stretches":["???"],"extra":1}""",
+            """{"stretches":[],"seconds":0}""",
+            """{"stretches":[""],"seconds":0}""",
+            """{"stretches":[7],"seconds":0}""",
+            """{"stretches":["_p~iF~ps|U"],"seconds":0}""", // two numbers: a point has three
+            """{"stretches":["_p~iF~ps|U_"],"seconds":0}""", // ends inside a number
+            """{"stretches":["???"],"seconds":0,"extra":1}""",
+            """{"stretches":["???"]}""", // the time it ran is part of it
+            """{"stretches":["???"],"seconds":-1}""",
+            """{"stretches":["???"],"seconds":1.5}""",
             """{}""",
         )
         damaged.forEach { text -> assertTrue(text, runCatching { JSONObject(text).decodeRoute() }.isFailure) }
@@ -56,7 +59,7 @@ class RouteJsonTest {
 
     @Test
     fun aRecordingUnderWayReadsBackFromItsFile() {
-        val recording = RouteRecording("act_run", 1_700_000_000_000, route, paused = true, stretchEnded = true)
+        val recording = RouteRecording("act_run", 1_700_000_000_000, route.copy(seconds = 0), pausedAtMillis = 1_700_000_900_000, pausedMillis = 42_000, stretchEnded = true)
         assertEquals(recording, decodeRecordingJournal(recording.encodeJournal()))
         val justStarted = RouteRecording("act_run", 1_700_000_000_000)
         assertEquals(justStarted, decodeRecordingJournal(justStarted.encodeJournal()))

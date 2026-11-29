@@ -85,8 +85,8 @@ Mo's game has its own objects. They keep one name in every language, like a bran
 | weigh-in | Wiegen, "du hast dich gewogen" | Mo's word for a day's weight record, whatever Weight is renamed to. |
 | route (an activity recorded with GPS) | Strecke | Where a person went, recorded with GPS as an entry of an activity whose settings say "Record the route with GPS", "Strecke per GPS aufzeichnen". "Strecke" is also the distance on screen ("Strecke, Zeit, Pace"); the line on the map is "der Weg". |
 | recording (of a route) | Aufzeichnung | Started with "Start recording", "Aufzeichnung starten"; "Pause", "Pausieren"; "Resume", "Weiter"; "Finish", "Beenden"; "Discard the recording", "Aufzeichnung verwerfen". Never "Tracking". |
-| pace | Pace | Minutes a kilometre took, "5:32 /km", as German runners say it. Never "Tempo", which is ambiguous with speed. Speed is "km/h" in both languages. |
-| moving time | Bewegungszeit | The time a route was moving, which the screen shows as a plain clock and the entry keeps as its minutes. A wait at a crossing is not in it. |
+| pace | Pace | Minutes a kilometre took, "5:32 min/km", as German runners say it. Never "Tempo", which is ambiguous with speed. Speed is "km/h" in both languages, and stands before the pace. |
+| time (of a recording) | Zeit | How long a recording ran, from Start to Finish without its pauses: a stopwatch, which the screen shows as a plain clock and the entry keeps as its minutes. It runs whether or not the phone finds GPS, and a wait at a crossing is in it unless the person pauses. |
 | Home | Startseite | |
 | phone | Handy | |
 | workout | Training | |

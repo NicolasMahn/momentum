@@ -43,37 +43,45 @@ class ActivityRouteTest {
         .applyingEdits(listOf(ActivityEdit.SetActivityRecordsRoute(CyclingActivityId, true)), LocalDate.parse(today))
     private val started = 1_763_366_400_000L
 
-    /** Two kilometres north and back in 8 minutes, with a pause in between. */
-    private val ride = Route(listOf(
+    /** Two kilometres north and back, four minutes each way, with a pause of six in between. */
+    private val ridden = Route(listOf(
         (0..10).map { RoutePoint.of(48.7758 + it * 0.0009, 9.1829, it * 24L) },
         (0..10).map { RoutePoint.of(48.7848 - it * 0.0009, 9.1829, 600 + it * 24L) },
     ))
 
+    /** The ride as its recording stands when Finish is tapped: paused at the turn for six minutes, and ended back home. */
+    private val recording = RouteRecording(CyclingActivityId, started, ridden, pausedAtMillis = started + 840_000, pausedMillis = 360_000)
+
+    /** The ride as its entry keeps it, with the eight minutes it ran. */
+    private val ride = ridden.copy(seconds = 480)
+
     @Test
-    fun aFinishedRecordingIsAnEntryOfItsDayWithItsRouteAndMovingMinutes() {
-        val recording = RouteRecording(CyclingActivityId, started, ride, paused = true)
+    fun aFinishedRecordingIsAnEntryOfItsDayWithItsRouteAndTheMinutesItRan() {
         val result = recordRoute(AppState(activity = configuration), recording, today) as RecordActivityResult.Success
         val entry = result.entry
         assertEquals(CyclingActivityId, entry.activityId)
         assertEquals(today, entry.dateKey)
         assertEquals(started, entry.timestampMillis)
         assertEquals(ride, entry.route)
-        // 480 seconds moving; the 360 s pause is not part of it.
+        // It ran for 480 seconds; the 360 s pause is not part of them.
         assertEquals(8, entry.durationMinutes)
         // A ride is an active day as any entry is: its distance makes it no more of one.
         assertEquals(1, activityDaysForWeek(result.state.activityEntries, emptyList(), LocalDate.parse("2026-11-17").minusDays(1)))
     }
 
     @Test
-    fun aRecordingThatFoundNoGpsIsStillTheActivityDone() {
-        val result = recordRoute(AppState(activity = configuration), RouteRecording(CyclingActivityId, started), today) as RecordActivityResult.Success
+    fun aRecordingThatFoundNoGpsIsStillTheActivityDoneForAsLongAsItRan() {
+        val indoors = RouteRecording(CyclingActivityId, started)
+        val result = recordRoute(AppState(activity = configuration), indoors, today, finishedAtMillis = started + 12 * 60_000) as RecordActivityResult.Success
         assertNull(result.entry.route)
-        assertNull(result.entry.durationMinutes)
+        assertEquals(12, result.entry.durationMinutes)
+        // Stopped within half a minute, it has no minutes to keep.
+        val atOnce = recordRoute(AppState(activity = configuration), indoors, today, finishedAtMillis = started + 20_000) as RecordActivityResult.Success
+        assertNull(atOnce.entry.durationMinutes)
     }
 
     @Test
     fun finishingTheSameRecordingTwiceLeavesOneEntry() {
-        val recording = RouteRecording(CyclingActivityId, started, ride, paused = true)
         val once = (recordRoute(AppState(activity = configuration), recording, today) as RecordActivityResult.Success).state
         val twice = (recordRoute(once, recording, today) as RecordActivityResult.Success).state
         assertEquals(1, twice.activityEntries.size)
@@ -82,7 +90,6 @@ class ActivityRouteTest {
     @Test
     fun aRideOfAnActivityRemovedMeanwhileIsKeptAndTheActivityStaysRemoved() {
         val removed = configuration.applyingEdits(listOf(ActivityEdit.RemoveActivity(CyclingActivityId)), LocalDate.parse(today))
-        val recording = RouteRecording(CyclingActivityId, started, ride, paused = true)
         val saved = (recordRoute(AppState(activity = removed), recording, today) as RecordActivityResult.Success).state
         assertEquals(ride, saved.activityEntries.single().route)
         assertEquals(true, requireNotNull(saved.activity).activity(CyclingActivityId)?.removed)
@@ -113,7 +120,6 @@ class ActivityRouteTest {
 
     @Test
     fun aRecordedRideShowsHowFarAndHowLongInTheDaysList() {
-        val recording = RouteRecording(CyclingActivityId, started, ride, paused = true)
         val state = (recordRoute(AppState(activity = configuration), recording, today) as RecordActivityResult.Success).state
         compose.setContent {
             WorkoutTrackerTheme {

@@ -35,14 +35,19 @@ data class RoutePoint private constructor(val latitude: Double, val longitude: D
  * resume and the next pause, in time order. Nothing is measured across a pause, so standing at a
  * crossing with the recording paused adds neither distance nor time.
  *
- * The distance and the moving time are derived here and nowhere else, so a route reads the same
- * on every screen, and a better rule applies to every route alike.
+ * [seconds] is how long the recording ran, from Start to Finish without the pauses: the time a
+ * stopwatch would show, whatever the GPS found. A recording still under way keeps that clock
+ * itself ([RouteRecording.runSeconds]), and its route so far says 0.
+ *
+ * The distance, the pace and the speed are derived here and nowhere else, so a route reads the
+ * same on every screen, and a better rule applies to every route alike.
  */
-data class Route(val stretches: List<List<RoutePoint>>) {
+data class Route(val stretches: List<List<RoutePoint>>, val seconds: Long = 0) {
     init {
         require(stretches.none { it.isEmpty() }) { "A stretch holds at least one point." }
         val times = stretches.flatten().map { it.secondsIn }
         require(times.zipWithNext().all { (earlier, later) -> earlier <= later }) { "A route's points are in time order." }
+        require(seconds >= 0) { "A recording's time is not negative." }
     }
 
     val points: List<RoutePoint> get() = stretches.flatten()
@@ -55,30 +60,9 @@ data class Route(val stretches: List<List<RoutePoint>>) {
      */
     val distanceMeters: Double get() = steps().filter { it.isMoving }.sumOf { it.meters }
 
-    /**
-     * The seconds of the same moving steps. A wait at a red light, or the phone left lying on a
-     * bench, is not moving time, whether or not the recording was paused. Judged by position alone,
-     * a short wait under poor GPS, whose step out of it still averages a walk, counts as moving;
-     * the GPS's own measured speed would tell them apart, and is not recorded yet.
-     */
-    val movingSeconds: Long get() = steps().filter { it.isMoving }.sumOf { it.seconds }
-
-    /**
-     * The moving time at [secondsIn], for a recording still running: [movingSeconds], plus the time
-     * since the last point while the last step was a moving one and that point is recent. GPS fixes
-     * come every second or so, and a point is only kept once the person moved on from the last, so
-     * without this the clock would stand still between points.
-     */
-    fun movingSecondsAt(secondsIn: Long, recording: Boolean): Long {
-        val last = stretches.lastOrNull()?.lastOrNull() ?: return 0
-        val sinceLast = (secondsIn - last.secondsIn).coerceAtLeast(0)
-        val stillMoving = recording && sinceLast <= StillMovingSeconds && steps(stretches.last()).lastOrNull()?.isMoving == true
-        return movingSeconds + if (stillMoving) sinceLast else 0
-    }
-
     /** This route with [point] added to its last stretch, or to a new one after a pause ([newStretch]). */
-    fun adding(point: RoutePoint, newStretch: Boolean): Route = Route(
-        if (newStretch || stretches.isEmpty()) stretches + listOf(listOf(point)) else stretches.dropLast(1) + listOf(stretches.last() + point),
+    fun adding(point: RoutePoint, newStretch: Boolean): Route = copy(
+        stretches = if (newStretch || stretches.isEmpty()) stretches + listOf(listOf(point)) else stretches.dropLast(1) + listOf(stretches.last() + point),
     )
 
     private fun steps(): List<Step> = stretches.flatMap(::steps)
@@ -103,9 +87,6 @@ data class Route(val stretches: List<List<RoutePoint>>) {
         const val MovingMetersPerSecond = 0.5
 
         const val LongestGapSeconds = 120L
-
-        /** How long after the last point a running clock still counts the person as moving. */
-        const val StillMovingSeconds = 10L
     }
 }
 
@@ -122,14 +103,14 @@ fun metersBetween(from: RoutePoint, to: RoutePoint): Double {
 private const val EarthRadiusMeters = 6_371_008.8
 
 /**
- * Seconds a kilometre took at the route's moving pace, or null before it went anywhere: what a
- * runner reads. A cyclist reads [kilometersPerHour] instead; both come from the same two numbers.
+ * Seconds a kilometre took over [seconds], or null before the route went far enough to say: what
+ * a runner reads. A cyclist reads [kilometersPerHour] instead; both come from the same two numbers.
  */
-fun Route.secondsPerKilometer(movingSeconds: Long = this.movingSeconds): Long? =
-    distanceMeters.takeIf { it >= MeasurableMeters && movingSeconds > 0 }?.let { (movingSeconds * 1000 / it).roundToLong() }
+fun Route.secondsPerKilometer(seconds: Long = this.seconds): Long? =
+    distanceMeters.takeIf { it >= MeasurableMeters && seconds > 0 }?.let { (seconds * 1000 / it).roundToLong() }
 
-fun Route.kilometersPerHour(movingSeconds: Long = this.movingSeconds): Double? =
-    distanceMeters.takeIf { it >= MeasurableMeters && movingSeconds > 0 }?.let { it / movingSeconds * 3.6 }
+/** The speed over [seconds]. Nothing covered yet is standing still, so there is always one to show. */
+fun Route.kilometersPerHour(seconds: Long = this.seconds): Double = if (seconds > 0) distanceMeters / seconds * 3.6 else 0.0
 
 /** Below this, a pace says more about GPS noise than about the person. */
 private const val MeasurableMeters = 50.0

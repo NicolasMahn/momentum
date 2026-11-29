@@ -16,9 +16,10 @@ import kotlinx.coroutines.flow.asStateFlow
  * The one route recording of the app, whichever activity it is of. The screen starts, pauses,
  * resumes, saves and discards it; [RouteRecordingService] feeds it the phone's fixes while it runs.
  *
- * Every kept point and every start, pause and resume is written to a file at once, so a recording outlives the app being stopped by the
- * system. A recording read back from that file is paused: nothing was measuring while the app was
- * gone, and only the person can say whether to go on.
+ * Every kept point and every start, pause and resume is written to a file at once, so a recording
+ * outlives the app being stopped by the system. A recording read back from that file is paused,
+ * since the moment the file was last written: nothing was measuring while the app was gone, and
+ * only the person can say whether to go on.
  */
 internal class RouteRecorder private constructor(private val journal: File) {
     /** Where the next version of [journal] is written before it takes the file's place. */
@@ -54,14 +55,14 @@ internal class RouteRecorder private constructor(private val journal: File) {
         if (taken.route != recording.route) update(taken) else current.value = taken
     }
 
-    fun pause() {
-        current.value?.takeUnless { it.paused }?.let { update(it.pausing()) }
+    fun pause(nowMillis: Long = System.currentTimeMillis()) {
+        current.value?.takeUnless { it.paused }?.let { update(it.pausing(nowMillis)) }
     }
 
-    fun resume() {
+    fun resume(nowMillis: Long = System.currentTimeMillis()) {
         current.value?.takeIf { it.paused }?.let {
             lastFix.value = null
-            update(it.resuming())
+            update(it.resuming(nowMillis))
         }
     }
 
@@ -99,7 +100,7 @@ internal class RouteRecorder private constructor(private val journal: File) {
         if (!journal.exists()) null else decodeRecordingJournal(journal.readText(Charsets.UTF_8))
     }.onFailure { Log.w(Tag, "The recording's file could not be read", it) }
         .getOrNull()
-        ?.let { if (it.paused) it else it.pausing() }
+        ?.pausing(journal.lastModified())
 
     companion object {
         private const val Tag = "RouteRecorder"

@@ -56,7 +56,7 @@ internal object CurrentBackupFixture {
             ActivityEntry("run", "act_run", "Running", "2026-10-14", 104, 1, route = Route(listOf(
                 listOf(RoutePoint.of(48.77586, 9.18293, 0), RoutePoint.of(48.77612, 9.18355, 9)),
                 listOf(RoutePoint.of(48.77650, 9.18421, 70), RoutePoint.of(-0.00001, -179.99999, 81)),
-            ))),
+            ), seconds = 23)),
             ActivityEntry("activity", "act_climb", "Original activity name", "2026-10-14", 103, 30, "private note 🧗"),
         ),
         checklists = listOf(ChecklistConfiguration(
