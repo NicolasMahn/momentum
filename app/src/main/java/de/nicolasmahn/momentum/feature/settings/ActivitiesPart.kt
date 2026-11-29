@@ -9,6 +9,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,6 +54,7 @@ import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
 import de.nicolasmahn.momentum.domain.activity.routine.ExercisesADay
+import de.nicolasmahn.momentum.domain.activity.routine.Routine
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDays
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
@@ -157,6 +159,10 @@ internal fun ActivitiesPart(
     testTag: String,
 ) {
     val shown = level.shownIn(view)
+    // Kept above the pages, so what stood unfolded on an activity's page still does on the way
+    // back from one of its days.
+    var unfoldedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val unfolding = Unfolding(unfoldedKey) { unfoldedKey = it }
     BackHandler(enabled = shown != ActivitiesLevel.List) { onLevel(shown.up) }
     when (shown) {
         ActivitiesLevel.List -> ActivityList(view = view, draft = draft, testTag = testTag, onNew = { onLevel(ActivitiesLevel.New) }) { onLevel(ActivitiesLevel.Activity(it)) }
@@ -180,7 +186,7 @@ internal fun ActivitiesPart(
                     draft = draft,
                     named = named,
                     rowTag = "${testTag}_activity_${activity.id}",
-                    testTag = testTag,
+                    unfolding = unfolding,
                     onOpenDay = { onLevel(ActivitiesLevel.Day(activity.id, it, settingUp = true)) },
                 )
             }
@@ -193,6 +199,7 @@ internal fun ActivitiesPart(
                 draft = draft,
                 named = named,
                 testTag = testTag,
+                unfolding = unfolding,
                 onOpenDay = { onLevel(ActivitiesLevel.Day(shown.activityId, it)) },
                 onRemoved = { onLevel(ActivitiesLevel.List) },
             )
@@ -229,7 +236,7 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
     val noRoutine = stringResource(R.string.activity_settings_no_routine)
     val gpsRecording = stringResource(R.string.activity_settings_route)
     val phoneHasGps = RouteRecordingService.phoneHasGps(LocalContext.current)
-    val lines = listOf(routineSummary(RoutineDays.last), noRoutine, gpsRecording, toFixLine)
+    val lines = listOf(routineSummary(RoutineDays.last) + " · " + gpsRecording, noRoutine, toFixLine)
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             view.retainedActivities.forEachIndexed { index, activity ->
@@ -241,11 +248,10 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
                         icon = look.icon,
                         iconTint = look.containerColor,
                         title = activity.label,
-                        summary = when {
-                            toFix -> toFixLine
-                            activity.offersRecording && phoneHasGps -> gpsRecording
-                            else -> activity.routine?.takeIf { it.isOffered }?.let { routineSummary(it.retainedDays.size) } ?: noRoutine
-                        },
+                        summary = if (toFix) toFixLine else listOfNotNull(
+                            activity.routine?.takeIf { it.isOffered }?.let { routineSummary(it.retainedDays.size) },
+                            gpsRecording.takeIf { activity.recordsRoute && phoneHasGps },
+                        ).joinToString(" · ").ifEmpty { noRoutine },
                         summaryIsWarning = toFix,
                         reserving = lines,
                         onClick = { onOpen(activity.id) },
@@ -315,12 +321,12 @@ private fun routineSummary(days: Int): String =
     stringResource(R.string.activity_settings_routine) + " · " + pluralStringResource(R.plurals.activity_settings_routine_days, days, days)
 
 /**
- * One activity's page: its name, refused in the field where another activity has it; its icon
- * behind a disclosure whose summary names the icon it wears; how it is logged ([LoggingRows]);
- * and last the two-step remove of the activity, which goes back to the list ([onRemoved]). A
- * removal belongs with the thing it removes, so it is here and not on the list's row. Tags follow
- * from the activity's, `<testTag>_activity_<id>`: its field `…_name`, the disclosure `…_icon`, an
- * icon `…_icon_<icon>` and the remove `…_remove`.
+ * One activity's page: its name, refused in the field where another activity has it; its icon,
+ * folded under the name of the one it wears; how it is logged ([LoggingRows]); and last the
+ * two-step remove of the activity, which goes back to the list ([onRemoved]). A removal belongs
+ * with the thing it removes, so it is here and not on the list's row. Tags follow from the
+ * activity's, `<testTag>_activity_<id>`: its field `…_name`, the icon's fold `…_icon`, an icon
+ * `…_icon_<icon>` and the remove `…_remove`.
  */
 @Composable
 private fun ActivityPage(
@@ -329,12 +335,12 @@ private fun ActivityPage(
     draft: ActivitySettingsDraft,
     named: NamedActivityIds,
     testTag: String,
+    unfolding: Unfolding,
     onOpenDay: (String) -> Unit,
     onRemoved: () -> Unit,
 ) {
     val tag = "${testTag}_activity_${activity.id}"
     val key = activityKey(activity.id)
-    var showingIcon by rememberSaveable(activity.id) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             NameField(
@@ -348,19 +354,17 @@ private fun ActivityPage(
                 error = stringResource(R.string.activity_settings_name_taken).takeIf { draft.nameTaken(activity.id) },
                 onText = { draft.keepText(key, it) },
             )
-            MomentumDisclosure(
+            FoldedSection(
                 label = stringResource(R.string.checklist_editor_icon),
-                expanded = showingIcon,
-                onExpandedChange = { showingIcon = it },
-                testTag = "${tag}_icon",
                 summary = stringResource(activity.icon.labelRes),
+                section = "${activity.id}/icon",
+                unfolding = unfolding,
+                testTag = "${tag}_icon",
             ) {
-                Box(Modifier.padding(top = 8.dp)) {
-                    IconGrid(selected = activity.icon, testTag = tag, icons = ActivityIcons) { draft.setActivityIcon(activity.id, it) }
-                }
+                IconGrid(selected = activity.icon, testTag = tag, icons = ActivityIcons) { draft.setActivityIcon(activity.id, it) }
             }
         }
-        LoggingRows(view = view, activity = activity, draft = draft, named = named, rowTag = tag, testTag = testTag, onOpenDay = onOpenDay)
+        LoggingRows(view = view, activity = activity, draft = draft, named = named, rowTag = tag, unfolding = unfolding, onOpenDay = onOpenDay)
         RemoveRow(
             text = stringResource(R.string.checklist_editor_remove, activity.label),
             testTag = "${tag}_remove",
@@ -369,12 +373,50 @@ private fun ActivityPage(
 }
 
 /**
- * How an activity is logged, on its page and in the step that follows making it: plainly, by a
- * routine ([RoutineRows]) or with its route recorded by GPS ([GpsRecordingGroup]). The last two
- * are the same kind of choice, so each is added by a button of the same look, and the one that
- * is there takes the place of both buttons: a routine is what its log is, and leaves no room for
- * a route. A phone without GPS offers the routine alone. Tags follow from [rowTag], the
- * activity's: the GPS button is `<rowTag>_add_route`.
+ * Which section of an activity's page stands unfolded, by its [key], and how another takes its
+ * place ([unfold]). One at a time: a page with three boxes open is a page to scroll.
+ */
+private class Unfolding(val key: String?, val unfold: (String?) -> Unit)
+
+/**
+ * A part of an activity's page folded under its [label], with what it is set to beside it
+ * ([summary]). Unfolded, it pops out of the page as a box with [content], as everything that
+ * unfolds does, and so what is in it, such as its remove, is plainly its own. [keepOpen] holds it
+ * open while it has something to fix, so an error cannot hide behind the fold. The fold is tagged
+ * [testTag].
+ */
+@Composable
+private fun FoldedSection(
+    label: String,
+    summary: String?,
+    section: String,
+    unfolding: Unfolding,
+    testTag: String,
+    keepOpen: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val open = keepOpen || unfolding.key == section
+    MomentumPopOut(open = open, onClose = { if (unfolding.key == section) unfolding.unfold(null) }) {
+        MomentumDisclosure(
+            label = label,
+            expanded = open,
+            onExpandedChange = { unfolding.unfold(if (it) section else null) },
+            testTag = testTag,
+            summary = summary,
+        ) {
+            Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        }
+    }
+}
+
+/**
+ * How an activity is logged beyond the plain entry, on its page and in the step that follows
+ * making it: by a routine ([RoutineSection]), with its route recorded by GPS ([GpsSection]), or
+ * both, which is the person's to judge. The two are the same kind of thing, so each is added by a
+ * button of the same look and then stands folded in its place, the button gone. A routine's first
+ * day opens on its page; GPS recording has nothing more to set, so it unfolds where it stands. A
+ * phone without GPS offers the routine alone. Tags follow from [rowTag], the activity's: the
+ * buttons are `<rowTag>_add_routine` and `<rowTag>_add_route`.
  */
 @Composable
 private fun LoggingRows(
@@ -383,100 +425,121 @@ private fun LoggingRows(
     draft: ActivitySettingsDraft,
     named: NamedActivityIds,
     rowTag: String,
-    testTag: String,
+    unfolding: Unfolding,
     onOpenDay: (String) -> Unit,
 ) {
-    val phoneHasGps = RouteRecordingService.phoneHasGps(LocalContext.current)
-    if (activity.offersRecording && phoneHasGps) {
-        GpsRecordingGroup(rowTag = rowTag) { draft.recordRoute(activity.id, false) }
-        return
+    val routine = activity.routine?.takeIf { it.isOffered }
+    val recordsRoute = activity.recordsRoute && RouteRecordingService.phoneHasGps(LocalContext.current)
+    val offersRoute = !activity.recordsRoute && RouteRecordingService.phoneHasGps(LocalContext.current)
+    val routineSection = "${activity.id}/routine"
+    val routeSection = "${activity.id}/route"
+    val addDay = dayAdder(activity, draft, named) {
+        unfolding.unfold(routineSection)
+        onOpenDay(it)
     }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        RoutineRows(view = view, activity = activity, draft = draft, named = named, rowTag = rowTag, testTag = testTag, onOpenDay = onOpenDay)
-        if (!activity.hasRoutine && phoneHasGps) {
-            MomentumButton(
-                text = stringResource(R.string.activity_settings_add_route),
-                onClick = { draft.recordRoute(activity.id, true) },
-                modifier = Modifier.fillMaxWidth(),
-                variant = MomentumButtonVariant.Secondary,
-                icon = Icons.Rounded.Add,
-                testTag = "${rowTag}_add_route",
-            )
+    if (routine != null || recordsRoute) Column {
+        if (routine != null) RoutineSection(view, activity, routine, draft, rowTag, routineSection, unfolding, addDay, onOpenDay)
+        if (recordsRoute) GpsSection(rowTag, routeSection, unfolding) {
+            draft.recordRoute(activity.id, false)
+            unfolding.unfold(null)
+        }
+    }
+    if (routine == null || offersRoute) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (routine == null) MomentumButton(
+            text = stringResource(R.string.activity_settings_add_routine),
+            onClick = addDay,
+            modifier = Modifier.fillMaxWidth(),
+            variant = MomentumButtonVariant.Secondary,
+            icon = Icons.Rounded.Add,
+            testTag = "${rowTag}_add_routine",
+        )
+        if (offersRoute) MomentumButton(
+            text = stringResource(R.string.activity_settings_add_route),
+            onClick = {
+                draft.recordRoute(activity.id, true)
+                unfolding.unfold(routeSection)
+            },
+            modifier = Modifier.fillMaxWidth(),
+            variant = MomentumButtonVariant.Secondary,
+            icon = Icons.Rounded.Add,
+            testTag = "${rowTag}_add_route",
+        )
+    }
+}
+
+/** What adds a day to [activity]'s routine, its first too, and hands the day it added to [onAdded]. */
+@Composable
+private fun dayAdder(activity: ListedActivity, draft: ActivitySettingsDraft, named: NamedActivityIds, onAdded: (String) -> Unit): () -> Unit {
+    val exerciseWord = stringResource(R.string.activity_settings_exercise_name)
+    // A day's letter follows every day the routine ever had, so no two days are lettered alike.
+    val newDayLabel = stringResource(R.string.activity_settings_day_lettered, dayLetter(activity.routine?.days?.size ?: 0))
+    return {
+        if (draft.addRoutineDay(activity.id, newDayLabel, exerciseWord, named)) {
+            draft.edited.activity(activity.id)?.routine?.retainedDays?.lastOrNull()?.let { onAdded(it.id) }
         }
     }
 }
 
 /**
- * An activity recorded with GPS, on its page, as a routine stands there: under its title, what it
- * adds to today's log and what the map loads from where, and the two-step remove. There is
- * nothing more to set, so nothing opens from it. Tags follow from [rowTag], the activity's: the
- * line `<rowTag>_route_note` and the remove `<rowTag>_remove_route`.
+ * An activity recorded with GPS, folded on its page as a routine is: beside its name nothing,
+ * since it is there or not, and unfolded what it adds to today's log, what the map loads from
+ * where, and its two-step remove. Tags follow from [rowTag], the activity's: the fold
+ * `<rowTag>_route`, the line `<rowTag>_route_note` and the remove `<rowTag>_remove_route`.
  */
 @Composable
-private fun GpsRecordingGroup(rowTag: String, onRemove: () -> Unit) {
-    EditorGroup(stringResource(R.string.activity_settings_route)) {
+private fun GpsSection(rowTag: String, section: String, unfolding: Unfolding, onRemove: () -> Unit) {
+    FoldedSection(label = stringResource(R.string.activity_settings_route), summary = null, section = section, unfolding = unfolding, testTag = "${rowTag}_route") {
         EditorNote(stringResource(R.string.activity_settings_route_note), testTag = "${rowTag}_route_note")
         RemoveRow(text = stringResource(R.string.activity_settings_remove_route), testTag = "${rowTag}_remove_route", onRemove = onRemove)
     }
 }
 
 /**
- * An activity's routine on its page. While it has none, "Add a routine", which adds its first
- * day; with one, under its title, one pressable row per retained day: its name and what it asks,
- * "5 exercises · 14 sets", which says instead that a field on its page has something to fix while
- * one does, keeping the height of the longest it may say, with a quiet button that moves it up;
- * the row opens the day's page ([onOpenDay]). Under them "Add a day", which
- * opens the day it adds, and the two-step remove of the whole routine, which keeps the days for
- * the sessions that name them. Tags follow from [rowTag], the activity's: the button
- * `<rowTag>_add_routine`, a day's row `<rowTag>_day_<dayId>` with `…_up`, and `<rowTag>_add_day`
- * and `<rowTag>_remove_routine`.
+ * An activity's routine, folded on its page under how many days it has. Unfolded, one pressable
+ * row per retained day: its name and what it asks, "5 exercises · 14 sets", which says instead
+ * that a field on its page has something to fix while one does, keeping the height of the longest
+ * it may say, with a quiet button that moves it up; the row opens the day's page ([onOpenDay]).
+ * Under them "Add a day", which opens the day it adds ([addDay]), and the two-step remove of the
+ * whole routine, which keeps the days for the sessions that name them. It stays unfolded while a
+ * day has something to fix. Tags follow from [rowTag], the activity's: the fold
+ * `<rowTag>_routine`, a day's row `<rowTag>_day_<dayId>` with `…_up`, and `<rowTag>_add_day` and
+ * `<rowTag>_remove_routine`.
  */
 @Composable
-private fun RoutineRows(
+private fun RoutineSection(
     view: ActivityConfiguration,
     activity: ListedActivity,
+    routine: Routine,
     draft: ActivitySettingsDraft,
-    named: NamedActivityIds,
     rowTag: String,
-    testTag: String,
+    section: String,
+    unfolding: Unfolding,
+    addDay: () -> Unit,
     onOpenDay: (String) -> Unit,
 ) {
-    val exerciseWord = stringResource(R.string.activity_settings_exercise_name)
-    val routine = activity.routine
-    // A day's letter follows every day the routine ever had, so no two days are lettered alike.
-    val newDayLabel = stringResource(R.string.activity_settings_day_lettered, dayLetter(routine?.days?.size ?: 0))
-    fun addDay() {
-        if (draft.addRoutineDay(activity.id, newDayLabel, exerciseWord, named)) {
-            draft.edited.activity(activity.id)?.routine?.retainedDays?.lastOrNull()?.let { onOpenDay(it.id) }
-        }
-    }
-    if (routine == null || !routine.isOffered) {
-        MomentumButton(
-            text = stringResource(R.string.activity_settings_add_routine),
-            onClick = ::addDay,
-            modifier = Modifier.fillMaxWidth(),
-            variant = MomentumButtonVariant.Secondary,
-            icon = Icons.Rounded.Add,
-            testTag = "${rowTag}_add_routine",
-        )
-        return
-    }
     val days = routine.retainedDays
     val toFixLine = stringResource(R.string.activity_settings_to_fix)
     val lines = listOf(daySummary(ExercisesADay.last, ExercisesADay.last * SetsAnExercise.last), toFixLine)
-    EditorGroup(stringResource(R.string.activity_settings_routine)) {
+    val toFix = days.filter { day -> draft.holdsAnError(dayKey(activity.id, day.id)) || day.exercises.any { draft.holdsAnError(exerciseKey(activity.id, it.id)) } }
+    FoldedSection(
+        label = stringResource(R.string.activity_settings_routine),
+        summary = pluralStringResource(R.plurals.activity_settings_routine_days, days.size, days.size),
+        section = section,
+        unfolding = unfolding,
+        testTag = "${rowTag}_routine",
+        keepOpen = toFix.isNotEmpty(),
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             days.forEachIndexed { index, day ->
                 key(day.id) {
                     val tag = "${rowTag}_day_${day.id}"
                     val look = view.lookOf(ActivityMark.RoutineDay(activity.id, day.id))
-                    val toFix = draft.holdsAnError(dayKey(activity.id, day.id)) || day.exercises.any { draft.holdsAnError(exerciseKey(activity.id, it.id)) }
                     SettingsLinkRow(
                         icon = look.icon,
                         iconTint = look.containerColor,
                         title = day.label,
-                        summary = if (toFix) toFixLine else daySummary(day.retainedExercises.size, day.totalSets),
-                        summaryIsWarning = toFix,
+                        summary = if (day in toFix) toFixLine else daySummary(day.retainedExercises.size, day.totalSets),
+                        summaryIsWarning = day in toFix,
                         reserving = lines,
                         onClick = { onOpenDay(day.id) },
                         testTag = tag,
@@ -487,7 +550,7 @@ private fun RoutineRows(
         }
         MomentumButton(
             text = stringResource(R.string.activity_settings_add_day),
-            onClick = ::addDay,
+            onClick = addDay,
             modifier = Modifier.fillMaxWidth(),
             variant = MomentumButtonVariant.Secondary,
             icon = Icons.Rounded.Add,

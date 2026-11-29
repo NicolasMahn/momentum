@@ -184,6 +184,10 @@ class ActivityPartsTest {
         click("${tag}_activity_gym")
         assertEquals("Gym", input("${tag}_activity_gym_name"))
         compose.onNodeWithTag("${tag}_activity_gym_icon").assertTextEquals("Icon", "Dumbbell")
+        // The routine stands folded under how many days it has, and unfolds to them.
+        compose.onNodeWithTag("${tag}_activity_gym_routine").assertTextEquals("Routine", "3 days")
+        compose.onNodeWithTag("${tag}_activity_gym_day_A").assertDoesNotExist()
+        click("${tag}_activity_gym_routine")
         compose.onNodeWithTag("${tag}_activity_gym_day_A").assertTextContains("Day A").assertTextContains("5 exercises · 14 sets")
         compose.onNodeWithTag("${tag}_activity_gym_day_A_up").assertIsNotEnabled()
         compose.onNodeWithTag("${tag}_activity_bouldering").assertDoesNotExist()
@@ -199,6 +203,7 @@ class ActivityPartsTest {
         click("${tag}_exercise_bench_press_sets_more")
         compose.onNodeWithTag("${tag}_exercise_bench_press_plan").assertTextContains("4 sets · 8–10 reps · ±2.5 kg")
 
+        // Back from the day, the routine is still unfolded.
         back()
         compose.onNodeWithTag("${tag}_activity_gym_day_A").assertTextContains("5 exercises · 15 sets")
         back()
@@ -381,36 +386,41 @@ class ActivityPartsTest {
     }
 
     /**
-     * GPS recording is added as a routine is, by a button of its own. Added, it takes the place of
-     * both buttons, and its two-step remove brings them back. An activity with a routine offers none.
+     * GPS recording is added as a routine is, by a button of its own, and then stands folded in
+     * the button's place with what it means and its own two-step remove. A routine can be added
+     * beside it, and it beside a routine: which goes with which is the person's to judge.
      */
     @Test
-    fun gpsRecordingIsAddedAsARoutineIsAndTakesThePlaceOfBothButtons() {
+    fun gpsRecordingIsAddedAsARoutineIsAndGoesWithOne() {
         shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, true)
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
         activities(draft, ActivitiesLevel.Activity("cycling"))
         val cycling = "${tag}_activity_cycling"
-        compose.onNodeWithTag("${cycling}_add_routine").assertExists()
 
         click("${cycling}_add_route")
         assertTrue(draft.edited.activity("cycling")!!.recordsRoute)
+        // Added, it is unfolded where it stands; the routine is still offered.
         compose.onNodeWithTag("${cycling}_route_note").assertExists()
         compose.onNodeWithTag("${cycling}_add_route").assertDoesNotExist()
-        compose.onNodeWithTag("${cycling}_add_routine").assertDoesNotExist()
+        compose.onNodeWithTag("${cycling}_add_routine").assertExists()
         back()
         compose.onNodeWithTag(cycling).assertTextEquals("Cycling", "GPS recording")
 
+        click("${tag}_activity_gym")
+        click("${tag}_activity_gym_add_route")
+        assertTrue(draft.edited.activity("gym")!!.let { it.hasRoutine && it.recordsRoute })
+        back()
+        compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Routine · 3 days · GPS recording")
+
+        // Cycling's stands folded again, since the gym's was unfolded last.
         click(cycling)
+        compose.onNodeWithTag("${cycling}_route_note").assertDoesNotExist()
+        click("${cycling}_route")
         click("${cycling}_remove_route")
         click("${cycling}_remove_route")
         assertFalse(draft.edited.activity("cycling")!!.recordsRoute)
         compose.onNodeWithTag("${cycling}_add_route").assertExists()
-        compose.onNodeWithTag("${cycling}_add_routine").assertExists()
-
-        back()
-        click("${tag}_activity_gym")
-        compose.onNodeWithTag("${tag}_activity_gym_add_route").assertDoesNotExist()
     }
 
     /** A routine given while an activity is made stays a step of making it: up from its day is that step, across process death too. */
@@ -620,6 +630,7 @@ class ActivityPartsTest {
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
         activities(draft, ActivitiesLevel.Activity("gym"))
+        click("${tag}_activity_gym_routine")
         click("${tag}_activity_gym_add_day")
         val added = draft.edited.activity("gym")!!.routine!!.retainedDays.last()
         assertEquals(ActivitiesLevel.Day("gym", added.id), level)

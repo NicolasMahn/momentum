@@ -118,6 +118,24 @@ class ActivityRouteTest {
         compose.onNodeWithTag("activity_route_start").assertDoesNotExist()
     }
 
+    /** A routine and a recording go together where a person gave an activity both: the recording is offered above the routine's days. */
+    @Test
+    fun anActivityWithARoutineAndGpsRecordingOffersBoth() {
+        shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, true)
+        val both = configuration.applyingEdits(listOf(ActivityEdit.SetActivityRecordsRoute(GymActivityId, true)), LocalDate.parse(today))
+        compose.setContent {
+            WorkoutTrackerTheme {
+                ActivityLogScreen(state = AppState(activity = both), onStateChange = { true }, onWorkoutFinished = {}, todayKey = today)
+            }
+        }
+        click("activity_choice_$GymActivityId")
+        compose.onNodeWithTag("activity_route_start").assertIsDisplayed()
+        compose.onNodeWithTag("gym_plan_a").assertIsDisplayed()
+        // With a day open, the editor has the screen to itself.
+        click("gym_plan_a")
+        compose.onNodeWithTag("activity_route_start").assertDoesNotExist()
+    }
+
     @Test
     fun aRecordedRideShowsHowFarAndHowLongInTheDaysList() {
         val state = (recordRoute(AppState(activity = configuration), recording, today) as RecordActivityResult.Success).state

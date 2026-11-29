@@ -472,6 +472,28 @@ internal fun ActivityLogScreen(
                     ),
                 )
 
+                // A recording measures what happens now, so it is offered on today alone, above
+                // whatever else logs the activity: its routine's days, or the plain save.
+                val recordable = selectedActivity?.takeIf {
+                    openDay == null && it.recordsRoute && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
+                }
+                if (recordable != null) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MomentumButton(
+                        text = stringResource(R.string.activity_route_start),
+                        onClick = { startRecording(recordable) },
+                        icon = Icons.Rounded.LocationOn,
+                        modifier = Modifier.fillMaxWidth(),
+                        // What logs the activity under it stays what the screen leads to.
+                        variant = MomentumButtonVariant.Secondary,
+                        testTag = "activity_route_start",
+                    )
+                    ReservedMessage(
+                        text = routeMessage?.let { stringResource(it) },
+                        testTag = "activity_route_start_message",
+                        reserving = RouteMessages.map { stringResource(it) },
+                    )
+                }
+
                 if (openDay != null) {
                     Column(
                         modifier = Modifier.unfoldingFrom(key = openDay.day.id, fromY = unfoldFrom, animate = unfoldFrom >= 0f),
@@ -532,27 +554,6 @@ internal fun ActivityLogScreen(
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        // A recording measures what happens now, so it is offered on today alone;
-                        // the button under it still logs the activity without one.
-                        val recordable = selectedActivity?.takeIf {
-                            it.offersRecording && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
-                        }
-                        if (recordable != null) {
-                            MomentumButton(
-                                text = stringResource(R.string.activity_route_start),
-                                onClick = { startRecording(recordable) },
-                                icon = Icons.Rounded.LocationOn,
-                                modifier = Modifier.fillMaxWidth(),
-                                // The save under it stays the one green button the screen leads to.
-                                variant = MomentumButtonVariant.Secondary,
-                                testTag = "activity_route_start",
-                            )
-                            ReservedMessage(
-                                text = routeMessage?.let { stringResource(it) },
-                                testTag = "activity_route_start_message",
-                                reserving = RouteMessages.map { stringResource(it) },
-                            )
-                        }
                         // Momentary because the same activity can honestly be logged
                         // twice in a day.
                         MomentaryCompletionButton(

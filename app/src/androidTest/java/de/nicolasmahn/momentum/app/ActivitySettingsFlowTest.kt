@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -110,6 +111,14 @@ class ActivitySettingsFlowTest {
         composeRule.onNodeWithTag(tag).performScrollTo().performClick()
     }
 
+    /** Opens an activity's page with its routine unfolded: it stands folded there, and stays as it was left while the settings are open. */
+    private fun openWithItsRoutine(activityId: String) {
+        tap("feature_settings_activity_$activityId")
+        if (composeRule.onAllNodesWithTag("feature_settings_activity_${activityId}_add_day").fetchSemanticsNodes().isEmpty()) {
+            tap("feature_settings_activity_${activityId}_routine")
+        }
+    }
+
     private fun type(tag: String, text: String) {
         composeRule.onNodeWithTag(tag).performScrollTo().performTextReplacement(text)
         Espresso.closeSoftKeyboard()
@@ -163,7 +172,7 @@ class ActivitySettingsFlowTest {
         composeRule.onNodeWithTag("feature_settings_activity_gym").assertTextContains("Routine · 3 days")
         composeRule.onNodeWithTag("feature_settings_activity_gym_up").assertIsNotEnabled()
         composeRule.onNodeWithTag("feature_settings_new_activity").performScrollTo().assertIsDisplayed()
-        tap("feature_settings_activity_gym")
+        openWithItsRoutine("gym")
         composeRule.onNodeWithTag("feature_settings_activity_gym_name").performScrollTo().assertInputEquals("Gym")
         composeRule.onNodeWithTag("feature_settings_activity_gym_day_A").performScrollTo().assertTextContains("5 exercises · 14 sets")
         composeRule.onNodeWithTag("feature_settings_activity_gym_add_day").performScrollTo().assertIsEnabled()
@@ -312,7 +321,7 @@ class ActivitySettingsFlowTest {
         openActivitysPage()
         openPart("activities")
 
-        tap("feature_settings_activity_gym")
+        openWithItsRoutine("gym")
         tap("feature_settings_activity_gym_day_A")
         type("feature_settings_day_A_name", "Push")
         tap("feature_settings_exercise_bench_press_plan")
@@ -396,7 +405,7 @@ class ActivitySettingsFlowTest {
         type("feature_settings_activity_bouldering_name", "Gym")
         assertError("feature_settings_activity_bouldering_name", "Already in use")
         Espresso.pressBack()
-        tap("feature_settings_activity_gym")
+        openWithItsRoutine("gym")
         tap("feature_settings_activity_gym_day_A")
         type("feature_settings_day_A_name", "Push")
 
@@ -409,7 +418,7 @@ class ActivitySettingsFlowTest {
         composeRule.onNodeWithTag("feature_settings_activity_bouldering").performScrollTo().assertTextContains("Something to fix")
         composeRule.onNodeWithTag("feature_settings_save").assertIsNotEnabled()
 
-        tap("feature_settings_activity_gym")
+        openWithItsRoutine("gym")
         tap("feature_settings_activity_gym_day_A")
         restoration.emulateSavedInstanceStateRestore()
         composeRule.onNodeWithTag("feature_settings_day_A_name").performScrollTo().assertInputEquals("Push")
@@ -472,7 +481,7 @@ class ActivitySettingsFlowTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         openActivitysPage()
         openPart("activities")
-        tap("feature_settings_activity_jogging")
+        openWithItsRoutine("jogging")
         remove("feature_settings_activity_jogging_remove_routine")
         composeRule.onNodeWithTag("feature_settings_activity_jogging_add_routine").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("feature_settings_save").performClick()
