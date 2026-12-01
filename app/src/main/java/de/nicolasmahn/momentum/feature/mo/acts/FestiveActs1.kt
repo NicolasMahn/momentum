@@ -161,9 +161,9 @@ private object SorryIAmWarm : MoAct("festive_sorry_i_am_warm", MoOccasion.Festiv
         curve(head + Offset(-8f, 5f), head + Offset(0f, 11f), head + Offset(8f, 5f), MoPropInk, 3.5f)
         shape(
             MoPropOrange,
-            (head.x + s * 3f) to (head.y - 4f),
-            (head.x + s * 20f) to (head.y + 1f),
-            (head.x + s * 3f) to (head.y + 5f),
+            (head.x + s * 2f) to (head.y - 2.5f),
+            (head.x + s * 13f) to (head.y + 0.5f),
+            (head.x + s * 2f) to (head.y + 3.5f),
         )
 
         // The drop swells on his shoulder, lets go, and lands in the puddle it has been making all day.
