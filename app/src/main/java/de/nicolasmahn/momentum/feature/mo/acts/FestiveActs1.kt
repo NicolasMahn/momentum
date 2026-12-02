@@ -66,7 +66,6 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
-import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -171,8 +170,8 @@ private object SorryIAmWarm : MoAct("festive_sorry_i_am_warm", MoOccasion.Festiv
     }
 
     /**
-     * Drawn as its own outline, not with `shape`: the stroke that rounds a shape's corners adds
-     * five units all round, which on a nose this small is most of the nose.
+     * Drawn as its own outline, not with `shape`: the stroke that rounds a shape's corners makes
+     * it five units longer and taller, which on a nose this small is most of the nose.
      */
     private fun DrawScope.carrot(root: Offset, tip: Offset) {
         val thick = 2.8f
