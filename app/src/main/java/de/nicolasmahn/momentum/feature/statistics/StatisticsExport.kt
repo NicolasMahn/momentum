@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.feature.statistics
 
+import de.nicolasmahn.momentum.domain.activity.activityRules
+import de.nicolasmahn.momentum.feature.logactivity.gym.symbol
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.text.pluralText
@@ -246,7 +248,7 @@ private class StatisticsExportWriter(
                 // Resources lose leading spaces, so the nesting is added here.
                 line(SubItem + t(R.string.statistics_export_routine_day, day.label, day.retainedExercises.joinToString("; ") { exercise ->
                     exercise.weight?.let { weight ->
-                        t(R.string.statistics_export_exercise_weight, exercise.label, exercise.sets, exercise.reps.first, exercise.reps.last, number(weight.startKg), number(weight.stepKg))
+                        t(R.string.statistics_export_exercise_weight, exercise.label, exercise.sets, exercise.reps.first, exercise.reps.last, number(weight.startKg), number(weight.stepKg), t(activity.weightUnit.symbol))
                     } ?: t(R.string.statistics_export_exercise, exercise.label, exercise.sets, exercise.reps.first, exercise.reps.last)
                 }))
             }
@@ -286,7 +288,7 @@ private class StatisticsExportWriter(
     private fun sessionDetail(session: WorkoutSession): String = session.exerciseLogs.filter { it.sets.isNotEmpty() }.joinToString("; ") { log ->
         t(R.string.statistics_export_exercise_done, log.exerciseName, runs(log.sets).joinToString(", ") { (set, count) ->
             val reps = number(set.reps)
-            set.weightKg?.let { t(R.string.statistics_export_sets_weight, count, reps, number(it)) } ?: t(R.string.statistics_export_sets, count, reps)
+            set.weightKg?.let { t(R.string.statistics_export_sets_weight, count, reps, number(it), t(state.activityRules.weightUnit.symbol)) } ?: t(R.string.statistics_export_sets, count, reps)
         })
     }
 

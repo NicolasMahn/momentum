@@ -8,12 +8,10 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextReplacement
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.BoulderingActivityId
-import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.withActivity
 import de.nicolasmahn.momentum.feature.weight.selectedHistoryDay
 import de.nicolasmahn.momentum.feature.weight.transcript
@@ -100,21 +98,6 @@ class ActivitySelectedDayTest {
         show()
         click("activity_history_2026-10-15")
         assertEquals("[activity_selected_day] text=\"Do., 15. Okt.\"", dayLine())
-    }
-
-    @Test
-    fun anEntryOfAnotherDayIsEditedOnItsDay() {
-        // The entry opens with its minutes in the field, which stands there once Settings asks for it.
-        state = state.withActivity(testActivityConfiguration().copy(logsDuration = true))
-        show()
-        click("activity_history_2026-10-19")
-        click("activity_entry_edit_activity:entry-b")
-        assertEquals("[activity_selected_day] text=\"Mon, Oct 19\"", dayLine())
-        assertEquals("[activity_duration] field=\"90\"", compose.transcript().single { it.startsWith("[activity_duration]") })
-
-        compose.onNodeWithTag("activity_duration").performTextReplacement("60")
-        click("activity_save")
-        assertEquals(listOf(bouldering.copy(durationMinutes = 60)), state.activityEntries)
     }
 
     @Test

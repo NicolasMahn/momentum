@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.persistence.json
 
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.ActivityRewards
@@ -33,6 +35,8 @@ internal fun ActivityConfiguration.encode(): JSONObject = JSONObject()
     .put("rewards", JSONObject().put("maxPasses", rewards.maxPasses.encode { it }).put("tokenSteps", rewards.tokenSteps.encode { it.encode() }).putOptional("periods", rewards.periods?.encode()))
     .put("activities", JSONArray().apply { activities.forEach { put(it.encode()) } })
     .put(LogsDurationField, logsDuration)
+    .put(DistanceUnitField, distanceUnit.storageId)
+    .put(WeightUnitField, weightUnit.storageId)
 
 internal fun WeekPlan.encode(): JSONObject = JSONObject()
     .put("days", JSONArray().apply { days.forEach { put(JSONObject().put("day", it.day.encodeWeekday()).putOptional("activity", it.activityId)) } })
@@ -66,6 +70,8 @@ private fun ListedActivity.encode(): JSONObject = JSONObject()
     .put("icon", icon.storageId)
     .putOptional(RemovedField, removed.takeIf { it })
     .putOptional(RoutineField, routine?.encode())
+    .put(RecordsRouteField, recordsRoute)
+    .putOptional(ActivityLogsDurationField, logsDuration)
 
 private fun Routine.encode(): JSONObject = JSONObject()
     .put("days", JSONArray().apply { days.forEach { put(it.encode()) } })
@@ -91,7 +97,7 @@ private const val RoutineField = "routine"
 
 /** The `activity` object: Activity's one configuration, read by what it must hold. What the fields may say, the configuration refuses itself. */
 internal fun JSONObject.decodeActivityConfiguration(): ActivityConfiguration {
-    requireFields(required = setOf("view", "id", "label", "icon", "hue", "week", "whenAway", "awayDays", "rewards", "activities", "mo"), optional = setOf(LogsDurationField))
+    requireFields(required = setOf("view", "id", "label", "icon", "hue", "week", "whenAway", "awayDays", "rewards", "activities", "mo"), optional = setOf(LogsDurationField, DistanceUnitField, WeightUnitField))
     require(text("view") == ActivityView) { "Unsupported view kind" }
     require(text("id") == ActivityViewId) { "Activity's configuration is $ActivityViewId" }
     val rewards = getJSONObject("rewards").apply { requireFields(required = setOf("maxPasses", "tokenSteps"), optional = setOf("periods")) }
@@ -110,17 +116,21 @@ internal fun JSONObject.decodeActivityConfiguration(): ActivityConfiguration {
         ),
         activities = array("activities").objects().map { it.decodeListedActivity() },
         logsDuration = setting(LogsDurationField, LogsDurationWhenAbsent) { it as? Boolean ?: error("$LogsDurationField must be a Boolean") },
+        distanceUnit = setting(DistanceUnitField, DistanceUnitWhenAbsent) { (it as? String)?.let(DistanceUnit::fromStorageId) ?: error("Unknown $DistanceUnitField") },
+        weightUnit = setting(WeightUnitField, WeightUnitWhenAbsent) { (it as? String)?.let(WeightUnit::fromStorageId) ?: error("Unknown $WeightUnitField") },
     )
 }
 
 private fun JSONObject.decodeListedActivity(): ListedActivity {
-    requireFields(required = setOf("id", "label", "icon"), optional = setOf(RemovedField, RoutineField))
+    requireFields(required = setOf("id", "label", "icon"), optional = setOf(RemovedField, RoutineField, RecordsRouteField, ActivityLogsDurationField))
     return ListedActivity(
         id = text("id"),
         label = text("label"),
         icon = decodeIcon(),
         removed = removed(),
         routine = if (has(RoutineField)) (get(RoutineField) as? JSONObject ?: error("A routine must be an object")).decodeRoutine() else null,
+        recordsRoute = setting(RecordsRouteField, RecordsRouteWhenAbsent) { it as? Boolean ?: error("$RecordsRouteField must be a Boolean") },
+        logsDuration = optionalFact(ActivityLogsDurationField) { it as? Boolean ?: error("$ActivityLogsDurationField must be a Boolean") },
     )
 }
 
@@ -169,6 +179,7 @@ internal fun ActivityEntry.encode(): JSONObject = JSONObject()
     .put("timestampMillis", timestampMillis)
     .putOptional("durationMinutes", durationMinutes)
     .putOptional("notes", notes)
+    .putOptional(RouteField, route?.encode())
 
 /**
  * The `activityEntries` list from version 30, every entry taken exactly as written: nothing is
@@ -180,7 +191,7 @@ internal fun JSONObject.decodeActivityEntries(): List<ActivityEntry> =
     array("activityEntries").objects().map { it.decodeActivityEntry() }
 
 internal fun JSONObject.decodeActivityEntry(): ActivityEntry {
-    requireFields(required = setOf("id", "activity", "name", "dateKey", "timestampMillis"), optional = setOf("durationMinutes", "notes"))
+    requireFields(required = setOf("id", "activity", "name", "dateKey", "timestampMillis"), optional = setOf("durationMinutes", "notes", RouteField))
     return ActivityEntry(
         id = text("id"),
         activityId = text("activity"),
@@ -189,5 +200,6 @@ internal fun JSONObject.decodeActivityEntry(): ActivityEntry {
         timestampMillis = recordTimestamp(),
         durationMinutes = if (has("durationMinutes")) wholeNumber(get("durationMinutes")) else null,
         notes = if (has("notes")) text("notes") else null,
+        route = optionalFact(RouteField) { (it as? JSONObject ?: error("A route must be an object")).decodeRoute() },
     )
 }

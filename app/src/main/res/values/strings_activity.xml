@@ -14,7 +14,6 @@
     <!-- %s: the record's title, for example "Gym · Day A" or "Bowling". -->
     <string name="activity_entry_show_sets">Show sets for %s</string>
     <string name="activity_entry_hide_sets">Hide sets for %s</string>
-    <string name="activity_entry_edit">Edit %s</string>
     <string name="activity_entry_remove">Remove %s</string>
     <string name="activity_entry_remove_failed">Couldn\'t remove this record. Try again.</string>
 
@@ -33,9 +32,7 @@
     <string name="activity_duration_invalid">Enter minutes as a whole number above 0</string>
     <string name="activity_change_plan">Change day</string>
     <string name="activity_save">Save activity</string>
-    <string name="activity_save_changes">Save changes</string>
     <string name="activity_saved">Saved</string>
-    <string name="activity_cancel">Cancel</string>
     <string name="activity_save_failed">Couldn\'t save the activity. Try again.</string>
 
     <string name="activity_error_missing_name">Enter an activity name.</string>
@@ -76,9 +73,12 @@
     <string name="activity_gym_preset_last">Last</string>
     <string name="activity_gym_preset_last_description">Use last workout</string>
     <!-- %s: the step in kilograms, for example "2.5". -->
-    <string name="activity_gym_weight_down">Take %s kg off every set</string>
-    <string name="activity_gym_weight_up">Add %s kg to every set</string>
+    <!-- %1$s: a weight's number; %2$s: its unit, "kg" or "lb" as Activity's settings say. -->
+    <string name="activity_gym_weight">%1$s %2$s</string>
+    <string name="activity_gym_weight_down">Take %1$s %2$s off every set</string>
+    <string name="activity_gym_weight_up">Add %1$s %2$s to every set</string>
     <string name="activity_gym_weight_field">kg</string>
+    <string name="activity_gym_weight_field_lb">lb</string>
     <string name="activity_gym_reps_field">reps</string>
     <string name="activity_gym_save_set_failed">Couldn\'t save this set. Try again.</string>
     <string name="activity_gym_save_sets_failed">Couldn\'t save these sets. Try again.</string>
@@ -92,7 +92,7 @@
     <!-- A set's load. BW is bodyweight: nothing on the bar. -->
     <string name="activity_gym_load_bodyweight">BW</string>
     <!-- Bodyweight with an assist band taking %s kilograms off, for example "BW −3 kg". -->
-    <string name="activity_gym_load_assisted">BW −%s kg</string>
+    <string name="activity_gym_load_assisted">BW −%1$s %2$s</string>
     <!-- %1$s: the load, for example "25 kg"; %2$s: the reps, for example "10" or "10 · 9 · 9". -->
     <string name="activity_gym_set">%1$s × %2$s</string>
 
@@ -148,8 +148,10 @@
     <!-- The field that names an activity to add, beside Add. -->
     <string name="activity_settings_new_activity">New activity</string>
     <!-- The switch under the list of activities, off at first, and the line under it. -->
-    <string name="activity_settings_logs_duration">Log how long it took</string>
-    <string name="activity_settings_logs_duration_note">Adds a field for the minutes when you log an activity.</string>
+    <string name="activity_settings_duration">Duration</string>
+    <string name="activity_settings_add_duration">Add duration</string>
+    <string name="activity_settings_remove_duration">Remove duration</string>
+    <string name="activity_settings_logs_duration_note">Logging it has a field for the minutes it took. Minutes already recorded stay when you remove it.</string>
     <!-- Shown in a name field's label line while another activity, a removed one included, has the name typed. -->
     <string name="activity_settings_name_taken">Already in use</string>
     <!-- Spoken by the button that moves an activity, a day or an exercise one place up. %s: its name. -->
@@ -163,7 +165,7 @@
     <!-- The line under an activity's name on the Activities list while it has no routine, beside "Routine · 3 days" for one that has. -->
     <string name="activity_settings_no_routine">No routine</string>
     <string name="activity_settings_add_routine">Add a routine</string>
-    <string name="activity_settings_added">%1$s is added. Give it a routine now, or later on its page.</string>
+    <string name="activity_settings_added">%1$s is added. Add what goes with it now, or later on its page.</string>
     <string name="activity_settings_new_activity_done">Done</string>
     <string name="activity_settings_remove_routine">Remove routine</string>
     <!-- The name fields of a routine day and of an exercise. -->
@@ -174,7 +176,7 @@
     <!-- The fold of an exercise's numbers reads them out, for example "3 sets · 8–10 reps · ±2.5 kg". Inside it: %1$d and %2$d, the rep range's ends. -->
     <string name="activity_settings_reps_range">%1$d–%2$d reps</string>
     <!-- Inside that summary: what the − and + buttons add and take. %s: the step in kilograms, for example "2.5". -->
-    <string name="activity_settings_step_summary">±%s kg</string>
+    <string name="activity_settings_step_summary">±%1$s %2$s</string>
     <!-- The exercise's numbers: a stepper and typed fields, each labelled, with the rule in the label's place while a field holds no number it may. -->
     <string name="activity_settings_sets">Sets</string>
     <string name="activity_settings_target">Target</string>
@@ -186,8 +188,8 @@
     <!-- Where "from" is above "to", or "to" below "from". %d: the other end. -->
     <string name="activity_settings_reps_at_most">At most %d</string>
     <string name="activity_settings_reps_at_least">At least %d</string>
-    <string name="activity_settings_weight_invalid">−200 to 500 kg</string>
-    <string name="activity_settings_step_invalid">0.25 to 20 kg</string>
+    <string name="activity_settings_weight_invalid">−450 to 1100 %s</string>
+    <string name="activity_settings_step_invalid">0.25 to 45 %s</string>
     <string name="activity_settings_add_exercise">Add an exercise</string>
     <string name="activity_settings_add_day">Add a day</string>
     <!-- Why the remove button of the last day, or of a day's last exercise, is disabled. -->
@@ -201,4 +203,81 @@
         <item quantity="one">%d day a week on holiday</item>
         <item quantity="other">%d days a week on holiday</item>
     </plurals>
+
+    <!-- Recording an activity with GPS (an activity whose settings switch it on). -->
+    <string name="activity_route_start">Start recording</string>
+    <!-- Under "Start recording" on its card, as a routine day's card says what the day holds. -->
+    <string name="activity_route_start_line">With GPS</string>
+    <string name="activity_route_start_detail">Distance, time, speed and your route on a map</string>
+    <!-- The same card while this activity is being recorded: it leads back to the recording. -->
+    <string name="activity_route_back">Go back to the recording</string>
+    <string name="activity_route_back_running">Recording now</string>
+    <string name="activity_route_back_paused">Paused</string>
+    <!-- The seconds before a recording starts, while the phone finds GPS. -->
+    <string name="activity_route_starts_in">Starts in</string>
+    <string name="activity_route_start_now">Start now</string>
+    <string name="activity_route_cancel">Cancel</string>
+    <string name="activity_route_ready">%s · GPS found</string>
+    <string name="activity_route_pause">Pause</string>
+    <string name="activity_route_resume">Resume</string>
+    <string name="activity_route_finish">Finish</string>
+    <!-- The two-step remove that throws the recording away unsaved. -->
+    <string name="activity_route_discard">Discard the recording</string>
+    <!-- Above the live numbers. %s: the activity's name, as typed. -->
+    <string name="activity_route_recording">Recording %s</string>
+    <string name="activity_route_paused">%s paused</string>
+    <string name="activity_route_searching">%s · looking for GPS…</string>
+    <!-- The strip under the header of every screen while a route is recorded; a tap opens the recording. %s: the activity's name, as typed. -->
+    <string name="activity_route_open">Go back to the recording: %s</string>
+    <string name="activity_route_open_paused">Go back to the recording: %s (paused)</string>
+    <!-- %s: kilometres in the screen's decimal style, for example "2.31". -->
+    <string name="activity_route_kilometers">%s km</string>
+    <!-- The same in miles, for a person who chose them in Activity's settings. -->
+    <string name="activity_route_miles">%s mi</string>
+    <string name="activity_route_speed_miles">%s mph</string>
+    <string name="activity_route_stat_pace_miles">Time per mile</string>
+    <string name="activity_route_bars_top_miles">up to %s mph</string>
+    <!-- %s: kilometres an hour over the whole recording, for example "10.8". -->
+    <string name="activity_route_speed">%s km/h</string>
+    <!-- %s: minutes and seconds a kilometre took, for example "5:32". -->
+    <string name="activity_route_pace">%s min</string>
+    <!-- The words over a route's numbers: the speed right now, over the whole recording, the time a kilometre took, and the fastest ten seconds. -->
+    <string name="activity_route_stat_now">Now</string>
+    <string name="activity_route_stat_average">Average</string>
+    <string name="activity_route_stat_pace">Time per km</string>
+    <string name="activity_route_stat_top">Top speed</string>
+    <!-- Over the bars that show a route's speed over its time. %d: how long one bar stands for. -->
+    <string name="activity_route_bars_seconds">Speed, one bar per %d s</string>
+    <string name="activity_route_bars_minutes">Speed, one bar per %d min</string>
+    <!-- %s: the tallest bar's speed, for example "12.4". -->
+    <string name="activity_route_bars_top">up to %s km/h</string>
+    <string name="activity_route_location_needed">Allow precise location for Momentum to record the route. If Android no longer asks, allow it in the phone\'s settings.</string>
+    <string name="activity_route_location_off">Turn on location to record the route.</string>
+    <!-- The phone could not keep the recording in its file; it lives only while the app does. -->
+    <string name="activity_route_unsaved">This recording cannot be kept on the phone right now. Finish it to save it.</string>
+    <!-- In a corner of every route map: the map data's licence asks for it. -->
+    <string name="activity_route_map_attribution">© OpenStreetMap contributors</string>
+    <!-- The quiet button that opens a recorded entry's map and speed. %s: the activity's name. -->
+    <string name="activity_entry_show_route">Show the route of %s</string>
+    <string name="activity_entry_hide_route">Hide the route of %s</string>
+    <!-- The ongoing notification while a route is recorded. -->
+    <string name="activity_route_channel_name">Route recording</string>
+    <string name="activity_route_channel_description">Shows while Momentum records a route with GPS.</string>
+    <string name="activity_route_notification_title">Recording your route</string>
+    <!-- On an activity's settings page. -->
+    <string name="activity_settings_route">GPS recording</string>
+    <string name="activity_settings_add_route">Add GPS recording</string>
+    <string name="activity_settings_remove_route">Remove GPS recording</string>
+    <!-- What TalkBack says of the two pictures in the GPS recording box. -->
+    <string name="activity_route_example">Example of a recording: the route on a map and the speed as bars.</string>
+    <!-- Under the list of activities: the units Activity speaks in, about every activity alike. -->
+    <string name="activity_settings_units">Units</string>
+    <string name="activity_settings_distance_unit">Distance</string>
+    <string name="activity_settings_distance_km">Kilometres</string>
+    <string name="activity_settings_distance_mi">Miles</string>
+    <string name="activity_settings_distance_unit_note">Every recorded route is shown in it, earlier ones too.</string>
+    <string name="activity_settings_weight_unit">Weights</string>
+    <string name="activity_settings_weight_kg">Kilograms</string>
+    <string name="activity_settings_weight_lb">Pounds</string>
+    <string name="activity_settings_weight_unit_note">Changing it converts nothing: a routine\'s numbers stay as they were entered.</string>
 </resources>

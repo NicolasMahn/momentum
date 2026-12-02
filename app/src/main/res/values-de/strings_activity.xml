@@ -14,7 +14,6 @@
     <!-- %s: the record's title, for example "Gym · Day A" or "Bowling". -->
     <string name="activity_entry_show_sets">Sätze für %s einblenden</string>
     <string name="activity_entry_hide_sets">Sätze für %s ausblenden</string>
-    <string name="activity_entry_edit">%s bearbeiten</string>
     <string name="activity_entry_remove">%s entfernen</string>
     <string name="activity_entry_remove_failed">Der Eintrag konnte nicht entfernt werden. Versuch es noch einmal.</string>
 
@@ -33,9 +32,7 @@
     <string name="activity_duration_invalid">Gib ganze Minuten über 0 ein</string>
     <string name="activity_change_plan">Tag wechseln</string>
     <string name="activity_save">Aktivität speichern</string>
-    <string name="activity_save_changes">Änderungen speichern</string>
     <string name="activity_saved">Gespeichert</string>
-    <string name="activity_cancel">Abbrechen</string>
     <string name="activity_save_failed">Die Aktivität konnte nicht gespeichert werden. Versuch es noch einmal.</string>
 
     <string name="activity_error_missing_name">Gib einen Namen für die Aktivität ein.</string>
@@ -76,9 +73,11 @@
     <string name="activity_gym_preset_last">Zuvor</string>
     <string name="activity_gym_preset_last_description">Letztes Training übernehmen</string>
     <!-- %s: the step in kilograms, for example "2.5". -->
-    <string name="activity_gym_weight_down">Jeden Satz um %s kg verringern</string>
-    <string name="activity_gym_weight_up">Jeden Satz um %s kg erhöhen</string>
+    <string name="activity_gym_weight">%1$s %2$s</string>
+    <string name="activity_gym_weight_down">Jeden Satz um %1$s %2$s verringern</string>
+    <string name="activity_gym_weight_up">Jeden Satz um %1$s %2$s erhöhen</string>
     <string name="activity_gym_weight_field">kg</string>
+    <string name="activity_gym_weight_field_lb">lb</string>
     <string name="activity_gym_reps_field">Wdh.</string>
     <string name="activity_gym_save_set_failed">Der Satz konnte nicht gespeichert werden. Versuch es noch einmal.</string>
     <string name="activity_gym_save_sets_failed">Die Sätze konnten nicht gespeichert werden. Versuch es noch einmal.</string>
@@ -92,7 +91,7 @@
     <!-- A set's load. BW is bodyweight: nothing on the bar. -->
     <string name="activity_gym_load_bodyweight">KG</string>
     <!-- Bodyweight with an assist band taking %s kilograms off, for example "BW −3 kg". -->
-    <string name="activity_gym_load_assisted">KG −%s kg</string>
+    <string name="activity_gym_load_assisted">KG −%1$s %2$s</string>
     <!-- %1$s: the load, for example "25 kg"; %2$s: the reps, for example "10" or "10 · 9 · 9". -->
     <string name="activity_gym_set">%1$s × %2$s</string>
 
@@ -133,8 +132,10 @@
         <item quantity="other">Eine Woche mit %1$d aktiven Tagen oder mehr bekommt %2$s.</item>
     </plurals>
     <string name="activity_settings_new_activity">Neue Aktivität</string>
-    <string name="activity_settings_logs_duration">Dauer erfassen</string>
-    <string name="activity_settings_logs_duration_note">Fügt beim Erfassen einer Aktivität ein Feld für die Minuten hinzu.</string>
+    <string name="activity_settings_duration">Dauer</string>
+    <string name="activity_settings_add_duration">Dauer hinzufügen</string>
+    <string name="activity_settings_remove_duration">Dauer entfernen</string>
+    <string name="activity_settings_logs_duration_note">Beim Eintragen gibt es ein Feld für die Minuten. Bereits erfasste Minuten bleiben, wenn du sie entfernst.</string>
     <string name="activity_settings_name_taken">Schon vergeben</string>
     <string name="activity_settings_move_up">%s nach oben</string>
     <string name="activity_settings_routine">Routine</string>
@@ -144,14 +145,14 @@
     </plurals>
     <string name="activity_settings_no_routine">Keine Routine</string>
     <string name="activity_settings_add_routine">Routine hinzufügen</string>
-    <string name="activity_settings_added">%1$s ist hinzugefügt. Eine Routine kannst du jetzt hinzufügen oder später auf der Seite der Aktivität.</string>
+    <string name="activity_settings_added">%1$s ist hinzugefügt. Was dazugehört, kannst du jetzt hinzufügen oder später auf der Seite der Aktivität.</string>
     <string name="activity_settings_new_activity_done">Fertig</string>
     <string name="activity_settings_remove_routine">Routine entfernen</string>
     <string name="activity_settings_day_name">Tag</string>
     <string name="activity_settings_exercise_name">Übung</string>
     <string name="activity_settings_day_lettered">Tag %s</string>
     <string name="activity_settings_reps_range">%1$d–%2$d Wdh.</string>
-    <string name="activity_settings_step_summary">±%s kg</string>
+    <string name="activity_settings_step_summary">±%1$s %2$s</string>
     <string name="activity_settings_sets">Sätze</string>
     <string name="activity_settings_target">Vorgabe</string>
     <string name="activity_settings_reps_from">Wdh. von</string>
@@ -161,8 +162,8 @@
     <string name="activity_settings_reps_invalid">1–100</string>
     <string name="activity_settings_reps_at_most">Höchstens %d</string>
     <string name="activity_settings_reps_at_least">Mindestens %d</string>
-    <string name="activity_settings_weight_invalid">−200 bis 500 kg</string>
-    <string name="activity_settings_step_invalid">0,25 bis 20 kg</string>
+    <string name="activity_settings_weight_invalid">−450 bis 1100 %s</string>
+    <string name="activity_settings_step_invalid">0,25 bis 45 %s</string>
     <string name="activity_settings_add_exercise">Übung hinzufügen</string>
     <string name="activity_settings_add_day">Tag hinzufügen</string>
     <string name="activity_settings_last_day">Eine Routine behält mindestens einen Tag.</string>
@@ -173,4 +174,61 @@
         <item quantity="one">%d Tag pro Woche im Urlaub</item>
         <item quantity="other">%d Tage pro Woche im Urlaub</item>
     </plurals>
+
+    <!-- Recording an activity with GPS (an activity whose settings switch it on). -->
+    <string name="activity_route_start">Aufzeichnung starten</string>
+    <string name="activity_route_start_line">Mit GPS</string>
+    <string name="activity_route_start_detail">Strecke, Zeit, Geschwindigkeit und der Weg auf einer Karte</string>
+    <string name="activity_route_back">Zurück zur Aufzeichnung</string>
+    <string name="activity_route_back_running">Läuft gerade</string>
+    <string name="activity_route_back_paused">Pausiert</string>
+    <string name="activity_route_starts_in">Startet in</string>
+    <string name="activity_route_start_now">Jetzt starten</string>
+    <string name="activity_route_cancel">Abbrechen</string>
+    <string name="activity_route_ready">%s · GPS gefunden</string>
+    <string name="activity_route_pause">Pausieren</string>
+    <string name="activity_route_resume">Weiter</string>
+    <string name="activity_route_finish">Beenden</string>
+    <string name="activity_route_discard">Aufzeichnung verwerfen</string>
+    <string name="activity_route_recording">%s wird aufgezeichnet</string>
+    <string name="activity_route_paused">%s pausiert</string>
+    <string name="activity_route_searching">%s · GPS wird gesucht …</string>
+    <string name="activity_route_open">Zurück zur Aufzeichnung: %s</string>
+    <string name="activity_route_open_paused">Zurück zur Aufzeichnung: %s (pausiert)</string>
+    <string name="activity_route_kilometers">%s km</string>
+    <string name="activity_route_miles">%s mi</string>
+    <string name="activity_route_speed_miles">%s mph</string>
+    <string name="activity_route_stat_pace_miles">Zeit pro Meile</string>
+    <string name="activity_route_bars_top_miles">bis %s mph</string>
+    <string name="activity_route_speed">%s km/h</string>
+    <string name="activity_route_pace">%s min</string>
+    <string name="activity_route_stat_now">Jetzt</string>
+    <string name="activity_route_stat_average">Schnitt</string>
+    <string name="activity_route_stat_pace">Zeit pro km</string>
+    <string name="activity_route_stat_top">Spitze</string>
+    <string name="activity_route_bars_seconds">Geschwindigkeit, ein Balken je %d s</string>
+    <string name="activity_route_bars_minutes">Geschwindigkeit, ein Balken je %d min</string>
+    <string name="activity_route_bars_top">bis %s km/h</string>
+    <string name="activity_route_location_needed">Erlaube Momentum den genauen Standort, um die Strecke aufzuzeichnen. Fragt Android nicht mehr, erlaube ihn in den Einstellungen des Handys.</string>
+    <string name="activity_route_location_off">Schalte den Standort ein, um die Strecke aufzuzeichnen.</string>
+    <string name="activity_route_unsaved">Diese Aufzeichnung lässt sich gerade nicht auf dem Handy festhalten. Beende sie, um sie zu speichern.</string>
+    <string name="activity_route_map_attribution">© OpenStreetMap-Mitwirkende</string>
+    <string name="activity_entry_show_route">Strecke von %s einblenden</string>
+    <string name="activity_entry_hide_route">Strecke von %s ausblenden</string>
+    <string name="activity_route_channel_name">Streckenaufzeichnung</string>
+    <string name="activity_route_channel_description">Erscheint, während Momentum eine Strecke per GPS aufzeichnet.</string>
+    <string name="activity_route_notification_title">Deine Strecke wird aufgezeichnet</string>
+    <string name="activity_settings_route">GPS-Aufzeichnung</string>
+    <string name="activity_settings_add_route">GPS-Aufzeichnung hinzufügen</string>
+    <string name="activity_settings_remove_route">GPS-Aufzeichnung entfernen</string>
+    <string name="activity_route_example">Beispiel einer Aufzeichnung: der Weg auf einer Karte und die Geschwindigkeit als Balken.</string>
+    <string name="activity_settings_units">Einheiten</string>
+    <string name="activity_settings_distance_unit">Strecke</string>
+    <string name="activity_settings_distance_km">Kilometer</string>
+    <string name="activity_settings_distance_mi">Meilen</string>
+    <string name="activity_settings_distance_unit_note">Jede aufgezeichnete Strecke wird darin angezeigt, auch frühere.</string>
+    <string name="activity_settings_weight_unit">Gewichte</string>
+    <string name="activity_settings_weight_kg">Kilogramm</string>
+    <string name="activity_settings_weight_lb">Pfund</string>
+    <string name="activity_settings_weight_unit_note">Die Änderung rechnet nichts um: Die Zahlen einer Routine bleiben, wie sie eingetragen wurden.</string>
 </resources>

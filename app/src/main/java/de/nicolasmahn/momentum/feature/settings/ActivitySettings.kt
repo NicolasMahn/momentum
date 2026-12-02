@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -187,8 +189,14 @@ internal class ActivitySettingsDraft(
 
     override fun setHue(hue: ViewHue): Boolean = edit(ActivityEdit.SetHue(hue))
 
-    /** Logging an activity asks how long it took, or does not. */
-    fun logDuration(logsDuration: Boolean): Boolean = edit(ActivityEdit.SetLogsDuration(logsDuration))
+    /** Logging [activityId] asks how long it took, or does not. */
+    fun logDuration(activityId: String, logsDuration: Boolean): Boolean = edit(ActivityEdit.SetActivityLogsDuration(activityId, logsDuration))
+
+    /** Routes are measured in [unit]. */
+    fun measureIn(unit: DistanceUnit): Boolean = edit(ActivityEdit.SetDistanceUnit(unit))
+
+    /** A routine's weights are said in [unit]; their numbers stay. */
+    fun weighIn(unit: WeightUnit): Boolean = edit(ActivityEdit.SetWeightUnit(unit))
 
     /** The week's chosen days become [chosen], at least one; a day that stays keeps what is planned on it. */
     fun setWeekDays(chosen: Set<DayOfWeek>): Boolean = runCatching { edited.week.on(today).withDays(chosen) }.map { edit(ActivityEdit.SetWeek(it)) }.getOrDefault(false)
@@ -249,6 +257,9 @@ internal class ActivitySettingsDraft(
     }
 
     fun setActivityIcon(activityId: String, icon: ViewIcon): Boolean = edit(ActivityEdit.SetActivityIcon(activityId, icon))
+
+    /** The activity is recorded with GPS from today's log on, or no longer. */
+    fun recordRoute(activityId: String, recordsRoute: Boolean): Boolean = edit(ActivityEdit.SetActivityRecordsRoute(activityId, recordsRoute))
 
     fun moveActivityUp(activityId: String): Boolean = edit(ActivityEdit.MoveActivityUp(activityId))
 
@@ -575,15 +586,18 @@ internal fun ActivitySettingsPage(
         partTagName = ActivityOwnPart::tagNameOf,
         scrollKey = level,
         switchesOn = switchesOn,
-        // Making an activity is a setup of its own inside the part: its steps hold the bar.
+        // Under the list, the bar holds the step a person is on: Next while an activity is being
+        // made, and Done on an activity's page and on what a new one comes with, which goes back
+        // up to the list. Save stands under the list alone, so it never takes a person out of
+        // Settings from the middle of an activity.
         barButton = { shown ->
             val at = ActivitiesLevel.of(level)
             when {
-                shown != ChecklistPage.Items || !at.makesAnActivity -> null
+                shown != ChecklistPage.Items || at == ActivitiesLevel.List -> null
                 at == ActivitiesLevel.New -> BarButton(next, draft.canAddNewActivity, "feature_settings_new_activity_next") {
                     draft.addNewActivity(named)?.let { level = ActivitiesLevel.Extras(it).path }
                 }
-                else -> BarButton(done, enabled = true, testTag = "feature_settings_new_activity_done") { level = ActivitiesLevel.List.path }
+                else -> BarButton(done, enabled = true, testTag = "feature_settings_activity_done") { level = ActivitiesLevel.List.path }
             }
         },
         dialogs = {

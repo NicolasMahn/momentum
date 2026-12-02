@@ -186,16 +186,4 @@ class UnsavedDayWorkTest {
         compose.onNodeWithTag("gym_plan_day_flow").assertExists()
         assertEquals(stored, state)
     }
-
-    /** An entry opened in Edit and cancelled leaves nothing typed behind. */
-    @Test
-    fun aCancelledEditLeavesNothingToAskAbout() {
-        setApp()
-        click("home_log_activity")
-        click("activity_entry_edit_activity:entry-y")
-        click("activity_edit_cancel")
-        systemBack()
-        compose.onNodeWithTag("activity_discard").assertDoesNotExist()
-        onHome()
-    }
 }

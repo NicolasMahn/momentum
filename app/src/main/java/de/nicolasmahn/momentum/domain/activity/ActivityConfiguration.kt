@@ -65,11 +65,17 @@ data class ActivityConfiguration(
     val activities: List<ListedActivity>,
     val mo: TrackerMoPolicy = TrackerMoPolicy(enabled = true),
     /**
-     * Whether logging an activity asks how long it took. It decides what the screen offers and
-     * nothing else: a duration an entry or a session already holds stays with it either way, and
-     * no day, week or token is judged by one.
+     * Whether logging asks how long it took, for an activity that says nothing of its own
+     * ([ListedActivity.logsDuration]): the answer one switch gave for all of them, before each
+     * could be asked, and still the answer for a name typed under Other, which is no activity
+     * with settings. Nothing sets it any more; it stays so that no activity lost its field when
+     * the question moved to the activity. Read [asksDuration], never this.
      */
     val logsDuration: Boolean = false,
+    /** The unit routes are measured in, on every screen that shows one. */
+    val distanceUnit: DistanceUnit = DistanceUnit.Kilometers,
+    /** The unit a routine's weights are said in: a word beside the numbers, which it does not convert. */
+    val weightUnit: WeightUnit = WeightUnit.Kilograms,
 ) : ViewLook {
     init {
         requireLabel(label)
@@ -289,6 +295,12 @@ data class ActivityTokenSteps(val steps: List<ActivityTokenStep>) {
     }
 }
 
+/**
+ * Whether logging [activity] asks how long it took: what it says itself, or, where it says
+ * nothing, what all activities did before each could be asked. A name typed under Other is no
+ * listed activity (null) and is asked that same older answer.
+ */
+fun ActivityConfiguration.asksDuration(activity: ListedActivity?): Boolean = activity?.logsDuration ?: logsDuration
 
 /**
  * One activity a person lists: what it is called, the icon it wears, which decides its color
@@ -304,6 +316,15 @@ data class ListedActivity(
     val removed: Boolean = false,
     /** Null for an activity that never had a routine; one whose routine was removed keeps it with every day marked removed. */
     val routine: Routine? = null,
+    /** Whether the activity is recorded with GPS: today's log of it starts a recording of the route, as running or cycling does. */
+    val recordsRoute: Boolean = false,
+    /**
+     * Whether logging the activity asks how long it took; null while it was never said for this
+     * activity, which then does what all of them did ([ActivityConfiguration.asksDuration]). It
+     * decides what the screen offers and nothing else: a duration an entry or a session already
+     * holds stays with it either way, and no day, week or token is judged by one.
+     */
+    val logsDuration: Boolean? = null,
 ) {
     init {
         requireId(id)

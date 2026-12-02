@@ -41,6 +41,7 @@ import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
 import de.nicolasmahn.momentum.feature.logactivity.lookOf
 import de.nicolasmahn.momentum.feature.settings.ActivitiesLevel
+import de.nicolasmahn.momentum.feature.settings.UnfoldedDay
 import de.nicolasmahn.momentum.feature.settings.ActivitiesPart
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsPage
@@ -64,7 +65,6 @@ internal val activitySettingsSpecimens = listOf(
     GallerySpecimen("ActivitySettingsPage, Look") { ActivitySettingsPageSpecimen(ChecklistPage.Look) },
     GallerySpecimen("ActivitySettingsPage, Activities") { ActivitySettingsPageSpecimen(ChecklistPage.Items) },
     GallerySpecimen("ActivitySettingsPage, Activities, the gym's page") { ActivitySettingsPageSpecimen(ChecklistPage.Items, ActivitiesLevel.Activity(GymActivityId)) },
-    GallerySpecimen("ActivitySettingsPage, Activities, the gym's Day A") { ActivitySettingsPageSpecimen(ChecklistPage.Items, ActivitiesLevel.Day(GymActivityId, "A")) },
     GallerySpecimen("ActivitySettingsPage, Week") { ActivitySettingsPageSpecimen(ChecklistPage.Reminders) },
     GallerySpecimen("ActivitySettingsPage, Streak") { ActivitySettingsPageSpecimen(ChecklistPage.Streak) },
     GallerySpecimen("ActivitiesPart, a long list") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withLongList()) },
@@ -72,9 +72,9 @@ internal val activitySettingsSpecimens = listOf(
     GallerySpecimen("ActivitiesPart, an activity without a routine") { ActivitiesPartSpecimen(fixtureAppState.activityRules, ActivitiesLevel.Activity(BoulderingActivityId)) },
     GallerySpecimen("ActivitiesPart, a name in use, the list") { ActivitiesPartSpecimen(fixtureAppState.activityRules, refused = true) },
     GallerySpecimen("ActivitiesPart, a name in use, Cycling's page") { ActivitiesPartSpecimen(fixtureAppState.activityRules, ActivitiesLevel.Activity(CyclingActivityId), refused = true) },
-    GallerySpecimen("ActivitiesPart, a refused rep range on Day A") { ActivitiesPartSpecimen(fixtureAppState.activityRules, ActivitiesLevel.Day(GymActivityId, "A"), refused = true) },
-    GallerySpecimen("ActivitiesPart, a long routine's day") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withLongRoutine(), ActivitiesLevel.Day(GymActivityId, "day_long")) },
-    GallerySpecimen("ActivitiesPart, an exercise done without a weight") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withWeightlessExercise(), ActivitiesLevel.Day(GymActivityId, "A")) },
+    GallerySpecimen("ActivitiesPart, a refused rep range on Day A") { ActivitiesPartSpecimen(fixtureAppState.activityRules, ActivitiesLevel.Activity(GymActivityId), refused = true) },
+    GallerySpecimen("ActivitiesPart, a long routine's day") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withLongRoutine(), ActivitiesLevel.Activity(GymActivityId), unfolded = UnfoldedDay(GymActivityId, "day_long")) },
+    GallerySpecimen("ActivitiesPart, an exercise done without a weight") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withWeightlessExercise(), ActivitiesLevel.Activity(GymActivityId), unfolded = UnfoldedDay(GymActivityId, "A")) },
     GallerySpecimen("ActivityWeek, something planned on every day") { ActivityWeekSpecimen(fixtureAppState.activityRules.plannedEveryDay()) },
     GallerySpecimen("ActivityStreak, fewer days offered") { ActivityStreakSpecimen(fixtureAppState.activityRules) },
     GallerySpecimen("ActivityStreak, one day a week") { ActivityStreakSpecimen(fixtureAppState.activityRules, daysAWeek = 1) },
@@ -124,7 +124,7 @@ private fun ActivitySettingsPageSpecimen(part: ChecklistPage, level: ActivitiesL
  * above its "to" of 10, which keeps the exercise's numbers open on Day A.
  */
 @Composable
-private fun ActivitiesPartSpecimen(configuration: ActivityConfiguration, opensAt: ActivitiesLevel = ActivitiesLevel.List, refused: Boolean = false) {
+private fun ActivitiesPartSpecimen(configuration: ActivityConfiguration, opensAt: ActivitiesLevel = ActivitiesLevel.List, refused: Boolean = false, unfolded: UnfoldedDay? = null) {
     val today = requireNotNull(parseDateKey(FixtureTodayKey))
     val named = remember { fixtureAppState.namedActivityIds }
     var level by remember { mutableStateOf(opensAt) }
@@ -138,7 +138,7 @@ private fun ActivitiesPartSpecimen(configuration: ActivityConfiguration, opensAt
         }
     }
     ViewTheme(draft.edited.presentation().colors) {
-        ActivitiesPart(view = draft.edited, draft = draft, named = named, level = level, onLevel = { level = it }, testTag = "gallery_activity")
+        ActivitiesPart(view = draft.edited, draft = draft, named = named, level = level, onLevel = { level = it }, testTag = "gallery_activity", unfolded = unfolded)
     }
 }
 

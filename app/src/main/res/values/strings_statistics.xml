@@ -155,13 +155,13 @@
     <!-- %1$s: the routine day; %2$s: its exercises. -->
     <string name="statistics_export_routine_day">- %1$s: %2$s</string>
     <!-- %1$s: exercise; %2$d: sets; %3$d to %4$d: reps; %5$s: starting weight; %6$s: step. -->
-    <string name="statistics_export_exercise_weight">%1$s, %2$d sets of %3$d to %4$d reps, started at %5$s kg, steps of %6$s kg</string>
+    <string name="statistics_export_exercise_weight">%1$s, %2$d sets of %3$d to %4$d reps, started at %5$s %7$s, steps of %6$s %7$s</string>
     <string name="statistics_export_exercise">%1$s, %2$d sets of %3$d to %4$d reps</string>
     <string name="statistics_export_activity_header">| Date | Activity | Result |</string>
     <!-- %1$s: the activity; %2$s: the routine day. -->
     <string name="statistics_export_session">%1$s, %2$s</string>
     <!-- One set or a run of equal sets. %1$d: how many; %2$s: reps; %3$s: weight. -->
-    <string name="statistics_export_sets_weight">%1$d × %2$s at %3$s kg</string>
+    <string name="statistics_export_sets_weight">%1$d × %2$s at %3$s %4$s</string>
     <string name="statistics_export_sets">%1$d × %2$s</string>
     <!-- %1$s: the exercise; %2$s: its sets. -->
     <string name="statistics_export_exercise_done">%1$s %2$s</string>

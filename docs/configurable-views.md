@@ -257,7 +257,10 @@ Activity = {
 ActivityBank = {
   maxPasses:Dated<Int>, tokenSteps:Dated<{steps:[{daysMore:Int,tokens:Int}]}>, periods?:[Period]
 }
-ListedActivity = {id, label, icon, removed?:true, routine?:{days:[RoutineDay]}}
+ListedActivity = {
+  id, label, icon, removed?:true, routine?:{days:[RoutineDay]}, recordsRoute?:Boolean,
+  logsDuration?:Boolean
+}
 RoutineDay = {id, label, removed?:true, exercises:[RoutineExercise]}
 RoutineExercise = {
   id, label, removed?:true, sets:Int, reps:{from:Int,to:Int},
@@ -277,10 +280,14 @@ activity, routine-day and exercise references, recorded names and set values eve
 configuration no longer lists them. Missing set weight never becomes an estimated weight.
 
 `logsDuration` is whether logging an activity asks how long it took. It decides what the screen
-offers and judges nothing; a duration an entry or a session holds stays whatever it says. It is a
-setting added later: absent, it is `false`. That is deliberately not what the app did before it
-existed, when the field always stood on the screen: the owner, the only user, asked for the field
-to be gone and switches it on himself.
+offers and judges nothing; a duration an entry or a session holds stays whatever it says. Each
+listed activity says it for itself, once a person added or dropped the field on its settings page;
+one that never said has no `logsDuration` and is asked what the configuration's own `logsDuration`
+says, as is a name typed under Other. That one was a single switch for every activity and nothing
+sets it any more: it stays as the answer of activities that never said, so nobody's field went
+when the question moved to the activity. It is a setting added later: absent, it is `false`. That
+is deliberately not what the app did before it existed, when the field always stood on the
+screen: the owner, the only user, asked for the field to be gone and switches it on himself.
 
 ## Substances
 

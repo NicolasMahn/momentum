@@ -39,7 +39,6 @@ StringTranslationTest fails for any string a language leaves out.
     <string name="weekday_short_sunday">Su</string>
 
     <!-- Units: the number is already formatted for the locale. -->
-    <string name="unit_kg">%s kg</string>
     <string name="unit_kilograms">%s kilograms</string>
 
     <!-- Placeholder for a value that does not exist yet. -->

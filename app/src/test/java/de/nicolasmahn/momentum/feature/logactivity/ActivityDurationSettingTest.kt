@@ -12,16 +12,19 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.BoulderingActivityId
 import de.nicolasmahn.momentum.domain.activity.CyclingActivityId
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
+import de.nicolasmahn.momentum.domain.activity.applyingEdits
 import de.nicolasmahn.momentum.domain.activity.routine.ExerciseLog
 import de.nicolasmahn.momentum.domain.activity.routine.LoggedSet
 import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.withActivity
 import de.nicolasmahn.momentum.feature.weight.transcript
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -59,9 +62,15 @@ class ActivityDurationSettingTest {
         compose.waitForIdle()
     }
 
-    /** Settings stores the switch, as its page does on Save; the records stay as they are. */
+    /** What one switch said for every activity, before each could be asked; the records stay as they are. */
     private fun logDurations(on: Boolean) {
         state = state.withActivity(state.activity!!.copy(logsDuration = on))
+        compose.waitForIdle()
+    }
+
+    /** Settings stores what one activity says, as its page does on Save. */
+    private fun logDuration(activityId: String, on: Boolean) {
+        state = state.withActivity(state.activity!!.applyingEdits(listOf(ActivityEdit.SetActivityLogsDuration(activityId, on)), LocalDate.parse("2026-10-21")))
         compose.waitForIdle()
     }
 
@@ -101,6 +110,25 @@ class ActivityDurationSettingTest {
         assertNoField()
     }
 
+    /** The field belongs to the activity it was added to, whatever the others say or said. */
+    @Test
+    fun eachActivityIsAskedByItself() {
+        show()
+        logDuration(CyclingActivityId, true)
+        assertNoField()
+        click("activity_choice_cycling")
+        assertTrue(top("activity_duration") < top("activity_save"))
+        click("activity_choice_bouldering")
+        assertNoField()
+
+        // Where every activity was asked, one that dropped the field is the one without it.
+        logDurations(true)
+        logDuration(CyclingActivityId, false)
+        compose.onNodeWithTag("activity_duration").assertExists()
+        click("activity_choice_cycling")
+        assertNoField()
+    }
+
     @Test
     fun withTheSettingOffASaveStoresNoDuration() {
         show()
@@ -132,41 +160,25 @@ class ActivityDurationSettingTest {
     }
 
     @Test
-    fun anEntrysRecordedDurationStaysShownAndSurvivesAnEditWithTheSettingOff() {
+    fun recordedDurationsStayShownWithTheSettingOff() {
         show()
         click("activity_history_$recordedDay")
         assertTrue(shows("90 min"))
         assertTrue(shows("50 min · 1 set"))
-
-        // The edit moves the entry to another activity; its minutes are not the form's to change.
-        click("activity_entry_edit_activity:entry-b")
-        assertNoField()
-        click("activity_choice_cycling")
-        click("activity_save")
-        assertEquals(listOf(bouldering.copy(activityId = CyclingActivityId, name = "Cycling")), state.activityEntries)
-        assertTrue(shows("90 min"))
     }
 
-    /**
-     * A session finished again keeps its minutes, opened from the day's records or continued
-     * through its activity's days, where the form never read what the session holds.
-     */
+    /** A session finished again keeps its minutes: with the setting off, the form never reads what the session holds. */
     @Test
     fun aSessionsRecordedDurationSurvivesBeingFinishedAgainWithTheSettingOff() {
         show()
         click("activity_history_$recordedDay")
-        click("activity_entry_edit_workout:$recordedDay-A")
+        click("activity_choice_gym")
+        click("gym_plan_a")
         assertNoField()
         compose.onNodeWithTag("workout_bench_press_reps_0").performTextReplacement("11")
         click("finish_workout")
         assertEquals(50, state.sessions.single().durationMinutes)
         assertEquals(11.0, state.sessions.single().exerciseLogs.single { it.exerciseId == "bench_press" }.sets.first().reps, 0.0)
-
-        click("gym_plan_a")
-        compose.onNodeWithTag("workout_bench_press_reps_0").performTextReplacement("12")
-        click("finish_workout")
-        assertEquals(50, state.sessions.single().durationMinutes)
-        assertEquals(12.0, state.sessions.single().exerciseLogs.single { it.exerciseId == "bench_press" }.sets.first().reps, 0.0)
         assertTrue(shows("50 min"))
     }
 }

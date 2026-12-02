@@ -116,9 +116,9 @@ class ActivitySessionDurationTest {
 
     private fun sessionOn(dateKey: String): WorkoutSession = state.sessions.single { it.dateKey == dateKey }
 
-    /** The way that lost Sunday's minutes: through Mobility's days, not the day's records. */
+    /** A recorded session is opened again through its activity's days, and holds its minutes there. */
     @Test
-    fun aSessionOpensOnItsMinutesFromEitherPathAndFinishingItUntouchedKeepsThem() {
+    fun aSessionOpensOnItsMinutesAndFinishingItUntouchedKeepsThem() {
         show()
         openMobilityOn(sunday)
         click("gym_plan_day_desk")
@@ -132,20 +132,14 @@ class ActivitySessionDurationTest {
         assertEquals("9", input("activity_duration"))
         click("finish_workout")
         assertEquals(recorded, state.sessions)
-
-        click("activity_history_$sunday")
-        click("activity_entry_edit_workout:${sundaySession.id}")
-        assertEquals("9", input("activity_duration"))
-        click("finish_workout")
-        assertEquals(recorded, state.sessions)
     }
 
-    /** Monday was never logged, so it opens empty however the form came there, and stays without minutes. */
+    /** Monday was never logged, so it opens empty though the form came from Sunday's session, and stays without minutes. */
     @Test
     fun aSessionsMinutesStayBehindWhenAnotherDayIsChosen() {
         show()
-        click("activity_history_$sunday")
-        click("activity_entry_edit_workout:${sundaySession.id}")
+        openMobilityOn(sunday)
+        click("gym_plan_day_desk")
         assertEquals("9", input("activity_duration"))
 
         click("activity_history_$monday")
@@ -162,8 +156,8 @@ class ActivitySessionDurationTest {
     @Test
     fun aSessionsMinutesStayBehindWhenThePlanOrTheActivityChanges() {
         show()
-        click("activity_history_$sunday")
-        click("activity_entry_edit_workout:${sundaySession.id}")
+        openMobilityOn(sunday)
+        click("gym_plan_day_desk")
         click("gym_change_plan")
         assertEquals("", input("activity_duration"))
 
@@ -178,7 +172,7 @@ class ActivitySessionDurationTest {
 
     /**
      * Minutes typed before a day is chosen are for the session it opens. A session that recorded
-     * minutes of its own opens on those, as it does from the day's records.
+     * minutes of its own opens on those.
      */
     @Test
     fun minutesTypedBeforeTheDayIsChosenGoToItsNewSession() {

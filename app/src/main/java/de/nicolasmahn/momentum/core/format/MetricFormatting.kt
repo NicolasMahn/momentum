@@ -15,6 +15,10 @@ fun formatMetricNumber(value: Double, locale: Locale): String {
     return DecimalFormat("0.##", DecimalFormatSymbols.getInstance(locale)).format(normalized)
 }
 
+/** [value] with exactly [decimals] decimals in [locale]'s style: "2.30", "2,30". */
+fun formatFixedDecimals(value: Double, decimals: Int, locale: Locale): String =
+    DecimalFormat("0" + (if (decimals > 0) "." + "0".repeat(decimals) else ""), DecimalFormatSymbols.getInstance(locale)).format(value)
+
 /** A change between two readings: always signed, and "±0" rather than a bare zero. */
 fun formatSignedMetric(value: Double, locale: Locale): String = when {
     abs(value) < 0.005 -> "±0"
@@ -53,10 +57,11 @@ fun typedDecimal(raw: String): String {
 }
 
 /**
- * [parseTypedNumber] accepting an optional trailing "kg", in any case. The suffix is removed
- * without converting the value; callers remain responsible for its unit.
+ * [parseTypedNumber] accepting an optional trailing "kg", "lb" or "lbs", in any case. The suffix
+ * is removed without converting the value; callers remain responsible for its unit.
  */
-fun parseMetricNumber(raw: String): Double? = parseTypedNumber(raw.trim().lowercase(Locale.ROOT).removeSuffix("kg"))
+fun parseMetricNumber(raw: String): Double? =
+    parseTypedNumber(raw.trim().lowercase(Locale.ROOT).removeSuffix("kg").removeSuffix("lbs").removeSuffix("lb"))
 
 private const val MinusSign = '\u2212'
 private const val ArabicDecimalSeparator = '\u066B'

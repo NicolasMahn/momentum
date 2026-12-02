@@ -1730,42 +1730,6 @@ class LaunchpadNavigationTest {
     }
 
     @Test
-    fun populatedCalendarDateEditsTheExactActivity() {
-        val dateKey = activityHistoryGrid(AppState(), currentDateKey()).days.first().dateKey
-        val type = ListedActivity("type-1", "Bowling", ViewIcon.Bolt)
-        val entry = ActivityEntry("entry-1", type.id, type.label, dateKey, 100L, 30)
-        val initial = AppState(activity = SeededActivityRules.let { it.copy(activities = it.activities + type, logsDuration = true) }, activityEntries = listOf(entry))
-        var savedState = initial
-        composeRule.setContent {
-            WorkoutTrackerTheme {
-                MomentumApp(
-                    state = initial,
-                    onStateChange = { updated ->
-                        savedState = updated
-                        true
-                    },
-                    onActivitySave = ActivitySaveNotExpected,
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("home_log_activity").performClick()
-        composeRule.onNodeWithTag("activity_history_$dateKey").performScrollTo().performClick()
-        composeRule.onNodeWithTag("activity_entry_edit_activity:entry-1")
-            .performScrollTo()
-            .performClick()
-        composeRule.onNodeWithTag("activity_name").performScrollTo().performTextReplacement("Cycling")
-        composeRule.onNodeWithTag("activity_duration").performScrollTo().performTextReplacement("45")
-        composeRule.onNodeWithTag("activity_save").performScrollTo().performClick()
-
-        composeRule.runOnIdle {
-            assertEquals("Cycling", savedState.activityEntries.single().name)
-            assertEquals(45, savedState.activityEntries.single().durationMinutes)
-            assertEquals(dateKey, savedState.activityEntries.single().dateKey)
-        }
-    }
-
-    @Test
     fun historicalGymCalendarShowsReviewBeforeOpeningExactWorkout() {
         val pastDate = activityHistoryGrid(AppState(), currentDateKey()).days.first().dateKey
         val plannedDay = SeededGym.day("B")!!
@@ -1814,7 +1778,8 @@ class LaunchpadNavigationTest {
             .assertIsDisplayed()
         composeRule.onNodeWithTag("workout_pull_ups_reps_0").assertDoesNotExist()
 
-        composeRule.onNodeWithTag("activity_entry_edit_$timelineItem")
+        // The session opens again from its day on the plan.
+        composeRule.onNodeWithTag("gym_plan_b")
             .performScrollTo()
             .performClick()
 
