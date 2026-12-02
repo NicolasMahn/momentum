@@ -175,7 +175,7 @@ private object SnowGlobe : MoAct("idle_snow_globe", MoOccasion.Idle, TallOnly, M
                 limb(Offset(g.x - 4f, floor - 10.5f), Offset(g.x + 4f, floor - 10.5f), MoPropRed, 3f)
                 drawCircle(MoPropInk, 1.1f, Offset(g.x - 2f, floor - 16.5f))
                 drawCircle(MoPropInk, 1.1f, Offset(g.x + 2f, floor - 16.5f))
-                limb(Offset(g.x, floor - 14f), Offset(g.x + 4f, floor - 13.5f), MoPropOrange, 2f)
+                limb(Offset(g.x + 0.2f, floor - 14.2f), Offset(g.x + 2.2f, floor - 13.9f), MoPropOrange, 1.4f)
             }
             else -> {
                 limb(Offset(g.x, floor), Offset(g.x, floor - 8f), MoPropWood, 3f)
