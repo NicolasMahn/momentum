@@ -1697,7 +1697,7 @@ internal fun NameField(
             keyboardOptions = keyboard,
         )
     } else {
-        var edited by remember(key) { mutableStateOf(TextFieldValue(text)) }
+        var edited by remember(key) { mutableStateOf(TextFieldValue(text, selection = TextRange(text.length))) }
         val shown = when {
             suggested -> TextFieldValue(text, selection = TextRange(0, text.length))
             edited.text == text -> edited
