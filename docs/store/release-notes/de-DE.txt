@@ -1,6 +1,7 @@
 Checklisten können wöchentlich sein (unter „Punkte“).
-Mo ist vielfach neu gezeichnet und im Widget ganz zu sehen. Fehlt es, füge es neu hinzu.
-Sicherungen sammeln sich nicht mehr an.
-Neues, etwa ein Messwert oder eine Checkliste, hat gleich einen Namen: behalte ihn oder gib einen eigenen ein.
-Reading: vor Sonntag keine Erinnerung an Lesetagen; „Zz“ lässt Mo heute schweigen, auch auf Home. Sonntags Haken erst beim Wochenziel, sonst deckt ein Token sie.
+Mo ist vielfach neu gezeichnet und im Widget ganz zu sehen; fehlt es, füge es neu hinzu.
+Sicherungen häufen sich nicht mehr an.
+Neues, etwa ein Messwert, hat gleich einen Namen: behalte oder ändere ihn.
+Reading: vor Sonntag keine Erinnerung an Lesetagen; „Zz“ stellt Mo heute stumm. Sonntags Haken erst beim Wochenziel, sonst deckt ein Token.
 Kalender zeigen keine Ruhetage mehr.
+Schrittweite von − und + jetzt am Messwert und im Training.

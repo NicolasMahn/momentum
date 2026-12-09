@@ -55,6 +55,23 @@ class MadeMeasurementDraftTest {
         assertTrue(draft.unitStored)
     }
 
+    /**
+     * The step is changed only on the measurement's screen, so a new unit brings its own step
+     * while the step is still the old unit's default, and never replaces one the person chose.
+     */
+    @Test
+    fun aNewUnitBringsItsStepOnlyWhileTheStepIsTheDefault() {
+        val untouched = MeasurementDraft(waist.copy(unit = "", step = MeasurementStep("0.1")), today)
+        untouched.typeUnit("min")
+        assertEquals(MeasurementStep("1"), untouched.edited.step)
+        untouched.typeUnit("cm")
+        assertEquals(MeasurementStep("0.5"), untouched.edited.step)
+
+        val chosen = MeasurementDraft(waist.copy(unit = "cm", step = MeasurementStep("0.2")), today)
+        chosen.typeUnit("min")
+        assertEquals(MeasurementStep("0.2"), chosen.edited.step)
+    }
+
     /** The draft never swaps what was typed for the last unit that could be stored: Save waits instead. */
     /**
      * Look, Reminders and Streak change the one draft: its edits, in the order they were made, are

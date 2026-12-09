@@ -15,12 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
-import de.nicolasmahn.momentum.core.format.formatMetricNumber
-import de.nicolasmahn.momentum.core.format.typedDecimal
-import de.nicolasmahn.momentum.core.locale.currentLocale
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
 import de.nicolasmahn.momentum.core.ui.MomentumMenuItem
@@ -30,14 +26,12 @@ import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
-import de.nicolasmahn.momentum.domain.measurement.MaximumMeasurementStep
 import de.nicolasmahn.momentum.domain.measurement.MaximumMeasurementUnitLength
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
-import de.nicolasmahn.momentum.domain.measurement.MeasurementStep
-import de.nicolasmahn.momentum.domain.measurement.MeasurementStepDecimals
 import de.nicolasmahn.momentum.domain.measurement.applyEdit
 import de.nicolasmahn.momentum.domain.measurement.applyingEdits
+import de.nicolasmahn.momentum.domain.measurement.defaultMeasurementStep
 import de.nicolasmahn.momentum.domain.measurement.isValidMeasurementUnit
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
 import de.nicolasmahn.momentum.persistence.json.AppStateJsonCodec
@@ -45,8 +39,8 @@ import de.nicolasmahn.momentum.reminder.TestReminder
 import java.time.LocalDate
 
 /**
- * The measurement draft keeps its last valid unit and step while a field holds invalid text.
- * [unitRefused] and [stepRefused] prevent Save from storing that text.
+ * The measurement draft keeps its last valid unit while the field holds invalid text, and
+ * [unitRefused] prevents Save from storing that text.
  */
 internal class MeasurementDraft(
     stored: MeasurementConfiguration,
@@ -54,7 +48,6 @@ internal class MeasurementDraft(
     edits: List<MeasurementEdit> = emptyList(),
     blankNames: Set<String> = emptySet(),
     unitRefused: Boolean = false,
-    stepRefused: Boolean = false,
 ) : LoggedViewDraft<MeasurementConfiguration, MeasurementEdit>(stored, today, edits, blankNames), DailyViewEdits {
     /**
      * Whether the unit field holds text that cannot be a unit ([isValidMeasurementUnit]). The
@@ -65,19 +58,12 @@ internal class MeasurementDraft(
     var unitRefused: Boolean by mutableStateOf(unitRefused)
         private set
 
-    /** Whether the step field holds text that is no step ([MeasurementStep.parse]), kept and held back as a refused unit is. */
-    var stepRefused: Boolean by mutableStateOf(stepRefused)
-        private set
+    override val heldBack: Boolean get() = super.heldBack || unitRefused
 
-    override val heldBack: Boolean get() = super.heldBack || unitRefused || stepRefused
-
-    override val hasUnsavedWork: Boolean get() = super.hasUnsavedWork || unitRefused || stepRefused
+    override val hasUnsavedWork: Boolean get() = super.hasUnsavedWork || unitRefused
 
     /** Whether the unit is stored: the field holds one that can be, and no edit to it waits for Save. */
     val unitStored: Boolean get() = !unitRefused && edits.none { it is MeasurementEdit.SetUnit }
-
-    /** Whether the step is stored, as [unitStored] says of the unit. */
-    val stepStored: Boolean get() = !stepRefused && edits.none { it is MeasurementEdit.SetStep }
 
     override fun MeasurementConfiguration.applying(edit: MeasurementEdit, today: LocalDate): MeasurementConfiguration = applyEdit(edit, today)
 
@@ -111,22 +97,19 @@ internal class MeasurementDraft(
      * Only the spaces of the space bar are left out. A line break, a tab or any other character
      * the rule refuses is put to the rule where it stands, at the edge too: cut off there, what is
      * left would be stored as a unit the person never typed.
+     *
+     * The step is changed only on the measurement's own screen, so while it is still the old
+     * unit's default it moves to the new unit's ([defaultMeasurementStep]); one the person chose
+     * stays.
      */
     fun typeUnit(typed: String) {
         val unit = typed.trim(' ')
         unitRefused = !isValidMeasurementUnit(unit)
-        if (!unitRefused) edit(MeasurementEdit.SetUnit(unit))
-    }
-
-    /**
-     * The step field was typed into. What was [typed] becomes the step where it is a decimal the
-     * rule allows, written with either decimal separator; otherwise the draft only knows the field
-     * is refused.
-     */
-    fun typeStep(typed: String) {
-        val step = MeasurementStep.parse(typedDecimal(typed))
-        stepRefused = step == null
-        if (step != null) edit(MeasurementEdit.SetStep(step))
+        if (unitRefused) return
+        val before = edited
+        edit(MeasurementEdit.SetUnit(unit))
+        val step = defaultMeasurementStep(unit)
+        if (before.step == defaultMeasurementStep(before.unit) && before.step != step) edit(MeasurementEdit.SetStep(step))
     }
 
     companion object {
@@ -138,7 +121,6 @@ internal class MeasurementDraft(
                     ArrayList(it.blankNames),
                     it.today.toString(),
                     it.unitRefused,
-                    it.stepRefused,
                 )
             },
             restore = {
@@ -148,7 +130,6 @@ internal class MeasurementDraft(
                     blankNames = (it[2] as List<*>).mapTo(LinkedHashSet()) { key -> key as String },
                     today = LocalDate.parse(it[3] as String),
                     unitRefused = it[4] as Boolean,
-                    stepRefused = it[5] as Boolean,
                 )
             },
         )
@@ -157,7 +138,7 @@ internal class MeasurementDraft(
 
 /**
  * A measurement's settings share [MadeViewSettingsPage], with four parts: Look, its name, icon
- * and color; Unit, its unit and its step ([MeasurementUnitPart]); Reminders, its one reminder a
+ * and color; Unit, its unit and its trend line ([MeasurementUnitPart]); Reminders, its one reminder a
  * day ([LoggedViewReminder]); and Streak, whether it counts toward the streak with the bank it
  * has, and what a holiday means for it ([MeasurementStreak]). All four change one
  * draft, and Save stores its edits through [onSave].
@@ -229,7 +210,7 @@ internal fun MadeMeasurementSettingsPage(
     }
 }
 
-/** A measurement's second part holds its unit and its step, not items. */
+/** A measurement's second part holds its unit and its trend line, not items. */
 internal val MeasurementOwnPart = OwnPart(R.string.measurement_settings_unit_part, tagName = "unit")
 
 /**
@@ -293,14 +274,14 @@ internal fun MeasurementStreak(measurement: MeasurementConfiguration, draft: Mea
 }
 
 /**
- * The configured unit, adjustment step and trend line, shared by measurement settings and setup,
- * over [measurement] as [draft] is changing it. Under the two fields a line says what changing the
- * unit does not do: no number already recorded is converted. Tags follow from [testTag]: the unit is `<testTag>_unit`, the
- * step `<testTag>_step` and the line `<testTag>_unit_note`.
+ * The configured unit and trend line, shared by measurement settings and setup, over
+ * [measurement] as [draft] is changing it. Under the unit a line says what changing it does not
+ * do: no number already recorded is converted. The step of − and + is not here: it is changed
+ * where it is used, on the measurement's own screen. Tags follow from [testTag]: the unit is
+ * `<testTag>_unit` and the line `<testTag>_unit_note`.
  */
 @Composable
 internal fun MeasurementUnitPart(measurement: MeasurementConfiguration, draft: MeasurementDraft, testTag: String) {
-    val locale = currentLocale()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TypedPartField(
             text = measurement.unit,
@@ -312,16 +293,6 @@ internal fun MeasurementUnitPart(measurement: MeasurementConfiguration, draft: M
             onType = draft::typeUnit,
             placeholder = stringResource(R.string.measurement_settings_no_unit),
             choices = unitChoices(current = measurement.unit, testTag = "${testTag}_unit_menu"),
-        )
-        TypedPartField(
-            text = formatMetricNumber(measurement.step.value, locale),
-            key = "${measurement.id}/step",
-            label = stringResource(R.string.measurement_settings_step),
-            error = if (draft.stepRefused) stringResource(R.string.measurement_settings_step_invalid, MaximumMeasurementStep, MeasurementStepDecimals) else null,
-            settled = draft.stepStored,
-            testTag = "${testTag}_step",
-            keyboardType = KeyboardType.Decimal,
-            onType = draft::typeStep,
         )
         EditorNote(stringResource(R.string.measurement_settings_unit_note), testTag = "${testTag}_unit_note")
         MeasurementTrendChoice(trendDays = measurement.trendDays, testTag = testTag) { draft.edit(MeasurementEdit.SetTrendDays(it)) }

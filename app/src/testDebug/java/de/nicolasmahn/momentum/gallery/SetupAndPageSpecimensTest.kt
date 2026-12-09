@@ -51,7 +51,7 @@ class SetupAndPageSpecimensTest {
         compose.onNodeWithTag("measurement_setup_tab_unit").assertIsSelected().assertTextEquals("2 Unit")
         compose.onNodeWithTag("measurement_setup_tab_reminders").assertIsEnabled()
         compose.onNodeWithTag("measurement_setup_unit").assertExists()
-        compose.onNodeWithTag("measurement_setup_step").assertTextContains("0.1")
+        compose.onNodeWithTag("measurement_setup_step").assertDoesNotExist()
         compose.onNodeWithTag("measurement_setup_unit_note").assertExists()
         compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
 
@@ -74,12 +74,12 @@ class SetupAndPageSpecimensTest {
         show("MadeMeasurementSettingsPage, Unit")
         compose.onNodeWithTag("measurement_settings_tab_unit").assertIsSelected().assertTextEquals("Unit")
         compose.onNodeWithTag("measurement_settings_unit").assertTextContains("cm")
-        compose.onNodeWithTag("measurement_settings_step").assertTextContains("0.1")
+        compose.onNodeWithTag("measurement_settings_step").assertDoesNotExist()
         compose.onNodeWithTag("measurement_settings_unit_note").assertExists()
 
         show("MeasurementUnitPart, a measurement's Unit part")
         compose.onNodeWithTag("gallery_measurement_unit").assertTextContains("cm")
-        compose.onNodeWithTag("gallery_measurement_step").assertTextContains("0.1")
+        compose.onNodeWithTag("gallery_measurement_step").assertDoesNotExist()
         compose.onNodeWithTag("gallery_measurement_unit_note").assertExists()
 
         show("MadeMeasurementSettingsPage, Reminders")
@@ -98,7 +98,7 @@ class SetupAndPageSpecimensTest {
         show("MadeMeasurementSettingsPage, Weight, Unit")
         compose.onNodeWithTag("measurement_settings_tab_unit").assertIsSelected().assertTextEquals("Unit")
         compose.onNodeWithTag("measurement_settings_unit").assertTextContains("kg")
-        compose.onNodeWithTag("measurement_settings_step").assertTextContains("0.1")
+        compose.onNodeWithTag("measurement_settings_step").assertDoesNotExist()
         compose.onNodeWithTag("measurement_settings_unit_note").assertExists()
         compose.onNodeWithTag("measurement_settings_delete").assertIsEnabled()
 

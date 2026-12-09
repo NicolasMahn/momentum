@@ -65,7 +65,6 @@ internal enum class ExerciseNumber(val field: String, val tag: String) {
     RepsTo("repsTo", "reps_to"),
     StartWeight("startWeight", "start_weight"),
     StartReps("startReps", "start_reps"),
-    Step("step", "step"),
 }
 
 /**
@@ -332,14 +331,14 @@ internal class ActivitySettingsDraft(
 
     /**
      * The exercise [exerciseId] is done with a weight, or without one. Without, its start weight
-     * and its step leave the page, and whatever their fields held goes with them; with one again,
+     * leaves the page, and whatever its field held goes with it; with one again,
      * it starts from the weight stored for it, or from a new exercise's.
      */
     fun setWeighted(exerciseId: String, weighted: Boolean): Boolean {
         val weight = if (weighted) stored.routineExercise(exerciseId)?.weight ?: NewExerciseWeight else null
         val taken = setNumbers(exerciseId) { it.copy(weight = weight) }
         if (taken && !weighted) {
-            val gone = listOf(ExerciseNumber.StartWeight, ExerciseNumber.Step).mapNotNull { numberKeyOf(exerciseId, it) }
+            val gone = listOfNotNull(numberKeyOf(exerciseId, ExerciseNumber.StartWeight))
             forget { it in gone }
         }
         return taken
@@ -401,7 +400,6 @@ internal class ActivitySettingsDraft(
             ExerciseNumber.RepsTo -> wholeNumber(typed)?.takeIf { it in RepsASet && it >= exercise.reps.first }?.let { to -> setNumbers(exerciseId) { it.copy(reps = it.reps.first..to) } }
             ExerciseNumber.StartWeight -> kilograms(typed)?.takeIf { it in StartWeightKg }?.let { kg -> setNumbers(exerciseId) { it.copy(weight = it.weight?.copy(startKg = kg)) } }
             ExerciseNumber.StartReps -> wholeNumber(typed)?.takeIf { it in RepsASet }?.let { reps -> setNumbers(exerciseId) { it.copy(startReps = reps) } }
-            ExerciseNumber.Step -> typedStepKg(typed)?.let { step -> setNumbers(exerciseId) { it.copy(weight = it.weight?.copy(stepKg = step)) } }
         } ?: false
     }
 
@@ -469,8 +467,11 @@ internal class ActivitySettingsDraft(
         /** Only digits are a count here: a sign or a decimal separator is not. */
         private fun wholeNumber(typed: String): Int? = typed.trim().takeIf { text -> text.isNotEmpty() && text.all(Char::isDigit) }?.toIntOrNull()
 
-        /** Kilograms as typed, with either decimal separator and at most two places, as a measurement's step is written. */
-        /** An exercise's step as typed, or null where it is none the routine takes ([StepKg]). */
+        /**
+         * An exercise's step as typed, or null where it is none the routine takes ([StepKg]). The
+         * step is changed only in the workout, where its − and + are; a new exercise starts at
+         * 2.5 kg, the smallest pair of plates most gyms have.
+         */
         fun typedStepKg(typed: String): Double? = kilograms(typed)?.takeIf { it in StepKg }
 
         private fun kilograms(typed: String): Double? = typedDecimal(typed).takeIf(Kilograms::matches)?.toDoubleOrNull()

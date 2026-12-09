@@ -204,13 +204,6 @@ class ActivitySettingsDraftTest {
         draft.typeNumber(bench, ExerciseNumber.StartWeight, "20")
         assertFalse(draft.numberRefused(bench, ExerciseNumber.StartWeight))
 
-        draft.typeNumber(bench, ExerciseNumber.Step, "0,25")
-        assertEquals(0.25, bench().weight!!.stepKg, 0.0)
-        draft.typeNumber(bench, ExerciseNumber.Step, "0.2")
-        assertTrue(draft.numberRefused(bench, ExerciseNumber.Step))
-        draft.typeNumber(bench, ExerciseNumber.Step, "20")
-        assertEquals(20.0, bench().weight!!.stepKg, 0.0)
-
         draft.typeNumber(bench, ExerciseNumber.StartReps, "12")
         assertEquals(12, bench().startReps)
         draft.typeNumber(bench, ExerciseNumber.StartReps, "101")
@@ -250,13 +243,13 @@ class ActivitySettingsDraftTest {
         draft.nameDay("A", null)
         draft.keepText(exerciseKey("gym", "bench_press"), " ")
         draft.nameExercise("bench_press", null)
-        draft.typeNumber("back_squat", ExerciseNumber.Step, "no")
+        draft.typeNumber("back_squat", ExerciseNumber.StartWeight, "no")
         draft.typeNumber("pull_ups", ExerciseNumber.StartWeight, "no")
         draft.keepText(activityKey("jogging"), "cycling")
         draft.nameActivity("jogging", "cycling")
         draft.nameActivity("gym", null)
         assertEquals(setOf(dayKey("gym", "A"), exerciseKey("gym", "bench_press"), activityKey("gym")), draft.blankNames)
-        assertEquals(setOf(numberKey("gym", "back_squat", ExerciseNumber.Step), numberKey("gym", "pull_ups", ExerciseNumber.StartWeight)), draft.refusedNumbers)
+        assertEquals(setOf(numberKey("gym", "back_squat", ExerciseNumber.StartWeight), numberKey("gym", "pull_ups", ExerciseNumber.StartWeight)), draft.refusedNumbers)
 
         assertTrue(draft.removeRoutineDay("A"))
         assertEquals(setOf(activityKey("gym")), draft.blankNames)
@@ -273,7 +266,7 @@ class ActivitySettingsDraftTest {
 
         draft.nameActivity("gym", "Studio")
         draft.nameDay("B", null)
-        draft.typeNumber("dips", ExerciseNumber.Step, "no")
+        draft.typeNumber("dips", ExerciseNumber.StartWeight, "no")
         assertTrue(draft.removeRoutine("gym"))
         assertTrue(draft.blankNames.isEmpty() && draft.refusedNumbers.isEmpty() && draft.texts.isEmpty())
         assertTrue(draft.canSave)
@@ -289,7 +282,7 @@ class ActivitySettingsDraftTest {
         draft.nameExercise(dayD.exercises.single().id, "Squat")
         // An activity removed takes its routine's fields with it.
         draft.nameDay(dayD.id, null)
-        draft.typeNumber(dayD.exercises.single().id, ExerciseNumber.Step, "no")
+        draft.typeNumber(dayD.exercises.single().id, ExerciseNumber.StartWeight, "no")
         assertTrue(draft.removeActivity("gym"))
         assertTrue(draft.blankNames.isEmpty() && draft.refusedNumbers.isEmpty() && draft.texts.isEmpty())
         assertTrue(draft.canSave)
