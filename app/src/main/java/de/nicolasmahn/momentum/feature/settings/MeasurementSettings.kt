@@ -338,8 +338,8 @@ internal fun MeasurementUnitPart(measurement: MeasurementConfiguration, draft: M
 
 /**
  * Units a measurement often has, offered under the unit field so the common ones need no typing.
- * Any other unit is still typed. They are symbols, which read the same in every language the app
- * speaks, so they are not string resources.
+ * Any other unit is still typed. They are symbols, not words, so they are not string resources;
+ * a unit is shown as typed in every language.
  */
 private val SuggestedMeasurementUnits = listOf("cm", "kg", "%", "km", "min", "bpm", "in", "lb")
 
