@@ -9,6 +9,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import de.nicolasmahn.momentum.core.ui.MomentumMenu
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -568,8 +578,9 @@ private fun LoggedViewDeleteDialog(view: LoggedView, recordedDays: Int, @Plurals
  * refuses stays in the field, which says why in its label's place ([error]), until it is changed.
  * The field keeps what was typed by [key], as a name field does, and shows the latest [text]
  * while nothing typed waits for Save ([settled]). A [suffix] stands after the text inside the
- * field, the unit of the number typed, and the number is set against it ([textAlign]). A
- * [trailingIcon] receives the field's own way to type, so a choice it offers lands as if typed.
+ * field, the unit of the number typed, and the number is set against it ([textAlign]). With
+ * [choices], a chevron in the field opens them in a list as wide as the field, and the one picked
+ * lands as if typed.
  */
 @Composable
 internal fun TypedPartField(
@@ -585,7 +596,7 @@ internal fun TypedPartField(
     suffix: String? = null,
     textAlign: TextAlign = TextAlign.Start,
     placeholder: String? = null,
-    trailingIcon: @Composable ((type: (String) -> Unit) -> Unit)? = null,
+    choices: FieldChoices? = null,
 ) {
     val field = rememberSaveable(key, saver = NameFieldText.Saver) { NameFieldText(text) }
     fun type(typed: String) {
@@ -593,17 +604,50 @@ internal fun TypedPartField(
         onType(typed)
     }
     field.follow(text, settled)
-    MomentumTextField(
-        value = field.text,
-        onValueChange = ::type,
-        label = label,
-        error = error,
-        modifier = modifier.fillMaxWidth(),
-        testTag = testTag,
-        placeholder = placeholder,
-        trailingIcon = trailingIcon?.let { icon -> { icon(::type) } },
-        suffix = suffix,
-        textAlign = textAlign,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
-    )
+    var open by remember { mutableStateOf(false) }
+    var fieldWidth by remember { mutableIntStateOf(0) }
+    Box(modifier = modifier.fillMaxWidth().onSizeChanged { fieldWidth = it.width }) {
+        MomentumTextField(
+            value = field.text,
+            onValueChange = ::type,
+            label = label,
+            error = error,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = testTag,
+            placeholder = placeholder,
+            trailingIcon = choices?.let {
+                {
+                    IconButton(onClick = { open = true }, modifier = Modifier.testTag(it.testTag)) {
+                        Icon(Icons.Rounded.ExpandMore, contentDescription = it.description)
+                    }
+                }
+            },
+            suffix = suffix,
+            textAlign = textAlign,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
+        )
+        if (choices != null) {
+            MomentumMenu(
+                expanded = open,
+                onDismissRequest = { open = false },
+                modifier = Modifier.width(with(LocalDensity.current) { fieldWidth.toDp() }),
+            ) {
+                choices.items(this) { chosen ->
+                    open = false
+                    type(chosen)
+                }
+            }
+        }
+    }
 }
+
+/**
+ * What a [TypedPartField] offers to pick instead of typing: [items] are the menu's lines, each
+ * calling `choose` with the text it puts in the field. [description] is spoken for the chevron,
+ * which is tagged [testTag].
+ */
+internal class FieldChoices(
+    val description: String,
+    val testTag: String,
+    val items: @Composable ColumnScope.(choose: (String) -> Unit) -> Unit,
+)

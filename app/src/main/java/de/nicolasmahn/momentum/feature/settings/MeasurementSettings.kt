@@ -1,25 +1,18 @@
 package de.nicolasmahn.momentum.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,7 +23,6 @@ import de.nicolasmahn.momentum.core.format.typedDecimal
 import de.nicolasmahn.momentum.core.locale.currentLocale
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
-import de.nicolasmahn.momentum.core.ui.MomentumMenu
 import de.nicolasmahn.momentum.core.ui.MomentumMenuItem
 import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
@@ -319,7 +311,7 @@ internal fun MeasurementUnitPart(measurement: MeasurementConfiguration, draft: M
             testTag = "${testTag}_unit",
             onType = draft::typeUnit,
             placeholder = stringResource(R.string.measurement_settings_no_unit),
-            trailingIcon = { type -> UnitMenu(current = measurement.unit, testTag = "${testTag}_unit_menu", onChoose = type) },
+            choices = unitChoices(current = measurement.unit, testTag = "${testTag}_unit_menu"),
         )
         TypedPartField(
             text = formatMetricNumber(measurement.step.value, locale),
@@ -344,32 +336,27 @@ internal fun MeasurementUnitPart(measurement: MeasurementConfiguration, draft: M
 private val SuggestedMeasurementUnits = listOf("cm", "kg", "%", "km", "min", "bpm", "in", "lb")
 
 /**
- * The chevron in the unit field and the list it opens: no unit first, then
- * [SuggestedMeasurementUnits]. Each option is tagged `<testTag>_<unit>`, and no unit `<testTag>_none`.
+ * The unit field's list: no unit first, then [SuggestedMeasurementUnits]. Each option is tagged
+ * `<testTag>_<unit>`, and no unit `<testTag>_none`.
  */
 @Composable
-private fun UnitMenu(current: String, testTag: String, onChoose: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.testTag(testTag)) {
-            Icon(Icons.Rounded.ExpandMore, contentDescription = stringResource(R.string.measurement_settings_choose_unit))
-        }
-        MomentumMenu(expanded = open, onDismissRequest = { open = false }) {
-            MomentumMenuItem(
-                text = stringResource(R.string.measurement_settings_no_unit),
-                onClick = { open = false; onChoose("") },
-                selected = current.isEmpty(),
-                testTag = "${testTag}_none",
-            )
-            SuggestedMeasurementUnits.forEach { unit ->
-                MomentumMenuItem(
-                    text = unit,
-                    onClick = { open = false; onChoose(unit) },
-                    selected = unit == current,
-                    testTag = "${testTag}_$unit",
-                )
-            }
-        }
+private fun unitChoices(current: String, testTag: String) = FieldChoices(
+    description = stringResource(R.string.measurement_settings_choose_unit),
+    testTag = testTag,
+) { choose ->
+    MomentumMenuItem(
+        text = stringResource(R.string.measurement_settings_no_unit),
+        onClick = { choose("") },
+        selected = current.isEmpty(),
+        testTag = "${testTag}_none",
+    )
+    SuggestedMeasurementUnits.forEach { unit ->
+        MomentumMenuItem(
+            text = unit,
+            onClick = { choose(unit) },
+            selected = unit == current,
+            testTag = "${testTag}_$unit",
+        )
     }
 }
 
