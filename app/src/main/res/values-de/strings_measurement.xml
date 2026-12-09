@@ -79,6 +79,8 @@
     <string name="measurement_setup_discard_message">Nichts wird gespeichert, bis du ihn erstellst.</string>
     <!-- The field for what is shown after the number, such as cm or %. It may stay empty. -->
     <string name="measurement_settings_unit">Einheit (optional)</string>
+    <string name="measurement_settings_no_unit">Keine Einheit</string>
+    <string name="measurement_settings_choose_unit">Einheit wählen</string>
     <!-- Takes the unit field's label while what was typed cannot be a unit. %d: the most characters a unit may have. -->
     <string name="measurement_settings_unit_invalid">Höchstens %d Zeichen, ohne Zeilenumbruch</string>
     <!-- The field for what the − and + buttons on the measurement's screen add and take, a number such as 0.5. -->

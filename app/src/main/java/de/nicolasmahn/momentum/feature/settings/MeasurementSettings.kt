@@ -23,6 +23,7 @@ import de.nicolasmahn.momentum.core.format.typedDecimal
 import de.nicolasmahn.momentum.core.locale.currentLocale
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
+import de.nicolasmahn.momentum.core.ui.MomentumMenuItem
 import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
@@ -309,6 +310,8 @@ internal fun MeasurementUnitPart(measurement: MeasurementConfiguration, draft: M
             settled = draft.unitStored,
             testTag = "${testTag}_unit",
             onType = draft::typeUnit,
+            placeholder = stringResource(R.string.measurement_settings_no_unit),
+            choices = unitChoices(current = measurement.unit, testTag = "${testTag}_unit_menu"),
         )
         TypedPartField(
             text = formatMetricNumber(measurement.step.value, locale),
@@ -322,6 +325,38 @@ internal fun MeasurementUnitPart(measurement: MeasurementConfiguration, draft: M
         )
         EditorNote(stringResource(R.string.measurement_settings_unit_note), testTag = "${testTag}_unit_note")
         MeasurementTrendChoice(trendDays = measurement.trendDays, testTag = testTag) { draft.edit(MeasurementEdit.SetTrendDays(it)) }
+    }
+}
+
+/**
+ * Units a measurement often has, offered under the unit field so the common ones need no typing.
+ * Any other unit is still typed. They are symbols, not words, so they are not string resources;
+ * a unit is shown as typed in every language.
+ */
+private val SuggestedMeasurementUnits = listOf("cm", "kg", "%", "km", "min", "bpm", "in", "lb")
+
+/**
+ * The unit field's list: no unit first, then [SuggestedMeasurementUnits]. Each option is tagged
+ * `<testTag>_<unit>`, and no unit `<testTag>_none`.
+ */
+@Composable
+private fun unitChoices(current: String, testTag: String) = FieldChoices(
+    description = stringResource(R.string.measurement_settings_choose_unit),
+    testTag = testTag,
+) { choose ->
+    MomentumMenuItem(
+        text = stringResource(R.string.measurement_settings_no_unit),
+        onClick = { choose("") },
+        selected = current.isEmpty(),
+        testTag = "${testTag}_none",
+    )
+    SuggestedMeasurementUnits.forEach { unit ->
+        MomentumMenuItem(
+            text = unit,
+            onClick = { choose(unit) },
+            selected = unit == current,
+            testTag = "${testTag}_$unit",
+        )
     }
 }
 

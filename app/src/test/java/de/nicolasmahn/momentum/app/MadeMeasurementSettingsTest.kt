@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
@@ -20,7 +21,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.text.AnnotatedString
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.R
@@ -101,7 +101,8 @@ class MadeMeasurementSettingsTest {
         compose.waitForIdle()
     }
 
-    private fun holds(text: String) = SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(text))
+    /** What a field shows, without its style: an empty unit field shows its greyed placeholder. */
+    private fun holds(text: String) = SemanticsMatcher("shows \"$text\"") { it.config.getOrNull(SemanticsProperties.EditableText)?.text == text }
 
     private val refused = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
 
@@ -171,12 +172,15 @@ class MadeMeasurementSettingsTest {
         click("measurement_setup_icon_heart")
         click("measurement_setup_hue_teal")
         compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
-        // Its second step, Unit: the unit, the step as it starts, and the line that says nothing is converted.
+        // Its second step, Unit: no unit, greyed, the step as it starts, and the line that says nothing is converted.
         openUnitStep()
-        compose.onNodeWithTag("measurement_setup_unit").assert(holds(""))
+        compose.onNodeWithTag("measurement_setup_unit").assert(holds(string(R.string.measurement_settings_no_unit)))
         compose.onNodeWithTag("measurement_setup_step").assert(holds("0.1"))
         compose.onNodeWithTag("measurement_setup_unit_note").assertTextEquals(string(R.string.measurement_settings_unit_note))
-        type("measurement_setup_unit", "cm")
+        // A common unit is chosen from the field's list rather than typed.
+        click("measurement_setup_unit_menu")
+        click("measurement_setup_unit_menu_cm")
+        compose.onNodeWithTag("measurement_setup_unit").assert(holds("cm"))
         type("measurement_setup_step", "1")
         assertEquals(emptyList<MeasurementConfiguration>(), state.madeMeasurements)
         compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()

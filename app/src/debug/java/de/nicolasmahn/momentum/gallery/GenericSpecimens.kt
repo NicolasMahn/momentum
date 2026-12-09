@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -736,6 +737,18 @@ private fun DateFieldSpecimen() {
             modifier = Modifier.fillMaxWidth(),
             suffix = "g",
             testTag = "gallery_text_field",
+        )
+        // An empty field that means something, as a measurement without a unit: the placeholder
+        // stays greyed under a small label whether or not the field is focused.
+        MomentumTextField(
+            value = "",
+            onValueChange = {},
+            label = "Unit (optional)",
+            error = null,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = "No unit",
+            trailingIcon = { Icon(Icons.Rounded.ExpandMore, contentDescription = null) },
+            testTag = "gallery_text_field_placeholder",
         )
         // A narrow number against its sign, as a token step's percent of the goal: the number is
         // set at the end, so "200 %" reads as one value.

@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.core.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LocalTextStyle
@@ -7,13 +9,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 
@@ -29,6 +39,11 @@ import androidx.compose.ui.text.style.TextOverflow
  * same node. A field that only shows what cannot be changed here is not [enabled]; nothing can
  * scroll its line then, so it wraps and shows all of its text. A number with a [suffix] is set
  * against it with [textAlign] at the end, so "200 %" reads as one value.
+ *
+ * A [placeholder] is what an empty field means, such as "No unit", so it shows greyed whether or
+ * not the field is focused, with the label small above it. Material shows a placeholder only while
+ * the field is focused; unfocused, [ShownWhileEmpty] draws it as the field's text instead, which
+ * lifts the label the same way and leaves the value empty.
  */
 @Composable
 internal fun MomentumTextField(
@@ -41,11 +56,15 @@ internal fun MomentumTextField(
     enabled: Boolean = true,
     placeholder: String? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
     suffix: String? = null,
     textAlign: TextAlign = TextAlign.Start,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val hint = MaterialTheme.colorScheme.onSurfaceVariant
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -55,8 +74,11 @@ internal fun MomentumTextField(
         label = { FieldLabel(label, error) },
         placeholder = placeholder?.let { text -> { Text(text) } },
         leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
         suffix = suffix?.let { text -> { Text(text) } },
         isError = error != null,
+        visualTransformation = if (placeholder != null && !focused) ShownWhileEmpty(placeholder, hint) else VisualTransformation.None,
+        interactionSource = interactionSource,
         singleLine = enabled,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -105,4 +127,24 @@ private fun FieldLabel(label: String, error: String?) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** Shows [text] in [color] while the field is empty, and what was typed otherwise. */
+private class ShownWhileEmpty(private val text: String, private val color: Color) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText =
+        if (text.isNotEmpty()) {
+            TransformedText(text, OffsetMapping.Identity)
+        } else {
+            TransformedText(
+                AnnotatedString(this.text, SpanStyle(color = color)),
+                object : OffsetMapping {
+                    override fun originalToTransformed(offset: Int) = 0
+                    override fun transformedToOriginal(offset: Int) = 0
+                },
+            )
+        }
+
+    override fun equals(other: Any?) = other is ShownWhileEmpty && other.text == text && other.color == color
+
+    override fun hashCode() = 31 * text.hashCode() + color.hashCode()
 }

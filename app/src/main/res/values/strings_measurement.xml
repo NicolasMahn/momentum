@@ -78,6 +78,10 @@
     <string name="measurement_setup_discard_message">Nothing is saved until you create it.</string>
     <!-- The field for what is shown after the number, such as cm or %. It may stay empty. -->
     <string name="measurement_settings_unit">Unit (optional)</string>
+    <!-- Greyed in the empty unit field, and the first choice of its list: the number stands alone. -->
+    <string name="measurement_settings_no_unit">No unit</string>
+    <!-- Spoken for the chevron in the unit field that opens a list of common units. -->
+    <string name="measurement_settings_choose_unit">Choose a unit</string>
     <!-- Takes the unit field's label while what was typed cannot be a unit. %d: the most characters a unit may have. -->
     <string name="measurement_settings_unit_invalid">Up to %d characters, without line breaks</string>
     <!-- The field for what the − and + buttons on the measurement's screen add and take, a number such as 0.5. -->
