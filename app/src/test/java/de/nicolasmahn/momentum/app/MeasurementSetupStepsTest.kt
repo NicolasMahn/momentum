@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -113,17 +114,18 @@ class MeasurementSetupStepsTest {
         compose.setContent { App() }
         openSetup()
 
-        // Four numbered steps, its own in the place of Items; the three ahead are shown and held back until their turn.
+        // Four numbered steps, its own in the place of Items. It opens named, so Look is complete and the next step open; the two after it wait their turn.
         compose.onNodeWithTag("measurement_setup_tab_look").assertTextEquals("1 Look")
         compose.onNodeWithTag("measurement_setup_tab_unit").assertTextEquals("2 Unit")
         compose.onNodeWithTag("measurement_setup_tab_reminders").assertTextEquals("3 Reminders")
         compose.onNodeWithTag("measurement_setup_tab_streak").assertTextEquals("4 Streak")
         compose.onNodeWithTag("measurement_setup_tab_items").assertDoesNotExist()
         compose.onNodeWithTag("measurement_setup_tab_look").assertIsSelected()
-        compose.onNodeWithTag("measurement_setup_tab_unit").assertIsNotEnabled()
+        compose.onNodeWithTag("measurement_setup_tab_unit").assertIsEnabled()
         compose.onNodeWithTag("measurement_setup_tab_reminders").assertIsNotEnabled()
         compose.onNodeWithTag("measurement_setup_tab_streak").assertIsNotEnabled()
-        compose.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("measurement_setup_name").assertTextContains("Measurement")
+        compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
         compose.onNodeWithTag("measurement_setup_create").assertDoesNotExist()
 
         // Look waits for the name alone: the unit and the step are the next step's.
@@ -294,8 +296,9 @@ class MeasurementSetupStepsTest {
             compose.onNodeWithTag("checklist_setup_step_$part").assertTextEquals(label)
         }
         compose.onNodeWithTag("checklist_setup_step_look").assertIsSelected()
-        compose.onNodeWithTag("checklist_setup_step_items").assertIsNotEnabled()
-        compose.onNodeWithTag("checklist_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("checklist_setup_step_items").assertIsEnabled()
+        compose.onNodeWithTag("checklist_setup_step_reminders").assertIsNotEnabled()
+        compose.onNodeWithTag("checklist_setup_next").assertIsEnabled()
         compose.onNodeWithTag("checklist_setup_create").assertDoesNotExist()
 
         compose.onNodeWithTag("checklist_setup_name").performTextReplacement("Plants")

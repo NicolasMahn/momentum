@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -118,10 +119,12 @@ class MadeTimeSettingsTest {
         assertTrue(compose.transcript().toString(), said("New timer"))
 
         compose.onNodeWithTag("time_setup_tab_look").assertTextEquals("1 Look").assertIsSelected()
-        compose.onNodeWithTag("time_setup_tab_goal").assertTextEquals("2 Goal").assertIsNotEnabled()
+        compose.onNodeWithTag("time_setup_tab_goal").assertTextEquals("2 Goal").assertIsEnabled()
         compose.onNodeWithTag("time_setup_tab_reminders").assertTextEquals("3 Reminders")
         compose.onNodeWithTag("time_setup_tab_streak").assertTextEquals("4 Streak")
-        compose.onNodeWithTag("time_setup_next").assertIsNotEnabled()
+        // It opens with the kind's name, so it can go on as it is.
+        compose.onNodeWithTag("time_setup_name").assertTextContains("Timer")
+        compose.onNodeWithTag("time_setup_next").assertIsEnabled()
         // Look has Mo's flavor, on Plain, with the one motif Mo has something for while a timer runs.
         compose.onNodeWithTag("time_setup_motif_none").assertIsSelected()
         compose.onNodeWithTag("time_setup_motif_reading").assertIsNotSelected()

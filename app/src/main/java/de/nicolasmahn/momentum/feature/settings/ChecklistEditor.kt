@@ -55,7 +55,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -1652,6 +1654,9 @@ internal class NameFieldText(text: String, typed: Boolean = false) {
  * field nothing was typed into, or whose typing is stored ([settled]), shows the latest [name].
  * A draft that keeps what the field holds while it is out of sight hears it as typed through
  * [onText], and hands it back as [name] with [settled] on.
+ *
+ * A setup opens on a name it suggests; while [suggested] holds, that name is shown selected whole,
+ * so typing replaces it instead of joining it.
  */
 @Composable
 internal fun NameField(
@@ -1666,24 +1671,51 @@ internal fun NameField(
     missingShown: Boolean = true,
     error: String? = null,
     onText: (String) -> Unit = {},
+    suggested: Boolean? = null,
 ) {
     val field = rememberSaveable(key, saver = NameFieldText.Saver) { NameFieldText(name.orEmpty()) }
     field.follow(name, settled)
     val text = field.text
     val missing = text.isBlank() && !optional && missingShown
-    MomentumTextField(
-        value = text,
-        onValueChange = { typed ->
-            field.type(typed)
-            onText(typed)
-            onName(typed.trim().ifEmpty { null })
-        },
-        label = label,
-        error = if (missing) stringResource(R.string.checklist_editor_name_missing) else error,
-        modifier = modifier.fillMaxWidth(),
-        testTag = testTag,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-    )
+    fun type(typed: String) {
+        field.type(typed)
+        onText(typed)
+        onName(typed.trim().ifEmpty { null })
+    }
+    val shownError = if (missing) stringResource(R.string.checklist_editor_name_missing) else error
+    val keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)
+    // A field that can hold a suggestion keeps its own selection and composition for its whole
+    // life, so the switch from suggested to typed never swaps the text field under the keyboard.
+    if (suggested == null) {
+        MomentumTextField(
+            value = text,
+            onValueChange = ::type,
+            label = label,
+            error = shownError,
+            modifier = modifier.fillMaxWidth(),
+            testTag = testTag,
+            keyboardOptions = keyboard,
+        )
+    } else {
+        var edited by remember(key) { mutableStateOf(TextFieldValue(text, selection = TextRange(text.length))) }
+        val shown = when {
+            suggested -> TextFieldValue(text, selection = TextRange(0, text.length))
+            edited.text == text -> edited
+            else -> TextFieldValue(text, selection = TextRange(text.length))
+        }
+        MomentumTextField(
+            value = shown,
+            onValueChange = { changed ->
+                edited = changed
+                if (changed.text != field.text) type(changed.text)
+            },
+            label = label,
+            error = shownError,
+            modifier = modifier.fillMaxWidth(),
+            testTag = testTag,
+            keyboardOptions = keyboard,
+        )
+    }
 }
 
 /**

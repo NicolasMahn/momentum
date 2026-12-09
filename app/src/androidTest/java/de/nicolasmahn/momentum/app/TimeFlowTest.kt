@@ -234,11 +234,11 @@ class TimeFlowTest {
 
         fun step(number: Int, part: Int) = appString(R.string.checklist_setup_step, number, appString(part))
         composeRule.onNodeWithTag("time_setup_tab_look").performScrollTo().assertIsSelected().assertTextEquals(step(1, R.string.checklist_editor_tab_look))
-        composeRule.onNodeWithTag("time_setup_tab_goal").assertIsNotEnabled().assertTextEquals(step(2, R.string.time_settings_goal_part))
+        composeRule.onNodeWithTag("time_setup_tab_goal").assertIsEnabled().assertTextEquals(step(2, R.string.time_settings_goal_part))
         composeRule.onNodeWithTag("time_setup_tab_reminders").assertIsNotEnabled().assertTextEquals(step(3, R.string.checklist_editor_tab_reminders))
         composeRule.onNodeWithTag("time_setup_tab_streak").assertIsNotEnabled().assertTextEquals(step(4, R.string.checklist_editor_rewards))
         composeRule.onNodeWithTag("time_setup_delete").assertDoesNotExist()
-        composeRule.onNodeWithTag("time_setup_next").assertIsNotEnabled()
+        composeRule.onNodeWithTag("time_setup_next").assertIsEnabled()
         composeRule.onNodeWithTag("time_setup_name").performScrollTo().assert(!refused).performTextReplacement("Piano")
         // Pressed by its action, not by a touch at its middle: with more icons above it the tile can come to rest under the bar that holds Next.
         composeRule.onNodeWithTag("time_setup_hue_teal").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

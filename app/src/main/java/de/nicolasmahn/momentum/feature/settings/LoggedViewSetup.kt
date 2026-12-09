@@ -17,7 +17,7 @@ import java.time.LocalDate
 
 /**
  * The state of the guided setup of a logged view, a measurement's, a questions view's or a time
- * view's: the step shown ([steps]), the name as typed, and the view as it will be created, which
+ * view's: the step shown ([steps]), the name, and the view as it will be created, which
  * is the [starter] with the edits made on the steps ([form]). The starter carries the ID the view
  * will have, made once when the setup opens: it is kept with the rest across process death and
  * through every press of Create, so the store can refuse a second creation.
@@ -38,7 +38,7 @@ internal abstract class LoggedViewSetupState<C : LoggedView, E, D : LoggedViewDr
     /** The defaults the setup started from, under the ID the view is created with. */
     val starter: C get() = form.stored
 
-    /** The name typed, trimmed, or null while the field is blank; the draft keeps the last one. */
+    /** The name, trimmed: the starter's until something is typed, null while the field is blank; the draft keeps the last one. */
     var name: String? by mutableStateOf(name)
         private set
 
@@ -98,7 +98,7 @@ internal abstract class LoggedViewSetupState<C : LoggedView, E, D : LoggedViewDr
 
 /**
  * How such a setup is kept across process death, whichever kind it sets up: its draft by
- * [formSaver], the name as typed, whether the name field was typed into, and the open step.
+ * [formSaver], the name, whether the name field was typed into, and the open step.
  * [restored] makes the kind's own state of them.
  */
 internal fun <D : LoggedViewDraft<*, *>, S : LoggedViewSetupState<*, *, D>> setupStateSaver(
@@ -200,6 +200,7 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
                 onName = state::rename,
                 settled = form.nameStored(draft.id),
                 missingShown = state.showsMissingName,
+                suggested = !state.nameTouched,
             )
         }
     }

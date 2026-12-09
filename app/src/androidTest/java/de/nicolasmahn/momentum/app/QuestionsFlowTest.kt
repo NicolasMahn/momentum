@@ -187,11 +187,11 @@ class QuestionsFlowTest {
 
         fun step(number: Int, part: Int) = appString(R.string.checklist_setup_step, number, appString(part))
         composeRule.onNodeWithTag("questions_setup_tab_look").performScrollTo().assertIsSelected().assertTextEquals(step(1, R.string.checklist_editor_tab_look))
-        composeRule.onNodeWithTag("questions_setup_tab_questions").assertIsNotEnabled().assertTextEquals(step(2, R.string.questions_settings_questions))
+        composeRule.onNodeWithTag("questions_setup_tab_questions").assertIsEnabled().assertTextEquals(step(2, R.string.questions_settings_questions))
         composeRule.onNodeWithTag("questions_setup_tab_reminders").assertIsNotEnabled().assertTextEquals(step(3, R.string.checklist_editor_tab_reminders))
         composeRule.onNodeWithTag("questions_setup_tab_streak").assertIsNotEnabled().assertTextEquals(step(4, R.string.checklist_editor_rewards))
         composeRule.onNodeWithTag("questions_setup_delete").assertDoesNotExist()
-        composeRule.onNodeWithTag("questions_setup_next").assertIsNotEnabled()
+        composeRule.onNodeWithTag("questions_setup_next").assertIsEnabled()
         composeRule.onNodeWithTag("questions_setup_name").performScrollTo().assert(!refused).performTextReplacement("Sleep")
         composeRule.onNodeWithTag("questions_setup_hue_teal").performScrollTo().performClick()
         Espresso.closeSoftKeyboard()

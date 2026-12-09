@@ -227,11 +227,10 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("settings_measurement_new").performClick()
         composeRule.onNodeWithTag("measurement_setup").assertIsDisplayed()
 
-        // The first step is Look: Next waits for a name, and Create comes on the last step.
+        // The first step is Look: it opens with the kind's name, so Next can go on, and Create comes on the last step.
         composeRule.onNodeWithTag("measurement_setup_delete").assertDoesNotExist()
         composeRule.onNodeWithTag("measurement_setup_create").assertDoesNotExist()
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
-        // The name field is not told it is missing before anyone typed.
+        composeRule.onNodeWithTag("measurement_setup_next").assertIsEnabled()
         composeRule.onNodeWithTag("measurement_setup_name").performScrollTo().assert(!refused)
         composeRule.onNodeWithTag("measurement_setup_name").performTextReplacement("Waist")
         composeRule.onNodeWithTag("measurement_setup_icon_heart").performScrollTo().performClick()
@@ -501,13 +500,13 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("settings_new").performScrollTo().performClick()
         composeRule.onNodeWithTag("settings_measurement_new").performClick()
 
-        // Four numbered steps; the three ahead are shown and cannot be opened before Look has a name.
+        // Four numbered steps; Look opens named, so the next one can be opened and the two after it wait their turn.
         fun step(number: Int, part: Int) = appString(R.string.checklist_setup_step, number, appString(part))
         composeRule.onNodeWithTag("measurement_setup_tab_look").performScrollTo().assertIsSelected().assertTextEquals(step(1, R.string.checklist_editor_tab_look))
-        composeRule.onNodeWithTag("measurement_setup_tab_unit").assertIsNotEnabled().assertTextEquals(step(2, R.string.measurement_settings_unit_part))
+        composeRule.onNodeWithTag("measurement_setup_tab_unit").assertIsEnabled().assertTextEquals(step(2, R.string.measurement_settings_unit_part))
         composeRule.onNodeWithTag("measurement_setup_tab_reminders").assertIsNotEnabled().assertTextEquals(step(3, R.string.checklist_editor_tab_reminders))
         composeRule.onNodeWithTag("measurement_setup_tab_streak").assertIsNotEnabled().assertTextEquals(step(4, R.string.checklist_editor_rewards))
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
+        composeRule.onNodeWithTag("measurement_setup_next").assertIsEnabled()
         composeRule.onNodeWithTag("measurement_setup_name").performScrollTo().performTextReplacement("Waist")
         Espresso.closeSoftKeyboard()
         composeRule.onNodeWithTag("measurement_setup_next").assertIsEnabled().performClick()

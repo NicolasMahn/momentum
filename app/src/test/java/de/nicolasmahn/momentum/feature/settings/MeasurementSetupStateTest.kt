@@ -47,8 +47,10 @@ class MeasurementSetupStateTest {
     @Test
     fun createWaitsForANameAndHandsOverTheStarterWithItsEdits() {
         val state = setup()
-        assertFalse(state.canCreate)
+        assertEquals("Measurement", state.name)
         assertFalse(state.showsMissingName)
+        state.rename(null)
+        assertFalse(state.canCreate)
         assertEquals(ViewWrite.NotStored, state.create { _, _ -> error("Nothing is created without a name.") })
 
         state.rename("Waist")
@@ -65,6 +67,17 @@ class MeasurementSetupStateTest {
         assertNull(creations.single().rewards)
         assertEquals(Dated.always(WhenAway.Due), creations.single().whenAway)
         assertEquals(DefaultMeasurementCheckpoint, creations.single().checkpoint)
+    }
+
+    /** Left as it opened, the name is the kind's: Create stores it with no rename among the edits. */
+    @Test
+    fun anUntouchedNameIsCreatedAsTheKindsName() {
+        val state = setup()
+        assertFalse(state.touched)
+        val creations = mutableListOf<MeasurementConfiguration>()
+        assertEquals(ViewWrite.Stored, state.create { starter, edits -> creations += created(starter, edits); ViewWrite.Stored })
+        assertEquals("Measurement", creations.single().label)
+        assertTrue(state.form.edits.none { it is MeasurementEdit.Rename })
     }
 
     /** A second press after the first succeeded creates nothing more. */
@@ -109,7 +122,10 @@ class MeasurementSetupStateTest {
         assertEquals(listOf(1, 2, 3, 4), state.steps.parts.map(state.steps::numberOf))
         assertEquals(ChecklistPage.Look, state.steps.step)
 
-        // Without a name Next does nothing, and no later step can be opened.
+        // It opens with the kind's name; cleared, Next does nothing, and no later step can be opened.
+        assertEquals("Measurement", state.name)
+        assertTrue(state.canContinue)
+        state.rename(null)
         assertFalse(state.canContinue)
         state.next()
         state.steps.show(ChecklistPage.Streak)

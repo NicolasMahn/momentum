@@ -44,8 +44,8 @@ class SetupAndPageSpecimensTest {
 
         show("MeasurementSetup, step 1 Look")
         compose.onNodeWithTag("measurement_setup_tab_look").assertIsSelected().assertTextEquals("1 Look")
-        compose.onNodeWithTag("measurement_setup_tab_unit").assertIsNotEnabled()
-        compose.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("measurement_setup_tab_unit").assertIsEnabled()
+        compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
 
         show("MeasurementSetup, step 2 Unit")
         compose.onNodeWithTag("measurement_setup_tab_unit").assertIsSelected().assertTextEquals("2 Unit")
@@ -114,7 +114,7 @@ class SetupAndPageSpecimensTest {
         show("ChecklistSetup")
         compose.onNodeWithTag("checklist_setup_step_look").assertIsSelected().assertTextEquals("1 Look")
         compose.onNodeWithTag("checklist_setup_step_streak").assertTextEquals("4 Streak")
-        compose.onNodeWithTag("checklist_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("checklist_setup_next").assertIsEnabled()
         compose.onNodeWithTag("measurement_settings_rewards").assertDoesNotExist()
     }
 

@@ -11,7 +11,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
@@ -82,9 +82,9 @@ class NewInstallationStartTest {
             // What is tracked comes first, without Statistics, and a kind is chosen from Settings' own page.
             compose.onNodeWithTag("settings_feature_statistics", useUnmergedTree = true).assertDoesNotExist()
             click("settings_checklist_new")
-            // A setup goes on only once the open step is complete.
-            compose.onNodeWithTag("checklist_setup_next").assertIsNotEnabled()
-            compose.onNodeWithTag("checklist_setup_name").performTextInput("Morning")
+            // A setup opens named, so the first step can go on as it is.
+            compose.onNodeWithTag("checklist_setup_next").assertIsEnabled()
+            compose.onNodeWithTag("checklist_setup_name").performTextReplacement("Morning")
             compose.waitForIdle()
             click("checklist_setup_next")
             click("top_back")

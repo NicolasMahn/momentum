@@ -88,7 +88,7 @@ internal val timeSettingsSpecimens = listOf(
 /**
  * The real setup of a new time view at one of its four steps, from the starter the app would hand
  * it beside Reading alone: the timer, an hour a week, the first starter color. On Look it is as it
- * opens, with nothing typed, so Next waits and the three steps ahead are held back. On Goal it has
+ * opens, under the kind's name, so Next can go on and the two steps after Goal wait. On Goal it has
  * its name; on Reminders ninety minutes a week too; on Streak the reminder is on before sleep as
  * well and it counts toward the streak, so Create is ready. Every step can be walked on from
  * there, and Create keeps the result on show.

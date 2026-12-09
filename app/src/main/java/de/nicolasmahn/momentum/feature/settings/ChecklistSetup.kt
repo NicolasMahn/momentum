@@ -26,7 +26,7 @@ import de.nicolasmahn.momentum.reminder.TestReminder
 import java.time.LocalDate
 
 /**
- * The guided setup's state: the step shown, the name as typed, and the checklist as it will be
+ * The guided setup's state: the step shown, the name, and the checklist as it will be
  * created, which is the [starter] with the edits made on the steps ([form]). Nothing reaches
  * storage until [create] hands both over; a step is left forward only once it is complete, and any
  * step already passed can be shown again. It is kept across process death like a page.
@@ -37,12 +37,12 @@ internal class ChecklistSetupState(
     step: ChecklistPage = ChecklistPage.Look,
     nameTouched: Boolean = false,
 ) {
-    constructor(starter: ChecklistConfiguration) : this(ChecklistDraft(starter))
+    constructor(starter: ChecklistConfiguration) : this(ChecklistDraft(starter), name = starter.label)
 
     /** The defaults the setup started from; the store dates its checkpoint the day it is created. */
     val starter: ChecklistConfiguration get() = form.stored
 
-    /** The name typed, trimmed, or null while the field is blank; the draft keeps the last one. */
+    /** The name, trimmed: the starter's until something is typed, null while the field is blank; the draft keeps the last one. */
     var name: String? by mutableStateOf(name)
         private set
 
@@ -249,6 +249,7 @@ internal fun ChecklistSetup(
                     onName = { state.rename(it, today) },
                     settled = state.form.nameStored(draft.id),
                     missingShown = state.showsMissingName,
+                    suggested = !state.nameTouched,
                 )
             },
         )

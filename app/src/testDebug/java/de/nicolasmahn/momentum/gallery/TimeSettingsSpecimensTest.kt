@@ -54,8 +54,8 @@ class TimeSettingsSpecimensTest {
         show("TimeSetup, step 1 Look")
         compose.onNodeWithTag("time_setup_tab_look").assertIsSelected().assertTextEquals("1 Look")
         compose.onNodeWithTag("time_setup_motif_none").assertIsSelected()
-        compose.onNodeWithTag("time_setup_tab_goal").assertTextEquals("2 Goal").assertIsNotEnabled()
-        compose.onNodeWithTag("time_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("time_setup_tab_goal").assertTextEquals("2 Goal").assertIsEnabled()
+        compose.onNodeWithTag("time_setup_next").assertIsEnabled()
 
         show("TimeSetup, step 2 Goal")
         compose.onNodeWithTag("time_setup_tab_goal").assertIsSelected()

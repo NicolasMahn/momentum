@@ -16,7 +16,9 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
 import android.content.Context
@@ -157,13 +159,15 @@ class MadeMeasurementSettingsTest {
         click("home_settings")
         openSetup()
 
-        // Its first step, Look, with Next and no Delete; nothing says a name is missing before anyone typed.
+        // Its first step, Look, with Next and no Delete. It opens with the kind's name, so it can go on as it is.
         compose.onNodeWithTag("measurement_setup").assertExists()
         compose.onNodeWithTag("measurement_setup_delete").assertDoesNotExist()
         compose.onNodeWithTag("measurement_setup_create").assertDoesNotExist()
-        compose.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
-        compose.onNodeWithTag("measurement_setup_name").assert(!refused)
-        type("measurement_setup_name", "Waist")
+        compose.onNodeWithTag("measurement_setup_name").assert(holds("Measurement")).assert(!refused)
+        compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
+        // The suggested name is selected whole: a tap and the first key typed replace it, never join it.
+        compose.onNodeWithTag("measurement_setup_name").performClick().performTextInput("Waist")
+        compose.onNodeWithTag("measurement_setup_name").assert(holds("Waist"))
         click("measurement_setup_icon_heart")
         click("measurement_setup_hue_teal")
         compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
@@ -272,7 +276,7 @@ class MadeMeasurementSettingsTest {
 
         // The next setup starts afresh.
         openSetup()
-        compose.onNodeWithTag("measurement_setup_name").assert(holds(""))
+        compose.onNodeWithTag("measurement_setup_name").assert(holds("Measurement"))
         click("top_back")
         compose.onNodeWithTag("measurement_setup_discard_dialog").assertDoesNotExist()
     }

@@ -55,8 +55,8 @@ class QuestionsSettingsSpecimensTest {
 
         show("QuestionsSetup, step 1 Look")
         compose.onNodeWithTag("questions_setup_tab_look").assertIsSelected().assertTextEquals("1 Look")
-        compose.onNodeWithTag("questions_setup_tab_questions").assertTextEquals("2 Questions").assertIsNotEnabled()
-        compose.onNodeWithTag("questions_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("questions_setup_tab_questions").assertTextEquals("2 Questions").assertIsEnabled()
+        compose.onNodeWithTag("questions_setup_next").assertIsEnabled()
 
         show("QuestionsSetup, step 2 Questions")
         compose.onNodeWithTag("questions_setup_tab_questions").assertIsSelected()
