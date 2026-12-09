@@ -70,6 +70,12 @@ class MadeMeasurementDraftTest {
         val chosen = MeasurementDraft(waist.copy(unit = "cm", step = MeasurementStep("0.2")), today)
         chosen.typeUnit("min")
         assertEquals(MeasurementStep("0.2"), chosen.edited.step)
+
+        // Typed key by key, a unit passes through words such as "c", whose default may be the step.
+        val retyped = MeasurementDraft(waist.copy(unit = "cm", step = MeasurementStep("0.1")), today)
+        listOf("c", "", "i", "in", "c", "cm").forEach(retyped::typeUnit)
+        assertEquals(MeasurementStep("0.1"), retyped.edited.step)
+        assertFalse(retyped.isDirty)
     }
 
     /** The draft never swaps what was typed for the last unit that could be stored: Save waits instead. */

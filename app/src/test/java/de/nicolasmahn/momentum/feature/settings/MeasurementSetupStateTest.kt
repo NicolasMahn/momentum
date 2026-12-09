@@ -342,7 +342,7 @@ class MeasurementSetupStateTest {
         val state = setup()
         state.rename("Speed")
         state.form.typeUnit("km/h")
-        state.form.edit(MeasurementEdit.SetStep(MeasurementStep("1")))
+        state.form.typeUnit("min")
         state.form.typeUnit(tooLong)
         state.rename(null)
 
@@ -362,7 +362,7 @@ class MeasurementSetupStateTest {
         restored.form.typeUnit("km/h")
         val creations = mutableListOf<MeasurementConfiguration>()
         assertEquals(ViewWrite.Stored, restored.create { starter, edits -> creations += created(starter, edits); ViewWrite.Stored })
-        assertEquals(state.starter.copy(label = "Speed", unit = "km/h", step = MeasurementStep("1")), creations.single())
+        assertEquals(state.starter.copy(label = "Speed", unit = "km/h"), creations.single())
 
         // An untouched setup is restored untouched.
         assertFalse(setup().restored().touched)

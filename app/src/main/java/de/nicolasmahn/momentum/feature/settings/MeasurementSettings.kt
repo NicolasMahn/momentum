@@ -98,18 +98,17 @@ internal class MeasurementDraft(
      * the rule refuses is put to the rule where it stands, at the edge too: cut off there, what is
      * left would be stored as a unit the person never typed.
      *
-     * The step is changed only on the measurement's own screen, so while it is still the old
-     * unit's default it moves to the new unit's ([defaultMeasurementStep]); one the person chose
-     * stays.
+     * The step is changed only on the measurement's own screen, so while the stored step is still
+     * the stored unit's default it follows the new unit ([defaultMeasurementStep]); one the person
+     * chose stays. It is judged by what is stored, not by the unit a keystroke ago, which passes
+     * through partial words such as "c" on the way to "cm".
      */
     fun typeUnit(typed: String) {
         val unit = typed.trim(' ')
         unitRefused = !isValidMeasurementUnit(unit)
         if (unitRefused) return
-        val before = edited
         edit(MeasurementEdit.SetUnit(unit))
-        val step = defaultMeasurementStep(unit)
-        if (before.step == defaultMeasurementStep(before.unit) && before.step != step) edit(MeasurementEdit.SetStep(step))
+        if (stored.step == defaultMeasurementStep(stored.unit)) edit(MeasurementEdit.SetStep(defaultMeasurementStep(unit)))
     }
 
     companion object {

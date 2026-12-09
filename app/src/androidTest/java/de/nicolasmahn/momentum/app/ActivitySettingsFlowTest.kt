@@ -318,7 +318,7 @@ class ActivitySettingsFlowTest {
         tap("feature_settings_exercise_bench_press_plan")
         tap("feature_settings_exercise_bench_press_sets_more")
         type("feature_settings_exercise_bench_press_reps_to", "12")
-        composeRule.onNodeWithTag("feature_settings_exercise_bench_press_plan").performScrollTo().assertTextContains("4 sets · 8–12 reps · ±2.5 kg")
+        composeRule.onNodeWithTag("feature_settings_exercise_bench_press_plan").performScrollTo().assertTextContains("4 sets · 8–12 reps")
         tap("feature_settings_day_A_add_exercise")
         // The new exercise waits for its name, and so does Save.
         composeRule.onNodeWithTag("feature_settings_save").assertIsNotEnabled()

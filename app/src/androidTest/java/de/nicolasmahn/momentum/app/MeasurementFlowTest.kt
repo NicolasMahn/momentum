@@ -208,7 +208,7 @@ class MeasurementFlowTest {
     /**
      * "Track something new" asks what kind, and Measurement opens its setup on Look, with Next and
      * no Delete. Next waits for a name there, and on Unit, the second step, for a unit that can be
-     * stored and a step that is one. Create, on the last step, stores the measurement and nothing
+     * stored; the step is not asked, it is the unit's own. Create, on the last step, stores the measurement and nothing
      * else; its row is in the Settings list with its switch on, and its tile on Home opens its
      * screen.
      */
@@ -246,13 +246,8 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("measurement_setup_unit").performTextReplacement("cm")
         composeRule.onNodeWithTag("measurement_setup_unit").assert(!refused)
 
-        // The step is typed: it starts at 0.1, and text that is no step stays, says so and holds Next back.
-        composeRule.onNodeWithTag("measurement_setup_step").performScrollTo().assertInputEquals(number(0.1))
-        composeRule.onNodeWithTag("measurement_setup_step").performTextReplacement("0")
-        composeRule.onNodeWithTag("measurement_setup_step").assertInputEquals("0").assert(refused)
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
-        composeRule.onNodeWithTag("measurement_setup_step").performTextReplacement("1")
-        composeRule.onNodeWithTag("measurement_setup_step").assert(!refused)
+        // The step is changed on the measurement's screen, not here.
+        composeRule.onNodeWithTag("measurement_setup_step").assertDoesNotExist()
         composeRule.onNodeWithText(appString(R.string.measurement_settings_unit_note)).performScrollTo().assertIsDisplayed()
         composeRule.runOnIdle { assertTrue(state.madeMeasurements.isEmpty()) }
 
@@ -264,7 +259,7 @@ class MeasurementFlowTest {
         val made = composeRule.runOnIdle { state.madeMeasurements.single() }
         composeRule.runOnIdle {
             assertTrue(made.id, made.id.matches(Regex("msr_[a-z2-9]{4}")))
-            assertEquals(madeMeasurement(made.id, "Waist", ViewIcon.Heart, ViewHue.Teal, unit = "cm", step = "1"), made)
+            assertEquals(madeMeasurement(made.id, "Waist", ViewIcon.Heart, ViewHue.Teal, unit = "cm", step = "0.5"), made)
             assertEquals(AppState(measurements = listOf(TestWeightMeasurement, made)), state)
         }
 
@@ -274,7 +269,7 @@ class MeasurementFlowTest {
         tileNamed("settings_group_measurement_${made.id}", "Waist").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_feature_measurement_${made.id}").performScrollTo().assertIsOn()
 
-        // Its tile wears its name and no status, and opens its screen, whose buttons step by one.
+        // Its tile wears its name and no status, and opens its screen, whose buttons step by half a centimetre.
         composeRule.onNodeWithTag("top_back").performClick()
         tile("home_measurement_${made.id}").assert(!status)
         tileNamed("home_measurement_${made.id}", "Waist").assertIsDisplayed()
@@ -283,7 +278,7 @@ class MeasurementFlowTest {
         composeRule.onNodeWithText(appString(R.string.measurement_field_label_with_unit, "Waist", isolated("cm"))).assertExists()
         composeRule.onNodeWithTag("measurement_value").performScrollTo().performTextReplacement("92")
         composeRule.onNodeWithTag("measurement_increment").performScrollTo().performClick()
-        composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(93.0))
+        composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(92.5))
     }
 
     /**
@@ -383,18 +378,13 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("measurement_settings_save").assertIsNotEnabled()
         composeRule.onNodeWithTag("measurement_settings_name").performTextReplacement("Hips")
 
-        // Unit, the second part, holds the unit and the step over the same draft and the same Save.
+        // Unit, the second part, holds the unit over the same draft and the same Save; the step is not on it.
         Espresso.closeSoftKeyboard()
         openPart("measurement_settings_tab_unit")
         composeRule.onNodeWithTag("measurement_settings_unit").performScrollTo().assertInputEquals("cm")
-        composeRule.onNodeWithTag("measurement_settings_step").performScrollTo().assertInputEquals(number(0.1))
+        composeRule.onNodeWithTag("measurement_settings_step").assertDoesNotExist()
         composeRule.onNodeWithText(appString(R.string.measurement_settings_unit_note)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("measurement_settings_unit").performTextReplacement("in")
-        composeRule.onNodeWithTag("measurement_settings_step").performTextReplacement("0.125")
-        composeRule.onNodeWithTag("measurement_settings_step").assertInputEquals("0.125").assert(refused)
-        composeRule.onNodeWithTag("measurement_settings_save").assertIsNotEnabled()
-        composeRule.onNodeWithTag("measurement_settings_step").performTextReplacement("0.01")
-        composeRule.onNodeWithTag("measurement_settings_step").assert(!refused)
         composeRule.onNodeWithTag("measurement_settings_save").assertIsEnabled()
         composeRule.runOnIdle { assertEquals(listOf(waist), state.madeMeasurements) }
 
@@ -403,16 +393,16 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("measurement_settings_discard_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("measurement_settings_discard_dialog_stay").performClick()
-        composeRule.onNodeWithTag("measurement_settings_step").performScrollTo().assertInputEquals("0.01")
+        composeRule.onNodeWithTag("measurement_settings_unit").performScrollTo().assertInputEquals("in")
         openPart("measurement_settings_tab_look")
         composeRule.onNodeWithTag("measurement_settings_name").performScrollTo().assertInputEquals("Hips")
 
         Espresso.closeSoftKeyboard()
         composeRule.onNodeWithTag("measurement_settings_save").performClick()
-        val hips = waist.copy(label = "Hips", icon = ViewIcon.Heart, hue = ViewHue.Pink, unit = "in", step = MeasurementStep("0.01"))
+        val hips = waist.copy(label = "Hips", icon = ViewIcon.Heart, hue = ViewHue.Pink, unit = "in")
         composeRule.runOnIdle {
             assertEquals(listOf(hips), state.madeMeasurements)
-            // The unit and the step are labels: no stored number was converted.
+            // The unit is a label: no stored number was converted.
             assertEquals(records, state.measurementLogs)
         }
 
@@ -428,7 +418,8 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(92.0))
         composeRule.onNode(hasContentDescription(said(92.0, "in"))).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("measurement_increment").performScrollTo().performClick()
-        composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(92.01))
+        // Its step was chosen, not cm's own, so the new unit kept it.
+        composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(92.1))
     }
 
     /**
@@ -511,12 +502,11 @@ class MeasurementFlowTest {
         Espresso.closeSoftKeyboard()
         composeRule.onNodeWithTag("measurement_setup_next").assertIsEnabled().performClick()
 
-        // Step 2: the unit and the step, typed.
+        // Step 2: the unit, typed; the step is the unit's own.
         composeRule.onNodeWithTag("measurement_setup_tab_unit").performScrollTo().assertIsSelected()
         // The next step's tab opens exactly when Next does, and a new unit's step starts complete.
         composeRule.onNodeWithTag("measurement_setup_tab_reminders").assertIsEnabled()
         composeRule.onNodeWithTag("measurement_setup_unit").performScrollTo().performTextReplacement("cm")
-        composeRule.onNodeWithTag("measurement_setup_step").performScrollTo().performTextReplacement("0.5")
         Espresso.closeSoftKeyboard()
         composeRule.onNodeWithTag("measurement_setup_next").assertIsEnabled().performClick()
 
@@ -568,7 +558,6 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("measurement_settings_tab_unit").assertTextEquals(appString(R.string.measurement_settings_unit_part))
         openPart("measurement_settings_tab_unit")
         composeRule.onNodeWithTag("measurement_settings_unit").performScrollTo().assertInputEquals("cm")
-        composeRule.onNodeWithTag("measurement_settings_step").performScrollTo().assertInputEquals(number(0.5))
         openPart("measurement_settings_tab_reminders")
         composeRule.onNodeWithTag("measurement_settings_reminder").performScrollTo().assertIsOn()
         composeRule.onNodeWithTag("measurement_settings_reminder_time_fixed").performScrollTo().assertIsSelected()

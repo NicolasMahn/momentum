@@ -2,6 +2,6 @@ Checklists can be weekly (under Items).
 Mo is redrawn in many scenes and whole in the widget; if it is gone, add it again.
 Backups no longer pile up.
 Something new, such as a measurement, starts with a name: keep it or type over it.
-Reading: before Sunday, no reminder on a day you read, and “Zz” quiets Mo for the day. On Sunday it is ticked only at the goal; a token covers a short week.
+Reading: before Sunday, no reminder on a day you read, and “Zz” quiets Mo for the day, on Home too. On Sunday it is ticked only at the goal; a token covers a short week.
 Calendars no longer mark rest days.
-Set the step of − and + on the measurement and in the workout.
+Set − and + steps on a measurement and in a workout.

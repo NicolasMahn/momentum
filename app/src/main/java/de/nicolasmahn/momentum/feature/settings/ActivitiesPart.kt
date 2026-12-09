@@ -505,10 +505,10 @@ private fun RoutineDayPage(activity: ListedActivity, day: RoutineDay, draft: Act
 
 /**
  * One exercise: its name beside the button that moves it up and the two-step remove, and under
- * them its numbers behind a disclosure that reads like "3 sets · 8–10 reps · ±2.5 kg": the sets
- * as a stepper, the rep range, "With weight", and the starting set and, done with a weight, its
- * starting weight and the step of the − and + buttons as typed fields, each saying its rule in its
- * label's place while it holds no number the exercise may have. It stays open while a field holds
+ * them its numbers behind a disclosure that reads like "3 sets · 8–10 reps": the sets as a
+ * stepper, the rep range, "With weight", and the starting set and, done with a weight, its
+ * starting weight as typed fields, each saying its rule in its label's place while it holds no
+ * number the exercise may have. The step of the − and + buttons is set in the workout, not here. It stays open while a field holds
  * an error. Tags follow from [testTag]: the exercise is `<testTag>_exercise_<id>`, its field
  * `…_name`, its buttons `…_up` and `…_remove`, the disclosure `…_plan`, the stepper `…_sets`, the
  * checkbox `…_weight` and each number by its own name.

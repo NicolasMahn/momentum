@@ -53,7 +53,6 @@ import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
 import de.nicolasmahn.momentum.domain.measurement.MeasurementLog
-import de.nicolasmahn.momentum.domain.measurement.MeasurementStep
 import de.nicolasmahn.momentum.testfixtures.WeightMeasurementId
 import de.nicolasmahn.momentum.domain.measurement.applyingMeasurementEdits
 import de.nicolasmahn.momentum.testfixtures.defaultWeightMeasurement
@@ -163,11 +162,11 @@ class WeightSettingsFlowTest {
         composeRule.onNodeWithTag("measurement_settings_icon_scale").performScrollTo().assertIsSelected()
         composeRule.onNodeWithTag("measurement_settings_hue_sky").performScrollTo().assertIsSelected()
 
-        // Unit is the second part, named by its own word: the kilograms and the step of 0.1 Weight starts with, and what changing the unit does not do.
+        // Unit is the second part, named by its own word: the kilograms Weight starts with, no step, and what changing the unit does not do.
         composeRule.onNodeWithTag("measurement_settings_tab_unit").assertTextEquals(appString(R.string.measurement_settings_unit_part))
         openPart("unit")
         composeRule.onNodeWithTag("measurement_settings_unit").performScrollTo().assertInputEquals("kg")
-        composeRule.onNodeWithTag("measurement_settings_step").performScrollTo().assertInputEquals(formatMetricNumber(0.1, resources.locale))
+        composeRule.onNodeWithTag("measurement_settings_step").assertDoesNotExist()
         composeRule.onNodeWithText(appString(R.string.measurement_settings_unit_note)).performScrollTo().assertIsDisplayed()
 
         openPart("reminders")
@@ -408,10 +407,10 @@ class WeightSettingsFlowTest {
     }
 
     /**
-     * Weight's unit and step are changed on its Unit part and stored by the page's one Save. Its
-     * records stay the numbers they were. From then on its screen and Statistics speak as a
-     * measurement a person made does, with its name and the new unit, and say kilograms nowhere;
-     * its buttons take the new step, and its field takes no number typed with "kg".
+     * Weight's unit is changed on its Unit part and stored by the page's one Save. Its records
+     * stay the numbers they were. From then on its screen and Statistics speak as a measurement a
+     * person made does, with its name and the new unit, and say kilograms nowhere; its buttons keep
+     * their step, and its field takes no number typed with "kg".
      */
     @Test
     fun weightInPoundsSaysItsUnitOnItsScreenAndInStatisticsAndConvertsNothing() {
@@ -422,25 +421,19 @@ class WeightSettingsFlowTest {
         openWeightsPage()
         openPart("unit")
 
-        // Text that is no step stays in its field, says so and holds Save back; nothing is stored in its place.
         composeRule.onNodeWithTag("measurement_settings_unit").performScrollTo().performTextReplacement("lb")
-        composeRule.onNodeWithTag("measurement_settings_step").performScrollTo().performTextReplacement("0.125")
-        composeRule.onNodeWithTag("measurement_settings_step").assertInputEquals("0.125").assert(refused)
-        composeRule.onNodeWithTag("measurement_settings_save").assertIsNotEnabled()
-        composeRule.onNodeWithTag("measurement_settings_step").performTextReplacement("0.5")
-        composeRule.onNodeWithTag("measurement_settings_step").assert(!refused)
         composeRule.runOnIdle { assertEquals(seeded, weight) }
 
         Espresso.closeSoftKeyboard()
         composeRule.onNodeWithTag("measurement_settings_save").assertIsEnabled().performClick()
         composeRule.runOnIdle {
-            assertEquals(seeded.copy(unit = "lb", step = MeasurementStep("0.5")), weight)
+            assertEquals(seeded.copy(unit = "lb"), weight)
             // The unit is a label: no stored number was converted.
             assertEquals(records, state.measurementLogs)
         }
         composeRule.onNodeWithTag("measurement_settings").assertDoesNotExist()
 
-        // Its screen: its name and the unit, steps of 0.5, and nothing that says kilograms.
+        // Its screen: its name and the unit, steps of 0.1, and nothing that says kilograms.
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("home_measurement_weight").performClick()
         composeRule.onNodeWithText(appString(R.string.measurement_field_label_with_unit, "Weight", isolated("lb"))).assertExists()
@@ -448,7 +441,7 @@ class WeightSettingsFlowTest {
         composeRule.onAllNodes(hasContentDescription("kilogram", substring = true, ignoreCase = true)).assertCountEquals(0)
         composeRule.onNodeWithTag("measurement_value").performScrollTo().assertInputEquals(number(181.5))
         composeRule.onNodeWithTag("measurement_increment").performScrollTo().performClick()
-        composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(182.0))
+        composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(181.6))
 
         // "82 kg" is no number in pounds: it is refused in the words of Weight's kind, and nothing is stored.
         composeRule.onNodeWithTag("measurement_value").performTextReplacement("82 kg")
