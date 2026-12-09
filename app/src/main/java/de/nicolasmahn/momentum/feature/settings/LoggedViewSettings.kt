@@ -568,7 +568,8 @@ private fun LoggedViewDeleteDialog(view: LoggedView, recordedDays: Int, @Plurals
  * refuses stays in the field, which says why in its label's place ([error]), until it is changed.
  * The field keeps what was typed by [key], as a name field does, and shows the latest [text]
  * while nothing typed waits for Save ([settled]). A [suffix] stands after the text inside the
- * field, the unit of the number typed, and the number is set against it ([textAlign]).
+ * field, the unit of the number typed, and the number is set against it ([textAlign]). A
+ * [trailingIcon] receives the field's own way to type, so a choice it offers lands as if typed.
  */
 @Composable
 internal fun TypedPartField(
@@ -583,19 +584,24 @@ internal fun TypedPartField(
     modifier: Modifier = Modifier,
     suffix: String? = null,
     textAlign: TextAlign = TextAlign.Start,
+    placeholder: String? = null,
+    trailingIcon: @Composable ((type: (String) -> Unit) -> Unit)? = null,
 ) {
     val field = rememberSaveable(key, saver = NameFieldText.Saver) { NameFieldText(text) }
+    fun type(typed: String) {
+        field.type(typed)
+        onType(typed)
+    }
     field.follow(text, settled)
     MomentumTextField(
         value = field.text,
-        onValueChange = { typed ->
-            field.type(typed)
-            onType(typed)
-        },
+        onValueChange = ::type,
         label = label,
         error = error,
         modifier = modifier.fillMaxWidth(),
         testTag = testTag,
+        placeholder = placeholder,
+        trailingIcon = trailingIcon?.let { icon -> { icon(::type) } },
         suffix = suffix,
         textAlign = textAlign,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
