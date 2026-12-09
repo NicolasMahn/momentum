@@ -504,7 +504,7 @@ class MeasurementFlowTest {
 
         // Step 2: the unit, typed; the step is the unit's own.
         composeRule.onNodeWithTag("measurement_setup_tab_unit").performScrollTo().assertIsSelected()
-        // The next step's tab opens exactly when Next does, and a new unit's step starts complete.
+        // The next step's tab opens exactly when Next does.
         composeRule.onNodeWithTag("measurement_setup_tab_reminders").assertIsEnabled()
         composeRule.onNodeWithTag("measurement_setup_unit").performScrollTo().performTextReplacement("cm")
         Espresso.closeSoftKeyboard()

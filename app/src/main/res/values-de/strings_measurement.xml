@@ -87,10 +87,10 @@
     <string name="measurement_settings_step">Schrittweite von − und +</string>
     <!-- Takes the step field's label while what was typed is no step. %1$d: the largest step; %2$d: the most decimal places it may have. -->
     <string name="measurement_settings_step_invalid">Über 0, bis %1$d, höchstens %2$d Nachkommastellen</string>
-    <!-- The part of a measurement's settings page and the step of its setup that hold its unit and its step, between Look and Reminders. -->
+    <!-- The part of a measurement's settings page and the step of its setup that hold its unit and its trend line, between Look and Reminders. -->
     <string name="measurement_settings_unit_part">Einheit</string>
     <string name="measurement_settings_still_by_week">Diese Tage zählen noch innerhalb einer Woche, Montag bis Sonntag. Ändere eine Zahl und speichere, dann zählen sie ab heute über Wochen hinweg.</string>
-    <!-- Under the unit and the step: what changing the unit does not do. -->
+    <!-- Under the unit: what changing it does not do. -->
     <string name="measurement_settings_unit_note">Die Einheit zu ändern rechnet nichts um: Die Zahlen bleiben, wie sie erfasst wurden.</string>
     <!-- Above the choice of how many days a measurement's trend line follows. -->
     <string name="measurement_settings_trend">Trendlinie</string>

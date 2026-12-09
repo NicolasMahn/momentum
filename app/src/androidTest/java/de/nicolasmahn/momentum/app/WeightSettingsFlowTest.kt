@@ -16,8 +16,6 @@ import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -104,7 +102,6 @@ class WeightSettingsFlowTest {
     /** A number as the device's language writes it. */
     private fun number(value: Double): String = formatMetricNumber(value, resources.locale)
 
-    private val refused = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
 
     /** [onMeasurementSave] is what Save on Weight's page stores through: the app's own default, or the commands a flow brings. */
     private fun setApp(onMeasurementSave: ((String, List<MeasurementEdit>) -> ViewWrite)? = null) {

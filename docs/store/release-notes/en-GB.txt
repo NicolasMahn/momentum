@@ -4,4 +4,4 @@ Backups no longer pile up.
 Something new, such as a measurement, starts with a name: keep it or type over it.
 Reading: before Sunday, no reminder on a day you read, and “Zz” quiets Mo for the day, on Home too. On Sunday it is ticked only at the goal; a token covers a short week.
 Calendars no longer mark rest days.
-Set − and + steps on a measurement and in a workout.
+− and + steps are now set on a measurement and in a workout.
