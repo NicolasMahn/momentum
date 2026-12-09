@@ -37,12 +37,12 @@ internal class ChecklistSetupState(
     step: ChecklistPage = ChecklistPage.Look,
     nameTouched: Boolean = false,
 ) {
-    constructor(starter: ChecklistConfiguration) : this(ChecklistDraft(starter))
+    constructor(starter: ChecklistConfiguration) : this(ChecklistDraft(starter), name = starter.label)
 
     /** The defaults the setup started from; the store dates its checkpoint the day it is created. */
     val starter: ChecklistConfiguration get() = form.stored
 
-    /** The name typed, trimmed, or null while the field is blank; the draft keeps the last one. */
+    /** The name, trimmed: the starter's until something is typed, null while the field is blank; the draft keeps the last one. */
     var name: String? by mutableStateOf(name)
         private set
 

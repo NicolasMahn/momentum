@@ -25,7 +25,7 @@ internal class MeasurementSetupState(
     nameTouched: Boolean = false,
     step: ChecklistPage = LoggedViewParts.first(),
 ) : LoggedViewSetupState<MeasurementConfiguration, MeasurementEdit, MeasurementDraft>(form, LoggedViewParts, name, nameTouched, step) {
-    constructor(starter: MeasurementConfiguration, today: LocalDate) : this(MeasurementDraft(starter, today))
+    constructor(starter: MeasurementConfiguration, today: LocalDate) : this(MeasurementDraft(starter, today), name = starter.label)
 
     override fun isComplete(step: ChecklistPage): Boolean = when (step) {
         ChecklistPage.Look -> name != null

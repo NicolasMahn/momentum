@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -104,10 +105,12 @@ class MadeQuestionsSettingsTest {
         openSetup()
 
         compose.onNodeWithTag("questions_setup_tab_look").assertTextEquals("1 Look").assertIsSelected()
-        compose.onNodeWithTag("questions_setup_tab_questions").assertTextEquals("2 Questions").assertIsNotEnabled()
+        compose.onNodeWithTag("questions_setup_tab_questions").assertTextEquals("2 Questions").assertIsEnabled()
         compose.onNodeWithTag("questions_setup_tab_reminders").assertTextEquals("3 Reminders")
         compose.onNodeWithTag("questions_setup_tab_streak").assertTextEquals("4 Streak")
-        compose.onNodeWithTag("questions_setup_next").assertIsNotEnabled()
+        // It opens with the kind's name, so it can go on as it is.
+        compose.onNodeWithTag("questions_setup_name").assertTextContains("Questions")
+        compose.onNodeWithTag("questions_setup_next").assertIsEnabled()
         type("questions_setup_name", "Sleep")
         click("questions_setup_next")
 

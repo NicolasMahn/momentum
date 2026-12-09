@@ -27,17 +27,24 @@ class QuestionsSetupStateTest {
         return requireNotNull(QuestionsSetupState.Saver.restore(saved))
     }
 
-    /** As it opens the setup holds one question with five answers and no text, which alone is nothing to lose. */
+    /**
+     * As it opens the setup holds the kind's name and one question with five answers and no text,
+     * which alone is nothing to lose. The name is enough to go on; a cleared one holds the first step.
+     */
     @Test
-    fun asItOpensNothingWasTypedAndTheFirstStepWaitsForAName() {
+    fun asItOpensNothingWasTypedAndTheFirstStepHasAName() {
         val state = QuestionsSetupState(starter, today)
 
         assertEquals(listOf(ChecklistPage.Look, ChecklistPage.Items, ChecklistPage.Reminders, ChecklistPage.Streak), state.steps.parts)
+        assertEquals(starter.label, state.name)
         assertFalse(state.touched)
-        assertFalse(state.canContinue)
+        assertTrue(state.canContinue)
         assertFalse(state.canCreate)
         assertFalse(state.isComplete(ChecklistPage.Items))
         assertFalse(state.showsMissingName)
+
+        state.rename(null)
+        assertFalse(state.canContinue)
         state.next()
         assertEquals(ChecklistPage.Look, state.steps.step)
 

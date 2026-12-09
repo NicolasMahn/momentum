@@ -38,7 +38,7 @@ internal abstract class LoggedViewSetupState<C : LoggedView, E, D : LoggedViewDr
     /** The defaults the setup started from, under the ID the view is created with. */
     val starter: C get() = form.stored
 
-    /** The name typed, trimmed, or null while the field is blank; the draft keeps the last one. */
+    /** The name, trimmed: the starter's until something is typed, null while the field is blank; the draft keeps the last one. */
     var name: String? by mutableStateOf(name)
         private set
 

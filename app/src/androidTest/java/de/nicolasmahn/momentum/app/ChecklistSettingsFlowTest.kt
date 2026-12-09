@@ -115,8 +115,8 @@ class ChecklistSettingsFlowTest {
         openChecklistSetup()
         composeRule.onNodeWithTag("checklist_setup").assertIsDisplayed()
 
-        // The name field is not told it is missing before anyone typed; the bar says what Items needs.
-        composeRule.onNodeWithTag("checklist_setup_next").assertIsNotEnabled()
+        // The setup opens with the kind's name, so Look can go on as it is; the bar says what Items needs.
+        composeRule.onNodeWithTag("checklist_setup_next").assertIsEnabled()
         composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
         composeRule.onNodeWithTag("checklist_setup_name").performTextReplacement(name)
         advanceSetup("items")
@@ -216,7 +216,7 @@ class ChecklistSettingsFlowTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         openChecklistSetup()
 
-        composeRule.onNodeWithTag("checklist_setup_step_items").assertIsNotEnabled()
+        composeRule.onNodeWithTag("checklist_setup_step_reminders").assertIsNotEnabled()
         composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().performTextReplacement("Plants")
         composeRule.onNodeWithTag("checklist_setup_next").performClick()
         composeRule.onNodeWithTag("checklist_setup_step_items").assertIsEnabled()

@@ -25,7 +25,7 @@ internal class TimeSetupState(
     nameTouched: Boolean = false,
     step: ChecklistPage = LoggedViewParts.first(),
 ) : LoggedViewSetupState<TimeConfiguration, TimeEdit, TimeSettingsDraft>(form, LoggedViewParts, name, nameTouched, step) {
-    constructor(starter: TimeConfiguration, today: LocalDate) : this(TimeSettingsDraft(starter, today))
+    constructor(starter: TimeConfiguration, today: LocalDate) : this(TimeSettingsDraft(starter, today), name = starter.label)
 
     override fun isComplete(step: ChecklistPage): Boolean = when (step) {
         ChecklistPage.Look -> name != null

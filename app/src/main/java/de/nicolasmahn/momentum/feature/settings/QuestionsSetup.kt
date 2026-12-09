@@ -29,7 +29,7 @@ internal class QuestionsSetupState(
     nameTouched: Boolean = false,
     step: ChecklistPage = LoggedViewParts.first(),
 ) : LoggedViewSetupState<QuestionsConfiguration, QuestionsEdit, QuestionsSettingsDraft>(form, LoggedViewParts, name, nameTouched, step) {
-    constructor(starter: QuestionsConfiguration, today: LocalDate) : this(QuestionsSettingsDraft(starter, today, unsettled = starter.untypedFields))
+    constructor(starter: QuestionsConfiguration, today: LocalDate) : this(QuestionsSettingsDraft(starter, today, unsettled = starter.untypedFields), name = starter.label)
 
     override val formTouched: Boolean get() = form.isDirty || form.unsettled != starter.untypedFields
 

@@ -29,10 +29,18 @@ class ChecklistSetupStateTest {
     /** What the store makes of a creation: the starter as of the day, with the edits. */
     private fun created(starter: ChecklistConfiguration, edits: List<ChecklistEdit>) = starter.startedOn(today).applyingEdits(edits, today)
 
+    /** The setup opens with the kind's name, which is enough to go on; a cleared one holds the first step. */
     @Test
-    fun theFirstStepWaitsForAName() {
+    fun theFirstStepStartsNamedAndWaitsForANameOnlyWhenCleared() {
         val state = setup()
+        assertEquals("Checklist", state.name)
+        assertTrue(state.isComplete(ChecklistPage.Look, today))
+        assertFalse(state.touched)
+        assertFalse(state.showsMissingName)
+
+        state.rename(null, today)
         assertFalse(state.isComplete(ChecklistPage.Look, today))
+        assertTrue(state.showsMissingName)
         state.next(today)
         assertEquals(ChecklistPage.Look, state.step)
 
@@ -258,7 +266,7 @@ class ChecklistSetupStateTest {
         assertTrue(restored.touched)
 
         val untouched = requireNotNull(ChecklistSetupState.Saver.restore(requireNotNull(with(ChecklistSetupState.Saver) { SaverScope { true }.save(setup()) })))
-        assertNull(untouched.name)
+        assertEquals("Checklist", untouched.name)
         assertFalse(untouched.touched)
     }
 }

@@ -157,12 +157,12 @@ class MadeMeasurementSettingsTest {
         click("home_settings")
         openSetup()
 
-        // Its first step, Look, with Next and no Delete; nothing says a name is missing before anyone typed.
+        // Its first step, Look, with Next and no Delete. It opens with the kind's name, so it can go on as it is.
         compose.onNodeWithTag("measurement_setup").assertExists()
         compose.onNodeWithTag("measurement_setup_delete").assertDoesNotExist()
         compose.onNodeWithTag("measurement_setup_create").assertDoesNotExist()
-        compose.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
-        compose.onNodeWithTag("measurement_setup_name").assert(!refused)
+        compose.onNodeWithTag("measurement_setup_name").assert(holds("Measurement")).assert(!refused)
+        compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
         type("measurement_setup_name", "Waist")
         click("measurement_setup_icon_heart")
         click("measurement_setup_hue_teal")
@@ -272,7 +272,7 @@ class MadeMeasurementSettingsTest {
 
         // The next setup starts afresh.
         openSetup()
-        compose.onNodeWithTag("measurement_setup_name").assert(holds(""))
+        compose.onNodeWithTag("measurement_setup_name").assert(holds("Measurement"))
         click("top_back")
         compose.onNodeWithTag("measurement_setup_discard_dialog").assertDoesNotExist()
     }

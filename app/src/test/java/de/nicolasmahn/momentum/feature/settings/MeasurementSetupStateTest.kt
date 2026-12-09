@@ -47,8 +47,10 @@ class MeasurementSetupStateTest {
     @Test
     fun createWaitsForANameAndHandsOverTheStarterWithItsEdits() {
         val state = setup()
-        assertFalse(state.canCreate)
+        assertEquals("Measurement", state.name)
         assertFalse(state.showsMissingName)
+        state.rename(null)
+        assertFalse(state.canCreate)
         assertEquals(ViewWrite.NotStored, state.create { _, _ -> error("Nothing is created without a name.") })
 
         state.rename("Waist")
@@ -109,7 +111,10 @@ class MeasurementSetupStateTest {
         assertEquals(listOf(1, 2, 3, 4), state.steps.parts.map(state.steps::numberOf))
         assertEquals(ChecklistPage.Look, state.steps.step)
 
-        // Without a name Next does nothing, and no later step can be opened.
+        // It opens with the kind's name; cleared, Next does nothing, and no later step can be opened.
+        assertEquals("Measurement", state.name)
+        assertTrue(state.canContinue)
+        state.rename(null)
         assertFalse(state.canContinue)
         state.next()
         state.steps.show(ChecklistPage.Streak)

@@ -284,15 +284,19 @@ class TimeSettingsDraftTest {
     }
 
     /**
-     * The setup walks the four parts. Look waits for a name and Goal for a goal that can be one;
-     * Create waits for both, hands over the starter with the edits made, and creates once.
+     * The setup walks the four parts. Look opens with the starter's name and waits only once it
+     * is cleared, and Goal for a goal that can be one; Create waits for both, hands over the
+     * starter with the edits made, and creates once.
      */
     @Test fun theSetupWaitsForANameAndAGoalAndCreatesOnce() {
         val state = setup()
         assertEquals(listOf(ChecklistPage.Look, ChecklistPage.Items, ChecklistPage.Reminders, ChecklistPage.Streak), state.steps.parts)
+        assertEquals(state.starter.label, state.name)
+        assertTrue(state.canContinue)
+        assertFalse(state.touched)
+        state.rename(null)
         assertFalse(state.canContinue)
         assertFalse(state.canCreate)
-        assertFalse(state.touched)
         assertEquals(ViewWrite.NotStored, state.create { _, _ -> error("Nothing is created without a name.") })
 
         state.rename("Piano")
