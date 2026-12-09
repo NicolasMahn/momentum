@@ -69,6 +69,17 @@ class MeasurementSetupStateTest {
         assertEquals(DefaultMeasurementCheckpoint, creations.single().checkpoint)
     }
 
+    /** Left as it opened, the name is the kind's: Create stores it with no rename among the edits. */
+    @Test
+    fun anUntouchedNameIsCreatedAsTheKindsName() {
+        val state = setup()
+        assertFalse(state.touched)
+        val creations = mutableListOf<MeasurementConfiguration>()
+        assertEquals(ViewWrite.Stored, state.create { starter, edits -> creations += created(starter, edits); ViewWrite.Stored })
+        assertEquals("Measurement", creations.single().label)
+        assertTrue(state.form.edits.none { it is MeasurementEdit.Rename })
+    }
+
     /** A second press after the first succeeded creates nothing more. */
     @Test
     fun twoPressesCreateOne() {

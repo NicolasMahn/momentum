@@ -41,6 +41,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.app.AppDestination
@@ -746,6 +748,21 @@ private fun DateFieldSpecimen() {
             suffix = "%",
             textAlign = TextAlign.End,
             testTag = "gallery_text_field_number",
+        )
+        // A name the app suggests, as a new view's setup opens on: selected whole until it is
+        // edited, so the first key typed replaces it.
+        var suggested by remember { mutableStateOf(true) }
+        var name by remember { mutableStateOf(TextFieldValue("Measurement")) }
+        MomentumTextField(
+            value = if (suggested) name.copy(selection = TextRange(0, name.text.length)) else name,
+            onValueChange = { changed ->
+                if (changed.text != name.text) suggested = false
+                name = changed
+            },
+            label = "Name",
+            error = null,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "gallery_text_field_suggested",
         )
         // A field that only shows what cannot be changed here, as a built-in question's text: it
         // wraps, since nothing can scroll its line.

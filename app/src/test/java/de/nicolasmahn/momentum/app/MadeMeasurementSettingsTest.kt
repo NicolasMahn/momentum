@@ -16,7 +16,9 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
 import android.content.Context
@@ -163,7 +165,9 @@ class MadeMeasurementSettingsTest {
         compose.onNodeWithTag("measurement_setup_create").assertDoesNotExist()
         compose.onNodeWithTag("measurement_setup_name").assert(holds("Measurement")).assert(!refused)
         compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
-        type("measurement_setup_name", "Waist")
+        // The suggested name is selected whole: a tap and the first key typed replace it, never join it.
+        compose.onNodeWithTag("measurement_setup_name").performClick().performTextInput("Waist")
+        compose.onNodeWithTag("measurement_setup_name").assert(holds("Waist"))
         click("measurement_setup_icon_heart")
         click("measurement_setup_hue_teal")
         compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()

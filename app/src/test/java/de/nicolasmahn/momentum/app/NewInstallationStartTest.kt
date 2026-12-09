@@ -82,7 +82,7 @@ class NewInstallationStartTest {
             // What is tracked comes first, without Statistics, and a kind is chosen from Settings' own page.
             compose.onNodeWithTag("settings_feature_statistics", useUnmergedTree = true).assertDoesNotExist()
             click("settings_checklist_new")
-            // A setup opens named, so the first step can go on as it is; a name typed replaces it.
+            // A setup opens named, so the first step can go on as it is.
             compose.onNodeWithTag("checklist_setup_next").assertIsEnabled()
             compose.onNodeWithTag("checklist_setup_name").performTextReplacement("Morning")
             compose.waitForIdle()

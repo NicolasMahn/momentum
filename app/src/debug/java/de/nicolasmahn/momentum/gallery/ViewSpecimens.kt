@@ -725,7 +725,7 @@ private fun WeightSettingsPageSpecimen(part: ChecklistPage = ChecklistPage.Look)
 /**
  * The real setup of a new measurement at one of its four steps, from the starter the app would
  * hand it beside Weight alone: the ruler, steps of 0.1, no unit, the first starter color. On Look
- * it is as it opens, with nothing typed, so Next waits and the three steps ahead are held back.
+ * it is as it opens, under the kind's name, so Next can go on and the two steps after Unit wait.
  * On Unit it has its name; on Reminders its unit and a step of 0.5 too; on Streak the reminder is
  * on after waking as well and it counts toward the streak, so Create is ready. Every step can be
  * walked on from there, and Create keeps the result on show.

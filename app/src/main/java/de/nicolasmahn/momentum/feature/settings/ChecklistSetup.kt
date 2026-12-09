@@ -26,7 +26,7 @@ import de.nicolasmahn.momentum.reminder.TestReminder
 import java.time.LocalDate
 
 /**
- * The guided setup's state: the step shown, the name as typed, and the checklist as it will be
+ * The guided setup's state: the step shown, the name, and the checklist as it will be
  * created, which is the [starter] with the edits made on the steps ([form]). Nothing reaches
  * storage until [create] hands both over; a step is left forward only once it is complete, and any
  * step already passed can be shown again. It is kept across process death like a page.
@@ -249,6 +249,7 @@ internal fun ChecklistSetup(
                     onName = { state.rename(it, today) },
                     settled = state.form.nameStored(draft.id),
                     missingShown = state.showsMissingName,
+                    suggested = !state.nameTouched,
                 )
             },
         )
