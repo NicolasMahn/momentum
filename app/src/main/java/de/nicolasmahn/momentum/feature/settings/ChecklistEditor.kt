@@ -1707,7 +1707,7 @@ internal fun NameField(
             value = shown,
             onValueChange = { changed ->
                 edited = changed
-                if (changed.text != text) type(changed.text)
+                if (changed.text != field.text) type(changed.text)
             },
             label = label,
             error = shownError,
