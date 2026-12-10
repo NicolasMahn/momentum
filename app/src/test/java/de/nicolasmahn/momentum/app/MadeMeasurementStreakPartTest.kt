@@ -29,7 +29,6 @@ import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
 import de.nicolasmahn.momentum.domain.measurement.MeasurementLog
-import de.nicolasmahn.momentum.domain.measurement.MeasurementStep
 import de.nicolasmahn.momentum.domain.measurement.applyingMeasurementEdits
 import de.nicolasmahn.momentum.domain.compatibility.madeMeasurements
 import de.nicolasmahn.momentum.domain.measurement.testMadeMeasurement
@@ -217,7 +216,7 @@ class MadeMeasurementStreakPartTest {
         click("home_settings")
         click("settings_group_measurement_${waist.id}")
         click("measurement_settings_tab_unit")
-        compose.onNodeWithTag("measurement_settings_step").performTextReplacement("0.01")
+        compose.onNodeWithTag("measurement_settings_unit").performTextReplacement("mm")
         click("measurement_settings_tab_streak")
         click("measurement_settings_rewards")
         click("measurement_settings_max_passes_less")
@@ -237,9 +236,9 @@ class MadeMeasurementStreakPartTest {
         click("measurement_settings_discard_dialog_stay")
 
         click("measurement_settings_tab_unit")
-        compose.onNodeWithTag("measurement_settings_step").assertTextContains("0.01")
+        compose.onNodeWithTag("measurement_settings_unit").assertTextContains("mm")
         click("measurement_settings_save")
-        assertEquals(MeasurementStep("0.01"), stored().step)
+        assertEquals("mm", stored().unit)
         assertEquals(ChecklistRewards(maxPasses = 2, everyKeptDays = 7, periods = listOf(RewardPeriod(today))), stored().standardRewards)
         assertEquals(WhenAway.Excused, stored().whenAway.on(today))
     }

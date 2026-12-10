@@ -22,7 +22,6 @@ import de.nicolasmahn.momentum.core.time.currentDateKey
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.measurement.MeasurementLog
-import de.nicolasmahn.momentum.domain.measurement.MeasurementStep
 import de.nicolasmahn.momentum.domain.compatibility.WeightMeasurementId
 import de.nicolasmahn.momentum.domain.measurement.testWeightMeasurement
 import de.nicolasmahn.momentum.domain.compatibility.weightMeasurement
@@ -118,7 +117,8 @@ class WeightUnitPartTest {
 
         click("measurement_settings_tab_unit")
         compose.onNodeWithTag("measurement_settings_unit").assert(holds("kg")).assert(!refused)
-        compose.onNodeWithTag("measurement_settings_step").assert(holds("0.1")).assert(!refused)
+        // The step is changed on Weight's screen, where its − and + are.
+        compose.onNodeWithTag("measurement_settings_step").assertDoesNotExist()
         compose.onNodeWithTag("measurement_settings_unit_note").assertTextEquals("Changing the unit converts nothing: the numbers stay as they were recorded.")
         // Untouched, there is nothing to save and nothing to ask about.
         compose.onNodeWithTag("measurement_settings_save").assertIsNotEnabled()
@@ -127,30 +127,29 @@ class WeightUnitPartTest {
         compose.onNodeWithTag("measurement_settings").assertDoesNotExist()
     }
 
-    /** The unit and the step are stored by the page's one Save, convert no record, and are what Weight speaks in from then on. */
+    /** The unit is stored by the page's one Save, converts no record, and is what Weight speaks in from then on. */
     @Test
-    fun aChangedUnitAndStepAreStoredAndWeightSpeaksInThem() {
+    fun aChangedUnitIsStoredAndWeightSpeaksInIt() {
         compose.setContent { App() }
         openUnit()
 
         type("measurement_settings_unit", "lb")
-        type("measurement_settings_step", "0,5")
         compose.onNodeWithTag("measurement_settings_save").assertIsEnabled()
         assertEquals(testWeightMeasurement(), weight)
         click("measurement_settings_save")
 
-        assertEquals(testWeightMeasurement().copy(unit = "lb", step = MeasurementStep("0.5")), weight)
+        assertEquals(testWeightMeasurement().copy(unit = "lb"), weight)
         assertEquals(records, state.measurementLogs)
         compose.onNodeWithTag("measurement_settings").assertDoesNotExist()
 
-        // Its screen: the words of its kind with its name and the unit, the buttons in the new step, no kilograms.
+        // Its screen: the words of its kind with its name and the unit, the buttons in its step, no kilograms.
         click("top_back")
         click("home_measurement_weight")
         val screen = compose.transcript()
         assertNoKilograms(screen)
         assertTrue(screen.toString(), "text=\"Weight in ⁨lb⁩\"" in screen)
         assertTrue(screen.toString(), "[measurement_value] field=\"181.5\"" in screen)
-        assertEquals(listOf("text=\"−0.5 ⁨lb⁩\"", "text=\"+0.5 ⁨lb⁩\""), screen.filter { it.startsWith("text=\"−") || it.startsWith("text=\"+") })
+        assertEquals(listOf("text=\"−0.1 ⁨lb⁩\"", "text=\"+0.1 ⁨lb⁩\""), screen.filter { it.startsWith("text=\"−") || it.startsWith("text=\"+") })
         assertTrue(screen.toString(), "spoken=\"181.5 lb\"" in screen)
 
         // Statistics: the caption and the chart say the unit too.
@@ -164,10 +163,9 @@ class WeightUnitPartTest {
         click("top_back")
         openUnit()
         compose.onNodeWithTag("measurement_settings_unit").assert(holds("lb"))
-        compose.onNodeWithTag("measurement_settings_step").assert(holds("0.5"))
         type("measurement_settings_unit", "kg")
         click("measurement_settings_save")
-        assertEquals(testWeightMeasurement().copy(step = MeasurementStep("0.5")), weight)
+        assertEquals(testWeightMeasurement(), weight)
         click("top_back")
         click("home_measurement_weight")
         assertTrue(compose.transcript().toString(), "text=\"Weight in ⁨kg⁩\"" in compose.transcript())
@@ -192,20 +190,20 @@ class WeightUnitPartTest {
     }
 
     /**
-     * Text that is no step, or no unit, stays in its field across process death, says why, holds
-     * the page's Save back whatever else was changed, and is asked about before the page is left.
-     * Nothing is stored in its place.
+     * Text that is no unit stays in its field across process death, says why, holds the page's
+     * Save back whatever else was changed, and is asked about before the page is left. Nothing is
+     * stored in its place.
      */
     @Test
-    fun aRefusedStepOrUnitHoldsWeightsSaveBackAndIsAskedAboutBeforeLeaving() {
+    fun aRefusedUnitHoldsWeightsSaveBackAndIsAskedAboutBeforeLeaving() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { App() }
         openUnit()
 
-        type("measurement_settings_step", "0.125")
-        compose.onNodeWithTag("measurement_settings_step").assert(holds("0.125")).assert(refused)
+        type("measurement_settings_unit", "kilograms and more")
+        compose.onNodeWithTag("measurement_settings_unit").assert(holds("kilograms and more")).assert(refused)
         compose.onNodeWithTag("measurement_settings_save").assertIsNotEnabled()
-        // A change on another part does not free Save while the step is refused.
+        // A change on another part does not free Save while the unit is refused.
         click("measurement_settings_tab_look")
         type("measurement_settings_name", "Scale")
         compose.onNodeWithTag("measurement_settings_save").assertIsNotEnabled()
@@ -215,23 +213,17 @@ class WeightUnitPartTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag("measurement_settings_tab_unit").assertIsSelected()
-        compose.onNodeWithTag("measurement_settings_step").assert(holds("0.125")).assert(refused)
+        compose.onNodeWithTag("measurement_settings_unit").assert(holds("kilograms and more")).assert(refused)
         compose.onNodeWithTag("measurement_settings_save").assertIsNotEnabled()
         assertEquals(testWeightMeasurement(), weight)
         click("top_back")
         compose.onNodeWithTag("measurement_settings_discard_dialog").assertExists()
         click("measurement_settings_discard_dialog_stay")
 
-        // A unit that cannot be one holds Save back on its own as well.
-        type("measurement_settings_step", "0.25")
-        compose.onNodeWithTag("measurement_settings_save").assertIsEnabled()
-        type("measurement_settings_unit", "kilograms and more")
-        compose.onNodeWithTag("measurement_settings_unit").assert(refused)
-        compose.onNodeWithTag("measurement_settings_save").assertIsNotEnabled()
         type("measurement_settings_unit", "st")
         click("measurement_settings_save")
 
-        assertEquals(testWeightMeasurement().copy(label = "Scale", unit = "st", step = MeasurementStep("0.25")), weight)
+        assertEquals(testWeightMeasurement().copy(label = "Scale", unit = "st"), weight)
         assertEquals(records, state.measurementLogs)
     }
 }

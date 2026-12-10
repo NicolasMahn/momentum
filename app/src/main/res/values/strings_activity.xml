@@ -171,10 +171,8 @@
     <string name="activity_settings_exercise_name">Exercise</string>
     <!-- What a day added to the plan is called until it is renamed. %s: its letter, D after the seeded A, B and C. -->
     <string name="activity_settings_day_lettered">Day %s</string>
-    <!-- The fold of an exercise's numbers reads them out, for example "3 sets · 8–10 reps · ±2.5 kg". Inside it: %1$d and %2$d, the rep range's ends. -->
+    <!-- The fold of an exercise's numbers reads them out, for example "3 sets · 8–10 reps". Inside it: %1$d and %2$d, the rep range's ends. -->
     <string name="activity_settings_reps_range">%1$d–%2$d reps</string>
-    <!-- Inside that summary: what the − and + buttons add and take. %s: the step in kilograms, for example "2.5". -->
-    <string name="activity_settings_step_summary">±%s kg</string>
     <!-- The exercise's numbers: a stepper and typed fields, each labelled, with the rule in the label's place while a field holds no number it may. -->
     <string name="activity_settings_sets">Sets</string>
     <string name="activity_settings_target">Target</string>

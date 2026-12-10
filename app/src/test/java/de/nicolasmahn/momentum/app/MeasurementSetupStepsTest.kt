@@ -128,21 +128,20 @@ class MeasurementSetupStepsTest {
         compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
         compose.onNodeWithTag("measurement_setup_create").assertDoesNotExist()
 
-        // Look waits for the name alone: the unit and the step are the next step's.
+        // Look waits for the name alone: the unit is the next step's.
         compose.onNodeWithTag("measurement_setup_unit").assertDoesNotExist()
         compose.onNodeWithTag("measurement_setup_name").performTextReplacement("Waist")
         click("measurement_setup_next")
 
-        // Step 2 is the page's Unit part over the setup's draft: no unit yet, steps of 0.1, and it waits while either field is refused.
+        // Step 2 is the page's Unit part over the setup's draft: no unit yet and no step, and it waits while the unit is refused.
         compose.onNodeWithTag("measurement_setup_tab_unit").assertIsSelected()
         // The next step's tab opens exactly when Next does.
         compose.onNodeWithTag("measurement_setup_tab_reminders").assertIsEnabled()
-        assertEquals("[measurement_setup_step] field=\"0.1\"", line("measurement_setup_step"))
+        compose.onNodeWithTag("measurement_setup_step").assertDoesNotExist()
         compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
-        compose.onNodeWithTag("measurement_setup_step").performTextReplacement("0.125")
+        compose.onNodeWithTag("measurement_setup_unit").performTextReplacement("cm\t")
         compose.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
         compose.onNodeWithTag("measurement_setup_tab_reminders").assertIsNotEnabled()
-        compose.onNodeWithTag("measurement_setup_step").performTextReplacement("0.5")
         compose.onNodeWithTag("measurement_setup_unit").performTextReplacement("cm")
         compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
         click("measurement_setup_next")
@@ -180,7 +179,7 @@ class MeasurementSetupStepsTest {
         compose.onNodeWithTag("measurement_setup_tab_unit").assertIsEnabled()
         compose.onNodeWithTag("measurement_setup_tab_reminders").assertIsNotEnabled()
         click("measurement_setup_next")
-        assertEquals("[measurement_setup_step] field=\"0.5\"", line("measurement_setup_step"))
+        assertEquals("[measurement_setup_unit] field=\"cm\"", line("measurement_setup_unit"))
         click("measurement_setup_next")
         click("measurement_setup_next")
         compose.onNodeWithTag("measurement_setup_rewards").assertIsOn()
@@ -202,7 +201,6 @@ class MeasurementSetupStepsTest {
         click("settings_group_measurement_${made.id}")
         click("measurement_settings_tab_unit")
         assertEquals("[measurement_settings_unit] field=\"cm\"", line("measurement_settings_unit"))
-        assertEquals("[measurement_settings_step] field=\"0.5\"", line("measurement_settings_step"))
         click("measurement_settings_tab_reminders")
         compose.onNodeWithTag("measurement_settings_reminder").assertIsOn()
         compose.onNodeWithTag("measurement_settings_reminder_time_before_sleep").assertIsSelected()

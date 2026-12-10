@@ -187,14 +187,14 @@ class ActivityPartsTest {
 
         click("${tag}_activity_gym_day_A")
         assertEquals("Day A", input("${tag}_day_A_name"))
-        compose.onNodeWithTag("${tag}_exercise_bench_press_plan").assertTextContains("3 sets · 8–10 reps · ±2.5 kg")
+        compose.onNodeWithTag("${tag}_exercise_bench_press_plan").assertTextContains("3 sets · 8–10 reps")
         compose.onNodeWithTag("${tag}_exercise_bench_press_sets_value").assertDoesNotExist()
         click("${tag}_exercise_bench_press_plan")
         compose.onNodeWithTag("${tag}_exercise_bench_press_sets_value").assertTextEquals("3")
         compose.onNodeWithTag("${tag}_exercise_bench_press_reps_from").assertTextContains("8")
         compose.onNodeWithTag("${tag}_exercise_bench_press_start_weight").assertTextContains("22.5")
         click("${tag}_exercise_bench_press_sets_more")
-        compose.onNodeWithTag("${tag}_exercise_bench_press_plan").assertTextContains("4 sets · 8–10 reps · ±2.5 kg")
+        compose.onNodeWithTag("${tag}_exercise_bench_press_plan").assertTextContains("4 sets · 8–10 reps")
 
         back()
         compose.onNodeWithTag("${tag}_activity_gym_day_A").assertTextContains("5 exercises · 15 sets")
@@ -268,8 +268,6 @@ class ActivityPartsTest {
         assertEquals(12..15, draft.edited.routineExercise("bench_press")!!.reps)
         type("${tag}_exercise_bench_press_start_weight", "22,5")
         assertNoError("${tag}_exercise_bench_press_start_weight")
-        type("${tag}_exercise_bench_press_step", "0.2")
-        assertError("${tag}_exercise_bench_press_step", "0.25 to 20 kg")
         type("${tag}_exercise_bench_press_start_weight", "1000")
         assertError("${tag}_exercise_bench_press_start_weight", "−200 to 500 kg")
 
@@ -303,8 +301,8 @@ class ActivityPartsTest {
     }
 
     /**
-     * Turned off, "With weight" takes the start weight and the step out of the fold, and what
-     * their fields held with them, so nothing hidden holds Save back; turned on again, the weight
+     * Turned off, "With weight" takes the start weight out of the fold, and what its field held
+     * with it, so nothing hidden holds Save back; turned on again, the weight
      * stored for the exercise is back.
      */
     @Test
@@ -314,21 +312,20 @@ class ActivityPartsTest {
         activities(draft, ActivitiesLevel.Day("gym", "A"))
         click("${tag}_exercise_bench_press_plan")
         compose.onNodeWithTag("${tag}_exercise_bench_press_weight").assertIsOn()
-        type("${tag}_exercise_bench_press_step", "no")
+        // The step is changed in the workout, where its − and + are, never in the plan.
+        compose.onNodeWithTag("${tag}_exercise_bench_press_step").assertDoesNotExist()
+        type("${tag}_exercise_bench_press_start_weight", "no")
         assertTrue(draft.heldBack)
 
         click("${tag}_exercise_bench_press_weight")
         compose.onNodeWithTag("${tag}_exercise_bench_press_weight").assertIsOff()
         compose.onNodeWithTag("${tag}_exercise_bench_press_start_weight").assertDoesNotExist()
-        compose.onNodeWithTag("${tag}_exercise_bench_press_step").assertDoesNotExist()
         compose.onNodeWithTag("${tag}_exercise_bench_press_start_reps").assertExists()
-        compose.onNodeWithTag("${tag}_exercise_bench_press_plan").assertTextContains("3 sets · 8–10 reps").assert(SemanticsMatcher("no step") { node -> node.config.getOrNull(SemanticsProperties.Text)?.none { "kg" in it.text } != false })
         assertEquals(null, draft.edited.routineExercise("bench_press")!!.weight)
         assertFalse(draft.heldBack)
 
         click("${tag}_exercise_bench_press_weight")
         assertEquals("22.5", input("${tag}_exercise_bench_press_start_weight"))
-        assertEquals("2.5", input("${tag}_exercise_bench_press_step"))
         assertEquals(testActivityConfiguration().routineExercise("bench_press"), draft.edited.routineExercise("bench_press"))
     }
 
@@ -616,7 +613,7 @@ class ActivityPartsTest {
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
         activities(draft, ActivitiesLevel.Day("gym", "A"))
         click("${tag}_exercise_bench_press_plan")
-        type("${tag}_exercise_bench_press_step", "no")
+        type("${tag}_exercise_bench_press_start_weight", "no")
         assertTrue(draft.heldBack)
         back()
         click("${tag}_activity_gym_remove_routine")

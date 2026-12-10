@@ -151,7 +151,6 @@
     <string name="activity_settings_exercise_name">Übung</string>
     <string name="activity_settings_day_lettered">Tag %s</string>
     <string name="activity_settings_reps_range">%1$d–%2$d Wdh.</string>
-    <string name="activity_settings_step_summary">±%s kg</string>
     <string name="activity_settings_sets">Sätze</string>
     <string name="activity_settings_target">Vorgabe</string>
     <string name="activity_settings_reps_from">Wdh. von</string>

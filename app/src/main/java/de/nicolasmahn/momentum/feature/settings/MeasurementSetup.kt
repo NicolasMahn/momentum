@@ -17,7 +17,7 @@ import java.time.LocalDate
 /**
  * The state of a new measurement's guided setup ([LoggedViewSetupState]), which walks the four
  * parts of a made measurement's page. Look waits for a name, and Unit for a unit that can be
- * stored and a step that is one; the other two ask for nothing.
+ * stored; the other two ask for nothing.
  */
 internal class MeasurementSetupState(
     form: MeasurementDraft,
@@ -29,8 +29,7 @@ internal class MeasurementSetupState(
 
     override fun isComplete(step: ChecklistPage): Boolean = when (step) {
         ChecklistPage.Look -> name != null
-        // Neither field holds text the store would refuse.
-        ChecklistPage.Items -> !form.unitRefused && !form.stepRefused
+        ChecklistPage.Items -> !form.unitRefused
         ChecklistPage.Reminders, ChecklistPage.Streak -> true
     }
 
@@ -45,7 +44,7 @@ internal class MeasurementSetupState(
  * starts from [starter], a one-time copy of sensible defaults under the ID it will keep, and
  * nothing is stored until [onCreate] says it is, given the starter and the edits made; [onClose]
  * is the way out after creating. Look's step waits for a name, Unit's for a unit that can be
- * stored and a step that is one, and each field says itself what it still needs.
+ * stored, and the field says itself what it still needs.
  *
  * [reminderRow], [onSendTest], [bedtime] and [daysOff] are the page's. A test sent here is of a
  * measurement that does not exist yet, so nothing says it opens and its tap opens the app where

@@ -62,7 +62,6 @@ import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.numberKey
 import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
 import de.nicolasmahn.momentum.feature.logactivity.lookOf
-import java.util.Locale
 
 /**
  * Where Activities stands: its list; a new activity being made, first its name and icon, then
@@ -506,10 +505,10 @@ private fun RoutineDayPage(activity: ListedActivity, day: RoutineDay, draft: Act
 
 /**
  * One exercise: its name beside the button that moves it up and the two-step remove, and under
- * them its numbers behind a disclosure that reads like "3 sets · 8–10 reps · ±2.5 kg": the sets
- * as a stepper, the rep range, "With weight", and the starting set and, done with a weight, its
- * starting weight and the step of the − and + buttons as typed fields, each saying its rule in its
- * label's place while it holds no number the exercise may have. It stays open while a field holds
+ * them its numbers behind a disclosure that reads like "3 sets · 8–10 reps": the sets as a
+ * stepper, the rep range, "With weight", and the starting set and, done with a weight, its
+ * starting weight as typed fields, each saying its rule in its label's place while it holds no
+ * number the exercise may have. The step of the − and + buttons is set in the workout, not here. It stays open while a field holds
  * an error. Tags follow from [testTag]: the exercise is `<testTag>_exercise_<id>`, its field
  * `…_name`, its buttons `…_up` and `…_remove`, the disclosure `…_plan`, the stepper `…_sets`, the
  * checkbox `…_weight` and each number by its own name.
@@ -555,7 +554,7 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
             LaunchedEffect(refused) { if (refused) open = true }
             MomentumDisclosure(
                 label = stringResource(R.string.activity_settings_target),
-                summary = exerciseSummary(exercise, locale),
+                summary = exerciseSummary(exercise),
                 expanded = open || refused,
                 onExpandedChange = { if (!refused) open = it },
                 testTag = "${tag}_plan",
@@ -587,28 +586,24 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
                         }
                         ExerciseNumberField(activity, exercise, ExerciseNumber.StartReps, exercise.startReps.toString(), stringResource(R.string.activity_settings_start_reps), draft, tag, Modifier.weight(1f))
                     }
-                    if (weight != null) {
-                        ExerciseNumberField(activity, exercise, ExerciseNumber.Step, formatMetricNumber(weight.stepKg, locale), stringResource(R.string.measurement_settings_step), draft, tag, Modifier, suffix = kg)
-                    }
                 }
             }
         }
     }
 }
 
-/** What an exercise asks, in one line: its sets, its rep range and, done with a weight, the step of its − and + buttons. */
+/** What an exercise asks, in one line: its sets and its rep range. */
 @Composable
-private fun exerciseSummary(exercise: RoutineExercise, locale: Locale): String = listOfNotNull(
+private fun exerciseSummary(exercise: RoutineExercise): String = listOfNotNull(
     pluralStringResource(R.plurals.activity_sets, exercise.sets, exercise.sets),
     stringResource(R.string.activity_settings_reps_range, exercise.reps.first, exercise.reps.last),
-    exercise.weight?.let { stringResource(R.string.activity_settings_step_summary, formatMetricNumber(it.stepKg, locale)) },
 ).joinToString(" · ")
 
 /**
  * One typed number of an exercise, kept by the draft as typed ([ActivitySettingsDraft.typeNumber]):
  * [text] is the number as the exercise has it, shown while nothing typed waits. Refused text says
  * the rule in the label's place: a count of reps, the other end of the range where that is what
- * refuses it, or the kilograms a weight or a step may be.
+ * refuses it, or the kilograms a weight may be.
  */
 @Composable
 private fun ExerciseNumberField(
@@ -632,7 +627,6 @@ private fun ExerciseNumberField(
             !refused -> null
             bound != null -> stringResource(if (number == ExerciseNumber.RepsFrom) R.string.activity_settings_reps_at_most else R.string.activity_settings_reps_at_least, bound)
             number == ExerciseNumber.StartWeight -> stringResource(R.string.activity_settings_weight_invalid)
-            number == ExerciseNumber.Step -> stringResource(R.string.activity_settings_step_invalid)
             else -> stringResource(R.string.activity_settings_reps_invalid)
         },
         // The draft keeps what was typed, so the field only ever mirrors it.
