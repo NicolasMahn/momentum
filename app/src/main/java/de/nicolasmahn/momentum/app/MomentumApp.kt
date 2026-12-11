@@ -610,7 +610,7 @@ internal fun MomentumApp(
         if (settingUp) {
             // After a partial save the configured view already exists. Its switch in Settings
             // can finish enabling it, but examples must no longer be able to create over it.
-            if (!state.isUntouched(reminderSettings.workout)) return NavigationTarget(AppDestination.Settings)
+            if (!latestState.isUntouched(reminderSettings.workout)) return NavigationTarget(AppDestination.Settings)
             return NavigationTarget(AppDestination.SettingsPage, pageKey = SettingsPage.Views.key)
         }
         if (selectedScreenName != AppDestination.SettingsPage.name) return NavigationTarget(AppDestination.Home)

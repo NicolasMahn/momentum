@@ -18,6 +18,8 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
+import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.domain.checklist.addChecklist
 import de.nicolasmahn.momentum.domain.checklist.applyingEdits
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
@@ -141,5 +143,32 @@ class CreationFlowTest {
         compose.waitForIdle()
         click("checklist_setup_create")
         assertEquals(listOf("Water", "Prune"), state.checklists.single().items.map { it.label })
+    }
+
+    @Test
+    fun backAfterAVisibilityFailureShowsTheSavedTrackerInSettings() {
+        state = AppState(activity = newInstallationActivity("Activity"))
+        var starting by mutableStateOf(true)
+        compose.setContent {
+            WorkoutTrackerTheme {
+                MomentumApp(
+                    state = state,
+                    onStateChange = { state = it; true },
+                    onActivitySave = ActivitySaveNotExpected,
+                    featureVisibility = NewInstallationVisibility,
+                    onFeatureVisibilityChange = { false },
+                    firstStartOpen = starting,
+                    onFirstStartAnswered = { starting = false },
+                )
+            }
+        }
+        click("settings_substances_new")
+        click("new_substances_coffee")
+        click("new_substances_create")
+        assertEquals(setOf("coffee"), state.substances.tracked)
+        compose.onNodeWithTag("new_substances_create").assertExists()
+        click("top_back")
+        compose.onNodeWithTag("settings_group_substances").assertExists()
+        compose.onNodeWithTag("start_examples").assertDoesNotExist()
     }
 }
