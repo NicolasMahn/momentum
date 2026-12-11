@@ -1,0 +1,12 @@
+<resources>
+    <string name="builtin_gym">Gym</string>
+    <string name="builtin_jogging">Jogging</string>
+    <string name="builtin_cycling">Cycling</string>
+    <string name="builtin_bouldering">Bouldering</string>
+    <string name="builtin_choose_activity">Choose or name at least one activity.</string>
+    <string name="builtin_choose_substance">Choose or name at least one substance.</string>
+    <string name="builtin_duplicate">Use each name only once.</string>
+    <string name="builtin_create">Create</string>
+    <string name="builtin_retry">Show on Home</string>
+    <string name="builtin_saved_hidden">%s was saved, but couldn\'t be shown on Home. Try again here or switch it on in Settings.</string>
+</resources>

@@ -6,11 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -60,7 +57,7 @@ import de.nicolasmahn.momentum.domain.LoggedViewRef
 
 /**
  * A time view is made, changed, hidden and deleted through the app as a person meets it: the
- * fourth card under "Track something new", four numbered steps, a page with four parts over one
+ * creation from "Track something new", a page with four parts over one
  * Save, the hide switch on its row and Delete with its logs.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -110,69 +107,18 @@ class MadeTimeSettingsTest {
     private fun made(): TimeConfiguration = state.madeTime.single()
 
     @Test
-    fun aTimeViewIsMadeInFourStepsAndHasItsRowItsTileAndItsScreen() {
+    fun aTimeViewOpensOnTodayWithItsWeeklyGoal() {
         compose.setContent { App() }
-        click("home_settings")
-        click("settings_new")
-        assertTrue(compose.transcript().toString(), said("Timer") && said("Such as reading, meditating or practising an instrument."))
-        click("settings_time_new")
-        assertTrue(compose.transcript().toString(), said("New timer"))
-
-        compose.onNodeWithTag("time_setup_tab_look").assertTextEquals("1 Look").assertIsSelected()
-        compose.onNodeWithTag("time_setup_tab_goal").assertTextEquals("2 Goal").assertIsEnabled()
-        compose.onNodeWithTag("time_setup_tab_reminders").assertTextEquals("3 Reminders")
-        compose.onNodeWithTag("time_setup_tab_streak").assertTextEquals("4 Streak")
-        // It opens with the kind's name, so it can go on as it is.
-        compose.onNodeWithTag("time_setup_name").assertTextContains("Timer")
-        compose.onNodeWithTag("time_setup_next").assertIsEnabled()
-        // Look has Mo's flavor, on Plain, with the one motif Mo has something for while a timer runs.
-        compose.onNodeWithTag("time_setup_motif_none").assertIsSelected()
-        compose.onNodeWithTag("time_setup_motif_reading").assertIsNotSelected()
-        compose.onNodeWithTag("time_setup_motif_pills").assertDoesNotExist()
+        openSetup()
         type("time_setup_name", "Piano")
-        click("time_setup_next")
-
-        // Step 2: an hour a week, with what a token takes under it. Text that is no such number holds the step.
-        compose.onNodeWithTag("time_setup_tab_goal").assertIsSelected()
         assertEquals("[time_setup_goal] field=\"60\"", line("time_setup_goal"))
         assertTrue(compose.transcript().toString(), said("Minutes a week"))
-        assertEquals("[time_setup_goal_note] text=\"60 minutes in a week earn a token. More minutes earn up to 2 tokens a week.\"", line("time_setup_goal_note"))
         type("time_setup_goal", "an hour")
         assertEquals("[time_setup_goal] field=\"an hour\" error=\"A whole number from 1 to 10080\"", line("time_setup_goal"))
-        compose.onNodeWithTag("time_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("time_setup_create").assertIsNotEnabled()
         type("time_setup_goal", "90")
         assertEquals("[time_setup_goal] field=\"90\"", line("time_setup_goal"))
-        assertEquals("[time_setup_goal_note] text=\"90 minutes in a week earn a token. More minutes earn up to 2 tokens a week.\"", line("time_setup_goal_note"))
-        click("time_setup_next")
 
-        // Step 3: the reminder every made view has, off at 09:00, saying all the week asks as if nothing were logged.
-        compose.onNodeWithTag("time_setup_tab_reminders").assertIsSelected()
-        compose.onNodeWithTag("time_setup_reminder").assertIsOff()
-        compose.onNodeWithTag("time_setup_reminder_time").assertTextEquals("09:00")
-        assertEquals("[time_setup_reminder_preview_title] text=\"Piano\"", line("time_setup_reminder_preview_title"))
-        assertEquals("[time_setup_reminder_preview_text] text=\"90 minutes to go this week\"", line("time_setup_reminder_preview_text"))
-        click("time_setup_next")
-
-        // Step 4: whether it counts, how many tokens its bank holds, holidays and, last, the steps a week earns tokens by. No kept days earn anything here.
-        compose.onNodeWithTag("time_setup_tab_streak").assertIsSelected()
-        compose.onNodeWithTag("time_setup_rewards").assertIsOff()
-        compose.onNodeWithTag("time_setup_max_passes_value").assertDoesNotExist()
-        compose.onNodeWithTag("time_setup_step_1_minutes").assertDoesNotExist()
-        compose.onNodeWithTag("time_setup_away_due").assertIsSelected()
-        click("time_setup_rewards")
-        compose.onNodeWithTag("time_setup_max_passes_value").assertTextEquals("3")
-        compose.onNodeWithTag("time_setup_every_kept_days_value").assertDoesNotExist()
-        compose.onNodeWithTag("time_setup_step_1_minutes").assertTextEquals("90 min")
-        compose.onNodeWithTag("time_setup_step_2_minutes").assertTextEquals("180 min")
-        compose.onNodeWithTag("time_setup_step_2_tokens_value").assertTextEquals("+1")
-        click("time_setup_add_step")
-        compose.onNodeWithTag("time_setup_step_3_minutes").assertTextEquals("270 min")
-        // A percent that cannot be one holds Create, as a goal that cannot be one holds Next.
-        type("time_setup_step_3_percent", "half")
-        assertEquals("[time_setup_step_3_percent] field=\"half\" error=\"201–1000\"", line("time_setup_step_3_percent"))
-        compose.onNodeWithTag("time_setup_create").assertIsNotEnabled()
-        type("time_setup_step_3_percent", "250")
-        compose.onNodeWithTag("time_setup_step_3_minutes").assertTextEquals("225 min")
         compose.onNodeWithTag("time_setup_create").assertTextEquals("Create timer").assertIsEnabled()
         assertEquals(emptyList<TimeConfiguration>(), state.madeTime)
         click("time_setup_create")
@@ -182,41 +128,29 @@ class MadeTimeSettingsTest {
         assertEquals(ViewIcon.Timer, view.icon)
         assertNull(view.motif)
         assertEquals(Dated.always(90), view.goal)
-        assertEquals(TimeRewards(maxPasses = 3, periods = listOf(RewardPeriod(today)), tokenSteps = TokenSteps(listOf(TokenStep(100, 1), TokenStep(200, 1), TokenStep(250, 1)))), view.rewards)
+        assertEquals(TimeRewards(maxPasses = 3, periods = listOf(RewardPeriod(today))), view.rewards)
         assertEquals(false, view.checkpoint?.remind)
         assertTrue(view.id.matches(Regex("tim_[a-z2-9]{4}")))
 
-        // The setup closed onto the list, where the view has its row with the hide switch.
-        compose.onNodeWithTag("time_setup").assertDoesNotExist()
-        compose.onNodeWithTag("settings_group_time_${view.id}").assertExists()
-        compose.onNodeWithTag("settings_feature_time_${view.id}").assertIsOn()
-
-        // Its tile opens its screen on today, against its own goal.
-        click("top_back")
-        click("home_time_${view.id}")
         assertEquals("[time_${view.id}_week_minutes] text=\"0 / 90 min\"", line("time_${view.id}_week_minutes"))
         assertEquals("$today", compose.transcript().selectedHistoryDay("time_${view.id}"))
     }
 
-    /** A setup under way survives process death with its ID, its step and what was typed, a refused goal too, and creates the view once. */
+    /** A setup under way survives process death with what was typed, a refused goal too, and creates the view once. */
     @Test
     fun aSetupUnderWaySurvivesProcessDeath() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { App() }
         openSetup()
         type("time_setup_name", "Piano")
-        click("time_setup_next")
         type("time_setup_goal", "9o")
 
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
 
-        compose.onNodeWithTag("time_setup_tab_goal").assertIsSelected()
         assertEquals("[time_setup_goal] field=\"9o\" error=\"A whole number from 1 to 10080\"", line("time_setup_goal"))
-        compose.onNodeWithTag("time_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("time_setup_create").assertIsNotEnabled()
         type("time_setup_goal", "90")
-        click("time_setup_next")
-        click("time_setup_next")
         click("time_setup_create")
         assertEquals("Piano" to 90, made().label to made().goal.current)
     }
@@ -362,27 +296,20 @@ class MadeTimeSettingsTest {
         assertFalse(compose.transcript().toString(), compose.transcript().any { "minutes to go" in it })
     }
 
-    /** The setup speaks German: its parts, its goal and what its last step creates. */
+    /** The setup speaks German: its goal and Create. */
     @Test
     @Config(qualifiers = "de")
     fun theSetupSpeaksGerman() {
         compose.setContent { App() }
         click("home_settings")
         click("settings_new")
-        assertTrue(compose.transcript().toString(), said("Timer") && said("Etwa Lesen, Meditieren oder ein Instrument üben."))
         click("settings_time_new")
         assertTrue(compose.transcript().toString(), said("Neuer Timer"))
-        compose.onNodeWithTag("time_setup_tab_goal").assertTextEquals("2 Ziel")
         type("time_setup_name", "Klavier")
-        click("time_setup_next")
         assertTrue(compose.transcript().toString(), said("Minuten pro Woche"))
-        assertEquals("[time_setup_goal_note] text=\"Für 60 Minuten in einer Woche gibt es ein Token. Für mehr Minuten gibt es bis zu 2 Tokens pro Woche.\"", line("time_setup_goal_note"))
         type("time_setup_goal", "viel")
         assertEquals("[time_setup_goal] field=\"viel\" error=\"Eine ganze Zahl von 1 bis 10080\"", line("time_setup_goal"))
         type("time_setup_goal", "30")
-        click("time_setup_next")
-        assertEquals("[time_setup_reminder_preview_text] text=\"Noch 30 Minuten diese Woche\"", line("time_setup_reminder_preview_text"))
-        click("time_setup_next")
         compose.onNodeWithTag("time_setup_create").assertTextEquals("Timer erstellen")
         click("time_setup_create")
         assertEquals("Klavier" to 30, made().label to made().goal.current)

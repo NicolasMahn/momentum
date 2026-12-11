@@ -28,7 +28,7 @@ internal interface TrackerModule {
     val views: List<TrackerView>
     val creation: TrackerCreation?
 
-    /** Every way the kind can be started; most have the one [creation], a checklist also a schedule. */
+    /** The ways this kind can be started. */
     val creations: List<TrackerCreation> get() = listOfNotNull(creation)
     val rewards: List<TrackerReward> get() = emptyList()
     val observations: List<TrackerObservation> get() = emptyList()
@@ -66,7 +66,7 @@ internal interface TrackerView {
 internal interface TrackerCreation {
     val typeId: TrackerTypeId
 
-    /** Tells apart two ways one kind is started, as a schedule is a checklist started with times of day. */
+    /** Distinguishes alternative ways to start one kind. */
     val variant: String? get() = null
     val title: UiText
     val pageTitle: UiText
@@ -126,6 +126,7 @@ internal class TrackerSettingsHost(
     val onLeaveAnswered: (Boolean) -> Unit,
     val onUnsavedWorkChange: (Boolean) -> Unit,
     val onClose: () -> Unit,
+    val onCreated: (TrackerRef) -> Unit,
     val message: String?,
     val modifier: Modifier,
     val reminderRow: @Composable (TrackerReminderRow, (Boolean) -> Unit) -> Unit,

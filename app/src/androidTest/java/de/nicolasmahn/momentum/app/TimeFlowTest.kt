@@ -33,8 +33,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
@@ -85,12 +83,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * A time view a person makes, through the app as a person meets it: made in Settings in four
- * steps, its minutes typed and timed on its own screen beside Reading, changed on its page, hidden
- * and shown again, in the streak with its badge and its row, reminded of, and deleted with its
- * logs. The stored state is the proof, and Reading's logs are read before and after.
- */
 class TimeFlowTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -171,13 +163,13 @@ class TimeFlowTest {
 
     private fun tileNamed(tag: String, name: String) = composeRule.onNode(hasTestTag(tag) and hasAnyDescendant(hasText(name)), useUnmergedTree = true)
 
-    /** From the Settings list, which Create, Save and Delete return to. */
+    /** Open the editor from Settings. */
     private fun openPage(view: TimeConfiguration) {
         composeRule.onNodeWithTag("settings_group_time_${view.id}").performScrollTo().performClick()
         composeRule.onNodeWithTag("time_settings").assertIsDisplayed()
     }
 
-    /** A part of a page or a step of a setup, which sits in the page's scroll; the bar's buttons are pinned and pressed directly. */
+    /** A tab scrolls with the editor. The action bar stays pinned. */
     private fun openPart(tag: String) {
         composeRule.onNodeWithTag(tag).performScrollTo().performClick()
         composeRule.onNodeWithTag(tag).assertIsSelected()
@@ -214,15 +206,8 @@ class TimeFlowTest {
     /** The line under the rows: what a week of [minutes] or more earns in all, [tokens]. */
     private fun stepsTotal(minutes: Int, tokens: Int) = plural(R.plurals.time_settings_steps_total, minutes, minutes, plural(R.plurals.settings_tokens, tokens, tokens))
 
-    /**
-     * "Track something new" has a fourth card, Time, whose setup walks Look, Goal, Reminders and
-     * Streak. Look waits for a name; Goal for minutes a week can ask, typed as a whole number;
-     * Streak has no kept days to earn by; Create, on the last step, stores the view and nothing
-     * else. Its row is in the Settings list with its switch on, and its tile on Home opens its
-     * screen.
-     */
     @Test
-    fun aTimeViewIsMadeInFourStepsAndHasItsRowAndItsTile() {
+    fun aTimeViewIsCreatedOnOnePageAndHasItsRowAndItsTile() {
         setApp()
         tile("home_settings").performClick()
         press("settings_new")
@@ -232,70 +217,29 @@ class TimeFlowTest {
         composeRule.onNodeWithTag("settings_time_new").performClick()
         composeRule.onNodeWithTag("time_setup").assertIsDisplayed()
 
-        fun step(number: Int, part: Int) = appString(R.string.checklist_setup_step, number, appString(part))
-        composeRule.onNodeWithTag("time_setup_tab_look").performScrollTo().assertIsSelected().assertTextEquals(step(1, R.string.checklist_editor_tab_look))
-        composeRule.onNodeWithTag("time_setup_tab_goal").assertIsEnabled().assertTextEquals(step(2, R.string.time_settings_goal_part))
-        composeRule.onNodeWithTag("time_setup_tab_reminders").assertIsNotEnabled().assertTextEquals(step(3, R.string.checklist_editor_tab_reminders))
-        composeRule.onNodeWithTag("time_setup_tab_streak").assertIsNotEnabled().assertTextEquals(step(4, R.string.checklist_editor_rewards))
-        composeRule.onNodeWithTag("time_setup_delete").assertDoesNotExist()
-        composeRule.onNodeWithTag("time_setup_next").assertIsEnabled()
         composeRule.onNodeWithTag("time_setup_name").performScrollTo().assert(!refused).performTextReplacement("Piano")
-        // Pressed by its action, not by a touch at its middle: with more icons above it the tile can come to rest under the bar that holds Next.
-        composeRule.onNodeWithTag("time_setup_hue_teal").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-        // Look ends with Mo's flavor, on Plain, beside the one motif Mo has something for while a timer runs.
-        composeRule.onNodeWithTag("time_setup_motif_none").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag("time_setup_motif_reading").performScrollTo().assertIsNotSelected()
-        composeRule.onNodeWithTag("time_setup_motif_pills").assertDoesNotExist()
-        Espresso.closeSoftKeyboard()
-        composeRule.onNodeWithTag("time_setup_next").assertIsEnabled().performClick()
-
-        // Step 2: an hour a week and what a token takes. Text that is no such number stays, says why, and holds Next.
-        composeRule.onNodeWithTag("time_setup_tab_goal").performScrollTo().assertIsSelected()
         composeRule.onNodeWithTag("time_setup_goal").performScrollTo().assertInputEquals("60").assert(!refused)
-        composeRule.onNodeWithTag("time_setup_goal_note").assertTextEquals(goalNote(60))
         composeRule.onNodeWithTag("time_setup_goal").performTextReplacement("1.5")
         composeRule.onNodeWithTag("time_setup_goal").assertInputEquals("1.5").assert(refused)
-        composeRule.onNodeWithTag("time_setup_next").assertIsNotEnabled()
+        composeRule.onNodeWithTag("time_setup_create").assertIsNotEnabled()
         composeRule.onNodeWithTag("time_setup_goal").performTextReplacement("90")
         composeRule.onNodeWithTag("time_setup_goal").assert(!refused)
-        composeRule.onNodeWithTag("time_setup_goal_note").assertTextEquals(goalNote(90))
         Espresso.closeSoftKeyboard()
-        composeRule.runOnIdle { assertTrue(state.madeTime.isEmpty()) }
-        composeRule.onNodeWithTag("time_setup_next").assertIsEnabled().performClick()
-
-        // Step 3 is the reminder every made view has, previewed under the name just typed with all the week asks.
-        composeRule.onNodeWithTag("time_setup_tab_reminders").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag("time_setup_reminder").performScrollTo().assertIsOff()
-        composeRule.onNodeWithTag("time_setup_reminder_preview_title").performScrollTo().assertTextEquals("Piano")
-        composeRule.onNodeWithTag("time_setup_reminder_preview_text").assertTextEquals(plural(R.plurals.time_reminder_week_remaining, 90, 90))
-        composeRule.onNodeWithTag("time_setup_next").performClick()
-
-        // Step 4: the switch and, once it counts, how many tokens the bank holds and, last, the steps a week earns tokens by. No kept days earn here.
-        composeRule.onNodeWithTag("time_setup_tab_streak").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag("time_setup_step_1_minutes").assertDoesNotExist()
-        composeRule.onNodeWithTag("time_setup_rewards").performScrollTo().assertIsOff().performClick()
-        composeRule.onNodeWithTag("time_setup_max_passes_value").performScrollTo().assertTextEquals("3")
-        composeRule.onNodeWithTag("time_setup_every_kept_days_value").assertDoesNotExist()
-        composeRule.onNodeWithTag("time_setup_away_due").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag("time_setup_step_1_minutes").performScrollTo().assertTextEquals(stepMinutes(90))
-        composeRule.onNodeWithTag("time_setup_step_1_tokens_value").performScrollTo().assertTextEquals("+1")
-        composeRule.onNodeWithTag("time_setup_step_2_percent").performScrollTo().assertInputEquals("200")
-        composeRule.onNodeWithTag("time_setup_step_2_minutes").assertTextEquals(stepMinutes(180))
-        composeRule.onNodeWithTag("time_setup_step_2_tokens_value").performScrollTo().assertTextEquals("+1")
         composeRule.onNodeWithTag("time_setup_create").assertIsEnabled().performClick()
 
         val made = composeRule.runOnIdle { state.madeTime.single() }
         composeRule.runOnIdle {
             assertTrue(made.id, made.id.matches(Regex("tim_[a-z2-9]{4}")))
-            assertEquals("Piano" to ViewHue.Teal, made.label to made.hue)
+            assertEquals("Piano", made.label)
             assertNull(made.motif)
             assertEquals(Dated.always(90), made.goal)
             assertEquals(TimeRewards(maxPasses = 3, periods = listOf(RewardPeriod(LocalDate.parse(today)))), made.rewards)
             assertEquals(listOf(readings), state.timeLogs)
         }
 
-        // Created, the setup returned to the list; its tile opens its screen on today, against its own goal.
         composeRule.onNodeWithTag("time_setup").assertDoesNotExist()
+        composeRule.onNodeWithTag("top_back").performClick()
+        tile("home_settings").performClick()
         tileNamed("settings_group_time_${made.id}", "Piano").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_feature_time_${made.id}").performScrollTo().assertIsOn()
         composeRule.onNodeWithTag("top_back").performClick()

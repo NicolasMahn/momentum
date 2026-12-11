@@ -20,10 +20,10 @@ class FirstStartLocalTest {
     private val today = LocalDate.of(2026, 11, 8)
 
     @Test
-    fun whatIsSwitchedOnInABegunFirstStartKeepsIt() {
+    fun anEnabledViewEndsFirstStartEvenBeforeARecord() {
         assertTrue(local.waitsFor(AppState(), NewInstallationVisibility))
         val shown = NewInstallationVisibility.withVisibility(DashboardFeature.Substances, true, today)
-        assertTrue(local.waitsFor(AppState(), shown))
+        assertFalse(local.waitsFor(AppState(), shown))
     }
 
     @Test

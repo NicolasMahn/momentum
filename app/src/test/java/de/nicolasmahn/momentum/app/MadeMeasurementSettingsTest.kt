@@ -83,19 +83,6 @@ class MadeMeasurementSettingsTest {
         click("settings_measurement_new")
     }
 
-    /** From Look, complete, to Unit, the second step, where the unit and the step are typed. */
-    private fun openUnitStep() {
-        click("measurement_setup_next")
-        compose.onNodeWithTag("measurement_setup_tab_unit").assertIsSelected()
-    }
-
-    /** From Unit, complete: the two steps after it ask for nothing, and the last one creates. */
-    private fun createFromUnit() {
-        click("measurement_setup_next")
-        click("measurement_setup_next")
-        click("measurement_setup_create")
-    }
-
     private fun type(tag: String, text: String) {
         compose.onNodeWithTag(tag).performTextReplacement(text)
         compose.waitForIdle()
@@ -160,45 +147,38 @@ class MadeMeasurementSettingsTest {
         click("home_settings")
         openSetup()
 
-        // Its first step, Look, with Next and no Delete. It opens with the kind's name, so it can go on as it is.
         compose.onNodeWithTag("measurement_setup").assertExists()
         compose.onNodeWithTag("measurement_setup_delete").assertDoesNotExist()
-        compose.onNodeWithTag("measurement_setup_create").assertDoesNotExist()
-        compose.onNodeWithTag("measurement_setup_name").assert(holds("Measurement")).assert(!refused)
-        compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
-        // The suggested name is selected whole: a tap and the first key typed replace it, never join it.
+        compose.onNodeWithTag("measurement_setup_create").assertIsNotEnabled()
+        compose.onNodeWithTag("measurement_setup_name").assert(holds("")).assert(!refused)
         compose.onNodeWithTag("measurement_setup_name").performClick().performTextInput("Waist")
         compose.onNodeWithTag("measurement_setup_name").assert(holds("Waist"))
-        click("measurement_setup_icon_heart")
-        click("measurement_setup_hue_teal")
-        compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
-        // Its second step, Unit: no unit, greyed, no step, which is changed on the measurement's screen, and the line that says nothing is converted.
-        openUnitStep()
         compose.onNodeWithTag("measurement_setup_unit").assert(holds(string(R.string.measurement_settings_no_unit)))
         compose.onNodeWithTag("measurement_setup_step").assertDoesNotExist()
-        compose.onNodeWithTag("measurement_setup_unit_note").assertTextEquals(string(R.string.measurement_settings_unit_note))
         // A common unit is chosen from the field's list rather than typed.
         click("measurement_setup_unit_menu")
         click("measurement_setup_unit_menu_cm")
         compose.onNodeWithTag("measurement_setup_unit").assert(holds("cm"))
         assertEquals(emptyList<MeasurementConfiguration>(), state.madeMeasurements)
-        compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
-        createFromUnit()
+        compose.onNodeWithTag("measurement_setup_create").assertIsEnabled()
+        click("measurement_setup_create")
 
-        // Created outside the streak, and nothing else was stored. The list is back, with its row and its switch, on.
+        click("top_back")
+        click("home_settings")
         val made = state.madeMeasurements.single()
         assertTrue(made.id, made.id.matches(Regex("msr_[a-z2-9]{4}")))
         val asMade = MeasurementConfiguration(
             made.id,
             "Waist",
-            ViewIcon.Heart,
-            ViewHue.Teal,
+            ViewIcon.Ruler,
+            made.hue,
             unit = "cm",
             step = MeasurementStep("0.5"),
-            rewards = null,
+            rewards = made.rewards,
             whenAway = Dated.always(WhenAway.Due),
             checkpoint = Checkpoint("day", CheckpointTime.Fixed(LocalTime.of(9, 0)), remind = false),
         )
+        assertTrue(made.rewards != null)
         assertEquals(asMade, made)
         assertEquals(AppState(measurements = listOf(testWeightMeasurement(), made), measurementLogs = weights), state)
         compose.onNodeWithTag("measurement_setup").assertDoesNotExist()
@@ -261,12 +241,8 @@ class MadeMeasurementSettingsTest {
         click("top_back")
         compose.onNodeWithTag("measurement_setup_discard_dialog").assertDoesNotExist()
         compose.onNodeWithTag("measurement_setup").assertDoesNotExist()
-        // Back from a setup is the Settings list, not the page that asked what kind.
-        compose.onNodeWithTag("settings_new").assertExists()
-        compose.onNodeWithTag("settings_measurement_new").assertDoesNotExist()
-
-        openSetup()
-        click("measurement_setup_hue_teal")
+        click("settings_measurement_new")
+        type("measurement_setup_name", "Waist")
         click("top_back")
         compose.onNodeWithTag("measurement_setup_discard_dialog").assertExists()
         click("measurement_setup_discard_dialog_stay")
@@ -278,8 +254,8 @@ class MadeMeasurementSettingsTest {
         assertEquals(AppState(measurementLogs = weights).withWeight(), state)
 
         // The next setup starts afresh.
-        openSetup()
-        compose.onNodeWithTag("measurement_setup_name").assert(holds("Measurement"))
+        click("settings_measurement_new")
+        compose.onNodeWithTag("measurement_setup_name").assert(holds(""))
         click("top_back")
         compose.onNodeWithTag("measurement_setup_discard_dialog").assertDoesNotExist()
     }
@@ -291,33 +267,28 @@ class MadeMeasurementSettingsTest {
         click("home_settings")
         openSetup()
         type("measurement_setup_name", "Speed")
-        openUnitStep()
         type("measurement_setup_unit", tooLong)
-        compose.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
-        // Back on Look the name is cleared again: neither step can be left forward now.
-        click("top_back")
+        compose.onNodeWithTag("measurement_setup_create").assertIsNotEnabled()
         type("measurement_setup_name", "")
-        compose.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("measurement_setup_create").assertIsNotEnabled()
 
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
 
         compose.onNodeWithTag("measurement_setup").assertExists()
         compose.onNodeWithTag("measurement_setup_name").assert(holds("")).assert(refused)
-        compose.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("measurement_setup_create").assertIsNotEnabled()
         // Still guarded: what cannot be stored is not thrown away on the way out either.
         click("top_back")
         compose.onNodeWithTag("measurement_setup_discard_dialog").assertExists()
         click("measurement_setup_discard_dialog_stay")
 
-        // With its name Look can be left, and Unit holds what was typed, saying why it is refused.
         type("measurement_setup_name", "Speed")
-        openUnitStep()
         compose.onNodeWithTag("measurement_setup_unit").assert(holds(tooLong)).assert(refused)
-        compose.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("measurement_setup_create").assertIsNotEnabled()
         type("measurement_setup_unit", "km/h")
         compose.onNodeWithTag("measurement_setup_unit").assert(!refused)
-        createFromUnit()
+        click("measurement_setup_create")
 
         val made = state.madeMeasurements.single()
         assertEquals("Speed" to "km/h", made.label to made.unit)
@@ -335,19 +306,19 @@ class MadeMeasurementSettingsTest {
         click("home_settings")
         openSetup()
         type("measurement_setup_name", "Waist")
-        openUnitStep()
         listOf("cm\n", "\ncm", "\tcm", "cm\t", "cm\u0007").forEach { pasted ->
             type("measurement_setup_unit", pasted)
             compose.onNodeWithTag("measurement_setup_unit").assert(holds(pasted)).assert(refused)
-            compose.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
+            compose.onNodeWithTag("measurement_setup_create").assertIsNotEnabled()
         }
         assertEquals(emptyList<MeasurementConfiguration>(), state.madeMeasurements)
         type("measurement_setup_unit", " cm ")
         compose.onNodeWithTag("measurement_setup_unit").assert(!refused)
-        createFromUnit()
+        click("measurement_setup_create")
         val made = state.madeMeasurements.single()
         assertEquals("cm", made.unit)
-
+        click("top_back")
+        click("home_settings")
         click("settings_group_measurement_${made.id}")
         click("measurement_settings_tab_unit")
         listOf("in\n", "\nin", "\tin", "in\t", "in\u0007").forEach { pasted ->

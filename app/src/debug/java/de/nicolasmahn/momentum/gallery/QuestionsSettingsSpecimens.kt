@@ -26,33 +26,25 @@ import de.nicolasmahn.momentum.domain.questions.applyingQuestionsEdits
 import de.nicolasmahn.momentum.domain.questions.starterQuestion
 import de.nicolasmahn.momentum.domain.questions.starterQuestions
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
-import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.feature.checklist.presentation
-import de.nicolasmahn.momentum.feature.questions.presentedQuestions
 import de.nicolasmahn.momentum.feature.settings.ChecklistPage
 import de.nicolasmahn.momentum.feature.settings.MadeQuestionsSettingsPage
 import de.nicolasmahn.momentum.feature.settings.NamedQuestionIds
 import de.nicolasmahn.momentum.feature.settings.QuestionsPart
 import de.nicolasmahn.momentum.feature.settings.QuestionsSettingsDraft
 import de.nicolasmahn.momentum.feature.settings.QuestionsSetup
-import de.nicolasmahn.momentum.feature.settings.QuestionsSetupState
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.reminder.TestReminder
 import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * A questions view in Settings: its setup at each of its four steps, a made view's page and
+ * A questions view in Settings: its creation page, a made view's page and
  * Eating's on each of their four parts, and the Questions part on its own, as a made view's draft
  * changes it and with long fully stored prompts.
  */
 internal val questionsSettingsSpecimens = listOf(
-    // The setup as it opens, then on Questions with its name and one question without its text,
-    // where Next waits, then on Reminders and on Streak with the question typed.
-    GallerySpecimen("QuestionsSetup, step 1 Look") { QuestionsSetupSpecimen(ChecklistPage.Look) },
-    GallerySpecimen("QuestionsSetup, step 2 Questions") { QuestionsSetupSpecimen(ChecklistPage.Items) },
-    GallerySpecimen("QuestionsSetup, step 3 Reminders") { QuestionsSetupSpecimen(ChecklistPage.Reminders) },
-    GallerySpecimen("QuestionsSetup, step 4 Streak") { QuestionsSetupSpecimen(ChecklistPage.Streak) },
+    GallerySpecimen("QuestionsSetup") { QuestionsSetupSpecimen() },
     // The page on each of its parts: Look, its three questions, the reminder on after waking, and
     // the streak a week after it joined.
     GallerySpecimen("MadeQuestionsSettingsPage, Look") { MadeQuestionsSettingsPageSpecimen(ChecklistPage.Look) },
@@ -70,51 +62,25 @@ internal val questionsSettingsSpecimens = listOf(
 
 private val FiveAnswers = listOf("Very bad", "Bad", "Okay", "Good", "Very good")
 
-/**
- * The real setup of a new questions view at one of its four steps, from the starter the app would
- * hand it: the journal, about today, one question with five answers and no text. On Look it is as
- * it opens. On Questions it has its name, and the question still waits for its text, so Next
- * waits and the bar says why. On Reminders and on Streak the question is typed; on Streak the
- * reminder is on and it counts toward the streak, so Create is ready. Create keeps the result on
- * show.
- */
 @Composable
-private fun QuestionsSetupSpecimen(step: ChecklistPage) {
+private fun QuestionsSetupSpecimen() {
     val today = requireNotNull(parseDateKey(FixtureTodayKey))
     val starter = remember { AppState(questions = listOf(DemoEatingQuestions)).starterQuestions("Questions", starterQuestion("Question", FiveAnswers), today) }
-    val state = remember {
-        val question = starter.questions.single()
-        val named = listOf(QuestionsEdit.Rename("Sleep"))
-        val asked = named + QuestionsEdit.RenameQuestion(question.id, "How rested do you feel?")
-        val counting = asked + listOf(QuestionsEdit.SetRemind(true), QuestionsEdit.SetReminderTime(CheckpointTime.AfterWake(15)), QuestionsEdit.JoinRewards)
-        when (step) {
-            ChecklistPage.Items -> QuestionsSetupState(QuestionsSettingsDraft(starter, today, named, unsettled = setOf(question.id)), name = "Sleep", nameTouched = true, step = step)
-            ChecklistPage.Reminders -> QuestionsSetupState(QuestionsSettingsDraft(starter, today, asked), name = "Sleep", nameTouched = true, step = step)
-            ChecklistPage.Streak -> QuestionsSetupState(QuestionsSettingsDraft(starter, today, counting), name = "Sleep", nameTouched = true, step = step)
-            ChecklistPage.Look -> QuestionsSetupState(starter, today)
-        }
-    }
     var created by remember { mutableStateOf<QuestionsConfiguration?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenFrame(height = 860.dp) {
             QuestionsSetup(
                 starter = { starter },
                 today = today,
-                bedtime = Bedtime(LocalTime.of(7, 0), fixedBedtime = null),
-                daysOff = HolidaySchedule(),
                 onCreate = { made, edits ->
                     created = made.applyingEdits(edits, today)
                     ViewWrite.Stored
                 },
                 onClose = {},
-                reminderRow = { edited, _, onRemindChange -> SpecimenReminderRow(edited.checkpoint?.remind == true, onRemindChange) },
-                // The gallery posts nothing: Settings owns the sending and its permission.
-                onSendTest = {},
                 // The specimen is its own page: nothing asks it to leave.
                 leaveRequested = false,
                 onLeaveAnswered = {},
                 onUnsavedWorkChange = {},
-                state = state,
             )
         }
         created?.let { view ->

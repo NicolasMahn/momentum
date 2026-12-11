@@ -19,10 +19,10 @@
     <string name="settings_typed_text_pending">Füg hinzu oder lösch, was du getippt hast.</string>
 
     <string name="settings_new">Etwas Neues erfassen</string>
-    <string name="settings_new_checklist_description">Etwa Medikamente und Zähneputzen oder einmal pro Woche putzen.</string>
-    <string name="settings_new_measurement_description">Etwa dein Gewicht.</string>
-    <string name="settings_new_questions_description">Multiple-Choice-Fragen, die du jeden Tag beantwortest.</string>
-    <string name="settings_new_time_description">Etwa Lesen, Meditieren oder ein Instrument üben.</string>
+    <string name="settings_new_checklist_description">Aufgaben abhaken, etwa am Morgen.</string>
+    <string name="settings_new_measurement_description">Eine Zahl eintragen, etwa dein Gewicht.</string>
+    <string name="settings_new_questions_description">Jeden Tag dieselben Fragen beantworten.</string>
+    <string name="settings_new_time_description">Zeit messen, etwa beim Lesen.</string>
 
     <string name="settings_reminders_title">Erinnerungen</string>
     <string name="settings_allow_notifications">Benachrichtigungen erlauben</string>
@@ -172,14 +172,10 @@
         <item quantity="one">ein Token</item>
         <item quantity="other">%d Tokens</item>
     </plurals>
-    <!-- The first start: a welcome, then Settings' own parts as numbered steps. -->
-    <string name="settings_first_start_welcome">Du entscheidest, was dir wichtig ist. Mo hilft dir, dranzubleiben.</string>
-    <string name="settings_first_start_begin">Los geht’s</string>
-    <!-- The first step: what is tracked, Settings' views and its way to add one. -->
-    <string name="settings_first_start_track">Erfassen</string>
-    <string name="settings_first_start_done">Fertig</string>
-    <!-- Under Activity and Substances in the first start's Track step: examples, as each kind to make has. -->
-    <string name="settings_activity_description">Training und Sport, etwa Fitnessstudio, Laufen oder Klettern.</string>
-    <string name="settings_substances_description">Alkohol, Gras, Nikotin oder Koffein.</string>
-    <string name="settings_new_schedule_description">Punkte, die du zu mehreren Zeiten am Tag abhakst, etwa morgens und abends.</string>
+    <string name="settings_activity_description">Training oder Sport eintragen.</string>
+    <string name="settings_substances_description">Konsum oder Tage ohne Konsum erfassen.</string>
+    <string name="settings_first_question">Was möchtest du erfassen?</string>
+    <string name="settings_scratch">Selbst erstellen</string>
+    <string name="settings_examples">Beispiele</string>
+    <string name="settings_first_restore">Sicherung wiederherstellen</string>
 </resources>

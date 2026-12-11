@@ -7,12 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,7 +32,6 @@ import de.nicolasmahn.momentum.feature.weight.selectedHistoryDay
 import de.nicolasmahn.momentum.feature.weight.transcript
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,7 +45,7 @@ import de.nicolasmahn.momentum.domain.LoggedViewRef
 
 /**
  * A questions view is made, changed, hidden and deleted through the app as a person meets it: the
- * third card under "Track something new", four numbered steps, a page with four parts over one
+ * creation from "Track something new", a page with four parts over one
  * Save, the hide switch on its row and Delete with its answers.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -93,58 +88,19 @@ class MadeQuestionsSettingsTest {
         click("settings_questions_new")
     }
 
-    /** The one question a setup starts with, read from the field its text is typed in. */
-    private fun starterQuestionTag(): String =
-        compose.transcript().single { it.startsWith("[questions_setup_question_") && "_text]" in it }.substringAfter("[").substringBefore("_text]")
-
     private fun made(): QuestionsConfiguration = state.madeQuestions.single()
 
     @Test
-    fun aQuestionsViewIsMadeInFourStepsAndHasItsRowItsTileAndItsScreen() {
+    fun aQuestionsViewOpensForItsFirstRecord() {
         compose.setContent { App() }
         openSetup()
-
-        compose.onNodeWithTag("questions_setup_tab_look").assertTextEquals("1 Look").assertIsSelected()
-        compose.onNodeWithTag("questions_setup_tab_questions").assertTextEquals("2 Questions").assertIsEnabled()
-        compose.onNodeWithTag("questions_setup_tab_reminders").assertTextEquals("3 Reminders")
-        compose.onNodeWithTag("questions_setup_tab_streak").assertTextEquals("4 Streak")
-        // It opens with the kind's name, so it can go on as it is.
-        compose.onNodeWithTag("questions_setup_name").assertTextContains("Questions")
-        compose.onNodeWithTag("questions_setup_next").assertIsEnabled()
         type("questions_setup_name", "Sleep")
-        click("questions_setup_next")
-
-        // Step 2: about today, and one question with the five default answers and no text yet, which the step waits for.
-        compose.onNodeWithTag("questions_setup_tab_questions").assertIsSelected()
-        compose.onNodeWithTag("questions_setup_about_today").assertIsSelected()
-        val question = starterQuestionTag()
-        assertEquals("[${question}_text] field=\"\"", line("${question}_text"))
-        assertEquals(
-            listOf("Very bad", "Bad", "Okay", "Good", "Very good"),
-            compose.transcript().filter { it.startsWith("[${question}_answer_") && "field=" in it }.map { it.substringAfter("field=\"").substringBefore("\"") },
-        )
-        compose.onNodeWithTag("questions_setup_next").assertIsNotEnabled()
-        // A step that is not ready says why only when its button is pressed.
-        compose.onNodeWithTag("questions_setup_next").performClick()
+        compose.onNodeWithTag("questions_setup_create").assertIsNotEnabled().performClick()
         compose.waitForIdle()
-        assertEquals("[questions_setup_hint] text=\"Give every question and answer its text to continue\"", line("questions_setup_hint"))
-        compose.onNodeWithTag("${question}_remove").assertIsNotEnabled()
-
-        type("${question}_text", "How rested do you feel?")
+        compose.onNodeWithTag("questions_setup_hint").assertExists()
+        type("questions_setup_question_0", "How rested do you feel?")
+        compose.onNodeWithTag("questions_setup_question_1").assertExists()
         compose.onNodeWithTag("questions_setup_hint").assertDoesNotExist()
-        click("questions_setup_about_yesterday")
-        click("questions_setup_next")
-
-        // Step 3: the reminder is a made measurement's, off at 09:00. Made today about yesterday, today asks about no day.
-        compose.onNodeWithTag("questions_setup_tab_reminders").assertIsSelected()
-        compose.onNodeWithTag("questions_setup_reminder").assertIsOff()
-        compose.onNodeWithTag("questions_setup_reminder_preview_title").assertDoesNotExist()
-        compose.onNodeWithTag("questions_setup_reminder_test").assertIsNotEnabled()
-        click("questions_setup_next")
-
-        // Step 4: the streak, and Create.
-        compose.onNodeWithTag("questions_setup_tab_streak").assertIsSelected()
-        click("questions_setup_rewards")
         compose.onNodeWithTag("questions_setup_create").assertIsEnabled()
         assertEquals(emptyList<QuestionsConfiguration>(), state.madeQuestions)
         click("questions_setup_create")
@@ -153,43 +109,30 @@ class MadeQuestionsSettingsTest {
         assertEquals("Sleep", view.label)
         assertEquals("How rested do you feel?", view.questions.single().text)
         assertEquals(listOf("Very bad", "Bad", "Okay", "Good", "Very good"), view.questions.single().answers.map { it.label })
-        assertEquals(AboutDay.Yesterday, view.about.on(today))
+        assertEquals(AboutDay.Today, view.about.on(today))
         assertEquals(today, view.madeOn)
         assertEquals(listOf(RewardPeriod(today)), view.rewards?.periods)
 
-        // The setup closed onto the list, where the view has its row with the hide switch.
-        compose.onNodeWithTag("questions_setup").assertDoesNotExist()
-        compose.onNodeWithTag("settings_group_questions_${view.id}").assertExists()
-        compose.onNodeWithTag("settings_feature_questions_${view.id}").assertIsOn()
-
-        // Its tile opens its screen on today, since yesterday is before it was made.
-        click("top_back")
-        click("home_questions_${view.id}")
         assertTrue(compose.transcript().toString(), "text=\"How rested do you feel?\"" in compose.transcript())
         assertEquals(today.toString(), compose.transcript().selectedHistoryDay("questions_${view.id}"))
         compose.onNodeWithTag("questions_${view.id}_selected_day").assertDoesNotExist()
     }
 
-    /** A setup under way survives process death with its ID, its step and what was typed, and creates the view once. */
+    /** A setup under way survives process death with what was typed, and creates the view once. */
     @Test
     fun aSetupUnderWaySurvivesProcessDeath() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { App() }
         openSetup()
         type("questions_setup_name", "Sleep")
-        click("questions_setup_next")
-        val question = starterQuestionTag()
-        type("${question}_text", "How rested do you feel?")
+        type("questions_setup_question_0", "How rested do you feel?")
 
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
 
-        compose.onNodeWithTag("questions_setup_tab_questions").assertIsSelected()
-        assertEquals("[${question}_text] field=\"How rested do you feel?\"", line("${question}_text"))
-        click("questions_setup_next")
-        click("questions_setup_next")
+        assertEquals("[questions_setup_question_0] field=\"How rested do you feel?\"", line("questions_setup_question_0"))
         click("questions_setup_create")
-        assertEquals(question.removePrefix("questions_setup_question_"), made().questions.single().id)
+        assertEquals("How rested do you feel?", made().questions.single().text)
         assertEquals("Sleep", made().label)
     }
 
@@ -295,21 +238,12 @@ class MadeQuestionsSettingsTest {
     fun theSetupSpeaksGermanAndNamesTheDefaultAnswersInIt() {
         compose.setContent { App() }
         openSetup()
-        compose.onNodeWithTag("questions_setup_tab_questions").assertTextEquals("2 Fragen")
         type("questions_setup_name", "Schlaf")
-        click("questions_setup_next")
-        val question = starterQuestionTag()
-        // A step that is not ready says why only when its button is pressed.
-        compose.onNodeWithTag("questions_setup_next").performClick()
-        compose.waitForIdle()
-        assertEquals("[questions_setup_hint] text=\"Gib jeder Frage und jeder Antwort einen Text, um weiterzugehen\"", line("questions_setup_hint"))
-        type("${question}_text", "Wie erholt bist du?")
-        click("questions_setup_next")
-        click("questions_setup_next")
+        type("questions_setup_question_0", "Wie erholt bist du?")
         click("questions_setup_create")
 
         assertEquals(listOf("Sehr schlecht", "Schlecht", "Okay", "Gut", "Sehr gut"), made().questions.single().answers.map { it.label })
-        assertNull(made().rewards)
+        assertEquals(listOf(RewardPeriod(today)), made().rewards?.periods)
         assertFalse(made().checkpoint?.remind ?: true)
     }
 }

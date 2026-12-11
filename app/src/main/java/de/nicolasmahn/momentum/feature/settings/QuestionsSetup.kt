@@ -1,87 +1,76 @@
 package de.nicolasmahn.momentum.feature.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import de.nicolasmahn.momentum.R
-import de.nicolasmahn.momentum.domain.LoggedView
-import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.questions.MaximumQuestionTextLength
+import de.nicolasmahn.momentum.domain.questions.QuestionsPerView
+import de.nicolasmahn.momentum.domain.questions.isValidQuestionText
+import de.nicolasmahn.momentum.domain.questions.starterQuestion
 import de.nicolasmahn.momentum.domain.questions.QuestionsConfiguration
 import de.nicolasmahn.momentum.domain.questions.QuestionsEdit
-import de.nicolasmahn.momentum.domain.reminder.Bedtime
-import de.nicolasmahn.momentum.reminder.TestReminder
 import java.time.LocalDate
 
-/**
- * The state of a new questions view's guided setup ([LoggedViewSetupState]), which walks the four
- * parts of its page. Look waits for a name. Questions waits for every question to have its text
- * and every answer its label; there is always a question with two answers to give them to, since
- * the starter brings one and the last of each cannot be removed. The other two ask for nothing.
- *
- * The starter's question has five answers and no text of its own yet, so its field starts
- * unsettled, which alone is nothing typed or chosen.
- */
 internal class QuestionsSetupState(
     form: QuestionsSettingsDraft,
     name: String? = null,
     nameTouched: Boolean = false,
-    step: ChecklistPage = LoggedViewParts.first(),
-) : LoggedViewSetupState<QuestionsConfiguration, QuestionsEdit, QuestionsSettingsDraft>(form, LoggedViewParts, name, nameTouched, step) {
-    constructor(starter: QuestionsConfiguration, today: LocalDate) : this(QuestionsSettingsDraft(starter, today, unsettled = starter.untypedFields), name = starter.label)
+) : LoggedViewSetupState<QuestionsConfiguration, QuestionsEdit, QuestionsSettingsDraft>(form, name, nameTouched) {
+    constructor(starter: QuestionsConfiguration, today: LocalDate) : this(QuestionsSettingsDraft(starter, today))
 
-    override val formTouched: Boolean get() = form.isDirty || form.unsettled != starter.untypedFields
+    override val valid: Boolean get() = texts.entriesToCreate().let { it.size in QuestionsPerView && it.all(::isValidQuestionText) }
 
-    override fun isComplete(step: ChecklistPage): Boolean = when (step) {
-        ChecklistPage.Look -> name != null
-        ChecklistPage.Items -> form.unsettled.isEmpty()
-        ChecklistPage.Reminders, ChecklistPage.Streak -> true
+    var texts: List<String> by mutableStateOf(emptyList())
+    override val formTouched: Boolean get() = form.hasUnsavedWork || texts.any { it.isNotBlank() }
+
+    override fun creationEdits(): List<QuestionsEdit> = buildList {
+        addAll(form.edits)
+        val first = starter.questions.single()
+        val prompts = texts.entriesToCreate()
+        add(QuestionsEdit.RenameQuestion(first.id, prompts.first()))
+        val taken = mutableSetOf(first.id)
+        prompts.drop(1).forEach { text ->
+            val question = starterQuestion(text, first.answers.map { it.label }, taken)
+            taken += question.id
+            add(QuestionsEdit.AddQuestion(question))
+        }
+        add(QuestionsEdit.JoinRewards)
     }
 
-    /** Whether [step] waits for a question's or an answer's text: the Questions step, and the last one, which creates the whole form. */
-    fun waitsForText(step: ChecklistPage): Boolean = (step == ChecklistPage.Items || steps.isLast(step)) && !isComplete(ChecklistPage.Items)
-
     companion object {
-        val Saver: Saver<QuestionsSetupState, Any> = setupStateSaver(QuestionsSettingsDraft.Saver, ::QuestionsSetupState)
+        private val formSaver = setupStateSaver(QuestionsSettingsDraft.Saver, ::QuestionsSetupState)
+        val Saver: Saver<QuestionsSetupState, Any> = listSaver(
+            save = { state ->
+                val scope = this
+                listOf(requireNotNull(with(formSaver) { scope.save(state) }), ArrayList(state.texts))
+            },
+            restore = { saved ->
+                requireNotNull(formSaver.restore(saved[0])).apply { texts = (saved[1] as List<*>).map { it as String } }
+            },
+        )
     }
 }
 
-/** The fields of a starter that hold no text yet: each of its questions', whose text is still to be typed. */
-private val QuestionsConfiguration.untypedFields: Set<String> get() = questions.mapTo(LinkedHashSet()) { it.id }
-
-/**
- * A new questions view set up in four numbered steps, the four parts of its page in order
- * ([MadeQuestionsPart]) over one draft ([LoggedViewSetup]): Look, Questions, Reminders, Streak. It
- * starts from [starter], a one-time copy of sensible defaults under the ID it will keep, with one
- * question that has five answers and no text yet, and nothing is stored until [onCreate] says it
- * is. Look's step waits for a name, the Questions step for every question's and every answer's
- * text, which the bar says while it waits.
- *
- * [reminderRow], [onSendTest], [bedtime] and [daysOff] are the page's. A test sent here is of a
- * view that does not exist yet, so nothing says it opens and its tap opens the app where it was.
- *
- * The setup keeps its own [state], across process death too. A host that shows a setup already
- * under way, as the gallery shows each step, hands one in, and [starter] is then not asked.
- */
 @Composable
 internal fun QuestionsSetup(
     starter: () -> QuestionsConfiguration,
     today: LocalDate,
-    bedtime: Bedtime,
-    daysOff: HolidaySchedule,
     onCreate: (starter: QuestionsConfiguration, edits: List<QuestionsEdit>) -> ViewWrite,
-    onClose: () -> Unit,
-    reminderRow: @Composable (LoggedView, String, (Boolean) -> Unit) -> Unit,
-    onSendTest: (TestReminder.AtCheckpoint) -> Unit,
+    onClose: (String) -> Unit,
     leaveRequested: Boolean,
     onLeaveAnswered: (discard: Boolean) -> Unit,
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
-    state: QuestionsSetupState = rememberSaveable(saver = QuestionsSetupState.Saver) { QuestionsSetupState(starter(), today) },
 ) {
-    val textNeeded = stringResource(R.string.questions_setup_text_needed)
+    val state = rememberSaveable(saver = QuestionsSetupState.Saver) { QuestionsSetupState(starter(), today) }
     LoggedViewSetup(
         state = state,
         today = today,
@@ -99,24 +88,22 @@ internal fun QuestionsSetup(
         onUnsavedWorkChange = onUnsavedWorkChange,
         modifier = modifier,
         message = message,
-        hint = textNeeded.takeIf { state.waitsForText(state.steps.step) }?.let { BarLine(it, "questions_setup_hint") },
-        stepName = { QuestionsOwnPart.nameOf(it) },
-        partTagName = QuestionsOwnPart::tagNameOf,
-    ) { step, draft, onPickTime, nameField ->
-        MadeQuestionsPart(
-            part = step,
-            view = draft,
-            draft = state.form,
-            today = today,
-            // Nothing of the view is stored yet, so nothing names an ID its questions could take.
-            named = NamedQuestionIds(),
-            bedtime = bedtime,
-            daysOff = daysOff,
-            testTag = "questions_setup",
-            reminderRow = reminderRow,
-            onSendTest = onSendTest,
-            onPickTime = onPickTime,
-            nameField = nameField,
+        hint = when {
+            state.texts.none { it.isNotBlank() } -> stringResource(R.string.questions_settings_question_missing)
+            !state.canCreate -> stringResource(R.string.questions_settings_text_invalid, MaximumQuestionTextLength)
+            else -> null
+        },
+    ) { draft ->
+        val invalid = stringResource(R.string.questions_settings_text_invalid, MaximumQuestionTextLength)
+        GrowingFields(
+            values = state.texts,
+            onChange = { state.texts = it },
+            label = stringResource(R.string.questions_settings_question),
+            testTag = "questions_setup_question",
+            limit = QuestionsPerView.last,
+            error = { text -> invalid.takeIf { text.isNotBlank() && !isValidQuestionText(text.trim()) } },
         )
+        val answers = draft.questions.single().answers
+        EditorNote(stringResource(R.string.setup_question_answers, answers.first().label, answers.last().label))
     }
 }

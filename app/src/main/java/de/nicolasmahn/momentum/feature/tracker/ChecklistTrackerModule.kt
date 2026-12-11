@@ -21,7 +21,6 @@ import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.domain.checklist.recordJudgedOn
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
-import de.nicolasmahn.momentum.domain.checklist.asSchedule
 import de.nicolasmahn.momentum.feature.settings.ChecklistEditor
 import de.nicolasmahn.momentum.feature.settings.ChecklistSetup
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
@@ -107,36 +106,21 @@ internal class ChecklistTrackerModule(
             }
         }
     }
-    override val creation: TrackerCreation = checklistCreation(schedule = false)
-
-    // One kind underneath: a schedule is a checklist that starts with times of day to tick at.
-    override val creations: List<TrackerCreation> = listOf(creation, checklistCreation(schedule = true))
-
-    private fun checklistCreation(schedule: Boolean): TrackerCreation = object : TrackerCreation {
+    override val creation: TrackerCreation = object : TrackerCreation {
         override val typeId = this@ChecklistTrackerModule.typeId
-        override val variant = ScheduleVariant.takeIf { schedule }
-        override val title = uiText(if (schedule) R.string.checklist_schedule_destination else R.string.checklist_destination)
-        override val pageTitle = uiText(if (schedule) R.string.checklist_schedule_settings_new else R.string.checklist_settings_new)
-        override val description = uiText(if (schedule) R.string.settings_new_schedule_description else R.string.settings_new_checklist_description)
-        override val icon = (if (schedule) ViewIcon.Schedule else ViewIcon.Checklist).vector
-        override val testTag = if (schedule) "settings_schedule_new" else "settings_checklist_new"
+        override val title = uiText(R.string.checklist_destination)
+        override val pageTitle = uiText(R.string.checklist_settings_new)
+        override val description = uiText(R.string.settings_new_checklist_description)
+        override val icon = ViewIcon.Checklist.vector
+        override val testTag = "settings_checklist_new"
+
         @Composable override fun Setup(host: TrackerSettingsHost) {
             val context = LocalContext.current
             ChecklistSetup(
-                starter = {
-                    if (schedule) starter(context.getString(R.string.checklist_schedule_new_label)).asSchedule()
-                    else starter(context.getString(R.string.checklist_new_label))
-                },
+                starter = { starter(context.getString(R.string.checklist_new_label)) },
                 today = host.today,
-                bedtime = host.bedtime,
-                mood = mood,
-                progress = progress,
                 onCreate = onCreate,
-                onClose = host.onClose,
-                reminderRow = { edited, checkpoint, onChange ->
-                    host.reminderRow(TrackerReminderRow(TrackerReminderRef(TrackerRef(typeId, edited.id), checkpoint.id), edited.label, checkpoint, "checklist_editor_checkpoint_${checkpoint.id}_reminder", "checklist_editor_checkpoint_${checkpoint.id}_timing"), onChange)
-                },
-                onSendTest = { test -> host.sendTest { context.sendTestReminder(test) } },
+                onClose = { host.onCreated(TrackerRef(typeId, it)) },
                 leaveRequested = host.leaveRequested,
                 onLeaveAnswered = host.onLeaveAnswered,
                 onUnsavedWorkChange = host.onUnsavedWorkChange,
@@ -146,5 +130,3 @@ internal class ChecklistTrackerModule(
         }
     }
 }
-
-private const val ScheduleVariant = "schedule"

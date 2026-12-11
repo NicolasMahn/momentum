@@ -23,12 +23,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/**
- * The gallery shows a time view's setup at each of its four steps, a made view's page and
- * Reading's on each of their four parts, the Goal part and the Streak part on their own, and a
- * joined view on Home and on the token page. Each specimen is the real component, opened where its
- * name says.
- */
 @RunWith(RobolectricTestRunner::class)
 class TimeSettingsSpecimensTest {
     @get:Rule
@@ -51,36 +45,13 @@ class TimeSettingsSpecimensTest {
     fun theSetupAndThePageOpenWhereTheirNamesSay() {
         compose.setContent { WorkoutTrackerTheme { shown?.let { specimen -> key(specimen.name) { specimen.content() } } } }
 
-        show("TimeSetup, step 1 Look")
-        compose.onNodeWithTag("time_setup_tab_look").assertIsSelected().assertTextEquals("1 Look")
-        compose.onNodeWithTag("time_setup_motif_none").assertIsSelected()
-        compose.onNodeWithTag("time_setup_tab_goal").assertTextEquals("2 Goal").assertIsEnabled()
-        compose.onNodeWithTag("time_setup_next").assertIsEnabled()
-
-        show("TimeSetup, step 2 Goal")
-        compose.onNodeWithTag("time_setup_tab_goal").assertIsSelected()
+        show("TimeSetup")
+        compose.onNodeWithTag("time_setup_create").assertIsNotEnabled()
+        compose.onNodeWithTag("time_setup_name").performTextReplacement("Example")
         compose.onNodeWithTag("time_setup_goal").assertExists()
-        compose.onNodeWithTag("time_setup_goal_note").assertTextEquals("60 minutes in a week earn a token. More minutes earn up to 2 tokens a week.")
-        // Text that is no goal holds the step, and a goal lets it go on.
         compose.onNodeWithTag("time_setup_goal").performTextReplacement("an hour")
-        compose.waitForIdle()
-        compose.onNodeWithTag("time_setup_next").assertIsNotEnabled()
+        compose.onNodeWithTag("time_setup_create").assertIsNotEnabled()
         compose.onNodeWithTag("time_setup_goal").performTextReplacement("90")
-        compose.waitForIdle()
-        compose.onNodeWithTag("time_setup_next").assertIsEnabled()
-
-        show("TimeSetup, step 3 Reminders")
-        compose.onNodeWithTag("time_setup_tab_reminders").assertIsSelected().assertTextEquals("3 Reminders")
-        compose.onNodeWithTag("time_setup_reminder_preview_title").assertTextEquals("Piano")
-        compose.onNodeWithTag("time_setup_reminder_preview_text").assertTextEquals("90 minutes to go this week")
-
-        show("TimeSetup, step 4 Streak")
-        compose.onNodeWithTag("time_setup_tab_streak").assertIsSelected().assertTextEquals("4 Streak")
-        compose.onNodeWithTag("time_setup_rewards").assertIsOn()
-        compose.onNodeWithTag("time_setup_max_passes_value").assertTextEquals("3")
-        compose.onNodeWithTag("time_setup_every_kept_days_value").assertDoesNotExist()
-        compose.onNodeWithTag("time_setup_step_1_minutes").assertTextEquals("90 min")
-        compose.onNodeWithTag("time_setup_step_2_tokens_value").assertTextEquals("+1")
         compose.onNodeWithTag("time_setup_create").assertIsEnabled()
 
         show("MadeTimeSettingsPage, Look")

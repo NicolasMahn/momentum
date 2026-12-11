@@ -1,0 +1,145 @@
+package de.nicolasmahn.momentum.app
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.time.currentHabitDate
+import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
+import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.checklist.addChecklist
+import de.nicolasmahn.momentum.domain.checklist.applyingEdits
+import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
+import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
+import de.nicolasmahn.momentum.domain.measurement.addMeasurement
+import de.nicolasmahn.momentum.domain.measurement.applyingMeasurementEdits
+import de.nicolasmahn.momentum.domain.compatibility.madeMeasurements
+import de.nicolasmahn.momentum.domain.measurement.withWeight
+import de.nicolasmahn.momentum.feature.settings.ViewWrite
+import de.nicolasmahn.momentum.feature.weight.transcript
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class CreationFlowTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val today = currentHabitDate()
+    private var state by mutableStateOf(AppState().withWeight())
+
+    /** What each press of Create came to, and the ID it was asked under. */
+    private var outcomes = ArrayDeque<ViewWrite>()
+    private val askedUnder = mutableListOf<String>()
+
+    @Composable
+    private fun App() {
+        WorkoutTrackerTheme {
+            MomentumApp(
+                state = state,
+                onStateChange = { state = it; true },
+                onActivitySave = ActivitySaveNotExpected,
+                onChecklistCreate = { starter, edits ->
+                    state = state.addChecklist(starter).applyingEdits(starter.id, edits, today)
+                    true
+                },
+                onMeasurementCreate = { starter: MeasurementConfiguration, edits: List<MeasurementEdit> ->
+                    askedUnder += starter.id
+                    val outcome = outcomes.removeFirstOrNull() ?: ViewWrite.Stored
+                    if (outcome != ViewWrite.NotStored) state = state.addMeasurement(starter).applyingMeasurementEdits(starter.id, edits, today)
+                    outcome
+                },
+            )
+        }
+    }
+
+    private fun click(tag: String) {
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    private fun openSetup() {
+        click("home_settings")
+        click("settings_new")
+        click("settings_measurement_new")
+    }
+
+    private fun line(tag: String): String = compose.transcript().single { it.startsWith("[$tag]") }
+
+    private fun string(id: Int): String = context.getString(id)
+
+    /**
+     * A Create taken back leaves nothing: the setup stays open, says it could not save and
+     * keeps its ID, and the next press creates the measurement once, under that ID.
+     */
+    @Test
+    fun aCreateTakenBackKeepsTheSetupAndItsIdToTryAgain() {
+        outcomes = ArrayDeque(listOf(ViewWrite.NotStored))
+        compose.setContent { App() }
+        openSetup()
+        compose.onNodeWithTag("measurement_setup_name").performTextReplacement("Waist")
+
+        click("measurement_setup_create")
+        compose.onNodeWithTag("measurement_setup").assertExists()
+        assertEquals("[measurement_setup_error] text=\"${string(R.string.settings_error_view)}\"", line("measurement_setup_error"))
+        assertEquals(emptyList<MeasurementConfiguration>(), state.madeMeasurements)
+
+        click("measurement_setup_create")
+        assertEquals(2, askedUnder.size)
+        assertEquals(askedUnder[0], askedUnder[1])
+        assertEquals(askedUnder[0], state.madeMeasurements.single().id)
+        compose.onNodeWithTag("measurement_setup").assertDoesNotExist()
+    }
+
+    /**
+     * A creation stored without the alarm it asked for is made: the setup closes as after any
+     * creation, never saying that nothing was made.
+     */
+    @Test
+    fun aCreateStoredWithoutItsAlarmIsMadeAndClosesTheSetup() {
+        outcomes = ArrayDeque(listOf(ViewWrite.StoredWithoutAlarm))
+        compose.setContent { App() }
+        openSetup()
+        compose.onNodeWithTag("measurement_setup_name").performTextReplacement("Waist")
+
+        click("measurement_setup_create")
+
+        val made = state.madeMeasurements.single()
+        compose.onNodeWithTag("measurement_setup").assertDoesNotExist()
+        assertEquals(listOf(made.id), askedUnder)
+    }
+
+    @Test
+    fun aChecklistCanBeCreatedFromTwoTypedRowsAfterRestoration() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { App() }
+        click("home_settings")
+        click("settings_new")
+        click("settings_checklist_new")
+        compose.onNodeWithTag("checklist_setup_name").performTextReplacement("Plants")
+        compose.onNodeWithTag("checklist_setup_create").assertIsNotEnabled().performClick()
+        compose.waitForIdle()
+        assertEquals("[checklist_setup_hint] text=\"${string(R.string.checklist_setup_items_needed)}\"", line("checklist_setup_hint"))
+        compose.onNodeWithTag("checklist_setup_item_0_0").performTextReplacement("Water")
+        compose.onNodeWithTag("checklist_setup_item_0_1").performTextReplacement("Prune")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        click("checklist_setup_create")
+        assertEquals(listOf("Water", "Prune"), state.checklists.single().items.map { it.label })
+    }
+}

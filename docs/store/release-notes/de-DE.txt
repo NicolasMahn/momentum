@@ -1,7 +1,1 @@
-Checklisten können wöchentlich sein (unter „Punkte“).
-Mo ist vielfach neu gezeichnet und im Widget ganz zu sehen; fehlt es, füge es neu hinzu.
-Sicherungen häufen sich nicht mehr an.
-Neues hat gleich einen Namen: behalte oder ändere ihn.
-Reading: vor Sonntag keine Erinnerung an Lesetagen; „Zz“ stellt Mo heute stumm, auch auf Home. Sonntags Haken erst beim Wochenziel, sonst deckt ein Token.
-Kalender zeigen keine Ruhetage mehr.
-Schrittweite von − und + jetzt am Messwert und im Training.
+Starte mit einer Checkliste, einem Messwert, einer Frage, einem Timer, einer Aktivität oder einer Substanz. Oder wähle Teile eines Beispiels aus. Auf einer Seite richtest du alles Nötige ein und gelangst direkt zum heutigen Tag. Mehr kannst du auf der Startseite oder in den Einstellungen hinzufügen. Erinnerungen und Schlafzeiten haben Zeit. Nach drei Tagen mit Einträgen fragt Momentum nach einer Sicherung, danach höchstens noch einmal.

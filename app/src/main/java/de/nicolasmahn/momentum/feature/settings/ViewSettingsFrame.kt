@@ -2,18 +2,12 @@ package de.nicolasmahn.momentum.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
@@ -24,8 +18,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumActionBar
@@ -71,17 +63,9 @@ internal sealed interface ViewDelete {
  * The parts are shown in the one order every view has them in, whichever order they are given in,
  * and a part a view lacks is simply not there. The page owns which one is [selected]; each keeps
  * its fields while another is looked at, by [pageKey], so no page ever hands them to another, and
- * only the one shown is composed, so only it exists for TalkBack. A setup names its steps through
- * [partLabel] and holds the ones ahead back through [partEnabled].
+ * only the one shown is composed, so only it exists for TalkBack. A single page needs no tab row.
  *
- * Whichever way a part is chosen, by its tab or by Next, it opens at its top.
- *
- * A view being set up for the first time ([walksParts]) is walked part by part: until its last
- * part the bar offers Next in place of the page's [buttons], so Save is pressed once everything
- * was seen and not after the first part, before its reminders were ever shown. An existing view
- * is opened to change one thing, so there Save is under every part. A level of a part that makes
- * something, such as a new activity, puts its own action in the bar instead ([barButton]), so the
- * bar never offers to go on past what is half made.
+ * A nested editor, such as a new activity, supplies its own action ([barButton]).
  *
  * The bar is a [MomentumActionBar]: Delete where [delete] offers it, then the page's [buttons],
  * each a [MomentumBarAction]. It says what went wrong ([error]) while it lasts, and what the page
@@ -98,7 +82,7 @@ internal sealed interface ViewDelete {
  * row and over the bar, which both stay where they are.
  *
  * Tags follow from [testTag], the page's own: the note is `<testTag>_note`, the question
- * `<testTag>_discard_dialog`, Delete `<testTag>_delete`, the walk's Next `<testTag>_next`.
+ * `<testTag>_discard_dialog`, Delete `<testTag>_delete`.
  * A tab's comes from [partTestTag], since a view may call a part by a word of its own.
  */
 @Composable
@@ -122,10 +106,8 @@ internal fun ViewSettingsFrame(
     note: String? = null,
     hint: BarLine? = null,
     partLabel: @Composable (ChecklistPage) -> String = { stringResource(it.label) },
-    partEnabled: (ChecklistPage) -> Boolean = { true },
     dialogs: @Composable () -> Unit = {},
     scrollKey: Any? = null,
-    walksParts: Boolean = LocalSettingUp.current,
     barButton: BarButton? = null,
     part: @Composable (ChecklistPage) -> Unit,
 ) {
@@ -162,13 +144,12 @@ internal fun ViewSettingsFrame(
                 ) {
                     if (note != null) NoteText(text = note, testTag = "${testTag}_note")
 
-                    MomentumTabs(
+                    if (shownParts.size > 1) MomentumTabs(
                         tabs = shownParts,
                         selected = selected,
                         onSelect = onSelect,
                         label = partLabel,
                         testTag = partTestTag,
-                        enabled = partEnabled,
                     )
 
                     partStates.SaveableStateProvider("$pageKey/${selected.name}") { part(selected) }
@@ -180,20 +161,12 @@ internal fun ViewSettingsFrame(
                     waitingFor = hint.takeIf { barButton == null },
                     leading = { if (delete is ViewDelete.Offered) DeleteButton(delete, testTag = "${testTag}_delete") },
                 ) {
-                    val after = shownParts.getOrNull(shownParts.indexOf(selected) + 1)
                     if (barButton != null) {
                         MomentumBarAction(
                             text = barButton.text,
                             onClick = barButton.onClick,
                             ready = barButton.enabled,
                             testTag = barButton.testTag,
-                        )
-                    } else if (walksParts && after != null) {
-                        MomentumBarAction(
-                            text = stringResource(R.string.checklist_setup_next),
-                            onClick = { onSelect(after) },
-                            ready = partEnabled(after),
-                            testTag = "${testTag}_next",
                         )
                     } else {
                         buttons()
@@ -209,9 +182,6 @@ internal fun ViewSettingsFrame(
  * then: with nothing recorded there are no earlier days for the old rules to keep.
  */
 internal val LocalRecordsExist = staticCompositionLocalOf { true }
-
-/** Whether the views opened now are being set up for the first time, as in the first start. */
-internal val LocalSettingUp = staticCompositionLocalOf { false }
 
 /** Delete is the rare way out, so it stays small and to the side, as Back does in setup. */
 @Composable

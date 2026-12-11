@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextReplacement
 import de.nicolasmahn.momentum.app.AppDestination
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import org.junit.Rule
@@ -19,12 +20,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/**
- * The gallery shows a measurement's setup at each of its four steps, its page on each of its four
- * parts, the Unit part on its own and Weight's page on Unit and Streak, and a checklist's setup still, which
- * walks its four on the same stepping. Each specimen is the real component, opened where its name
- * says.
- */
 @RunWith(RobolectricTestRunner::class)
 class SetupAndPageSpecimensTest {
     @get:Rule
@@ -42,28 +37,10 @@ class SetupAndPageSpecimensTest {
     fun eachSpecimenOpensWhereItsNameSays() {
         compose.setContent { WorkoutTrackerTheme { shown?.let { specimen -> key(specimen.name) { specimen.content() } } } }
 
-        show("MeasurementSetup, step 1 Look")
-        compose.onNodeWithTag("measurement_setup_tab_look").assertIsSelected().assertTextEquals("1 Look")
-        compose.onNodeWithTag("measurement_setup_tab_unit").assertIsEnabled()
-        compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
-
-        show("MeasurementSetup, step 2 Unit")
-        compose.onNodeWithTag("measurement_setup_tab_unit").assertIsSelected().assertTextEquals("2 Unit")
-        compose.onNodeWithTag("measurement_setup_tab_reminders").assertIsEnabled()
+        show("MeasurementSetup")
+        compose.onNodeWithTag("measurement_setup_create").assertIsNotEnabled()
+        compose.onNodeWithTag("measurement_setup_name").performTextReplacement("Example")
         compose.onNodeWithTag("measurement_setup_unit").assertExists()
-        compose.onNodeWithTag("measurement_setup_step").assertDoesNotExist()
-        compose.onNodeWithTag("measurement_setup_unit_note").assertExists()
-        compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
-
-        show("MeasurementSetup, step 3 Reminders")
-        compose.onNodeWithTag("measurement_setup_tab_reminders").assertIsSelected().assertTextEquals("3 Reminders")
-        compose.onNodeWithTag("measurement_setup_tab_streak").assertIsEnabled()
-        compose.onNodeWithTag("measurement_setup_reminder_preview_title").assertTextEquals("Waist")
-        compose.onNodeWithTag("measurement_setup_next").assertIsEnabled()
-
-        show("MeasurementSetup, step 4 Streak")
-        compose.onNodeWithTag("measurement_setup_tab_streak").assertIsSelected().assertTextEquals("4 Streak")
-        compose.onNodeWithTag("measurement_setup_rewards").assertIsOn()
         compose.onNodeWithTag("measurement_setup_create").assertIsEnabled()
 
         show("MadeMeasurementSettingsPage, Look")
@@ -112,9 +89,9 @@ class SetupAndPageSpecimensTest {
         compose.onNodeWithTag("measurement_settings_away_due").assertExists()
 
         show("ChecklistSetup")
-        compose.onNodeWithTag("checklist_setup_step_look").assertIsSelected().assertTextEquals("1 Look")
-        compose.onNodeWithTag("checklist_setup_step_streak").assertTextEquals("4 Streak")
-        compose.onNodeWithTag("checklist_setup_next").assertIsEnabled()
+        compose.onNodeWithTag("checklist_setup_name").assertExists()
+        compose.onNodeWithTag("checklist_setup_item_0_0").assertExists()
+        compose.onNodeWithTag("checklist_setup_create").assertIsNotEnabled()
         compose.onNodeWithTag("measurement_settings_rewards").assertDoesNotExist()
     }
 

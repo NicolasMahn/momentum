@@ -1,0 +1,6 @@
+<resources>
+    <string name="setup_question_answers">Each question has five answers, from “%1$s” to “%2$s”.</string>
+    <string name="setup_time_of_day">Time of day</string>
+    <string name="setup_split">Split by time of day</string>
+    <string name="setup_add_time">Add another time of day</string>
+</resources>

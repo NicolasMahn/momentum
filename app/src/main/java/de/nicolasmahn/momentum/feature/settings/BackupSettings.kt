@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun BackupSettings() {
+internal fun BackupSettings(openRestore: Boolean = false) {
     val context = LocalContext.current
     val manager = remember(context) { DurableBackupManager.get(context) }
     val status by manager.status.collectAsState()
@@ -104,6 +104,10 @@ internal fun BackupSettings() {
             }
         }
     }
+
+    // The first screen already asked which action to take. Cancellation leaves the regular
+    // backup page available, including its retry and validation errors.
+    if (openRestore) LaunchedEffect(Unit) { chooseRestore.launch(arrayOf("application/json")) }
 
     Column(
         Modifier

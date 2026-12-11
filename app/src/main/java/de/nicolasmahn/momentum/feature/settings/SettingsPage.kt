@@ -34,7 +34,7 @@ internal sealed interface SettingsPage {
         override val key = "reminders"
     }
 
-    /** The views and the way to add one, the part of the list the first start opens on. */
+    /** The first tracker picker, with examples and backup restoration. */
     data object Views : SettingsPage {
         override val key = "views"
     }
@@ -81,22 +81,30 @@ internal sealed interface SettingsPage {
         override val key = "new_view"
     }
 
-    /** The guided setup of a new checklist, which is stored only when the last step creates it. */
+    data object NewActivity : SettingsPage {
+        override val key = "new_activity"
+    }
+
+    data object NewSubstances : SettingsPage {
+        override val key = "new_substances"
+    }
+
+    /** Create a new checklist. */
     data object NewChecklist : SettingsPage {
         override val key = "new_checklist"
     }
 
-    /** The guided setup of a new measurement, which is stored only when the last step creates it. */
+    /** Create a new measurement. */
     data object NewMeasurement : SettingsPage {
         override val key = "new_measurement"
     }
 
-    /** The guided setup of a new questions view, which is stored only when the last step creates it. */
+    /** Create a new questions view. */
     data object NewQuestions : SettingsPage {
         override val key = "new_questions"
     }
 
-    /** The guided setup of a new time view, which is stored only when the last step creates it. */
+    /** Create a new time view. */
     data object NewTime : SettingsPage {
         override val key = "new_time"
     }
@@ -144,6 +152,8 @@ internal sealed interface SettingsPage {
             key == Reminders.key -> Reminders
             key == Views.key -> Views
             key == NewView.key -> NewView
+            key == NewActivity.key -> NewActivity
+            key == NewSubstances.key -> NewSubstances
             key == NewChecklist.key -> NewTracker(TrackerTypeId("checklist"))
             key == NewMeasurement.key -> NewTracker(TrackerTypeId("measurement"))
             key == NewQuestions.key -> NewTracker(TrackerTypeId("questions"))
@@ -190,6 +200,7 @@ internal val DashboardFeature.hasSettingsPage: Boolean
 /** The page Back leads to from this one, where that is not the Settings list. */
 internal val SettingsPage.parentPage: SettingsPage?
     get() = when (this) {
+        is SettingsPage.NewTracker, SettingsPage.NewActivity, SettingsPage.NewSubstances -> SettingsPage.NewView
         is SettingsPage.License, SettingsPage.Privacy, SettingsPage.LegalNotice -> SettingsPage.About
         else -> null
     }

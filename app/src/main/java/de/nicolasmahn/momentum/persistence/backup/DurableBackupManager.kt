@@ -62,6 +62,7 @@ class DurableBackupManager internal constructor(
     private val folder: (Uri) -> BackupDestination = { tree -> DocumentBackupDestination(context, tree) },
 ) {
     private val preferences = context.getSharedPreferences("momentum_backup", Context.MODE_PRIVATE)
+    internal val prompts = BackupPrompts(preferences)
     private val storedIndex = PreferencesGenerationIndex(preferences)
     private val executor = Executors.newSingleThreadExecutor()
     private val operationLock = Any()

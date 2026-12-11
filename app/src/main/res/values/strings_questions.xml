@@ -35,10 +35,7 @@
     <!-- Leaving the setup before the view is created. -->
     <string name="questions_setup_discard_title">Discard the new questions?</string>
     <string name="questions_setup_discard_message">Nothing is saved until you create them.</string>
-    <!-- On the bar while the setup's Questions step, or the page's Save, waits for a question or an answer without its text. -->
-    <string name="questions_setup_text_needed">Give every question and answer its text to continue</string>
     <string name="questions_settings_text_needed">Give every question and answer its text to save</string>
-    <!-- The part of the page and the step of the setup that holds the questions, where a checklist has its items. -->
     <string name="questions_settings_questions">Questions</string>
     <!-- Over the choice of the day each day's answers are about. -->
     <string name="questions_settings_about">These questions are about</string>

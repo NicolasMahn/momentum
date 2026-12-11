@@ -23,10 +23,10 @@
     <!-- The one button under the views in the Settings list, and the title of the page it opens, which asks what kind of thing to track. -->
     <string name="settings_new">Track something new</string>
     <!-- On that page, under a kind's name: what it is, in one line. -->
-    <string name="settings_new_checklist_description">Such as medication and brushing your teeth, or cleaning once a week.</string>
-    <string name="settings_new_measurement_description">Such as your weight.</string>
-    <string name="settings_new_questions_description">Multiple-choice questions to answer each day.</string>
-    <string name="settings_new_time_description">Such as reading, meditating or practising an instrument.</string>
+    <string name="settings_new_checklist_description">Tick off tasks, like a morning routine.</string>
+    <string name="settings_new_measurement_description">Enter a number, like your weight.</string>
+    <string name="settings_new_questions_description">Answer the same questions each day.</string>
+    <string name="settings_new_time_description">Time an activity, like reading.</string>
 
     <string name="settings_reminders_title">Reminders</string>
     <string name="settings_allow_notifications">Allow notifications</string>
@@ -181,14 +181,10 @@
         <item quantity="one">a token</item>
         <item quantity="other">%d tokens</item>
     </plurals>
-    <!-- The first start: a welcome, then Settings' own parts as numbered steps. -->
-    <string name="settings_first_start_welcome">You choose what matters to you. Mo helps you keep at it.</string>
-    <string name="settings_first_start_begin">Let’s get started</string>
-    <!-- The first step: what is tracked, Settings' views and its way to add one. -->
-    <string name="settings_first_start_track">Track</string>
-    <string name="settings_first_start_done">Done</string>
-    <!-- Under Activity and Substances in the first start's Track step: examples, as each kind to make has. -->
-    <string name="settings_activity_description">Workouts and sports, such as the gym, running or climbing.</string>
-    <string name="settings_substances_description">Alcohol, weed, nicotine or caffeine.</string>
-    <string name="settings_new_schedule_description">Items you tick at several times of the day, such as morning and evening.</string>
+    <string name="settings_activity_description">Log workouts or sports.</string>
+    <string name="settings_substances_description">Record use or days without.</string>
+    <string name="settings_first_question">What do you want to track?</string>
+    <string name="settings_scratch">From scratch</string>
+    <string name="settings_examples">Examples</string>
+    <string name="settings_first_restore">Restore a backup</string>
 </resources>

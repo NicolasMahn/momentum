@@ -4,17 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -57,10 +53,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * A checklist set up step by step, changed and saved on purpose, and deleted in Settings. The
- * stored state is the proof: it changes only when Create, Save or Delete say so.
- */
 class ChecklistSettingsFlowTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -109,38 +101,20 @@ class ChecklistSettingsFlowTest {
         composeRule.onNodeWithTag("settings_checklist_new").performScrollTo().performClick()
     }
 
-    /** From Settings through the four steps to Create, with Next refused until each step is complete. */
     private fun createChecklist(name: String = "Plants", item: String = "Water the plants") {
         composeRule.onNodeWithTag("home_settings").performClick()
         openChecklistSetup()
-        composeRule.onNodeWithTag("checklist_setup").assertIsDisplayed()
-
-        // The setup opens with the kind's name, so Look can go on as it is; the bar says what Items needs.
-        composeRule.onNodeWithTag("checklist_setup_next").assertIsEnabled()
-        composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
-        composeRule.onNodeWithTag("checklist_setup_name").performTextReplacement(name)
-        advanceSetup("items")
-
-        composeRule.onNodeWithTag("checklist_setup_next").assertIsNotEnabled()
-        // A step that is not ready says why only when its button is pressed.
-        composeRule.onNodeWithTag("checklist_setup_next").performClick()
+        composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().performTextReplacement(name)
+        composeRule.onNodeWithTag("checklist_setup_create").assertIsNotEnabled().performClick()
         composeRule.onNodeWithTag("checklist_setup_hint").assertIsDisplayed()
-        composeRule.onNodeWithTag("checklist_editor_add_item").performScrollTo().performTextReplacement(item)
-        composeRule.onNodeWithTag("checklist_editor_add_item_button").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checklist_setup_item_0_0").performScrollTo().performTextReplacement(item)
+        composeRule.onNodeWithTag("checklist_setup_item_0_1").assertExists()
         composeRule.onNodeWithTag("checklist_setup_hint").assertDoesNotExist()
-        advanceSetup("reminders")
-
-        advanceSetup("streak")
-        composeRule.onNodeWithTag("checklist_setup_create").assertIsDisplayed()
+        Espresso.closeSoftKeyboard()
         composeRule.runOnIdle { assertTrue(state.configuredChecklists.isEmpty()) }
         composeRule.onNodeWithTag("checklist_setup_create").performClick()
-    }
-
-    private fun advanceSetup(to: String) {
-        Espresso.closeSoftKeyboard()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("checklist_setup_next").assertIsEnabled().performClick()
-        composeRule.onNodeWithTag("checklist_setup_step_$to").assertIsSelected()
+        composeRule.onNodeWithTag("top_back").performClick()
+        composeRule.onNodeWithTag("home_settings").performClick()
     }
 
     private fun openChecklistPage() {
@@ -158,7 +132,7 @@ class ChecklistSettingsFlowTest {
         composeRule.onNodeWithTag(below).fetchSemanticsNode().positionInRoot.y - composeRule.onNodeWithTag(above).fetchSemanticsNode().positionInRoot.y
 
     @Test
-    fun theSetupWalksFourStepsAndCreatesOnceOnTheLast() {
+    fun theSetupCreatesOnceWithoutAnAddButton() {
         setApp()
         createChecklist()
 
@@ -175,60 +149,27 @@ class ChecklistSettingsFlowTest {
         composeRule.onNodeWithTag("settings_group_checklist_${checklist.id}").performScrollTo().assertIsDisplayed()
     }
 
-    /**
-     * The setup's Streak step lists the item just added under "Only log misses", once that is
-     * unfolded, and Create stores what was chosen there. The step waits for nothing: Create is ready before anything is chosen.
-     */
     @Test
-    fun theSetupOffersOnlyLogMissesOnItsStreakStepAndCreateStoresIt() {
-        // The item's ID is made up by the setup, so its checkbox is found by what every one ends in.
-        val theItemsBox = SemanticsMatcher("is an item's checkbox under \"Only log misses\"") {
-            it.config.getOrNull(SemanticsProperties.TestTag)?.endsWith("_exceptions_only") == true
-        }
+    fun theSetupCreatesSeparateListsForEachTimeOfDay() {
         setApp()
         composeRule.onNodeWithTag("home_settings").performClick()
         openChecklistSetup()
         composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().performTextReplacement("Teeth")
-        advanceSetup("items")
-        composeRule.onNodeWithTag("checklist_editor_add_item").performScrollTo().performTextReplacement("Brush")
-        composeRule.onNodeWithTag("checklist_editor_add_item_button").performScrollTo().performClick()
-        advanceSetup("reminders")
-        advanceSetup("streak")
-
-        composeRule.onNodeWithTag("checklist_setup_create").assertIsEnabled()
-        // The choice is folded away on a setup's step as on a page: opening it is the person's own act.
-        composeRule.onNode(theItemsBox).assertDoesNotExist()
-        composeRule.onNodeWithTag("checklist_editor_advanced").performScrollTo().performClick()
-        composeRule.onNode(theItemsBox).performScrollTo().assertIsOff().performClick()
-        composeRule.onNode(theItemsBox).assertIsOn()
-        composeRule.runOnIdle { assertTrue(state.configuredChecklists.isEmpty()) }
-        composeRule.onNodeWithTag("checklist_setup_create").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("checklist_setup_item_0_0").performScrollTo().performTextReplacement("Brush")
+        composeRule.onNodeWithTag("checklist_setup_split").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checklist_setup_create").assertIsNotEnabled()
+        composeRule.onNodeWithTag("checklist_setup_item_1_0").performScrollTo().performTextReplacement("Floss")
+        Espresso.closeSoftKeyboard()
+        composeRule.onNodeWithTag("checklist_setup_create").performClick()
         composeRule.runOnIdle {
-            assertEquals(1, creates)
-            assertTrue(state.configuredChecklists.single().items.single().exceptionsOnly.on(today))
+            val view = state.configuredChecklists.single()
+            assertEquals(listOf("Brush", "Floss"), view.items.map { it.label })
+            assertEquals(view.checkpoints.map { it.id }, view.items.map { it.checkpoints?.single() })
         }
     }
 
-    /** A step ahead cannot be chosen; one already passed can, and Back goes there too. */
     @Test
-    fun stepsAheadAreNotPressableAndStepsPassedAre() {
-        setApp()
-        composeRule.onNodeWithTag("home_settings").performClick()
-        openChecklistSetup()
-
-        composeRule.onNodeWithTag("checklist_setup_step_reminders").assertIsNotEnabled()
-        composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().performTextReplacement("Plants")
-        composeRule.onNodeWithTag("checklist_setup_next").performClick()
-        composeRule.onNodeWithTag("checklist_setup_step_items").assertIsEnabled()
-        composeRule.onNodeWithTag("checklist_setup_step_reminders").assertIsNotEnabled()
-
-        composeRule.onNodeWithTag("checklist_setup_step_look").performClick()
-        composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().assertTextContains("Plants")
-    }
-
-    /** A name typed and cleared again is missing; one never typed is not said to be. */
-    @Test
-    fun theNameIsMissingOnlyOnceItWasTypedAndCleared() {
+    fun aClearedNameHoldsCreateBack() {
         setApp()
         composeRule.onNodeWithTag("home_settings").performClick()
         openChecklistSetup()
@@ -236,8 +177,7 @@ class ChecklistSettingsFlowTest {
         composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
         composeRule.onNodeWithTag("checklist_setup_name").performTextReplacement("Plants")
         composeRule.onNodeWithTag("checklist_setup_name").performTextClearance()
-        composeRule.onNodeWithTag("checklist_setup_name").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
-        composeRule.onNodeWithTag("checklist_setup_next").assertIsNotEnabled()
+        composeRule.onNodeWithTag("checklist_setup_create").assertIsNotEnabled()
     }
 
     @Test
@@ -257,7 +197,7 @@ class ChecklistSettingsFlowTest {
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("checklist_setup_discard_dialog_confirm").performClick()
         composeRule.onNodeWithTag("checklist_setup").assertDoesNotExist()
-        composeRule.onNodeWithTag("settings_new").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_checklist_new").performScrollTo().assertIsDisplayed()
         composeRule.runOnIdle {
             assertEquals(0, creates)
             assertTrue(state.configuredChecklists.isEmpty())
@@ -367,27 +307,6 @@ class ChecklistSettingsFlowTest {
         composeRule.onNodeWithTag("time_reading_session_done").performClick()
     }
 
-    /** Text typed into "New item" but not added holds Next and Create back, and the bar says so. */
-    @Test
-    fun theSetupWaitsForTextNotYetAdded() {
-        setApp()
-        composeRule.onNodeWithTag("home_settings").performClick()
-        openChecklistSetup()
-        composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().performTextReplacement("Plants")
-        composeRule.onNodeWithTag("checklist_setup_next").performClick()
-        composeRule.onNodeWithTag("checklist_editor_add_item").performScrollTo().performTextReplacement("Water the plants")
-        composeRule.onNodeWithTag("checklist_editor_add_item_button").performScrollTo().performClick()
-        composeRule.onNodeWithTag("checklist_setup_next").assertIsEnabled()
-
-        composeRule.onNodeWithTag("checklist_editor_add_item").performScrollTo().performTextReplacement("Prune")
-        composeRule.onNodeWithTag("checklist_setup_next").assertIsNotEnabled()
-        // A step that is not ready says why only when its button is pressed.
-        composeRule.onNodeWithTag("checklist_setup_next").performClick()
-        composeRule.onNodeWithTag("checklist_setup_hint").assertIsDisplayed()
-        composeRule.onNodeWithTag("checklist_editor_add_item").performTextClearance()
-        composeRule.onNodeWithTag("checklist_setup_next").assertIsEnabled()
-    }
-
     /** A cleared name keeps Save back, and text typed into "New item" is work the guard asks about. */
     @Test
     fun aClearedNameHoldsSaveBackAndTypedTextIsGuarded() {
@@ -490,23 +409,15 @@ class ChecklistSettingsFlowTest {
         composeRule.onNodeWithTag("settings_group_checklist_${stored.id}").performScrollTo().assertIsDisplayed()
     }
 
-    /** The Items step offers which day the items are about. Created today, a checklist about yesterday has nothing to tick yesterday, so its screen opens on today. */
     @Test
-    fun aChecklistAboutYesterdayIsChosenOnTheItemsStep() {
+    fun aChecklistCanBeChangedToAskAboutYesterday() {
         setApp()
-        composeRule.onNodeWithTag("home_settings").performClick()
-        openChecklistSetup()
-        composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().performTextReplacement("Yesterday")
-        composeRule.onNodeWithTag("checklist_setup_next").performClick()
-
+        createChecklist("Yesterday", "Practiced violin")
+        openChecklistPage()
+        composeRule.onNodeWithTag("checklist_editor_tab_items").performScrollTo().performClick()
         composeRule.onNodeWithTag("checklist_editor_about_today").performScrollTo().assertIsSelected()
         composeRule.onNodeWithTag("checklist_editor_about_yesterday").performClick()
-        composeRule.onNodeWithTag("checklist_editor_about_yesterday").assertIsSelected()
-        composeRule.onNodeWithTag("checklist_editor_add_item").performScrollTo().performTextReplacement("Practiced violin")
-        composeRule.onNodeWithTag("checklist_editor_add_item_button").performScrollTo().performClick()
-        composeRule.onNodeWithTag("checklist_setup_next").performClick()
-        composeRule.onNodeWithTag("checklist_setup_next").performClick()
-        composeRule.onNodeWithTag("checklist_setup_create").performClick()
+        composeRule.onNodeWithTag("checklist_editor_save").performClick()
         val checklist = composeRule.runOnIdle { state.configuredChecklists.single() }
         assertEquals(today.minusDays(1), checklist.recordDayFor(today))
 

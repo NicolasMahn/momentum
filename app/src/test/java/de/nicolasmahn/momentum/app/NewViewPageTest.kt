@@ -19,7 +19,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.measurement.withWeight
-import de.nicolasmahn.momentum.feature.settings.SettingsPage
 import de.nicolasmahn.momentum.feature.weight.transcript
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,10 +68,10 @@ class NewViewPageTest {
         click("settings_new")
         val page = compose.transcript()
         assertTrue(page.toString(), said("Track something new"))
-        assertTrue(page.toString(), said("Checklist") && said("Such as medication and brushing your teeth, or cleaning once a week."))
-        assertTrue(page.toString(), said("Measurement") && said("Such as your weight."))
-        assertTrue(page.toString(), said("Questions") && said("Multiple-choice questions to answer each day."))
-        assertTrue(page.toString(), said("Timer") && said("Such as reading, meditating or practising an instrument."))
+        assertTrue(page.toString(), said("Checklist") && said("Tick off tasks, like a morning routine."))
+        assertTrue(page.toString(), said("Measurement") && said("Enter a number, like your weight."))
+        assertTrue(page.toString(), said("Questions") && said("Answer the same questions each day."))
+        assertTrue(page.toString(), said("Timer") && said("Time an activity, like reading."))
         // A plain page: nothing to save, nothing to delete, no parts, and no word of "view".
         assertFalse(page.toString(), page.any { "_save]" in it || "_delete]" in it || "_tab_" in it || "view" in it.lowercase() })
         compose.onNodeWithTag("settings_new").assertDoesNotExist()
@@ -80,32 +79,29 @@ class NewViewPageTest {
         click("settings_checklist_new")
         compose.onNodeWithTag("checklist_setup").assertExists()
         assertTrue(said("New checklist"))
-        // Leaving a setup returns to the Settings list, not to the page that asked.
+        // Back returns to the same choice of kinds.
         click("top_back")
         compose.onNodeWithTag("checklist_setup").assertDoesNotExist()
-        compose.onNodeWithTag("settings_new").assertExists()
-        compose.onNodeWithTag("settings_checklist_new").assertDoesNotExist()
+        compose.onNodeWithTag("settings_checklist_new").assertExists()
 
-        click("settings_new")
         click("settings_measurement_new")
         compose.onNodeWithTag("measurement_setup").assertExists()
         assertTrue(said("New measurement"))
         click("top_back")
         compose.onNodeWithTag("measurement_setup").assertDoesNotExist()
 
-        click("settings_new")
         click("settings_questions_new")
         compose.onNodeWithTag("questions_setup").assertExists()
         assertTrue(said("New questions"))
         click("top_back")
         compose.onNodeWithTag("questions_setup").assertDoesNotExist()
 
-        click("settings_new")
         click("settings_time_new")
         compose.onNodeWithTag("time_setup").assertExists()
         assertTrue(said("New timer"))
         click("top_back")
         compose.onNodeWithTag("time_setup").assertDoesNotExist()
+        click("top_back")
         compose.onNodeWithTag("settings_new").assertExists()
         assertEquals(records, state)
     }
@@ -167,8 +163,8 @@ class NewViewPageTest {
         click("settings_new")
         val page = compose.transcript()
         assertTrue(page.toString(), said("Etwas Neues erfassen"))
-        assertTrue(page.toString(), said("Checkliste") && said("Etwa Medikamente und Zähneputzen oder einmal pro Woche putzen."))
-        assertTrue(page.toString(), said("Messwert") && said("Etwa dein Gewicht."))
-        assertTrue(page.toString(), said("Fragen") && said("Multiple-Choice-Fragen, die du jeden Tag beantwortest."))
+        assertTrue(page.toString(), said("Checkliste") && said("Aufgaben abhaken, etwa am Morgen."))
+        assertTrue(page.toString(), said("Messwert") && said("Eine Zahl eintragen, etwa dein Gewicht."))
+        assertTrue(page.toString(), said("Fragen") && said("Jeden Tag dieselben Fragen beantworten."))
     }
 }

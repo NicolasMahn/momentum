@@ -77,14 +77,10 @@ class BackupWarningTest {
         composeRule.onNodeWithText("Backup is taking longer than usual. Open Settings to check.").assertIsDisplayed()
     }
 
-    @Test fun setupPromptOpensSettingsWithoutWaiting() {
-        var openedSettings = false
+    @Test fun missingSetupDoesNotShowAPermanentWarning() {
         composeRule.setContent {
-            MaterialTheme {
-                BackupWarning(BackupStatus(false, null, true, null)) { openedSettings = true }
-            }
+            MaterialTheme { BackupWarning(BackupStatus(false, null, true, null)) {} }
         }
-        composeRule.onNodeWithText("Set up backups to protect records against uninstall.").assertIsDisplayed().performClick()
-        composeRule.runOnIdle { assertTrue(openedSettings) }
+        composeRule.onNodeWithTag("backup_warning").assertDoesNotExist()
     }
 }

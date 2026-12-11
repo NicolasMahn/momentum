@@ -380,6 +380,12 @@ class MainActivity : AppCompatActivity() {
                     requestedNavigation = requestedNavigation,
                     onDestinationConsumed = ::consumeDestinationRequest,
                     onReminderCompletion = notificationCanceller::cancel,
+                    onExampleCreate = { example ->
+                        trackerRepository.createExample(example)?.let {
+                            configurationsChanged(it)
+                            true
+                        } ?: false
+                    },
                     firstStartOpen = firstStartOpen,
                     onFirstStartAnswered = {
                         firstStart.answer()

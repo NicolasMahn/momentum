@@ -141,17 +141,14 @@
     <string name="checklist_editor_fewer_times_ends_exceptions_only">„Seltener“ schaltet „Nur Verpasstes eintragen“ für diesen Punkt aus.</string>
     <string name="checklist_editor_reminder_only_misses">Hier trägst du nur Verpasstes ein, also kommt keine Erinnerung.</string>
 
-    <string name="checklist_setup_step">%1$d %2$s</string>
     <string name="checklist_setup_next">Weiter</string>
     <string name="checklist_setup_create">Checkliste erstellen</string>
     <string name="checklist_setup_discard_title">Neue Checkliste verwerfen?</string>
     <string name="checklist_setup_discard_message">Nichts wird gespeichert, bis du sie erstellst.</string>
-    <string name="checklist_setup_items_needed">Füg mindestens einen Punkt hinzu, um weiterzugehen</string>
-    <string name="checklist_setup_names_needed">Gib jedem Punkt einen Namen, um weiterzugehen</string>
-    <string name="checklist_setup_checkpoint_names_needed">Gib jedem Zeitpunkt einen Namen, um weiterzugehen</string>
-    <string name="checklist_setup_checkpoint_items_needed">Füg jedem Zeitpunkt einen Punkt hinzu, um weiterzugehen</string>
+    <string name="checklist_setup_items_needed">Gib mindestens einen Punkt ein</string>
+    <string name="checklist_setup_checkpoint_names_needed">Gib jeder Tageszeit einen Namen</string>
+    <string name="checklist_setup_checkpoint_items_needed">Gib für jede Tageszeit einen Punkt ein</string>
     <string name="checklist_editor_checkpoint_items_needed">Füg jedem Zeitpunkt einen Punkt hinzu, um zu speichern</string>
-    <string name="checklist_setup_text_pending">Füg hinzu oder lösch, was du getippt hast, um weiterzugehen</string>
 
     <string name="checklist_icon_medication">Medizin</string>
     <string name="checklist_icon_checklist">Liste</string>

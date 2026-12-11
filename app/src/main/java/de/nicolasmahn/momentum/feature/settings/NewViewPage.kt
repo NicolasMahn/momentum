@@ -9,6 +9,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.resolve
+import de.nicolasmahn.momentum.core.text.titleRes
+import de.nicolasmahn.momentum.core.ui.ViewIdentity
+import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.feature.tracker.TrackerCreation
 
 /**
@@ -20,7 +23,12 @@ import de.nicolasmahn.momentum.feature.tracker.TrackerCreation
  * font size does not stand out among the others.
  */
 @Composable
-internal fun NewViewPage(onChoose: (SettingsPage) -> Unit, creations: List<TrackerCreation>) {
+internal fun NewViewPage(
+    onChoose: (SettingsPage) -> Unit,
+    creations: List<TrackerCreation>,
+    activity: ViewIdentity? = null,
+    substances: ViewIdentity? = null,
+) {
     EqualHeightColumn(spacing = 12.dp) {
         creations.forEach { creation ->
             SettingsLinkRow(
@@ -32,6 +40,22 @@ internal fun NewViewPage(onChoose: (SettingsPage) -> Unit, creations: List<Track
                 fillsHeight = true,
             )
         }
+        if (activity != null) SettingsLinkRow(
+            icon = activity.icon,
+            title = stringResource(DashboardFeature.Activity.titleRes),
+            summary = stringResource(R.string.settings_activity_description),
+            onClick = { onChoose(SettingsPage.NewActivity) },
+            testTag = "settings_activity_new",
+            fillsHeight = true,
+        )
+        if (substances != null) SettingsLinkRow(
+            icon = substances.icon,
+            title = stringResource(DashboardFeature.Substances.titleRes),
+            summary = stringResource(R.string.settings_substances_description),
+            onClick = { onChoose(SettingsPage.NewSubstances) },
+            testTag = "settings_substances_new",
+            fillsHeight = true,
+        )
     }
 }
 

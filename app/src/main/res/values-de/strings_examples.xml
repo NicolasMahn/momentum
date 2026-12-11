@@ -1,0 +1,32 @@
+<resources>
+    <string name="example_jonas">Jonas · Alltag</string>
+    <string name="example_lena">Lena · Prüfungsphase</string>
+    <string name="example_mara">Mara · Klavier lernen</string>
+    <string name="example_evening">Abendroutine</string>
+    <string name="example_brush">Zähne putzen</string>
+    <string name="example_floss">Zahnseide benutzen</string>
+    <string name="example_weight">Gewicht</string>
+    <string name="example_kg">kg</string>
+    <string name="example_reading">Lesen</string>
+    <string name="example_study">Lernen</string>
+    <string name="example_sleep">Schlaf</string>
+    <string name="example_hours">h</string>
+    <string name="example_mood">Stimmung</string>
+    <string name="example_day">Wie war dein Tag?</string>
+    <string name="example_practice">Übungsroutine</string>
+    <string name="example_scales">Tonleitern spielen</string>
+    <string name="example_piece">Ein Stück üben</string>
+    <string name="example_piano">Klavier</string>
+    <string name="example_progress">Fortschritt</string>
+    <string name="example_session">Wie lief das Üben?</string>
+    <string name="examples_edit_later">Wähle aus, was du erfassen möchtest. In den Einstellungen kannst du es später ändern.</string>
+    <string name="examples_measurement">Messung in %s</string>
+    <plurals name="examples_week">
+        <item quantity="one">%d Minute pro Woche</item>
+        <item quantity="other">%d Minuten pro Woche</item>
+    </plurals>
+    <plurals name="examples_create">
+        <item quantity="one">%d Ansicht erstellen</item>
+        <item quantity="other">%d Ansichten erstellen</item>
+    </plurals>
+</resources>

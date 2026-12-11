@@ -27,7 +27,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
-import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumDisclosure
@@ -287,12 +286,6 @@ internal fun MadeQuestionsSettingsPage(
 /** A questions view's second part holds questions, not items. */
 internal val QuestionsOwnPart = OwnPart(R.string.questions_settings_questions, tagName = "questions")
 
-/**
- * One part of a made questions view's page, the page's and the setup's alike, over [view] as
- * [draft] is changing it. [nameField] is Look's name, which the page and the setup keep
- * differently; [reminderRow], [onSendTest] and [onPickTime] are the Reminders part's. Every tag
- * follows from [testTag].
- */
 @Composable
 internal fun MadeQuestionsPart(
     part: ChecklistPage,
