@@ -204,6 +204,7 @@ import de.nicolasmahn.momentum.feature.settings.LocalRecordsExist
 import de.nicolasmahn.momentum.feature.settings.SettingsPage
 import de.nicolasmahn.momentum.feature.settings.parentPage
 import de.nicolasmahn.momentum.persistence.hasRecords
+import de.nicolasmahn.momentum.persistence.isUntouched
 import de.nicolasmahn.momentum.feature.settings.ExampleSetup
 import de.nicolasmahn.momentum.feature.settings.SettingsScreen
 import de.nicolasmahn.momentum.feature.statistics.StatisticsScreen
@@ -517,8 +518,13 @@ internal fun MomentumApp(
         moFreeDayKeys(moEvaluation.trackerFreeDays(), ::recordDateForJudgmentDay)
     }
     val settingsPage = selectedSettingsPage?.let(SettingsPage::fromKey)
-    fun SettingsPage?.isOpenable(): Boolean = this != null && (trackerRef?.let { modules.view(it) != null }
-        ?: trackerCreationType?.let { modules.creation(it, trackerCreationVariant) != null } ?: true)
+    fun SettingsPage?.isOpenable(): Boolean = when (this) {
+        null -> false
+        SettingsPage.Views -> firstStartOpen
+        SettingsPage.NewActivity -> state.activity != null
+        else -> trackerRef?.let { modules.view(it) != null }
+            ?: trackerCreationType?.let { modules.creation(it, trackerCreationVariant) != null } ?: true
+    }
     fun canOpen(target: NavigationTarget): Boolean = target.normalized().let { current ->
         shownVisibility.canOpen(current.screen) && when (current.screen) {
             AppDestination.Tracker -> current.tracker?.let(modules::view)?.let { it.visible && it.usable } == true
@@ -601,7 +607,12 @@ internal fun MomentumApp(
     // name is read when back is pressed: the system back handler keeps an earlier composition's
     // callback while its enabled state stays the same.
     fun backTarget(): NavigationTarget {
-        if (settingUp) return NavigationTarget(AppDestination.SettingsPage, pageKey = SettingsPage.Views.key)
+        if (settingUp) {
+            // After a partial save the configured view already exists. Its switch in Settings
+            // can finish enabling it, but examples must no longer be able to create over it.
+            if (!state.isUntouched(reminderSettings.workout)) return NavigationTarget(AppDestination.Settings)
+            return NavigationTarget(AppDestination.SettingsPage, pageKey = SettingsPage.Views.key)
+        }
         if (selectedScreenName != AppDestination.SettingsPage.name) return NavigationTarget(AppDestination.Home)
         if (addingFromHome && selectedSettingsPage == SettingsPage.NewView.key) return NavigationTarget(AppDestination.Home)
         val parent = selectedSettingsPage?.let(SettingsPage::fromKey)?.parentPage

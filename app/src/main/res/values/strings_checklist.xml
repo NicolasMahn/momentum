@@ -294,13 +294,8 @@
     <string name="checklist_motif_reading">Reading</string>
     <string name="checklist_motif_scale">Scale</string>
     <string name="checklist_icon_schedule">Clock</string>
-    <string name="checklist_schedule_destination">Schedule</string>
-    <string name="checklist_schedule_settings_new">New schedule</string>
-    <string name="checklist_schedule_new_label">Schedule</string>
-    <string name="checklist_schedule_create">Create schedule</string>
     <string name="checklist_schedule_save">Save schedule</string>
     <string name="checklist_schedule_last_item">Every checkpoint keeps at least one item.</string>
-    <string name="checklist_schedule_discard_title">Discard the new schedule?</string>
     <string name="checklist_icon_star">Star</string>
     <string name="checklist_icon_coffee">Coffee</string>
     <string name="checklist_icon_calendar">Calendar</string>

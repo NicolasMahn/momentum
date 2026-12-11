@@ -50,14 +50,16 @@ internal fun FirstStart(
         testTag = { it.tag },
     )
     when (tab) {
-        StartTab.Scratch -> picker()
+        StartTab.Scratch -> {
+            picker()
+            MomentumButton(
+                text = stringResource(R.string.settings_first_restore),
+                variant = MomentumButtonVariant.Quiet,
+                onClick = onRestore,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "start_restore",
+            )
+        }
         StartTab.Examples -> ExampleSetups(onCreate = onExampleCreate)
     }
-    MomentumButton(
-        text = stringResource(R.string.settings_first_restore),
-        variant = MomentumButtonVariant.Quiet,
-        onClick = onRestore,
-        modifier = Modifier.fillMaxWidth(),
-        testTag = "start_restore",
-    )
 }

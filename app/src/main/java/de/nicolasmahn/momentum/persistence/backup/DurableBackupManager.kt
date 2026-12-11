@@ -112,6 +112,7 @@ class DurableBackupManager internal constructor(
         val index = if (sameFolder) storedIndex else MemoryGenerationIndex()
         BackupGenerations(folder(treeUri), index).write(capture.second)
         recordVerification(capture.first, treeUri, index.read().takeUnless { sameFolder })
+        prompts.finish()
         if (status.value.pending) enqueueBackup()
     }
 

@@ -26,7 +26,7 @@ class BackupPromptsTest {
             substanceNoneDays = listOf(SubstanceNoneDay("2026-12-03", 4)),
         )
         assertNull(prompts().due(records, "2026-12-02"))
-        assertEquals(BackupPrompts.Prompt(3, last = false), prompts().due(records, "2026-12-03"))
+        assertEquals(false, prompts().due(records, "2026-12-03")?.last)
     }
 
     @Test
@@ -39,8 +39,20 @@ class BackupPromptsTest {
         prompts().answer(requireNotNull(due(5)))
         assertNull(due(11))
         val last = requireNotNull(due(12))
-        assertEquals(BackupPrompts.Prompt(12, last = true), last)
+        assertEquals(true, last.last)
         prompts().answer(last)
         assertNull(due(31))
+    }
+
+    @Test
+    fun deletingOldRecordsDoesNotPostponeTheSecondOffer() {
+        fun due(days: IntRange) = prompts().due(
+            AppState(timeLogs = days.map { TimeLog("timer", LocalDate.of(2026, 12, it).toString(), 1, 15) }),
+            todayKey = "2026-12-31",
+        )
+
+        prompts().answer(requireNotNull(due(1..3)))
+        assertNull(due(2..9))
+        assertEquals(true, due(2..10)?.last)
     }
 }

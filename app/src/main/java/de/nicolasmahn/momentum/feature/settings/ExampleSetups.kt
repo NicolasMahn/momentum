@@ -99,7 +99,7 @@ internal fun ExampleSetups(onCreate: (ExampleSetup) -> Boolean) {
             }
             val chosen = views.filterIndexed { index, _ -> included[index] }
             MomentumButton(
-                text = pluralStringResource(R.plurals.examples_create, chosen.size, chosen.size),
+                text = stringResource(R.string.examples_create, chosen.size),
                 enabled = chosen.isNotEmpty(),
                 onClick = { failed = !onCreate(ExampleSetup(chosen)) },
                 modifier = Modifier.fillMaxWidth(),

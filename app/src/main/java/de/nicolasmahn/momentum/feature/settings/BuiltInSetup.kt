@@ -25,13 +25,8 @@ import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.OtherActivityIcon
 import de.nicolasmahn.momentum.domain.activity.activityNameKey
 import de.nicolasmahn.momentum.domain.activity.freshActivityId
-import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.freshId
-import de.nicolasmahn.momentum.domain.settings.DashboardFeature
-import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
-import de.nicolasmahn.momentum.domain.settings.HiddenFromTheBeginning
-import de.nicolasmahn.momentum.domain.settings.ViewRef
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
@@ -42,14 +37,6 @@ import de.nicolasmahn.momentum.feature.substances.label
 import de.nicolasmahn.momentum.feature.substances.nameRes
 import de.nicolasmahn.momentum.feature.substances.viewIdentity
 import de.nicolasmahn.momentum.feature.substances.viewLabel
-
-/** A configured view switched off in Settings keeps its row and its history. */
-internal fun FeatureVisibilitySettings.canCreateActivity(activity: ActivityConfiguration?): Boolean =
-    hidden[ViewRef.Feature(DashboardFeature.Activity)] == HiddenFromTheBeginning &&
-        activity != null && activity == newInstallationActivity(activity.label)
-
-internal fun FeatureVisibilitySettings.canCreateSubstances(substances: SubstanceSettings): Boolean =
-    hidden[ViewRef.Feature(DashboardFeature.Substances)] == HiddenFromTheBeginning && substances == SubstanceSettings()
 
 @Composable
 internal fun ActivitySetup(
@@ -196,6 +183,7 @@ private fun BuiltInSetup(
     var failed by rememberSaveable { mutableStateOf(false) }
     val names = selected.map(choices::getValue) + own.entriesToCreate()
     val hint = when {
+        stored -> null
         name.isBlank() -> R.string.checklist_editor_name_missing
         names.isEmpty() -> missing
         names.distinctBy(::activityNameKey).size != names.size -> R.string.builtin_duplicate

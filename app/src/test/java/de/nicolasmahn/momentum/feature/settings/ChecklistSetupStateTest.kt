@@ -64,4 +64,16 @@ class ChecklistSetupStateTest {
             true
         })
     }
+
+    @Test
+    fun splittingAgainKeepsTheSurvivingItemsAndRestoresMorningAndEveningTimes() {
+        state.addGroup("Morning", "Evening")
+        val times = state.starter.checkpoints.map { it.at }
+        val (morning, evening) = state.starter.checkpoints
+        state.items = mapOf(evening.id to listOf("Brush"))
+        state.removeGroup(morning.id)
+        state.addGroup("Morning", "Evening")
+        assertEquals(times, state.starter.checkpoints.map { it.at })
+        assertEquals(listOf("Brush"), state.items[state.starter.checkpoints.first().id])
+    }
 }

@@ -115,6 +115,7 @@ class NewInstallationStartTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             click("start_examples")
             click("example_Jonas")
+            compose.onNodeWithTag("start_restore").assertDoesNotExist()
             compose.onNodeWithTag("example_view_1").performScrollTo().performClick()
             compose.waitForIdle()
             compose.onNodeWithTag("example_create").performScrollTo().performClick()

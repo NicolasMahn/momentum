@@ -109,6 +109,8 @@ import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.domain.reminder.ReminderTime
 import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
+import de.nicolasmahn.momentum.domain.settings.canCreateActivity
+import de.nicolasmahn.momentum.domain.settings.canCreateSubstances
 import de.nicolasmahn.momentum.persistence.FeatureVisibilitySettingsCodec
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.substance.SubstanceCheckIn
@@ -583,8 +585,6 @@ internal fun SettingsScreen(
         applySettings(settings.copy(moCheckIn = settings.moCheckIn.copy(enabled = enabled)))
     }
 
-    // In the first start a view's page is where it is set up, and saving it switches it on, so
-    // its reminder can be chosen there before the view is on.
     fun dependencyOf(feature: DashboardFeature): ReminderDependency = reminderDependency(
         featureVisible = featureVisibility.isVisible(feature),
         exactAlarmAllowed = exactAlarmAllowed,
@@ -786,8 +786,8 @@ internal fun SettingsScreen(
             }
 
             else -> {
-            val offerActivity = page == SettingsPage.Views || featureVisibility.canCreateActivity(activityConfiguration)
-            val offerSubstances = page == SettingsPage.Views || featureVisibility.canCreateSubstances(substanceSettings)
+            val offerActivity = featureVisibility.canCreateActivity(activityConfiguration, settings.workout)
+            val offerSubstances = featureVisibility.canCreateSubstances(substanceSettings)
             val picker: @Composable () -> Unit = {
                 NewViewPage(onOpenPage, trackerModules.creations, activity.takeIf { offerActivity }, substances.takeIf { offerSubstances })
             }
@@ -829,17 +829,20 @@ internal fun SettingsScreen(
                         )
                         viewList()
                         Spacer(Modifier.height(8.dp))
+                        val enabled = remindersOn(settings, featureVisibility, substanceSettings.checkIn.remind) +
+                            trackerModules.views.filter { it.visible && it.usable }.sumOf { view -> view.reminders.count { it.enabled } }
+                        // Mo's default check-in can lack access before anyone has asked for a reminder.
+                        val trackerReminders = enabled - if (settings.moCheckIn.enabled) 1 else 0
                         SettingsLinkRow(
                             icon = Icons.Rounded.Notifications,
                             title = stringResource(R.string.settings_reminders_title),
                             summary = when {
+                                enabled == 0 -> remindersOnSummary(0)
                                 !notificationsAllowed -> stringResource(R.string.settings_needs_notifications)
                                 !exactAlarmAllowed -> stringResource(R.string.settings_needs_precise_timing)
-                                else -> remindersOnSummary(
-                                    remindersOn(settings, featureVisibility, substanceSettings.checkIn.remind) + trackerModules.views.filter { it.visible && it.usable }.sumOf { view -> view.reminders.count { it.enabled } },
-                                )
+                                else -> remindersOnSummary(enabled)
                             },
-                            summaryIsWarning = !notificationsAllowed || !exactAlarmAllowed,
+                            summaryIsWarning = trackerReminders > 0 && (!notificationsAllowed || !exactAlarmAllowed),
                             onClick = { onOpenPage(SettingsPage.Reminders) },
                             testTag = "settings_open_reminders",
                         )
@@ -887,7 +890,7 @@ internal fun SettingsScreen(
                         picker = picker,
                     )
 
-                    SettingsPage.Backups -> BackupSettings(openRestore = openRestore)
+                    SettingsPage.Backups -> BackupSettings(openRestore = openRestore, onRestoreOpened = { openRestore = false })
 
                     SettingsPage.Holidays -> DaysOffSettings(
                         kind = DayOff.Away,

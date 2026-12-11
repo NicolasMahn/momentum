@@ -148,11 +148,11 @@ fun AppState.starterChecklist(label: String, today: LocalDate, random: Random = 
         label = label,
         icon = ViewIcon.Checklist,
         hue = starterHue(worn = checklists.mapTo(HashSet()) { it.hue }),
-        checkpoints = listOf(Checkpoint(freshId("cpt", emptySet(), random), CheckpointTime.Fixed(StarterTime), remind = false, from = today)),
+        checkpoints = listOf(Checkpoint(freshId("cpt", emptySet(), random), StarterCheckpointTime, remind = false, from = today)),
         items = emptyList(),
     )
 
-private val StarterTime = java.time.LocalTime.of(9, 0)
+internal val StarterCheckpointTime = CheckpointTime.Fixed(java.time.LocalTime.of(9, 0))
 
 /**
  * A starter checklist as a schedule starts: a clock for its icon and a second checkpoint in the

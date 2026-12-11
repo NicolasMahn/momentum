@@ -2,6 +2,9 @@ package de.nicolasmahn.momentum.persistence
 
 import android.content.Context
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
+import de.nicolasmahn.momentum.domain.settings.canCreateActivity
+import de.nicolasmahn.momentum.domain.settings.canCreateSubstances
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 
@@ -9,9 +12,9 @@ import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 internal class FirstStartLocal(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("momentum_first_start", Context.MODE_PRIVATE)
 
-    fun waitsFor(state: AppState, visibility: FeatureVisibilitySettings): Boolean {
+    fun waitsFor(state: AppState, visibility: FeatureVisibilitySettings, workout: WorkoutReminderSettings): Boolean {
         if (preferences.getBoolean("answered", false)) return false
-        if (state.isUntouched() && visibility == NewInstallationVisibility) return true
+        if (visibility == NewInstallationVisibility && state.isUntouched(workout)) return true
         answer()
         return false
     }
@@ -22,9 +25,10 @@ internal class FirstStartLocal(context: Context) {
 }
 
 /** Nothing made and nothing recorded: what a new installation holds. */
-internal fun AppState.isUntouched(): Boolean =
+internal fun AppState.isUntouched(workout: WorkoutReminderSettings = WorkoutReminderSettings()): Boolean =
     checklists.isEmpty() && measurements.isEmpty() && questions.isEmpty() && time.isEmpty() &&
-        activity?.activities.isNullOrEmpty() && substances.tracked.isEmpty() && !hasRecords
+        NewInstallationVisibility.canCreateActivity(activity, workout) &&
+        NewInstallationVisibility.canCreateSubstances(substances) && !hasRecords
 
 /** Whether anything at all has been recorded, of any view. */
 internal val AppState.hasRecords: Boolean

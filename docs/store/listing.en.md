@@ -1,6 +1,6 @@
 # Store listing, English (en-GB)
 
-Limits from Play Console Help: app name 30, short description 80, full description 4000 characters ([Create and set up your app](https://support.google.com/googleplay/android-developer/answer/9859152)). The counts below are of the text inside each block, counted by script on 2026-11-15.
+Limits from Play Console Help: app name 30, short description 80, full description 4000 characters ([Create and set up your app](https://support.google.com/googleplay/android-developer/answer/9859152)). The counts below are of the text inside each block, counted by script.
 
 The wording follows the [Metadata policy](https://support.google.com/googleplay/android-developer/answer/9898842): no emoji, no capitals for emphasis, no "best", "#1", "free" or calls to action in the name or the short description.
 
@@ -40,11 +40,11 @@ Alternative B, 77 of 80 characters. It leads with privacy:
 A habit tracker with no account and no internet access. Mo keeps you company.
 ```
 
-I recommend A. It is the app's own promise, the one the welcome screen makes. B tells a stranger nothing about what they will do with the app.
+I recommend A. It describes what you can do with the app. B tells a stranger nothing about what they will do with the app.
 
 ## Full description
 
-3068 of 4000 characters:
+2949 of 4000 characters:
 
 ```text
 Momentum is a habit tracker for the things you decide to keep up: training, a daily measurement, a checklist, a few questions about your day, minutes of reading, or staying away from alcohol or nicotine.
@@ -57,20 +57,19 @@ Mo is a small flame who lives in the app and in a widget for your home screen. H
 
 Your first day
 
-Open the app and pick what you want to track. Activity and Substances are built in, and you can switch either off. With "Track something new" you add your own:
+Pick what you want to track or choose parts of an example to get started.
 
-- Checklist: items you tick once a day, such as brushing your teeth, stretching or taking your vitamins.
-- Schedule: items you tick at several times of the day, such as morning and evening.
+- Checklist: tick off tasks such as brushing your teeth. You can split the list into morning and evening.
 - Measurement: one number a day with your own unit, such as your weight. A chart shows your records and a trend line.
 - Questions: your own multiple-choice questions, each answered with one tap.
 - Timer: minutes toward a weekly goal, such as reading, meditating or practising an instrument.
+- Activity: log workouts and sports. An activity can have a routine with days, exercises, sets, reps and weights.
+- Substances: choose what you track, log a use or "None today", and decide what you want to stay away from. Amounts are optional. Rewards never depend on them.
 
-Give each one a name and a look, set a reminder if you want one, and decide whether it counts toward your streak. Then log your first entry.
+Start recording right away. New trackers count toward your streak. In Settings you can change that, choose a look and set reminders. Add more from Home or Settings with “Track something new”.
 
 What else it does
 
-- Activity: log workouts and sports. An activity can have a routine with days, exercises, sets, reps and weights.
-- Substances: choose what you track, log a use or "None today", and decide what you want to stay away from. Amounts are optional. Rewards never depend on them.
 - Reminders at the times you set.
 - Do Not Disturb while a timer runs, if you allow it.
 - Streak: kept days in a row, with levels from 7 to 365 days.
@@ -94,8 +93,8 @@ Momentum is made by one person. It records what you do and shows you patterns. I
 
 ## What each claim rests on
 
-- Kinds to track and their examples: `app/src/main/res/values/strings_settings.xml` (`settings_new_*_description`, `settings_activity_description`, `settings_substances_description`) and `docs/glossary.md`. The checklist examples differ from the app's hint on purpose: the hint names medication, and the listing should not read like a medication manager.
-- The promise: `settings_first_start_welcome` and `docs/welcome-and-positioning.md`.
+- Kinds to track and their examples: `app/src/main/res/values/strings_settings.xml` (`settings_new_*_description`, `settings_activity_description`, `settings_substances_description`) and `docs/glossary.md`.
+- The promise comes from `docs/welcome-and-positioning.md`.
 - Mo: `docs/mo.md` ("He never dies, and one completed action always warms him", "Guilt, not contempt"); nudges "only while something is overdue": `settings_timing_mo`; widget: `mo_widget_description`.
 - Tokens, Freezes, levels, protected days: `docs/glossary.md`, game words.
 - Do Not Disturb: `time_focus_message` in `strings_time.xml`.

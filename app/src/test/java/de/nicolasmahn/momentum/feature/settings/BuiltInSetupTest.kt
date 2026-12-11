@@ -2,12 +2,15 @@ package de.nicolasmahn.momentum.feature.settings
 
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
+import de.nicolasmahn.momentum.domain.settings.canCreateActivity
+import de.nicolasmahn.momentum.domain.settings.canCreateSubstances
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.substance.applyingEdits
+import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,17 +23,20 @@ class BuiltInSetupTest {
 
     @Test
     fun onlyUntouchedHiddenViewsAreOfferedForCreation() {
+        val workout = WorkoutReminderSettings()
         val fresh = NewInstallationVisibility
         val activity = newInstallationActivity("Activity")
         val substances = SubstanceSettings()
-        assertTrue(fresh.canCreateActivity(activity))
+        assertTrue(fresh.canCreateActivity(activity, workout))
         assertTrue(fresh.canCreateSubstances(substances))
-        assertFalse(fresh.canCreateActivity(activity.copy(logsDuration = true)))
+        assertFalse(fresh.canCreateActivity(null, workout))
+        assertFalse(fresh.canCreateActivity(activity, workout.copy(enabled = true)))
+        assertFalse(fresh.canCreateActivity(activity.copy(logsDuration = true), workout))
         assertFalse(fresh.canCreateSubstances(substances.copy(tracked = setOf(SubstanceKind.COFFEE.id))))
 
         val hiddenAgain = fresh.withVisibility(DashboardFeature.Activity, true, today)
             .withVisibility(DashboardFeature.Activity, false, today.plusDays(1))
-        assertFalse(hiddenAgain.canCreateActivity(activity))
+        assertFalse(hiddenAgain.canCreateActivity(activity, workout))
     }
 
     @Test

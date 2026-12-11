@@ -2,7 +2,11 @@ package de.nicolasmahn.momentum.domain.settings
 
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
+import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
+import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
 import de.nicolasmahn.momentum.domain.checklist.Dated
+import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
+import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import java.time.LocalDate
 
 /**
@@ -151,3 +155,11 @@ private val NeverHidden: Dated<Boolean> = Dated.always(false)
 
 /** What a new installation starts with: nothing on Home until a person chooses it. */
 val NewInstallationVisibility = FeatureVisibilitySettings(disabledFeatures = setOf(DashboardFeature.Activity, DashboardFeature.Substances, DashboardFeature.Statistics))
+
+/** A configured view switched off in Settings keeps its row and its history. */
+internal fun FeatureVisibilitySettings.canCreateActivity(activity: ActivityConfiguration?, workout: WorkoutReminderSettings): Boolean =
+    hidden[ViewRef.Feature(DashboardFeature.Activity)] == HiddenFromTheBeginning &&
+        activity != null && activity == newInstallationActivity(activity.label) && workout == WorkoutReminderSettings()
+
+internal fun FeatureVisibilitySettings.canCreateSubstances(substances: SubstanceSettings): Boolean =
+    hidden[ViewRef.Feature(DashboardFeature.Substances)] == HiddenFromTheBeginning && substances == SubstanceSettings()

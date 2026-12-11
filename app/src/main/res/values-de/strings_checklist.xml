@@ -225,13 +225,8 @@
     <string name="checklist_motif_reading">Lesen</string>
     <string name="checklist_motif_scale">Waage</string>
     <string name="checklist_icon_schedule">Uhr</string>
-    <string name="checklist_schedule_destination">Tagesplan</string>
-    <string name="checklist_schedule_settings_new">Neuer Tagesplan</string>
-    <string name="checklist_schedule_new_label">Tagesplan</string>
-    <string name="checklist_schedule_create">Tagesplan erstellen</string>
     <string name="checklist_schedule_save">Tagesplan speichern</string>
     <string name="checklist_schedule_last_item">Jeder Zeitpunkt behält mindestens einen Punkt.</string>
-    <string name="checklist_schedule_discard_title">Neuen Tagesplan verwerfen?</string>
     <string name="checklist_icon_star">Stern</string>
     <string name="checklist_icon_coffee">Kaffee</string>
     <string name="checklist_icon_calendar">Kalender</string>

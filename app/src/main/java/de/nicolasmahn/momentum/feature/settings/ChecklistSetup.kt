@@ -20,6 +20,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit
+import de.nicolasmahn.momentum.domain.checklist.StarterCheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.asSchedule
 import de.nicolasmahn.momentum.domain.checklist.checkpointIds
@@ -60,7 +61,7 @@ internal class ChecklistSetupState(starter: ChecklistConfiguration) {
     fun removeGroup(id: String) {
         val remaining = starter.checkpoints.filterNot { it.id == id }
         starter = if (remaining.size == 1) {
-            starter.copy(icon = ViewIcon.Checklist, checkpoints = listOf(remaining.single().copy(label = null)))
+            starter.copy(icon = ViewIcon.Checklist, checkpoints = listOf(remaining.single().copy(label = null, at = StarterCheckpointTime)))
         } else starter.copy(checkpoints = remaining)
         items = items - id
     }
@@ -128,14 +129,14 @@ internal fun ChecklistSetup(
         colors = state.starter.presentation().colors,
         unsavedWork = state.touched,
         discard = DiscardQuestion(
-            title = stringResource(if (state.split) R.string.checklist_schedule_discard_title else R.string.checklist_setup_discard_title),
+            title = stringResource(R.string.checklist_setup_discard_title),
             message = stringResource(R.string.checklist_setup_discard_message),
         ),
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         error = (error?.let { stringResource(it) } ?: message)?.let { BarLine(it, "checklist_setup_error") },
-        createLabel = stringResource(if (state.split) R.string.checklist_schedule_create else R.string.checklist_setup_create),
+        createLabel = stringResource(R.string.checklist_setup_create),
         canCreate = state.waitingFor == null,
         onCreate = {
             if (state.create(today, onCreate)) onClose(state.starter.id) else error = R.string.checklist_error_save_failed

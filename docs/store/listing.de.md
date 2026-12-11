@@ -1,6 +1,6 @@
 # Store-Eintrag, Deutsch (de-DE)
 
-Grenzen laut Play Console-Hilfe: App-Name 30, Kurzbeschreibung 80, vollständige Beschreibung 4000 Zeichen ([Create and set up your app](https://support.google.com/googleplay/android-developer/answer/9859152)). Gezählt ist der Text in jedem Block, per Skript am 2026-11-15.
+Grenzen laut Play Console-Hilfe: App-Name 30, Kurzbeschreibung 80, vollständige Beschreibung 4000 Zeichen ([Create and set up your app](https://support.google.com/googleplay/android-developer/answer/9859152)). Gezählt ist der Text in jedem Block, per Skript.
 
 Der Text hält sich an die [Metadata policy](https://support.google.com/googleplay/android-developer/answer/9898842) und an `docs/glossary.md`: du, kurz und warm; Token, Freeze, Streak und Check-in bleiben, wie sie sind.
 
@@ -42,7 +42,7 @@ Ich empfehle A, aus demselben Grund wie im Englischen.
 
 ## Vollständige Beschreibung
 
-3451 von 4000 Zeichen:
+3329 von 4000 Zeichen:
 
 ```text
 Momentum ist ein Habit-Tracker für das, was du beibehalten willst: Training, ein täglicher Messwert, eine Checkliste, ein paar Fragen zu deinem Tag, Leseminuten oder der Verzicht auf Alkohol oder Nikotin.
@@ -55,20 +55,19 @@ Mo ist eine kleine Flamme. Er lebt in der App und in einem Widget für deinen St
 
 Dein erster Tag
 
-Öffne die App und wähle, was du erfassen willst. Aktivität und Substanzen sind fest eingebaut; beide kannst du ausschalten. Mit „Etwas Neues erfassen“ legst du Eigenes an:
+Wähle, was du erfassen möchtest, oder übernimm Teile eines Beispiels.
 
-- Checkliste: Punkte, die du einmal am Tag abhakst, etwa Zähneputzen, Dehnen oder deine Vitamine.
-- Tagesplan: Punkte, die du zu mehreren Zeiten am Tag abhakst, etwa morgens und abends.
+- Checkliste: Hake Aufgaben wie Zähneputzen ab. Du kannst die Liste nach Tageszeit aufteilen.
 - Messwert: eine Zahl pro Tag mit deiner eigenen Einheit, etwa dein Gewicht. Ein Diagramm zeigt deine Einträge und eine Trendlinie.
 - Fragen: deine eigenen Multiple-Choice-Fragen, jede beantwortest du mit einem Tippen.
 - Timer: Minuten für ein Wochenziel, etwa Lesen, Meditieren oder ein Instrument üben.
+- Aktivität: Training und Sport erfassen. Eine Aktivität kann eine Routine haben, mit Tagen, Übungen, Sätzen, Wiederholungen und Gewichten.
+- Substanzen: Wähle, was du erfasst, trag einen Konsum ein oder „Heute nichts“, und entscheide, worauf du verzichten willst. Mengen sind freiwillig. Belohnungen hängen nie von ihnen ab.
 
-Gib jedem einen Namen und ein Aussehen, stell eine Erinnerung ein, wenn du eine möchtest, und entscheide, ob es für den Streak zählt. Dann trag deinen ersten Eintrag ein.
+Leg direkt mit dem ersten Eintrag los. Neues zählt für deinen Streak. Das kannst du in den Einstellungen ändern, das Aussehen anpassen und Erinnerungen einrichten. „Etwas Neues erfassen“ findest du auf der Startseite und in den Einstellungen.
 
 Was Momentum noch kann
 
-- Aktivität: Training und Sport erfassen. Eine Aktivität kann eine Routine haben, mit Tagen, Übungen, Sätzen, Wiederholungen und Gewichten.
-- Substanzen: Wähle, was du erfasst, trag einen Konsum ein oder „Heute nichts“, und entscheide, worauf du verzichten willst. Mengen sind freiwillig. Belohnungen hängen nie von ihnen ab.
 - Erinnerungen zu den Zeiten, die du einstellst.
 - „Bitte nicht stören“, solange ein Timer läuft, wenn du es erlaubst.
 - Streak: geschaffte Tage in Folge, mit Stufen von 7 bis 365 Tagen.

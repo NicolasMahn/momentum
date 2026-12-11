@@ -25,8 +25,5 @@
         <item quantity="one">%d minute a week</item>
         <item quantity="other">%d minutes a week</item>
     </plurals>
-    <plurals name="examples_create">
-        <item quantity="one">Create %d view</item>
-        <item quantity="other">Create %d views</item>
-    </plurals>
+    <string name="examples_create">Create selected (%d)</string>
 </resources>
