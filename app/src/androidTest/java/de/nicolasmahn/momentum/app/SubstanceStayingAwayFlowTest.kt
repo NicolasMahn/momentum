@@ -34,6 +34,7 @@ import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.substance.applyingEdits
 import de.nicolasmahn.momentum.feature.settings.SubstanceSetup
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import de.nicolasmahn.momentum.testing.appString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,7 +75,7 @@ class SubstanceStayingAwayFlowTest {
         val initial = SubstanceSettings()
         var saved: SubstanceSettings? = null
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 SubstanceSetup(
                     substances = initial,
                     bedtime = ReminderSettings().usualNight,

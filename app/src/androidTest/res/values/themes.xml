@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep the runner's window types and disabled animations in its separate APK. -->
+    <style name="MomentumTestTransition" parent="WhiteBackgroundTheme">
+        <item name="android:windowBackground">@android:color/background_dark</item>
+    </style>
+    <style name="MomentumTestFloatingTransition" parent="WhiteBackgroundDialogTheme">
+        <item name="android:windowBackground">@android:color/background_dark</item>
+    </style>
+</resources>

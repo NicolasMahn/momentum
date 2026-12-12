@@ -2,7 +2,6 @@ package de.nicolasmahn.momentum.feature.checklist
 
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,6 +13,7 @@ import de.nicolasmahn.momentum.careState
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.testfixtures.LegacyCareAction
 import de.nicolasmahn.momentum.testfixtures.LegacyCareSession
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -29,7 +29,7 @@ class CheckpointDateSelectionTest {
         val saves = mutableListOf<AppState>()
 
         composeRule.setContent {
-            MaterialTheme {
+            MomentumTestSurface {
                 ChecklistScreen(
                     state = careState(),
                     checklist = TestCareChecklist,
@@ -64,7 +64,7 @@ class CheckpointDateSelectionTest {
     fun theSelectedDaySurvivesRecreation() {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent {
-            MaterialTheme {
+            MomentumTestSurface {
                 ChecklistScreen(
                     state = careState(),
                     checklist = TestCareChecklist,

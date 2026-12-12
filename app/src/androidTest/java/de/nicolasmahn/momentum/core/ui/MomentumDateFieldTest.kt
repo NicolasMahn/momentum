@@ -15,7 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextReplacement
 import de.nicolasmahn.momentum.R
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import de.nicolasmahn.momentum.testing.appString
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -32,7 +32,7 @@ class MomentumDateFieldTest {
         val invalid = mutableStateOf(false)
         val value = mutableStateOf("2026-09-19")
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 Column {
                     MomentumDateField(
                         value = value.value,

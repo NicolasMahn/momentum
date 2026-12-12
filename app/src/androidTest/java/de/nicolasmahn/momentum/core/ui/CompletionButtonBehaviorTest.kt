@@ -18,9 +18,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import de.nicolasmahn.momentum.core.ui.completionButtonColors
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.testfixtures.defaultReadingTime
 import de.nicolasmahn.momentum.feature.checklist.presentation
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,7 +36,7 @@ class CompletionButtonBehaviorTest {
         val completed = mutableStateOf(false)
         val signal = mutableStateOf(0)
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 val presentation = defaultReadingTime(label = "reading").presentation()
                 CompletionButton(
                     actionLabel = "Read today",
@@ -82,7 +82,7 @@ class CompletionButtonBehaviorTest {
         val signal = mutableStateOf(0)
         val mounted = mutableStateOf(true)
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 if (mounted.value) {
                     val presentation = defaultReadingTime(label = "reading").presentation()
                     CompletionButton(
@@ -127,7 +127,7 @@ class CompletionButtonBehaviorTest {
         val completed = mutableStateOf(false)
         val signal = mutableStateOf(0)
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 val presentation = defaultReadingTime(label = "reading").presentation()
                 CompletionButton(
                     actionLabel = "Read",
@@ -166,7 +166,7 @@ class CompletionButtonBehaviorTest {
     fun strongPressCompressesBeforeRelease() {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 val presentation = defaultReadingTime(label = "reading").presentation()
                 CompletionButton(
                     actionLabel = "Read",
@@ -199,7 +199,7 @@ class CompletionButtonBehaviorTest {
     @Test
     fun historicalLabelFitsAtLargeAccessibleFontSize() {
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 val density = LocalDensity.current.density
                 CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
                     val presentation = defaultReadingTime(label = "reading").presentation()
@@ -235,7 +235,7 @@ class CompletionButtonBehaviorTest {
         var background = Color.Unspecified
         var depth = Color.Unspecified
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 val presentation = defaultReadingTime(label = "reading").presentation()
                 background = MaterialTheme.colorScheme.background
                 depth = presentation.colors.completionButtonColors().depth

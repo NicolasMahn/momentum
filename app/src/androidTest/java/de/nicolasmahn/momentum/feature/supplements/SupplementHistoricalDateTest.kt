@@ -17,7 +17,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.testfixtures.StandardSupplementIds
 import de.nicolasmahn.momentum.AllSupplementIds
@@ -28,6 +27,7 @@ import de.nicolasmahn.momentum.domain.checklist.ChecklistDay
 import de.nicolasmahn.momentum.supplementDay
 import de.nicolasmahn.momentum.supplementTicks
 import de.nicolasmahn.momentum.supplementsAppState
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +41,7 @@ class SupplementHistoricalDateTest {
     fun emptyCalendarDayBecomesTheSaveTarget() {
         var persistedState = supplementsAppState()
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 var state by remember { mutableStateOf(persistedState) }
                 ChecklistScreen(
                     checklist = TestSupplementsChecklist,
@@ -87,7 +87,7 @@ class SupplementHistoricalDateTest {
             takenIds = setOf(StandardSupplementIds.CREATINE),
         )
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 ChecklistScreen(
                     checklist = TestSupplementsChecklist,
                     state = supplementsAppState(historical),
@@ -113,7 +113,7 @@ class SupplementHistoricalDateTest {
     @Test
     fun removeButtonKeepsItsPlaceAndOnlyEnablesForDaysWithASavedRecord() {
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 ChecklistScreen(
                     checklist = TestSupplementsChecklist,
                     state = supplementsAppState(supplementDay("2026-09-15", 1L, AllSupplementIds)),
@@ -138,7 +138,7 @@ class SupplementHistoricalDateTest {
     fun twoTapsOnTheRemoveButtonDeleteTheSelectedDay() {
         var persistedState = supplementsAppState(supplementDay("2026-09-15", 1L, AllSupplementIds))
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 var state by remember { mutableStateOf(persistedState) }
                 ChecklistScreen(
                     checklist = TestSupplementsChecklist,
@@ -171,7 +171,7 @@ class SupplementHistoricalDateTest {
     fun clearingEverySupplementAndSavingRemovesTheDay() {
         var persistedState = supplementsAppState(supplementDay("2026-09-17", 1L, YearRoundSupplementIds))
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 var state by remember { mutableStateOf(persistedState) }
                 ChecklistScreen(
                     checklist = TestSupplementsChecklist,
@@ -199,7 +199,7 @@ class SupplementHistoricalDateTest {
     fun aWinterDayAsksForVitaminDAndSavesItWithTheOthers() {
         var persistedState = supplementsAppState()
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 var state by remember { mutableStateOf(persistedState) }
                 ChecklistScreen(
                     checklist = TestSupplementsChecklist,

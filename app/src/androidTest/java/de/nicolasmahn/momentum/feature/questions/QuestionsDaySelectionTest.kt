@@ -19,9 +19,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.TestEatingQuestions
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.changingDay
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import de.nicolasmahn.momentum.testing.appString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,7 +46,7 @@ class QuestionsDaySelectionTest {
     fun selectingAnotherDayOpensItAndAnEmptyDayLeavesTheEdit() {
         val state = mutableStateOf(AppState(questions = listOf(eating), questionEntries = listOf(saved)))
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 QuestionsScreen(
                     state = state.value,
                     view = eating,
@@ -90,7 +90,7 @@ class QuestionsDaySelectionTest {
         val yesterdays = eatingEntry(id = "yesterday", dateKey = "2026-09-16", timestampMillis = 1L, quality = "fair")
         val state = mutableStateOf(AppState(questions = listOf(eating), questionEntries = listOf(yesterdays, saved)))
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 QuestionsScreen(
                     state = state.value,
                     view = eating,
@@ -144,7 +144,7 @@ class QuestionsDaySelectionTest {
         val state = mutableStateOf(AppState(questions = listOf(eating), questionEntries = listOf(saved)))
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 QuestionsScreen(
                     state = state.value,
                     view = eating,
@@ -189,7 +189,7 @@ class QuestionsDaySelectionTest {
         val todayKey = mutableStateOf("2026-09-17")
         val state = AppState(questions = listOf(eating))
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 QuestionsScreen(
                     state = state,
                     view = eating,

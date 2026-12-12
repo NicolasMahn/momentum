@@ -2,7 +2,6 @@ package de.nicolasmahn.momentum.feature.checklist
 
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +19,7 @@ import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -44,7 +44,7 @@ class ChecklistNotificationDayTest {
 
     private fun setScreen() {
         composeRule.setContent {
-            MaterialTheme {
+            MomentumTestSurface {
                 ChecklistScreen(
                     state = AppState(checklists = listOf(lastNight)),
                     checklist = lastNight,
