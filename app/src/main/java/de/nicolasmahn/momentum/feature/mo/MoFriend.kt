@@ -37,7 +37,7 @@ import kotlin.math.abs
 
 internal enum class MoFriend { Jonas, Lena, Mara, Sam }
 
-/** The surrounding row supplies the name. Several portraits can share a clock without recomposing on every frame. */
+/** The surrounding row supplies the label. Several portraits can share a clock without recomposing on every frame. */
 @Composable
 internal fun FriendPortrait(friend: MoFriend, modifier: Modifier, clock: FloatState = rememberMoClock()) {
     Canvas(modifier) { drawFriend(friend, clock.floatValue) }
