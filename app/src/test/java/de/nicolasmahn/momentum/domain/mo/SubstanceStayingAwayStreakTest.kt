@@ -30,6 +30,7 @@ import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.measurement.MeasurementRecord
 import de.nicolasmahn.momentum.domain.mo.compatibility.withInheritedTrackerConfigurations
+import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
@@ -101,6 +102,32 @@ class SubstanceStayingAwayStreakTest {
                     assertEquals("home on $today", featuresLoggedOn(empty, today.toString(), daysOff), featuresLoggedOn(other, today.toString(), daysOff))
                 }
             }
+        }
+    }
+
+    @Test fun onlyTheSubstancesScheduledForTheRecordDayCanCostTheFollowingDay() {
+        val settings = stayingAway
+            .applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.ALCOHOL.id, setOf(DayOfWeek.SUNDAY)), monday)
+            .applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.CANNABIS.id, setOf(DayOfWeek.MONDAY)), monday)
+        val tuesday = monday.plusDays(1)
+        val state = AppState(substances = settings, substanceLogs = listOf(
+            use(monday, SubstanceKind.ALCOHOL),
+            use(tuesday, SubstanceKind.ALCOHOL),
+            use(friday, SubstanceKind.CANNABIS),
+        ))
+        for (onlyUses in listOf(true, false)) {
+            val configured = state.copy(substances = settings.applyEdit(SubstanceEdit.SetExceptionsOnly(onlyUses), monday))
+            val streak = habitStreak(configured, substancesOnly, friday)
+            assertEquals(listOf(MoDayMark.Protected, MoDayMark.Perfect) + List(3) { MoDayMark.NothingDue }, streak.week.take(5))
+            assertNull(substanceProgressOn(streak))
+            assertEquals(
+                MoStreakStanding(passes = 0, passCapacity = 3, nextToken = MoTokenProgress(1, 7), openToday = false, keptToday = false),
+                streak.standings[SubstancesTrackerRef],
+            )
+            assertEquals(
+                mapOf(monday to MoStatus.Missed, tuesday to MoStatus.Kept),
+                MoLedger.of(configured, substancesOnly, friday).history(SubstancesTrackerRef),
+            )
         }
     }
 

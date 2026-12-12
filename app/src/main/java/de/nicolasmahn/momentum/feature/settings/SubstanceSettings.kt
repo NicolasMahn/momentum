@@ -68,6 +68,7 @@ import de.nicolasmahn.momentum.feature.substances.presentation
 import de.nicolasmahn.momentum.feature.substances.viewIdentity
 import de.nicolasmahn.momentum.feature.substances.viewLabel
 import de.nicolasmahn.momentum.persistence.json.AppStateJsonCodec
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -325,9 +326,7 @@ internal fun SubstanceSettingsPage(
                         }
                     }
                     AddOwnSubstance(draft)
-                    edited.trackedSubstances.forEach { substance ->
-                        key(substance.id) { StanceEditor(substance, edited.isStayingAway(substance.id)) { edit(SubstanceEdit.StayAway(substance.id, it)) } }
-                    }
+                    SubstanceStances(edited, ::edit)
                 }
 
                 ChecklistPage.Reminders -> CheckInEditor(
@@ -476,13 +475,23 @@ private fun AddOwnSubstance(draft: SubstanceSettingsDraft) {
     }
 }
 
+@Composable
+internal fun SubstanceStances(settings: SubstanceSettings, onEdit: (SubstanceEdit) -> Boolean) {
+    if (settings.tracked.isEmpty()) return
+    NoteText(text = stringResource(R.string.substance_settings_stance_note), testTag = "substance_settings_stance_note")
+    settings.trackedSubstances.forEach { substance ->
+        key(substance.id) { StanceEditor(substance, settings.stayAwayDays(substance.id), onEdit) }
+    }
+}
+
 /**
  * Whether one tracked substance is stayed away from, so its stat counts days without and a use of
- * it is a gap under the staying-away goal, or just tracked, so its stat only says when it was last
+ * it is a gap on chosen weekdays under the staying-away goal, or just tracked, so its stat says when it was last
  * logged and logging it never costs anything.
  */
 @Composable
-internal fun StanceEditor(substance: Substance, stayingAway: Boolean, onStayAway: (Boolean) -> Unit) {
+private fun StanceEditor(substance: Substance, days: Set<DayOfWeek>, onEdit: (SubstanceEdit) -> Boolean) {
+    val stayingAway = days.isNotEmpty()
     Column(
         modifier = Modifier.testTag("substance_settings_stance_${substance.id}"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -492,16 +501,23 @@ internal fun StanceEditor(substance: Substance, stayingAway: Boolean, onStayAway
             MomentumChoiceTile(
                 label = stringResource(R.string.substance_settings_staying_away),
                 selected = stayingAway,
-                onClick = { if (!stayingAway) onStayAway(true) },
+                onClick = { if (!stayingAway) onEdit(SubstanceEdit.StayAway(substance.id, true)) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 testTag = "substance_settings_staying_away_${substance.id}",
             )
             MomentumChoiceTile(
                 label = stringResource(R.string.substance_settings_just_tracking),
                 selected = !stayingAway,
-                onClick = { if (stayingAway) onStayAway(false) },
+                onClick = { if (stayingAway) onEdit(SubstanceEdit.StayAway(substance.id, false)) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 testTag = "substance_settings_just_tracking_${substance.id}",
+            )
+        }
+        if (stayingAway) {
+            WeekdayToggles(
+                chosen = days,
+                testTag = { "substance_settings_day_${substance.id}_${it.value}" },
+                onChange = { onEdit(SubstanceEdit.SetStayAwayDays(substance.id, it)) },
             )
         }
     }

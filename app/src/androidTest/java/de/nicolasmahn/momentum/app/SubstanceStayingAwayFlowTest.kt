@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
@@ -29,7 +30,10 @@ import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.applyingEdits
+import de.nicolasmahn.momentum.feature.settings.SubstanceSetup
 import de.nicolasmahn.momentum.testing.appString
+import java.time.DayOfWeek
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,6 +63,60 @@ class SubstanceStayingAwayFlowTest {
                     onActivitySave = ActivitySaveNotExpected,
                 )
             }
+        }
+    }
+
+    @Test
+    fun setupKeepsTheWeekdaysWhenReturningFromDetailsAndCreatingTheView() {
+        val today = LocalDate.parse("2026-12-12")
+        val initial = SubstanceSettings()
+        var saved: SubstanceSettings? = null
+        composeRule.setContent {
+            WorkoutTrackerTheme {
+                SubstanceSetup(
+                    substances = initial,
+                    today = today,
+                    onSave = { saved = initial.applyingEdits(it, today); true },
+                    onEnable = { true },
+                    leaveRequested = false,
+                    onLeaveAnswered = {},
+                    onUnsavedWorkChange = {},
+                )
+            }
+        }
+        fun tap(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().performClick()
+        tap("new_substances_alcohol")
+        tap("new_substances_details")
+        tap("new_substances_tab_streak")
+        tap("substance_settings_staying_away_alcohol")
+        tap("substance_settings_day_alcohol_6")
+        tap("substance_settings_day_alcohol_7")
+        tap("substance_settings_goal_staying_away")
+        composeRule.onNodeWithTag("new_substances_details_done").performClick()
+        composeRule.runOnIdle { assertNull(saved) }
+        composeRule.onNodeWithTag("new_substances_create").performClick()
+        composeRule.runOnIdle {
+            assertEquals(SubstanceGoal.StayingAway, saved?.goalOn(today))
+            assertEquals(DayOfWeek.entries.take(5).toSet(), saved?.stayAwayDays(SubstanceKind.ALCOHOL.id))
+        }
+    }
+
+    @Test
+    fun stayingAwayCanBeLimitedToSunday() {
+        setApp()
+        composeRule.onNodeWithTag("home_settings").performClick()
+        composeRule.onNodeWithTag("settings_group_substances").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_tab_substances").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_staying_away_cannabis").performScrollTo().performClick()
+        DayOfWeek.entries.forEach { day ->
+            val tile = composeRule.onNodeWithTag("substance_settings_day_cannabis_${day.value}")
+            tile.performScrollTo().assertIsSelected().performClick()
+            if (day == DayOfWeek.SUNDAY) tile.assertIsSelected() else tile.assertIsNotSelected()
+        }
+        composeRule.onNodeWithTag("substance_settings_save").performClick()
+        composeRule.runOnIdle {
+            assertEquals(setOf(DayOfWeek.SUNDAY), state.substances.stayAwayDays(SubstanceKind.CANNABIS.id))
+            assertNull(state.substances.rewards)
         }
     }
 

@@ -5,7 +5,6 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -70,20 +69,20 @@ internal fun SubstanceSetup(
             onSave(buildList {
                 if (name != initialName) add(SubstanceEdit.Rename(name))
                 addAll(base)
-                addAll(options.edits.filterNot { it is SubstanceEdit.StayAway && !settings.isTracked(it.id) })
+                addAll(options.edits.filter { edit ->
+                    when (edit) {
+                        is SubstanceEdit.StayAway -> settings.isTracked(edit.id)
+                        is SubstanceEdit.SetStayAwayDays -> settings.isTracked(edit.id)
+                        else -> true
+                    }
+                })
             })
         },
         details = SetupDetails(streak = settings.goalOn(today) != null) { part ->
             when (part) {
                 ChecklistPage.Look -> SubstanceLook(settings, options, today, "new_substances")
                 ChecklistPage.Streak -> {
-                    settings.trackedSubstances.forEach { substance ->
-                        key(substance.id) {
-                            StanceEditor(substance, settings.isStayingAway(substance.id)) {
-                                options.edit(SubstanceEdit.StayAway(substance.id, it))
-                            }
-                        }
-                    }
+                    SubstanceStances(settings, options::edit)
                     SubstanceStreak(settings, today, options::edit)
                 }
                 else -> Unit

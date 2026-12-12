@@ -186,7 +186,9 @@
     <string name="statistics_export_question">- %1$s: %2$s.</string>
     <string name="statistics_export_questions_title">- Fragen:</string>
     <string name="statistics_export_substances_logging">jeden Tag am Morgen danach erfassen, mit seinen Einträgen oder „nichts“. Jeder Eintrag zählt den Tag.</string>
-    <string name="statistics_export_substances_staying_away">jeden Tag am Morgen danach erfassen, mit seinen Einträgen oder „nichts“. Ein Tag mit einem Eintrag einer Substanz, auf die du verzichtest, ist verpasst.</string>
+    <string name="statistics_export_substances_staying_away">Am Folgetag geprüft. An Tagen mit geplantem Verzicht zählt der Tag auch ohne Eintrag. Nur der Konsum einer Substanz, auf die du an diesem Tag verzichtest, kostet den Tag.</string>
+    <string name="statistics_export_substances_check_in">Am Folgetag geprüft. An Tagen mit geplantem Verzicht brauchst du einen Eintrag und darfst keine Substanz konsumiert haben, auf die du an diesem Tag verzichtest.</string>
+    <string name="statistics_export_substance_days">%1$s (%2$s)</string>
     <string name="statistics_export_staying_away">- Verzichte auf: %s.</string>
     <string name="statistics_export_just_tracking">- Nur erfassen: %s.</string>
     <string name="statistics_export_check_in">- Check-in: %s.</string>
