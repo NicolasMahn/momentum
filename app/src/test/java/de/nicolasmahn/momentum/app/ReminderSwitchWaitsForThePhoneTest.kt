@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
@@ -123,12 +124,12 @@ class ReminderSwitchWaitsForThePhoneTest {
         click("time_setup_details")
         click("time_setup_tab_reminders")
         click("time_setup_reminder")
-        click("time_setup_reminder_allow")
     }
 
     @Test fun grantingAccessForAnUnsavedTimerDoesNotWriteReminderSettings() {
         val before = state
         openNewTimerReminder()
+        click("time_setup_reminder_allow")
         answerExactAlarms(granted = false)
         click("time_setup_details_done")
         compose.onNodeWithTag("time_setup_error").assertDoesNotExist()
@@ -142,6 +143,17 @@ class ReminderSwitchWaitsForThePhoneTest {
         assertEquals(0, writes)
         assertEquals(1, reconciliations)
         assertEquals(before, state)
+    }
+
+    @Test fun returningFromAndroidSettingsWithAccessReschedulesExistingAlarmsOnce() {
+        openNewTimerReminder()
+        val scenario = compose.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.STARTED)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.onNodeWithTag("time_setup_reminder_dependency").assertDoesNotExist()
+        assertEquals(1, reconciliations)
+        assertEquals(0, writes)
     }
 
     @Test fun decliningNotificationsAndSwitchingOffTheReminderRestoresTheDraftHint() {

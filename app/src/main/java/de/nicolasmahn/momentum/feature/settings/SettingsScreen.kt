@@ -225,7 +225,7 @@ internal fun SettingsScreen(
 
     // Both permissions can be changed in system settings while this screen is only stopped, so the
     // rows are re-read on the way back in rather than left stale until the screen is rebuilt.
-    LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(creatingTracker) {
         refreshAccess()
         onPauseOrDispose {}
     }

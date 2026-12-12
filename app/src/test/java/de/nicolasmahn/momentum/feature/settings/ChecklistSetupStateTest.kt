@@ -3,6 +3,7 @@ package de.nicolasmahn.momentum.feature.settings
 import androidx.compose.runtime.saveable.SaverScope
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
+import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit
 import de.nicolasmahn.momentum.domain.checklist.applyingEdits
 import de.nicolasmahn.momentum.domain.checklist.starterChecklist
 import java.time.LocalDate
@@ -63,6 +64,22 @@ class ChecklistSetupStateTest {
             assertNull(item.checkpoints)
             true
         })
+    }
+
+    @Test
+    fun splittingAgainKeepsAnEnabledEveningReminderWithItsItems() {
+        state.addGroup("Morning", "Evening")
+        val times = state.starter.checkpoints.map { it.at }
+        val (morning, evening) = state.starter.checkpoints
+        state.items = mapOf(evening.id to listOf("Brush"))
+        val edits = listOf(ChecklistEdit.SetCheckpointRemind(evening.id, true))
+        state.removeGroup(morning.id, state.starter.applyingEdits(edits, today))
+        state.addGroup("Morning", "Evening")
+        val points = state.starter.applyingEdits(edits, today).checkpoints
+        assertEquals(times, points.map { it.at })
+        assertFalse(points.first().remind)
+        assertTrue(points.last().remind)
+        assertEquals(listOf("Brush"), state.items[points.last().id])
     }
 
     @Test

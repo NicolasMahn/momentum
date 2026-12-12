@@ -55,9 +55,9 @@ internal class ChecklistSetupState(starter: ChecklistConfiguration) {
         else -> null
     }
 
-    fun addGroup(morning: String, evening: String) {
+    fun addGroup(morning: String, evening: String, draft: ChecklistConfiguration = starter) {
         starter = if (!split) {
-            val schedule = starter.asSchedule()
+            val schedule = starter.asSchedule(at = draft.checkpoints.single().at)
             schedule.copy(checkpoints = schedule.checkpoints.mapIndexed { i, point -> point.copy(label = if (i == 0) morning else evening) })
         } else {
             val next = starter.checkpoints.first().copy(id = freshId("cpt", starter.checkpointIds), label = null, at = NewCheckpointTime)
@@ -237,7 +237,7 @@ internal fun ChecklistSetup(
         }
         MomentumButton(
             text = stringResource(if (state.split) R.string.setup_add_time else R.string.setup_split),
-            onClick = { state.addGroup(morning, evening) },
+            onClick = { state.addGroup(morning, evening, draft) },
             modifier = Modifier.fillMaxWidth(),
             variant = MomentumButtonVariant.Secondary,
             icon = if (state.split) Icons.Rounded.Add else Icons.Rounded.Schedule,

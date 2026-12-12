@@ -1,7 +1,9 @@
 package de.nicolasmahn.momentum.domain.checklist
 
+import de.nicolasmahn.momentum.core.time.HabitDayStart
 import de.nicolasmahn.momentum.domain.AppState
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.Month
 import kotlin.random.Random
 
@@ -152,21 +154,26 @@ fun AppState.starterChecklist(label: String, today: LocalDate, random: Random = 
         items = emptyList(),
     )
 
-internal val StarterCheckpointTime = CheckpointTime.Fixed(java.time.LocalTime.of(9, 0))
+internal val StarterCheckpointTime = CheckpointTime.Fixed(LocalTime.of(9, 0))
 
-/**
- * A starter checklist as a schedule starts: a clock for its icon and a second checkpoint in the
- * evening, both without a name yet, since a schedule's times are the person's own to name.
- */
-fun ChecklistConfiguration.asSchedule(random: Random = Random.Default): ChecklistConfiguration {
-    val first = checkpoints.single()
-    return copy(
-        icon = ViewIcon.Schedule,
-        checkpoints = checkpoints + first.copy(id = freshId("cpt", setOf(first.id), random), at = CheckpointTime.Fixed(ScheduleEveningTime)),
-    )
+/** Keep the existing ID with its items and reminder. Only the missing time gets a new checkpoint. */
+fun ChecklistConfiguration.asSchedule(
+    random: Random = Random.Default,
+    at: CheckpointTime = checkpoints.single().at,
+): ChecklistConfiguration {
+    val kept = checkpoints.single().copy(at = at)
+    val added = kept.copy(id = freshId("cpt", setOf(kept.id), random), remind = false)
+    val morning = when (at) {
+        is CheckpointTime.AfterWake -> true
+        is CheckpointTime.BeforeSleep -> false
+        is CheckpointTime.Fixed -> at.time in HabitDayStart..LocalTime.NOON
+    }
+    val points = if (morning) listOf(kept, added.copy(at = ScheduleEveningTime))
+    else listOf(added.copy(at = StarterCheckpointTime), kept)
+    return copy(icon = ViewIcon.Schedule, checkpoints = points)
 }
 
-private val ScheduleEveningTime = java.time.LocalTime.of(20, 0)
+private val ScheduleEveningTime = CheckpointTime.Fixed(LocalTime.of(20, 0))
 
 private val StarterHues: List<ViewHue> = ViewHue.entries.filter { it.isDeep } + ViewHue.entries.filterNot { it.isDeep || it == ViewHue.Red }
 

@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -85,10 +86,10 @@ class CreationFlowTest {
         compose.waitForIdle()
     }
 
-    private fun openSetup() {
+    private fun openSetup(choice: String) {
         click("home_settings")
         click("settings_new")
-        click("settings_measurement_new")
+        click(choice)
     }
 
     private fun line(tag: String): String = compose.transcript().single { it.startsWith("[$tag]") }
@@ -103,7 +104,7 @@ class CreationFlowTest {
     fun aCreateTakenBackKeepsTheSetupAndItsIdToTryAgain() {
         outcomes = ArrayDeque(listOf(ViewWrite.NotStored))
         compose.setContent { App() }
-        openSetup()
+        openSetup("settings_measurement_new")
         compose.onNodeWithTag("measurement_setup_name").performTextReplacement("Waist")
 
         click("measurement_setup_create")
@@ -126,7 +127,7 @@ class CreationFlowTest {
     fun aCreateStoredWithoutItsAlarmIsMadeAndClosesTheSetup() {
         outcomes = ArrayDeque(listOf(ViewWrite.StoredWithoutAlarm))
         compose.setContent { App() }
-        openSetup()
+        openSetup("settings_measurement_new")
         compose.onNodeWithTag("measurement_setup_name").performTextReplacement("Waist")
 
         click("measurement_setup_create")
@@ -140,9 +141,7 @@ class CreationFlowTest {
     fun aChecklistCanBeCreatedFromTwoTypedRowsAfterRestoration() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { App() }
-        click("home_settings")
-        click("settings_new")
-        click("settings_checklist_new")
+        openSetup("settings_checklist_new")
         compose.onNodeWithTag("checklist_setup_name").performTextReplacement("Plants")
         compose.onNodeWithTag("checklist_setup_create").assertIsNotEnabled().performClick()
         compose.waitForIdle()
@@ -159,9 +158,7 @@ class CreationFlowTest {
     fun checklistDetailsSurviveSplittingAndReturningFromTheReminderPreview() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { App() }
-        click("home_settings")
-        click("settings_new")
-        click("settings_checklist_new")
+        openSetup("settings_checklist_new")
         compose.onNodeWithTag("checklist_setup_name").performTextReplacement("Plants")
         compose.onNodeWithTag("checklist_setup_item_0_0").performTextReplacement("Water")
         click("checklist_setup_details")
@@ -187,12 +184,23 @@ class CreationFlowTest {
     }
 
     @Test
+    fun splittingAfterChoosingBeforeSleepKeepsTheTypedItemInTheEvening() {
+        compose.setContent { App() }
+        openSetup("settings_checklist_new")
+        compose.onNodeWithTag("checklist_setup_item_0_0").performTextReplacement("Brush")
+        click("checklist_setup_details")
+        click("checklist_setup_tab_reminders")
+        compose.onNodeWithText(string(R.string.checklist_editor_time_before_sleep)).performClick()
+        click("checklist_setup_details_done")
+        click("checklist_setup_split")
+        compose.onNodeWithTag("checklist_setup_item_1_0").assertTextContains("Brush")
+    }
+
+    @Test
     fun removingMorningKeepsTheEnabledEveningReminderAtItsDisplayedTime() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         compose.setContent { App() }
-        click("home_settings")
-        click("settings_new")
-        click("settings_checklist_new")
+        openSetup("settings_checklist_new")
         compose.onNodeWithTag("checklist_setup_name").performTextReplacement("Plants")
         click("checklist_setup_split")
         compose.onNodeWithTag("checklist_setup_item_1_0").performTextReplacement("Water")
