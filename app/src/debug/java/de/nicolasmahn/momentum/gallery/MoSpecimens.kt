@@ -49,11 +49,13 @@ import de.nicolasmahn.momentum.feature.mo.MoTaskStanding
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.acts.MoScene
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
-import de.nicolasmahn.momentum.feature.settings.ExampleSetups
+import de.nicolasmahn.momentum.feature.settings.FirstStart
 
 internal val moSpecimens: List<GallerySpecimen> = listOf(
     GallerySpecimen("Mo's friends and their example setups") {
-        ExampleSetups(onCreate = { true }, onRunning = {})
+        ScreenFrame(height = 720.dp) {
+            FirstStart(onRestore = {}, onExampleCreate = { true }, onRunning = {}, onScratch = {})
+        }
     },
     GallerySpecimen("Mo event, a special moment takes over Home (tap Continue for the next)") {
         ScreenFrame(height = 720.dp) {

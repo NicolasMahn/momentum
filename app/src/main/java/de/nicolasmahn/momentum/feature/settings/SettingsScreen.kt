@@ -176,7 +176,6 @@ internal fun SettingsScreen(
     val today = rewardsDay ?: java.time.LocalDate.parse(todayKey)
     var errorRes by remember { mutableStateOf<Int?>(null) }
     var openRestore by remember { mutableStateOf(false) }
-    var runningExample by rememberSaveable { mutableStateOf(false) }
     var timePickerTarget by rememberSaveable { mutableStateOf<TimePickerTarget?>(null) }
     var pendingNotificationSettings by rememberSaveable(stateSaver = ReminderSettingsSaver) {
         mutableStateOf<ReminderSettings?>(null)
@@ -786,6 +785,7 @@ internal fun SettingsScreen(
             onCreated = onCreated,
             message = errorRes?.let { stringResource(it) },
             modifier = modifier.fillMaxSize(),
+            remindersAllowed = exactAlarmAllowed && notificationsAllowed,
             reminderRow = { row, onChange ->
                 FeatureReminder(
                     label = stringResource(R.string.checklist_settings_reminder),
@@ -840,13 +840,14 @@ internal fun SettingsScreen(
         val moduleView = page?.trackerRef?.let(trackerModules::view)
         val moduleCreation = page?.trackerCreationType?.let { trackerModules.creation(it, page.trackerCreationVariant) }
         when {
-            page == SettingsPage.NewActivity && activityConfiguration != null -> ActivitySetup(
+            (page == SettingsPage.NewActivity || page == SettingsPage.RunningExample) && activityConfiguration != null -> ActivitySetup(
                 activityConfiguration, onActivitySave, { activate(DashboardFeature.Activity, ActivityTrackerRef) },
                 leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
-                today = today, named = activityNamedIds, runningExample = runningExample, modifier = modifier,
+                today = today, named = activityNamedIds, modifier = modifier,
+                onScratch = if (page == SettingsPage.RunningExample) ({ onOpenPage(SettingsPage.NewView) }) else null,
             )
             page == SettingsPage.NewSubstances -> SubstanceSetup(
-                substanceSettings, onSubstancesSave, { activate(DashboardFeature.Substances, SubstancesTrackerRef) },
+                substanceSettings, today, onSubstancesSave, { activate(DashboardFeature.Substances, SubstancesTrackerRef) },
                 leaveRequested, onLeaveAnswered, onUnsavedWorkChange, modifier,
             )
             moduleView != null -> key(moduleView.ref) { moduleView.Settings(trackerHost) }
@@ -923,7 +924,7 @@ internal fun SettingsScreen(
             val offerSubstances = featureVisibility.canCreateSubstances(substanceSettings)
             val picker: @Composable () -> Unit = {
                 NewViewPage(
-                    onChoose = { runningExample = false; onOpenPage(it) },
+                    onChoose = onOpenPage,
                     creations = trackerModules.creations,
                     activity = activity.takeIf { offerActivity },
                     substances = substances.takeIf { offerSubstances },
@@ -932,6 +933,19 @@ internal fun SettingsScreen(
             // A page opened from another, as a license is from About, starts at its own top, and
             // Back finds the first where it was left: each page keeps its own scroll position.
             rememberSaveableStateHolder().SaveableStateProvider(page?.key ?: if (searchQuery == null) "" else "search") {
+            if (page == SettingsPage.Views) {
+                FirstStart(
+                    onRestore = {
+                        openRestore = true
+                        onOpenPage(SettingsPage.Backups)
+                    },
+                    onExampleCreate = onExampleCreate,
+                    onRunning = if (offerActivity) ({ onOpenPage(SettingsPage.RunningExample) }) else null,
+                    onScratch = { onOpenPage(SettingsPage.NewView) },
+                    modifier = modifier,
+                )
+                return@SaveableStateProvider
+            }
             Column(
                 modifier = modifier
                     .fillMaxSize()
@@ -939,24 +953,10 @@ internal fun SettingsScreen(
                     .verticalScroll(key(searchQuery) { rememberScrollState() })
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 // Settings is a list of unrelated parts, so spacing alone separates them.
-                verticalArrangement = Arrangement.spacedBy(if (page == null || page == SettingsPage.Views) 12.dp else 28.dp),
+                verticalArrangement = Arrangement.spacedBy(if (page == null) 12.dp else 28.dp),
             ) {
                 when (page) {
                     null -> SettingsList(offerActivity, offerSubstances)
-
-                    SettingsPage.Views -> FirstStart(
-                        onRestore = {
-                            openRestore = true
-                            onOpenPage(SettingsPage.Backups)
-                        },
-                        onExampleCreate = onExampleCreate,
-                        returningFromRunning = runningExample,
-                        onRunning = if (!offerActivity) null else ({
-                            runningExample = true
-                            onOpenPage(SettingsPage.NewActivity)
-                        }),
-                        picker = picker,
-                    )
 
                     SettingsPage.Backups -> BackupSettings(openRestore = openRestore, onRestoreOpened = { openRestore = false })
 
@@ -1028,7 +1028,7 @@ internal fun SettingsScreen(
 
                     is SettingsPage.License -> LicensePage(page.component)
 
-                    SettingsPage.NewActivity, SettingsPage.NewSubstances, is SettingsPage.Tracker, is SettingsPage.NewTracker,
+                    SettingsPage.Views, SettingsPage.RunningExample, SettingsPage.NewActivity, SettingsPage.NewSubstances, is SettingsPage.Tracker, is SettingsPage.NewTracker,
                     is SettingsPage.Feature, is SettingsPage.Checklist, is SettingsPage.Measurement, is SettingsPage.Questions, is SettingsPage.Time,
                     SettingsPage.NewChecklist, SettingsPage.NewMeasurement, SettingsPage.NewQuestions, SettingsPage.NewTime, SettingsPage.Substances,
                     -> Unit
@@ -1373,7 +1373,9 @@ private fun FeatureReminder(
                 )
             }
         }
-        if (dependency != ReminderDependency.Ready && !(accessAskedAbove && dependency != ReminderDependency.Hidden)) {
+        val showDependency = dependency == ReminderDependency.Hidden ||
+            (!accessAskedAbove && (!LocalCreatingTracker.current || checked) && dependency != ReminderDependency.Ready)
+        if (showDependency) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

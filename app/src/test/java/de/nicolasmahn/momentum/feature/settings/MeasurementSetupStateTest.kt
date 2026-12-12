@@ -61,7 +61,7 @@ class MeasurementSetupStateTest {
         val creations = mutableListOf<MeasurementConfiguration>()
         assertEquals(ViewWrite.Stored, state.create { starter, edits -> creations += created(starter, edits); ViewWrite.Stored })
         assertEquals(state.starter.copy(label = "Waist", unit = "cm", step = MeasurementStep("1"), icon = ViewIcon.Heart, hue = ViewHue.Teal), creations.single().copy(rewards = null))
-        assertEquals(state.form.edited, creations.single().copy(rewards = null))
+        assertEquals(state.form.edited, creations.single())
         assertEquals(listOf(RewardPeriod(today)), creations.single().standardRewards?.periods)
         assertEquals(Dated.always(WhenAway.Due), creations.single().whenAway)
         assertEquals(DefaultMeasurementCheckpoint, creations.single().checkpoint)

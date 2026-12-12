@@ -265,7 +265,7 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
  * `<testTag>_logs_duration`, the line `…_note`.
  */
 @Composable
-private fun DurationSwitch(logsDuration: Boolean, testTag: String, onChange: (Boolean) -> Unit) {
+internal fun DurationSwitch(logsDuration: Boolean, testTag: String, onChange: (Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         EditorSwitch(
             label = stringResource(R.string.activity_settings_logs_duration),

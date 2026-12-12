@@ -1,6 +1,10 @@
 package de.nicolasmahn.momentum.feature.settings
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -12,8 +16,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
@@ -22,6 +26,7 @@ import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit
 import de.nicolasmahn.momentum.domain.checklist.StarterCheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.domain.checklist.applyingEdits
 import de.nicolasmahn.momentum.domain.checklist.asSchedule
 import de.nicolasmahn.momentum.domain.checklist.checkpointIds
 import de.nicolasmahn.momentum.domain.checklist.freshId
@@ -70,20 +75,28 @@ internal class ChecklistSetupState(starter: ChecklistConfiguration) {
         starter = starter.copy(checkpoints = starter.checkpoints.map { if (it.id == id) it.copy(label = name) else it })
     }
 
-    fun create(today: LocalDate, onCreate: (ChecklistConfiguration, List<ChecklistEdit>) -> Boolean): Boolean {
+    fun itemEdits(): List<ChecklistEdit.AddItem> = buildList {
+        val ids = mutableSetOf<String>()
+        starter.checkpoints.forEach { point ->
+            items[point.id].orEmpty().entriesToCreate().forEach { label ->
+                val id = freshId("itm", ids)
+                ids += id
+                add(ChecklistEdit.AddItem(id, label, checkpoints = if (split) listOf(point.id) else null))
+            }
+        }
+    }
+
+    fun create(
+        today: LocalDate,
+        details: List<ChecklistEdit> = listOf(ChecklistEdit.JoinRewards),
+        onCreate: (ChecklistConfiguration, List<ChecklistEdit>) -> Boolean,
+    ): Boolean {
         if (created) return true
         if (waitingFor != null) return false
-        val ids = mutableSetOf<String>()
         val edits = buildList {
             add(ChecklistEdit.Rename(requireNotNull(name)))
-            starter.checkpoints.forEach { point ->
-                items.getValue(point.id).entriesToCreate().forEach { label ->
-                    val id = freshId("itm", ids)
-                    ids += id
-                    add(ChecklistEdit.AddItem(id, label, checkpoints = if (split) listOf(point.id) else null))
-                }
-            }
-            add(ChecklistEdit.JoinRewards)
+            addAll(itemEdits())
+            addAll(details)
         }
         created = onCreate(starter.startedOn(today), edits)
         return created
@@ -118,16 +131,24 @@ internal fun ChecklistSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
+    remindersAllowed: Boolean = true,
+    details: (@Composable (ChecklistPage, ChecklistConfiguration, ChecklistDraft) -> Unit)? = null,
 ) {
     val state = rememberSaveable(saver = ChecklistSetupState.Saver) { ChecklistSetupState(starter()) }
+    val starter = state.starter.startedOn(today)
+    val form = rememberSaveable(saver = ChecklistDraft.Saver) {
+        ChecklistDraft(starter, edits = listOf(ChecklistEdit.JoinRewards))
+    }
+    form.follow(starter)
+    val draft = form.draft(today, emptySet())
     var error by remember { mutableStateOf<Int?>(null) }
     val morning = stringResource(R.string.care_session_morning)
     val evening = stringResource(R.string.care_session_evening)
     SetupFrame(
         testTag = "checklist_setup",
         pageKey = SettingsPage.NewChecklist.key,
-        colors = state.starter.presentation().colors,
-        unsavedWork = state.touched,
+        colors = draft.presentation().colors,
+        unsavedWork = state.touched || draft != starter.applyingEdits(listOf(ChecklistEdit.JoinRewards), today),
         discard = DiscardQuestion(
             title = stringResource(R.string.checklist_setup_discard_title),
             message = stringResource(R.string.checklist_setup_discard_message),
@@ -139,9 +160,21 @@ internal fun ChecklistSetup(
         createLabel = stringResource(R.string.checklist_setup_create),
         canCreate = state.waitingFor == null,
         onCreate = {
-            if (state.create(today, onCreate)) onClose(state.starter.id) else error = R.string.checklist_error_save_failed
+            if (state.create(today, form.edits, onCreate)) onClose(state.starter.id) else error = R.string.checklist_error_save_failed
         },
         modifier = modifier,
+        details = details?.let { show ->
+            SetupDetails(
+                issue = SetupIssue.ReminderAccess.takeIf { !remindersAllowed && draft.checkpoints.any { it.remind } },
+            ) { page ->
+                // The reminder can already preview the typed items. Their IDs are only final on Create.
+                val preview = if (page == ChecklistPage.Reminders) {
+                    val items = remember(starter, state.items) { state.itemEdits() }
+                    draft.copy(label = state.name ?: draft.label).applyingEdits(items, today)
+                } else draft
+                show(page, preview, form)
+            }
+        },
         hint = state.waitingFor?.let { BarLine(stringResource(it), "checklist_setup_hint") },
     ) {
         NameField(
@@ -186,7 +219,9 @@ internal fun ChecklistSetup(
         MomentumButton(
             text = stringResource(if (state.split) R.string.setup_add_time else R.string.setup_split),
             onClick = { state.addGroup(morning, evening) },
-            variant = MomentumButtonVariant.Quiet,
+            modifier = Modifier.fillMaxWidth(),
+            variant = MomentumButtonVariant.Secondary,
+            icon = if (state.split) Icons.Rounded.Add else Icons.Rounded.Schedule,
             testTag = "checklist_setup_split",
         )
     }

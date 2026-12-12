@@ -1,5 +1,6 @@
 <resources>
     <string name="examples_friends">Mos Freunde</string>
+    <string name="examples_browse">Schau dir die Beispiele an und übernimm, was zu dir passt.</string>
     <string name="example_sam">Sam · Lauftraining</string>
     <string name="example_running">Joggen an drei Tagen pro Woche</string>
     <string name="example_jonas">Jonas · Alltag</string>

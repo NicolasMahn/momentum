@@ -1,6 +1,10 @@
 package de.nicolasmahn.momentum.feature.tracker
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.domain.LoggedView
@@ -11,6 +15,9 @@ import de.nicolasmahn.momentum.domain.ref
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.shows
 import de.nicolasmahn.momentum.feature.checklist.presentation
+import de.nicolasmahn.momentum.feature.settings.LoggedViewEdits
+import de.nicolasmahn.momentum.feature.settings.LoggedViewReminder
+import de.nicolasmahn.momentum.feature.settings.LoggedViewReminderTimePicker
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.reminder.TestReminder
 import de.nicolasmahn.momentum.reminder.sendTestReminder
@@ -84,3 +91,21 @@ internal fun TrackerSettingsHost.LoggedReminderRow(
     ),
     onChange,
 )
+
+/** A new tracker has no stored reminder to test until Create succeeds. */
+@Composable
+internal fun TrackerSettingsHost.SetupReminder(typeId: TrackerTypeId, view: LoggedView, edits: LoggedViewEdits, tag: String) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    if (picking) LoggedViewReminderTimePicker(view, edits) { picking = false }
+    LoggedViewReminder(
+        view = view,
+        edits = edits,
+        today = today,
+        bedtime = bedtime,
+        daysOff = daysOff,
+        testTag = tag,
+        reminderRow = { edited, rowTag, onChange -> LoggedReminderRow(typeId, edited, rowTag, onChange) },
+        onSendTest = null,
+        onPickTime = { picking = true },
+    )
+}

@@ -323,7 +323,7 @@ private val TrendDayChoices = listOf(7, 14, 21, 28)
  * `<testTag>_trend_note`.
  */
 @Composable
-private fun MeasurementTrendChoice(trendDays: Int, testTag: String, onChoose: (Int) -> Unit) {
+internal fun MeasurementTrendChoice(trendDays: Int, testTag: String, onChoose: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(R.string.measurement_settings_trend),

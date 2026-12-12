@@ -1,70 +1,108 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
-import de.nicolasmahn.momentum.core.ui.MomentumTabs
 import de.nicolasmahn.momentum.domain.mo.MoState
+import de.nicolasmahn.momentum.feature.mo.FriendPortrait
 import de.nicolasmahn.momentum.feature.mo.Mo
 import de.nicolasmahn.momentum.feature.mo.MoLook
-
-private enum class StartTab(val title: Int, val tag: String) {
-    Scratch(R.string.settings_scratch, "start_scratch"),
-    Examples(R.string.settings_examples, "start_examples"),
-}
 
 @Composable
 internal fun FirstStart(
     onRestore: () -> Unit,
     onExampleCreate: (ExampleSetup) -> Boolean,
     onRunning: (() -> Unit)?,
-    returningFromRunning: Boolean,
-    picker: @Composable () -> Unit,
+    onScratch: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var tab by rememberSaveable { mutableStateOf(if (returningFromRunning) StartTab.Examples else StartTab.Scratch) }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Mo(look = MoLook(state = MoState.Blazing), modifier = Modifier.size(64.dp))
-        Text(
-            stringResource(if (tab == StartTab.Examples) R.string.examples_friends else R.string.settings_first_question),
-            style = MaterialTheme.typography.titleLarge,
-        )
-    }
-    MomentumTabs(
-        tabs = StartTab.entries,
-        selected = tab,
-        onSelect = { tab = it },
-        label = { stringResource(it.title) },
-        testTag = { it.tag },
-    )
-    when (tab) {
-        StartTab.Scratch -> {
-            picker()
+    var selected by rememberSaveable { mutableStateOf<Example?>(null) }
+    val example = selected
+    val listScroll = rememberScrollState()
+    BackHandler(enabled = example != null) { selected = null }
+
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        // Keep the way to start from scratch within reach even if the friends need to scroll.
+        Column(
+            modifier = Modifier.weight(1f, fill = false)
+                .verticalScroll(if (example == null) listScroll else rememberScrollState())
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (example == null) {
+                    Mo(look = MoLook(state = MoState.Blazing), modifier = Modifier.size(64.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.examples_friends), style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            stringResource(R.string.examples_browse),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    IconButton(onClick = { selected = null }, modifier = Modifier.testTag("example_back")) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.app_back))
+                    }
+                    FriendPortrait(example.friend, Modifier.size(56.dp))
+                    Text(stringResource(example.title), style = MaterialTheme.typography.titleLarge)
+                }
+            }
+            if (example == null) {
+                ExampleChoices(onChoose = { selected = it }, onRunning = onRunning)
+            } else {
+                key(example) { ExampleSelection(example, onExampleCreate) }
+            }
+        }
+        StartFromScratch(onScratch, primary = example == null)
+        if (example == null) {
             MomentumButton(
                 text = stringResource(R.string.settings_first_restore),
-                variant = MomentumButtonVariant.Quiet,
                 onClick = onRestore,
+                variant = MomentumButtonVariant.Quiet,
                 modifier = Modifier.fillMaxWidth(),
                 testTag = "start_restore",
             )
         }
-        StartTab.Examples -> ExampleSetups(onCreate = onExampleCreate, onRunning = onRunning)
     }
+}
+
+@Composable
+internal fun StartFromScratch(onClick: () -> Unit, primary: Boolean = false) {
+    MomentumButton(
+        text = stringResource(R.string.settings_scratch),
+        onClick = onClick,
+        icon = Icons.Rounded.Add,
+        variant = if (primary) MomentumButtonVariant.Primary else MomentumButtonVariant.Quiet,
+        modifier = Modifier.fillMaxWidth(),
+        testTag = "start_scratch",
+    )
 }

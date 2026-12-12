@@ -524,6 +524,7 @@ internal fun MomentumApp(
     fun SettingsPage?.isOpenable(): Boolean = when (this) {
         null -> false
         SettingsPage.Views -> firstStartOpen
+        SettingsPage.RunningExample -> firstStartOpen && state.activity != null
         SettingsPage.NewActivity -> state.activity != null
         else -> trackerRef?.let { modules.view(it) != null }
             ?: trackerCreationType?.let { modules.creation(it, trackerCreationVariant) != null } ?: true
@@ -617,7 +618,8 @@ internal fun MomentumApp(
             // After a partial save the configured view already exists. Its switch in Settings
             // can finish enabling it, but examples must no longer be able to create over it.
             if (!latestState.isUntouched(reminderSettings.workout)) return NavigationTarget(AppDestination.Settings)
-            return NavigationTarget(AppDestination.SettingsPage, pageKey = SettingsPage.Views.key)
+            val parent = selectedSettingsPage?.let(SettingsPage::fromKey)?.parentPage ?: SettingsPage.Views
+            return NavigationTarget(AppDestination.SettingsPage, pageKey = parent.key)
         }
         if (selectedScreenName != AppDestination.SettingsPage.name) return NavigationTarget(AppDestination.Home)
         if (addingFromHome && selectedSettingsPage == SettingsPage.NewView.key) return NavigationTarget(AppDestination.Home)
@@ -858,7 +860,7 @@ internal fun MomentumApp(
                     val shownSubstances = state.substances.takeIf { selectedScreen == AppDestination.Substances || pageFeature == DashboardFeature.Substances }
                     val trackerCreation = settingsPage?.trackerCreationType?.takeIf { selectedScreen == AppDestination.SettingsPage }?.let { modules.creation(it, settingsPage.trackerCreationVariant) }
                     val creationIcon = when (settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }) {
-                        SettingsPage.NewActivity -> state.activity?.presentation()?.icon
+                        SettingsPage.NewActivity, SettingsPage.RunningExample -> state.activity?.presentation()?.icon
                         SettingsPage.NewSubstances -> state.substances.viewIdentity().icon
                         else -> trackerCreation?.icon
                     }
@@ -868,9 +870,10 @@ internal fun MomentumApp(
                         SettingsPage.SickDays -> R.string.settings_sick_title
                         SettingsPage.Sleep -> R.string.settings_sleep_title
                         SettingsPage.Reminders -> R.string.settings_reminders_title
+                        SettingsPage.RunningExample -> R.string.example_sam
                         SettingsPage.NewActivity -> DashboardFeature.Activity.titleRes
                         SettingsPage.NewSubstances -> DashboardFeature.Substances.titleRes
-                        SettingsPage.NewView -> R.string.settings_new
+                        SettingsPage.NewView -> if (firstStartOpen) R.string.settings_first_question else R.string.settings_new
                         SettingsPage.About -> R.string.about_title
                         SettingsPage.Privacy -> R.string.about_privacy_title
                         SettingsPage.LegalNotice -> R.string.about_legal_notice_title

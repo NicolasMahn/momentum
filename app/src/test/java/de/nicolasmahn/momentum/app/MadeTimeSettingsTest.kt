@@ -8,22 +8,28 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.LoggedViewKind
+import de.nicolasmahn.momentum.domain.LoggedViewRef
+import de.nicolasmahn.momentum.domain.activity.withActivity
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.MoMotif
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
+import de.nicolasmahn.momentum.domain.compatibility.madeTime
 import de.nicolasmahn.momentum.domain.holiday.DayRange
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.measurement.withWeight
@@ -35,16 +41,13 @@ import de.nicolasmahn.momentum.domain.time.TimeLogOrder
 import de.nicolasmahn.momentum.domain.time.TimeRewards
 import de.nicolasmahn.momentum.domain.time.TokenStep
 import de.nicolasmahn.momentum.domain.time.TokenSteps
-import de.nicolasmahn.momentum.domain.compatibility.madeTime
 import de.nicolasmahn.momentum.domain.time.testMadeTime
 import de.nicolasmahn.momentum.domain.time.withReading
-import de.nicolasmahn.momentum.domain.activity.withActivity
 import de.nicolasmahn.momentum.feature.weight.selectedHistoryDay
 import de.nicolasmahn.momentum.feature.weight.transcript
-import java.time.LocalTime
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -52,8 +55,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
-import de.nicolasmahn.momentum.domain.LoggedViewKind
-import de.nicolasmahn.momentum.domain.LoggedViewRef
+import java.time.LocalTime
 
 /**
  * A time view is made, changed, hidden and deleted through the app as a person meets it: the
@@ -153,6 +155,72 @@ class MadeTimeSettingsTest {
         type("time_setup_goal", "90")
         click("time_setup_create")
         assertEquals("Piano" to 90, made().label to made().goal.current)
+    }
+
+    @Test
+    fun timerDetailsEditTheSameDraftUntilCreate() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { App() }
+        openSetup()
+        type("time_setup_name", "Piano")
+        type("time_setup_goal", "90")
+        click("time_setup_details")
+        click("time_setup_icon_music")
+        click("time_setup_tab_streak")
+        compose.onNodeWithTag("time_setup_rewards").assertIsOn()
+        click("time_setup_rewards")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("time_setup_rewards").assertIsOff()
+        click("time_setup_details_done")
+        assertTrue(state.madeTime.isEmpty())
+        assertEquals("[time_setup_goal] field=\"90\"", line("time_setup_goal"))
+        click("time_setup_create")
+        assertEquals("Piano", made().label)
+        assertEquals(ViewIcon.Music, made().icon)
+        assertEquals(90, made().goal.current)
+        assertFalse(made().rewards?.takesPartOn(today) == true)
+    }
+
+    @Test
+    fun aReminderWithoutAccessIsOptionalAndCannotSilentlyBreakCreate() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        compose.setContent { App() }
+        openSetup()
+        type("time_setup_name", "Piano")
+        click("time_setup_details")
+        click("time_setup_tab_reminders")
+        compose.onNodeWithTag("time_setup_reminder_dependency").assertDoesNotExist()
+        compose.onNodeWithTag("time_setup_reminder_test").assertDoesNotExist()
+        click("time_setup_reminder")
+        compose.onNodeWithTag("time_setup_reminder_dependency").assertExists()
+        click("time_setup_details_done")
+        compose.onNodeWithTag("time_setup_create").assertIsNotEnabled().performClick()
+        assertTrue(state.madeTime.isEmpty())
+
+        click("time_setup_details")
+        click("time_setup_reminder")
+        click("time_setup_details_done")
+        click("time_setup_create")
+        assertFalse(requireNotNull(made().checkpoint).remind)
+    }
+
+    @Test
+    fun anInvalidPercentageLeadsBackToTheStreakTabAndNeverSavesTheOldValue() {
+        compose.setContent { App() }
+        openSetup()
+        type("time_setup_name", "Piano")
+        click("time_setup_details")
+        click("time_setup_tab_streak")
+        type("time_setup_step_2_percent", "100")
+        click("top_back")
+        compose.onNodeWithTag("time_setup_create").assertIsNotEnabled().performClick()
+        assertTrue(state.madeTime.isEmpty())
+        click("time_setup_details")
+        assertTrue(line("time_setup_step_2_percent").contains("field=\"100\""))
+        type("time_setup_step_2_percent", "150")
+        click("time_setup_details_done")
+        click("time_setup_create")
+        assertEquals("Piano", made().label)
     }
 
     private val piano = testMadeTime()

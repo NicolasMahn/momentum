@@ -1,4 +1,8 @@
 <resources>
+    <string name="setup_reminders_blocked">Erlaube Erinnerungen oder schalte sie aus.</string>
+    <string name="setup_details">Details einrichten</string>
+    <string name="setup_details_done">Fertig</string>
+    <string name="setup_streak_invalid">Prüfe die Prozentwerte unter „Streak“.</string>
     <string name="setup_question_answers">Jede Frage hat fünf Antworten, von „%1$s“ bis „%2$s“.</string>
     <string name="setup_time_of_day">Tageszeit</string>
     <string name="setup_split">Nach Tageszeit aufteilen</string>

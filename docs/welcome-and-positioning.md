@@ -4,7 +4,9 @@ Momentum helps people record what matters to them, notice patterns, and follow t
 
 ## First launch
 
-Mo greets people on the first choice itself. They can start from scratch, try an example or restore a backup. Keep the six choices visually equal. Sleep, reminders and backup setup can wait until someone has something to record.
+Mo introduces his friends on first launch. People can preview an example, start from scratch or restore a backup. Keep “Start from scratch” within reach in the list and each preview. Show all six kinds with equal weight in the picker.
+
+Ask only for the essentials to create a tracker. “Customize details” shows what else a person can set up. Done and Back return to the same draft. Only Create saves it. Sleep and backup setup can wait, and reminders stay off unless the person turns them on.
 
 Mo's friends show what someone could do with Momentum. Each example uses real tracker settings and starts without records. A person can pick parts of a collection or adjust the running example before creating it. Review these examples whenever a feature changes what people can record. See [adding a kind](tracker-modules.md).
 

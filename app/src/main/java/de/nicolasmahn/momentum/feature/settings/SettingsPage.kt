@@ -34,7 +34,7 @@ internal sealed interface SettingsPage {
         override val key = "reminders"
     }
 
-    /** The first tracker picker, with examples and backup restoration. */
+    /** The first screen, with examples, manual creation and backup restoration. */
     data object Views : SettingsPage {
         override val key = "views"
     }
@@ -79,6 +79,11 @@ internal sealed interface SettingsPage {
     /** Asks what kind of thing to track is added, before that kind's setup opens. It holds nothing to lose. */
     data object NewView : SettingsPage {
         override val key = "new_view"
+    }
+
+    /** Sam uses the Activity editor, but Back leads to the friends instead of the picker. */
+    data object RunningExample : SettingsPage {
+        override val key = "running_example"
     }
 
     data object NewActivity : SettingsPage {
@@ -152,6 +157,7 @@ internal sealed interface SettingsPage {
             key == Reminders.key -> Reminders
             key == Views.key -> Views
             key == NewView.key -> NewView
+            key == RunningExample.key -> RunningExample
             key == NewActivity.key -> NewActivity
             key == NewSubstances.key -> NewSubstances
             key == NewChecklist.key -> NewTracker(TrackerTypeId("checklist"))

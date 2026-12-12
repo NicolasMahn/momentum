@@ -184,6 +184,31 @@ private class SubstancesLook(settings: SubstanceSettings, override val label: St
     override val hue: ViewHue = settings.hue
 }
 
+@Composable
+internal fun SubstanceLook(
+    edited: SubstanceSettings,
+    draft: SubstanceSettingsDraft,
+    today: LocalDate,
+    testTag: String,
+    nameField: @Composable () -> Unit = {},
+) {
+    LoggedViewLook(
+        view = SubstancesLook(edited, edited.viewLabel().resolve()),
+        edits = draft,
+        testTag = testTag,
+        icons = SubstanceIcons,
+        end = {
+            MoFlavorPicker(
+                selected = edited.mo.motif,
+                // A flavor stored from before the choice was limited stays on show, so the page says what is stored.
+                motifs = (SubstanceMotifs + listOfNotNull(draft.stored.mo.motif)).distinct(),
+                testTag = testTag,
+                watched = edited.mo.enabled || edited.countsTowardStreakOn(today),
+            ) { draft.setMotif(it) }
+        },
+    ) { nameField() }
+}
+
 /**
  * Which substances Momentum tracks and what it asks of the day, in the four parts every view's
  * page has ([ViewSettingsFrame]). Look is the one every view has ([LoggedViewLook]): the view's
@@ -314,23 +339,9 @@ internal fun SubstanceSettingsPage(
                     onPickTime = { pickingTime = true },
                 )
 
-                ChecklistPage.Streak -> StreakEditor(edited, today, onEdit = ::edit)
+                ChecklistPage.Streak -> SubstanceStreak(edited, today, onEdit = ::edit)
 
-                ChecklistPage.Look -> LoggedViewLook(
-                    view = SubstancesLook(edited, edited.viewLabel().resolve()),
-                    edits = draft,
-                    testTag = "substance_settings",
-                    icons = SubstanceIcons,
-                    end = {
-                        MoFlavorPicker(
-                            selected = edited.mo.motif,
-                            // A flavor stored from before the choice was limited stays on show, so the page says what is stored.
-                            motifs = (SubstanceMotifs + listOfNotNull(substances.mo.motif)).distinct(),
-                            testTag = "substance_settings",
-                            watched = edited.mo.enabled || edited.countsTowardStreakOn(today),
-                        ) { draft.setMotif(it) }
-                    },
-                ) {
+                ChecklistPage.Look -> SubstanceLook(edited, draft, today, "substance_settings") {
                     NameField(
                         name = edited.viewLabel().resolve(),
                         key = SubstancesNameKey,
@@ -471,7 +482,7 @@ private fun AddOwnSubstance(draft: SubstanceSettingsDraft) {
  * logged and logging it never costs anything.
  */
 @Composable
-private fun StanceEditor(substance: Substance, stayingAway: Boolean, onStayAway: (Boolean) -> Unit) {
+internal fun StanceEditor(substance: Substance, stayingAway: Boolean, onStayAway: (Boolean) -> Unit) {
     Column(
         modifier = Modifier.testTag("substance_settings_stance_${substance.id}"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -530,7 +541,7 @@ private fun CheckInEditor(
  * While it counts, the bank's two steppers a checklist has and what an away day asks follow.
  */
 @Composable
-private fun StreakEditor(settings: SubstanceSettings, today: LocalDate, onEdit: (SubstanceEdit) -> Boolean) {
+internal fun SubstanceStreak(settings: SubstanceSettings, today: LocalDate, onEdit: (SubstanceEdit) -> Boolean) {
     val goal = settings.goalOn(today)
     val exceptionsOnly = settings.exceptionsOnly.on(today)
     Column(

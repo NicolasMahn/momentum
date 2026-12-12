@@ -6,22 +6,23 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.domain.AppState
-import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit
 import de.nicolasmahn.momentum.domain.checklist.ChecklistProgress
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.isInUse
+import de.nicolasmahn.momentum.domain.checklist.recordJudgedOn
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.feature.checklist.ChecklistScreen
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.feature.checklist.vector
-import de.nicolasmahn.momentum.domain.checklist.recordJudgedOn
-import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.feature.settings.ChecklistEditor
+import de.nicolasmahn.momentum.feature.settings.ChecklistPageContent
 import de.nicolasmahn.momentum.feature.settings.ChecklistSetup
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.reminder.sendTestReminder
@@ -120,6 +121,25 @@ internal class ChecklistTrackerModule(
                 starter = { starter(context.getString(R.string.checklist_new_label)) },
                 today = host.today,
                 onCreate = onCreate,
+                remindersAllowed = host.remindersAllowed,
+                details = { page, view, form ->
+                    ChecklistPageContent(
+                        page = page,
+                        checklist = view,
+                        today = host.today,
+                        bedtime = host.bedtime,
+                        mood = mood,
+                        progress = progress(view),
+                        form = form,
+                        onEdit = { form.edit(it, host.today, emptySet()) },
+                        reminderRow = { edited, point, onChange ->
+                            val target = TrackerReminderRef(TrackerRef(typeId, view.id), point.id)
+                            host.reminderRow(TrackerReminderRow(target, edited.label, point, "checklist_setup_${point.id}_reminder"), onChange)
+                        },
+                        onSendTest = null,
+                        nameField = {},
+                    )
+                },
                 onClose = { host.onCreated(TrackerRef(typeId, it)) },
                 leaveRequested = host.leaveRequested,
                 onLeaveAnswered = host.onLeaveAnswered,

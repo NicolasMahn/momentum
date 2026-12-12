@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -26,14 +27,17 @@ import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.applyingEdits
 import de.nicolasmahn.momentum.feature.substances.label
 import de.nicolasmahn.momentum.feature.substances.nameRes
 import de.nicolasmahn.momentum.feature.substances.viewIdentity
 import de.nicolasmahn.momentum.feature.substances.viewLabel
+import java.time.LocalDate
 
 @Composable
 internal fun SubstanceSetup(
     substances: SubstanceSettings,
+    today: LocalDate,
     onSave: (List<SubstanceEdit>) -> Boolean,
     onEnable: () -> Boolean,
     leaveRequested: Boolean,
@@ -47,19 +51,46 @@ internal fun SubstanceSetup(
     val choices = SubstanceKind.Offered.associate { it.id to it.label().resolve() }
     var selected by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var own by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var ownIds by rememberSaveable { mutableStateOf(emptyMap<Int, String>()) }
     val names = selected.map(choices::getValue) + own.entriesToCreate()
+    val base = newSubstanceEdits(selected, own, units, ownIds)
+    val options = rememberSaveable(saver = SubstanceSettingsDraft.Saver) { SubstanceSettingsDraft(substances, today) }
+    options.follow(substances.applyingEdits(base, today), today)
+    val settings = options.edited
     BuiltInSetup(
         page = SettingsPage.NewSubstances,
-        colors = substances.viewIdentity().colors,
+        colors = settings.viewIdentity().colors,
         initialName = initialName,
-        changes = names.isNotEmpty(),
+        changes = names.isNotEmpty() || options.isDirty,
         waitingFor = when {
             names.isEmpty() -> R.string.builtin_choose_substance
             names.distinctBy(::activityNameKey).size != names.size -> R.string.builtin_duplicate
             else -> null
         },
         stored = substances.tracked.isNotEmpty(),
-        onSave = { name -> onSave(newSubstanceEdits(name.takeUnless { it == initialName }, selected, own, units)) },
+        onSave = { name ->
+            onSave(buildList {
+                if (name != initialName) add(SubstanceEdit.Rename(name))
+                addAll(base)
+                addAll(options.edits.filterNot { it is SubstanceEdit.StayAway && !settings.isTracked(it.id) })
+            })
+        },
+        details = SetupDetails(parts = listOf(ChecklistPage.Look, ChecklistPage.Streak)) { part ->
+            when (part) {
+                ChecklistPage.Look -> SubstanceLook(settings, options, today, "new_substances")
+                ChecklistPage.Streak -> {
+                    settings.trackedSubstances.forEach { substance ->
+                        key(substance.id) {
+                            StanceEditor(substance, settings.isStayingAway(substance.id)) {
+                                options.edit(SubstanceEdit.StayAway(substance.id, it))
+                            }
+                        }
+                    }
+                    SubstanceStreak(settings, today, options::edit)
+                }
+                else -> Unit
+            }
+        },
         onEnable = onEnable,
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,
@@ -76,7 +107,20 @@ internal fun SubstanceSetup(
                 testTag = "new_substances_$id",
             )
         }
-        GrowingFields(own, { own = it }, stringResource(R.string.substance_settings_new), "new_substances_own") { index ->
+        GrowingFields(
+            values = own,
+            onChange = { rows ->
+                // Stances refer to IDs. Clearing a row ends that choice even if the row is reused.
+                ownIds = buildMap {
+                    rows.forEachIndexed { index, text ->
+                        if (text.isNotBlank()) put(index, ownIds[index] ?: freshId("sub", ownIds.values + values))
+                    }
+                }
+                own = rows
+            },
+            label = stringResource(R.string.substance_settings_new),
+            testTag = "new_substances_own",
+        ) { index ->
             MomentumDropdown(
                 label = stringResource(R.string.substance_settings_unit),
                 options = SubstanceAmountUnit.entries,
@@ -91,19 +135,15 @@ internal fun SubstanceSetup(
 }
 
 internal fun newSubstanceEdits(
-    name: String?,
     selected: List<String>,
     own: List<String>,
     units: Map<Int, SubstanceAmountUnit>,
+    ownIds: Map<Int, String>,
 ): List<SubstanceEdit> = buildList {
-    if (name != null) add(SubstanceEdit.Rename(name))
     selected.forEach { add(SubstanceEdit.Track(it, true)) }
-    val ids = mutableSetOf<String>()
     own.forEachIndexed { index, text ->
         if (text.isNotBlank()) {
-            val id = freshId("sub", ids)
-            ids.add(id)
-            add(SubstanceEdit.AddOwn(id, text.trim(), units[index] ?: SubstanceAmountUnit.USES))
+            add(SubstanceEdit.AddOwn(ownIds.getValue(index), text.trim(), units[index] ?: SubstanceAmountUnit.USES))
         }
     }
     add(SubstanceEdit.SetGoal(SubstanceGoal.Logging))
@@ -123,6 +163,7 @@ internal fun BuiltInSetup(
     onLeaveAnswered: (Boolean) -> Unit,
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier,
+    details: SetupDetails,
     scrollKey: String = "",
     barButton: BarButton? = null,
     content: @Composable () -> Unit,
@@ -150,6 +191,7 @@ internal fun BuiltInSetup(
         error = if (failed && !stored && barButton == null) BarLine(stringResource(R.string.settings_error_features), "${tag}_error") else null,
         createLabel = stringResource(if (stored) R.string.builtin_retry else R.string.builtin_create),
         barButton = barButton,
+        details = details.takeUnless { stored || barButton != null },
         canCreate = hint == null,
         onCreate = {
             val saved = stored || onSave(name.trim())

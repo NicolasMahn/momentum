@@ -8,10 +8,11 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.domain.LoggedView
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import java.time.LocalDate
 
@@ -20,7 +21,13 @@ internal abstract class LoggedViewSetupState<C : LoggedView, E, D : LoggedViewDr
     val form: D,
     name: String?,
     nameTouched: Boolean,
+    private val joinRewards: E,
 ) {
+    init {
+        // Keep this first so an explicit opt-out wins, even if the draft crosses the day boundary.
+        if (form.edits.isEmpty()) form.edit(joinRewards)
+    }
+
     val starter: C get() = form.stored
     var name: String? by mutableStateOf(name)
         private set
@@ -29,12 +36,12 @@ internal abstract class LoggedViewSetupState<C : LoggedView, E, D : LoggedViewDr
     var created: Boolean by mutableStateOf(false)
         private set
 
-    protected open val formTouched: Boolean get() = form.hasUnsavedWork
+    protected open val formTouched: Boolean get() = form.heldBack || form.changedBeyond(joinRewards)
     val touched: Boolean get() = !created && (nameTouched || formTouched)
     val showsMissingName: Boolean get() = name == null && nameTouched
     val canCreate: Boolean get() = name != null && valid
     protected abstract val valid: Boolean
-    protected abstract fun creationEdits(): List<E>
+    protected open fun creationEdits(): List<E> = form.edits
 
     fun rename(typed: String?) {
         nameTouched = true
@@ -63,6 +70,8 @@ internal fun <D : LoggedViewDraft<*, *>, S : LoggedViewSetupState<*, *, D>> setu
     },
 )
 
+internal typealias SetupReminder = @Composable (LoggedView, LoggedViewEdits, String) -> Unit
+
 @Composable
 internal fun <C : LoggedView, E> LoggedViewSetup(
     state: LoggedViewSetupState<C, E, *>,
@@ -70,6 +79,10 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
     testTag: String,
     pageKey: String,
     createLabel: String,
+    icons: List<ViewIcon>,
+    reminder: SetupReminder?,
+    remindersAllowed: Boolean,
+    streak: @Composable (C) -> Unit,
     discard: DiscardQuestion,
     onCreate: (starter: C, edits: List<E>) -> ViewWrite,
     onClose: (String) -> Unit,
@@ -79,6 +92,8 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
     modifier: Modifier = Modifier,
     message: String? = null,
     hint: String? = null,
+    invalidStreak: Boolean = false,
+    lookEnd: @Composable (C) -> Unit = {},
     content: @Composable (C) -> Unit,
 ) {
     val form = state.form
@@ -103,6 +118,21 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
             if (state.create(onCreate) == ViewWrite.NotStored) failure = R.string.settings_error_view else onClose(state.starter.id)
         },
         modifier = modifier,
+        details = SetupDetails(
+            parts = listOfNotNull(ChecklistPage.Look, ChecklistPage.Reminders.takeIf { reminder != null }, ChecklistPage.Streak),
+            issue = when {
+                !remindersAllowed && draft.checkpoint?.remind == true -> SetupIssue.ReminderAccess
+                invalidStreak -> SetupIssue.InvalidSteps
+                else -> null
+            },
+        ) { part ->
+            when (part) {
+                ChecklistPage.Look -> LoggedViewLook(draft, form, testTag, icons, end = { lookEnd(draft) }) {}
+                ChecklistPage.Reminders -> reminder?.invoke(draft, form, testTag)
+                ChecklistPage.Streak -> streak(draft)
+                ChecklistPage.Items -> Unit
+            }
+        },
         hint = waiting?.let { BarLine(it, "${testTag}_hint") },
     ) {
         NameField(

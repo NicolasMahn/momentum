@@ -748,7 +748,7 @@ internal fun ReminderPreview(message: MoReminderMessage?, sent: Boolean, onSendT
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             reserving = listOf(nothingDue, nothingOwed, off),
         )
-        MomentumButton(
+        if (!LocalCreatingTracker.current) MomentumButton(
             text = stringResource(R.string.settings_send_test),
             onClick = { onSendTest?.invoke() },
             modifier = Modifier.align(Alignment.End),

@@ -66,7 +66,7 @@ internal fun ActivitySetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     today: LocalDate,
     named: NamedActivityIds,
-    runningExample: Boolean,
+    onScratch: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val suggestions = linkedMapOf(
@@ -83,15 +83,17 @@ internal fun ActivitySetup(
         ActivitySettingsDraft(activity.copy(activities = choices), today)
     }
     draft.translateSuggestions(suggestions, today)
-    val start = draft.stored.activities.filter { runningExample && it.icon == ViewIcon.Running }
+    val start = draft.stored.activities.filter { onScratch != null && it.icon == ViewIcon.Running }
     // Unticking an activity keeps its routine for a change of mind. Only checked rows are stored.
     val view = draft.edited
     var selected by rememberSaveable { mutableStateOf(start.map { it.id }) }
     var typed by rememberSaveable { mutableStateOf("") }
     var path by rememberSaveable { mutableStateOf("") }
     val level = ActivitiesLevel.of(path)
-    val week = activity.week.current
-    var days by rememberSaveable { mutableStateOf(week.chosen.toList()) }
+    // Keep view-wide edits separate from the suggested activities. Only checked suggestions are saved.
+    val options = rememberSaveable(saver = ActivitySettingsDraft.Saver) { ActivitySettingsDraft(activity, today) }
+    options.follow(activity, today)
+    val settings = options.edited
     val matching = view.activityNamed(typed)
     val duplicate = matching?.id in selected
     fun needsAttention(id: String) = draft.holdsAnError(ActivitySettingsDraft.activityKey(id))
@@ -108,9 +110,9 @@ internal fun ActivitySetup(
 
     BuiltInSetup(
         page = SettingsPage.NewActivity,
-        colors = activity.presentation().colors,
+        colors = settings.presentation().colors,
         initialName = activity.setupName(),
-        changes = view.selectedForCreation(selected) != start || invalid || typed.isNotBlank() || days.toSet() != week.chosen,
+        changes = view.selectedForCreation(selected) != start || invalid || typed.isNotBlank() || options.isDirty,
         waitingFor = when {
             duplicate -> R.string.builtin_duplicate
             selected.isEmpty() && typed.isBlank() -> R.string.builtin_choose_activity
@@ -122,7 +124,7 @@ internal fun ActivitySetup(
             if (!acceptTyped() || selected.any(::needsAttention)) return@BuiltInSetup false
             val edits = buildList {
                 add(ActivityEdit.Rename(name))
-                add(ActivityEdit.SetWeek(week.withDays(days.toSet())))
+                addAll(options.edits)
                 draft.edited.selectedForCreation(selected).forEach { add(ActivityEdit.AddActivity(it)) }
             }
             onSave(edits) in listOf(ViewWrite.Stored, ViewWrite.StoredWithoutAlarm)
@@ -132,6 +134,15 @@ internal fun ActivitySetup(
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         modifier = modifier,
+        details = SetupDetails(parts = listOf(ChecklistPage.Look, ChecklistPage.Streak)) { part ->
+            when (part) {
+                ChecklistPage.Look -> LoggedViewLook(settings, options, "new_activity", ActivityIcons, end = {
+                    DurationSwitch(settings.logsDuration, "new_activity") { options.logDuration(it) }
+                }) {}
+                ChecklistPage.Streak -> ActivityStreak(settings, options, "new_activity")
+                else -> Unit
+            }
+        },
         scrollKey = path,
         barButton = if (level == ActivitiesLevel.List) null else {
             BarButton(stringResource(R.string.activity_settings_new_activity_done), true, "new_activity_done") { path = level.up.path }
@@ -169,11 +180,9 @@ internal fun ActivitySetup(
             keyboardActions = KeyboardActions(onDone = { if (acceptTyped()) focus.clearFocus() }),
         )
         EditorGroup(stringResource(R.string.activity_settings_days_a_week)) {
-            WeekdayToggles(days.toSet(), { "new_activity_day_${it.value}" }) {
-                days = it.toList()
-                true
-            }
+            WeekdayToggles(settings.week.on(today).chosen, { "new_activity_day_${it.value}" }, options::setWeekDays)
         }
+        if (onScratch != null) StartFromScratch(onScratch)
     }
 }
 

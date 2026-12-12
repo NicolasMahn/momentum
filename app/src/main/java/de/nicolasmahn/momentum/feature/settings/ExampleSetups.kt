@@ -1,7 +1,5 @@
 package de.nicolasmahn.momentum.feature.settings
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -19,7 +17,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumButton
-import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.feature.mo.FriendPortrait
@@ -62,70 +59,60 @@ internal enum class Example(val title: Int, val friend: MoFriend) {
 }
 
 @Composable
-internal fun ExampleSetups(onCreate: (ExampleSetup) -> Boolean, onRunning: (() -> Unit)?) {
-    var selected by rememberSaveable { mutableStateOf<Example?>(null) }
+internal fun ExampleChoices(onChoose: (Example) -> Unit, onRunning: (() -> Unit)?) {
     val resources = LocalResources.current
-    val example = selected
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (example == null) {
-            val clock = rememberMoClock()
-            Example.entries.forEach { option ->
-                SettingsLinkRow(
-                    leading = { FriendPortrait(option.friend, Modifier.size(64.dp), clock) },
-                    title = stringResource(option.title),
-                    summary = option.views(resources::getString).joinToString(" · ") { it.label },
-                    onClick = { selected = option },
-                    testTag = "example_${option.name}",
-                )
+    val clock = rememberMoClock()
+    Example.entries.forEach { option ->
+        SettingsLinkRow(
+            leading = { FriendPortrait(option.friend, Modifier.size(64.dp), clock) },
+            title = stringResource(option.title),
+            summary = option.views(resources::getString).joinToString(" · ") { it.label },
+            onClick = { onChoose(option) },
+            testTag = "example_${option.name}",
+        )
+    }
+    // Activity has its own visibility write. Open its editable draft and use the normal save and retry.
+    if (onRunning != null) SettingsLinkRow(
+        leading = { FriendPortrait(MoFriend.Sam, Modifier.size(64.dp), clock) },
+        title = stringResource(R.string.example_sam),
+        summary = stringResource(R.string.example_running),
+        onClick = onRunning,
+        testTag = "example_Sam",
+    )
+}
+
+@Composable
+internal fun ExampleSelection(example: Example, onCreate: (ExampleSetup) -> Boolean) {
+    val resources = LocalResources.current
+    val views = example.views(resources::getString)
+    var included by rememberSaveable { mutableStateOf(List(views.size) { true }) }
+    var failed by rememberSaveable { mutableStateOf(false) }
+    Text(stringResource(R.string.examples_edit_later), style = MaterialTheme.typography.bodyMedium)
+    views.forEachIndexed { index, view ->
+        MomentumCheckboxRow(
+            checked = included[index],
+            onCheckedChange = { checked ->
+                included = included.toMutableList().apply { set(index, checked) }
+                failed = false
+            },
+            testTag = "example_view_$index",
+        ) {
+            Column {
+                Text(view.label, style = MaterialTheme.typography.titleMedium)
+                Text(view.detail(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            // Activity has its own visibility write. Open its editable draft and use the normal save and retry.
-            if (onRunning != null) SettingsLinkRow(
-                leading = { FriendPortrait(MoFriend.Sam, Modifier.size(64.dp), clock) },
-                title = stringResource(R.string.example_sam),
-                summary = stringResource(R.string.example_running),
-                onClick = onRunning,
-                testTag = "example_Sam",
-            )
-        } else {
-            BackHandler { selected = null }
-            val views = example.views(resources::getString)
-            var included by rememberSaveable { mutableStateOf(List(views.size) { true }) }
-            var failed by rememberSaveable { mutableStateOf(false) }
-            Text(stringResource(example.title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.examples_edit_later), style = MaterialTheme.typography.bodyMedium)
-            views.forEachIndexed { index, view ->
-                MomentumCheckboxRow(
-                    checked = included[index],
-                    onCheckedChange = { checked ->
-                        included = included.toMutableList().apply { set(index, checked) }
-                        failed = false
-                    },
-                    testTag = "example_view_$index",
-                ) {
-                    Column {
-                        Text(view.label, style = MaterialTheme.typography.titleMedium)
-                        Text(view.detail(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            val chosen = views.filterIndexed { index, _ -> included[index] }
-            MomentumButton(
-                text = stringResource(R.string.examples_create, chosen.size),
-                enabled = chosen.isNotEmpty(),
-                onClick = { failed = !onCreate(ExampleSetup(chosen)) },
-                modifier = Modifier.fillMaxWidth(),
-                testTag = "example_create",
-            )
-            val error = stringResource(R.string.settings_error_view)
-            ReservedMessage(if (failed) error else null, reserving = listOf(error))
-            MomentumButton(
-                text = stringResource(R.string.app_back),
-                onClick = { selected = null },
-                variant = MomentumButtonVariant.Quiet,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
+    val chosen = views.filterIndexed { index, _ -> included[index] }
+    MomentumButton(
+        text = stringResource(R.string.examples_create, chosen.size),
+        enabled = chosen.isNotEmpty(),
+        onClick = { failed = !onCreate(ExampleSetup(chosen)) },
+        modifier = Modifier.fillMaxWidth(),
+        testTag = "example_create",
+    )
+    val error = stringResource(R.string.settings_error_view)
+    ReservedMessage(if (failed) error else null, reserving = listOf(error))
 }
 
 @Composable

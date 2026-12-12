@@ -26,7 +26,7 @@
     <!-- The first button in Settings, and the title of the page it opens. -->
     <string name="settings_new">Track something new</string>
     <!-- On that page, under a kind's name: what it is, in one line. -->
-    <string name="settings_new_checklist_description">Tick off tasks, like a morning routine.</string>
+    <string name="settings_new_checklist_description">One list or separate lists by time of day.</string>
     <string name="settings_new_measurement_description">Enter a number, like your weight.</string>
     <string name="settings_new_questions_description">Answer the same questions each day.</string>
     <string name="settings_new_time_description">Time an activity, like reading.</string>
@@ -187,7 +187,6 @@
     <string name="settings_activity_description">Log workouts or sports.</string>
     <string name="settings_substances_description">Record use or days without.</string>
     <string name="settings_first_question">What do you want to track?</string>
-    <string name="settings_scratch">From scratch</string>
-    <string name="settings_examples">Examples</string>
+    <string name="settings_scratch">Start from scratch</string>
     <string name="settings_first_restore">Restore a backup</string>
 </resources>

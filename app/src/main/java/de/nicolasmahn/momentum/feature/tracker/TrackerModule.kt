@@ -129,6 +129,7 @@ internal class TrackerSettingsHost(
     val onCreated: (TrackerRef) -> Unit,
     val message: String?,
     val modifier: Modifier,
+    val remindersAllowed: Boolean,
     val reminderRow: @Composable (TrackerReminderRow, (Boolean) -> Unit) -> Unit,
     val sendTest: (() -> Boolean) -> Unit,
     private val saveWithAccess: (TrackerReminderRef, () -> ViewWrite, () -> ViewWrite) -> ViewWrite,

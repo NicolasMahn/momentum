@@ -22,13 +22,13 @@ internal class QuestionsSetupState(
     form: QuestionsSettingsDraft,
     name: String? = null,
     nameTouched: Boolean = false,
-) : LoggedViewSetupState<QuestionsConfiguration, QuestionsEdit, QuestionsSettingsDraft>(form, name, nameTouched) {
+) : LoggedViewSetupState<QuestionsConfiguration, QuestionsEdit, QuestionsSettingsDraft>(form, name, nameTouched, QuestionsEdit.JoinRewards) {
     constructor(starter: QuestionsConfiguration, today: LocalDate) : this(QuestionsSettingsDraft(starter, today))
 
     override val valid: Boolean get() = texts.entriesToCreate().let { it.size in QuestionsPerView && it.all(::isValidQuestionText) }
 
     var texts: List<String> by mutableStateOf(emptyList())
-    override val formTouched: Boolean get() = form.hasUnsavedWork || texts.any { it.isNotBlank() }
+    override val formTouched: Boolean get() = super.formTouched || texts.any { it.isNotBlank() }
 
     override fun creationEdits(): List<QuestionsEdit> = buildList {
         addAll(form.edits)
@@ -41,7 +41,6 @@ internal class QuestionsSetupState(
             taken += question.id
             add(QuestionsEdit.AddQuestion(question))
         }
-        add(QuestionsEdit.JoinRewards)
     }
 
     companion object {
@@ -69,6 +68,8 @@ internal fun QuestionsSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
+    reminder: SetupReminder? = null,
+    remindersAllowed: Boolean = true,
 ) {
     val state = rememberSaveable(saver = QuestionsSetupState.Saver) { QuestionsSetupState(starter(), today) }
     LoggedViewSetup(
@@ -77,6 +78,10 @@ internal fun QuestionsSetup(
         testTag = "questions_setup",
         pageKey = SettingsPage.NewQuestions.key,
         createLabel = stringResource(R.string.questions_setup_create),
+        icons = QuestionsIcons,
+        reminder = reminder,
+        remindersAllowed = remindersAllowed,
+        streak = { DailyViewStreak(view = it, edits = state.form, today = today, testTag = "questions_setup", rewards = it.rewards) },
         discard = DiscardQuestion(
             title = stringResource(R.string.questions_setup_discard_title),
             message = stringResource(R.string.questions_setup_discard_message),

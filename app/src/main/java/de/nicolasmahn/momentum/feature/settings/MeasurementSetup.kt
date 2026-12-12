@@ -15,12 +15,10 @@ internal class MeasurementSetupState(
     form: MeasurementDraft,
     name: String? = null,
     nameTouched: Boolean = false,
-) : LoggedViewSetupState<MeasurementConfiguration, MeasurementEdit, MeasurementDraft>(form, name, nameTouched) {
+) : LoggedViewSetupState<MeasurementConfiguration, MeasurementEdit, MeasurementDraft>(form, name, nameTouched, MeasurementEdit.JoinRewards) {
     constructor(starter: MeasurementConfiguration, today: LocalDate) : this(MeasurementDraft(starter, today))
 
     override val valid: Boolean get() = !form.unitRefused
-
-    override fun creationEdits(): List<MeasurementEdit> = form.edits + MeasurementEdit.JoinRewards
 
     companion object {
         val Saver: Saver<MeasurementSetupState, Any> = setupStateSaver(MeasurementDraft.Saver, ::MeasurementSetupState)
@@ -38,6 +36,8 @@ internal fun MeasurementSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
+    reminder: SetupReminder? = null,
+    remindersAllowed: Boolean = true,
 ) {
     val state = rememberSaveable(saver = MeasurementSetupState.Saver) { MeasurementSetupState(starter(), today) }
     LoggedViewSetup(
@@ -46,6 +46,13 @@ internal fun MeasurementSetup(
         testTag = "measurement_setup",
         pageKey = SettingsPage.NewMeasurement.key,
         createLabel = stringResource(R.string.measurement_setup_create),
+        icons = MeasurementIcons,
+        reminder = reminder,
+        remindersAllowed = remindersAllowed,
+        lookEnd = { view ->
+            MeasurementTrendChoice(view.trendDays, "measurement_setup") { state.form.edit(MeasurementEdit.SetTrendDays(it)) }
+        },
+        streak = { MeasurementStreak(it, state.form, today, "measurement_setup") },
         discard = DiscardQuestion(
             title = stringResource(R.string.measurement_setup_discard_title),
             message = stringResource(R.string.measurement_setup_discard_message),

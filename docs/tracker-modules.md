@@ -66,8 +66,8 @@ To add a kind:
    state changes. A module may own storage independently of `AppState`.
 4. Add reward, observation and statistics contributions as needed. Observations use the habit day
    they answer; questions about yesterday map the fact onto the due day that asks for it.
-5. Try a first launch in English and German. Check both tabs, the first record and adding
-   another tracker from Home. Update the examples in `ExampleSetups.kt` when a new kind or a
+5. Try a first launch in English and German. Check the examples, starting from scratch,
+   optional details, the first record and adding another tracker from Home. Update the examples in `ExampleSetups.kt` when a new kind or a
    changed goal makes a better example possible. Use one of Mo's friends, show what the app
    actually records and let the person choose before saving. `NewInstallationStartTest` compares
    the live picker with the kinds the examples create. Explain a deliberate omission in that

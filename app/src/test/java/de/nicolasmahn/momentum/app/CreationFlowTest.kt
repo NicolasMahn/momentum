@@ -6,11 +6,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
@@ -19,18 +19,20 @@ import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
-import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.domain.checklist.addChecklist
 import de.nicolasmahn.momentum.domain.checklist.applyingEdits
+import de.nicolasmahn.momentum.domain.compatibility.madeMeasurements
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
 import de.nicolasmahn.momentum.domain.measurement.addMeasurement
 import de.nicolasmahn.momentum.domain.measurement.applyingMeasurementEdits
-import de.nicolasmahn.momentum.domain.compatibility.madeMeasurements
 import de.nicolasmahn.momentum.domain.measurement.withWeight
+import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.weight.transcript
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -146,6 +148,37 @@ class CreationFlowTest {
     }
 
     @Test
+    fun checklistDetailsSurviveSplittingAndReturningFromTheReminderPreview() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { App() }
+        click("home_settings")
+        click("settings_new")
+        click("settings_checklist_new")
+        compose.onNodeWithTag("checklist_setup_name").performTextReplacement("Plants")
+        compose.onNodeWithTag("checklist_setup_item_0_0").performTextReplacement("Water")
+        click("checklist_setup_details")
+        click("checklist_setup_tab_streak")
+        click("checklist_editor_rewards")
+        click("top_back")
+        click("checklist_setup_split")
+        compose.onNodeWithTag("checklist_setup_item_1_0").performTextReplacement("Prune")
+        click("checklist_setup_details")
+        click("checklist_setup_tab_reminders")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        compose.onNodeWithTag("checklist_setup_tab_reminders").assertExists()
+        click("checklist_setup_details_done")
+        assertTrue(state.checklists.isEmpty())
+        click("checklist_setup_create")
+
+        val made = state.checklists.single()
+        assertEquals(listOf("Water", "Prune"), made.items.map { it.label })
+        assertEquals(made.checkpoints.map { it.id }, made.items.map { it.checkpoints?.single() })
+        assertFalse(made.rewards?.takesPartOn(today) == true)
+        assertTrue(made.checkpoints.none { it.remind })
+    }
+
+    @Test
     fun backAfterAVisibilityFailureShowsTheSavedTrackerInSettings() {
         state = AppState(activity = newInstallationActivity("Activity"))
         var starting by mutableStateOf(true)
@@ -162,6 +195,7 @@ class CreationFlowTest {
                 )
             }
         }
+        click("start_scratch")
         click("settings_substances_new")
         click("new_substances_coffee")
         click("new_substances_create")
@@ -169,6 +203,6 @@ class CreationFlowTest {
         compose.onNodeWithTag("new_substances_create").assertExists()
         click("top_back")
         compose.onNodeWithTag("settings_group_substances").assertExists()
-        compose.onNodeWithTag("start_examples").assertDoesNotExist()
+        compose.onNodeWithTag("example_Jonas").assertDoesNotExist()
     }
 }

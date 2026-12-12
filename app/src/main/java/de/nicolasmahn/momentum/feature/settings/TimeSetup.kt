@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.domain.time.TimeConfiguration
 import de.nicolasmahn.momentum.domain.time.TimeEdit
+import de.nicolasmahn.momentum.domain.time.TimerMotifs
 import de.nicolasmahn.momentum.domain.time.WeeklyGoalMinutes
 import java.time.LocalDate
 
@@ -15,12 +16,10 @@ internal class TimeSetupState(
     form: TimeSettingsDraft,
     name: String? = null,
     nameTouched: Boolean = false,
-) : LoggedViewSetupState<TimeConfiguration, TimeEdit, TimeSettingsDraft>(form, name, nameTouched) {
+) : LoggedViewSetupState<TimeConfiguration, TimeEdit, TimeSettingsDraft>(form, name, nameTouched, TimeEdit.JoinRewards) {
     constructor(starter: TimeConfiguration, today: LocalDate) : this(TimeSettingsDraft(starter, today))
 
-    override val valid: Boolean get() = !form.goalRefused
-
-    override fun creationEdits(): List<TimeEdit> = form.edits + TimeEdit.JoinRewards
+    override val valid: Boolean get() = !form.goalRefused && !form.stepsRefused
 
     companion object {
         val Saver: Saver<TimeSetupState, Any> = setupStateSaver(TimeSettingsDraft.Saver, ::TimeSetupState)
@@ -38,6 +37,8 @@ internal fun TimeSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
+    reminder: SetupReminder? = null,
+    remindersAllowed: Boolean = true,
 ) {
     val state = rememberSaveable(saver = TimeSetupState.Saver) { TimeSetupState(starter(), today) }
     LoggedViewSetup(
@@ -46,6 +47,14 @@ internal fun TimeSetup(
         testTag = "time_setup",
         pageKey = SettingsPage.NewTime.key,
         createLabel = stringResource(R.string.time_setup_create),
+        icons = TimeIcons,
+        reminder = reminder,
+        remindersAllowed = remindersAllowed,
+        invalidStreak = state.form.stepsRefused,
+        lookEnd = { view ->
+            MoFlavorPicker(selected = view.motif, motifs = TimerMotifs, testTag = "time_setup") { state.form.setMotif(it) }
+        },
+        streak = { TimeStreak(it, state.form, today, "time_setup") },
         discard = DiscardQuestion(
             title = stringResource(R.string.time_setup_discard_title),
             message = stringResource(R.string.time_setup_discard_message),

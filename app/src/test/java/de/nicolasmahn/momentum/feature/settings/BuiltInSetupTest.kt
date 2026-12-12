@@ -74,7 +74,7 @@ class BuiltInSetupTest {
     fun clearingAnEarlierRowKeepsTheNextUnitAndTheStreakStartsOnSave() {
         val coffee = SubstanceKind.COFFEE.id
         val edits = newSubstanceEdits(
-            name = null,
+            ownIds = mapOf(1 to "tea", 2 to "soda"),
             selected = listOf(coffee),
             own = listOf("", " Tea ", "Soda", " "),
             units = mapOf(0 to SubstanceAmountUnit.GRAMS, 1 to SubstanceAmountUnit.CUPS),

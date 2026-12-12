@@ -119,6 +119,8 @@ internal class TimeTrackerModule(
                 starter = { newTime(context.getString(R.string.time_destination)) },
                 today = host.today,
                 onCreate = actions.create,
+                reminder = { view, edits, tag -> host.SetupReminder(typeId, view, edits, tag) },
+                remindersAllowed = host.remindersAllowed,
                 onClose = { host.onCreated(TrackerRef(typeId, it)) },
                 leaveRequested = host.leaveRequested,
                 onLeaveAnswered = host.onLeaveAnswered,

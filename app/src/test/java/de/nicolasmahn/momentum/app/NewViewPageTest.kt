@@ -68,7 +68,7 @@ class NewViewPageTest {
         click("settings_new")
         val page = compose.transcript()
         assertTrue(page.toString(), said("Track something new"))
-        assertTrue(page.toString(), said("Checklist") && said("Tick off tasks, like a morning routine."))
+        assertTrue(page.toString(), said("Checklist") && said("One list or separate lists by time of day."))
         assertTrue(page.toString(), said("Measurement") && said("Enter a number, like your weight."))
         assertTrue(page.toString(), said("Questions") && said("Answer the same questions each day."))
         assertTrue(page.toString(), said("Timer") && said("Time an activity, like reading."))
@@ -163,7 +163,7 @@ class NewViewPageTest {
         click("settings_new")
         val page = compose.transcript()
         assertTrue(page.toString(), said("Etwas Neues erfassen"))
-        assertTrue(page.toString(), said("Checkliste") && said("Aufgaben abhaken, etwa am Morgen."))
+        assertTrue(page.toString(), said("Checkliste") && said("Eine Liste oder nach Tageszeit aufgeteilt."))
         assertTrue(page.toString(), said("Messwert") && said("Eine Zahl eintragen, etwa dein Gewicht."))
         assertTrue(page.toString(), said("Fragen") && said("Jeden Tag dieselben Fragen beantworten."))
     }
