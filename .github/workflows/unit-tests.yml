@@ -34,6 +34,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Run the unit tests
+        # Maven Central has rate-limited the large Robolectric downloads on hosted runners.
+        env:
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: ./gradlew :app:testDebugUnitTest
 
       - name: Keep the report of a failed run
