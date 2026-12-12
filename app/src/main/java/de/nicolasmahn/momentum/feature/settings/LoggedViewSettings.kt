@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -600,8 +601,8 @@ internal fun TypedPartField(
     textAlign: TextAlign = TextAlign.Start,
     placeholder: String? = null,
     choices: FieldChoices? = null,
+    field: NameFieldText = rememberSaveable(key, saver = NameFieldText.Saver) { NameFieldText(text) },
 ) {
-    val field = rememberSaveable(key, saver = NameFieldText.Saver) { NameFieldText(text) }
     fun type(typed: String) {
         field.type(typed)
         onType(typed)
@@ -634,6 +635,7 @@ internal fun TypedPartField(
                 expanded = open,
                 onDismissRequest = { open = false },
                 modifier = Modifier.width(with(LocalDensity.current) { fieldWidth.toDp() }),
+                shape = OutlinedTextFieldDefaults.shape,
             ) {
                 choices.items(this) { chosen ->
                     open = false

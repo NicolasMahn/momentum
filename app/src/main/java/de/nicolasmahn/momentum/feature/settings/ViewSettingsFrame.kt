@@ -109,6 +109,7 @@ internal fun ViewSettingsFrame(
     dialogs: @Composable () -> Unit = {},
     scrollKey: Any? = null,
     barButton: BarButton? = null,
+    header: @Composable () -> Unit = {},
     part: @Composable (ChecklistPage) -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -134,6 +135,7 @@ internal fun ViewSettingsFrame(
         dialogs()
         MomentumPopOutGroup {
             Column(modifier = modifier.testTag(testTag)) {
+                header()
                 Column(
                     modifier = Modifier
                         .weight(1f)

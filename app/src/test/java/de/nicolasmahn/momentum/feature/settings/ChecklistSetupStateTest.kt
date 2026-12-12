@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import androidx.compose.runtime.saveable.SaverScope
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
@@ -48,6 +49,27 @@ class ChecklistSetupStateTest {
         assertTrue(view.items.all { it.from == tomorrow })
         assertTrue(view.checkpoints.all { it.from == tomorrow && !it.remind })
         assertTrue(view.rewards != null)
+    }
+
+    @Test
+    fun aRuleBelongsToItsItemAcrossRenamingSplittingAndRestoration() {
+        val point = state.starter.checkpoints.single().id
+        state.items = mapOf(point to listOf("Water", "Prune"))
+        val id = state.itemEdits().last().itemId
+        val target = ChecklistTarget.PerWeek(2)
+        val rules = listOf(ChecklistEdit.SetItemTarget(id, target))
+        state.items = mapOf(point to listOf("", "Trim"))
+        state.addGroup("Morning", "Evening")
+        state.items = state.items + (state.starter.checkpoints.last().id to listOf("Tidy"))
+        val saved = requireNotNull(with(ChecklistSetupState.Saver) { SaverScope { true }.save(state) })
+        val restored = requireNotNull(ChecklistSetupState.Saver.restore(saved))
+        assertTrue(restored.create(today, rules) { starter, edits ->
+            val made = starter.applyingEdits(edits, today)
+            assertEquals(listOf("Trim", "Tidy"), made.items.map { it.label })
+            assertEquals(target, made.items.first().target)
+            assertNull(made.items.last().target)
+            true
+        })
     }
 
     @Test

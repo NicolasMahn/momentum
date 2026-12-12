@@ -142,6 +142,29 @@ class MadeMeasurementSettingsTest {
     private fun string(id: Int): String = ApplicationProvider.getApplicationContext<Context>().getString(id)
 
     @Test
+    fun theUnitIsOneDraftOnTheFirstPageAndInDetails() {
+        compose.setContent { App() }
+        click("home_settings")
+        openSetup()
+        type("measurement_setup_unit", "cm")
+        click("measurement_setup_details_items")
+        compose.onNodeWithTag("measurement_setup_unit").assert(holds("cm"))
+        type("measurement_setup_unit", tooLong)
+        click("measurement_setup_details_done")
+        compose.onNodeWithTag("measurement_setup_unit").assert(holds(tooLong)).assert(refused)
+        compose.onNodeWithTag("measurement_setup_create").assertIsNotEnabled()
+        click("measurement_setup_details_items")
+        click("measurement_setup_unit_menu")
+        click("measurement_setup_unit_menu_kg")
+        click("top_back")
+        compose.onNodeWithTag("measurement_setup_unit").assert(holds("kg"))
+        assertTrue(state.madeMeasurements.isEmpty())
+        click("measurement_setup_create")
+        assertEquals("kg", state.madeMeasurements.single().unit)
+        assertEquals(string(R.string.measurement_new_label), state.madeMeasurements.single().label)
+    }
+
+    @Test
     fun aMeasurementIsCreatedChangedAndDeletedWithItsRecords() {
         compose.setContent { App() }
         click("home_settings")
@@ -149,8 +172,8 @@ class MadeMeasurementSettingsTest {
 
         compose.onNodeWithTag("measurement_setup").assertExists()
         compose.onNodeWithTag("measurement_setup_delete").assertDoesNotExist()
-        compose.onNodeWithTag("measurement_setup_create").assertIsNotEnabled()
-        compose.onNodeWithTag("measurement_setup_name").assert(holds("")).assert(!refused)
+        compose.onNodeWithTag("measurement_setup_create").assertIsEnabled()
+        compose.onNodeWithTag("measurement_setup_name").assert(holds(string(R.string.measurement_new_label))).assert(!refused)
         compose.onNodeWithTag("measurement_setup_name").performClick().performTextInput("Waist")
         compose.onNodeWithTag("measurement_setup_name").assert(holds("Waist"))
         compose.onNodeWithTag("measurement_setup_unit").assert(holds(string(R.string.measurement_settings_no_unit)))
@@ -255,7 +278,7 @@ class MadeMeasurementSettingsTest {
 
         // The next setup starts afresh.
         click("settings_measurement_new")
-        compose.onNodeWithTag("measurement_setup_name").assert(holds(""))
+        compose.onNodeWithTag("measurement_setup_name").assert(holds(string(R.string.measurement_new_label)))
         click("top_back")
         compose.onNodeWithTag("measurement_setup_discard_dialog").assertDoesNotExist()
     }

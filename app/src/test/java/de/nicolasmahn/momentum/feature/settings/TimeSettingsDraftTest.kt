@@ -286,6 +286,8 @@ class TimeSettingsDraftTest {
     @Test fun theSetupWaitsForANameAndAGoalAndCreatesOnce() {
         val state = setup()
         assertFalse(state.touched)
+        assertTrue(state.canCreate)
+        state.rename(null)
         assertFalse(state.canCreate)
         assertEquals(ViewWrite.NotStored, state.create { _, _ -> error("Nothing is created without a name.") })
 

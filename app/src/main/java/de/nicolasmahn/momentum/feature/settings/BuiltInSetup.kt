@@ -1,7 +1,7 @@
 package de.nicolasmahn.momentum.feature.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,14 +12,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
 import de.nicolasmahn.momentum.core.ui.MomentumDropdown
-import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.MomentumTileGrid
-import de.nicolasmahn.momentum.core.ui.ViewColors
+import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.domain.activity.activityNameKey
 import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
@@ -59,7 +57,7 @@ internal fun SubstanceSetup(
     val settings = options.edited
     BuiltInSetup(
         page = SettingsPage.NewSubstances,
-        colors = settings.viewIdentity().colors,
+        identity = settings.viewIdentity(),
         initialName = initialName,
         changes = names.isNotEmpty() || options.isDirty,
         waitingFor = when {
@@ -75,7 +73,7 @@ internal fun SubstanceSetup(
                 addAll(options.edits.filterNot { it is SubstanceEdit.StayAway && !settings.isTracked(it.id) })
             })
         },
-        details = SetupDetails(parts = listOf(ChecklistPage.Look, ChecklistPage.Streak)) { part ->
+        details = SetupDetails(streak = settings.goalOn(today) != null) { part ->
             when (part) {
                 ChecklistPage.Look -> SubstanceLook(settings, options, today, "new_substances")
                 ChecklistPage.Streak -> {
@@ -152,7 +150,7 @@ internal fun newSubstanceEdits(
 @Composable
 internal fun BuiltInSetup(
     page: SettingsPage,
-    colors: ViewColors,
+    identity: ViewIdentity,
     initialName: String,
     changes: Boolean,
     waitingFor: Int?,
@@ -166,6 +164,7 @@ internal fun BuiltInSetup(
     details: SetupDetails,
     scrollKey: String = "",
     barButton: BarButton? = null,
+    addButton: BarButton? = null,
     content: @Composable () -> Unit,
 ) {
     var typedName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -173,7 +172,7 @@ internal fun BuiltInSetup(
     var failed by rememberSaveable { mutableStateOf(false) }
     val hint = when {
         stored -> null
-        name.isBlank() -> R.string.checklist_editor_name_missing
+        name.isBlank() -> R.string.setup_title_missing
         else -> waitingFor
     }
     val tag = page.key
@@ -182,15 +181,33 @@ internal fun BuiltInSetup(
         testTag = tag,
         scrollKey = scrollKey,
         pageKey = tag,
-        colors = colors,
+        colors = identity.colors,
         unsavedWork = !stored && (name != initialName || changes),
         discard = DiscardQuestion(stringResource(R.string.core_discard_title), stringResource(R.string.core_discard_message)),
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         error = if (failed && !stored && barButton == null) BarLine(stringResource(R.string.settings_error_features), "${tag}_error") else null,
-        createLabel = stringResource(if (stored) R.string.builtin_retry else R.string.builtin_create),
-        barButton = barButton,
+        title = {
+            if (stored || barButton != null) {
+                Text(name, style = MaterialTheme.typography.titleLarge)
+            } else {
+                SetupTitle(
+                    title = name,
+                    suggested = typedName == null,
+                    label = stringResource(if (page == SettingsPage.NewActivity) R.string.setup_title_activity else R.string.setup_title_substances),
+                    identity = identity,
+                    testTag = "${tag}_name",
+                    onChange = { typedName = it.orEmpty() },
+                )
+            }
+        },
+        createLabel = stringResource(when {
+            stored -> R.string.builtin_retry
+            page == SettingsPage.NewActivity -> R.string.setup_activity_create
+            else -> R.string.setup_substances_create
+        }),
+        barButton = if (stored) null else barButton ?: addButton,
         details = details.takeUnless { stored || barButton != null },
         canCreate = hint == null,
         onCreate = {
@@ -202,20 +219,8 @@ internal fun BuiltInSetup(
     ) {
         if (stored) {
             EditorNote(stringResource(R.string.builtin_saved_hidden, initialName))
-        } else if (barButton != null) {
-            content()
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                MomentumTextField(
-                    value = name,
-                    onValueChange = { typedName = it },
-                    label = stringResource(R.string.checklist_editor_name),
-                    error = if (name.isBlank()) stringResource(R.string.checklist_editor_name_missing) else null,
-                    modifier = Modifier.fillMaxWidth(),
-                    testTag = "${tag}_name",
-                )
-                content()
-            }
+            content()
         }
     }
 }

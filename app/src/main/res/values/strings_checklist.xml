@@ -54,7 +54,6 @@
     <string name="checklist_reminder_open">Still open: %s</string>
     <!-- The reminder's title when a checklist has several checkpoints. %1$s: the checklist, %2$s: the checkpoint. -->
     <string name="checklist_reminder_title_checkpoint">%1$s · %2$s</string>
-    <string name="checklist_settings_new">New checklist</string>
     <!-- The name a new checklist starts with, written once in the app language and then the user's own text. -->
     <string name="checklist_new_label">Checklist</string>
     <!-- The reminder of a checklist about yesterday, which asks about the day before. %s: the items still open there, as the user named them, joined as a list. -->

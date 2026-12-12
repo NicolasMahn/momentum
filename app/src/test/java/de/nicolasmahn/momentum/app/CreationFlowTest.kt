@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.app
 
+import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -152,6 +153,20 @@ class CreationFlowTest {
         compose.waitForIdle()
         click("checklist_setup_create")
         assertEquals(listOf("Water", "Prune"), state.checklists.single().items.map { it.label })
+    }
+
+    @Test
+    fun theChecklistRhythmIsEditableBeforeTheFirstSave() {
+        compose.setContent { App() }
+        openSetup("settings_checklist_new")
+        compose.onNodeWithTag("checklist_setup_item_0_0").performTextReplacement("Water")
+        click("checklist_setup_details_items")
+        click("checklist_editor_rhythm_weekly")
+        click("checklist_editor_rhythm_times_3")
+        click("checklist_setup_details_done")
+        assertTrue(state.checklists.isEmpty())
+        click("checklist_setup_create")
+        assertEquals(ChecklistTarget.PerWeek(3), state.checklists.single().target)
     }
 
     @Test

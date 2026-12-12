@@ -217,7 +217,7 @@ class TimeFlowTest {
         composeRule.onNodeWithTag("settings_time_new").performClick()
         composeRule.onNodeWithTag("time_setup").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("time_setup_name").performScrollTo().assert(!refused).performTextReplacement("Piano")
+        composeRule.onNodeWithTag("time_setup_name").assertIsDisplayed().assert(!refused).performTextReplacement("Piano")
         composeRule.onNodeWithTag("time_setup_goal").performScrollTo().assertInputEquals("60").assert(!refused)
         composeRule.onNodeWithTag("time_setup_goal").performTextReplacement("1.5")
         composeRule.onNodeWithTag("time_setup_goal").assertInputEquals("1.5").assert(refused)

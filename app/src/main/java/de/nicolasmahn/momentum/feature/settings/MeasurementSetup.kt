@@ -39,16 +39,23 @@ internal fun MeasurementSetup(
     message: String? = null,
 ) {
     val state = rememberSaveable(saver = MeasurementSetupState.Saver) { MeasurementSetupState(starter(), today) }
+    // Both routes to the unit must show the same text, including a value the draft can't store.
+    val unit = rememberSaveable(saver = NameFieldText.Saver) { NameFieldText(state.starter.unit) }
     LoggedViewSetup(
         state = state,
         today = today,
         testTag = "measurement_setup",
         pageKey = SettingsPage.NewMeasurement.key,
+        titleLabel = stringResource(R.string.setup_title_measurement),
+        takesPart = { it.rewards?.takesPartOn(today) == true },
         createLabel = stringResource(R.string.measurement_setup_create),
         icons = MeasurementIcons,
         reminders = reminders,
-        lookEnd = { view ->
-            MeasurementTrendChoice(view.trendDays, "measurement_setup") { state.form.edit(MeasurementEdit.SetTrendDays(it)) }
+        options = SetupOptions(R.string.setup_unit, stringResource(R.string.setup_unit_summary)),
+        items = { view ->
+            MeasurementUnitPart(view, state.form, "measurement_setup") {
+                MeasurementUnitField(view, state.form, "measurement_setup", unit)
+            }
         },
         streak = { MeasurementStreak(it, state.form, today, "measurement_setup") },
         discard = DiscardQuestion(
@@ -64,6 +71,6 @@ internal fun MeasurementSetup(
         message = message,
         hint = if (state.form.unitRefused) stringResource(R.string.measurement_settings_unit_invalid, MaximumMeasurementUnitLength) else null,
     ) { draft ->
-        MeasurementUnitField(draft, state.form, "measurement_setup")
+        MeasurementUnitField(draft, state.form, "measurement_setup", unit)
     }
 }

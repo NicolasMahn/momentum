@@ -639,7 +639,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
         GallerySpecimen("MadeMeasurementSettingsPage, Weight, Unit") { WeightSettingsPageSpecimen(ChecklistPage.Items) },
         GallerySpecimen("MadeMeasurementSettingsPage, Weight, Reminders") { WeightSettingsPageSpecimen(ChecklistPage.Reminders) },
         GallerySpecimen("MadeMeasurementSettingsPage, Weight, Streak") { WeightSettingsPageSpecimen(ChecklistPage.Streak) },
-        GallerySpecimen("MeasurementSetup") { MeasurementSetupSpecimen() },
+        GallerySpecimen("MeasurementSetup, editable title and unit menu") { MeasurementSetupSpecimen() },
         // The page on each of its parts: Look and Unit as it was made, Reminders with the reminder
         // on after waking, and Streak a week after it joined, not due on holiday.
         GallerySpecimen("MadeMeasurementSettingsPage, Look") { MadeMeasurementSettingsPageSpecimen(ChecklistPage.Look) },

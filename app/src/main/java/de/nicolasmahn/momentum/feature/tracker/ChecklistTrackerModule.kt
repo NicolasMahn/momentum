@@ -109,7 +109,6 @@ internal class ChecklistTrackerModule(
     override val creation: TrackerCreation = object : TrackerCreation {
         override val typeId = this@ChecklistTrackerModule.typeId
         override val title = uiText(R.string.checklist_destination)
-        override val pageTitle = uiText(R.string.checklist_settings_new)
         override val description = uiText(R.string.settings_new_checklist_description)
         override val icon = ViewIcon.Checklist.vector
         override val testTag = "settings_checklist_new"

@@ -1,10 +1,34 @@
 <resources>
     <string name="setup_reminders_blocked">Erlaube Erinnerungen oder schalte sie aus.</string>
     <string name="setup_details">Details einrichten</string>
-    <string name="setup_details_done">Fertig</string>
+    <string name="setup_details_done">Zurück zum Entwurf</string>
     <string name="setup_streak_invalid">Prüfe die Prozentwerte unter „Streak“.</string>
-    <string name="setup_question_answers">Jede Frage hat fünf Antworten, von „%1$s“ bis „%2$s“.</string>
     <string name="setup_time_of_day">Tageszeit</string>
     <string name="setup_split">Nach Tageszeit aufteilen</string>
     <string name="setup_add_time">Weitere Tageszeit hinzufügen</string>
+    <string name="setup_title_checklist">Titel der Checkliste</string>
+    <string name="setup_title_measurement">Titel des Messwerts</string>
+    <string name="setup_title_questions">Titel des Fragebogens</string>
+    <string name="setup_title_time">Titel des Timers</string>
+    <string name="setup_title_activity">Titel für Aktivitäten</string>
+    <string name="setup_title_substances">Titel für Substanzen</string>
+    <string name="setup_title_missing">Gib einen Titel ein</string>
+    <string name="setup_appearance">Symbol und Farbe</string>
+    <string name="setup_on">An</string>
+    <string name="setup_off">Aus</string>
+    <string name="setup_time_on">An · %1$s</string>
+    <string name="setup_time_off">Aus · %1$s</string>
+    <string name="setup_answers">Antworten</string>
+    <string name="setup_answer_options">Skala, Hilfetext und Tag ändern</string>
+    <string name="setup_review_answers">Prüfe die Antworten vor dem Erstellen.</string>
+    <string name="setup_unit">Einheit</string>
+    <string name="setup_unit_summary">Einheit und Trendlinie</string>
+    <string name="setup_checklist_rules">Rhythmus</string>
+    <string name="setup_checklist_summary">Tage und Ziele pro Punkt</string>
+    <string name="setup_week">Woche</string>
+    <string name="setup_week_summary">Aktivitäten für einzelne Tage planen</string>
+    <string name="setup_activity_add">Zur Auswahl hinzufügen</string>
+    <string name="setup_activity_icon">Symbol für die neue Aktivität wählen</string>
+    <string name="setup_activity_create">Aktivitäten erstellen</string>
+    <string name="setup_substances_create">Substanzen erstellen</string>
 </resources>

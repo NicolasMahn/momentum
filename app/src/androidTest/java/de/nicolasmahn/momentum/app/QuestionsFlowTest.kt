@@ -173,7 +173,7 @@ class QuestionsFlowTest {
         composeRule.onNodeWithTag("settings_questions_new").performClick()
         composeRule.onNodeWithTag("questions_setup").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("questions_setup_name").performScrollTo().assert(!refused).performTextReplacement("Sleep")
+        composeRule.onNodeWithTag("questions_setup_name").assertIsDisplayed().assert(!refused).performTextReplacement("Sleep")
         composeRule.onNodeWithTag("questions_setup_create").assertIsNotEnabled().performClick()
         composeRule.onNodeWithTag("questions_setup_hint").assertTextEquals(appString(R.string.questions_settings_question_missing))
         composeRule.onNodeWithTag("questions_setup_question_0").performScrollTo().performTextReplacement("How rested do you feel?")

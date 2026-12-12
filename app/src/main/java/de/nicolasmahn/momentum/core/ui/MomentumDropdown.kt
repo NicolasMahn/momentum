@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.core.ui
 
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -138,6 +139,7 @@ internal fun MomentumMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(MomentumCardDefaults.CornerRadius),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -145,7 +147,7 @@ internal fun MomentumMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        shape = RoundedCornerShape(MomentumCardDefaults.CornerRadius),
+        shape = shape,
         containerColor = scheme.surfaceContainerHigh,
         border = BorderStroke(MomentumCardDefaults.BorderWidth, scheme.outlineVariant),
         content = content,

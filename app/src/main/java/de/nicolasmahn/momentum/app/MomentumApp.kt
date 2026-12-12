@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.app
 
+import de.nicolasmahn.momentum.core.ui.NavigationRow
 import de.nicolasmahn.momentum.core.locale.currentLocale
 import de.nicolasmahn.momentum.core.format.formatDate
 import de.nicolasmahn.momentum.core.format.DateStyle
@@ -48,10 +49,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,7 +58,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -100,7 +98,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -837,12 +834,18 @@ internal fun MomentumApp(
                     .padding(innerPadding),
             ) {
                 val query = settingsQuery.takeIf { selectedScreen == AppDestination.Settings }
+                val shownPage = settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }
+                val trackerCreation = shownPage?.trackerCreationType?.let { modules.creation(it, shownPage.trackerCreationVariant) }
+                val draftHeader = when (shownPage) {
+                    SettingsPage.NewActivity, SettingsPage.RunningExample, SettingsPage.NewSubstances -> true
+                    else -> trackerCreation != null && trackerCreation.pageTitle == null
+                }
                 if (query != null) {
                     BackHandler { settingsQuery = null }
                     NavigationRow(onBack = { settingsQuery = null }) {
                         SettingsSearchField(query, onChange = { settingsQuery = it })
                     }
-                } else if (selectedScreen != AppDestination.Home && !firstPicker) {
+                } else if (selectedScreen != AppDestination.Home && !firstPicker && !draftHeader) {
                     val shownTracker = if (selectedScreen == AppDestination.Tracker) openTracker
                         else settingsPage?.trackerRef?.takeIf { selectedScreen == AppDestination.SettingsPage }?.let(modules::view)
                     val standingRef = when (selectedScreen) {
@@ -854,28 +857,19 @@ internal fun MomentumApp(
                     // A checklist with several checkpoints shows its tokens on them, not here.
                     val bank = standingRef?.takeUnless(mood::tokensOnCheckpoints)?.let { mood.streak.standings[it] }
                     val restDays = (mood.streak.freeDaysLeftByTracker[ActivityTrackerRef] ?: 0).takeIf { standingRef == ActivityTrackerRef && mood.plannedRestDays() > 0 }
-                    val pageFeature = when (val page = settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }) {
+                    val pageFeature = when (val page = shownPage) {
                         is SettingsPage.Feature -> page.feature
                         SettingsPage.Substances -> DashboardFeature.Substances
                         else -> null
                     }
                     val shownActivity = state.activity.takeIf { selectedScreen == AppDestination.Activity || pageFeature == DashboardFeature.Activity }
                     val shownSubstances = state.substances.takeIf { selectedScreen == AppDestination.Substances || pageFeature == DashboardFeature.Substances }
-                    val trackerCreation = settingsPage?.trackerCreationType?.takeIf { selectedScreen == AppDestination.SettingsPage }?.let { modules.creation(it, settingsPage.trackerCreationVariant) }
-                    val creationIcon = when (settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }) {
-                        SettingsPage.NewActivity, SettingsPage.RunningExample -> state.activity?.presentation()?.icon
-                        SettingsPage.NewSubstances -> state.substances.viewIdentity().icon
-                        else -> trackerCreation?.icon
-                    }
-                    val pageTitle = when (settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }) {
+                    val pageTitle = when (shownPage) {
                         SettingsPage.Backups -> R.string.settings_backups_title
                         SettingsPage.Holidays -> R.string.settings_holidays_title
                         SettingsPage.SickDays -> R.string.settings_sick_title
                         SettingsPage.Sleep -> R.string.settings_sleep_title
                         SettingsPage.Reminders -> R.string.settings_reminders_title
-                        SettingsPage.RunningExample -> R.string.example_sam
-                        SettingsPage.NewActivity -> DashboardFeature.Activity.titleRes
-                        SettingsPage.NewSubstances -> DashboardFeature.Substances.titleRes
                         SettingsPage.NewView -> if (firstStartOpen) R.string.settings_scratch else R.string.settings_new
                         SettingsPage.About -> R.string.about_title
                         SettingsPage.Privacy -> R.string.about_privacy_title
@@ -889,7 +883,7 @@ internal fun MomentumApp(
                     TopNavigation(
                         screenLabel = shownTracker?.label ?: trackerCreation?.pageTitle?.resolve() ?: shownActivity?.label ?: shownSubstances?.viewLabel()?.resolve() ?: (pageFeature?.titleRes ?: pageTitle ?: selectedScreen.label).let { stringResource(it) },
                         identity = shownTracker?.identity()
-                            ?: creationIcon?.let { selectedScreen.viewIdentity().copy(icon = it) }
+                            ?: trackerCreation?.icon?.let { selectedScreen.viewIdentity().copy(icon = it) }
                             ?: shownActivity?.presentation()
                             ?: shownSubstances?.viewIdentity()
                             ?: pageFeature?.destination?.viewIdentity()
@@ -1182,28 +1176,6 @@ private const val LeavingScale = 1.06f
 
 private fun FeatureVisibilitySettings.canOpen(destination: AppDestination): Boolean =
     destination.dashboardFeature?.let(::isVisible) ?: true
-
-@Composable
-private fun NavigationRow(onBack: () -> Unit, content: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.testTag("top_back"),
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(R.string.app_back),
-            )
-        }
-        content()
-    }
-}
 
 @Composable
 private fun TopNavigation(

@@ -45,7 +45,9 @@ class MeasurementSetupStateTest {
     @Test
     fun createWaitsForANameAndHandsOverTheStarterWithItsEdits() {
         val state = setup()
-        assertNull(state.name)
+        assertEquals("Measurement", state.name)
+        assertTrue(state.canCreate)
+        assertFalse(state.touched)
         assertFalse(state.showsMissingName)
         state.rename(null)
         assertFalse(state.canCreate)

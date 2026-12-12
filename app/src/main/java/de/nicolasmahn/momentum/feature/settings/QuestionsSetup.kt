@@ -25,21 +25,41 @@ internal class QuestionsSetupState(
 ) : LoggedViewSetupState<QuestionsConfiguration, QuestionsEdit, QuestionsSettingsDraft>(form, name, nameTouched, QuestionsEdit.JoinRewards) {
     constructor(starter: QuestionsConfiguration, today: LocalDate) : this(QuestionsSettingsDraft(starter, today))
 
-    override val valid: Boolean get() = texts.entriesToCreate().let { it.size in QuestionsPerView && it.all(::isValidQuestionText) }
+    // A row keeps its own question ID and scale even when an earlier row is cleared.
+    private var typed by mutableStateOf(emptyList<String>())
+    var texts: List<String>
+        get() = typed
+        set(rows) {
+            typed = rows
+            val questions = form.edited.questions
+            val ids = questions.mapTo(mutableSetOf()) { it.id }
+            val template = starter.questions.single()
+            for (index in questions.size until minOf(rows.size, QuestionsPerView.last)) {
+                val question = starterQuestion(template.text, template.answers.map { it.label }, ids)
+                ids += question.id
+                form.edit(QuestionsEdit.AddQuestion(question))
+            }
+        }
 
-    var texts: List<String> by mutableStateOf(emptyList())
+    fun shown(index: Int): Boolean = !texts.getOrNull(index).isNullOrBlank() ||
+        (index == 0 && texts.none { it.isNotBlank() })
+
+    val invalidAnswers: Boolean get() = form.edited.questions.withIndex().any { (index, question) ->
+        shown(index) && question.answers.any { QuestionsSettingsDraft.answerField(question.id, it.id) in form.unsettled }
+    }
+
+    override val valid: Boolean get() = !invalidAnswers && texts.entriesToCreate().let { prompts ->
+        prompts.size in QuestionsPerView && prompts.all(::isValidQuestionText)
+    }
+
     override val formTouched: Boolean get() = super.formTouched || texts.any { it.isNotBlank() }
 
     override fun creationEdits(): List<QuestionsEdit> = buildList {
         addAll(form.edits)
-        val first = starter.questions.single()
-        val prompts = texts.entriesToCreate()
-        add(QuestionsEdit.RenameQuestion(first.id, prompts.first()))
-        val taken = mutableSetOf(first.id)
-        prompts.drop(1).forEach { text ->
-            val question = starterQuestion(text, first.answers.map { it.label }, taken)
-            taken += question.id
-            add(QuestionsEdit.AddQuestion(question))
+        form.edited.questions.forEachIndexed { index, question ->
+            val prompt = texts.getOrNull(index)?.trim().orEmpty()
+            if (prompt.isEmpty()) add(QuestionsEdit.RemoveQuestion(question.id))
+            else add(QuestionsEdit.RenameQuestion(question.id, prompt))
         }
     }
 
@@ -71,13 +91,20 @@ internal fun QuestionsSetup(
     message: String? = null,
 ) {
     val state = rememberSaveable(saver = QuestionsSetupState.Saver) { QuestionsSetupState(starter(), today) }
+    val shown = state.form.edited.questions.filterIndexed { index, _ -> state.shown(index) }
+    val scale = shown.singleOrNull()?.answers?.joinToString(" · ") { it.label }
     LoggedViewSetup(
         state = state,
         today = today,
         testTag = "questions_setup",
         pageKey = SettingsPage.NewQuestions.key,
+        titleLabel = stringResource(R.string.setup_title_questions),
+        takesPart = { it.rewards?.takesPartOn(today) == true },
         createLabel = stringResource(R.string.questions_setup_create),
         icons = QuestionsIcons,
+        invalidAnswers = state.invalidAnswers,
+        options = SetupOptions(R.string.setup_answers, scale ?: stringResource(R.string.setup_answer_options)),
+        items = { view -> SetupAnswers(view, state, today) },
         reminders = reminders,
         streak = { DailyViewStreak(view = it, edits = state.form, today = today, testTag = "questions_setup", rewards = it.rewards) },
         discard = DiscardQuestion(
@@ -93,10 +120,10 @@ internal fun QuestionsSetup(
         message = message,
         hint = when {
             state.texts.none { it.isNotBlank() } -> stringResource(R.string.questions_settings_question_missing)
-            !state.canCreate -> stringResource(R.string.questions_settings_text_invalid, MaximumQuestionTextLength)
+            state.texts.any { it.isNotBlank() && !isValidQuestionText(it.trim()) } -> stringResource(R.string.questions_settings_text_invalid, MaximumQuestionTextLength)
             else -> null
         },
-    ) { draft ->
+    ) {
         val invalid = stringResource(R.string.questions_settings_text_invalid, MaximumQuestionTextLength)
         GrowingFields(
             values = state.texts,
@@ -106,7 +133,5 @@ internal fun QuestionsSetup(
             limit = QuestionsPerView.last,
             error = { text -> invalid.takeIf { text.isNotBlank() && !isValidQuestionText(text.trim()) } },
         )
-        val answers = draft.questions.single().answers
-        EditorNote(stringResource(R.string.setup_question_answers, answers.first().label, answers.last().label))
     }
 }

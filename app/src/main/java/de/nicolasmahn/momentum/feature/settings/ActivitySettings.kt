@@ -738,11 +738,19 @@ private fun stepsTotal(days: Int, tokens: Int): String =
  * and names what is planned.
  */
 @Composable
-internal fun ActivityWeek(view: ActivityConfiguration, draft: ActivitySettingsDraft, testTag: String, reminder: @Composable () -> Unit) {
+internal fun ActivityWeek(
+    view: ActivityConfiguration,
+    draft: ActivitySettingsDraft,
+    testTag: String,
+    planned: @Composable () -> Unit = {
+        PlannedDays(view, view.week.on(draft.today), testTag) { day, activityId -> draft.planOn(day, activityId) }
+    },
+    reminder: @Composable () -> Unit,
+) {
     val week = view.week.on(draft.today)
     Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
         WeekDaysEditor(chosen = week.chosen, steps = view.rewards.tokenSteps.on(draft.today), testTag = testTag) { draft.setWeekDays(it) }
-        PlannedDays(view = view, week = week, testTag = testTag) { day, activityId -> draft.planOn(day, activityId) }
+        planned()
         reminder()
     }
 }
@@ -754,7 +762,7 @@ internal fun ActivityWeek(view: ActivityConfiguration, draft: ActivitySettingsDr
  * `<testTag>_week_plan_<1..7>` by its weekday and an option `…_<activity ID>`, or `…_any`.
  */
 @Composable
-private fun PlannedDays(view: ActivityConfiguration, week: WeekPlan, testTag: String, onPlan: (DayOfWeek, String?) -> Boolean) {
+internal fun PlannedDays(view: ActivityConfiguration, week: WeekPlan, testTag: String, onPlan: (DayOfWeek, String?) -> Boolean) {
     val locale = currentLocale()
     val anyActivity = stringResource(R.string.activity_settings_any_activity)
     val options: List<String?> = listOf(null) + view.retainedActivities.map { it.id }

@@ -70,7 +70,8 @@ internal interface TrackerCreation {
     /** Distinguishes alternative ways to start one kind. */
     val variant: String? get() = null
     val title: UiText
-    val pageTitle: UiText
+    /** SetupFrame owns the editable title. Other creation pages can request a standard app bar. */
+    val pageTitle: UiText? get() = null
     val description: UiText
     val icon: ImageVector
     val testTag: String

@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.app
 
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.runtime.Composable
 import de.nicolasmahn.momentum.feature.settings.EqualHeightColumn
 import androidx.compose.ui.unit.dp
@@ -78,7 +79,7 @@ class NewViewPageTest {
 
         click("settings_checklist_new")
         compose.onNodeWithTag("checklist_setup").assertExists()
-        assertTrue(said("New checklist"))
+        compose.onNodeWithTag("checklist_setup_name").assertTextContains("Checklist")
         // Back returns to the same choice of kinds.
         click("top_back")
         compose.onNodeWithTag("checklist_setup").assertDoesNotExist()
@@ -86,19 +87,19 @@ class NewViewPageTest {
 
         click("settings_measurement_new")
         compose.onNodeWithTag("measurement_setup").assertExists()
-        assertTrue(said("New measurement"))
+        compose.onNodeWithTag("measurement_setup_name").assertTextContains("Measurement")
         click("top_back")
         compose.onNodeWithTag("measurement_setup").assertDoesNotExist()
 
         click("settings_questions_new")
         compose.onNodeWithTag("questions_setup").assertExists()
-        assertTrue(said("New questions"))
+        compose.onNodeWithTag("questions_setup_name").assertTextContains("Questions")
         click("top_back")
         compose.onNodeWithTag("questions_setup").assertDoesNotExist()
 
         click("settings_time_new")
         compose.onNodeWithTag("time_setup").assertExists()
-        assertTrue(said("New timer"))
+        compose.onNodeWithTag("time_setup_name").assertTextContains("Timer")
         click("top_back")
         compose.onNodeWithTag("time_setup").assertDoesNotExist()
         click("top_back")

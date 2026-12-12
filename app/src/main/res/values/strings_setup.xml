@@ -1,10 +1,34 @@
 <resources>
     <string name="setup_reminders_blocked">Allow reminders or switch them off.</string>
     <string name="setup_details">Set up details</string>
-    <string name="setup_details_done">Done</string>
+    <string name="setup_details_done">Back to draft</string>
     <string name="setup_streak_invalid">Check the percentages under Streak.</string>
-    <string name="setup_question_answers">Each question has five answers, from “%1$s” to “%2$s”.</string>
     <string name="setup_time_of_day">Time of day</string>
     <string name="setup_split">Split by time of day</string>
     <string name="setup_add_time">Add another time of day</string>
+    <string name="setup_title_checklist">Checklist title</string>
+    <string name="setup_title_measurement">Measurement title</string>
+    <string name="setup_title_questions">Question set title</string>
+    <string name="setup_title_time">Timer title</string>
+    <string name="setup_title_activity">Activity tracker title</string>
+    <string name="setup_title_substances">Substance tracker title</string>
+    <string name="setup_title_missing">Enter a title</string>
+    <string name="setup_appearance">Icon and color</string>
+    <string name="setup_on">On</string>
+    <string name="setup_off">Off</string>
+    <string name="setup_time_on">On · %1$s</string>
+    <string name="setup_time_off">Off · %1$s</string>
+    <string name="setup_answers">Answers</string>
+    <string name="setup_answer_options">Edit the scale, help and day</string>
+    <string name="setup_review_answers">Check the answers before creating.</string>
+    <string name="setup_unit">Unit</string>
+    <string name="setup_unit_summary">Unit and trend</string>
+    <string name="setup_checklist_rules">Schedule</string>
+    <string name="setup_checklist_summary">Days and goals per item</string>
+    <string name="setup_week">Week</string>
+    <string name="setup_week_summary">Plan an activity for each day</string>
+    <string name="setup_activity_add">Add to selection</string>
+    <string name="setup_activity_icon">Choose an icon for the new activity</string>
+    <string name="setup_activity_create">Create activity tracker</string>
+    <string name="setup_substances_create">Create substance tracker</string>
 </resources>

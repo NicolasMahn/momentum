@@ -30,7 +30,6 @@
     <string name="questions_action_select">Datum wählen</string>
     <string name="questions_action_open">Antworten öffnen</string>
     <!-- Settings: making a questions view, and the page of one a person made. This is the title of its setup. -->
-    <string name="questions_settings_new">Neue Fragen</string>
     <string name="questions_setup_create">Fragen erstellen</string>
     <!-- Leaving the setup before the view is created. -->
     <string name="questions_setup_discard_title">Neue Fragen verwerfen?</string>

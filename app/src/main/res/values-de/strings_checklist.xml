@@ -33,7 +33,6 @@
     <string name="checklist_settings_rewards_mo">Mo fragt nach allem, was für den Streak zählt.</string>
     <string name="checklist_reminder_open">Noch offen: %s</string>
     <string name="checklist_reminder_title_checkpoint">%1$s · %2$s</string>
-    <string name="checklist_settings_new">Neue Checkliste</string>
     <string name="checklist_new_label">Checkliste</string>
     <string name="checklist_reminder_open_yesterday">Noch offen für gestern: %s</string>
     <string name="checklist_day_missed">%s: verpasst</string>

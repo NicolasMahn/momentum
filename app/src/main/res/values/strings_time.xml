@@ -63,7 +63,6 @@
     </plurals>
 
     <!-- Settings: a time view a person made. The name of the page that sets one up, and what its setup creates. -->
-    <string name="time_settings_new">New timer</string>
     <string name="time_setup_create">Create timer</string>
     <!-- Leaving the setup after something was typed or chosen. -->
     <string name="time_setup_discard_title">Discard the new timer?</string>

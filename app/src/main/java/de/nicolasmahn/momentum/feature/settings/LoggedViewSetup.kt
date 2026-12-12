@@ -10,7 +10,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
@@ -30,7 +29,7 @@ internal abstract class LoggedViewSetupState<C : LoggedView, E, D : LoggedViewDr
     }
 
     val starter: C get() = form.stored
-    var name: String? by mutableStateOf(name)
+    var name: String? by mutableStateOf(if (nameTouched) name else form.stored.label)
         private set
     var nameTouched: Boolean by mutableStateOf(nameTouched)
         private set
@@ -78,6 +77,8 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
     testTag: String,
     pageKey: String,
     createLabel: String,
+    titleLabel: String,
+    takesPart: (C) -> Boolean,
     icons: List<ViewIcon>,
     reminders: SetupReminders,
     streak: @Composable (C) -> Unit,
@@ -91,6 +92,9 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
     message: String? = null,
     hint: String? = null,
     invalidStreak: Boolean = false,
+    invalidAnswers: Boolean = false,
+    options: SetupOptions? = null,
+    items: @Composable (C) -> Unit = {},
     lookEnd: @Composable (C) -> Unit = {},
     content: @Composable (C) -> Unit,
 ) {
@@ -98,7 +102,7 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
     form.follow(form.stored, today)
     val draft = remember(form.stored, form.edits, today) { form.edited }
     var failure by remember { mutableStateOf<Int?>(null) }
-    val waiting = if (state.name == null) stringResource(R.string.checklist_editor_name_missing) else hint
+    val waiting = if (state.name == null) stringResource(R.string.setup_title_missing) else hint
 
     SetupFrame(
         testTag = testTag,
@@ -110,6 +114,16 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         error = (failure?.let { stringResource(it) } ?: message)?.let { BarLine(it, "${testTag}_error") },
+        title = {
+            SetupTitle(
+                title = state.name,
+                suggested = !state.nameTouched,
+                label = titleLabel,
+                identity = draft.presentation(),
+                testTag = "${testTag}_name",
+                onChange = state::rename,
+            )
+        },
         createLabel = createLabel,
         canCreate = state.canCreate && !state.created,
         onCreate = {
@@ -117,8 +131,12 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
         },
         modifier = modifier,
         details = SetupDetails(
+            streak = takesPart(draft),
+            reminder = reminders.summary(draft.checkpoint),
+            options = options,
             issue = when {
-                !reminders.allowed && draft.checkpoint?.remind == true -> SetupIssue.ReminderAccess
+                invalidAnswers -> SetupIssue.InvalidAnswers
+                !reminders.allowed && draft.checkpoint.remind -> SetupIssue.ReminderAccess
                 invalidStreak -> SetupIssue.InvalidSteps
                 else -> null
             },
@@ -141,21 +159,11 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
                     )
                 }
                 ChecklistPage.Streak -> streak(draft)
-                ChecklistPage.Items -> Unit
+                ChecklistPage.Items -> items(draft)
             }
         },
         hint = waiting?.let { BarLine(it, "${testTag}_hint") },
     ) {
-        NameField(
-            name = state.name,
-            key = draft.id,
-            label = stringResource(R.string.checklist_editor_name),
-            testTag = "${testTag}_name",
-            onName = state::rename,
-            settled = form.nameStored(draft.id),
-            missingShown = state.showsMissingName,
-            imeAction = ImeAction.Next,
-        )
         content(draft)
     }
 }

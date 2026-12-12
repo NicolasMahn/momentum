@@ -104,7 +104,7 @@ class ChecklistSettingsFlowTest {
     private fun createChecklist(name: String = "Plants", item: String = "Water the plants") {
         composeRule.onNodeWithTag("home_settings").performClick()
         openChecklistSetup()
-        composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().performTextReplacement(name)
+        composeRule.onNodeWithTag("checklist_setup_name").assertIsDisplayed().performTextReplacement(name)
         composeRule.onNodeWithTag("checklist_setup_create").assertIsNotEnabled().performClick()
         composeRule.onNodeWithTag("checklist_setup_hint").assertIsDisplayed()
         composeRule.onNodeWithTag("checklist_setup_item_0_0").performScrollTo().performTextReplacement(item)
@@ -154,7 +154,7 @@ class ChecklistSettingsFlowTest {
         setApp()
         composeRule.onNodeWithTag("home_settings").performClick()
         openChecklistSetup()
-        composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().performTextReplacement("Teeth")
+        composeRule.onNodeWithTag("checklist_setup_name").assertIsDisplayed().performTextReplacement("Teeth")
         composeRule.onNodeWithTag("checklist_setup_item_0_0").performScrollTo().performTextReplacement("Brush")
         composeRule.onNodeWithTag("checklist_setup_split").performScrollTo().performClick()
         composeRule.onNodeWithTag("checklist_setup_create").assertIsNotEnabled()
@@ -174,7 +174,7 @@ class ChecklistSettingsFlowTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         openChecklistSetup()
 
-        composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        composeRule.onNodeWithTag("checklist_setup_name").assertIsDisplayed().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
         composeRule.onNodeWithTag("checklist_setup_name").performTextReplacement("Plants")
         composeRule.onNodeWithTag("checklist_setup_name").performTextClearance()
         composeRule.onNodeWithTag("checklist_setup_create").assertIsNotEnabled()
@@ -185,7 +185,7 @@ class ChecklistSettingsFlowTest {
         setApp()
         composeRule.onNodeWithTag("home_settings").performClick()
         openChecklistSetup()
-        composeRule.onNodeWithTag("checklist_setup_name").performScrollTo().performTextReplacement("Plants")
+        composeRule.onNodeWithTag("checklist_setup_name").assertIsDisplayed().performTextReplacement("Plants")
 
         Espresso.closeSoftKeyboard()
         Espresso.pressBack()

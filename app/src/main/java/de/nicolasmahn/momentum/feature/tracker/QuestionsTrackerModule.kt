@@ -106,7 +106,6 @@ internal class QuestionsTrackerModule(
     override val creation: TrackerCreation = object : TrackerCreation {
         override val typeId = this@QuestionsTrackerModule.typeId
         override val title = uiText(R.string.questions_destination)
-        override val pageTitle = uiText(R.string.questions_settings_new)
         override val description = uiText(R.string.settings_new_questions_description)
         override val icon = ViewIcon.Journal.vector
         override val testTag = "settings_questions_new"

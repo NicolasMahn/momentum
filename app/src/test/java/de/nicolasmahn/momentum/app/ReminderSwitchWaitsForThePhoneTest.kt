@@ -135,7 +135,7 @@ class ReminderSwitchWaitsForThePhoneTest {
         compose.onNodeWithTag("time_setup_error").assertDoesNotExist()
         compose.onNodeWithTag("time_setup_create").assertIsNotEnabled().performClick()
         compose.onNodeWithTag("time_setup_hint").assertTextEquals(compose.activity.getString(R.string.setup_reminders_blocked))
-        click("time_setup_details")
+        click("time_setup_details_reminders")
         click("time_setup_reminder_allow")
         answerExactAlarms(granted = true)
         compose.onNodeWithTag("time_setup_reminder_dependency").assertDoesNotExist()
@@ -173,8 +173,9 @@ class ReminderSwitchWaitsForThePhoneTest {
         click("time_setup_reminder")
         click("time_setup_details_done")
         compose.onNodeWithTag("time_setup_error").assertDoesNotExist()
-        compose.onNodeWithTag("time_setup_create").assertIsNotEnabled().performClick()
-        compose.onNodeWithTag("time_setup_hint").assertTextEquals(activity.getString(R.string.checklist_editor_name_missing))
+        compose.onNodeWithTag("time_setup_create").assertIsEnabled()
+        compose.onNodeWithTag("time_setup_hint").assertDoesNotExist()
+        assertEquals(0, writes)
     }
 
     @Test fun aMeasurementRefusedStaysOff() = refused(testMadeMeasurement())

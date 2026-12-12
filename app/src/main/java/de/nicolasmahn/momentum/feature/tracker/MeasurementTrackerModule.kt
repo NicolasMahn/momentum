@@ -96,7 +96,6 @@ internal class MeasurementTrackerModule(
     override val creation: TrackerCreation = object : TrackerCreation {
         override val typeId = this@MeasurementTrackerModule.typeId
         override val title = uiText(R.string.measurement_destination)
-        override val pageTitle = uiText(R.string.measurement_settings_new)
         override val description = uiText(R.string.settings_new_measurement_description)
         override val icon = ViewIcon.Ruler.vector
         override val testTag = "settings_measurement_new"

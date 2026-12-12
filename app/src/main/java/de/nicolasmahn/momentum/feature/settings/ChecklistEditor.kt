@@ -425,7 +425,7 @@ internal fun ChecklistPageContent(
             }
 
             ChecklistPage.Items -> {
-                if (!checklist.isSchedule(today)) RhythmEditor(checklist.target) { onEdit(ChecklistEdit.SetTarget(it)) }
+                if (!checklist.isSchedule(today) || (LocalCreatingTracker.current && checklist.target != ChecklistTarget.PerDay)) RhythmEditor(checklist.target) { onEdit(ChecklistEdit.SetTarget(it)) }
                 AboutEditor(checklist.about.on(today), testTag = "checklist_editor", label = { it.labelRes }, note = { it.noteRes }) { onEdit(ChecklistEdit.SetAbout(it)) }
                 val items = checklist.liveItems(today)
                 @Composable
@@ -442,7 +442,11 @@ internal fun ChecklistPageContent(
                         onEdit = onEdit,
                     )
                 }
-                if (!checklist.isSchedule(today)) {
+                if (LocalCreatingTracker.current) {
+                    // Names, membership and removal stay with the growing fields in the draft.
+                    if (items.isEmpty()) EditorNote(stringResource(R.string.checklist_setup_items_needed))
+                    ItemsOf(items)
+                } else if (!checklist.isSchedule(today)) {
                     // A checklist is ticked once a day: its items, and nothing about times.
                     ItemsOf(items)
                     AddField(
@@ -866,28 +870,33 @@ private fun ItemEditor(
             modifier = Modifier.testTag("checklist_editor_item_${item.id}"),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NameField(
-                    name = item.label,
-                    key = item.id,
-                    label = stringResource(R.string.checklist_editor_item_name),
-                    testTag = "checklist_editor_item_${item.id}_name",
-                    onName = { name ->
-                        form.named(item.id, name)
-                        name?.let { onEdit(ChecklistEdit.RenameItem(item.id, it)) }
-                    },
-                    modifier = Modifier.weight(1f),
-                    settled = form.nameStored(item.id),
-                )
-                MomentumRemoveButton(
-                    description = stringResource(R.string.checklist_editor_remove, item.label),
-                    onRemove = { onEdit(ChecklistEdit.RemoveItem(item.id)) },
-                    testTag = "checklist_editor_item_${item.id}_remove",
-                    variant = MomentumButtonVariant.Quiet,
-                    enabled = removable,
-                )
+            if (LocalCreatingTracker.current) {
+                val point = checkpoints.singleOrNull { it.id in item.checkpoints.orEmpty() }
+                GroupTitle(listOfNotNull(point?.label, item.label).joinToString(" · "))
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NameField(
+                        name = item.label,
+                        key = item.id,
+                        label = stringResource(R.string.checklist_editor_item_name),
+                        testTag = "checklist_editor_item_${item.id}_name",
+                        onName = { name ->
+                            form.named(item.id, name)
+                            name?.let { onEdit(ChecklistEdit.RenameItem(item.id, it)) }
+                        },
+                        modifier = Modifier.weight(1f),
+                        settled = form.nameStored(item.id),
+                    )
+                    MomentumRemoveButton(
+                        description = stringResource(R.string.checklist_editor_remove, item.label),
+                        onRemove = { onEdit(ChecklistEdit.RemoveItem(item.id)) },
+                        testTag = "checklist_editor_item_${item.id}_remove",
+                        variant = MomentumButtonVariant.Quiet,
+                        enabled = removable,
+                    )
+                }
+                if (!removable) EditorNote(stringResource(if (checkpoints.size > 1) R.string.checklist_schedule_last_item else R.string.checklist_editor_last_item), testTag = "checklist_editor_item_${item.id}_keep")
             }
-            if (!removable) EditorNote(stringResource(if (checkpoints.size > 1) R.string.checklist_schedule_last_item else R.string.checklist_editor_last_item), testTag = "checklist_editor_item_${item.id}_keep")
             // When it is due, said in full even where it is the usual, so a folded item never hides
             // it; one that follows the checklist says so, as the checklist's rhythm stands above.
             val summary = listOfNotNull(

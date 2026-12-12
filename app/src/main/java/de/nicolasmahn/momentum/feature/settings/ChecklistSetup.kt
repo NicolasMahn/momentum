@@ -37,18 +37,32 @@ import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.persistence.json.AppStateJsonCodec
 import java.time.LocalDate
 
-/** Unsaved rows may be empty. Only on Create do they become items with permanent IDs. */
+/** Rules attach to the same item while its name is typed or its checkpoint moves. */
 internal class ChecklistSetupState(starter: ChecklistConfiguration) {
     var starter by mutableStateOf(starter)
         private set
-    var name by mutableStateOf<String?>(null)
-    var items by mutableStateOf<Map<String, List<String>>>(emptyMap())
+    var name by mutableStateOf<String?>(starter.label)
+    private data class Row(val id: String, val text: String)
+    private var rows by mutableStateOf<Map<String, List<Row>>>(emptyMap())
+
+    var items: Map<String, List<String>>
+        get() = rows.mapValues { (_, entries) -> entries.map { it.text } }
+        set(groups) {
+            val taken = rows.values.flatten().mapTo(mutableSetOf()) { it.id }
+            rows = groups.mapValues { (point, texts) ->
+                texts.mapIndexed { index, text ->
+                    val existing = rows[point]?.getOrNull(index)
+                    Row(existing?.id ?: freshId("itm", taken).also(taken::add), text)
+                }
+            }
+        }
+
     private var created = false
 
     val split: Boolean get() = starter.checkpoints.size > 1
-    val touched: Boolean get() = !name.isNullOrEmpty() || split || items.values.any { rows -> rows.any { it.isNotBlank() } }
+    val touched: Boolean get() = name != starter.label || split || items.values.any { rows -> rows.any { it.isNotBlank() } }
     val waitingFor: Int? get() = when {
-        name.isNullOrBlank() -> R.string.checklist_editor_name_missing
+        name.isNullOrBlank() -> R.string.setup_title_missing
         split && starter.checkpoints.any { it.label == null } -> R.string.checklist_setup_checkpoint_names_needed
         starter.checkpoints.any { items[it.id].orEmpty().none { text -> text.isNotBlank() } } ->
             if (split) R.string.checklist_setup_checkpoint_items_needed else R.string.checklist_setup_items_needed
@@ -81,14 +95,9 @@ internal class ChecklistSetupState(starter: ChecklistConfiguration) {
         starter = starter.copy(checkpoints = starter.checkpoints.map { if (it.id == id) it.copy(label = name) else it })
     }
 
-    fun itemEdits(): List<ChecklistEdit.AddItem> = buildList {
-        val ids = mutableSetOf<String>()
-        starter.checkpoints.forEach { point ->
-            items[point.id].orEmpty().entriesToCreate().forEach { label ->
-                val id = freshId("itm", ids)
-                ids += id
-                add(ChecklistEdit.AddItem(id, label, checkpoints = if (split) listOf(point.id) else null))
-            }
+    fun itemEdits(): List<ChecklistEdit.AddItem> = starter.checkpoints.flatMap { point ->
+        rows[point.id].orEmpty().filter { it.text.isNotBlank() }.map { row ->
+            ChecklistEdit.AddItem(row.id, row.text.trim(), checkpoints = if (split) listOf(point.id) else null)
         }
     }
 
@@ -112,13 +121,15 @@ internal class ChecklistSetupState(starter: ChecklistConfiguration) {
         val Saver: Saver<ChecklistSetupState, Any> = listSaver(
             save = { state ->
                 listOf(AppStateJsonCodec.encodeChecklist(state.starter), state.name.orEmpty()) +
-                    state.starter.checkpoints.map { ArrayList(state.items[it.id].orEmpty()) }
+                    state.starter.checkpoints.map { point ->
+                        state.rows[point.id].orEmpty().flatMapTo(ArrayList()) { listOf(it.id, it.text) }
+                    }
             },
             restore = { saved ->
                 ChecklistSetupState(AppStateJsonCodec.decodeChecklist(saved[0] as String)).apply {
                     name = (saved[1] as String).ifEmpty { null }
-                    items = starter.checkpoints.mapIndexed { index, point ->
-                        point.id to (saved[index + 2] as List<*>).map { it as String }
+                    rows = starter.checkpoints.mapIndexed { index, point ->
+                        point.id to (saved[index + 2] as List<*>).chunked(2) { Row(it[0] as String, it[1] as String) }
                     }.toMap()
                 }
             },
@@ -142,7 +153,11 @@ internal fun ChecklistSetup(
     message: String? = null,
 ) {
     val state = rememberSaveable(saver = ChecklistSetupState.Saver) { ChecklistSetupState(starter()) }
-    val starter = state.starter.startedOn(today)
+    val starter = remember(state.starter, state.items, state.name, today) {
+        state.starter.startedOn(today)
+            .copy(label = state.name ?: state.starter.label)
+            .applyingEdits(state.itemEdits(), today)
+    }
     val form = rememberSaveable(saver = ChecklistDraft.Saver) {
         ChecklistDraft(starter, edits = listOf(ChecklistEdit.JoinRewards))
     }
@@ -164,6 +179,16 @@ internal fun ChecklistSetup(
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         error = (error?.let { stringResource(it) } ?: message)?.let { BarLine(it, "checklist_setup_error") },
+        title = {
+            SetupTitle(
+                title = state.name,
+                suggested = state.name == state.starter.label,
+                label = stringResource(R.string.setup_title_checklist),
+                identity = draft.presentation(),
+                testTag = "checklist_setup_name",
+                onChange = { state.name = it },
+            )
+        },
         createLabel = stringResource(R.string.checklist_setup_create),
         canCreate = state.waitingFor == null,
         onCreate = {
@@ -171,20 +196,20 @@ internal fun ChecklistSetup(
         },
         modifier = modifier,
         details = SetupDetails(
+            streak = draft.rewards?.takesPartOn(today) == true,
+            options = SetupOptions(R.string.setup_checklist_rules, stringResource(R.string.setup_checklist_summary)),
+            reminder = draft.checkpoints.map { point ->
+                listOfNotNull(point.label, reminders.summary(point)).joinToString(" · ")
+            }.joinToString("\n"),
             issue = SetupIssue.ReminderAccess.takeIf { !reminders.allowed && draft.checkpoints.any { it.remind } },
         ) { page ->
-            // The reminder can already preview the typed items. Their IDs are only final on Create.
-            val preview = if (page == ChecklistPage.Reminders) {
-                val items = remember(starter, state.items) { state.itemEdits() }
-                draft.copy(label = state.name ?: draft.label).applyingEdits(items, today)
-            } else draft
             ChecklistPageContent(
                 page = page,
-                checklist = preview,
+                checklist = draft,
                 today = today,
                 bedtime = reminders.bedtime,
                 mood = mood,
-                progress = progress(preview),
+                progress = progress(draft),
                 form = form,
                 onEdit = { form.edit(it, today, emptySet()) },
                 reminderRow = { view, point, change ->
@@ -196,15 +221,6 @@ internal fun ChecklistSetup(
         },
         hint = state.waitingFor?.let { BarLine(stringResource(it), "checklist_setup_hint") },
     ) {
-        NameField(
-            name = state.name,
-            key = state.starter.id,
-            onName = { state.name = it },
-            label = stringResource(R.string.checklist_editor_name),
-            missingShown = false,
-            imeAction = ImeAction.Next,
-            testTag = "checklist_setup_name",
-        )
         state.starter.checkpoints.forEachIndexed { index, point ->
             key(point.id) {
                 if (state.split) {

@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,33 +53,39 @@ internal fun FirstStart(
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp)) {
         // Keep the way to start from scratch within reach even if the friends need to scroll.
         Column(
-            modifier = Modifier.weight(1f, fill = false)
+            modifier = Modifier.weight(1f, fill = example == null)
                 .padding(bottom = 16.dp)
                 .verticalScroll(if (example == null) listScroll else rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (example == null) {
-                    Mo(look = MoLook(state = MoState.Blazing), modifier = Modifier.size(64.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.examples_question), style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            stringResource(R.string.examples_browse),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                } else {
+            if (example == null) {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Mo(look = MoLook(state = MoState.Blazing), modifier = Modifier.padding(bottom = 22.dp).size(112.dp))
+                    Text(
+                        stringResource(R.string.examples_question),
+                        style = MaterialTheme.typography.headlineSmall,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        stringResource(R.string.examples_browse),
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                ExampleChoices(onChoose = { selected = it }, onRunning = onRunning)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     IconButton(onClick = { selected = null }, modifier = Modifier.testTag("example_back")) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.app_back))
                     }
                     FriendPortrait(example.friend, Modifier.size(56.dp))
                     Text(stringResource(example.title), style = MaterialTheme.typography.titleLarge)
                 }
-            }
-            if (example == null) {
-                ExampleChoices(onChoose = { selected = it }, onRunning = onRunning)
-            } else {
                 key(example) { ExampleSelection(example, onExampleCreate) }
             }
         }

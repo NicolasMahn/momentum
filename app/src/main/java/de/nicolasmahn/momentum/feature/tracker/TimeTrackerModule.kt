@@ -107,7 +107,6 @@ internal class TimeTrackerModule(
     override val creation: TrackerCreation = object : TrackerCreation {
         override val typeId = this@TimeTrackerModule.typeId
         override val title = uiText(R.string.time_destination)
-        override val pageTitle = uiText(R.string.time_settings_new)
         override val description = uiText(R.string.settings_new_time_description)
         override val icon = ViewIcon.Timer.vector
         override val testTag = "settings_time_new"

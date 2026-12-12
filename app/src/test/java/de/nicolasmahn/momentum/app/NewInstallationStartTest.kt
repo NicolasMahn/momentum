@@ -173,7 +173,7 @@ class NewInstallationStartTest {
     }
 
     @Test
-    fun enterSelectsAnActivityAndCreateAlsoTakesTheNameStillBeingTyped() {
+    fun enterAndTheAddButtonOnlySelectTheTypedActivityUntilExplicitCreation() {
         ActivityScenario.launch(MainActivity::class.java).use {
             click("start_scratch")
             scrollAndClick("settings_activity_new")
@@ -186,11 +186,18 @@ class NewInstallationStartTest {
             compose.onNodeWithTag("new_activity_Dumbbell").assertIsOn()
             compose.onNodeWithTag("new_activity_own_1").assertDoesNotExist()
             field.performTextReplacement("  tESt ")
-            compose.onNodeWithTag("new_activity_create").assertIsNotEnabled()
+            compose.onNodeWithTag("new_activity_add").assertIsNotEnabled()
             field.performTextReplacement("Swimming")
+            compose.onNodeWithTag("new_activity_create").assertDoesNotExist()
+            scrollAndClick("new_activity_own_icon")
+            scrollAndClick("new_activity_own_icon_swimming")
+            click("new_activity_add")
+            compose.onNodeWithText("Swimming").assertIsOn()
+            assertTrue(requireNotNull(PreferencesTrackerRepository(context).load().activity).activities.isEmpty())
             click("new_activity_create")
             val activities = requireNotNull(PreferencesTrackerRepository(context).load().activity).activities
             assertEquals(listOf(context.getString(R.string.builtin_gym), "Test", "Swimming"), activities.map { it.label })
+            assertEquals(ViewIcon.Swimming, activities.last().icon)
         }
     }
 

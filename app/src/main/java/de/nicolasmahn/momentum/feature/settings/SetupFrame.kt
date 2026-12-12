@@ -1,5 +1,21 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import de.nicolasmahn.momentum.core.ui.NavigationRow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.runtime.remember
+import de.nicolasmahn.momentum.core.ui.ViewIdentity
+import de.nicolasmahn.momentum.domain.checklist.on
+import de.nicolasmahn.momentum.domain.reminder.ReminderTime
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -37,16 +53,42 @@ internal class SetupReminders(
     val row: @Composable (id: String, label: String, checkpoint: Checkpoint, tag: String, onChange: (Boolean) -> Unit) -> Unit,
 )
 
-/** Optional parts of the same draft. Only the main action on the first page creates it. */
+/** The part particular to one kind, such as a question's answer scale. */
+internal class SetupOptions(@param:StringRes val label: Int, val summary: String)
+
+/** Each link and its tab lead to the same part of this draft. */
 internal class SetupDetails(
-    val parts: List<ChecklistPage> = listOf(ChecklistPage.Look, ChecklistPage.Reminders, ChecklistPage.Streak),
+    val streak: Boolean,
+    val reminder: String? = null,
+    val options: SetupOptions? = null,
     val issue: SetupIssue? = null,
     val afterLink: @Composable () -> Unit = {},
     val content: @Composable (ChecklistPage) -> Unit,
-)
+) {
+    val parts = listOfNotNull(
+        ChecklistPage.Look,
+        options?.let { ChecklistPage.Items },
+        reminder?.let { ChecklistPage.Reminders },
+        ChecklistPage.Streak,
+    )
+
+    @Composable
+    fun label(part: ChecklistPage) = stringResource(if (part == ChecklistPage.Items) requireNotNull(options).label else part.label)
+}
+
+@Composable
+internal fun reminderSummary(enabled: Boolean, time: ReminderTime): String =
+    stringResource(if (enabled) R.string.setup_time_on else R.string.setup_time_off, formatTime(time))
+
+@Composable
+internal fun SetupReminders.summary(checkpoint: Checkpoint): String {
+    val time = checkpoint.at.on(bedtime)
+    return reminderSummary(checkpoint.remind, ReminderTime(time.hour, time.minute))
+}
 
 internal enum class SetupIssue(val page: ChecklistPage, @param:StringRes val message: Int) {
     ReminderAccess(ChecklistPage.Reminders, R.string.setup_reminders_blocked),
+    InvalidAnswers(ChecklistPage.Items, R.string.setup_review_answers),
     InvalidSteps(ChecklistPage.Streak, R.string.setup_streak_invalid),
 }
 
@@ -66,6 +108,7 @@ internal fun SetupFrame(
     onLeaveAnswered: (discard: Boolean) -> Unit,
     onUnsavedWorkChange: (Boolean) -> Unit,
     error: BarLine?,
+    title: @Composable () -> Unit,
     createLabel: String,
     canCreate: Boolean,
     onCreate: () -> Unit,
@@ -76,25 +119,26 @@ internal fun SetupFrame(
     details: SetupDetails? = null,
     content: @Composable () -> Unit,
 ) {
-    var selected by rememberSaveable(pageKey) { mutableStateOf(ChecklistPage.Items) }
+    var selected by rememberSaveable(pageKey) { mutableStateOf<ChecklistPage?>(null) }
     val focus = LocalFocusManager.current
-    val inDetails = details != null && selected in details.parts
-    val part = if (inDetails) selected else ChecklistPage.Items
-    fun show(page: ChecklistPage) {
+    val part = selected?.takeIf { details != null && it in details.parts }
+    val inDetails = part != null
+    fun show(page: ChecklistPage?) {
         focus.clearFocus()
         selected = page
     }
-    BackHandler(enabled = inDetails) { show(ChecklistPage.Items) }
+    BackHandler(enabled = inDetails) { show(null) }
     val issue = details?.issue?.let { stringResource(it.message) }
     ViewSettingsFrame(
         testTag = testTag,
-        pageKey = pageKey,
-        scrollKey = scrollKey,
-        barButton = barButton,
+        pageKey = if (inDetails) "$pageKey/details" else pageKey,
+        scrollKey = scrollKey to inDetails,
+        barButton = barButton.takeUnless { inDetails },
         colors = colors,
         parts = if (inDetails) requireNotNull(details).parts else Basics,
-        selected = part,
+        selected = part ?: ChecklistPage.Items,
         onSelect = ::show,
+        partLabel = { requireNotNull(details).label(it) },
         partTestTag = { "${testTag}_tab_${it.tagName}" },
         unsavedWork = unsavedWork,
         discard = discard,
@@ -103,11 +147,15 @@ internal fun SetupFrame(
         onUnsavedWorkChange = onUnsavedWorkChange,
         error = error.takeUnless { inDetails },
         delete = null,
+        header = {
+            val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            NavigationRow(onBack = { dispatcher?.onBackPressed() }) { title() }
+        },
         buttons = {
             if (inDetails) {
                 MomentumBarAction(
                     text = stringResource(R.string.setup_details_done),
-                    onClick = { show(ChecklistPage.Items) },
+                    onClick = { show(null) },
                     ready = true,
                     testTag = "${testTag}_details_done",
                 )
@@ -123,24 +171,81 @@ internal fun SetupFrame(
         modifier = modifier,
         hint = if (inDetails) null else issue?.let { BarLine(it, "${testTag}_hint") } ?: hint,
         part = { page ->
-            if (details != null && page != ChecklistPage.Items) {
+            if (details != null && inDetails) {
                 CompositionLocalProvider(LocalCreatingTracker provides true) { details.content(page) }
             } else {
                 content()
                 if (details != null) {
-                    SettingsLinkRow(
-                        icon = Icons.Rounded.Tune,
-                        title = stringResource(R.string.setup_details),
-                        summary = issue ?: details.parts.map { stringResource(it.label) }.joinToString(" · "),
-                        summaryIsWarning = issue != null,
-                        onClick = { show(details.issue?.page ?: details.parts.first()) },
-                        testTag = "${testTag}_details",
-                    )
+                    EditorGroup(stringResource(R.string.setup_details)) {
+                        for (option in details.parts) {
+                            val warning = issue.takeIf { details.issue?.page == option }
+                            val (icon, summary) = when (option) {
+                                ChecklistPage.Look -> Icons.Rounded.Palette to stringResource(R.string.setup_appearance)
+                                ChecklistPage.Items -> Icons.Rounded.Tune to requireNotNull(details.options).summary
+                                ChecklistPage.Reminders -> Icons.Rounded.Notifications to requireNotNull(details.reminder)
+                                ChecklistPage.Streak -> Icons.Rounded.LocalFireDepartment to
+                                    stringResource(if (details.streak) R.string.setup_on else R.string.setup_off)
+                            }
+                            SettingsLinkRow(
+                                icon = icon,
+                                title = details.label(option),
+                                summary = warning ?: summary,
+                                summaryIsWarning = warning != null,
+                                onClick = { show(option) },
+                                testTag = if (option == ChecklistPage.Look) "${testTag}_details" else "${testTag}_details_${option.tagName}",
+                            )
+                        }
+                    }
                     details.afterLink()
                 }
             }
         },
     )
+}
+
+/** The title is the one Home will use. A first keystroke replaces a suggested title. */
+@Composable
+internal fun SetupTitle(
+    title: String?,
+    suggested: Boolean,
+    label: String,
+    identity: ViewIdentity,
+    testTag: String,
+    onChange: (String?) -> Unit,
+) {
+    var typed by rememberSaveable { mutableStateOf<String?>(null) }
+    val text = typed ?: title.orEmpty()
+    var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    var focused by remember { mutableStateOf(false) }
+    val shown = when {
+        !focused -> TextFieldValue(text)
+        suggested -> TextFieldValue(text, TextRange(0, text.length))
+        field.text == text -> field
+        else -> TextFieldValue(text, TextRange(text.length))
+    }
+    CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
+        MomentumTextField(
+            value = shown,
+            onValueChange = { next ->
+                field = next
+                if (next.text != text) {
+                    typed = next.text
+                    onChange(next.text.trim().ifEmpty { null })
+                }
+            },
+            label = label,
+            error = if (text.isBlank()) stringResource(R.string.setup_title_missing) else null,
+            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+            testTag = testTag,
+            leadingIcon = { Icon(identity.icon, contentDescription = null, tint = identity.colors.accent) },
+            trailingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+        )
+    }
 }
 
 /** Keep an empty row after the last entry. Clearing an earlier row must never move keyboard focus. */

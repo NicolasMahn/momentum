@@ -45,6 +45,8 @@ internal fun TimeSetup(
         today = today,
         testTag = "time_setup",
         pageKey = SettingsPage.NewTime.key,
+        titleLabel = stringResource(R.string.setup_title_time),
+        takesPart = { it.rewards?.takesPartOn(today) == true },
         createLabel = stringResource(R.string.time_setup_create),
         icons = TimeIcons,
         reminders = reminders,
@@ -66,6 +68,6 @@ internal fun TimeSetup(
         message = message,
         hint = if (state.form.goalRefused) stringResource(R.string.time_settings_goal_invalid, WeeklyGoalMinutes.first, WeeklyGoalMinutes.last) else null,
     ) { draft ->
-        TimeGoalField(draft.goal.on(today), draft.id, state.form, "time_setup")
+        TimeGoalPart(draft, state.form, today, "time_setup")
     }
 }

@@ -274,9 +274,14 @@ internal fun MeasurementStreak(measurement: MeasurementConfiguration, draft: Mea
  * `<testTag>_unit` and the line `<testTag>_unit_note`.
  */
 @Composable
-internal fun MeasurementUnitPart(measurement: MeasurementConfiguration, draft: MeasurementDraft, testTag: String) {
+internal fun MeasurementUnitPart(
+    measurement: MeasurementConfiguration,
+    draft: MeasurementDraft,
+    testTag: String,
+    unit: @Composable () -> Unit = { MeasurementUnitField(measurement, draft, testTag) },
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        MeasurementUnitField(measurement, draft, testTag)
+        unit()
         EditorNote(stringResource(R.string.measurement_settings_unit_note), testTag = "${testTag}_unit_note")
         MeasurementTrendChoice(trendDays = measurement.trendDays, testTag = testTag) { draft.edit(MeasurementEdit.SetTrendDays(it)) }
     }
@@ -345,9 +350,15 @@ internal fun MeasurementTrendChoice(trendDays: Int, testTag: String, onChoose: (
 }
 
 @Composable
-internal fun MeasurementUnitField(measurement: MeasurementConfiguration, draft: MeasurementDraft, testTag: String) {
+internal fun MeasurementUnitField(
+    measurement: MeasurementConfiguration,
+    draft: MeasurementDraft,
+    testTag: String,
+    field: NameFieldText = rememberSaveable(measurement.id, saver = NameFieldText.Saver) { NameFieldText(measurement.unit) },
+) {
     TypedPartField(
         text = measurement.unit,
+        field = field,
         key = measurement.id,
         label = stringResource(R.string.measurement_settings_unit),
         error = if (draft.unitRefused) stringResource(R.string.measurement_settings_unit_invalid, MaximumMeasurementUnitLength) else null,

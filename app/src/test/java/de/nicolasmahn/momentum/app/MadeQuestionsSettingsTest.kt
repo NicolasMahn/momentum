@@ -91,6 +91,35 @@ class MadeQuestionsSettingsTest {
     private fun made(): QuestionsConfiguration = state.madeQuestions.single()
 
     @Test
+    fun eachQuestionKeepsItsOwnAnswersThroughBackAndRestorationBeforeCreation() {
+        val restore = StateRestorationTester(compose)
+        restore.setContent { App() }
+        openSetup()
+        type("questions_setup_question_0", "Energy?")
+        type("questions_setup_question_1", "How focused?")
+        click("questions_setup_details_items")
+        type("questions_setup_question_0_answer_0", "Exhausted")
+        type("questions_setup_question_1_answer_0", "Distracted")
+        type("questions_setup_question_1_answer_4", "")
+        click("questions_setup_details_done")
+        compose.onNodeWithTag("questions_setup_create").assertIsNotEnabled()
+        restore.emulateSavedInstanceStateRestore()
+        click("questions_setup_details_items")
+        type("questions_setup_question_1_answer_4", "In the zone")
+        click("questions_setup_question_1_more_options")
+        type("questions_setup_question_1_help", "Think of your study session")
+        click("top_back")
+        assertTrue(state.madeQuestions.isEmpty())
+        type("questions_setup_question_0", "")
+        click("questions_setup_create")
+        val kept = made().questions.single()
+        assertEquals("How focused?", kept.text)
+        assertEquals("Distracted", kept.answers.first().label)
+        assertEquals("In the zone", kept.answers.last().label)
+        assertEquals("Think of your study session", kept.help)
+    }
+
+    @Test
     fun aQuestionsViewOpensForItsFirstRecord() {
         compose.setContent { App() }
         openSetup()

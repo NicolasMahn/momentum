@@ -1,5 +1,9 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.testTag
+import de.nicolasmahn.momentum.domain.activity.OtherActivityIcon
+import java.time.DayOfWeek
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,31 +92,42 @@ internal fun ActivitySetup(
     val view = draft.edited
     var selected by rememberSaveable { mutableStateOf(start.map { it.id }) }
     var typed by rememberSaveable { mutableStateOf("") }
+    var chosenIcon by rememberSaveable { mutableStateOf<ViewIcon?>(null) }
+    var pickingIcon by rememberSaveable { mutableStateOf(false) }
+    var planned by rememberSaveable { mutableStateOf(emptyMap<DayOfWeek, String>()) }
     var path by rememberSaveable { mutableStateOf("") }
     val level = ActivitiesLevel.of(path)
     // Keep view-wide edits separate from the suggested activities. Only checked suggestions are saved.
     val options = rememberSaveable(saver = ActivitySettingsDraft.Saver) { ActivitySettingsDraft(activity, today) }
     options.follow(activity, today)
     val settings = options.edited
+    val chosen = view.selectedForCreation(selected)
+    val week = settings.week.on(today)
+    // An unchecked sport can no longer be on the plan. The other weekdays keep their choices.
+    val plan = week.copy(days = week.days.map { day -> day.copy(activityId = planned[day.day]?.takeIf { it in selected }) })
     val matching = view.activityNamed(typed)
+    val newIcon = chosenIcon ?: matching?.icon ?: OtherActivityIcon
     val duplicate = matching?.id in selected
     fun needsAttention(id: String) = draft.holdsAnError(ActivitySettingsDraft.activityKey(id))
     val invalid = selected.any(::needsAttention) || (matching != null && needsAttention(matching.id))
 
-    fun acceptTyped(): Boolean {
-        if (typed.isBlank()) return true
-        if (duplicate) return false
-        val id = matching?.id ?: draft.addActivity(typed.trim(), named) ?: return false
+    val focus = LocalFocusManager.current
+    fun acceptTyped() {
+        if (typed.isBlank() || duplicate) return
+        val id = matching?.id ?: draft.addActivity(typed.trim(), named, newIcon) ?: return
+        if (matching != null && matching.icon != newIcon) draft.setActivityIcon(id, newIcon)
         selected = selected + id
         typed = ""
-        return true
+        chosenIcon = null
+        pickingIcon = false
+        focus.clearFocus()
     }
 
     BuiltInSetup(
         page = SettingsPage.NewActivity,
-        colors = settings.presentation().colors,
+        identity = settings.presentation(),
         initialName = activity.setupName(),
-        changes = view.selectedForCreation(selected) != start || invalid || typed.isNotBlank() || options.isDirty,
+        changes = chosen != start || invalid || typed.isNotBlank() || options.isDirty || plan != week || chosenIcon != null,
         waitingFor = when {
             duplicate -> R.string.builtin_duplicate
             selected.isEmpty() && typed.isBlank() -> R.string.builtin_choose_activity
@@ -121,11 +136,12 @@ internal fun ActivitySetup(
         },
         stored = activity.activities.isNotEmpty(),
         onSave = { name ->
-            if (!acceptTyped() || selected.any(::needsAttention)) return@BuiltInSetup false
+            if (typed.isNotBlank() || chosen.isEmpty() || invalid) return@BuiltInSetup false
             val edits = buildList {
                 add(ActivityEdit.Rename(name))
                 addAll(options.edits)
-                draft.edited.selectedForCreation(selected).forEach { add(ActivityEdit.AddActivity(it)) }
+                chosen.forEach { add(ActivityEdit.AddActivity(it)) }
+                if (plan != week) add(ActivityEdit.SetWeek(plan))
             }
             onSave(edits) in listOf(ViewWrite.Stored, ViewWrite.StoredWithoutAlarm)
         },
@@ -135,18 +151,34 @@ internal fun ActivitySetup(
         onUnsavedWorkChange = onUnsavedWorkChange,
         modifier = modifier,
         details = SetupDetails(
-            parts = listOf(ChecklistPage.Look, ChecklistPage.Streak),
+            streak = settings.rewards.takesPartOn(today),
+            options = SetupOptions(R.string.setup_week, stringResource(R.string.setup_week_summary)),
             afterLink = { if (onScratch != null) StartFromScratch(onScratch) },
         ) { part ->
             when (part) {
                 ChecklistPage.Look -> LoggedViewLook(settings, options, "new_activity", ActivityIcons, end = {
                     DurationSwitch(settings.logsDuration, "new_activity") { options.logDuration(it) }
                 }) {}
+                ChecklistPage.Items -> {
+                    ActivityWeek(settings, options, "new_activity", planned = {
+                        if (chosen.isEmpty()) {
+                            EditorNote(stringResource(R.string.builtin_choose_activity))
+                        } else {
+                            PlannedDays(settings.copy(activities = chosen), plan, "new_activity") { day, id ->
+                                planned = if (id == null) planned - day else planned + (day to id)
+                                true
+                            }
+                        }
+                    }) {}
+                }
                 ChecklistPage.Streak -> ActivityStreak(settings, options, "new_activity")
                 else -> Unit
             }
         },
         scrollKey = path,
+        addButton = if (typed.isBlank()) null else {
+            BarButton(stringResource(R.string.setup_activity_add), !duplicate, "new_activity_add", ::acceptTyped)
+        },
         barButton = if (level == ActivitiesLevel.List) null else {
             BarButton(stringResource(R.string.activity_settings_new_activity_done), true, "new_activity_done") { path = level.up.path }
         },
@@ -155,7 +187,7 @@ internal fun ActivitySetup(
             ActivitiesPart(view, draft, named, level, { path = it.path }, "new_activity", allowRemoval = false)
             return@BuiltInSetup
         }
-        val focus = LocalFocusManager.current
+        if (onScratch != null) Text(stringResource(R.string.example_sam), style = MaterialTheme.typography.titleMedium)
         Column {
             view.activities.forEach { item ->
                 val tag = "new_activity_" + (draft.stored.activity(item.id)?.icon?.name ?: item.id)
@@ -179,9 +211,30 @@ internal fun ActivitySetup(
             error = if (duplicate) stringResource(R.string.activity_settings_name_taken) else null,
             modifier = Modifier.fillMaxWidth(),
             testTag = "new_activity_own_0",
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { if (acceptTyped()) focus.clearFocus() }),
+            leadingIcon = {
+                IconButton(
+                    onClick = {
+                        focus.clearFocus()
+                        pickingIcon = !pickingIcon
+                    },
+                    modifier = Modifier.testTag("new_activity_own_icon"),
+                ) {
+                    Icon(newIcon.vector, contentDescription = stringResource(R.string.setup_activity_icon), tint = MaterialTheme.colorScheme.primary)
+                }
+            },
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { if (typed.isBlank()) focus.clearFocus() else acceptTyped() }),
         )
+        if (pickingIcon) {
+            IconGrid(newIcon, "new_activity_own", ActivityIcons) {
+                chosenIcon = it
+                pickingIcon = false
+            }
+        }
         EditorGroup(stringResource(R.string.activity_settings_days_a_week)) {
             WeekdayToggles(settings.week.on(today).chosen, { "new_activity_day_${it.value}" }, options::setWeekDays)
         }
