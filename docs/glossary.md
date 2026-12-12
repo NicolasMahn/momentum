@@ -64,7 +64,7 @@ Mo's game has its own objects. They keep one name in every language, like a bran
 | still due, not due (on holiday) | weiter fällig, nicht fällig | The two answers under "Im Urlaub" for a checklist's item, for Weight, for Eating, for Reading and for a measurement, a questions view or a time view a person made. What not due means for each is the contract's to say. |
 | Mo’s friends | Mos Freunde | The examples on first launch. Opening an example creates nothing. |
 | Start from scratch | Selbst erstellen | Opens the six choices from the examples or a preview. |
-| Customize details | Details einrichten | Optional settings on the same draft. Done returns to the main fields. Only Create saves it. |
+| Set up details | Details einrichten | Optional settings on the same draft. Done returns to the main fields. Only Create saves it. |
 | questions (a view a person makes) | Fragen | A few questions answered once a day, each with one tap: "Neue Fragen", "Fragen erstellen". The view is called by the plural, so a sentence about it says "sie": "bis du sie erstellst". Never "Fragebogen" or "Umfrage". Eating keeps its own name and its "Rückblick"; the part of its settings page that shows its questions is "Fragen" too. |
 | question, answer (of a questions view) | Frage, Antwort | The text a person types for a question and for each of its answers, shown as typed and never translated: "Frage hinzufügen", "Antwort hinzufügen". |
 | Not sure | Weiß nicht | The answer every question has beside its own. It stores nothing. |

@@ -53,8 +53,8 @@ internal fun FirstStart(
         // Keep the way to start from scratch within reach even if the friends need to scroll.
         Column(
             modifier = Modifier.weight(1f, fill = false)
-                .verticalScroll(if (example == null) listScroll else rememberScrollState())
-                .padding(bottom = 16.dp),
+                .padding(bottom = 16.dp)
+                .verticalScroll(if (example == null) listScroll else rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

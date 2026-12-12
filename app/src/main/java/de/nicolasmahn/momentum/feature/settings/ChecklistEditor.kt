@@ -772,18 +772,21 @@ internal fun TimeEditor(
     onPickTime: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MomentumChoiceTileRow {
-            listOf(
-                Triple(at is CheckpointTime.Fixed, R.string.checklist_editor_time_fixed, "fixed") to { onChange(NewCheckpointTime) },
-                Triple(at is CheckpointTime.AfterWake, R.string.checklist_editor_time_after_wake, "after_wake") to { onChange(CheckpointTime.AfterWake(DefaultOffset)) },
-                Triple(at is CheckpointTime.BeforeSleep, R.string.checklist_editor_time_before_sleep, "before_sleep") to { onChange(CheckpointTime.BeforeSleep(DefaultOffset)) },
-            ).forEach { (option, choose) ->
+        val options = listOf(
+            Triple(at is CheckpointTime.Fixed, R.string.checklist_editor_time_fixed, "fixed") to { onChange(NewCheckpointTime) },
+            Triple(at is CheckpointTime.AfterWake, R.string.checklist_editor_time_after_wake, "after_wake") to { onChange(CheckpointTime.AfterWake(DefaultOffset)) },
+            Triple(at is CheckpointTime.BeforeSleep, R.string.checklist_editor_time_before_sleep, "before_sleep") to { onChange(CheckpointTime.BeforeSleep(DefaultOffset)) },
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // The two relative times only differ in the words a narrow tile cuts off.
+            val columns = if (maxWidth >= 312.dp * LocalDensity.current.fontScale) 3 else 1
+            MomentumTileGrid(options, columns) { (option, choose), tile ->
                 val (selected, label, tag) = option
                 MomentumChoiceTile(
                     label = stringResource(label),
                     selected = selected,
                     onClick = { if (!selected) choose() },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    modifier = tile,
                     testTag = "${testTag}_time_$tag",
                 )
             }
@@ -1790,7 +1793,7 @@ private const val IconPreviewRows = 2
 
 @Composable
 private fun IconTiles(icons: List<ViewIcon>, selected: ViewIcon?, testTag: String, onSelect: (ViewIcon) -> Unit) {
-    MomentumTileGrid(icons, columns = PickerColumns) { icon, tileModifier ->
+    PickerGrid(icons) { icon, tileModifier ->
         MomentumChoiceTile(
             label = stringResource(icon.labelRes),
             selected = icon == selected,
@@ -1807,7 +1810,7 @@ private fun IconTiles(icons: List<ViewIcon>, selected: ViewIcon?, testTag: Strin
 @Composable
 internal fun HuePicker(selected: ViewHue, testTag: String, onSelect: (ViewHue) -> Unit) {
     EditorGroup(stringResource(R.string.checklist_editor_hue)) {
-        MomentumTileGrid(PickerHues, columns = PickerColumns) { hue, tileModifier ->
+        PickerGrid(PickerHues) { hue, tileModifier ->
             val accent = hue.momentumHue.viewColors().accent
             MomentumChoiceTile(
                 label = stringResource(hue.labelRes),
@@ -1991,8 +1994,16 @@ internal val ViewIcon.labelRes: Int
         ViewIcon.Sweets -> R.string.checklist_icon_sweets
     }
 
-/** How many icons or colors sit in a row. Each catalogue is a multiple of it, so a picker's last row is never short. */
+/** Halve the row for large text on narrow phones. Both catalogues still fill their last row. */
 internal const val PickerColumns = 4
+
+@Composable
+private fun <T> PickerGrid(options: List<T>, tile: @Composable RowScope.(T, Modifier) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth / PickerColumns >= 72.dp * LocalDensity.current.fontScale) PickerColumns else PickerColumns / 2
+        MomentumTileGrid(options, columns, tile = tile)
+    }
+}
 
 /**
  * "Mo's flavor", on the Look part of every view that has one: Plain, and under it the [motifs] the

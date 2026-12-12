@@ -176,6 +176,8 @@ internal fun SettingsScreen(
     val today = rewardsDay ?: java.time.LocalDate.parse(todayKey)
     var errorRes by remember { mutableStateOf<Int?>(null) }
     var openRestore by remember { mutableStateOf(false) }
+    // Opening a tracker leaves the list branch. Keep the example selection and scroll here.
+    val listStates = rememberSaveableStateHolder()
     var timePickerTarget by rememberSaveable { mutableStateOf<TimePickerTarget?>(null) }
     var pendingNotificationSettings by rememberSaveable(stateSaver = ReminderSettingsSaver) {
         mutableStateOf<ReminderSettings?>(null)
@@ -930,9 +932,7 @@ internal fun SettingsScreen(
                     substances = substances.takeIf { offerSubstances },
                 )
             }
-            // A page opened from another, as a license is from About, starts at its own top, and
-            // Back finds the first where it was left: each page keeps its own scroll position.
-            rememberSaveableStateHolder().SaveableStateProvider(page?.key ?: if (searchQuery == null) "" else "search") {
+            listStates.SaveableStateProvider(page?.key ?: if (searchQuery == null) "" else "search") {
             if (page == SettingsPage.Views) {
                 FirstStart(
                     onRestore = {

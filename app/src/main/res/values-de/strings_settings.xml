@@ -177,7 +177,6 @@
     </plurals>
     <string name="settings_activity_description">Training oder Sport eintragen.</string>
     <string name="settings_substances_description">Konsum oder Tage ohne Konsum erfassen.</string>
-    <string name="settings_first_question">Was möchtest du erfassen?</string>
     <string name="settings_scratch">Selbst erstellen</string>
     <string name="settings_first_restore">Sicherung wiederherstellen</string>
 </resources>

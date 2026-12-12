@@ -86,6 +86,7 @@ private fun TimeSetupSpecimen() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenFrame(height = 860.dp) {
             TimeSetup(
+                reminders = SpecimenSetupReminders,
                 starter = { starter },
                 today = today,
                 onCreate = { made, edits ->

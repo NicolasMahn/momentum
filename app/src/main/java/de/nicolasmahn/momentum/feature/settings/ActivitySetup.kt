@@ -134,7 +134,10 @@ internal fun ActivitySetup(
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         modifier = modifier,
-        details = SetupDetails(parts = listOf(ChecklistPage.Look, ChecklistPage.Streak)) { part ->
+        details = SetupDetails(
+            parts = listOf(ChecklistPage.Look, ChecklistPage.Streak),
+            afterLink = { if (onScratch != null) StartFromScratch(onScratch) },
+        ) { part ->
             when (part) {
                 ChecklistPage.Look -> LoggedViewLook(settings, options, "new_activity", ActivityIcons, end = {
                     DurationSwitch(settings.logsDuration, "new_activity") { options.logDuration(it) }
@@ -182,7 +185,6 @@ internal fun ActivitySetup(
         EditorGroup(stringResource(R.string.activity_settings_days_a_week)) {
             WeekdayToggles(settings.week.on(today).chosen, { "new_activity_day_${it.value}" }, options::setWeekDays)
         }
-        if (onScratch != null) StartFromScratch(onScratch)
     }
 }
 

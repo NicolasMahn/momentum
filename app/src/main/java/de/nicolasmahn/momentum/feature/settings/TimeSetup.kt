@@ -30,6 +30,7 @@ internal class TimeSetupState(
 internal fun TimeSetup(
     starter: () -> TimeConfiguration,
     today: LocalDate,
+    reminders: SetupReminders,
     onCreate: (starter: TimeConfiguration, edits: List<TimeEdit>) -> ViewWrite,
     onClose: (String) -> Unit,
     leaveRequested: Boolean,
@@ -37,8 +38,6 @@ internal fun TimeSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
-    reminder: SetupReminder? = null,
-    remindersAllowed: Boolean = true,
 ) {
     val state = rememberSaveable(saver = TimeSetupState.Saver) { TimeSetupState(starter(), today) }
     LoggedViewSetup(
@@ -48,8 +47,7 @@ internal fun TimeSetup(
         pageKey = SettingsPage.NewTime.key,
         createLabel = stringResource(R.string.time_setup_create),
         icons = TimeIcons,
-        reminder = reminder,
-        remindersAllowed = remindersAllowed,
+        reminders = reminders,
         invalidStreak = state.form.stepsRefused,
         lookEnd = { view ->
             MoFlavorPicker(selected = view.motif, motifs = TimerMotifs, testTag = "time_setup") { state.form.setMotif(it) }

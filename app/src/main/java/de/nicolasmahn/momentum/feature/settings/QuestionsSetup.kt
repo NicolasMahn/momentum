@@ -61,6 +61,7 @@ internal class QuestionsSetupState(
 internal fun QuestionsSetup(
     starter: () -> QuestionsConfiguration,
     today: LocalDate,
+    reminders: SetupReminders,
     onCreate: (starter: QuestionsConfiguration, edits: List<QuestionsEdit>) -> ViewWrite,
     onClose: (String) -> Unit,
     leaveRequested: Boolean,
@@ -68,8 +69,6 @@ internal fun QuestionsSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
-    reminder: SetupReminder? = null,
-    remindersAllowed: Boolean = true,
 ) {
     val state = rememberSaveable(saver = QuestionsSetupState.Saver) { QuestionsSetupState(starter(), today) }
     LoggedViewSetup(
@@ -79,8 +78,7 @@ internal fun QuestionsSetup(
         pageKey = SettingsPage.NewQuestions.key,
         createLabel = stringResource(R.string.questions_setup_create),
         icons = QuestionsIcons,
-        reminder = reminder,
-        remindersAllowed = remindersAllowed,
+        reminders = reminders,
         streak = { DailyViewStreak(view = it, edits = state.form, today = today, testTag = "questions_setup", rewards = it.rewards) },
         discard = DiscardQuestion(
             title = stringResource(R.string.questions_setup_discard_title),

@@ -186,7 +186,6 @@
     </plurals>
     <string name="settings_activity_description">Log workouts or sports.</string>
     <string name="settings_substances_description">Record use or days without.</string>
-    <string name="settings_first_question">What do you want to track?</string>
     <string name="settings_scratch">Start from scratch</string>
     <string name="settings_first_restore">Restore a backup</string>
 </resources>

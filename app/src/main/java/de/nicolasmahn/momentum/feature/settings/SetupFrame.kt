@@ -25,11 +25,23 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumBarAction
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.ViewColors
+import de.nicolasmahn.momentum.domain.checklist.Checkpoint
+import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.reminder.Bedtime
+
+/** The host owns the phone's clock and notification access. A draft can only preview a reminder. */
+internal class SetupReminders(
+    val allowed: Boolean,
+    val bedtime: Bedtime,
+    val daysOff: HolidaySchedule,
+    val row: @Composable (id: String, label: String, checkpoint: Checkpoint, tag: String, onChange: (Boolean) -> Unit) -> Unit,
+)
 
 /** Optional parts of the same draft. Only the main action on the first page creates it. */
 internal class SetupDetails(
     val parts: List<ChecklistPage> = listOf(ChecklistPage.Look, ChecklistPage.Reminders, ChecklistPage.Streak),
     val issue: SetupIssue? = null,
+    val afterLink: @Composable () -> Unit = {},
     val content: @Composable (ChecklistPage) -> Unit,
 )
 
@@ -124,6 +136,7 @@ internal fun SetupFrame(
                         onClick = { show(details.issue?.page ?: details.parts.first()) },
                         testTag = "${testTag}_details",
                     )
+                    details.afterLink()
                 }
             }
         },

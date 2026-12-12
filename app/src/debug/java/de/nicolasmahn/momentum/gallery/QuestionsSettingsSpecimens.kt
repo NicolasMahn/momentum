@@ -70,6 +70,7 @@ private fun QuestionsSetupSpecimen() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenFrame(height = 860.dp) {
             QuestionsSetup(
+                reminders = SpecimenSetupReminders,
                 starter = { starter },
                 today = today,
                 onCreate = { made, edits ->

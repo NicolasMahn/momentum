@@ -873,7 +873,7 @@ internal fun MomentumApp(
                         SettingsPage.RunningExample -> R.string.example_sam
                         SettingsPage.NewActivity -> DashboardFeature.Activity.titleRes
                         SettingsPage.NewSubstances -> DashboardFeature.Substances.titleRes
-                        SettingsPage.NewView -> if (firstStartOpen) R.string.settings_first_question else R.string.settings_new
+                        SettingsPage.NewView -> if (firstStartOpen) R.string.settings_scratch else R.string.settings_new
                         SettingsPage.About -> R.string.about_title
                         SettingsPage.Privacy -> R.string.about_privacy_title
                         SettingsPage.LegalNotice -> R.string.about_legal_notice_title

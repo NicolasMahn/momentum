@@ -29,6 +29,7 @@ internal class MeasurementSetupState(
 internal fun MeasurementSetup(
     starter: () -> MeasurementConfiguration,
     today: LocalDate,
+    reminders: SetupReminders,
     onCreate: (starter: MeasurementConfiguration, edits: List<MeasurementEdit>) -> ViewWrite,
     onClose: (String) -> Unit,
     leaveRequested: Boolean,
@@ -36,8 +37,6 @@ internal fun MeasurementSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
-    reminder: SetupReminder? = null,
-    remindersAllowed: Boolean = true,
 ) {
     val state = rememberSaveable(saver = MeasurementSetupState.Saver) { MeasurementSetupState(starter(), today) }
     LoggedViewSetup(
@@ -47,8 +46,7 @@ internal fun MeasurementSetup(
         pageKey = SettingsPage.NewMeasurement.key,
         createLabel = stringResource(R.string.measurement_setup_create),
         icons = MeasurementIcons,
-        reminder = reminder,
-        remindersAllowed = remindersAllowed,
+        reminders = reminders,
         lookEnd = { view ->
             MeasurementTrendChoice(view.trendDays, "measurement_setup") { state.form.edit(MeasurementEdit.SetTrendDays(it)) }
         },

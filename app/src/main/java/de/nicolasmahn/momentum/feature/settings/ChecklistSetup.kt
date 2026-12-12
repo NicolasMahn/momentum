@@ -24,6 +24,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit
+import de.nicolasmahn.momentum.domain.checklist.ChecklistProgress
 import de.nicolasmahn.momentum.domain.checklist.StarterCheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.applyingEdits
@@ -31,6 +32,7 @@ import de.nicolasmahn.momentum.domain.checklist.asSchedule
 import de.nicolasmahn.momentum.domain.checklist.checkpointIds
 import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.checklist.startedOn
+import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.persistence.json.AppStateJsonCodec
 import java.time.LocalDate
@@ -124,6 +126,9 @@ internal class ChecklistSetupState(starter: ChecklistConfiguration) {
 internal fun ChecklistSetup(
     starter: () -> ChecklistConfiguration,
     today: LocalDate,
+    reminders: SetupReminders,
+    mood: MoMood?,
+    progress: (ChecklistConfiguration) -> ChecklistProgress,
     onCreate: (starter: ChecklistConfiguration, edits: List<ChecklistEdit>) -> Boolean,
     onClose: (String) -> Unit,
     leaveRequested: Boolean,
@@ -131,8 +136,6 @@ internal fun ChecklistSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
-    remindersAllowed: Boolean = true,
-    details: (@Composable (ChecklistPage, ChecklistConfiguration, ChecklistDraft) -> Unit)? = null,
 ) {
     val state = rememberSaveable(saver = ChecklistSetupState.Saver) { ChecklistSetupState(starter()) }
     val starter = state.starter.startedOn(today)
@@ -163,17 +166,29 @@ internal fun ChecklistSetup(
             if (state.create(today, form.edits, onCreate)) onClose(state.starter.id) else error = R.string.checklist_error_save_failed
         },
         modifier = modifier,
-        details = details?.let { show ->
-            SetupDetails(
-                issue = SetupIssue.ReminderAccess.takeIf { !remindersAllowed && draft.checkpoints.any { it.remind } },
-            ) { page ->
-                // The reminder can already preview the typed items. Their IDs are only final on Create.
-                val preview = if (page == ChecklistPage.Reminders) {
-                    val items = remember(starter, state.items) { state.itemEdits() }
-                    draft.copy(label = state.name ?: draft.label).applyingEdits(items, today)
-                } else draft
-                show(page, preview, form)
-            }
+        details = SetupDetails(
+            issue = SetupIssue.ReminderAccess.takeIf { !reminders.allowed && draft.checkpoints.any { it.remind } },
+        ) { page ->
+            // The reminder can already preview the typed items. Their IDs are only final on Create.
+            val preview = if (page == ChecklistPage.Reminders) {
+                val items = remember(starter, state.items) { state.itemEdits() }
+                draft.copy(label = state.name ?: draft.label).applyingEdits(items, today)
+            } else draft
+            ChecklistPageContent(
+                page = page,
+                checklist = preview,
+                today = today,
+                bedtime = reminders.bedtime,
+                mood = mood,
+                progress = progress(preview),
+                form = form,
+                onEdit = { form.edit(it, today, emptySet()) },
+                reminderRow = { view, point, change ->
+                    reminders.row(view.id, view.label, point, "checklist_setup_${point.id}_reminder", change)
+                },
+                onSendTest = null,
+                nameField = {},
+            )
         },
         hint = state.waitingFor?.let { BarLine(stringResource(it), "checklist_setup_hint") },
     ) {

@@ -14,6 +14,7 @@ import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
+import de.nicolasmahn.momentum.feature.settings.SetupReminders
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import java.time.LocalDate
 
@@ -129,11 +130,16 @@ internal class TrackerSettingsHost(
     val onCreated: (TrackerRef) -> Unit,
     val message: String?,
     val modifier: Modifier,
-    val remindersAllowed: Boolean,
+    private val remindersAllowed: Boolean,
     val reminderRow: @Composable (TrackerReminderRow, (Boolean) -> Unit) -> Unit,
     val sendTest: (() -> Boolean) -> Unit,
     private val saveWithAccess: (TrackerReminderRef, () -> ViewWrite, () -> ViewWrite) -> ViewWrite,
 ) {
+    fun setupReminders(typeId: TrackerTypeId) = SetupReminders(remindersAllowed, bedtime, daysOff) { id, label, checkpoint, tag, change ->
+        val target = TrackerReminderRef(TrackerRef(typeId, id), checkpoint.id)
+        reminderRow(TrackerReminderRow(target, label, checkpoint, tag), change)
+    }
+
     fun <E> save(
         target: TrackerReminderRef,
         reminderEnabled: Boolean,

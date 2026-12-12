@@ -95,6 +95,7 @@ import de.nicolasmahn.momentum.feature.time.TimeHistory
 import de.nicolasmahn.momentum.feature.settings.BackupWarning
 import de.nicolasmahn.momentum.feature.settings.ChecklistEditor
 import de.nicolasmahn.momentum.feature.settings.ChecklistSetup
+import de.nicolasmahn.momentum.feature.settings.SetupReminders
 import de.nicolasmahn.momentum.domain.checklist.applyingEdits
 import de.nicolasmahn.momentum.domain.checklist.startedOn
 import de.nicolasmahn.momentum.domain.checklist.starterChecklist
@@ -720,6 +721,7 @@ private fun MeasurementSetupSpecimen() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenFrame(height = 860.dp) {
             MeasurementSetup(
+                reminders = SpecimenSetupReminders,
                 starter = { starter },
                 today = today,
                 onCreate = { made, edits ->
@@ -920,6 +922,9 @@ private fun ChecklistSetupSpecimen() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenFrame(height = 720.dp) {
             ChecklistSetup(
+                reminders = SpecimenSetupReminders,
+                mood = null,
+                progress = { it.progressOn(today, { DayRecord() }, HolidaySchedule()) },
                 starter = { AppState().starterChecklist("Checklist", today) },
                 today = today,
                 onCreate = { starter, edits -> created = starter.startedOn(today).applyingEdits(edits, today); true },
@@ -938,6 +943,12 @@ private fun ChecklistSetupSpecimen() {
         }
     }
 }
+
+internal val SpecimenSetupReminders = SetupReminders(
+    allowed = true,
+    bedtime = Bedtime(LocalTime.of(7, 0), fixedBedtime = null),
+    daysOff = HolidaySchedule(),
+) { _, _, point, _, change -> SpecimenReminderRow(point.remind, change) }
 
 /** Settings' reminder row without its permissions: a switch that answers to the page's draft. */
 @Composable

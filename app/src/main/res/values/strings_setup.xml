@@ -1,6 +1,6 @@
 <resources>
     <string name="setup_reminders_blocked">Allow reminders or switch them off.</string>
-    <string name="setup_details">Customize details</string>
+    <string name="setup_details">Set up details</string>
     <string name="setup_details_done">Done</string>
     <string name="setup_streak_invalid">Check the percentages under Streak.</string>
     <string name="setup_question_answers">Each question has five answers, from “%1$s” to “%2$s”.</string>

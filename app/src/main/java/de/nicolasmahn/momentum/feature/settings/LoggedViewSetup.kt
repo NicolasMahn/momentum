@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -70,8 +71,6 @@ internal fun <D : LoggedViewDraft<*, *>, S : LoggedViewSetupState<*, *, D>> setu
     },
 )
 
-internal typealias SetupReminder = @Composable (LoggedView, LoggedViewEdits, String) -> Unit
-
 @Composable
 internal fun <C : LoggedView, E> LoggedViewSetup(
     state: LoggedViewSetupState<C, E, *>,
@@ -80,8 +79,7 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
     pageKey: String,
     createLabel: String,
     icons: List<ViewIcon>,
-    reminder: SetupReminder?,
-    remindersAllowed: Boolean,
+    reminders: SetupReminders,
     streak: @Composable (C) -> Unit,
     discard: DiscardQuestion,
     onCreate: (starter: C, edits: List<E>) -> ViewWrite,
@@ -119,16 +117,29 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
         },
         modifier = modifier,
         details = SetupDetails(
-            parts = listOfNotNull(ChecklistPage.Look, ChecklistPage.Reminders.takeIf { reminder != null }, ChecklistPage.Streak),
             issue = when {
-                !remindersAllowed && draft.checkpoint?.remind == true -> SetupIssue.ReminderAccess
+                !reminders.allowed && draft.checkpoint?.remind == true -> SetupIssue.ReminderAccess
                 invalidStreak -> SetupIssue.InvalidSteps
                 else -> null
             },
         ) { part ->
             when (part) {
                 ChecklistPage.Look -> LoggedViewLook(draft, form, testTag, icons, end = { lookEnd(draft) }) {}
-                ChecklistPage.Reminders -> reminder?.invoke(draft, form, testTag)
+                ChecklistPage.Reminders -> {
+                    var picking by rememberSaveable { mutableStateOf(false) }
+                    if (picking) LoggedViewReminderTimePicker(draft, form) { picking = false }
+                    LoggedViewReminder(
+                        view = draft,
+                        edits = form,
+                        today = today,
+                        bedtime = reminders.bedtime,
+                        daysOff = reminders.daysOff,
+                        testTag = testTag,
+                        reminderRow = { view, tag, change -> reminders.row(view.id, view.label, view.checkpoint, tag, change) },
+                        onSendTest = null,
+                        onPickTime = { picking = true },
+                    )
+                }
                 ChecklistPage.Streak -> streak(draft)
                 ChecklistPage.Items -> Unit
             }
