@@ -1,6 +1,8 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -16,18 +18,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.locale.AppLanguage
 import de.nicolasmahn.momentum.core.text.titleRes
 import de.nicolasmahn.momentum.core.ui.MomentumButton
+import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
@@ -37,11 +46,13 @@ import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
 import de.nicolasmahn.momentum.domain.activity.activityNameKey
 import de.nicolasmahn.momentum.domain.activity.freshActivityId
+import de.nicolasmahn.momentum.domain.activity.routine.Routine
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.feature.checklist.vector
 import java.time.LocalDate
+import java.util.Locale
 
 @Composable
 internal fun ActivitySetup(
@@ -79,7 +90,6 @@ internal fun ActivitySetup(
     val level = ActivitiesLevel.of(path)
     val week = activity.week.current
     var days by rememberSaveable { mutableStateOf(week.chosen.toList()) }
-    val chosen = view.activities.filter { it.id in selected }
     val matching = view.activityNamed(typed)
     val duplicate = matching?.id in selected
     fun needsAttention(id: String) = draft.holdsAnError(ActivitySettingsDraft.activityKey(id))
@@ -97,8 +107,8 @@ internal fun ActivitySetup(
     BuiltInSetup(
         page = SettingsPage.NewActivity,
         colors = activity.presentation().colors,
-        initialName = if (activity.activities.isEmpty()) stringResource(DashboardFeature.Activity.titleRes) else activity.label,
-        changes = chosen != start || invalid || typed.isNotBlank() || days.toSet() != week.chosen,
+        initialName = activity.setupName(),
+        changes = view.selectedForCreation(selected) != start || invalid || typed.isNotBlank() || days.toSet() != week.chosen,
         waitingFor = when {
             duplicate -> R.string.builtin_duplicate
             selected.isEmpty() && typed.isBlank() -> R.string.builtin_choose_activity
@@ -111,7 +121,7 @@ internal fun ActivitySetup(
             val edits = buildList {
                 add(ActivityEdit.Rename(name))
                 add(ActivityEdit.SetWeek(week.withDays(days.toSet())))
-                draft.edited.activities.filter { it.id in selected }.forEach { add(ActivityEdit.AddActivity(it)) }
+                draft.edited.selectedForCreation(selected).forEach { add(ActivityEdit.AddActivity(it)) }
             }
             onSave(edits) in listOf(ViewWrite.Stored, ViewWrite.StoredWithoutAlarm)
         },
@@ -165,6 +175,29 @@ internal fun ActivitySetup(
     }
 }
 
+// Stored names have no flag distinguishing a translated default from a custom name.
+@Composable
+private fun ActivityConfiguration.setupName(): String {
+    val title = DashboardFeature.Activity.titleRes
+    val current = stringResource(title)
+    if (activities.isNotEmpty() || label == current) return label
+    val context = LocalContext.current
+    return remember(context, label, current) {
+        val wasDefault = AppLanguage.entries.mapNotNull { it.tag }.any { tag ->
+            val config = Configuration().apply { setLocale(Locale.forLanguageTag(tag)) }
+            context.createConfigurationContext(config).getString(title) == label
+        }
+        if (wasDefault) current else label
+    }
+}
+
+// Only existing sessions need removed days and exercises. A new activity has no history to preserve.
+internal fun ActivityConfiguration.selectedForCreation(selected: List<String>): List<ListedActivity> =
+    activities.filter { it.id in selected }.map { item ->
+        val days = item.routine?.retainedDays?.map { it.copy(exercises = it.retainedExercises) } ?: return@map item
+        item.copy(routine = if (days.isEmpty()) null else Routine(days))
+    }
+
 internal fun ActivitySettingsDraft.translateSuggestions(suggestions: Map<ViewIcon, String>, today: LocalDate) {
     if (stored.activities.all { it.label == suggestions[it.icon] }) return
     // Edits replay in order, so even a name since changed must be free when its Add runs.
@@ -207,11 +240,17 @@ private fun ActivityChoice(
             Icon(icon.vector, contentDescription = null, modifier = Modifier.size(22.dp))
             Text(label, style = MaterialTheme.typography.bodyLarge)
         }
-        if (checked) MomentumButton(
-            text = stringResource(if (toFix) R.string.activity_settings_to_fix else R.string.builtin_activity_details),
-            variant = MomentumButtonVariant.Quiet,
-            onClick = onEdit,
-            testTag = "${tag}_details",
-        )
+        if (checked) {
+            val text = stringResource(if (toFix) R.string.activity_settings_to_fix else R.string.builtin_activity_details)
+            val spoken = stringResource(R.string.builtin_activity_action, label, text)
+            MomentumButton(
+                variant = MomentumButtonVariant.Quiet,
+                onClick = onEdit,
+                testTag = "${tag}_details",
+                faceModifier = Modifier.semantics { contentDescription = spoken },
+            ) {
+                Box(Modifier.clearAndSetSemantics {}) { MomentumButtonLabel(text) }
+            }
+        }
     }
 }

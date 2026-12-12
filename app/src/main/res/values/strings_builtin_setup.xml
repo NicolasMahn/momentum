@@ -1,6 +1,7 @@
 <resources>
     <string name="builtin_gym">Gym</string>
     <string name="builtin_activity_details">Icon &amp; routine</string>
+    <string name="builtin_activity_action">%1$s, %2$s</string>
     <string name="builtin_jogging">Jogging</string>
     <string name="builtin_cycling">Cycling</string>
     <string name="builtin_bouldering">Bouldering</string>

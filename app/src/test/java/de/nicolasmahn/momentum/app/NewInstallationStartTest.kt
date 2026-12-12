@@ -4,10 +4,12 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -43,6 +45,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** Real activity on empty storage, including a broadcast that initializes storage before launch. */
 @RunWith(RobolectricTestRunner::class)
@@ -117,6 +120,29 @@ class NewInstallationStartTest {
     }
 
     @Test
+    fun creatingActivityKeepsASavedCustomNameEvenWhenTheListWasEmpty() =
+        assertCreatedActivityName(saved = "Training", expected = "Training")
+
+    @Test
+    @Config(qualifiers = "de")
+    fun anUntouchedActivityNameFollowsTheLanguageOfSetup() =
+        assertCreatedActivityName(saved = "Activity", expected = "Aktivität")
+
+    private fun assertCreatedActivityName(saved: String, expected: String) {
+        val repository = PreferencesTrackerRepository(context)
+        val state = repository.load()
+        assertTrue(repository.save(state.copy(activity = requireNotNull(state.activity).copy(label = saved))))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scrollAndClick("settings_activity_new")
+            scrollAndClick("new_activity_Running")
+            click("new_activity_create")
+            val created = requireNotNull(repository.load().activity)
+            assertEquals(ViewIcon.Running, created.activities.single().icon)
+            assertEquals(expected, created.label)
+        }
+    }
+
+    @Test
     fun creatingActivityEnablesItAndOpensToday() {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("settings_activity_new").performScrollTo().performClick()
@@ -160,6 +186,8 @@ class NewInstallationStartTest {
             scrollAndClick("settings_activity_new")
             scrollAndClick("new_activity_Dumbbell")
             scrollAndClick("new_activity_Running")
+            compose.onNodeWithTag("new_activity_Dumbbell_details")
+                .assert(hasContentDescription(context.getString(R.string.builtin_gym), substring = true))
             scrollAndClick("new_activity_Dumbbell_details")
             detail("_icon").performScrollTo().performClick()
             detail("_icon_swimming").performScrollTo().performClick()
@@ -180,6 +208,25 @@ class NewInstallationStartTest {
             assertEquals(listOf(ViewIcon.Swimming, ViewIcon.Running), activities.map { it.icon })
             assertEquals("Pull-ups", activities.first().routine?.retainedDays?.single()?.retainedExercises?.single()?.label)
             assertTrue(activities.last().routine == null)
+        }
+    }
+
+    @Test
+    fun aRoutineRemovedBeforeCreationLeavesNoDaysOrPlaceholderExercises() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scrollAndClick("settings_activity_new")
+            scrollAndClick("new_activity_Dumbbell")
+            scrollAndClick("new_activity_Dumbbell_details")
+            repeat(2) {
+                detail("_add_routine").performScrollTo().performClick()
+                compose.onNodeWithText(context.getString(R.string.activity_settings_day_lettered, "A")).assertExists()
+                click("new_activity_done")
+                repeat(2) { detail("_remove_routine").performScrollTo().performClick() }
+            }
+            click("new_activity_done")
+            click("new_activity_create")
+            val view = requireNotNull(PreferencesTrackerRepository(context).load().activity)
+            assertTrue(view.activities.single().routine == null)
         }
     }
 

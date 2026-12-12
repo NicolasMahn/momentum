@@ -1,6 +1,7 @@
 <resources>
     <string name="builtin_gym">Fitnessstudio</string>
     <string name="builtin_activity_details">Symbol &amp; Routine</string>
+    <string name="builtin_activity_action">%1$s, %2$s</string>
     <string name="builtin_jogging">Joggen</string>
     <string name="builtin_cycling">Radfahren</string>
     <string name="builtin_bouldering">Bouldern</string>

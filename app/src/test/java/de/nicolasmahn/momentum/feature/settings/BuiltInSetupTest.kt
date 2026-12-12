@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.feature.settings
 
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
+import de.nicolasmahn.momentum.domain.activity.SeededGym
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
@@ -35,6 +36,20 @@ class BuiltInSetupTest {
         draft.translateSuggestions(mapOf(ViewIcon.Dumbbell to "Gym", ViewIcon.Running to "Jogging"), today)
         assertEquals("Yoga", draft.edited.activity(own)?.label)
         assertEquals("Jogging", draft.edited.activity(running.id)?.label)
+    }
+
+    @Test
+    fun onlyTheDaysAndExercisesKeptInSetupAreCreated() {
+        val gym = SeededGym
+        val days = requireNotNull(gym.routine).days
+        val draft = ActivitySettingsDraft(newInstallationActivity("Sport").copy(activities = listOf(gym)), today)
+        assertTrue(draft.removeRoutineDay(days.last().id))
+        assertTrue(draft.removeExercise(days.first().exercises.last().id))
+
+        val created = draft.edited.selectedForCreation(listOf(gym.id)).single()
+        val saved = requireNotNull(created.routine).days
+        assertEquals(days.dropLast(1).map { it.id }, saved.map { it.id })
+        assertEquals(days.first().exercises.dropLast(1), saved.first().exercises)
     }
 
     @Test
