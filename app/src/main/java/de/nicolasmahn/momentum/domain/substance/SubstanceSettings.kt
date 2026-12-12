@@ -9,6 +9,7 @@ import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.requireLabel
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 /**
@@ -22,8 +23,8 @@ import java.time.LocalDate
  * streak with the [goal] of the day: logging, where any record keeps the day, or staying away,
  * where a use of a substance in that day's stance is a gap. All of it is off until switched on.
  *
- * Three things judge days once Substances takes part, so each is dated and every earlier day keeps
- * the rule it had: the goal, [exceptionsOnly] and the [stayingAway] stance. Only today's stance
+ * These settings judge days once Substances takes part, so each is dated and every earlier day keeps
+ * the rule it had: the goal, [exceptionsOnly] and the [stayingAway] stance with its weekdays. Only today's stance
  * must be a subset of what is tracked today; an earlier revision may name a substance since
  * untracked, which is why one it names cannot be removed.
  *
@@ -51,6 +52,8 @@ data class SubstanceSettings(
     val label: String? = null,
     val icon: ViewIcon = DefaultSubstancesIcon,
     val hue: ViewHue = DefaultSubstancesHue,
+    /** Only partial weeks need an entry. Every other ID in [stayingAway] applies every day. */
+    val stayAwayWeekdays: Dated<Map<String, Set<DayOfWeek>>> = Dated.always(emptyMap()),
 ) {
     init {
         label?.let(::requireLabel)
@@ -60,6 +63,9 @@ data class SubstanceSettings(
         require(tracked.all { substance(it) != null }) { "Only a known substance can be tracked." }
         require(stayingAway.current.all { it in tracked }) { "Only a tracked substance can be one to stay away from." }
         require(stayingAway.revisions.all { revision -> revision.value.all { substance(it) != null } }) { "A stance names known substances." }
+        require(!stayAwayWeekdays.everWith(stayingAway) { schedules, ids ->
+            schedules.any { (id, days) -> id !in ids || days.isEmpty() || days.size == DayOfWeek.entries.size }
+        }) { "Weekday selections must be partial weeks for substances stayed away from." }
         // Logging joined the streak after periods existed, so it is never in without a dated start.
         require(rewards?.periods != null || rewards == null) { "Substances' streak has dated periods." }
         // The goal and its rule exist only beside a bank; without one no day was ever judged by them.
@@ -78,8 +84,19 @@ data class SubstanceSettings(
 
     fun isTracked(id: String): Boolean = id in tracked
 
-    /** Whether [id] is stayed away from today; the stats read this, the walk reads each day's own stance. */
+    /** Whether [id] has a staying-away goal on any weekday; the stats read this, the walk reads each day's own stance. */
     fun isStayingAway(id: String): Boolean = id in stayingAway.current
+
+    fun stayAwayDays(id: String): Set<DayOfWeek> =
+        if (isStayingAway(id)) stayAwayWeekdays.current[id] ?: EveryDay else emptySet()
+
+    /** The weekday belongs to the record, even though its check-in is the following day. */
+    fun stayingAwayOn(date: LocalDate): Set<String> {
+        val schedules = stayAwayWeekdays.on(date)
+        val ids = stayingAway.on(date)
+        if (schedules.isEmpty()) return ids
+        return ids.filterTo(mutableSetOf()) { date.dayOfWeek in (schedules[it] ?: EveryDay) }
+    }
 
     /** Whether Substances counts toward the streak on [date]. */
     fun countsTowardStreakOn(date: LocalDate): Boolean = rewards?.takesPartOn(date) == true
@@ -92,9 +109,11 @@ data class SubstanceSettings(
      * away only while that day's stance names a substance, as a checklist asks nothing on a day
      * none of its items is due.
      */
-    fun asksOn(date: LocalDate): Boolean = goal.on(date) == SubstanceGoal.Logging || stayingAway.on(date).isNotEmpty()
+    fun asksOn(date: LocalDate): Boolean = goal.on(date) == SubstanceGoal.Logging || stayingAwayOn(date).isNotEmpty()
 
     companion object {
+        private val EveryDay = DayOfWeek.entries.toSet()
+
         /**
          * What tracker state 18 and older meant without saying so: the three everyone had, and none
          * of their own. Every substance tracked before a person could choose otherwise is one they

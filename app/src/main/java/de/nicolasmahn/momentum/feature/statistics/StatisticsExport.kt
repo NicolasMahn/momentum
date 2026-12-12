@@ -452,8 +452,20 @@ private class StatisticsExportWriter(
         heading(text(settings.viewLabel()))
         val stayingAway = settings.trackedSubstances.filter { settings.isStayingAway(it.id) }
         val tracking = settings.trackedSubstances.filterNot { settings.isStayingAway(it.id) }
-        line(t(R.string.statistics_export_goal, t(if (settings.goal.current == SubstanceGoal.StayingAway) R.string.statistics_export_substances_staying_away else R.string.statistics_export_substances_logging)))
-        if (stayingAway.isNotEmpty()) line(t(R.string.statistics_export_staying_away, stayingAway.joinToString(", ") { text(it.label()) }))
+        val goal = when {
+            settings.goal.current == SubstanceGoal.Logging -> R.string.statistics_export_substances_logging
+            settings.exceptionsOnly.current -> R.string.statistics_export_substances_staying_away
+            else -> R.string.statistics_export_substances_check_in
+        }
+        line(t(R.string.statistics_export_goal, t(goal)))
+        if (stayingAway.isNotEmpty()) {
+            val names = stayingAway.joinToString(", ") { substance ->
+                val label = text(substance.label())
+                val days = settings.stayAwayDays(substance.id)
+                if (days.size == DayOfWeek.entries.size) label else t(R.string.statistics_export_substance_days, label, weekdays(days))
+            }
+            line(t(R.string.statistics_export_staying_away, names))
+        }
         if (tracking.isNotEmpty()) line(t(R.string.statistics_export_just_tracking, tracking.joinToString(", ") { text(it.label()) }))
         if (settings.checkIn.remind) line(t(R.string.statistics_export_check_in, text(checkpointTimingText(settings.checkIn.at, input.reminders))))
         line()

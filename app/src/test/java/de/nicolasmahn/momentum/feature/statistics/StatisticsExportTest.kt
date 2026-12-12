@@ -10,6 +10,7 @@ import de.nicolasmahn.momentum.domain.LoggedViewRef
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
 import de.nicolasmahn.momentum.domain.activity.withActivity
+import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
@@ -28,6 +29,11 @@ import de.nicolasmahn.momentum.domain.mo.MoDayRecord
 import de.nicolasmahn.momentum.domain.mo.MoEvaluation
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
+import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
+import de.nicolasmahn.momentum.domain.substance.SubstanceKind
+import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.time.TimeLog
 import de.nicolasmahn.momentum.domain.time.testMadeTime
 import de.nicolasmahn.momentum.domain.trackerRef
@@ -87,6 +93,21 @@ class StatisticsExportTest {
     }
 
     private fun assertLine(export: String, line: String) = assertTrue("Missing:\n$line\nin:\n$export", line in export.lines())
+
+    @Test fun substancePlanNamesTheWeekdaysAndWhetherAnEntryIsRequired() {
+        val settings = SubstanceSettings.Legacy
+            .applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), monday)
+            .applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.ALCOHOL.id, setOf(java.time.DayOfWeek.SUNDAY)), monday)
+        fun plan(onlyUses: Boolean) = export(
+            state = state.copy(substances = settings.applyEdit(SubstanceEdit.SetExceptionsOnly(onlyUses), monday)),
+            views = listOf(SubstancesTrackerRef),
+        )
+        val optional = plan(true)
+        assertTrue(optional, "Alcohol (Sunday)" in optional)
+        assertTrue(optional, "counts without an entry" in optional)
+        val required = plan(false)
+        assertTrue(required, "needs an entry" in required)
+    }
 
     @Test fun eachPlanNamesItsGoalAndWhenItChanged() {
         val export = export()

@@ -13,13 +13,14 @@ import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceLog
 import de.nicolasmahn.momentum.domain.substance.SubstanceNoneDay
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import java.time.DayOfWeek
 import org.json.JSONArray
 import org.json.JSONObject
 
 internal fun JSONObject.decodeSubstanceSettings(): SubstanceSettings {
     requireFields(
         required = setOf("mo", "tracked", "own", "stayingAway", "checkIn", "rewards", "whenAway", "goal", "exceptionsOnly"),
-        optional = setOf(SubstancesLabelField, SubstancesIconField, SubstancesHueField),
+        optional = setOf(SubstancesLabelField, SubstancesIconField, SubstancesHueField, StayAwayWeekdaysField),
     )
     val checkIn = getJSONObject("checkIn").apply { requireFields(required = setOf("remind", "at")) }
     return SubstanceSettings(
@@ -27,6 +28,7 @@ internal fun JSONObject.decodeSubstanceSettings(): SubstanceSettings {
         tracked = array("tracked").ids("A substance is tracked once"),
         own = array("own").objects().map { it.decodeOwnSubstance() },
         stayingAway = decodeStance("stayingAway"),
+        stayAwayWeekdays = addedCollection(StayAwayWeekdaysField).decodeSchedules(),
         checkIn = SubstanceCheckIn(
             remind = checkIn.get("remind") as? Boolean ?: error("remind must be a Boolean"),
             at = parseCheckpointTime(checkIn.text("at")) ?: error("Unknown check-in time"),
@@ -72,6 +74,24 @@ private fun Dated<Set<String>>.encodeStance(order: (Set<String>) -> List<String>
     }
 }
 
+/** No revisions means every stance applies daily, including in backups from before weekday selection. */
+private fun JSONArray.decodeSchedules(): Dated<Map<String, Set<DayOfWeek>>> {
+    if (length() == 0) return Dated.always(emptyMap())
+    return Dated(objects().map { revision ->
+        revision.requireFields(required = setOf("days"), optional = setOf("from"))
+        val days = revision.getJSONObject("days")
+        Dated.Revision(days.keys().asSequence().associateWith { days.array(it).decodeWeekdays() }, revision.date("from"))
+    }).also { require(it.isDated || it.current.isNotEmpty()) }
+}
+
+private fun Dated<Map<String, Set<DayOfWeek>>>.encodeSchedules(): JSONArray = JSONArray().apply {
+    if (isDated || current.isNotEmpty()) revisions.forEach { revision ->
+        val days = JSONObject()
+        revision.value.forEach { (id, chosen) -> days.put(id, chosen.encodeWeekdays()) }
+        put(JSONObject().putOptional("from", revision.from?.toString()).put("days", days))
+    }
+}
+
 private fun JSONObject.decodeOwnSubstance(): OwnSubstance {
     requireFields(required = setOf("id", "label", "unit"))
     return OwnSubstance(
@@ -99,6 +119,7 @@ internal fun encodeSubstanceSettings(settings: SubstanceSettings): JSONObject = 
         },
     )
     .put("stayingAway", settings.stayingAway.encodeStance { stance -> settings.all.map { it.id }.filter { it in stance } })
+    .put(StayAwayWeekdaysField, settings.stayAwayWeekdays.encodeSchedules())
     .put("checkIn", JSONObject().put("remind", settings.checkIn.remind).put("at", settings.checkIn.at.toString()))
     .put("rewards", settings.rewards?.encode() ?: JSONObject.NULL)
     .put("whenAway", settings.whenAway.encode { it.storageId })

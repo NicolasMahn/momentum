@@ -6,6 +6,7 @@ import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
+import java.time.DayOfWeek
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +33,24 @@ class SubstanceEditsTest {
         SubstanceEdit.SetExceptionsOnly(false),
         SubstanceEdit.SetRewardRules(5, 7),
     )
+
+    @Test
+    fun weekdaysChangeFromSaveDayAndEndWithTheStance() {
+        val sundays = judged.applyEdit(SubstanceEdit.SetStayAwayDays(alcohol, setOf(DayOfWeek.SUNDAY)), today)
+        assertTrue(alcohol in sundays.stayingAwayOn(yesterday))
+        assertFalse(alcohol in sundays.stayingAwayOn(today))
+        assertTrue(alcohol in sundays.stayingAwayOn(today.plusDays(5)))
+        assertTrue(sundays.asksOn(today)) // Logging still asks every day.
+        assertEquals(judged, sundays.applyEdit(SubstanceEdit.SetStayAwayDays(alcohol, DayOfWeek.entries.toSet()), today))
+        assertThrows(IllegalArgumentException::class.java) { sundays.applyEdit(SubstanceEdit.SetStayAwayDays(alcohol, emptySet()), today) }
+
+        val later = today.plusWeeks(1)
+        val untracked = sundays.applyEdit(SubstanceEdit.Track(alcohol, false), later)
+        assertFalse(alcohol in untracked.stayingAwayOn(today))
+        assertTrue(alcohol in untracked.stayingAwayOn(today.plusDays(5)))
+        assertTrue(untracked.stayAwayWeekdays.current.isEmpty())
+        assertTrue(sundays.applyEdit(SubstanceEdit.StayAway(alcohol, false), later).stayAwayWeekdays.current.isEmpty())
+    }
 
     /** The look judges no day: it applies at once, dates nothing, and a name taken back leaves the app's own word. */
     @Test
