@@ -34,7 +34,9 @@
     <string name="setup_activity_icon">Choose an icon for the new activity</string>
     <string name="setup_activity_create">Create activity tracker</string>
     <string name="setup_substances_create">Create substance tracker</string>
-    <string name="setup_reminder_retry">%1$s was saved. Try saving the reminder again or turn it off.</string>
+    <string name="setup_choose_for_days">Choose a substance in the draft to set the days you want to stay away.</string>
+    <string name="setup_retry">Try again</string>
+    <string name="setup_reminder_retry">%1$s was saved. The reminder settings could not be saved.</string>
     <string name="setup_created">Created</string>
     <string name="setup_edit">Edit</string>
 </resources>

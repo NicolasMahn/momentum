@@ -364,10 +364,9 @@ class TimePartsTest {
         show(reading) { view -> TimeGoalPart(view, reading, today, testTag = "feature_settings") }
         assertEquals("[feature_settings_goal_note] text=\"90 minutes in a week earn 3 tokens.\"", line("feature_settings_goal_note"))
 
-        // A view a person made has the rows while it counts, and its Goal line says the two every bank starts with until it has a bank of its own.
         val piano = TimeSettingsDraft(testMadeTime(), today)
         show(piano) { view -> TimeGoalPart(view, piano, today, testTag = "time_settings") }
-        assertEquals("[time_settings_goal_note] text=\"60 minutes in a week earn a token. More minutes earn up to 2 tokens a week.\"", line("time_settings_goal_note"))
+        compose.onNodeWithTag("time_settings_goal_note").assertDoesNotExist()
         show(piano) { view -> TimeStreak(view, piano, today, testTag = "time_settings") }
         compose.onNodeWithTag("time_settings_step_1_minutes").assertDoesNotExist()
         compose.onNodeWithTag("time_settings_add_step").assertDoesNotExist()

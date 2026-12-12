@@ -462,7 +462,10 @@ private fun AddOwnSubstance(draft: SubstanceSettingsDraft) {
 
 @Composable
 internal fun SubstanceStances(settings: SubstanceSettings, onEdit: (SubstanceEdit) -> Boolean) {
-    if (settings.tracked.isEmpty()) return
+    if (settings.tracked.isEmpty()) {
+        if (LocalCreatingTracker.current) EditorNote(stringResource(R.string.setup_choose_for_days))
+        return
+    }
     NoteText(text = stringResource(R.string.substance_settings_stance_note), testTag = "substance_settings_stance_note")
     settings.trackedSubstances.forEach { substance ->
         key(substance.id) { StanceEditor(substance, settings.stayAwayDays(substance.id), onEdit) }

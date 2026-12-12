@@ -18,6 +18,7 @@ import de.nicolasmahn.momentum.domain.checklist.MoMotif
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
+import de.nicolasmahn.momentum.domain.time.DefaultTokenSteps
 import de.nicolasmahn.momentum.domain.time.TimeConfiguration
 import de.nicolasmahn.momentum.domain.time.TimeEdit
 import de.nicolasmahn.momentum.domain.time.TimeLog
@@ -114,7 +115,7 @@ private fun TimeSetupSpecimen() {
 /**
  * The real page of a time view a person made, opened on one of its four parts, over a
  * configuration held here: Look, which ends with Mo's flavor on Plain; Goal, with its minutes a
- * week and the line that says what reaching it earns; Reminders, with the reminder on before
+ * week before joining the streak; Reminders, with the reminder on before
  * sleep, its preview and its test; and Streak, a week after it joined and not due on holiday, so
  * the bank's size shows, then the steps a week earns tokens by. Save stores the edits from
  * the fixture's today, and Delete asks first, naming the view and twelve recorded days.
@@ -199,18 +200,12 @@ private fun demoPianoInTheStreak(today: LocalDate): TimeConfiguration =
 private val OneStep = TokenSteps(listOf(TokenStep(100, 3)))
 private val FiveSteps = TokenSteps(listOf(TokenStep(100, 1), TokenStep(150, 1), TokenStep(200, 2), TokenStep(400, 1), TokenStep(1000, 5)))
 
-/**
- * The Goal part a made time view's page and its setup share, on its own, over the piano's draft:
- * its minutes a week as a typed field and the line under it, which follows what is typed. Text
- * that is no whole number of minutes a week can ask stays in the field, which says why in its
- * label's place. With [steps] the piano is in the streak with a bank that earns by them, and the
- * line says what the goal earns and, with more than one, the most a week can earn.
- */
+/** The standalone goal shows how the token hint follows typed minutes for a timer in the streak. */
 @Composable
-private fun TimeGoalPartSpecimen(steps: TokenSteps? = null) {
+private fun TimeGoalPartSpecimen(steps: TokenSteps = DefaultTokenSteps) {
     val today = requireNotNull(parseDateKey(FixtureTodayKey))
     val draft = remember {
-        val view = if (steps == null) DemoPiano else demoPianoInTheStreak(today).applyingEdits(listOf(TimeEdit.SetTokenSteps(steps)), today)
+        val view = demoPianoInTheStreak(today).applyingEdits(listOf(TimeEdit.SetTokenSteps(steps)), today)
         TimeSettingsDraft(view, today)
     }
     val shown = draft.edited

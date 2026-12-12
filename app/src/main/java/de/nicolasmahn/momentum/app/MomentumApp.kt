@@ -1123,7 +1123,7 @@ internal fun MomentumApp(
                                     if (it == SettingsPage.NewView) addingFromHome = false
                                     open(AppDestination.SettingsPage, page = it)
                                 },
-                                onClosePage = ::closePage,
+                                onClosePage = { closePage() },
                                 onCreated = { ref ->
                                     guard.pageClosed()
                                     val editor = when (ref) {

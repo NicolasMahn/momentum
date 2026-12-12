@@ -227,6 +227,7 @@ internal fun BuiltInSetup(
             }
         },
         createLabel = stringResource(when {
+            stored && pendingReminder -> R.string.setup_retry
             stored -> R.string.builtin_retry
             page == SettingsPage.NewActivity -> R.string.setup_activity_create
             else -> R.string.setup_substances_create

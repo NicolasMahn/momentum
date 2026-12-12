@@ -141,9 +141,9 @@ private fun ActivitiesLevel.shownIn(view: ActivityConfiguration): ActivitiesLeve
  * longer offers shows the list. While a page is open, Back goes up one level: composed inside the
  * screen, this handler is registered after the app's and so answers first, and the header's arrow
  * goes through it as the system's Back does. A page also opens with the way up, named by where it
- * leads ([UpButton]), so a day's page says whose day it is. Removing an activity goes to the list,
- * removing a day to its activity, and a day added opens on its page, where its exercise waits for
- * a name.
+ * leads ([UpButton]). During creation the footer already offers this action.
+ * Removing an activity returns to the list. Removing a day returns to its activity.
+ * A new day opens on its own page, ready for the first exercise.
  */
 @Composable
 internal fun ActivitiesPart(
@@ -153,7 +153,7 @@ internal fun ActivitiesPart(
     level: ActivitiesLevel,
     onLevel: (ActivitiesLevel) -> Unit,
     testTag: String,
-    allowRemoval: Boolean = true,
+    creating: Boolean = false,
 ) {
     val shown = level.shownIn(view)
     BackHandler(enabled = shown != ActivitiesLevel.List) { onLevel(shown.up) }
@@ -184,7 +184,7 @@ internal fun ActivitiesPart(
             }
         }
         is ActivitiesLevel.Activity -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { onLevel(shown.up) }
+            if (!creating) UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { onLevel(shown.up) }
             ActivityPage(
                 view = view,
                 activity = requireNotNull(view.activity(shown.activityId)),
@@ -192,12 +192,16 @@ internal fun ActivitiesPart(
                 named = named,
                 testTag = testTag,
                 onOpenDay = { onLevel(ActivitiesLevel.Day(shown.activityId, it)) },
-                onRemoved = if (allowRemoval) ({ onLevel(ActivitiesLevel.List) }) else null,
+                onRemoved = if (creating) null else ({ onLevel(ActivitiesLevel.List) }),
             )
         }
         is ActivitiesLevel.Day -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val activity = requireNotNull(view.activity(shown.activityId))
-            UpButton(to = activity.label, testTag = "${testTag}_up") { onLevel(shown.up) }
+            if (creating) {
+                Text(activity.label, style = MaterialTheme.typography.titleMedium)
+            } else {
+                UpButton(to = activity.label, testTag = "${testTag}_up") { onLevel(shown.up) }
+            }
             RoutineDayPage(
                 activity = activity,
                 day = requireNotNull(activity.day(shown.dayId)),

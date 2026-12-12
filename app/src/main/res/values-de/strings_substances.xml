@@ -113,7 +113,7 @@
 
     <!-- The Substances page in Settings. -->
     <string name="substance_settings_note">Ausgewählte Substanzen kannst du eintragen und siehst ihre Statistik. Alle Einträge bleiben erhalten.</string>
-    <string name="substance_settings_stance_note">Wähle die Tage, an denen du verzichtest. Damit sie für deinen Streak zählen, wähle unter „Streak“ die Option „Verzichten“. Jeder eingetragene Konsum setzt die „Tage ohne“ zurück, auch an anderen Tagen.</string>
+    <string name="substance_settings_stance_note">Wähle die Tage, an denen du verzichtest. Für den Streak zählen sie, wenn du „Verzichten“ als Ziel wählst. Jeder eingetragene Konsum setzt die „Tage ohne“ zurück, auch an anderen Tagen.</string>
     <string name="substance_settings_new">Neue Substanz</string>
     <string name="substance_settings_unit">Einheit</string>
     <!-- %s: the unit, for example "Grams". -->

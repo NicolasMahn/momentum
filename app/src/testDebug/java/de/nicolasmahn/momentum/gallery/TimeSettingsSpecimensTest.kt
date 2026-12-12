@@ -71,6 +71,11 @@ class TimeSettingsSpecimensTest {
 
         show("MadeTimeSettingsPage, Goal")
         compose.onNodeWithTag("time_settings_tab_goal").assertIsSelected()
+        compose.onNodeWithTag("time_settings_goal").assertTextContains("90")
+        compose.onNodeWithTag("time_settings_goal_note").assertDoesNotExist()
+        click("time_settings_tab_streak")
+        click("time_settings_rewards")
+        click("time_settings_tab_goal")
         compose.onNodeWithTag("time_settings_goal_note").assertTextEquals("90 minutes in a week earn a token. More minutes earn up to 2 tokens a week.")
 
         show("MadeTimeSettingsPage, Reminders")

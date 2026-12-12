@@ -30,7 +30,6 @@ import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
-import de.nicolasmahn.momentum.domain.time.DefaultTokenSteps
 import de.nicolasmahn.momentum.domain.time.FurtherStepPercent
 import de.nicolasmahn.momentum.domain.time.StepTokens
 import de.nicolasmahn.momentum.domain.time.TimeConfiguration
@@ -378,8 +377,8 @@ internal fun TimePart(
  * What a time view asks of a week, on its page and in its setup alike, over [view] as [draft] is
  * changing it: "Minutes a week", typed as a whole number, and under it a line saying what
  * reaching the goal earns and, with more than one step, the most a week can earn, by the goal and
- * the steps as the draft has them; a view with no bank yet is told of the steps it would start
- * with. Text that is no such number stays in the field, which says why in its label's place. Tags
+ * the steps as the draft has them. Only a timer in the streak can earn tokens.
+ * Invalid text stays in the field, which says why in its label's place. Tags
  * follow from [testTag]: the field is `<testTag>_goal` and the line `<testTag>_goal_note`.
  */
 @Composable
@@ -388,14 +387,14 @@ internal fun TimeGoalPart(
     draft: TimeSettingsDraft,
     today: LocalDate,
     testTag: String,
-    showRewards: Boolean = true,
 ) {
     val goal = view.goal.on(today)
-    val steps = view.rewards?.tokenSteps?.on(today) ?: DefaultTokenSteps
-    val atTheGoal = steps.steps.first().tokens
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TimeGoalField(goal, view.id, draft, testTag)
-        if (showRewards) EditorNote(
+        val bank = view.rewards?.takeIf { it.takesPartOn(today) } ?: return@Column
+        val steps = bank.tokenSteps.on(today)
+        val atTheGoal = steps.steps.first().tokens
+        EditorNote(
             text = listOfNotNull(
                 pluralStringResource(R.plurals.time_settings_goal_note, goal, goal, pluralStringResource(R.plurals.settings_tokens, atTheGoal, atTheGoal)),
                 if (steps.steps.size > 1) pluralStringResource(R.plurals.time_settings_goal_note_more, steps.total, steps.total) else null,

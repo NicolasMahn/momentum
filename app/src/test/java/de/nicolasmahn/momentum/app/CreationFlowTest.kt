@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -276,6 +277,27 @@ class CreationFlowTest {
             }
         }
         return restoration
+    }
+
+    @Test
+    fun retryingJustTheWorkoutTimeKeepsTheReminderOff() {
+        startWithFirstWriteFailing(reminder = true)
+        click("example_Sam")
+        click("new_activity_details_reminders")
+        click("settings_workout_time")
+        compose.onNodeWithContentDescription("17 hours").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText(string(R.string.settings_ok)).performClick()
+        click("new_activity_details_done")
+        click("new_activity_create")
+        assertEquals(1, reminderSaves)
+        compose.onNodeWithTag("new_activity_create").assertTextContains(string(R.string.setup_retry))
+        compose.onNodeWithTag("settings_workout_reminder").assertIsOff()
+        click("new_activity_create")
+        assertEquals(1, activitySaves)
+        assertEquals(2, reminderSaves)
+        assertEquals(17, reminderSettings.workout.fixedTime.hour)
+        assertFalse(reminderSettings.workout.enabled)
+        compose.onNodeWithTag("created_edit").assertExists()
     }
 
     @Test

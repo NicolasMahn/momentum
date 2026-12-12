@@ -33,8 +33,10 @@
     <string name="setup_activity_add">Zur Auswahl hinzufügen</string>
     <string name="setup_activity_icon">Symbol für die neue Aktivität wählen</string>
     <string name="setup_activity_create">Aktivitäten erstellen</string>
-    <string name="setup_substances_create">Substanzen erstellen</string>
-    <string name="setup_reminder_retry">%1$s wurde gespeichert. Versuche es mit der Erinnerung noch einmal oder schalte sie aus.</string>
+    <string name="setup_substances_create">Substanzen hinzufügen</string>
+    <string name="setup_choose_for_days">Wähle im Entwurf eine Substanz aus. Hier kannst du dann die Verzichtstage festlegen.</string>
+    <string name="setup_retry">Erneut versuchen</string>
+    <string name="setup_reminder_retry">„%1$s“ ist gespeichert. Die Einstellungen für die Erinnerung konnten nicht gespeichert werden.</string>
     <string name="setup_created">Erstellt</string>
     <string name="setup_edit">Anpassen</string>
 </resources>

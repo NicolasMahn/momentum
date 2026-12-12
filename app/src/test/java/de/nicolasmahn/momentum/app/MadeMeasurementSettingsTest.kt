@@ -20,7 +20,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextRange
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.R
@@ -165,6 +167,19 @@ class MadeMeasurementSettingsTest {
         assertEquals("kg", state.madeMeasurements.single().unit)
         assertEquals(14, state.madeMeasurements.single().trendDays)
         assertEquals(string(R.string.measurement_new_label), state.madeMeasurements.single().label)
+    }
+
+    @Test
+    fun aSuggestedTitleCanBeExtendedAfterMovingTheCursor() {
+        compose.setContent { App() }
+        click("home_settings")
+        openSetup()
+        val title = string(R.string.measurement_new_label)
+        val field = compose.onNodeWithTag("measurement_setup_name").performClick()
+        field.performTextInputSelection(TextRange(title.length))
+        field.performTextInput(" A")
+        click("measurement_setup_create")
+        assertEquals("$title A", state.madeMeasurements.single().label)
     }
 
     @Test

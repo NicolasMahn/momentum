@@ -68,6 +68,6 @@ internal fun TimeSetup(
         message = message,
         hint = if (state.form.goalRefused) stringResource(R.string.time_settings_goal_invalid, WeeklyGoalMinutes.first, WeeklyGoalMinutes.last) else null,
     ) { draft ->
-        TimeGoalPart(draft, state.form, today, "time_setup", showRewards = draft.rewards?.takesPartOn(today) == true)
+        TimeGoalPart(draft, state.form, today, "time_setup")
     }
 }

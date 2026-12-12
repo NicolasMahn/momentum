@@ -180,6 +180,9 @@ class MadeTimeSettingsTest {
         assertEquals(ViewIcon.Music, made().icon)
         assertEquals(90, made().goal.current)
         assertFalse(made().rewards?.takesPartOn(today) == true)
+        click("created_edit")
+        click("time_settings_tab_goal")
+        compose.onNodeWithTag("time_settings_goal_note").assertDoesNotExist()
     }
 
     @Test

@@ -18,6 +18,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -207,7 +208,7 @@ internal fun SetupFrame(
     )
 }
 
-/** The title is the one Home will use. A first keystroke replaces a suggested title. */
+/** Select the suggested Home title on focus. Later taps can move the cursor within it. */
 @Composable
 internal fun SetupTitle(
     title: String?,
@@ -221,9 +222,11 @@ internal fun SetupTitle(
     val text = typed ?: title.orEmpty()
     var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) {
+        if (focused && suggested && typed == null) field = TextFieldValue(text, TextRange(0, text.length))
+    }
     val shown = when {
         !focused -> TextFieldValue(text)
-        suggested && typed == null -> TextFieldValue(text, TextRange(0, text.length))
         field.text == text -> field
         else -> TextFieldValue(text, TextRange(text.length))
     }

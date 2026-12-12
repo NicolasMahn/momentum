@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -13,6 +14,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -209,7 +212,7 @@ internal fun ActivitySetup(
         },
     ) {
         if (level != ActivitiesLevel.List) {
-            ActivitiesPart(view, draft, named, level, { path = it.path }, "new_activity", allowRemoval = false)
+            ActivitiesPart(view, draft, named, level, { path = it.path }, "new_activity", creating = true)
             return@BuiltInSetup
         }
         if (onScratch != null) Text(stringResource(R.string.example_sam), style = MaterialTheme.typography.titleMedium)
@@ -244,7 +247,14 @@ internal fun ActivitySetup(
                     },
                     modifier = Modifier.testTag("new_activity_own_icon"),
                 ) {
-                    Icon(newIcon.vector, contentDescription = stringResource(R.string.setup_activity_icon), tint = MaterialTheme.colorScheme.primary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(newIcon.vector, contentDescription = stringResource(R.string.setup_activity_icon), tint = MaterialTheme.colorScheme.primary)
+                        Icon(
+                            if (pickingIcon) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             },
             keyboardOptions = KeyboardOptions(
