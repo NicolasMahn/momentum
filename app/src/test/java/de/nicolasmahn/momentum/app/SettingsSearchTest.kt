@@ -1,10 +1,11 @@
 package de.nicolasmahn.momentum.app
 
 import android.content.Context
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -25,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class SettingsSearchTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val mood = testMadeMeasurement(label = "Mood", unit = "", step = "1")
@@ -71,6 +72,11 @@ class SettingsSearchTest {
         compose.onNodeWithTag("settings_group_measurement_${mood.id}").assertExists()
         compose.onNodeWithTag("settings_group_activity").assertDoesNotExist()
 
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        query.assertDoesNotExist()
+        compose.onNodeWithTag("settings_group_activity").assertExists()
+
+        click("settings_search")
         query.performTextReplacement(context.getString(R.string.settings_backups_title))
         compose.onNodeWithTag("settings_open_backups").assertExists()
         compose.onNodeWithTag("settings_group_measurement_${mood.id}").assertDoesNotExist()

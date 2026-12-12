@@ -542,9 +542,9 @@ internal fun MomentumApp(
         pageKey = selectedSettingsPage, tracker = selectedTracker(),
     ).atSavedScreen(selectedScreenName)
     val selectedScreen = storedTarget.screen.takeIf { canOpen(storedTarget) } ?: AppDestination.Home
-    // Keep the search while editing a result. Leaving Settings ends it.
+    // Keep the search while editing a result. A language change replaces the labels it matched.
     val inSettings = selectedScreen == AppDestination.Settings || selectedScreen == AppDestination.SettingsPage
-    var settingsQuery by rememberSaveable(inSettings) { mutableStateOf<String?>(null) }
+    var settingsQuery by rememberSaveable(inSettings, currentLocale()) { mutableStateOf<String?>(null) }
     val openTracker = storedTarget.tracker?.let(modules::view)
 
     // A settings page or a day screen says whether it holds work that leaving would lose; while it
@@ -1124,7 +1124,9 @@ internal fun MomentumApp(
                                     }
                                 },
                                 substanceSettings = state.substances,
-                                recordedSubstances = state.substanceLogs.mapTo(HashSet()) { it.substanceId },
+                                recordedSubstances = remember(state.substanceLogs) {
+                                    state.substanceLogs.mapTo(HashSet()) { it.substanceId }
+                                },
                                 onSubstancesSave = onSubstancesSave,
                                 leaveRequested = guard.pending != null,
                                 onLeaveAnswered = { discard -> guard.answered(discard)?.let { go(it) } },
