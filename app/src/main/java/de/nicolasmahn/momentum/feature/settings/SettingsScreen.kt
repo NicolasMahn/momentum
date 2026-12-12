@@ -1002,7 +1002,7 @@ private class PendingTest(val send: () -> Boolean, val dayKey: String)
  */
 @Composable
 internal fun SettingsLinkRow(
-    icon: ImageVector,
+    icon: ImageVector? = null,
     title: String,
     summary: String,
     onClick: () -> Unit,
@@ -1011,6 +1011,7 @@ internal fun SettingsLinkRow(
     fillsHeight: Boolean = false,
     iconTint: Color? = null,
     reserving: List<String> = emptyList(),
+    leading: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
     MomentumCard(onClick = onClick, modifier = Modifier.fillMaxWidth(), testTag = testTag) {
@@ -1022,7 +1023,9 @@ internal fun SettingsLinkRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = iconTint ?: LocalContentColor.current)
+            if (leading != null) leading() else if (icon != null) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = iconTint ?: LocalContentColor.current)
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(text = title, style = MaterialTheme.typography.titleMedium)
                 val color = if (summaryIsWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant

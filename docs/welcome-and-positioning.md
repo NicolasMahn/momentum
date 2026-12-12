@@ -6,7 +6,7 @@ Momentum helps people record what matters to them, notice patterns, and follow t
 
 Mo greets people on the first choice itself. They can start from scratch, try an example or restore a backup. Keep the six choices visually equal. Sleep, reminders and backup setup can wait until someone has something to record.
 
-Mo's imaginary friends show what someone could do with Momentum. Each example uses real tracker settings and starts without records. A person can pick parts of a collection or adjust the running example before creating it. Review these examples whenever a feature changes what people can record. See [adding a kind](tracker-modules.md).
+Mo's friends show what someone could do with Momentum. Each example uses real tracker settings and starts without records. A person can pick parts of a collection or adjust the running example before creating it. Review these examples whenever a feature changes what people can record. See [adding a kind](tracker-modules.md).
 
 ## Marketing promise
 

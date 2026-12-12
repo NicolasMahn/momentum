@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,8 +22,9 @@ import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
-import de.nicolasmahn.momentum.domain.checklist.ViewIcon
-import de.nicolasmahn.momentum.feature.checklist.vector
+import de.nicolasmahn.momentum.feature.mo.FriendPortrait
+import de.nicolasmahn.momentum.feature.mo.MoFriend
+import de.nicolasmahn.momentum.feature.mo.rememberMoClock
 
 /** Only the selection is remembered. The words become editable tracker content on creation. */
 internal data class ExampleSetup(val views: List<ExampleView>)
@@ -34,10 +36,10 @@ internal sealed class ExampleView(val label: String) {
     class Timer(label: String, val minutes: Int) : ExampleView(label)
 }
 
-internal enum class Example(val title: Int, val icon: ViewIcon) {
-    Jonas(R.string.example_jonas, ViewIcon.Book),
-    Lena(R.string.example_lena, ViewIcon.Study),
-    Mara(R.string.example_mara, ViewIcon.Music),
+internal enum class Example(val title: Int, val friend: MoFriend) {
+    Jonas(R.string.example_jonas, MoFriend.Jonas),
+    Lena(R.string.example_lena, MoFriend.Lena),
+    Mara(R.string.example_mara, MoFriend.Mara),
     ;
 
     fun views(text: (Int) -> String): List<ExampleView> = when (this) {
@@ -66,9 +68,10 @@ internal fun ExampleSetups(onCreate: (ExampleSetup) -> Boolean, onRunning: (() -
     val example = selected
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (example == null) {
+            val clock = rememberMoClock()
             Example.entries.forEach { option ->
                 SettingsLinkRow(
-                    icon = option.icon.vector,
+                    leading = { FriendPortrait(option.friend, Modifier.size(64.dp), clock) },
                     title = stringResource(option.title),
                     summary = option.views(resources::getString).joinToString(" · ") { it.label },
                     onClick = { selected = option },
@@ -77,7 +80,7 @@ internal fun ExampleSetups(onCreate: (ExampleSetup) -> Boolean, onRunning: (() -
             }
             // Activity has its own visibility write. Open its editable draft and use the normal save and retry.
             if (onRunning != null) SettingsLinkRow(
-                icon = ViewIcon.Running.vector,
+                leading = { FriendPortrait(MoFriend.Sam, Modifier.size(64.dp), clock) },
                 title = stringResource(R.string.example_sam),
                 summary = stringResource(R.string.example_running),
                 onClick = onRunning,
