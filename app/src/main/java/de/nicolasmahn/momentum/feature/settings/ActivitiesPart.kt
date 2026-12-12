@@ -152,6 +152,7 @@ internal fun ActivitiesPart(
     level: ActivitiesLevel,
     onLevel: (ActivitiesLevel) -> Unit,
     testTag: String,
+    allowRemoval: Boolean = true,
 ) {
     val shown = level.shownIn(view)
     BackHandler(enabled = shown != ActivitiesLevel.List) { onLevel(shown.up) }
@@ -190,7 +191,7 @@ internal fun ActivitiesPart(
                 named = named,
                 testTag = testTag,
                 onOpenDay = { onLevel(ActivitiesLevel.Day(shown.activityId, it)) },
-                onRemoved = { onLevel(ActivitiesLevel.List) },
+                onRemoved = if (allowRemoval) ({ onLevel(ActivitiesLevel.List) }) else null,
             )
         }
         is ActivitiesLevel.Day -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -320,7 +321,7 @@ private fun ActivityPage(
     named: NamedActivityIds,
     testTag: String,
     onOpenDay: (String) -> Unit,
-    onRemoved: () -> Unit,
+    onRemoved: (() -> Unit)?,
 ) {
     val tag = "${testTag}_activity_${activity.id}"
     val key = activityKey(activity.id)
@@ -351,7 +352,7 @@ private fun ActivityPage(
             }
         }
         RoutineRows(view = view, activity = activity, draft = draft, named = named, rowTag = tag, testTag = testTag, onOpenDay = onOpenDay)
-        RemoveRow(
+        if (onRemoved != null) RemoveRow(
             text = stringResource(R.string.checklist_editor_remove, activity.label),
             testTag = "${tag}_remove",
         ) { if (draft.removeActivity(activity.id)) onRemoved() }

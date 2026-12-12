@@ -1,4 +1,7 @@
 <resources>
+    <string name="examples_friends">Mos Fantasiefreunde</string>
+    <string name="example_sam">Sam · Lauftraining</string>
+    <string name="example_running">Joggen an drei Tagen pro Woche</string>
     <string name="example_jonas">Jonas · Alltag</string>
     <string name="example_lena">Lena · Prüfungsphase</string>
     <string name="example_mara">Mara · Klavier lernen</string>
@@ -9,10 +12,11 @@
     <string name="example_kg">kg</string>
     <string name="example_reading">Lesen</string>
     <string name="example_study">Lernen</string>
-    <string name="example_sleep">Schlaf</string>
-    <string name="example_hours">h</string>
-    <string name="example_mood">Stimmung</string>
-    <string name="example_day">Wie war dein Tag?</string>
+    <string name="example_revision">Wiederholen</string>
+    <string name="example_cards">Karteikarten durchgehen</string>
+    <string name="example_quiz">Eine Prüfungsaufgabe lösen</string>
+    <string name="example_focus">Konzentration</string>
+    <string name="example_study_day">Wie gut konntest du dich konzentrieren?</string>
     <string name="example_practice">Übungsroutine</string>
     <string name="example_scales">Tonleitern spielen</string>
     <string name="example_piece">Ein Stück üben</string>

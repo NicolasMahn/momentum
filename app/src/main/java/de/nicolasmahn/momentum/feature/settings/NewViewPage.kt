@@ -3,6 +3,7 @@ package de.nicolasmahn.momentum.feature.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -29,7 +30,7 @@ internal fun NewViewPage(
     activity: ViewIdentity? = null,
     substances: ViewIdentity? = null,
 ) {
-    EqualHeightColumn(spacing = 12.dp) {
+    EqualHeightColumn(spacing = 12.dp, modifier = Modifier.testTag("new_tracker_choices")) {
         creations.forEach { creation ->
             SettingsLinkRow(
                 icon = creation.icon,

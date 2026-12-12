@@ -1,6 +1,9 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import de.nicolasmahn.momentum.domain.activity.ListedActivity
+import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.settings.canCreateActivity
 import de.nicolasmahn.momentum.domain.settings.canCreateSubstances
@@ -20,6 +23,19 @@ import org.junit.Test
 
 class BuiltInSetupTest {
     private val today = LocalDate.parse("2026-12-11")
+
+    @Test
+    fun translatingSuggestionsKeepsASelectedActivityEvenIfItsEarlierNameWasTheTranslation() {
+        val gym = ListedActivity("studio", "Fitnessstudio", ViewIcon.Dumbbell)
+        val running = ListedActivity("jog", "Joggen", ViewIcon.Running)
+        val draft = ActivitySettingsDraft(newInstallationActivity("Sport").copy(activities = listOf(gym, running)), today)
+        val own = requireNotNull(draft.addActivity("Gym", NamedActivityIds()))
+        draft.nameActivity(own, "Yoga")
+
+        draft.translateSuggestions(mapOf(ViewIcon.Dumbbell to "Gym", ViewIcon.Running to "Jogging"), today)
+        assertEquals("Yoga", draft.edited.activity(own)?.label)
+        assertEquals("Jogging", draft.edited.activity(running.id)?.label)
+    }
 
     @Test
     fun onlyUntouchedHiddenViewsAreOfferedForCreation() {

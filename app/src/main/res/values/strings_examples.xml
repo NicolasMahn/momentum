@@ -1,4 +1,7 @@
 <resources>
+    <string name="examples_friends">Mo\'s imaginary friends</string>
+    <string name="example_sam">Sam · Running</string>
+    <string name="example_running">Go jogging three days a week</string>
     <string name="example_jonas">Jonas · Daily habits</string>
     <string name="example_lena">Lena · Exam season</string>
     <string name="example_mara">Mara · Learning piano</string>
@@ -9,10 +12,11 @@
     <string name="example_kg">kg</string>
     <string name="example_reading">Reading</string>
     <string name="example_study">Studying</string>
-    <string name="example_sleep">Sleep</string>
-    <string name="example_hours">h</string>
-    <string name="example_mood">Mood</string>
-    <string name="example_day">How was your day?</string>
+    <string name="example_revision">Review</string>
+    <string name="example_cards">Go through flashcards</string>
+    <string name="example_quiz">Solve a practice problem</string>
+    <string name="example_focus">Focus</string>
+    <string name="example_study_day">How well could you concentrate?</string>
     <string name="example_practice">Practice routine</string>
     <string name="example_scales">Play scales</string>
     <string name="example_piece">Work on a piece</string>

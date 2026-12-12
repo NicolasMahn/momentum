@@ -1,18 +1,12 @@
 # Momentum welcome page and positioning
 
-Direction agreed on 2026-10-06 for a future first page before setup. Momentum helps people record what matters to them, notice patterns, and follow their own goals. Mo offers encouragement; the app does not promise achievement or treat its score as a measure of the person.
+Momentum helps people record what matters to them, notice patterns, and follow their own goals. Mo offers encouragement. A score describes progress toward a goal and says nothing about a person's worth.
 
-## Welcome page
+## First launch
 
-> You choose what matters to you. Mo helps you record your days, notice patterns, and see your progress.
->
-> Your goals extend beyond the app—and a difficult day doesn’t erase the steps you’ve already taken.
+Mo greets people on the first choice itself. They can start from scratch, try an example or restore a backup. Keep the six choices visually equal. Sleep, reminders and backup setup can wait until someone has something to record.
 
-Pair this with a happy Mo welcoming the person and wishing them well. Use the established [Mo design](mo.md), with a friendly smile and a small welcoming gesture. Keep the page simple: Mo, the welcome text, and one action leading to setup. It needs no extra heading or explanation of the reward mechanics.
-
-A possible short greeting from Mo:
-
-> Good luck. I’m rooting for you.
+Mo's imaginary friends show what someone could do with Momentum. Each example uses real tracker settings and starts without records. A person can pick parts of a collection or adjust the running example before creating it. Review these examples whenever a feature changes what people can record. See [adding a kind](tracker-modules.md).
 
 ## Marketing promise
 
@@ -26,7 +20,7 @@ Describe recording, patterns, and encouragement as the app’s contribution. Peo
 - Use language that supports choice without suggesting that difficulty is entirely someone’s fault. Avoid “success is all up to you,” guaranteed transformation, and promises of recovery from substance dependence.
 - Keep substance outcomes calm and factual. Recording use or confirming none provides information; rewards never judge amounts or the person.
 
-Before shipping, review the guilt, anger, and loss described in the existing [Mo specification](mo.md) against this promise. The welcome text and the experience after a difficult week must agree. This direction does not change current behavior by itself.
+Before shipping, review the guilt, anger, and loss described in the existing [Mo specification](mo.md) against this promise. The first launch and the experience after a difficult week should make the same promise.
 
 ## Goals for each view
 

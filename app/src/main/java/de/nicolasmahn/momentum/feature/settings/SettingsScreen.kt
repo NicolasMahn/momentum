@@ -172,6 +172,7 @@ internal fun SettingsScreen(
     val today = rewardsDay ?: java.time.LocalDate.parse(todayKey)
     var errorRes by remember { mutableStateOf<Int?>(null) }
     var openRestore by remember { mutableStateOf(false) }
+    var runningExample by rememberSaveable { mutableStateOf(false) }
     var timePickerTarget by rememberSaveable { mutableStateOf<TimePickerTarget?>(null) }
     var pendingNotificationSettings by rememberSaveable(stateSaver = ReminderSettingsSaver) {
         mutableStateOf<ReminderSettings?>(null)
@@ -710,7 +711,8 @@ internal fun SettingsScreen(
         when {
             page == SettingsPage.NewActivity && activityConfiguration != null -> ActivitySetup(
                 activityConfiguration, onActivitySave, { activate(DashboardFeature.Activity, ActivityTrackerRef) },
-                leaveRequested, onLeaveAnswered, onUnsavedWorkChange, modifier,
+                leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
+                today = today, named = activityNamedIds, runningExample = runningExample, modifier = modifier,
             )
             page == SettingsPage.NewSubstances -> SubstanceSetup(
                 substanceSettings, onSubstancesSave, { activate(DashboardFeature.Substances, SubstancesTrackerRef) },
@@ -789,7 +791,12 @@ internal fun SettingsScreen(
             val offerActivity = featureVisibility.canCreateActivity(activityConfiguration, settings.workout)
             val offerSubstances = featureVisibility.canCreateSubstances(substanceSettings)
             val picker: @Composable () -> Unit = {
-                NewViewPage(onOpenPage, trackerModules.creations, activity.takeIf { offerActivity }, substances.takeIf { offerSubstances })
+                NewViewPage(
+                    onChoose = { runningExample = false; onOpenPage(it) },
+                    creations = trackerModules.creations,
+                    activity = activity.takeIf { offerActivity },
+                    substances = substances.takeIf { offerSubstances },
+                )
             }
             val viewList: @Composable () -> Unit = {
                 val rows = trackerModules.views.map { view -> SettingsListEntry(view.settingsOrder) { TrackerRow(view) } }
@@ -887,6 +894,11 @@ internal fun SettingsScreen(
                             onOpenPage(SettingsPage.Backups)
                         },
                         onExampleCreate = onExampleCreate,
+                        returningFromRunning = runningExample,
+                        onRunning = if (!offerActivity) null else ({
+                            runningExample = true
+                            onOpenPage(SettingsPage.NewActivity)
+                        }),
                         picker = picker,
                     )
 

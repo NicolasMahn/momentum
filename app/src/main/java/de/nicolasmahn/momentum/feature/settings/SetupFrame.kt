@@ -30,11 +30,15 @@ internal fun SetupFrame(
     onCreate: () -> Unit,
     modifier: Modifier = Modifier,
     hint: BarLine? = null,
+    scrollKey: String = "",
+    barButton: BarButton? = null,
     content: @Composable () -> Unit,
 ) {
     ViewSettingsFrame(
         testTag = testTag,
         pageKey = pageKey,
+        scrollKey = scrollKey,
+        barButton = barButton,
         colors = colors,
         parts = listOf(ChecklistPage.Items),
         selected = ChecklistPage.Items,

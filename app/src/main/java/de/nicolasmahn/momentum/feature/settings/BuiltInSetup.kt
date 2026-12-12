@@ -19,81 +19,17 @@ import de.nicolasmahn.momentum.core.ui.MomentumDropdown
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.MomentumTileGrid
 import de.nicolasmahn.momentum.core.ui.ViewColors
-import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
-import de.nicolasmahn.momentum.domain.activity.ActivityEdit
-import de.nicolasmahn.momentum.domain.activity.ListedActivity
-import de.nicolasmahn.momentum.domain.activity.OtherActivityIcon
 import de.nicolasmahn.momentum.domain.activity.activityNameKey
-import de.nicolasmahn.momentum.domain.activity.freshActivityId
-import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
-import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.feature.substances.label
 import de.nicolasmahn.momentum.feature.substances.nameRes
 import de.nicolasmahn.momentum.feature.substances.viewIdentity
 import de.nicolasmahn.momentum.feature.substances.viewLabel
-
-@Composable
-internal fun ActivitySetup(
-    activity: ActivityConfiguration,
-    onSave: (List<ActivityEdit>) -> ViewWrite,
-    onEnable: () -> Boolean,
-    leaveRequested: Boolean,
-    onLeaveAnswered: (Boolean) -> Unit,
-    onUnsavedWorkChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val options = linkedMapOf(
-        ViewIcon.Dumbbell to stringResource(R.string.builtin_gym),
-        ViewIcon.Running to stringResource(R.string.builtin_jogging),
-        ViewIcon.Bicycle to stringResource(R.string.builtin_cycling),
-        ViewIcon.Bouldering to stringResource(R.string.builtin_bouldering),
-    )
-    val week = activity.week.current
-    var days by rememberSaveable { mutableStateOf(week.chosen.toList()) }
-    BuiltInSetup(
-        page = SettingsPage.NewActivity,
-        colors = activity.presentation().colors,
-        initialName = activity.label,
-        choices = options.mapKeys { it.key.name },
-        newItem = stringResource(R.string.activity_settings_new_activity),
-        missing = R.string.builtin_choose_activity,
-        extraChanges = days.toSet() != week.chosen,
-        stored = activity.activities.isNotEmpty(),
-        onSave = { name, selected, own ->
-            val ids = mutableSetOf<String>()
-            val edits = buildList {
-                add(ActivityEdit.Rename(name))
-                add(ActivityEdit.SetWeek(week.withDays(days.toSet())))
-                fun addActivity(label: String, icon: ViewIcon) {
-                    val id = freshActivityId(ids)
-                    ids.add(id)
-                    add(ActivityEdit.AddActivity(ListedActivity(id, label, icon)))
-                }
-                options.forEach { (icon, label) -> if (icon.name in selected) addActivity(label, icon) }
-                own.entriesToCreate().forEach { addActivity(it, OtherActivityIcon) }
-            }
-            onSave(edits) in listOf(ViewWrite.Stored, ViewWrite.StoredWithoutAlarm)
-        },
-        onEnable = onEnable,
-        leaveRequested = leaveRequested,
-        onLeaveAnswered = onLeaveAnswered,
-        onUnsavedWorkChange = onUnsavedWorkChange,
-        modifier = modifier,
-    ) {
-        EditorGroup(stringResource(R.string.activity_settings_days_a_week)) {
-            WeekdayToggles(days.toSet(), { "new_activity_day_${it.value}" }) {
-                days = it.toList()
-                true
-            }
-        }
-    }
-}
 
 @Composable
 internal fun SubstanceSetup(
@@ -108,23 +44,39 @@ internal fun SubstanceSetup(
     // An amount's unit can't change after creation. Keep it with its row even if a row above is cleared.
     var units by rememberSaveable { mutableStateOf(emptyMap<Int, SubstanceAmountUnit>()) }
     val initialName = substances.viewLabel().resolve()
+    val choices = SubstanceKind.Offered.associate { it.id to it.label().resolve() }
+    var selected by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var own by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val names = selected.map(choices::getValue) + own.entriesToCreate()
     BuiltInSetup(
         page = SettingsPage.NewSubstances,
         colors = substances.viewIdentity().colors,
         initialName = initialName,
-        choices = SubstanceKind.Offered.associate { it.id to it.label().resolve() },
-        newItem = stringResource(R.string.substance_settings_new),
-        missing = R.string.builtin_choose_substance,
-        stored = substances.tracked.isNotEmpty(),
-        onSave = { name, selected, own ->
-            onSave(newSubstanceEdits(name.takeUnless { it == initialName }, selected, own, units))
+        changes = names.isNotEmpty(),
+        waitingFor = when {
+            names.isEmpty() -> R.string.builtin_choose_substance
+            names.distinctBy(::activityNameKey).size != names.size -> R.string.builtin_duplicate
+            else -> null
         },
+        stored = substances.tracked.isNotEmpty(),
+        onSave = { name -> onSave(newSubstanceEdits(name.takeUnless { it == initialName }, selected, own, units)) },
         onEnable = onEnable,
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         modifier = modifier,
-        afterField = { index ->
+    ) {
+        MomentumTileGrid(choices.keys.toList(), columns = 2) { id, tile ->
+            MomentumChoiceTile(
+                label = choices.getValue(id),
+                selected = id in selected,
+                onClick = { selected = if (id in selected) selected - id else selected + id },
+                modifier = tile,
+                role = Role.Checkbox,
+                testTag = "new_substances_$id",
+            )
+        }
+        GrowingFields(own, { own = it }, stringResource(R.string.substance_settings_new), "new_substances_own") { index ->
             MomentumDropdown(
                 label = stringResource(R.string.substance_settings_unit),
                 options = SubstanceAmountUnit.entries,
@@ -134,8 +86,8 @@ internal fun SubstanceSetup(
                 modifier = Modifier.fillMaxWidth(),
                 testTag = "new_substances_unit_$index",
             )
-        },
-    )
+        }
+    }
 }
 
 internal fun newSubstanceEdits(
@@ -158,53 +110,49 @@ internal fun newSubstanceEdits(
 }
 
 @Composable
-private fun BuiltInSetup(
+internal fun BuiltInSetup(
     page: SettingsPage,
     colors: ViewColors,
     initialName: String,
-    choices: Map<String, String>,
-    newItem: String,
-    missing: Int,
+    changes: Boolean,
+    waitingFor: Int?,
     stored: Boolean,
-    onSave: (String, List<String>, List<String>) -> Boolean,
+    onSave: (String) -> Boolean,
     onEnable: () -> Boolean,
     leaveRequested: Boolean,
     onLeaveAnswered: (Boolean) -> Unit,
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier,
-    extraChanges: Boolean = false,
-    afterField: @Composable (Int) -> Unit = {},
-    extra: @Composable () -> Unit = {},
+    scrollKey: String = "",
+    barButton: BarButton? = null,
+    content: @Composable () -> Unit,
 ) {
     var typedName by rememberSaveable { mutableStateOf<String?>(null) }
     val name = typedName ?: initialName
-    var selected by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var own by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var failed by rememberSaveable { mutableStateOf(false) }
-    val names = selected.map(choices::getValue) + own.entriesToCreate()
     val hint = when {
         stored -> null
         name.isBlank() -> R.string.checklist_editor_name_missing
-        names.isEmpty() -> missing
-        names.distinctBy(::activityNameKey).size != names.size -> R.string.builtin_duplicate
-        else -> null
+        else -> waitingFor
     }
     val tag = page.key
     // Settings and visibility are separate writes. A retry only needs the second one.
     SetupFrame(
         testTag = tag,
+        scrollKey = scrollKey,
         pageKey = tag,
         colors = colors,
-        unsavedWork = !stored && (name != initialName || names.isNotEmpty() || extraChanges),
+        unsavedWork = !stored && (name != initialName || changes),
         discard = DiscardQuestion(stringResource(R.string.core_discard_title), stringResource(R.string.core_discard_message)),
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
-        error = if (failed && !stored) BarLine(stringResource(R.string.settings_error_features), "${tag}_error") else null,
+        error = if (failed && !stored && barButton == null) BarLine(stringResource(R.string.settings_error_features), "${tag}_error") else null,
         createLabel = stringResource(if (stored) R.string.builtin_retry else R.string.builtin_create),
-        canCreate = stored || hint == null,
+        barButton = barButton,
+        canCreate = hint == null,
         onCreate = {
-            val saved = stored || onSave(name.trim(), selected, own)
+            val saved = stored || onSave(name.trim())
             failed = !saved || !onEnable()
         },
         modifier = modifier,
@@ -212,6 +160,8 @@ private fun BuiltInSetup(
     ) {
         if (stored) {
             EditorNote(stringResource(R.string.builtin_saved_hidden, initialName))
+        } else if (barButton != null) {
+            content()
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 MomentumTextField(
@@ -222,18 +172,7 @@ private fun BuiltInSetup(
                     modifier = Modifier.fillMaxWidth(),
                     testTag = "${tag}_name",
                 )
-                MomentumTileGrid(choices.keys.toList(), columns = 2) { id, tile ->
-                    MomentumChoiceTile(
-                        label = choices.getValue(id),
-                        selected = id in selected,
-                        onClick = { selected = if (id in selected) selected - id else selected + id },
-                        modifier = tile,
-                        role = Role.Checkbox,
-                        testTag = "${tag}_$id",
-                    )
-                }
-                GrowingFields(own, { own = it }, newItem, "${tag}_own", afterField = afterField)
-                extra()
+                content()
             }
         }
     }

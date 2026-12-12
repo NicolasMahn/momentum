@@ -4,8 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +21,8 @@ import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.feature.checklist.vector
 
 /** Only the selection is remembered. The words become editable tracker content on creation. */
 internal data class ExampleSetup(val views: List<ExampleView>)
@@ -34,10 +34,10 @@ internal sealed class ExampleView(val label: String) {
     class Timer(label: String, val minutes: Int) : ExampleView(label)
 }
 
-internal enum class Example(val title: Int) {
-    Jonas(R.string.example_jonas),
-    Lena(R.string.example_lena),
-    Mara(R.string.example_mara),
+internal enum class Example(val title: Int, val icon: ViewIcon) {
+    Jonas(R.string.example_jonas, ViewIcon.Book),
+    Lena(R.string.example_lena, ViewIcon.Study),
+    Mara(R.string.example_mara, ViewIcon.Music),
     ;
 
     fun views(text: (Int) -> String): List<ExampleView> = when (this) {
@@ -48,8 +48,8 @@ internal enum class Example(val title: Int) {
         )
         Lena -> listOf(
             ExampleView.Timer(text(R.string.example_study), 600),
-            ExampleView.Measurement(text(R.string.example_sleep), text(R.string.example_hours)),
-            ExampleView.Questions(text(R.string.example_mood), text(R.string.example_day), DefaultAnswerLabels.map(text)),
+            ExampleView.Checklist(text(R.string.example_revision), listOf(text(R.string.example_cards), text(R.string.example_quiz))),
+            ExampleView.Questions(text(R.string.example_focus), text(R.string.example_study_day), DefaultAnswerLabels.map(text)),
         )
         Mara -> listOf(
             ExampleView.Checklist(text(R.string.example_practice), listOf(text(R.string.example_scales), text(R.string.example_piece))),
@@ -60,7 +60,7 @@ internal enum class Example(val title: Int) {
 }
 
 @Composable
-internal fun ExampleSetups(onCreate: (ExampleSetup) -> Boolean) {
+internal fun ExampleSetups(onCreate: (ExampleSetup) -> Boolean, onRunning: (() -> Unit)?) {
     var selected by rememberSaveable { mutableStateOf<Example?>(null) }
     val resources = LocalResources.current
     val example = selected
@@ -68,13 +68,21 @@ internal fun ExampleSetups(onCreate: (ExampleSetup) -> Boolean) {
         if (example == null) {
             Example.entries.forEach { option ->
                 SettingsLinkRow(
-                    icon = Icons.Rounded.Person,
+                    icon = option.icon.vector,
                     title = stringResource(option.title),
                     summary = option.views(resources::getString).joinToString(" · ") { it.label },
                     onClick = { selected = option },
                     testTag = "example_${option.name}",
                 )
             }
+            // Activity has its own visibility write. Open its editable draft and use the normal save and retry.
+            if (onRunning != null) SettingsLinkRow(
+                icon = ViewIcon.Running.vector,
+                title = stringResource(R.string.example_sam),
+                summary = stringResource(R.string.example_running),
+                onClick = onRunning,
+                testTag = "example_Sam",
+            )
         } else {
             BackHandler { selected = null }
             val views = example.views(resources::getString)

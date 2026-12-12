@@ -2,17 +2,40 @@ package de.nicolasmahn.momentum.app
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.domain.ActivityTrackerRef
+import de.nicolasmahn.momentum.domain.LoggedViewKind
+import de.nicolasmahn.momentum.domain.LoggedViewRef
+import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
+import de.nicolasmahn.momentum.domain.settings.ViewRef
+import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.domain.trackerStatisticsContributions
+import de.nicolasmahn.momentum.feature.settings.Example
+import de.nicolasmahn.momentum.feature.settings.ExampleSetup
+import de.nicolasmahn.momentum.persistence.CurrentTrackerStore
 import de.nicolasmahn.momentum.persistence.FeatureVisibilitySettingsCodec
 import de.nicolasmahn.momentum.persistence.PreferencesFeatureVisibilityRepository
+import de.nicolasmahn.momentum.persistence.PreferencesTrackerRepository
+import de.nicolasmahn.momentum.persistence.trackerRepository
 import de.nicolasmahn.momentum.reminder.ReminderRescheduleReceiver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -111,6 +134,134 @@ class NewInstallationStartTest {
     }
 
     @Test
+    fun enterSelectsAnActivityAndCreateAlsoTakesTheNameStillBeingTyped() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scrollAndClick("settings_activity_new")
+            scrollAndClick("new_activity_Dumbbell")
+            val field = compose.onNodeWithTag("new_activity_own_0")
+            field.performScrollTo().performClick().performTextReplacement("Test")
+            field.performImeAction()
+            compose.waitForIdle()
+            compose.onNodeWithText("Test").assertIsOn()
+            compose.onNodeWithTag("new_activity_Dumbbell").assertIsOn()
+            compose.onNodeWithTag("new_activity_own_1").assertDoesNotExist()
+            field.performTextReplacement("  tESt ")
+            compose.onNodeWithTag("new_activity_create").assertIsNotEnabled()
+            field.performTextReplacement("Swimming")
+            click("new_activity_create")
+            val activities = requireNotNull(PreferencesTrackerRepository(context).load().activity).activities
+            assertEquals(listOf(context.getString(R.string.builtin_gym), "Test", "Swimming"), activities.map { it.label })
+        }
+    }
+
+    @Test
+    fun aRoutineAndIconBelongOnlyToTheChosenActivityAndSurviveRecreation() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scrollAndClick("settings_activity_new")
+            scrollAndClick("new_activity_Dumbbell")
+            scrollAndClick("new_activity_Running")
+            scrollAndClick("new_activity_Dumbbell_details")
+            detail("_icon").performScrollTo().performClick()
+            detail("_icon_swimming").performScrollTo().performClick()
+            detail("_add_routine").performScrollTo().performClick()
+            scenario.recreate()
+            compose.waitForIdle()
+            click("top_back")
+            click("top_back")
+            compose.onNodeWithTag("new_activity_create").assertIsNotEnabled()
+            scrollAndClick("new_activity_Dumbbell_details")
+            detail("_day_", contains = true).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.activity_settings_exercise_name))
+                .performTextReplacement("Pull-ups")
+            click("new_activity_done")
+            click("new_activity_done")
+            click("new_activity_create")
+            val activities = requireNotNull(PreferencesTrackerRepository(context).load().activity).activities
+            assertEquals(listOf(ViewIcon.Swimming, ViewIcon.Running), activities.map { it.icon })
+            assertEquals("Pull-ups", activities.first().routine?.retainedDays?.single()?.retainedExercises?.single()?.label)
+            assertTrue(activities.last().routine == null)
+        }
+    }
+
+    @Test
+    fun uncheckingAnUnfinishedRoutineKeepsItForReselectionAndLeavesItOutOfTheSave() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scrollAndClick("settings_activity_new")
+            scrollAndClick("new_activity_Dumbbell")
+            scrollAndClick("new_activity_Running")
+            scrollAndClick("new_activity_Dumbbell_details")
+            detail("_add_routine").performScrollTo().performClick()
+            click("top_back")
+            click("top_back")
+            scrollAndClick("new_activity_Dumbbell")
+            scrollAndClick("new_activity_Dumbbell")
+            compose.onNodeWithTag("new_activity_create").assertIsNotEnabled()
+            scrollAndClick("new_activity_Dumbbell")
+            click("new_activity_create")
+            val view = requireNotNull(PreferencesTrackerRepository(context).load().activity)
+            assertEquals(ViewIcon.Running, view.activities.single().icon)
+        }
+    }
+
+    @Test
+    fun eachFirstStartChoiceHasAnExampleOrAnExplicitReasonToSkipIt() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val picker = compose.onAllNodes(hasAnyAncestor(hasTestTag("new_tracker_choices")) and hasClickAction())
+                .fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }
+            val empty = PreferencesTrackerRepository(context).load()
+            val covered = Example.entries.flatMap { example ->
+                val repository = trackerRepository(CurrentTrackerStore())
+                assertTrue(repository.save(empty))
+                val saved = requireNotNull(repository.createExample(ExampleSetup(example.views(context::getString))))
+                saved.trackerStatisticsContributions(NewInstallationVisibility).map { it.ref.type }
+            }.toSet()
+            // Sam opens the Activity editor, exercised below. Substances are a personal choice.
+            val expected = covered + ActivityTrackerRef.type + SubstancesTrackerRef.type
+            // Catch a kind forgotten in both tabs, too.
+            val builtIns = buildSet {
+                add(ViewRef.Checklist("new").trackerRef.type)
+                LoggedViewKind.entries.forEach { add(LoggedViewRef(it, "new").trackerRef.type) }
+                (DashboardFeature.entries - DashboardFeature.Statistics).forEach { add(ViewRef.Feature(it).trackerRef.type) }
+            }
+            assertTrue("Missing from first start and examples: ${builtIns - expected}", expected.containsAll(builtIns))
+            assertEquals(
+                "Review first start and Mo's examples when adding or removing a tracker. Document intentional omissions here.",
+                expected.map { "settings_${it.value}_new" }.sorted(),
+                picker.sorted(),
+            )
+        }
+    }
+
+    @Test
+    fun lookingAtTheRunningExampleDoesNotChangeStartingFromScratch() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            click("start_examples")
+            scrollAndClick("example_Sam")
+            click("top_back")
+            compose.onNodeWithTag("example_Sam").assertExists()
+            click("start_scratch")
+            scrollAndClick("settings_activity_new")
+            compose.onNodeWithTag("new_activity_create").assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun theRunningExampleOpensAnEditableActivityAndOnlySavesOnCreate() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            click("start_examples")
+            scrollAndClick("example_Sam")
+            compose.onNodeWithTag("new_activity_Running").assertIsOn()
+            assertTrue(requireNotNull(PreferencesTrackerRepository(context).load().activity).activities.isEmpty())
+            click("new_activity_create")
+            val view = requireNotNull(PreferencesTrackerRepository(context).load().activity)
+            assertEquals(ViewIcon.Running, view.activities.single().icon)
+            assertEquals(3, view.week.current.chosen.size)
+            click("top_back")
+            compose.onNodeWithTag("home_log_activity").assertExists()
+        }
+    }
+
+    @Test
     fun examplesCreateOnlyTheChosenViewsAndLandOnHome() {
         ActivityScenario.launch(MainActivity::class.java).use {
             click("start_examples")
@@ -121,8 +272,8 @@ class NewInstallationStartTest {
             compose.onNodeWithTag("example_create").performScrollTo().performClick()
             compose.waitForIdle()
             compose.onNodeWithTag("home_settings").assertExists()
-            compose.onNodeWithText(context.getString(de.nicolasmahn.momentum.R.string.example_reading)).assertExists()
-            compose.onNodeWithText(context.getString(de.nicolasmahn.momentum.R.string.example_weight)).assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.example_reading)).assertExists()
+            compose.onNodeWithText(context.getString(R.string.example_weight)).assertDoesNotExist()
         }
     }
 
@@ -135,6 +286,17 @@ class NewInstallationStartTest {
             scenario.onActivity { assertTrue(it.isFinishing) }
         }
     }
+
+    private fun scrollAndClick(tag: String) {
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun detail(suffix: String, contains: Boolean = false) =
+        compose.onNode(SemanticsMatcher("Activity detail $suffix") { node ->
+            val tag = node.config.getOrElse(SemanticsProperties.TestTag) { "" }
+            tag.startsWith("new_activity_activity_") && if (contains) suffix in tag && !tag.endsWith("_up") else tag.endsWith(suffix)
+        })
 
     private fun click(tag: String) {
         compose.onNodeWithTag(tag).performClick()

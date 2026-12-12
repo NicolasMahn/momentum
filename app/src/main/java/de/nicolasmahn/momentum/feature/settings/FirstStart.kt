@@ -32,15 +32,20 @@ private enum class StartTab(val title: Int, val tag: String) {
 internal fun FirstStart(
     onRestore: () -> Unit,
     onExampleCreate: (ExampleSetup) -> Boolean,
+    onRunning: (() -> Unit)?,
+    returningFromRunning: Boolean,
     picker: @Composable () -> Unit,
 ) {
-    var tab by rememberSaveable { mutableStateOf(StartTab.Scratch) }
+    var tab by rememberSaveable { mutableStateOf(if (returningFromRunning) StartTab.Examples else StartTab.Scratch) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Mo(look = MoLook(state = MoState.Blazing), modifier = Modifier.size(64.dp))
-        Text(stringResource(R.string.settings_first_question), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(if (tab == StartTab.Examples) R.string.examples_friends else R.string.settings_first_question),
+            style = MaterialTheme.typography.titleLarge,
+        )
     }
     MomentumTabs(
         tabs = StartTab.entries,
@@ -60,6 +65,6 @@ internal fun FirstStart(
                 testTag = "start_restore",
             )
         }
-        StartTab.Examples -> ExampleSetups(onCreate = onExampleCreate)
+        StartTab.Examples -> ExampleSetups(onCreate = onExampleCreate, onRunning = onRunning)
     }
 }
