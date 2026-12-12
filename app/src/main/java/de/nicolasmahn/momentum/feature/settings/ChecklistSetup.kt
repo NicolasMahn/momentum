@@ -65,10 +65,14 @@ internal class ChecklistSetupState(starter: ChecklistConfiguration) {
         }
     }
 
-    fun removeGroup(id: String) {
+    fun removeGroup(id: String, draft: ChecklistConfiguration = starter) {
         val remaining = starter.checkpoints.filterNot { it.id == id }
         starter = if (remaining.size == 1) {
-            starter.copy(icon = ViewIcon.Checklist, checkpoints = listOf(remaining.single().copy(label = null, at = StarterCheckpointTime)))
+            val point = remaining.single()
+            // An enabled reminder owns its displayed time, even if the person accepted the default.
+            val reminder = draft.checkpoints.find { it.id == point.id && it.remind }
+            val single = point.copy(label = null, at = reminder?.at ?: StarterCheckpointTime)
+            starter.copy(icon = ViewIcon.Checklist, checkpoints = listOf(single))
         } else starter.copy(checkpoints = remaining)
         items = items - id
     }
@@ -219,7 +223,7 @@ internal fun ChecklistSetup(
                         MomentumRemoveButton(
                             description = stringResource(R.string.checklist_editor_remove, point.label ?: label),
                             testTag = "checklist_setup_remove_$index",
-                            onRemove = { state.removeGroup(point.id) },
+                            onRemove = { state.removeGroup(point.id, draft) },
                         )
                     }
                 }

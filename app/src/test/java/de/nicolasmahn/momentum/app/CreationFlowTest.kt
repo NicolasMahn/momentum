@@ -4,12 +4,15 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -18,7 +21,9 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.activity.applyingActivityEdits
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
+import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.addChecklist
 import de.nicolasmahn.momentum.domain.checklist.applyingEdits
 import de.nicolasmahn.momentum.domain.compatibility.madeMeasurements
@@ -30,6 +35,7 @@ import de.nicolasmahn.momentum.domain.measurement.withWeight
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.weight.transcript
+import de.nicolasmahn.momentum.persistence.isUntouched
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -37,6 +43,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowAlarmManager
+import java.time.LocalTime
 
 @RunWith(RobolectricTestRunner::class)
 class CreationFlowTest {
@@ -179,22 +187,76 @@ class CreationFlowTest {
     }
 
     @Test
-    fun backAfterAVisibilityFailureShowsTheSavedTrackerInSettings() {
+    fun removingMorningKeepsTheEnabledEveningReminderAtItsDisplayedTime() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        compose.setContent { App() }
+        click("home_settings")
+        click("settings_new")
+        click("settings_checklist_new")
+        compose.onNodeWithTag("checklist_setup_name").performTextReplacement("Plants")
+        click("checklist_setup_split")
+        compose.onNodeWithTag("checklist_setup_item_1_0").performTextReplacement("Water")
+        click("checklist_setup_details")
+        click("checklist_setup_tab_reminders")
+        compose.onNodeWithText(string(R.string.checklist_editor_reminder_nothing_due)).assertDoesNotExist()
+        compose.onAllNodes(isToggleable())[1].performSemanticsAction(SemanticsActions.OnClick)
+        click("checklist_setup_details_done")
+        repeat(2) { click("checklist_setup_remove_0") }
+        click("checklist_setup_create")
+        val kept = state.checklists.single().checkpoints.single()
+        assertTrue(kept.remind)
+        assertEquals(CheckpointTime.Fixed(LocalTime.of(20, 0)), kept.at)
+    }
+
+    private var activitySaves = 0
+
+    private fun startWithFirstVisibilityWriteFailing(): StateRestorationTester {
         state = AppState(activity = newInstallationActivity("Activity"))
-        var starting by mutableStateOf(true)
-        compose.setContent {
+        var visibility by mutableStateOf(NewInstallationVisibility)
+        var attempts = 0
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            var starting by remember { mutableStateOf(state.isUntouched()) }
             WorkoutTrackerTheme {
                 MomentumApp(
                     state = state,
                     onStateChange = { state = it; true },
-                    onActivitySave = ActivitySaveNotExpected,
-                    featureVisibility = NewInstallationVisibility,
-                    onFeatureVisibilityChange = { false },
+                    onActivitySave = {
+                        activitySaves++
+                        state = state.applyingActivityEdits(it, today)
+                        ViewWrite.Stored
+                    },
+                    featureVisibility = visibility,
+                    onFeatureVisibilityChange = {
+                        if (++attempts == 1) false else {
+                            visibility = it
+                            true
+                        }
+                    },
                     firstStartOpen = starting,
                     onFirstStartAnswered = { starting = false },
                 )
             }
         }
+        return restoration
+    }
+
+    @Test
+    fun samsSavedActivityCanStillBeShownAfterRestartWithoutSavingItAgain() {
+        val restoration = startWithFirstVisibilityWriteFailing()
+        click("example_Sam")
+        click("new_activity_create")
+        assertEquals(1, requireNotNull(state.activity).activities.size)
+        restoration.emulateSavedInstanceStateRestore()
+        click("new_activity_create")
+        assertEquals(1, activitySaves)
+        click("top_back")
+        compose.onNodeWithTag("home_log_activity").assertExists()
+    }
+
+    @Test
+    fun backAfterAVisibilityFailureShowsTheSavedTrackerInSettings() {
+        startWithFirstVisibilityWriteFailing()
         click("start_scratch")
         click("settings_substances_new")
         click("new_substances_coffee")

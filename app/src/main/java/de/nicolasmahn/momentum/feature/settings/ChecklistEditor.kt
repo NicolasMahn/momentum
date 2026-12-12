@@ -104,6 +104,7 @@ import de.nicolasmahn.momentum.domain.checklist.isSchedule
 import de.nicolasmahn.momentum.domain.checklist.checkpointIds
 import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.checklist.emptyCheckpoints
+import de.nicolasmahn.momentum.domain.checklist.isAt
 import de.nicolasmahn.momentum.domain.checklist.isInUse
 import de.nicolasmahn.momentum.domain.checklist.itemIds
 import de.nicolasmahn.momentum.domain.checklist.liveCheckpoints
@@ -688,6 +689,7 @@ private fun CheckpointEditor(
             onPickTime = onPickTime,
         )
         reminderRow()
+        if (LocalCreatingTracker.current && checklist.items.none { it.isAt(checkpoint) }) return@Column
         val test = checklistTestReminder(checklist, checkpoint, progress, today)
         ReminderPreview(
             message = test?.words(mood),

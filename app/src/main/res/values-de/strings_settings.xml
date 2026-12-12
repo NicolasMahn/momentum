@@ -22,7 +22,7 @@
     <string name="settings_typed_text_pending">Füg hinzu oder lösch, was du getippt hast.</string>
 
     <string name="settings_new">Etwas Neues erfassen</string>
-    <string name="settings_new_checklist_description">Eine Liste oder nach Tageszeit aufgeteilt.</string>
+    <string name="settings_new_checklist_description">Aufgaben abhaken, auch nach Tageszeit.</string>
     <string name="settings_new_measurement_description">Eine Zahl eintragen, etwa dein Gewicht.</string>
     <string name="settings_new_questions_description">Jeden Tag dieselben Fragen beantworten.</string>
     <string name="settings_new_time_description">Zeit messen, etwa beim Lesen.</string>

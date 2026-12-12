@@ -255,6 +255,7 @@ internal fun MomentumApp(
     onFeatureVisibilityChange: (FeatureVisibilitySettings) -> Boolean = { true },
     reminderSettings: ReminderSettings = ReminderSettings(),
     onReminderSettingsChange: (ReminderSettings) -> Boolean = { true },
+    onReminderAccessGranted: () -> Unit = {},
     /** Stores a checklist's page as saved: the edits made on it, applied on the day they are saved. */
     onChecklistSave: (checklistId: String, edits: List<ChecklistEdit>) -> Boolean = { _, _ -> true },
     /** Stores a new checklist: its starter, and the edits the setup made to it. */
@@ -524,7 +525,9 @@ internal fun MomentumApp(
     fun SettingsPage?.isOpenable(): Boolean = when (this) {
         null -> false
         SettingsPage.Views -> firstStartOpen
-        SettingsPage.RunningExample -> firstStartOpen && state.activity != null
+        // A saved run ends first start even if showing Activity on Home still needs a retry.
+        SettingsPage.RunningExample -> state.activity != null && (firstStartOpen ||
+            (state.activity.activities.isNotEmpty() && !featureVisibility.isVisible(DashboardFeature.Activity)))
         SettingsPage.NewActivity -> state.activity != null
         else -> trackerRef?.let { modules.view(it) != null }
             ?: trackerCreationType?.let { modules.creation(it, trackerCreationVariant) != null } ?: true
@@ -1095,6 +1098,7 @@ internal fun MomentumApp(
                                 onHolidayScheduleChange = onHolidayScheduleChange,
                                 settings = reminderSettings,
                                 onSettingsChange = onReminderSettingsChange,
+                                onReminderAccessGranted = onReminderAccessGranted,
                                 featureVisibility = featureVisibility,
                                 onFeatureVisibilityChange = onFeatureVisibilityChange,
                                 visibilityInUse = shownVisibility,

@@ -143,6 +143,7 @@ import java.util.Locale
 internal fun SettingsScreen(
     settings: ReminderSettings,
     onSettingsChange: (ReminderSettings) -> Boolean,
+    onReminderAccessGranted: () -> Unit,
     todayKey: String,
     trackerModules: TrackerModules,
     onActivitySave: (edits: List<ActivityEdit>) -> ViewWrite,
@@ -174,7 +175,8 @@ internal fun SettingsScreen(
     val context = LocalContext.current
     val presentation = settingsPresentation()
     val today = rewardsDay ?: java.time.LocalDate.parse(todayKey)
-    var errorRes by remember { mutableStateOf<Int?>(null) }
+    val creatingTracker = page?.trackerCreationType != null
+    var errorRes by remember(page) { mutableStateOf<Int?>(null) }
     var openRestore by remember { mutableStateOf(false) }
     // Opening a tracker leaves the list branch. Keep the example selection and scroll here.
     val listStates = rememberSaveableStateHolder()
@@ -214,8 +216,11 @@ internal fun SettingsScreen(
     }
 
     fun refreshAccess() {
+        val hadAccess = notificationsAllowed && exactAlarmAllowed
         notificationsAllowed = notificationsEnabled(context)
         exactAlarmAllowed = canScheduleExactReminders(context)
+        // Gaining access can wake existing alarms. A draft has no settings change to save.
+        if (creatingTracker && !hadAccess && notificationsAllowed && exactAlarmAllowed) onReminderAccessGranted()
     }
 
     // Both permissions can be changed in system settings while this screen is only stopped, so the
@@ -336,7 +341,7 @@ internal fun SettingsScreen(
                 NotificationAccessAction.OpenSystemSettings -> openNotificationSettings()
                 else -> {
                     pendingTest = null
-                    errorRes = R.string.settings_error_notifications_off
+                    if (!creatingTracker) errorRes = R.string.settings_error_notifications_off
                 }
             }
         }
@@ -358,7 +363,7 @@ internal fun SettingsScreen(
         val pendingVisibility = pendingExactAlarmVisibility
         pendingExactAlarmSettings = null
         pendingExactAlarmVisibility = null
-        if (pendingSettings != null || pendingVisibility != null) {
+        if (creatingTracker || pendingSettings != null || pendingVisibility != null) {
             when (
                 reminderAccessAfterExactAlarm(
                     granted = canScheduleExactReminders(context),
@@ -374,7 +379,7 @@ internal fun SettingsScreen(
                     pendingNotificationVisibility = pendingVisibility
                     permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                ReminderAccessRequirement.Stop -> errorRes = R.string.settings_error_precise_timing_off
+                ReminderAccessRequirement.Stop -> if (!creatingTracker) errorRes = R.string.settings_error_precise_timing_off
                 else -> error("Unexpected exact alarm permission step")
             }
         }
@@ -423,7 +428,7 @@ internal fun SettingsScreen(
                 // Carrying the current settings makes the grant reschedule whatever is already on.
                 // Without precise timing nothing can be scheduled yet, and its own row says so:
                 // allowing that reschedules instead.
-                pendingNotificationSettings = settings.takeIf { canScheduleExactReminders(context) }
+                pendingNotificationSettings = settings.takeIf { !creatingTracker && canScheduleExactReminders(context) }
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             NotificationAccessAction.OpenSystemSettings -> openNotificationSettings()
@@ -453,7 +458,7 @@ internal fun SettingsScreen(
     fun sendTest(test: TestReminder) = sendTestCommand { context.sendTestReminder(test) }
 
     fun requestExactAlarmAccess() {
-        pendingExactAlarmSettings = settings
+        pendingExactAlarmSettings = settings.takeUnless { creatingTracker }
         val launched = runCatching {
             exactAlarmAccessLauncher.launch(exactAlarmAccessIntent(context))
         }.isSuccess

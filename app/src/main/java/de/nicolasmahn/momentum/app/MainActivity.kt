@@ -320,6 +320,7 @@ class MainActivity : AppCompatActivity() {
                         saved
                     },
                     reminderSettings = reminderSettings,
+                    onReminderAccessGranted = { configurationsChanged(trackerState) },
                     onReminderSettingsChange = { updated ->
                         val current = reminderSettings
                         var saved = reminderSettingsUpdater.apply(current = current, updated = updated)
