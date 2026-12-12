@@ -61,7 +61,7 @@ internal fun FirstStart(
                 if (example == null) {
                     Mo(look = MoLook(state = MoState.Blazing), modifier = Modifier.size(64.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.examples_friends), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.examples_question), style = MaterialTheme.typography.titleLarge)
                         Text(
                             stringResource(R.string.examples_browse),
                             style = MaterialTheme.typography.bodyMedium,

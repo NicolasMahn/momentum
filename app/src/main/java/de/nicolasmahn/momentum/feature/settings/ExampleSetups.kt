@@ -33,10 +33,10 @@ internal sealed class ExampleView(val label: String) {
     class Timer(label: String, val minutes: Int) : ExampleView(label)
 }
 
-internal enum class Example(val title: Int, val friend: MoFriend) {
-    Jonas(R.string.example_jonas, MoFriend.Jonas),
-    Lena(R.string.example_lena, MoFriend.Lena),
-    Mara(R.string.example_mara, MoFriend.Mara),
+internal enum class Example(val topic: Int, val title: Int, val friend: MoFriend) {
+    Jonas(R.string.example_habits, R.string.example_jonas, MoFriend.Jonas),
+    Lena(R.string.example_exams, R.string.example_lena, MoFriend.Lena),
+    Mara(R.string.example_piano_practice, R.string.example_mara, MoFriend.Mara),
     ;
 
     fun views(text: (Int) -> String): List<ExampleView> = when (this) {
@@ -65,7 +65,7 @@ internal fun ExampleChoices(onChoose: (Example) -> Unit, onRunning: (() -> Unit)
     Example.entries.forEach { option ->
         SettingsLinkRow(
             leading = { FriendPortrait(option.friend, Modifier.size(64.dp), clock) },
-            title = stringResource(option.title),
+            title = stringResource(option.topic),
             summary = option.views(resources::getString).joinToString(" · ") { it.label },
             onClick = { onChoose(option) },
             testTag = "example_${option.name}",
@@ -74,7 +74,7 @@ internal fun ExampleChoices(onChoose: (Example) -> Unit, onRunning: (() -> Unit)
     // Activity has its own visibility write. Open its editable draft and use the normal save and retry.
     if (onRunning != null) SettingsLinkRow(
         leading = { FriendPortrait(MoFriend.Sam, Modifier.size(64.dp), clock) },
-        title = stringResource(R.string.example_sam),
+        title = stringResource(R.string.example_running_topic),
         summary = stringResource(R.string.example_running),
         onClick = onRunning,
         testTag = "example_Sam",

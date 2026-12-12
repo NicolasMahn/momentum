@@ -4,7 +4,7 @@ Momentum helps people record what matters to them, notice patterns, and follow t
 
 ## First launch
 
-Mo introduces his friends on first launch. People can preview an example, start from scratch or restore a backup. Keep “Start from scratch” within reach in the list and each preview. Show all six kinds with equal weight in the picker.
+First launch asks what people want to track. Each card names the activity and shows what the example includes. Opening it introduces the friend and lets people choose what to add. They can also start from scratch or restore a backup. Keep “Start from scratch” within reach in the list and each preview. Show all six kinds with equal weight in the picker.
 
 Ask only for the essentials to create a tracker. “Set up details” shows what else a person can set up. Done and Back return to the same draft. Only Create saves it. Sleep and backup setup can wait, and reminders stay off unless the person turns them on.
 

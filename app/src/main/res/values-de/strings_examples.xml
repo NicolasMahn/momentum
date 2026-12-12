@@ -1,11 +1,15 @@
 <resources>
-    <string name="examples_friends">Mos Freunde</string>
-    <string name="examples_browse">Schau dir die Beispiele an und übernimm, was zu dir passt.</string>
-    <string name="example_sam">Sam · Lauftraining</string>
+    <string name="examples_question">Was möchtest du erfassen?</string>
+    <string name="examples_browse">Tippe auf ein Beispiel und wähle, was auf deine Startseite kommt.</string>
+    <string name="example_habits">Tägliche Routinen</string>
+    <string name="example_exams">Für Prüfungen lernen</string>
+    <string name="example_piano_practice">Klavier üben</string>
+    <string name="example_running_topic">Lauftraining</string>
+    <string name="example_jonas">Jonas’ Alltag</string>
+    <string name="example_lena">Lenas Lernplan</string>
+    <string name="example_mara">Mara übt Klavier</string>
+    <string name="example_sam">Sams Lauftraining</string>
     <string name="example_running">Joggen an drei Tagen pro Woche</string>
-    <string name="example_jonas">Jonas · Alltag</string>
-    <string name="example_lena">Lena · Prüfungen</string>
-    <string name="example_mara">Mara · Klavier lernen</string>
     <string name="example_evening">Abendroutine</string>
     <string name="example_brush">Zähne putzen</string>
     <string name="example_floss">Zahnseide benutzen</string>
@@ -24,7 +28,7 @@
     <string name="example_piano">Klavier</string>
     <string name="example_progress">Fortschritt</string>
     <string name="example_session">Wie lief das Üben?</string>
-    <string name="examples_edit_later">Wähle aus, was du erfassen möchtest. In den Einstellungen kannst du es später ändern.</string>
+    <string name="examples_edit_later">Lass angehakt, was zu dir passt. Später kannst du alles in den Einstellungen anpassen.</string>
     <string name="examples_measurement">Messung in %s</string>
     <plurals name="examples_week">
         <item quantity="one">%d Minute pro Woche</item>

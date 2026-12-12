@@ -1,11 +1,15 @@
 <resources>
-    <string name="examples_friends">Mo\'s friends</string>
-    <string name="examples_browse">Browse the examples and pick what works for you.</string>
-    <string name="example_sam">Sam · Running</string>
+    <string name="examples_question">What do you want to track?</string>
+    <string name="examples_browse">Tap an example, then choose what to add.</string>
+    <string name="example_habits">Daily habits</string>
+    <string name="example_exams">Exam prep</string>
+    <string name="example_piano_practice">Piano practice</string>
+    <string name="example_running_topic">Running</string>
+    <string name="example_jonas">Jonas’s daily habits</string>
+    <string name="example_lena">Lena’s study routine</string>
+    <string name="example_mara">Mara’s piano practice</string>
+    <string name="example_sam">Sam’s running plan</string>
     <string name="example_running">Go jogging three days a week</string>
-    <string name="example_jonas">Jonas · Daily habits</string>
-    <string name="example_lena">Lena · Exam season</string>
-    <string name="example_mara">Mara · Learning piano</string>
     <string name="example_evening">Evening routine</string>
     <string name="example_brush">Brush teeth</string>
     <string name="example_floss">Floss</string>
@@ -24,7 +28,7 @@
     <string name="example_piano">Piano</string>
     <string name="example_progress">Progress</string>
     <string name="example_session">How did practice go?</string>
-    <string name="examples_edit_later">Keep what you want to track. You can change it later in Settings.</string>
+    <string name="examples_edit_later">Uncheck anything you don’t need. You can make changes later in Settings.</string>
     <string name="examples_measurement">Measure in %s</string>
     <plurals name="examples_week">
         <item quantity="one">%d minute a week</item>
