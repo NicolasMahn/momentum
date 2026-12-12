@@ -452,7 +452,12 @@ private class StatisticsExportWriter(
         heading(text(settings.viewLabel()))
         val stayingAway = settings.trackedSubstances.filter { settings.isStayingAway(it.id) }
         val tracking = settings.trackedSubstances.filterNot { settings.isStayingAway(it.id) }
-        line(t(R.string.statistics_export_goal, t(if (settings.goal.current == SubstanceGoal.StayingAway) R.string.statistics_export_substances_staying_away else R.string.statistics_export_substances_logging)))
+        val goal = when {
+            settings.goal.current == SubstanceGoal.Logging -> R.string.statistics_export_substances_logging
+            settings.exceptionsOnly.current -> R.string.statistics_export_substances_staying_away
+            else -> R.string.statistics_export_substances_check_in
+        }
+        line(t(R.string.statistics_export_goal, t(goal)))
         if (stayingAway.isNotEmpty()) {
             val names = stayingAway.joinToString(", ") { substance ->
                 val label = text(substance.label())

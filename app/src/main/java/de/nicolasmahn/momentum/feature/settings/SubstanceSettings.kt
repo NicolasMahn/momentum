@@ -473,7 +473,7 @@ private fun AddOwnSubstance(draft: SubstanceSettingsDraft) {
 
 /**
  * Whether one tracked substance is stayed away from, so its stat counts days without and a use of
- * it is a gap under the staying-away goal, or just tracked, so its stat only says when it was last
+ * it is a gap on chosen weekdays under the staying-away goal, or just tracked, so its stat says when it was last
  * logged and logging it never costs anything.
  */
 @Composable

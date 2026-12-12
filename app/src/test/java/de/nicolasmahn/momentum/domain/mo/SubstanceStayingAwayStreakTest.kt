@@ -120,6 +120,14 @@ class SubstanceStayingAwayStreakTest {
             val streak = habitStreak(configured, substancesOnly, friday)
             assertEquals(listOf(MoDayMark.Protected, MoDayMark.Perfect) + List(3) { MoDayMark.NothingDue }, streak.week.take(5))
             assertNull(substanceProgressOn(streak))
+            assertEquals(
+                MoStreakStanding(passes = 0, passCapacity = 3, nextToken = MoTokenProgress(1, 7), openToday = false, keptToday = false),
+                streak.standings[SubstancesTrackerRef],
+            )
+            assertEquals(
+                mapOf(monday to MoStatus.Missed, tuesday to MoStatus.Kept),
+                MoLedger.of(configured, substancesOnly, friday).history(SubstancesTrackerRef),
+            )
         }
     }
 

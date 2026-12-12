@@ -54,7 +54,7 @@ internal object SubstanceRuntime : TrackerRuntimeProvider {
                 assumedOn = { day ->
                     substanceRecordJudgedOn(day).let { recorded ->
                         substances.goal.on(recorded) == SubstanceGoal.StayingAway &&
-                            substances.asksOn(recorded) && substances.exceptionsOnly.on(recorded) && substances.keepsOn(recorded, records) &&
+                            substances.exceptionsOnly.on(recorded) && substances.keepsOn(recorded, records) &&
                             !records.isSubstancesLogged(recorded)
                     }
                 },
@@ -86,7 +86,12 @@ private fun SubstanceSettings.trackerReward(
         SubstancesTrackerRef, today, bank::rulesOn, bank.periods?.firstOrNull()?.from, visibility,
         openOn = { day -> if (keepsOn(substanceRecordJudgedOn(day), records)) 0 else 1 },
         takesPartOn = { day -> bank.takesPartOn(day) && asksOn(substanceRecordJudgedOn(day)) },
-        bankShownOn = { day -> visibility.on(day) && bank.takesPartOn(day) && asksOn(substanceRecordJudgedOn(day)) },
+        // A scheduled rest day keeps the bank and Mo's history visible, even with nothing due.
+        bankShownOn = { day ->
+            val recorded = substanceRecordJudgedOn(day)
+            visibility.on(day) && bank.takesPartOn(day) &&
+                (goal.on(recorded) == SubstanceGoal.Logging || stayingAway.on(recorded).isNotEmpty())
+        },
         excusedOn = { day -> substanceRecordJudgedOn(day).let { holidays.isHoliday(it) && whenAway.on(it) == WhenAway.Excused } },
     )
 }

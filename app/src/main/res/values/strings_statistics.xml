@@ -215,7 +215,8 @@
     <string name="statistics_export_questions_title">- Questions:</string>
     <!-- Substances. -->
     <string name="statistics_export_substances_logging">each day logged the morning after, with its uses or \"none\". Any record keeps the day.</string>
-    <string name="statistics_export_substances_staying_away">Only selected days count. A use counts against the goal only on a day chosen for that substance.</string>
+    <string name="statistics_export_substances_staying_away">Checked the next day. A planned day counts without an entry unless you used a substance you planned to avoid that day.</string>
+    <string name="statistics_export_substances_check_in">Checked the next day. A planned day needs an entry with no use of a substance you planned to avoid that day.</string>
     <string name="statistics_export_substance_days">%1$s (%2$s)</string>
     <string name="statistics_export_staying_away">- Staying away from: %s.</string>
     <string name="statistics_export_just_tracking">- Just tracking: %s.</string>
