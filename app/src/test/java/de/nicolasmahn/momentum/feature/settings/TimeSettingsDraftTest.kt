@@ -283,42 +283,16 @@ class TimeSettingsDraftTest {
         return requireNotNull(TimeSetupState.Saver.restore(saved))
     }
 
-    /**
-     * The setup walks the four parts. Look opens with the starter's name and waits only once it
-     * is cleared, and Goal for a goal that can be one; Create waits for both, hands over the
-     * starter with the edits made, and creates once.
-     */
     @Test fun theSetupWaitsForANameAndAGoalAndCreatesOnce() {
         val state = setup()
-        assertEquals(listOf(ChecklistPage.Look, ChecklistPage.Items, ChecklistPage.Reminders, ChecklistPage.Streak), state.steps.parts)
-        assertEquals(state.starter.label, state.name)
-        assertTrue(state.canContinue)
         assertFalse(state.touched)
-        state.rename(null)
-        assertFalse(state.canContinue)
         assertFalse(state.canCreate)
         assertEquals(ViewWrite.NotStored, state.create { _, _ -> error("Nothing is created without a name.") })
 
         state.rename("Piano")
-        assertTrue(state.canContinue && state.touched)
-        state.next()
-        assertEquals(ChecklistPage.Items, state.steps.step)
         state.form.typeGoal("lots")
-        assertFalse(state.canContinue)
         assertFalse(state.canCreate)
-        state.next()
-        assertEquals(ChecklistPage.Items, state.steps.step)
         state.form.typeGoal("90")
-        state.next()
-        state.form.setRemind(true)
-        state.next()
-        state.form.takePart(true)
-        assertTrue(state.canCreate)
-        // A step's percent that cannot be one holds Create, as a goal that cannot be one does.
-        state.form.typeStepPercent(1, "half")
-        assertFalse(state.canContinue)
-        assertFalse(state.canCreate)
-        state.form.typeStepPercent(1, "150")
         assertTrue(state.canCreate)
 
         var created = 0
@@ -329,7 +303,7 @@ class TimeSettingsDraftTest {
             assertEquals("Piano", made.label)
             assertEquals(Dated.always(90), made.goal)
             assertEquals(listOf(RewardPeriod(today)), made.rewards?.periods)
-            assertTrue(made.checkpoint?.remind == true)
+            assertEquals(false, made.checkpoint?.remind)
             ViewWrite.Stored
         }
         assertEquals(ViewWrite.Stored, state.create(store))
@@ -338,11 +312,10 @@ class TimeSettingsDraftTest {
         assertFalse(state.touched)
     }
 
-    /** A setup under way survives process death with the ID its view will have, its step, its name and a goal that was refused. */
+    /** A setup under way survives process death with the ID its view will have, its name and a goal that was refused. */
     @Test fun aSetupUnderWaySurvivesProcessDeath() {
         val state = setup()
         state.rename("Piano")
-        state.next()
         state.form.typeGoal("lots")
 
         val restored = state.restored()
@@ -350,7 +323,6 @@ class TimeSettingsDraftTest {
         assertEquals(state.starter, restored.starter)
         assertEquals("Piano", restored.name)
         assertTrue(restored.nameTouched)
-        assertEquals(ChecklistPage.Items, restored.steps.step)
         assertTrue(restored.form.goalRefused)
         assertFalse(restored.canCreate)
         restored.form.typeGoal("45")

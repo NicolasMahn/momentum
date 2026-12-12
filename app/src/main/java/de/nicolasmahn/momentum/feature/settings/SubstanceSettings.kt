@@ -217,8 +217,6 @@ internal fun SubstanceSettingsPage(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
-    /** Saving switches Substances on, as in the first start, so Save is offered even with nothing edited. */
-    switchesOn: Boolean = false,
     /** The part the page opens on: Look, as every view's does, unless a host shows another first, as Settings does while nothing is tracked. */
     opensOn: ChecklistPage = ChecklistPage.Look,
 ) {
@@ -264,7 +262,7 @@ internal fun SubstanceSettingsPage(
                         error = R.string.substance_settings_error_save_failed
                     }
                 },
-                ready = draft.canSave || (switchesOn && !draft.heldBack),
+                ready = draft.canSave,
                 testTag = "substance_settings_save",
             )
         },

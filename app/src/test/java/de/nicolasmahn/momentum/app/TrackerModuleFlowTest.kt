@@ -161,8 +161,10 @@ class TrackerModuleFlowTest {
         compose.onNodeWithTag("counter_setup").assertExists()
 
         click("top_back")
-        compose.onNodeWithTag("settings_group_counter_water").assertExists()
+        compose.onNodeWithTag("counter_new").assertExists()
         compose.onNodeWithTag("counter_setup").assertDoesNotExist()
+        click("top_back")
+        compose.onNodeWithTag("settings_group_counter_water").assertExists()
     }
 
     @Test

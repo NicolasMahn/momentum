@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -152,6 +153,7 @@ internal fun ActivitiesPart(
     level: ActivitiesLevel,
     onLevel: (ActivitiesLevel) -> Unit,
     testTag: String,
+    allowRemoval: Boolean = true,
 ) {
     val shown = level.shownIn(view)
     BackHandler(enabled = shown != ActivitiesLevel.List) { onLevel(shown.up) }
@@ -190,7 +192,7 @@ internal fun ActivitiesPart(
                 named = named,
                 testTag = testTag,
                 onOpenDay = { onLevel(ActivitiesLevel.Day(shown.activityId, it)) },
-                onRemoved = { onLevel(ActivitiesLevel.List) },
+                onRemoved = if (allowRemoval) ({ onLevel(ActivitiesLevel.List) }) else null,
             )
         }
         is ActivitiesLevel.Day -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -320,7 +322,7 @@ private fun ActivityPage(
     named: NamedActivityIds,
     testTag: String,
     onOpenDay: (String) -> Unit,
-    onRemoved: () -> Unit,
+    onRemoved: (() -> Unit)?,
 ) {
     val tag = "${testTag}_activity_${activity.id}"
     val key = activityKey(activity.id)
@@ -351,7 +353,7 @@ private fun ActivityPage(
             }
         }
         RoutineRows(view = view, activity = activity, draft = draft, named = named, rowTag = tag, testTag = testTag, onOpenDay = onOpenDay)
-        RemoveRow(
+        if (onRemoved != null) RemoveRow(
             text = stringResource(R.string.checklist_editor_remove, activity.label),
             testTag = "${tag}_remove",
         ) { if (draft.removeActivity(activity.id)) onRemoved() }
@@ -381,9 +383,13 @@ private fun RoutineRows(
 ) {
     val exerciseWord = stringResource(R.string.activity_settings_exercise_name)
     val routine = activity.routine
-    // A day's letter follows every day the routine ever had, so no two days are lettered alike.
-    val newDayLabel = stringResource(R.string.activity_settings_day_lettered, dayLetter(routine?.days?.size ?: 0))
+    val resources = LocalResources.current
     fun addDay() {
+        // A discarded draft day has no history. A saved day keeps its letter, even after removal.
+        val labels = routine?.days.orEmpty().filter { !it.removed || draft.stored.routineDay(it.id) != null }.map { it.label }
+        val newDayLabel = generateSequence(labels.size) { it + 1 }
+            .map { resources.getString(R.string.activity_settings_day_lettered, dayLetter(it)) }
+            .first { it !in labels }
         if (draft.addRoutineDay(activity.id, newDayLabel, exerciseWord, named)) {
             draft.edited.activity(activity.id)?.routine?.retainedDays?.lastOrNull()?.let { onOpenDay(it.id) }
         }
@@ -443,7 +449,7 @@ private fun daySummary(exercises: Int, sets: Int): String = listOf(
     pluralStringResource(R.plurals.activity_sets, sets, sets),
 ).joinToString(" · ")
 
-/** A day's letter by its place among every day the routine ever had: A, B, C, …, and a number once the alphabet is spent. */
+/** A, B, C, …, and a number once the alphabet is spent. */
 private fun dayLetter(index: Int): String = if (index < Alphabet) ('A' + index).toString() else (index + 1).toString()
 
 private const val Alphabet = 26

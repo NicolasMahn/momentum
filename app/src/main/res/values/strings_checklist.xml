@@ -206,22 +206,15 @@
     <!-- Under a reminder's preview when everything due at the checkpoint today logs only misses: a miss is never reminded of. -->
     <string name="checklist_editor_reminder_only_misses">Everything due here only logs misses, so no reminder goes out.</string>
 
-    <!-- The guided setup of a new checklist: four numbered steps, created on the last. -->
-    <!-- A step's tab. %1$d: its number, %2$s: the page's name, for example "Look". -->
-    <string name="checklist_setup_step">%1$d %2$s</string>
     <string name="checklist_setup_next">Next</string>
     <string name="checklist_setup_create">Create checklist</string>
     <!-- Leaving the setup before the checklist is created. -->
     <string name="checklist_setup_discard_title">Discard the new checklist?</string>
     <string name="checklist_setup_discard_message">Nothing is saved until you create it.</string>
-    <!-- On the bar under the Items step while Next waits for an item. -->
-    <string name="checklist_setup_items_needed">Add at least one item to continue</string>
-    <!-- On the bar while Next or Create wait for a field: an item whose name was cleared, or text typed into "New item" but not added. -->
-    <string name="checklist_setup_names_needed">Give every item a name to continue</string>
-    <string name="checklist_setup_checkpoint_names_needed">Give every checkpoint a name to continue</string>
-    <string name="checklist_setup_checkpoint_items_needed">Add an item to every checkpoint to continue</string>
+    <string name="checklist_setup_items_needed">Enter at least one item</string>
+    <string name="checklist_setup_checkpoint_names_needed">Name each time of day</string>
+    <string name="checklist_setup_checkpoint_items_needed">Enter an item for each time of day</string>
     <string name="checklist_editor_checkpoint_items_needed">Add an item to every checkpoint to save</string>
-    <string name="checklist_setup_text_pending">Add or clear what you typed to continue</string>
 
     <!-- The icons a checklist can wear. -->
     <string name="checklist_icon_medication">Medicine</string>
@@ -301,13 +294,8 @@
     <string name="checklist_motif_reading">Reading</string>
     <string name="checklist_motif_scale">Scale</string>
     <string name="checklist_icon_schedule">Clock</string>
-    <string name="checklist_schedule_destination">Schedule</string>
-    <string name="checklist_schedule_settings_new">New schedule</string>
-    <string name="checklist_schedule_new_label">Schedule</string>
-    <string name="checklist_schedule_create">Create schedule</string>
     <string name="checklist_schedule_save">Save schedule</string>
     <string name="checklist_schedule_last_item">Every checkpoint keeps at least one item.</string>
-    <string name="checklist_schedule_discard_title">Discard the new schedule?</string>
     <string name="checklist_icon_star">Star</string>
     <string name="checklist_icon_coffee">Coffee</string>
     <string name="checklist_icon_calendar">Calendar</string>

@@ -17,20 +17,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import de.nicolasmahn.momentum.app.AppDestination
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The gallery shows a questions view's setup at each of its four steps, a made view's page and
- * Eating's on each of their four parts, and the Questions part as a made view's draft changes it
- * and with long fully stored prompts. Each specimen is the real component, opened
- * where its name says.
- */
 @RunWith(RobolectricTestRunner::class)
 class QuestionsSettingsSpecimensTest {
     @get:Rule
@@ -53,28 +45,15 @@ class QuestionsSettingsSpecimensTest {
     fun theSetupAndThePageOpenWhereTheirNamesSay() {
         compose.setContent { WorkoutTrackerTheme { shown?.let { specimen -> key(specimen.name) { specimen.content() } } } }
 
-        show("QuestionsSetup, step 1 Look")
-        compose.onNodeWithTag("questions_setup_tab_look").assertIsSelected().assertTextEquals("1 Look")
-        compose.onNodeWithTag("questions_setup_tab_questions").assertTextEquals("2 Questions").assertIsEnabled()
-        compose.onNodeWithTag("questions_setup_next").assertIsEnabled()
-
-        show("QuestionsSetup, step 2 Questions")
-        compose.onNodeWithTag("questions_setup_tab_questions").assertIsSelected()
-        // A step that is not ready says why only when its button is pressed.
-        compose.onNodeWithTag("questions_setup_next").performClick()
+        show("QuestionsSetup")
+        compose.onNodeWithTag("questions_setup_create").assertIsNotEnabled()
+        compose.onNodeWithTag("questions_setup_name").performTextReplacement("Example")
+        compose.onNodeWithTag("questions_setup_question_0").assertExists()
+        compose.onNodeWithTag("questions_setup_create").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("questions_setup_hint").assertExists()
-        compose.onNodeWithTag("questions_setup_next").assertIsNotEnabled()
-        compose.onNodeWithTag("questions_setup_add_question").assertExists()
-
-        show("QuestionsSetup, step 3 Reminders")
-        compose.onNodeWithTag("questions_setup_tab_reminders").assertIsSelected().assertTextEquals("3 Reminders")
-        compose.onNodeWithTag("questions_setup_reminder_preview_title").assertTextEquals("Sleep")
-        compose.onNodeWithTag("questions_setup_next").assertIsEnabled()
-
-        show("QuestionsSetup, step 4 Streak")
-        compose.onNodeWithTag("questions_setup_tab_streak").assertIsSelected().assertTextEquals("4 Streak")
-        compose.onNodeWithTag("questions_setup_rewards").assertIsOn()
+        compose.onNodeWithTag("questions_setup_question_0").performTextReplacement("How was today?")
+        compose.onNodeWithTag("questions_setup_question_1").assertExists()
         compose.onNodeWithTag("questions_setup_create").assertIsEnabled()
 
         show("MadeQuestionsSettingsPage, Look")

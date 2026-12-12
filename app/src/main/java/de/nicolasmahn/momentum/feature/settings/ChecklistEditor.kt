@@ -55,9 +55,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -133,7 +131,7 @@ import java.util.Locale
 /**
  * The parts a view's settings page can have, in the one order every page shows them in: what the
  * view is called and how it looks, what is on it, when it reminds, and how it counts. A view shows
- * the parts it has; a checklist has all four, and its setup walks them as its steps.
+ * the parts it has. A checklist has all four.
  */
 internal enum class ChecklistPage(@StringRes val label: Int) {
     Look(R.string.checklist_editor_tab_look),
@@ -376,10 +374,8 @@ internal fun ChecklistEditor(
 }
 
 /**
- * One part of a checklist's page, the editor's and the setup's alike, over the [checklist] as it is
- * being changed. Its fields tell [form] what they hold that is not in the checklist yet. [nameField] is
- * the Look page's name, which the editor and the setup keep differently. [onSendTest] sends a
- * checkpoint's reminder now, as the Reminders page previews it; null while none can be sent.
+ * The editor's fields tell [form] what they hold that is not in the checklist yet.
+ * [onSendTest] sends a checkpoint's reminder now, as the Reminders page previews it.
  */
 @Composable
 internal fun ChecklistPageContent(
@@ -557,7 +553,7 @@ internal fun ChecklistPageContent(
 }
 
 /** A new checkpoint checks at noon until its time is set. */
-private val NewCheckpointTime = CheckpointTime.Fixed(LocalTime.NOON)
+internal val NewCheckpointTime = CheckpointTime.Fixed(LocalTime.NOON)
 
 /** The fields something new is named in, by which the draft knows text not yet added. */
 internal const val AddItemField = "checklist_editor_add_item"
@@ -1654,9 +1650,6 @@ internal class NameFieldText(text: String, typed: Boolean = false) {
  * field nothing was typed into, or whose typing is stored ([settled]), shows the latest [name].
  * A draft that keeps what the field holds while it is out of sight hears it as typed through
  * [onText], and hands it back as [name] with [settled] on.
- *
- * A setup opens on a name it suggests; while [suggested] holds, that name is shown selected whole,
- * so typing replaces it instead of joining it.
  */
 @Composable
 internal fun NameField(
@@ -1671,7 +1664,7 @@ internal fun NameField(
     missingShown: Boolean = true,
     error: String? = null,
     onText: (String) -> Unit = {},
-    suggested: Boolean? = null,
+    imeAction: ImeAction = ImeAction.Done,
 ) {
     val field = rememberSaveable(key, saver = NameFieldText.Saver) { NameFieldText(name.orEmpty()) }
     field.follow(name, settled)
@@ -1683,39 +1676,15 @@ internal fun NameField(
         onName(typed.trim().ifEmpty { null })
     }
     val shownError = if (missing) stringResource(R.string.checklist_editor_name_missing) else error
-    val keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)
-    // A field that can hold a suggestion keeps its own selection and composition for its whole
-    // life, so the switch from suggested to typed never swaps the text field under the keyboard.
-    if (suggested == null) {
-        MomentumTextField(
-            value = text,
-            onValueChange = ::type,
-            label = label,
-            error = shownError,
-            modifier = modifier.fillMaxWidth(),
-            testTag = testTag,
-            keyboardOptions = keyboard,
-        )
-    } else {
-        var edited by remember(key) { mutableStateOf(TextFieldValue(text, selection = TextRange(text.length))) }
-        val shown = when {
-            suggested -> TextFieldValue(text, selection = TextRange(0, text.length))
-            edited.text == text -> edited
-            else -> TextFieldValue(text, selection = TextRange(text.length))
-        }
-        MomentumTextField(
-            value = shown,
-            onValueChange = { changed ->
-                edited = changed
-                if (changed.text != field.text) type(changed.text)
-            },
-            label = label,
-            error = shownError,
-            modifier = modifier.fillMaxWidth(),
-            testTag = testTag,
-            keyboardOptions = keyboard,
-        )
-    }
+    MomentumTextField(
+        value = text,
+        onValueChange = ::type,
+        label = label,
+        error = shownError,
+        modifier = modifier.fillMaxWidth(),
+        testTag = testTag,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
+    )
 }
 
 /**

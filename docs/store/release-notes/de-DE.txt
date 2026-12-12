@@ -1,7 +1,1 @@
-Checklisten können wöchentlich sein (unter „Punkte“).
-Mo ist vielfach neu gezeichnet und im Widget ganz zu sehen; fehlt es, füge es neu hinzu.
-Sicherungen häufen sich nicht mehr an.
-Neues hat gleich einen Namen: behalte oder ändere ihn.
-Reading: vor Sonntag keine Erinnerung an Lesetagen; „Zz“ stellt Mo heute stumm, auch auf Home. Sonntags Haken erst beim Wochenziel, sonst deckt ein Token.
-Kalender zeigen keine Ruhetage mehr.
-Schrittweite von − und + jetzt am Messwert und im Training.
+Starte direkt mit einer Checkliste, einem Messwert, Fragen, einem Timer, Aktivitäten oder Substanzen. Oder probiere ein Beispiel von Mos Freunden aus. Du kannst mehrere Sportarten auswählen und gleich Symbole und Trainingsroutinen festlegen. Mehr fügst du auf der Startseite oder in den Einstellungen hinzu. Die neue Suche in den Einstellungen findet auch eigene Namen. Nach drei Tagen mit Einträgen fragt Momentum nach einer Sicherung, danach höchstens noch einmal.

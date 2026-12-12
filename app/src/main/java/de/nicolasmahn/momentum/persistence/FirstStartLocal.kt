@@ -2,54 +2,33 @@ package de.nicolasmahn.momentum.persistence
 
 import android.content.Context
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
+import de.nicolasmahn.momentum.domain.settings.canCreateActivity
+import de.nicolasmahn.momentum.domain.settings.canCreateSubstances
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 
-/**
- * Where this installation stands with its first start: begun, which holds until it is answered
- * however much is set up meanwhile, or answered. Neither is a record, so neither is backed up nor
- * synced: a restored phone has records or views, which keeps the first start away by itself
- * ([waitsFor]).
- */
+/** Local to this installation. Restoring even one configured view also ends first start. */
 internal class FirstStartLocal(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences(PreferencesName, Context.MODE_PRIVATE)
+    private val preferences = context.applicationContext.getSharedPreferences("momentum_first_start", Context.MODE_PRIVATE)
 
-    /**
-     * Whether the first start comes before Home: begun and not answered, or never answered here
-     * with nothing made, recorded or turned on yet. Anything of that means someone has been here,
-     * as on a restored phone. A first start found waiting is marked begun, so what is set up in it
-     * never ends it before it is answered, across a rotation or a restart; a backup restored in
-     * it brings records, which answer it.
-     */
-    fun waitsFor(state: AppState, visibility: FeatureVisibilitySettings): Boolean {
-        if (preferences.getBoolean(AnsweredKey, false)) return false
-        if (preferences.getBoolean(BegunKey, false)) {
-            // The first start shows only Settings, where nothing is recorded, so records found
-            // now came from a restored backup: that installation was set up long ago.
-            if (!state.hasRecords) return true
-            answer()
-            return false
-        }
-        val waits = state.isUntouched() && visibility == NewInstallationVisibility
-        if (waits) preferences.edit().putBoolean(BegunKey, true).apply()
-        return waits
+    fun waitsFor(state: AppState, visibility: FeatureVisibilitySettings, workout: WorkoutReminderSettings): Boolean {
+        if (preferences.getBoolean("answered", false)) return false
+        if (visibility == NewInstallationVisibility && state.isUntouched(workout)) return true
+        answer()
+        return false
     }
 
     fun answer() {
-        preferences.edit().putBoolean(AnsweredKey, true).remove(BegunKey).apply()
-    }
-
-    private companion object {
-        const val PreferencesName = "momentum_first_start"
-        const val AnsweredKey = "answered"
-        const val BegunKey = "begun"
+        preferences.edit().putBoolean("answered", true).apply()
     }
 }
 
 /** Nothing made and nothing recorded: what a new installation holds. */
-internal fun AppState.isUntouched(): Boolean =
+internal fun AppState.isUntouched(workout: WorkoutReminderSettings = WorkoutReminderSettings()): Boolean =
     checklists.isEmpty() && measurements.isEmpty() && questions.isEmpty() && time.isEmpty() &&
-        activity?.activities.isNullOrEmpty() && !hasRecords
+        NewInstallationVisibility.canCreateActivity(activity, workout) &&
+        NewInstallationVisibility.canCreateSubstances(substances) && !hasRecords
 
 /** Whether anything at all has been recorded, of any view. */
 internal val AppState.hasRecords: Boolean

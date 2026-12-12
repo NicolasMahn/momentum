@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
+import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.core.ui.appPlaceViewColors
 import de.nicolasmahn.momentum.core.ui.momentumScrollFades
@@ -96,6 +97,8 @@ internal fun HomeScreen(
     nowMinute: Int = 0,
     onOpenStatistics: () -> Unit,
     onOpenSettings: () -> Unit,
+    onTrackNew: () -> Unit = {},
+    backupPrompt: @Composable () -> Unit = {},
     /** Shares the streak as a picture, with Mo as [look] shows him. */
     onShareStreak: (MoLook) -> Unit = {},
     /** Hands the statistics export to the share sheet, for an agent to reason about. */
@@ -189,6 +192,15 @@ internal fun HomeScreen(
                             testTag = row.testTag,
                         )
                     }
+                    // Keep the first record in reach even on small screens.
+                    backupPrompt()
+                    MomentumButton(
+                        text = stringResource(R.string.settings_new),
+                        onClick = onTrackNew,
+                        variant = MomentumButtonVariant.Quiet,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "home_new",
+                    )
                 }
                 HomeBottomBar(onOpenStatistics = onOpenStatistics, onOpenSettings = onOpenSettings)
             }

@@ -18,7 +18,6 @@ import de.nicolasmahn.momentum.domain.checklist.MoMotif
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
-import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.time.TimeConfiguration
 import de.nicolasmahn.momentum.domain.time.TimeEdit
 import de.nicolasmahn.momentum.domain.time.TimeLog
@@ -37,7 +36,6 @@ import de.nicolasmahn.momentum.feature.settings.MoFlavorPicker
 import de.nicolasmahn.momentum.feature.settings.TimeGoalPart
 import de.nicolasmahn.momentum.feature.settings.TimeSettingsDraft
 import de.nicolasmahn.momentum.feature.settings.TimeSetup
-import de.nicolasmahn.momentum.feature.settings.TimeSetupState
 import de.nicolasmahn.momentum.feature.settings.TimeStreak
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.reminder.TestReminder
@@ -45,19 +43,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * A time view in Settings: its setup at each of its four steps, a made view's page and Reading's
+ * A time view in Settings: its creation page, a made view's page and Reading's
  * on each of their four parts, and the two parts of its own on their own, Goal and Streak, the
  * Goal with one step and with five as well, and the Streak as a made view has it, as Reading has
  * it, with one step, with five and with a percent its step may not have; and Mo's flavor, the
  * control a checklist's Look part and a time view's share, with the motifs each offers.
  */
 internal val timeSettingsSpecimens = listOf(
-    // The setup as it opens, then on Goal with its name, on Reminders with ninety minutes a week,
-    // and on Streak with the reminder on and counting toward the streak, where Create waits.
-    GallerySpecimen("TimeSetup, step 1 Look") { TimeSetupSpecimen(ChecklistPage.Look) },
-    GallerySpecimen("TimeSetup, step 2 Goal") { TimeSetupSpecimen(ChecklistPage.Items) },
-    GallerySpecimen("TimeSetup, step 3 Reminders") { TimeSetupSpecimen(ChecklistPage.Reminders) },
-    GallerySpecimen("TimeSetup, step 4 Streak") { TimeSetupSpecimen(ChecklistPage.Streak) },
+    GallerySpecimen("TimeSetup") { TimeSetupSpecimen() },
     // The page on each of its parts: Look and Goal as it was made, Reminders with the reminder on
     // before sleep, and Streak a week after it joined, not due on holiday.
     GallerySpecimen("MadeTimeSettingsPage, Look") { MadeTimeSettingsPageSpecimen(ChecklistPage.Look) },
@@ -85,50 +78,25 @@ internal val timeSettingsSpecimens = listOf(
     GallerySpecimen("MoFlavorPicker, a checklist's flavors") { MoFlavorPickerSpecimen(MoMotif.entries, testTag = "gallery_checklist_flavor") },
 )
 
-/**
- * The real setup of a new time view at one of its four steps, from the starter the app would hand
- * it beside Reading alone: the timer, an hour a week, the first starter color. On Look it is as it
- * opens, under the kind's name, so Next can go on and the two steps after Goal wait. On Goal it has
- * its name; on Reminders ninety minutes a week too; on Streak the reminder is on before sleep as
- * well and it counts toward the streak, so Create is ready. Every step can be walked on from
- * there, and Create keeps the result on show.
- */
 @Composable
-private fun TimeSetupSpecimen(step: ChecklistPage) {
+private fun TimeSetupSpecimen() {
     val today = requireNotNull(parseDateKey(FixtureTodayKey))
     val starter = remember { AppState(time = listOf(DemoReadingTime)).starterTime("Time") }
-    val state = remember {
-        val named = listOf(TimeEdit.Rename("Piano"))
-        val asking = named + TimeEdit.SetGoal(90)
-        val reminding = listOf(TimeEdit.SetRemind(true), TimeEdit.SetReminderTime(CheckpointTime.BeforeSleep(60)), TimeEdit.JoinRewards)
-        when (step) {
-            ChecklistPage.Look -> TimeSetupState(starter, today)
-            ChecklistPage.Items -> TimeSetupState(TimeSettingsDraft(starter, today, named), name = "Piano", nameTouched = true, step = step)
-            ChecklistPage.Reminders -> TimeSetupState(TimeSettingsDraft(starter, today, asking), name = "Piano", nameTouched = true, step = step)
-            ChecklistPage.Streak -> TimeSetupState(TimeSettingsDraft(starter, today, asking + reminding), name = "Piano", nameTouched = true, step = step)
-        }
-    }
     var created by remember { mutableStateOf<TimeConfiguration?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenFrame(height = 860.dp) {
             TimeSetup(
                 starter = { starter },
                 today = today,
-                bedtime = Bedtime(LocalTime.of(7, 0), fixedBedtime = null),
-                daysOff = HolidaySchedule(),
                 onCreate = { made, edits ->
                     created = made.applyingEdits(edits, today)
                     ViewWrite.Stored
                 },
                 onClose = {},
-                reminderRow = { edited, _, onRemindChange -> SpecimenReminderRow(edited.checkpoint?.remind == true, onRemindChange) },
-                // The gallery posts nothing: Settings owns the sending and its permission.
-                onSendTest = {},
                 // The specimen is its own page: nothing asks it to leave.
                 leaveRequested = false,
                 onLeaveAnswered = {},
                 onUnsavedWorkChange = {},
-                state = state,
             )
         }
         created?.let { view ->

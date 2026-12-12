@@ -72,12 +72,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * A questions view a person makes, through the app as a person meets it: made in Settings in four
- * steps, answered, changed and removed on its own screen beside Eating, changed on its page,
- * hidden and shown again, in the streak with its socket and its coin, reminded of, and deleted
- * with its answers. The stored state is the proof, and Eating's entries are read before and after.
- */
 class QuestionsFlowTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -138,13 +132,13 @@ class QuestionsFlowTest {
 
     private fun tileNamed(tag: String, name: String) = composeRule.onNode(hasTestTag(tag) and hasAnyDescendant(hasText(name)), useUnmergedTree = true)
 
-    /** From the Settings list, which Create, Save and Delete return to. */
+    /** Open the editor from Settings. */
     private fun openPage(view: QuestionsConfiguration) {
         composeRule.onNodeWithTag("settings_group_questions_${view.id}").performScrollTo().performClick()
         composeRule.onNodeWithTag("questions_settings").assertIsDisplayed()
     }
 
-    /** A part of a page or a step of a setup, which sits in the page's scroll; the bar's buttons are pinned and pressed directly. */
+    /** A tab scrolls with the editor. The action bar stays pinned. */
     private fun openPart(tag: String) {
         composeRule.onNodeWithTag(tag).performScrollTo().performClick()
         composeRule.onNodeWithTag(tag).assertIsSelected()
@@ -169,14 +163,8 @@ class QuestionsFlowTest {
 
     private fun entriesOf(view: QuestionsConfiguration) = state.questionEntries.filter { it.viewId == view.id }.map { it.dateKey to it.answers }
 
-    /**
-     * "Track something new" has a third card, Questions, whose setup walks Look, Questions,
-     * Reminders and Streak. Look waits for a name; Questions for the text of its one question,
-     * which starts with five answers; Create, on the last step, stores the view and nothing else.
-     * Its row is in the Settings list with its switch on, and its tile on Home opens its screen.
-     */
     @Test
-    fun aQuestionsViewIsMadeInFourStepsAndHasItsRowAndItsTile() {
+    fun aQuestionsViewIsCreatedOnOnePageAndHasItsRowAndItsTile() {
         setApp()
         tile("home_settings").performClick()
         press("settings_new")
@@ -185,66 +173,19 @@ class QuestionsFlowTest {
         composeRule.onNodeWithTag("settings_questions_new").performClick()
         composeRule.onNodeWithTag("questions_setup").assertIsDisplayed()
 
-        fun step(number: Int, part: Int) = appString(R.string.checklist_setup_step, number, appString(part))
-        composeRule.onNodeWithTag("questions_setup_tab_look").performScrollTo().assertIsSelected().assertTextEquals(step(1, R.string.checklist_editor_tab_look))
-        composeRule.onNodeWithTag("questions_setup_tab_questions").assertIsEnabled().assertTextEquals(step(2, R.string.questions_settings_questions))
-        composeRule.onNodeWithTag("questions_setup_tab_reminders").assertIsNotEnabled().assertTextEquals(step(3, R.string.checklist_editor_tab_reminders))
-        composeRule.onNodeWithTag("questions_setup_tab_streak").assertIsNotEnabled().assertTextEquals(step(4, R.string.checklist_editor_rewards))
-        composeRule.onNodeWithTag("questions_setup_delete").assertDoesNotExist()
-        composeRule.onNodeWithTag("questions_setup_next").assertIsEnabled()
         composeRule.onNodeWithTag("questions_setup_name").performScrollTo().assert(!refused).performTextReplacement("Sleep")
-        composeRule.onNodeWithTag("questions_setup_hue_teal").performScrollTo().performClick()
-        Espresso.closeSoftKeyboard()
-        composeRule.onNodeWithTag("questions_setup_next").assertIsEnabled().performClick()
-
-        // Step 2: one question without its text, which nobody is told before typing, and Next waits with the bar saying why.
-        composeRule.onNodeWithTag("questions_setup_tab_questions").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag("questions_setup_about_today").performScrollTo().assertIsSelected()
-        val question = questionTags("questions_setup").single()
-        composeRule.onNodeWithTag("${question}_text").performScrollTo().assertInputEquals("").assert(!refused)
-        composeRule.onNodeWithTag("questions_setup_next").assertIsNotEnabled()
-        // A step that is not ready says why only when its button is pressed.
-        composeRule.onNodeWithTag("questions_setup_next").performClick()
-        composeRule.onNodeWithTag("questions_setup_hint").assertTextEquals(appString(R.string.questions_setup_text_needed))
-        composeRule.onNodeWithTag("${question}_remove").assertIsNotEnabled()
-        // The starter question has its five answers, so the button for one more is there and cannot be pressed.
-        composeRule.onNodeWithTag("${question}_add_answer").assertIsNotEnabled()
-
-        composeRule.onNodeWithTag("${question}_text").performTextReplacement("How rested do you feel?")
+        composeRule.onNodeWithTag("questions_setup_create").assertIsNotEnabled().performClick()
+        composeRule.onNodeWithTag("questions_setup_hint").assertTextEquals(appString(R.string.questions_settings_question_missing))
+        composeRule.onNodeWithTag("questions_setup_question_0").performScrollTo().performTextReplacement("How rested do you feel?")
+        composeRule.onNodeWithTag("questions_setup_question_1").assertExists()
         composeRule.onNodeWithTag("questions_setup_hint").assertDoesNotExist()
-        // Emptied again the field says what is missing, and Next waits again.
-        composeRule.onNodeWithTag("${question}_text").performTextReplacement("")
-        composeRule.onNodeWithTag("${question}_text").assert(refused)
-        composeRule.onNodeWithTag("questions_setup_next").assertIsNotEnabled()
-        composeRule.onNodeWithTag("${question}_text").performTextReplacement("How rested do you feel?")
-
-        // A second question is added and removed again with two taps; nothing is stored before Create.
         Espresso.closeSoftKeyboard()
-        press("questions_setup_add_question")
-        composeRule.onNodeWithTag("questions_setup_next").assertIsNotEnabled()
-        composeRule.onNodeWithTag("${question}_remove").performScrollTo().assertIsEnabled()
-        val added = questionTags("questions_setup").single { it != question }
-        press("${added}_remove")
-        composeRule.onNodeWithTag("${added}_text").assertExists()
-        press("${added}_remove")
-        composeRule.onNodeWithTag("${added}_text").assertDoesNotExist()
-        composeRule.runOnIdle { assertTrue(state.madeQuestions.isEmpty()) }
-        composeRule.onNodeWithTag("questions_setup_next").assertIsEnabled().performClick()
-
-        // Step 3 is a made measurement's reminder, previewed under the name just typed; step 4 creates.
-        composeRule.onNodeWithTag("questions_setup_tab_reminders").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag("questions_setup_reminder").performScrollTo().assertIsOff()
-        composeRule.onNodeWithTag("questions_setup_reminder_preview_title").performScrollTo().assertTextEquals("Sleep")
-        composeRule.onNodeWithTag("questions_setup_reminder_preview_text").assertTextEquals(appString(R.string.questions_reminder_open))
-        composeRule.onNodeWithTag("questions_setup_next").performClick()
-        composeRule.onNodeWithTag("questions_setup_tab_streak").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag("questions_setup_rewards").performScrollTo().assertIsOff().performClick()
         composeRule.onNodeWithTag("questions_setup_create").assertIsEnabled().performClick()
 
         val made = composeRule.runOnIdle { state.madeQuestions.single() }
         composeRule.runOnIdle {
             assertTrue(made.id, made.id.matches(Regex("qst_[a-z2-9]{4}")))
-            assertEquals("Sleep" to ViewHue.Teal, made.label to made.hue)
+            assertEquals("Sleep", made.label)
             assertEquals("How rested do you feel?", made.questions.single().text)
             assertEquals((1..5).map { appString(resourceOfDefaultAnswer(it)) }, made.questions.single().answers.map { it.label })
             assertEquals(LocalDate.parse(today), made.madeOn)
@@ -255,6 +196,8 @@ class QuestionsFlowTest {
 
         // Rewards invent no first record, and the streak asks for the view from today, so its tile says so; it opens its stored questions.
         composeRule.onNodeWithTag("questions_setup").assertDoesNotExist()
+        composeRule.onNodeWithTag("top_back").performClick()
+        tile("home_settings").performClick()
         tileNamed("settings_group_questions_${made.id}", "Sleep").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_feature_questions_${made.id}").performScrollTo().assertIsOn()
         composeRule.onNodeWithTag("top_back").performClick()

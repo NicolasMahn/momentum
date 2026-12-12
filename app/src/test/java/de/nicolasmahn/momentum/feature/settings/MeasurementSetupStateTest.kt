@@ -2,8 +2,6 @@ package de.nicolasmahn.momentum.feature.settings
 
 import androidx.compose.runtime.saveable.SaverScope
 import de.nicolasmahn.momentum.domain.AppState
-import de.nicolasmahn.momentum.domain.checklist.Checkpoint
-import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
@@ -47,7 +45,7 @@ class MeasurementSetupStateTest {
     @Test
     fun createWaitsForANameAndHandsOverTheStarterWithItsEdits() {
         val state = setup()
-        assertEquals("Measurement", state.name)
+        assertNull(state.name)
         assertFalse(state.showsMissingName)
         state.rename(null)
         assertFalse(state.canCreate)
@@ -62,22 +60,11 @@ class MeasurementSetupStateTest {
 
         val creations = mutableListOf<MeasurementConfiguration>()
         assertEquals(ViewWrite.Stored, state.create { starter, edits -> creations += created(starter, edits); ViewWrite.Stored })
-        assertEquals(state.starter.copy(label = "Waist", unit = "cm", step = MeasurementStep("1"), icon = ViewIcon.Heart, hue = ViewHue.Teal), creations.single())
-        assertEquals(state.form.edited, creations.single())
-        assertNull(creations.single().rewards)
+        assertEquals(state.starter.copy(label = "Waist", unit = "cm", step = MeasurementStep("1"), icon = ViewIcon.Heart, hue = ViewHue.Teal), creations.single().copy(rewards = null))
+        assertEquals(state.form.edited, creations.single().copy(rewards = null))
+        assertEquals(listOf(RewardPeriod(today)), creations.single().standardRewards?.periods)
         assertEquals(Dated.always(WhenAway.Due), creations.single().whenAway)
         assertEquals(DefaultMeasurementCheckpoint, creations.single().checkpoint)
-    }
-
-    /** Left as it opened, the name is the kind's: Create stores it with no rename among the edits. */
-    @Test
-    fun anUntouchedNameIsCreatedAsTheKindsName() {
-        val state = setup()
-        assertFalse(state.touched)
-        val creations = mutableListOf<MeasurementConfiguration>()
-        assertEquals(ViewWrite.Stored, state.create { starter, edits -> creations += created(starter, edits); ViewWrite.Stored })
-        assertEquals("Measurement", creations.single().label)
-        assertTrue(state.form.edits.none { it is MeasurementEdit.Rename })
     }
 
     /** A second press after the first succeeded creates nothing more. */
@@ -108,142 +95,6 @@ class MeasurementSetupStateTest {
         assertEquals(ViewWrite.Stored, state.create { starter, _ -> handedOver += starter.id; ViewWrite.Stored })
         assertEquals(listOf(id), handedOver)
     }
-
-    /**
-     * The setup walks the four parts of a measurement's page as steps 1 to 4. Look waits for a
-     * name alone; Unit for a unit that can be stored and a step that is one; Reminders and Streak
-     * wait for nothing. A step ahead is held back until its turn, and going back holds the later
-     * ones back again.
-     */
-    @Test
-    fun theFourStepsAreNumberedLookWaitsForANameAndUnitForAUnitAndAStep() {
-        val state = setup()
-        assertEquals(listOf(ChecklistPage.Look, ChecklistPage.Items, ChecklistPage.Reminders, ChecklistPage.Streak), state.steps.parts)
-        assertEquals(listOf(1, 2, 3, 4), state.steps.parts.map(state.steps::numberOf))
-        assertEquals(ChecklistPage.Look, state.steps.step)
-
-        // It opens with the kind's name; cleared, Next does nothing, and no later step can be opened.
-        assertEquals("Measurement", state.name)
-        assertTrue(state.canContinue)
-        state.rename(null)
-        assertFalse(state.canContinue)
-        state.next()
-        state.steps.show(ChecklistPage.Streak)
-        assertEquals(ChecklistPage.Look, state.steps.step)
-
-        // A name is all Look waits for: a unit that cannot be stored is the next step's to say.
-        state.rename("Waist")
-        assertTrue(state.canContinue)
-        state.form.typeUnit(tooLong)
-        assertTrue(state.isComplete(ChecklistPage.Look))
-        assertTrue(state.canContinue)
-        state.next()
-        assertEquals(ChecklistPage.Items, state.steps.step)
-
-        // Unit waits for a unit that can be stored.
-        assertFalse(state.canContinue)
-        state.next()
-        assertEquals(ChecklistPage.Items, state.steps.step)
-        state.form.typeUnit("cm")
-        assertTrue(state.canContinue)
-        state.form.typeUnit(tooLong)
-        assertFalse(state.canContinue)
-        state.form.typeUnit("cm")
-
-        state.next()
-        assertEquals(ChecklistPage.Reminders, state.steps.step)
-        assertTrue(state.canContinue)
-        assertFalse(state.steps.isLast)
-        state.next()
-        assertEquals(ChecklistPage.Streak, state.steps.step)
-        assertTrue(state.steps.isLast)
-        assertTrue(state.canCreate)
-        state.next()
-        assertEquals(ChecklistPage.Streak, state.steps.step)
-
-        // Back, and a tab of a step passed, lead back; cleared on Look, the name holds Next and Create.
-        state.steps.back()
-        assertEquals(ChecklistPage.Reminders, state.steps.step)
-        state.steps.show(ChecklistPage.Look)
-        assertEquals(ChecklistPage.Look, state.steps.step)
-        assertFalse(state.steps.canShow(ChecklistPage.Items))
-        assertFalse(state.steps.canShow(ChecklistPage.Reminders))
-        state.rename(null)
-        assertFalse(state.canContinue)
-        assertFalse(state.canCreate)
-        assertEquals(listOf(false, true, true, true), state.steps.parts.map(state::isComplete))
-
-        // A refused unit holds Create back from wherever the setup stands.
-        state.rename("Waist")
-        state.form.typeUnit(tooLong)
-        assertEquals(listOf(true, false, true, true), state.steps.parts.map(state::isComplete))
-        assertFalse(state.canCreate)
-        assertTrue(state.touched)
-        state.form.typeUnit("cm")
-        assertTrue(state.canCreate)
-        val creations = mutableListOf<MeasurementConfiguration>()
-        assertEquals(ViewWrite.Stored, state.create { starter, edits -> creations += created(starter, edits); ViewWrite.Stored })
-        // The step is not asked in the setup: it is the unit's own.
-        assertEquals(state.starter.copy(label = "Waist", unit = "cm", step = MeasurementStep("0.5")), creations.single())
-    }
-
-    /** What is chosen on the Reminders and Streak steps is an edit like any other, created with the measurement on the last step. */
-    @Test
-    fun aReminderAndTheStreakChosenInTheSetupAreCreatedWithTheMeasurement() {
-        val state = setup()
-        state.rename("Waist")
-        state.next()
-        state.next()
-        assertEquals(ChecklistPage.Reminders, state.steps.step)
-        assertTrue(state.form.edit(MeasurementEdit.SetRemind(true)))
-        assertTrue(state.form.edit(MeasurementEdit.SetReminderTime(CheckpointTime.AfterWake(15))))
-        state.next()
-        assertTrue(state.form.edit(MeasurementEdit.JoinRewards))
-        assertTrue(state.form.edit(MeasurementEdit.SetWhenAway(WhenAway.Excused)))
-
-        val creations = mutableListOf<MeasurementConfiguration>()
-        assertEquals(ViewWrite.Stored, state.create { starter, edits -> creations += created(starter, edits); ViewWrite.Stored })
-
-        val made = creations.single()
-        assertEquals(Checkpoint("day", CheckpointTime.AfterWake(15), remind = true), made.checkpoint)
-        assertEquals(listOf(RewardPeriod(today)), made.standardRewards?.periods)
-        assertEquals(WhenAway.Excused, made.whenAway.on(today))
-        assertEquals("Waist", made.label)
-    }
-
-    /** At each step the setup survives process death on that step, with its ID, its edits and what was typed. */
-    @Test
-    fun theSetupSurvivesProcessDeathAtEachStep() {
-        val state = setup()
-        state.rename("Waist")
-        state.steps.parts.forEach { step ->
-            if (step != state.steps.parts.first()) state.next()
-            when (step) {
-                ChecklistPage.Items -> {
-                    state.form.typeUnit("cm")
-                }
-                ChecklistPage.Reminders -> state.form.edit(MeasurementEdit.SetRemind(true))
-                ChecklistPage.Streak -> state.form.edit(MeasurementEdit.JoinRewards)
-                else -> Unit
-            }
-            assertEquals(step, state.steps.step)
-
-            val restored = state.restored()
-
-            assertEquals(step, restored.steps.step)
-            assertEquals(state.starter, restored.starter)
-            assertEquals(state.form.edits, restored.form.edits)
-            assertEquals("Waist", restored.name)
-            // Every step passed can still be opened, and Create still waits for the last step's turn.
-            assertEquals(state.steps.parts.map(state.steps::canShow), restored.steps.parts.map(restored.steps::canShow))
-            assertEquals(state.canCreate, restored.canCreate)
-        }
-        val creations = mutableListOf<MeasurementConfiguration>()
-        assertEquals(ViewWrite.Stored, state.restored().create { starter, edits -> creations += created(starter, edits); ViewWrite.Stored })
-        assertEquals(true, creations.single().checkpoint?.remind)
-        assertEquals(state.starter.id, creations.single().id)
-    }
-
 
     /**
      * A creation stored without the alarm it asked for is made all the same: the setup knows it
@@ -362,7 +213,7 @@ class MeasurementSetupStateTest {
         restored.form.typeUnit("km/h")
         val creations = mutableListOf<MeasurementConfiguration>()
         assertEquals(ViewWrite.Stored, restored.create { starter, edits -> creations += created(starter, edits); ViewWrite.Stored })
-        assertEquals(state.starter.copy(label = "Speed", unit = "km/h"), creations.single())
+        assertEquals(state.starter.copy(label = "Speed", unit = "km/h"), creations.single().copy(rewards = null))
 
         // An untouched setup is restored untouched.
         assertFalse(setup().restored().touched)

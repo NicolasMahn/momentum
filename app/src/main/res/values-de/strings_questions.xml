@@ -35,10 +35,7 @@
     <!-- Leaving the setup before the view is created. -->
     <string name="questions_setup_discard_title">Neue Fragen verwerfen?</string>
     <string name="questions_setup_discard_message">Nichts wird gespeichert, bis du sie erstellst.</string>
-    <!-- On the bar while the setup's Questions step, or the page's Save, waits for a question or an answer without its text. -->
-    <string name="questions_setup_text_needed">Gib jeder Frage und jeder Antwort einen Text, um weiterzugehen</string>
     <string name="questions_settings_text_needed">Gib jeder Frage und jeder Antwort einen Text, um zu speichern</string>
-    <!-- The part of the page and the step of the setup that holds the questions, where a checklist has its items. -->
     <string name="questions_settings_questions">Fragen</string>
     <!-- Over the choice of the day each day's answers are about. -->
     <string name="questions_settings_about">Diese Fragen gelten für</string>

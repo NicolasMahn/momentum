@@ -551,8 +551,6 @@ internal fun ActivitySettingsPage(
     message: String? = null,
     opensOn: ChecklistPage = LoggedViewParts.first(),
     opensAt: ActivitiesLevel = ActivitiesLevel.List,
-    /** Saving switches Activity on, so Save is offered even with nothing edited ([BuiltInViewSettingsPage]). */
-    switchesOn: Boolean = false,
 ) {
     val draft = save.configuration
     var pickingTime by rememberSaveable { mutableStateOf(false) }
@@ -575,7 +573,6 @@ internal fun ActivitySettingsPage(
         partLabel = { ActivityOwnPart.nameOf(it) },
         partTagName = ActivityOwnPart::tagNameOf,
         scrollKey = level,
-        switchesOn = switchesOn,
         // Making an activity is a setup of its own inside the part: its steps hold the bar.
         barButton = { shown ->
             val at = ActivitiesLevel.of(level)

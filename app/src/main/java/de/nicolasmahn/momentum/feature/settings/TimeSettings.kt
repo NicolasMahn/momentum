@@ -312,12 +312,6 @@ internal fun MadeTimeSettingsPage(
 /** A time view's second part holds its goal, not items. */
 internal val TimeOwnPart = OwnPart(R.string.time_settings_goal_part, tagName = "goal")
 
-/**
- * One part of a time view's page, the page's and the setup's alike, over [view] as [draft] is
- * changing it ([TimePart]), with the one reminder every logged view has: [reminderRow],
- * [onSendTest] and [onPickTime] are its Reminders part's ([LoggedViewReminder]). [nameField] is
- * Look's name, which the page and the setup keep differently. Every tag follows from [testTag].
- */
 @Composable
 internal fun MadeTimePart(
     part: ChecklistPage,
@@ -394,16 +388,7 @@ internal fun TimeGoalPart(view: TimeConfiguration, draft: TimeSettingsDraft, tod
     val steps = view.rewards?.tokenSteps?.on(today) ?: DefaultTokenSteps
     val atTheGoal = steps.steps.first().tokens
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TypedPartField(
-            text = goal.toString(),
-            key = "${view.id}/goal",
-            label = stringResource(R.string.time_settings_goal),
-            error = if (draft.goalRefused) stringResource(R.string.time_settings_goal_invalid, WeeklyGoalMinutes.first, WeeklyGoalMinutes.last) else null,
-            settled = draft.goalStored,
-            testTag = "${testTag}_goal",
-            onType = draft::typeGoal,
-            keyboardType = KeyboardType.Number,
-        )
+        TimeGoalField(goal, view.id, draft, testTag)
         EditorNote(
             text = listOfNotNull(
                 pluralStringResource(R.plurals.time_settings_goal_note, goal, goal, pluralStringResource(R.plurals.settings_tokens, atTheGoal, atTheGoal)),
@@ -569,3 +554,17 @@ internal fun stepLeadWidth(): Dp {
 
 /** The little room the percent field keeps after its content, "1000 %" or its label. */
 private val StepLeadRoom = 4.dp
+
+@Composable
+internal fun TimeGoalField(goal: Int, id: String, draft: TimeSettingsDraft, testTag: String) {
+    TypedPartField(
+        text = goal.toString(),
+        key = "$id/goal",
+        label = stringResource(R.string.time_settings_goal),
+        error = if (draft.goalRefused) stringResource(R.string.time_settings_goal_invalid, WeeklyGoalMinutes.first, WeeklyGoalMinutes.last) else null,
+        settled = draft.goalStored,
+        testTag = "${testTag}_goal",
+        onType = draft::typeGoal,
+        keyboardType = KeyboardType.Number,
+    )
+}

@@ -1,0 +1,33 @@
+<resources>
+    <string name="examples_friends">Mo\'s friends</string>
+    <string name="example_sam">Sam · Running</string>
+    <string name="example_running">Go jogging three days a week</string>
+    <string name="example_jonas">Jonas · Daily habits</string>
+    <string name="example_lena">Lena · Exam season</string>
+    <string name="example_mara">Mara · Learning piano</string>
+    <string name="example_evening">Evening routine</string>
+    <string name="example_brush">Brush teeth</string>
+    <string name="example_floss">Floss</string>
+    <string name="example_weight">Weight</string>
+    <string name="example_kg">kg</string>
+    <string name="example_reading">Reading</string>
+    <string name="example_study">Studying</string>
+    <string name="example_revision">Review</string>
+    <string name="example_cards">Go through flashcards</string>
+    <string name="example_quiz">Solve a practice problem</string>
+    <string name="example_focus">Focus</string>
+    <string name="example_study_day">How well could you concentrate?</string>
+    <string name="example_practice">Practice routine</string>
+    <string name="example_scales">Play scales</string>
+    <string name="example_piece">Work on a piece</string>
+    <string name="example_piano">Piano</string>
+    <string name="example_progress">Progress</string>
+    <string name="example_session">How did practice go?</string>
+    <string name="examples_edit_later">Keep what you want to track. You can change it later in Settings.</string>
+    <string name="examples_measurement">Measure in %s</string>
+    <plurals name="examples_week">
+        <item quantity="one">%d minute a week</item>
+        <item quantity="other">%d minutes a week</item>
+    </plurals>
+    <string name="examples_create">Create selected (%d)</string>
+</resources>

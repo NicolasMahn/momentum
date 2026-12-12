@@ -20,20 +20,19 @@ import de.nicolasmahn.momentum.feature.settings.BuiltInViewSave
 import de.nicolasmahn.momentum.feature.settings.ConfigurationDraft
 import de.nicolasmahn.momentum.feature.settings.MeasurementDraft
 import de.nicolasmahn.momentum.feature.settings.MeasurementSetup
-import de.nicolasmahn.momentum.feature.settings.MeasurementSetupState
 import de.nicolasmahn.momentum.feature.settings.MeasurementUnitPart
 import de.nicolasmahn.momentum.feature.settings.ChecklistPage
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.reminder.TestReminder
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.settings.NewViewPage
+import de.nicolasmahn.momentum.feature.settings.SettingsSearchField
 import de.nicolasmahn.momentum.feature.settings.MadeMeasurementSettingsPage
 import de.nicolasmahn.momentum.feature.settings.DailyViewStreak
 import de.nicolasmahn.momentum.feature.settings.MeasurementStreak
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
 import de.nicolasmahn.momentum.domain.measurement.MeasurementLog
-import de.nicolasmahn.momentum.domain.measurement.MeasurementStep
 import de.nicolasmahn.momentum.domain.measurement.applyingMeasurementEdits
 import de.nicolasmahn.momentum.domain.measurement.starterMeasurement
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +57,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.app.AppDestination
+import de.nicolasmahn.momentum.app.BackupPromptActions
 import de.nicolasmahn.momentum.app.HomeScreen
 import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.ViewLook
@@ -608,20 +608,16 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
 
     AppDestination.Settings -> listOf(
         GallerySpecimen("BackupWarning") { BackupWarningsSpecimen() },
+        GallerySpecimen("Search in Settings") {
+            var query by remember { mutableStateOf("Gym") }
+            SettingsSearchField(query, onChange = { query = it })
+        },
         GallerySpecimen("DaysOffSettings, holidays") { DaysOffSettingsSpecimen(DayOff.Away) },
         GallerySpecimen("DaysOffSettings, sick days") { DaysOffSettingsSpecimen(DayOff.Sick) },
         // What "Track something new" opens: a card for each kind, which here leads nowhere.
         GallerySpecimen("NewViewPage, registered counter kind") { NewViewPage(onChoose = {}, creations = listOf(remember { counterTrackerCreation() })) },
     ) + sleepSettingsSpecimens + reminderNotificationSpecimens
 
-    // Every page here is built on ViewSettingsFrame, and between them they show its states:
-    // Delete working (Care, Weight, Eating, Reading, and views of their kinds a person made),
-    // Delete disabled with its reason (Substances, Activity), an error on the bar, the steps of a
-    // setup, four for a checklist, a measurement, a questions view and a time view on the one
-    // stepping, a page with a measurement's four parts (Weight, a measurement of its own), one
-    // with a questions view's four (Eating, questions of its own), one with a time view's four
-    // (Reading, a time view of its own), one with three (Substances) and a page with one tab
-    // (Activity).
     AppDestination.SettingsPage -> listOf(
         GallerySpecimen("ChecklistEditor, a checklist of its own") { ChecklistEditorSpecimen(DemoSecondChecklist) },
         GallerySpecimen("ChecklistEditor, Care") { ChecklistEditorSpecimen(requireNotNull(fixtureAppState.careChecklist)) },
@@ -642,13 +638,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
         GallerySpecimen("MadeMeasurementSettingsPage, Weight, Unit") { WeightSettingsPageSpecimen(ChecklistPage.Items) },
         GallerySpecimen("MadeMeasurementSettingsPage, Weight, Reminders") { WeightSettingsPageSpecimen(ChecklistPage.Reminders) },
         GallerySpecimen("MadeMeasurementSettingsPage, Weight, Streak") { WeightSettingsPageSpecimen(ChecklistPage.Streak) },
-        // The setup at each of its steps: as it opens, then with a name on Unit, with its unit on
-        // Reminders, then on Streak with the reminder on and counting toward the streak, where
-        // Create waits.
-        GallerySpecimen("MeasurementSetup, step 1 Look") { MeasurementSetupSpecimen(ChecklistPage.Look) },
-        GallerySpecimen("MeasurementSetup, step 2 Unit") { MeasurementSetupSpecimen(ChecklistPage.Items) },
-        GallerySpecimen("MeasurementSetup, step 3 Reminders") { MeasurementSetupSpecimen(ChecklistPage.Reminders) },
-        GallerySpecimen("MeasurementSetup, step 4 Streak") { MeasurementSetupSpecimen(ChecklistPage.Streak) },
+        GallerySpecimen("MeasurementSetup") { MeasurementSetupSpecimen() },
         // The page on each of its parts: Look and Unit as it was made, Reminders with the reminder
         // on after waking, and Streak a week after it joined, not due on holiday.
         GallerySpecimen("MadeMeasurementSettingsPage, Look") { MadeMeasurementSettingsPageSpecimen(ChecklistPage.Look) },
@@ -722,50 +712,25 @@ private fun WeightSettingsPageSpecimen(part: ChecklistPage = ChecklistPage.Look)
     }
 }
 
-/**
- * The real setup of a new measurement at one of its four steps, from the starter the app would
- * hand it beside Weight alone: the ruler, steps of 0.1, no unit, the first starter color. On Look
- * it is as it opens, under the kind's name, so Next can go on and the two steps after Unit wait.
- * On Unit it has its name; on Reminders its unit and a step of 0.5 too; on Streak the reminder is
- * on after waking as well and it counts toward the streak, so Create is ready. Every step can be
- * walked on from there, and Create keeps the result on show.
- */
 @Composable
-private fun MeasurementSetupSpecimen(step: ChecklistPage) {
+private fun MeasurementSetupSpecimen() {
     val today = requireNotNull(parseDateKey(FixtureTodayKey))
     val starter = remember { AppState(measurements = listOf(DemoWeightMeasurement)).starterMeasurement("Measurement") }
-    val state = remember {
-        val named = listOf(MeasurementEdit.Rename("Waist"))
-        val measured = named + listOf(MeasurementEdit.SetUnit("cm"), MeasurementEdit.SetStep(MeasurementStep("0.5")))
-        val reminding = listOf(MeasurementEdit.SetRemind(true), MeasurementEdit.SetReminderTime(CheckpointTime.AfterWake(15)), MeasurementEdit.JoinRewards)
-        when (step) {
-            ChecklistPage.Look -> MeasurementSetupState(starter, today)
-            ChecklistPage.Items -> MeasurementSetupState(MeasurementDraft(starter, today, named), name = "Waist", nameTouched = true, step = step)
-            ChecklistPage.Reminders -> MeasurementSetupState(MeasurementDraft(starter, today, measured), name = "Waist", nameTouched = true, step = step)
-            ChecklistPage.Streak -> MeasurementSetupState(MeasurementDraft(starter, today, measured + reminding), name = "Waist", nameTouched = true, step = step)
-        }
-    }
     var created by remember { mutableStateOf<MeasurementConfiguration?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenFrame(height = 860.dp) {
             MeasurementSetup(
                 starter = { starter },
                 today = today,
-                bedtime = Bedtime(LocalTime.of(7, 0), fixedBedtime = null),
-                daysOff = HolidaySchedule(),
                 onCreate = { made, edits ->
                     created = made.applyingEdits(edits, today)
                     ViewWrite.Stored
                 },
                 onClose = {},
-                reminderRow = { edited, _, onRemindChange -> SpecimenReminderRow(edited.checkpoint?.remind == true, onRemindChange) },
-                // The gallery posts nothing: Settings owns the sending and its permission.
-                onSendTest = {},
                 // The specimen is its own page: nothing asks it to leave.
                 leaveRequested = false,
                 onLeaveAnswered = {},
                 onUnsavedWorkChange = {},
-                state = state,
             )
         }
         created?.let { measurement ->
@@ -830,7 +795,7 @@ private fun demoWaistInTheStreak(today: LocalDate): MeasurementConfiguration =
     DemoWaist.applyingEdits(listOf(MeasurementEdit.JoinRewards, MeasurementEdit.SetWhenAway(WhenAway.Excused)), today.minusWeeks(1))
 
 /**
- * The Unit part a made measurement's page, its setup and Weight's page share, on its own, over a
+ * The Unit part a made measurement's page and Weight's page share, on its own, over a
  * waist's draft: the unit and the step as typed fields and the line under them. Text that cannot
  * be a unit or a step stays in its field, which says why in its label's place.
  */
@@ -957,13 +922,8 @@ private fun ChecklistSetupSpecimen() {
             ChecklistSetup(
                 starter = { AppState().starterChecklist("Checklist", today) },
                 today = today,
-                bedtime = Bedtime(LocalTime.of(7, 0), fixedBedtime = null),
-                mood = null,
-                progress = { it.progressOn(today, { DayRecord() }, HolidaySchedule()) },
                 onCreate = { starter, edits -> created = starter.startedOn(today).applyingEdits(edits, today); true },
                 onClose = {},
-                reminderRow = { _, checkpoint, onRemindChange -> SpecimenReminderRow(checkpoint.remind, onRemindChange) },
-                onSendTest = {},
                 leaveRequested = false,
                 onLeaveAnswered = {},
                 onUnsavedWorkChange = {},
@@ -1266,6 +1226,8 @@ private fun DaysOffSettingsSpecimen(kind: DayOff) {
 @Composable
 private fun BackupWarningsSpecimen() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        var last by remember { mutableStateOf(false) }
+        BackupPromptActions(last = last, onDismiss = { last = !last }, onOpen = {})
         BackupWarningStates.forEach { (name, status) ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -1280,7 +1242,7 @@ private fun BackupWarningsSpecimen() {
 }
 
 private val BackupWarningStates: List<Pair<String, BackupStatus>> = listOf(
-    "Needs setup" to BackupStatus(
+    "No folder, no banner" to BackupStatus(
         configured = false,
         lastVerifiedAt = null,
         pending = false,

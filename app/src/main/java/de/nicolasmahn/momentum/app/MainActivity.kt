@@ -157,7 +157,7 @@ class MainActivity : AppCompatActivity() {
         val substanceCheckIn = substanceCheckInCoordinator()
         substanceCheckIn.reconcile()
         val firstStart = FirstStartLocal(applicationContext)
-        val firstStartWaits = firstStart.waitsFor(initialState, initialFeatureVisibility)
+        val firstStartWaits = firstStart.waitsFor(initialState, initialFeatureVisibility, initialReminderSettings.workout)
 
         setContent {
             WorkoutTrackerTheme {
@@ -380,6 +380,12 @@ class MainActivity : AppCompatActivity() {
                     requestedNavigation = requestedNavigation,
                     onDestinationConsumed = ::consumeDestinationRequest,
                     onReminderCompletion = notificationCanceller::cancel,
+                    onExampleCreate = { example ->
+                        trackerRepository.createExample(example)?.let {
+                            configurationsChanged(it)
+                            true
+                        } ?: false
+                    },
                     firstStartOpen = firstStartOpen,
                     onFirstStartAnswered = {
                         firstStart.answer()

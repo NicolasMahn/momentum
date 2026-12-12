@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
@@ -103,12 +104,18 @@ class LanguageSwitchTest {
     @Test
     fun theSettingFollowsTheStoredChoiceAndFollowSystemClearsIt() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        setLanguage(AppLanguage.English)
         composeRule.onNodeWithTag("home_settings").performClick()
+        composeRule.onNodeWithTag("settings_search").performClick()
+        val query = composeRule.onNodeWithTag("settings_query")
+        query.performTextReplacement("Language")
+        query.performImeAction()
 
         composeRule.onNodeWithTag("settings_language").performScrollTo().performClick()
         composeRule.onNodeWithTag("settings_language_german").performClick()
         composeRule.waitForIdle()
         assertEquals(AppLanguage.German, currentAppLanguage(context))
+        query.assertDoesNotExist()
         composeRule.onNodeWithText("Sprache").assertExists()
 
         composeRule.onNodeWithTag("settings_language").performScrollTo().performClick()

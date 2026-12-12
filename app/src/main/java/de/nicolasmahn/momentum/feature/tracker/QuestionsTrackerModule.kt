@@ -125,12 +125,8 @@ internal class QuestionsTrackerModule(
                     )
                 },
                 today = host.today,
-                bedtime = host.bedtime,
-                daysOff = host.daysOff,
                 onCreate = actions.create,
-                onClose = host.onClose,
-                reminderRow = { edited, tag, onChange -> host.LoggedReminderRow(typeId, edited, tag, onChange) },
-                onSendTest = { test -> host.sendTest { context.sendTestReminder(test) } },
+                onClose = { host.onCreated(TrackerRef(typeId, it)) },
                 leaveRequested = host.leaveRequested,
                 onLeaveAnswered = host.onLeaveAnswered,
                 onUnsavedWorkChange = host.onUnsavedWorkChange,

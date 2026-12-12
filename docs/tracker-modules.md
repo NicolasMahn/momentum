@@ -66,7 +66,13 @@ To add a kind:
    state changes. A module may own storage independently of `AppState`.
 4. Add reward, observation and statistics contributions as needed. Observations use the habit day
    they answer; questions about yesterday map the fact onto the due day that asks for it.
-5. Verify the production storage connection and important behavior. A new persistent format needs
+5. Try a first launch in English and German. Check both tabs, the first record and adding
+   another tracker from Home. Update the examples in `ExampleSetups.kt` when a new kind or a
+   changed goal makes a better example possible. Use one of Mo's friends, show what the app
+   actually records and let the person choose before saving. `NewInstallationStartTest` compares
+   the live picker with the kinds the examples create. Explain a deliberate omission in that
+   test. For instance, each person chooses which substances to track.
+6. Verify the production storage connection and important behavior. A new persistent format needs
    an explicit current codec, versioned backup registration, restore validation and representative
    round trips. Plan external conversion for deployed data before changing its format.
 

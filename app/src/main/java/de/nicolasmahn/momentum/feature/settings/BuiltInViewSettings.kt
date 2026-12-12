@@ -149,8 +149,6 @@ internal fun <C : ViewLook, E> BuiltInViewSettingsPage(
     dialogs: @Composable () -> Unit = {},
     scrollKey: Any? = null,
     barButton: (shown: ChecklistPage) -> BarButton? = { null },
-    /** Saving switches the view on, as in the first start, so Save is a change even with nothing edited. */
-    switchesOn: Boolean = false,
     part: @Composable (shown: ChecklistPage, edited: C, nameField: @Composable () -> Unit) -> Unit,
 ) {
     DraftSettingsPage(
@@ -160,7 +158,7 @@ internal fun <C : ViewLook, E> BuiltInViewSettingsPage(
         parts = parts,
         opensOn = opensOn,
         unsavedWork = save.hasUnsavedWork(settings),
-        canSave = save.canSave(settings) || (switchesOn && !save.configuration.heldBack),
+        canSave = save.canSave(settings),
         onSave = onSave,
         delete = ViewDelete.BuiltIn,
         error = message?.let { BarLine(it, "settings_reminder_error") },
