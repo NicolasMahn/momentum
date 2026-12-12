@@ -26,6 +26,7 @@ import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.reminder.TestReminder
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.settings.NewViewPage
+import de.nicolasmahn.momentum.feature.settings.SettingsSearchField
 import de.nicolasmahn.momentum.feature.settings.MadeMeasurementSettingsPage
 import de.nicolasmahn.momentum.feature.settings.DailyViewStreak
 import de.nicolasmahn.momentum.feature.settings.MeasurementStreak
@@ -607,6 +608,10 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
 
     AppDestination.Settings -> listOf(
         GallerySpecimen("BackupWarning") { BackupWarningsSpecimen() },
+        GallerySpecimen("Search in Settings") {
+            var query by remember { mutableStateOf("Gym") }
+            SettingsSearchField(query, onChange = { query = it })
+        },
         GallerySpecimen("DaysOffSettings, holidays") { DaysOffSettingsSpecimen(DayOff.Away) },
         GallerySpecimen("DaysOffSettings, sick days") { DaysOffSettingsSpecimen(DayOff.Sick) },
         // What "Track something new" opens: a card for each kind, which here leads nowhere.

@@ -51,6 +51,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,6 +60,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -202,6 +204,7 @@ import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.core.text.titleRes
 import de.nicolasmahn.momentum.feature.settings.LocalRecordsExist
 import de.nicolasmahn.momentum.feature.settings.SettingsPage
+import de.nicolasmahn.momentum.feature.settings.SettingsSearchField
 import de.nicolasmahn.momentum.feature.settings.parentPage
 import de.nicolasmahn.momentum.persistence.hasRecords
 import de.nicolasmahn.momentum.persistence.isUntouched
@@ -539,6 +542,9 @@ internal fun MomentumApp(
         pageKey = selectedSettingsPage, tracker = selectedTracker(),
     ).atSavedScreen(selectedScreenName)
     val selectedScreen = storedTarget.screen.takeIf { canOpen(storedTarget) } ?: AppDestination.Home
+    // Keep the search while editing a result. Leaving Settings ends it.
+    val inSettings = selectedScreen == AppDestination.Settings || selectedScreen == AppDestination.SettingsPage
+    var settingsQuery by rememberSaveable(inSettings) { mutableStateOf<String?>(null) }
     val openTracker = storedTarget.tracker?.let(modules::view)
 
     // A settings page or a day screen says whether it holds work that leaving would lose; while it
@@ -825,7 +831,13 @@ internal fun MomentumApp(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                if (selectedScreen != AppDestination.Home && !firstPicker) {
+                val query = settingsQuery.takeIf { selectedScreen == AppDestination.Settings }
+                if (query != null) {
+                    BackHandler { settingsQuery = null }
+                    NavigationRow(onBack = { settingsQuery = null }) {
+                        SettingsSearchField(query, onChange = { settingsQuery = it })
+                    }
+                } else if (selectedScreen != AppDestination.Home && !firstPicker) {
                     val shownTracker = if (selectedScreen == AppDestination.Tracker) openTracker
                         else settingsPage?.trackerRef?.takeIf { selectedScreen == AppDestination.SettingsPage }?.let(modules::view)
                     val standingRef = when (selectedScreen) {
@@ -876,7 +888,11 @@ internal fun MomentumApp(
                             ?: shownSubstances?.viewIdentity()
                             ?: pageFeature?.destination?.viewIdentity()
                             ?: selectedScreen.viewIdentity(),
-                        standing = standingRef?.takeIf { bank != null || restDays != null }?.let { ref ->
+                        trailing = if (selectedScreen == AppDestination.Settings) ({
+                            IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.testTag("settings_search")) {
+                                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search))
+                            }
+                        }) else standingRef?.takeIf { bank != null || restDays != null }?.let { ref ->
                             {
                                 val command = reservationCommand(ref)
                                 MoTaskStanding(
@@ -1086,6 +1102,7 @@ internal fun MomentumApp(
                                 onActivitySave = onActivitySave,
                                 rewardsDay = parseDateKey(todayKey),
                                 page = settingsPage.takeIf { screen == AppDestination.SettingsPage },
+                                searchQuery = settingsQuery.takeIf { screen == AppDestination.Settings },
                                 onOpenPage = {
                                     if (it == SettingsPage.NewView) addingFromHome = false
                                     open(AppDestination.SettingsPage, page = it)
@@ -1158,12 +1175,7 @@ private fun FeatureVisibilitySettings.canOpen(destination: AppDestination): Bool
     destination.dashboardFeature?.let(::isVisible) ?: true
 
 @Composable
-private fun TopNavigation(
-    screenLabel: String,
-    identity: ViewIdentity,
-    standing: (@Composable () -> Unit)?,
-    onBack: () -> Unit,
-) {
+private fun NavigationRow(onBack: () -> Unit, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1180,6 +1192,18 @@ private fun TopNavigation(
                 contentDescription = stringResource(R.string.app_back),
             )
         }
+        content()
+    }
+}
+
+@Composable
+private fun TopNavigation(
+    screenLabel: String,
+    identity: ViewIdentity,
+    trailing: (@Composable () -> Unit)?,
+    onBack: () -> Unit,
+) {
+    NavigationRow(onBack) {
         Icon(
             imageVector = identity.icon,
             contentDescription = null,
@@ -1197,8 +1221,8 @@ private fun TopNavigation(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (standing != null) {
-            Box(Modifier.padding(end = 8.dp)) { ViewTheme(identity.colors, standing) }
+        if (trailing != null) {
+            Box(Modifier.padding(end = 8.dp)) { ViewTheme(identity.colors, trailing) }
         }
     }
 }

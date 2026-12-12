@@ -16,6 +16,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +78,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -123,6 +125,7 @@ import de.nicolasmahn.momentum.domain.activity.SeededActivityRules
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
 import de.nicolasmahn.momentum.feature.logactivity.logActivityPresentation
+import de.nicolasmahn.momentum.feature.substances.label
 import de.nicolasmahn.momentum.feature.substances.viewIdentity
 import de.nicolasmahn.momentum.feature.substances.viewLabel
 import de.nicolasmahn.momentum.reminder.MoReminderSubject
@@ -147,6 +150,7 @@ internal fun SettingsScreen(
     onFeatureVisibilityChange: (FeatureVisibilitySettings) -> Boolean = { true },
     visibilityInUse: FeatureVisibilitySettings = featureVisibility,
     page: SettingsPage? = null,
+    searchQuery: String? = null,
     onOpenPage: (SettingsPage) -> Unit = {},
     onClosePage: () -> Unit = {},
     onCreated: (TrackerRef) -> Unit = {},
@@ -597,9 +601,9 @@ internal fun SettingsScreen(
 
     /** The row of Activity or Substances: its Home switch, and its page. */
     @Composable
-    fun FeatureRow(feature: DashboardFeature, label: String?, identity: ViewIdentity, note: String? = null, onOpen: (() -> Unit)?) = ViewRow(
+    fun FeatureRow(feature: DashboardFeature, label: String, identity: ViewIdentity, note: String?, onOpen: () -> Unit) = ViewRow(
         note = note,
-        label = label ?: stringResource(feature.titleRes),
+        label = label,
         tagName = feature.name.lowercase(Locale.ROOT),
         identity = identity,
         visible = featureVisibility.isVisible(feature),
@@ -608,9 +612,9 @@ internal fun SettingsScreen(
     )
 
     @Composable
-    fun TrackerRow(view: TrackerView, tagName: String = view.tagName) = ViewRow(
+    fun TrackerRow(view: TrackerView, match: String?) = ViewRow(
         label = view.label,
-        tagName = tagName,
+        tagName = view.tagName,
         identity = view.identity(),
         visible = view.visible && view.usable,
         onVisibleChange = { visible ->
@@ -619,8 +623,135 @@ internal fun SettingsScreen(
         },
         onOpen = { onOpenPage(SettingsPage.Tracker(view.ref)) },
         enabled = view.usable,
-        note = view.unavailableNote?.resolve(),
+        note = view.unavailableNote?.resolve() ?: match,
     )
+
+    @Composable
+    fun SettingsList(offerActivity: Boolean, offerSubstances: Boolean) {
+        val query = searchQuery.orEmpty().trim()
+        val resources = LocalResources.current
+        fun matches(name: String) = name.contains(query, ignoreCase = true)
+
+        val views = buildList {
+            // When the match is inside a tracker, show the matching name under its title.
+            fun view(order: Int, label: String, otherNames: () -> List<String>, row: @Composable (String?) -> Unit) {
+                val match = if (matches(label)) null else otherNames().firstOrNull(::matches) ?: return
+                add(SettingsListEntry(order) { row(match) })
+            }
+
+            trackerModules.views.forEach { tracker ->
+                view(tracker.settingsOrder, tracker.label, {
+                    listOfNotNull(trackerModules.creation(tracker.ref.type)?.title?.resolve(resources))
+                }) { match -> key(tracker.ref) { TrackerRow(tracker, match) } }
+            }
+            if (!offerActivity) {
+                val title = resources.getString(DashboardFeature.Activity.titleRes)
+                val label = activityConfiguration?.label ?: title
+                view(0, label, { listOf(title) + activityConfiguration?.retainedActivities.orEmpty().map { it.label } }) { match ->
+                    FeatureRow(DashboardFeature.Activity, label, activity, match) {
+                        onOpenPage(SettingsPage.Feature(DashboardFeature.Activity))
+                    }
+                }
+            }
+            if (!offerSubstances) {
+                val title = resources.getString(DashboardFeature.Substances.titleRes)
+                val label = substanceSettings.label ?: title
+                view(40, label, { listOf(title) + substanceSettings.trackedSubstances.map { it.label().resolve(resources) } }) { match ->
+                    FeatureRow(DashboardFeature.Substances, label, substances, match) {
+                        onOpenPage(SettingsPage.Substances)
+                    }
+                }
+            }
+        }
+        val results = buildList<@Composable () -> Unit> {
+            // Render the same labels we searched so changing a title or language also updates search.
+            fun entry(title: Int, row: @Composable (String) -> Unit) {
+                val label = resources.getString(title)
+                if (matches(label)) add { key(title) { row(label) } }
+            }
+
+            entry(R.string.settings_new) { title ->
+                MomentumButton(
+                    text = title,
+                    onClick = { onOpenPage(SettingsPage.NewView) },
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Add,
+                    testTag = "settings_new",
+                )
+            }
+            views.sortedBy { it.order }.forEach { add(it.content) }
+            if (query.isEmpty()) add { Spacer(Modifier.height(8.dp)) }
+            entry(R.string.settings_reminders_title) { title ->
+                val enabled = remindersOn(settings, featureVisibility, substanceSettings.checkIn.remind) +
+                    trackerModules.views.filter { it.visible && it.usable }.sumOf { view -> view.reminders.count { it.enabled } }
+                // Mo's default check-in can lack access before anyone has asked for a reminder.
+                val trackerReminders = enabled - if (settings.moCheckIn.enabled) 1 else 0
+                SettingsLinkRow(
+                    icon = Icons.Rounded.Notifications,
+                    title = title,
+                    summary = when {
+                        enabled == 0 -> remindersOnSummary(0)
+                        !notificationsAllowed -> stringResource(R.string.settings_needs_notifications)
+                        !exactAlarmAllowed -> stringResource(R.string.settings_needs_precise_timing)
+                        else -> remindersOnSummary(enabled)
+                    },
+                    summaryIsWarning = trackerReminders > 0 && (!notificationsAllowed || !exactAlarmAllowed),
+                    onClick = { onOpenPage(SettingsPage.Reminders) },
+                    testTag = "settings_open_reminders",
+                )
+            }
+            entry(R.string.settings_sleep_title) { title ->
+                SettingsLinkRow(
+                    icon = Icons.Rounded.Bedtime,
+                    title = title,
+                    summary = sleepSummary(settings),
+                    onClick = { onOpenPage(SettingsPage.Sleep) },
+                    testTag = "settings_open_sleep",
+                )
+            }
+            entry(R.string.settings_holidays_title) { title ->
+                SettingsLinkRow(
+                    icon = Icons.Rounded.Luggage,
+                    title = title,
+                    summary = thisYearsDays(DayOff.Away, holidaySchedule, todayKey),
+                    onClick = { onOpenPage(SettingsPage.Holidays) },
+                    testTag = "settings_open_holidays",
+                )
+            }
+            entry(R.string.settings_sick_title) { title ->
+                SettingsLinkRow(
+                    icon = Icons.Rounded.Sick,
+                    title = title,
+                    summary = thisYearsDays(DayOff.Sick, holidaySchedule, todayKey),
+                    onClick = { onOpenPage(SettingsPage.SickDays) },
+                    testTag = "settings_open_sick_days",
+                )
+            }
+            entry(R.string.settings_backups_title) { title ->
+                BackupLinkRow(title, onClick = { onOpenPage(SettingsPage.Backups) })
+            }
+            if (query.isEmpty()) add { Spacer(Modifier.height(8.dp)) }
+            entry(R.string.settings_language_title) { LanguageSettings() }
+            entry(R.string.about_title) { title ->
+                MomentumButton(
+                    text = title,
+                    onClick = { onOpenPage(SettingsPage.About) },
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = MomentumButtonVariant.Quiet,
+                    testTag = "settings_open_about",
+                )
+            }
+        }
+        if (results.isEmpty()) {
+            Text(
+                text = stringResource(R.string.settings_no_results),
+                modifier = Modifier.testTag("settings_no_results"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            results.forEach { it() }
+        }
+    }
 
     ViewTheme(presentation.colors) {
         timePickerTarget?.let { target ->
@@ -798,95 +929,20 @@ internal fun SettingsScreen(
                     substances = substances.takeIf { offerSubstances },
                 )
             }
-            val viewList: @Composable () -> Unit = {
-                val rows = trackerModules.views.map { view -> SettingsListEntry(view.settingsOrder) { TrackerRow(view) } }
-                val builtIns = buildList {
-                    if (!offerActivity) add(SettingsListEntry(0) {
-                        FeatureRow(DashboardFeature.Activity, activityConfiguration?.label, activity) {
-                            onOpenPage(SettingsPage.Feature(DashboardFeature.Activity))
-                        }
-                    })
-                    if (!offerSubstances) add(SettingsListEntry(40) {
-                        FeatureRow(DashboardFeature.Substances, substanceSettings.label, substances) {
-                            onOpenPage(SettingsPage.Substances)
-                        }
-                    })
-                }
-                (rows + builtIns).sortedBy { it.order }.forEach { it.content() }
-            }
             // A page opened from another, as a license is from About, starts at its own top, and
             // Back finds the first where it was left: each page keeps its own scroll position.
-            rememberSaveableStateHolder().SaveableStateProvider(page?.key.orEmpty()) {
+            rememberSaveableStateHolder().SaveableStateProvider(page?.key ?: if (searchQuery == null) "" else "search") {
             Column(
                 modifier = modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .then(if (searchQuery != null) Modifier.imePadding() else Modifier)
+                    .verticalScroll(key(searchQuery) { rememberScrollState() })
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 // Settings is a list of unrelated parts, so spacing alone separates them.
                 verticalArrangement = Arrangement.spacedBy(if (page == null || page == SettingsPage.Views) 12.dp else 28.dp),
             ) {
                 when (page) {
-                    null -> {
-                        MomentumButton(
-                            text = stringResource(R.string.settings_new),
-                            onClick = { onOpenPage(SettingsPage.NewView) },
-                            modifier = Modifier.fillMaxWidth(),
-                            icon = Icons.Rounded.Add,
-                            testTag = "settings_new",
-                        )
-                        viewList()
-                        Spacer(Modifier.height(8.dp))
-                        val enabled = remindersOn(settings, featureVisibility, substanceSettings.checkIn.remind) +
-                            trackerModules.views.filter { it.visible && it.usable }.sumOf { view -> view.reminders.count { it.enabled } }
-                        // Mo's default check-in can lack access before anyone has asked for a reminder.
-                        val trackerReminders = enabled - if (settings.moCheckIn.enabled) 1 else 0
-                        SettingsLinkRow(
-                            icon = Icons.Rounded.Notifications,
-                            title = stringResource(R.string.settings_reminders_title),
-                            summary = when {
-                                enabled == 0 -> remindersOnSummary(0)
-                                !notificationsAllowed -> stringResource(R.string.settings_needs_notifications)
-                                !exactAlarmAllowed -> stringResource(R.string.settings_needs_precise_timing)
-                                else -> remindersOnSummary(enabled)
-                            },
-                            summaryIsWarning = trackerReminders > 0 && (!notificationsAllowed || !exactAlarmAllowed),
-                            onClick = { onOpenPage(SettingsPage.Reminders) },
-                            testTag = "settings_open_reminders",
-                        )
-                        SettingsLinkRow(
-                            icon = Icons.Rounded.Bedtime,
-                            title = stringResource(R.string.settings_sleep_title),
-                            summary = sleepSummary(settings),
-                            onClick = { onOpenPage(SettingsPage.Sleep) },
-                            testTag = "settings_open_sleep",
-                        )
-                        SettingsLinkRow(
-                            icon = Icons.Rounded.Luggage,
-                            title = stringResource(R.string.settings_holidays_title),
-                            summary = thisYearsDays(DayOff.Away, holidaySchedule, todayKey),
-                            onClick = { onOpenPage(SettingsPage.Holidays) },
-                            testTag = "settings_open_holidays",
-                        )
-                        SettingsLinkRow(
-                            icon = Icons.Rounded.Sick,
-                            title = stringResource(R.string.settings_sick_title),
-                            summary = thisYearsDays(DayOff.Sick, holidaySchedule, todayKey),
-                            onClick = { onOpenPage(SettingsPage.SickDays) },
-                            testTag = "settings_open_sick_days",
-                        )
-                        BackupLinkRow(onClick = { onOpenPage(SettingsPage.Backups) })
-                        Spacer(Modifier.height(8.dp))
-                        LanguageSettings()
-
-                        // Rarely needed, so it is the list's last and quietest entry.
-                        MomentumButton(
-                            text = stringResource(R.string.about_title),
-                            onClick = { onOpenPage(SettingsPage.About) },
-                            modifier = Modifier.fillMaxWidth(),
-                            variant = MomentumButtonVariant.Quiet,
-                            testTag = "settings_open_about",
-                        )
-                    }
+                    null -> SettingsList(offerActivity, offerSubstances)
 
                     SettingsPage.Views -> FirstStart(
                         onRestore = {
@@ -1099,7 +1155,7 @@ private fun ViewRow(
 
 /** Where backups stand, in a word; it is a warning while they protect nothing. */
 @Composable
-private fun BackupLinkRow(onClick: () -> Unit) {
+private fun BackupLinkRow(title: String, onClick: () -> Unit) {
     val presentation = if (LocalInspectionMode.current) {
         BackupPresentation.NeedsSetup
     } else {
@@ -1110,7 +1166,7 @@ private fun BackupLinkRow(onClick: () -> Unit) {
     }
     SettingsLinkRow(
         icon = Icons.Rounded.CloudUpload,
-        title = stringResource(R.string.settings_backups_title),
+        title = title,
         summary = stringResource(
             when (presentation) {
                 BackupPresentation.NeedsSetup -> R.string.settings_backups_summary_setup

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_search">Einstellungen durchsuchen</string>
+    <string name="settings_search_clear">Suche löschen</string>
+    <string name="settings_no_results">Keine passenden Einstellungen</string>
     <string name="settings_language_title">Sprache</string>
     <string name="settings_language_system">Systemsprache</string>
 

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_search">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_no_results">No matching settings</string>
     <string name="settings_language_title">Language</string>
     <string name="settings_language_system">System language</string>
 
@@ -20,7 +23,7 @@
     <!-- On a view's page after Save, while a field such as "New item" still holds text that was typed and not added: the page stays open for it instead of returning to the list. -->
     <string name="settings_typed_text_pending">Add or clear what you typed.</string>
 
-    <!-- The one button under the views in the Settings list, and the title of the page it opens, which asks what kind of thing to track. -->
+    <!-- The first button in Settings, and the title of the page it opens. -->
     <string name="settings_new">Track something new</string>
     <!-- On that page, under a kind's name: what it is, in one line. -->
     <string name="settings_new_checklist_description">Tick off tasks, like a morning routine.</string>
