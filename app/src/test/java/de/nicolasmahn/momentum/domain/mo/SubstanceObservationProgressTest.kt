@@ -48,6 +48,22 @@ class SubstanceObservationProgressTest {
         state.substanceLogs, today.toString(), state.substances, state.substanceNoneDays,
     ).let { it.days to it.statuses }
 
+    @Test fun anOffDayUseStaysInTheStatsWithoutProgressOrAMoodChange() {
+        for (onlyUses in listOf(true, false)) {
+            val daily = state(SubstanceGoal.StayingAway, onlyUses).copy(substanceLogs = listOf(use))
+            val scheduled = daily.copy(substances = daily.substances.copy(
+                stayAwayWeekdays = Dated.always(mapOf(kind.id to setOf(today.dayOfWeek))),
+            ))
+            val evaluation = evaluate(scheduled)
+            assertNull(evaluation.todayProgress()[ref])
+            val mood = evaluation.moodWithTrackerChoices(emptySet())
+            assertFalse(ref in mood.missingTrackersToday)
+            assertFalse(ref in mood.keptTrackersToday)
+            assertNull(mood.latestTrackerToday)
+            assertEquals(facts(daily), facts(scheduled))
+        }
+    }
+
     @Test fun aLoggingUseIsAnActualCompletedPart() {
         val recorded = state(SubstanceGoal.Logging).copy(substanceLogs = listOf(use))
         val before = facts(recorded)

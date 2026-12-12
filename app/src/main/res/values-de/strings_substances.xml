@@ -112,7 +112,8 @@
     <string name="substance_action_open">Einträge öffnen</string>
 
     <!-- The Substances page in Settings. -->
-    <string name="substance_settings_note">Ausgewählte Substanzen kannst du eintragen und siehst ihre Tage ohne. Einträge bleiben immer.</string>
+    <string name="substance_settings_note">Ausgewählte Substanzen kannst du eintragen und siehst ihre Statistik. Alle Einträge bleiben erhalten.</string>
+    <string name="substance_settings_stance_note">Wähle die Tage, an denen du verzichtest. Damit sie für deinen Streak zählen, wähle unter „Streak“ die Option „Verzichten“. Jeder eingetragene Konsum setzt die „Tage ohne“ zurück, auch an anderen Tagen.</string>
     <string name="substance_settings_new">Neue Substanz</string>
     <string name="substance_settings_unit">Einheit</string>
     <!-- %s: the unit, for example "Grams". -->
@@ -131,9 +132,9 @@
     <string name="substance_settings_goal_logging">Erfassen</string>
     <string name="substance_settings_goal_staying_away">Verzichten</string>
     <string name="substance_settings_goal_off_note">Hier zählt nichts für den Streak.</string>
-    <string name="substance_settings_staying_away_note">Ein Tag zählt, solange du nichts einträgst, worauf du verzichtest.</string>
+    <string name="substance_settings_staying_away_note">Nur gewählte Tage zählen. Ein Tag ist verpasst, wenn du etwas konsumierst, worauf du an diesem Tag verzichtest.</string>
     <!-- The same goal while "Only log uses" is unchecked: a day with no record at all is a gap too. -->
-    <string name="substance_settings_staying_away_check_in_note">Ein Tag zählt, sobald er erfasst ist, ohne etwas, worauf du verzichtest.</string>
+    <string name="substance_settings_staying_away_check_in_note">Nur gewählte Tage zählen. Erfasse den Tag, ohne etwas zu konsumieren, worauf du an diesem Tag verzichtest.</string>
     <!-- The checkbox under Staying away, worded like a checklist's "Only log misses". Checked, a day with nothing logged counts, so no check-in is needed on a day without a use. -->
     <string name="substance_settings_only_uses">Nur Konsum eintragen</string>
     <!-- Under the tiles while Staying away names no substance: nothing is asked of such a day. -->

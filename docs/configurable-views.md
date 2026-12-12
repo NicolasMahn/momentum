@@ -287,7 +287,9 @@ to be gone and switches it on himself.
 ```text
 SubstanceSettings = {
   mo:Mo, tracked:[substance-ID], own:[{id,label,unit:amount-unit-ID}],
-  stayingAway:[{ids:[substance-ID],from?:Date}], checkIn:{remind:Boolean,at:checkpoint-time},
+  stayingAway:[{ids:[substance-ID],from?:Date}],
+  stayAwayWeekdays:[{days:{substance-ID:[weekday]},from?:Date}],
+  checkIn:{remind:Boolean,at:checkpoint-time},
   rewards:DailyBank|null, whenAway:Dated<WhenAway>,
   goal:Dated<"logging"|"stayingAway">, exceptionsOnly:Dated<Boolean>,
   label?:String, icon:ViewIcon.storageId, hue:ViewHue.storageId
@@ -307,6 +309,13 @@ view and is written only once they did: without it the view is called by the app
 the app's language. `icon` and `hue` are written on every save; settings stored without them wear
 `science` and `pink`, the look Substances had while it was fixed. Its `mo.motif` is any motif but
 `pills`.
+
+`stayAwayWeekdays` stores revisions of partial weeks. Each entry names a substance in the
+stance for that period and lists one to six weekdays. Other substances in the stance apply
+every day. An empty revision list or a backup without the field means daily throughout.
+A Sunday rule applies to Sunday's record, checked on Monday. Under the staying-away goal,
+a day with no scheduled substances earns nothing and costs nothing. Logging still applies
+daily, and every recorded use contributes to the statistics regardless of schedule.
 
 Logging and staying-away goals have explicit dated policies. Exception-only staying-away may
 keep an unrecorded day for rewards. It does not assert no use or create a factual none-day.

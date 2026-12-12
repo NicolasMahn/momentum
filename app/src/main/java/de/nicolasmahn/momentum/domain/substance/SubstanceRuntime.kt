@@ -31,26 +31,30 @@ internal object SubstanceRuntime : TrackerRuntimeProvider {
             // Each due day reads the record it judges, through the substances' own rule of days; an
             // action counts on the due day that judges its record.
             val substances = state.substances
+            val visible = shown(SubstancesTrackerRef)
             val substanceActions = (state.substanceLogs.map { it.dateKey to it.timestampMillis } + state.substanceNoneDays.map { it.dateKey to it.timestampMillis })
                 .groupBy({ it.first }, { it.second }).mapValues { (_, times) -> times.max() }.datedActions(::substanceJudgmentDayFor)
             // Under "only log uses" a day is kept with or without a record, so a record there is
             // nothing Mo acts out: whether one was made must never change what he does.
-            val asked = substanceActions.filterKeys { day -> substanceRecordJudgedOn(day).let { !(substances.goal.on(it) == SubstanceGoal.StayingAway && substances.exceptionsOnly.on(it)) } }
+            val asked = substanceActions.filterKeys { day ->
+                val recorded = substanceRecordJudgedOn(day)
+                substances.asksOn(recorded) && !(substances.goal.on(recorded) == SubstanceGoal.StayingAway && substances.exceptionsOnly.on(recorded))
+            }
             add(TrackerObservation(
                 SubstancesTrackerRef, substanceActions.keys.minOrNull(), asked,
                 ObservationTarget.Daily(
                     { day -> substances.keepsOn(substanceRecordJudgedOn(day), records) },
                     excusedOn = { day -> substanceRecordJudgedOn(day).let { daysOff.isHoliday(it) && substances.whenAway.on(it) == WhenAway.Excused } },
-                    asksNothingOn = { day -> !substances.asksOn(substanceRecordJudgedOn(day)) },
-                ), shown(SubstancesTrackerRef),
-                shown(SubstancesTrackerRef),
+                ),
+                visibleOn = visible,
+                countsOn = { day -> visible(day) && substances.asksOn(substanceRecordJudgedOn(day)) },
                 participatesInMood = substances.mo.enabled,
                 progressPolicy = TrackerProgressPolicy.RecordedParts,
                 partKeptOn = { _, day -> substances.keepsOn(substanceRecordJudgedOn(day), records) },
                 assumedOn = { day ->
                     substanceRecordJudgedOn(day).let { recorded ->
                         substances.goal.on(recorded) == SubstanceGoal.StayingAway &&
-                            substances.exceptionsOnly.on(recorded) && substances.keepsOn(recorded, records) &&
+                            substances.asksOn(recorded) && substances.exceptionsOnly.on(recorded) && substances.keepsOn(recorded, records) &&
                             !records.isSubstancesLogged(recorded)
                     }
                 },
@@ -89,5 +93,5 @@ private fun SubstanceSettings.trackerReward(
 
 private fun SubstanceSettings.keepsOn(day: LocalDate, records: MoRecordIndex): Boolean = when (goal.on(day)) {
     SubstanceGoal.Logging -> records.isSubstancesLogged(day)
-    SubstanceGoal.StayingAway -> !records.isSubstanceUsedOn(day, stayingAway.on(day)) && (exceptionsOnly.on(day) || records.isSubstancesLogged(day))
+    SubstanceGoal.StayingAway -> !records.isSubstanceUsedOn(day, stayingAwayOn(day)) && (exceptionsOnly.on(day) || records.isSubstancesLogged(day))
 }

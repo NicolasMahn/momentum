@@ -8,6 +8,7 @@ import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.withRules
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 /**
@@ -41,6 +42,8 @@ sealed interface SubstanceEdit {
 
     /** Whether the person stays away from the tracked substance [id], from today on. */
     data class StayAway(val id: String, val stayingAway: Boolean) : SubstanceEdit
+
+    data class SetStayAwayDays(val id: String, val days: Set<DayOfWeek>) : SubstanceEdit
 
     /** A substance of the person's own, tracked from the start: that is why it was named. */
     data class AddOwn(val id: String, val label: String, val unit: SubstanceAmountUnit) : SubstanceEdit
@@ -76,11 +79,18 @@ fun SubstanceSettings.applyEdit(edit: SubstanceEdit, today: LocalDate): Substanc
         require(substance(edit.id) != null) { "Only a known substance can be tracked." }
         copy(tracked = tracked + edit.id)
     } else {
-        copy(tracked = tracked - edit.id, stayingAway = stanceFrom(today, stayingAway.current - edit.id))
+        withoutStance(edit.id, today).copy(tracked = tracked - edit.id)
     }
     is SubstanceEdit.StayAway -> {
         require(edit.id in tracked) { "Only a tracked substance can be one to stay away from." }
-        copy(stayingAway = stanceFrom(today, if (edit.stayingAway) stayingAway.current + edit.id else stayingAway.current - edit.id))
+        if (edit.stayingAway) copy(stayingAway = stayingAway.changedFrom(today, stayingAway.current + edit.id, judgedBefore(today)))
+        else withoutStance(edit.id, today)
+    }
+    is SubstanceEdit.SetStayAwayDays -> {
+        require(isStayingAway(edit.id) && edit.days.isNotEmpty())
+        val schedules = if (edit.days.size == DayOfWeek.entries.size) stayAwayWeekdays.current - edit.id
+            else stayAwayWeekdays.current + (edit.id to edit.days)
+        copy(stayAwayWeekdays = stayAwayWeekdays.changedFrom(today, schedules, judgedBefore(today)))
     }
     is SubstanceEdit.AddOwn -> {
         require(substance(edit.id) == null) { "Substance ${edit.id} exists." }
@@ -94,7 +104,7 @@ fun SubstanceSettings.applyEdit(edit: SubstanceEdit, today: LocalDate): Substanc
     // names cannot be removed; one stayed away from only since today leaves no revision behind.
     is SubstanceEdit.RemoveOwn -> {
         require(own.any { it.id == edit.id }) { "No own substance ${edit.id}." }
-        copy(own = own.filterNot { it.id == edit.id }, tracked = tracked - edit.id, stayingAway = stanceFrom(today, stayingAway.current - edit.id))
+        withoutStance(edit.id, today).copy(own = own.filterNot { it.id == edit.id }, tracked = tracked - edit.id)
     }
     is SubstanceEdit.Remind -> copy(checkIn = checkIn.copy(remind = edit.remind))
     is SubstanceEdit.CheckInAt -> copy(checkIn = checkIn.copy(at = edit.at))
@@ -143,6 +153,7 @@ fun SubstanceSettings.applyingEdits(edits: List<SubstanceEdit>, today: LocalDate
 fun AppState.applyingSubstanceEdits(edits: List<SubstanceEdit>, today: LocalDate): AppState =
     edits.fold(this) { state, edit -> runCatching { saveSubstanceSettings(state, state.substances.applyEdit(edit, today)) }.getOrDefault(state) }
 
-/** The stance from [today] on, dated only once an earlier day was judged by Substances' settings. */
-private fun SubstanceSettings.stanceFrom(today: LocalDate, stance: Set<String>): Dated<Set<String>> =
-    stayingAway.changedFrom(today, stance, judgedBefore(today))
+private fun SubstanceSettings.withoutStance(id: String, today: LocalDate): SubstanceSettings = copy(
+    stayingAway = stayingAway.changedFrom(today, stayingAway.current - id, judgedBefore(today)),
+    stayAwayWeekdays = stayAwayWeekdays.changedFrom(today, stayAwayWeekdays.current - id, judgedBefore(today)),
+)

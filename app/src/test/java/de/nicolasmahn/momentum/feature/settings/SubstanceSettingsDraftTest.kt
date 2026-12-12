@@ -18,6 +18,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 /** The Substances page keeps the edits made over the stored choice; the store waits for Save, which applies them on its day. */
@@ -180,6 +181,7 @@ class SubstanceSettingsDraftTest {
         listOf(
             SubstanceEdit.Track(SubstanceKind.ALCOHOL.id, false),
             SubstanceEdit.StayAway(id, true),
+            SubstanceEdit.SetStayAwayDays(id, setOf(DayOfWeek.SUNDAY)),
             SubstanceEdit.SetGoal(SubstanceGoal.StayingAway),
             SubstanceEdit.SetExceptionsOnly(false),
             SubstanceEdit.SetRewardRules(5, 10),

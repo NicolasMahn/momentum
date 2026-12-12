@@ -1,5 +1,6 @@
-Checklisten können wöchentlich sein (unter „Punkte“).
-Mo ist vielfach neu gezeichnet und im Widget ganz zu sehen; fehlt es, füge es neu hinzu.
+Wähle pro Substanz die Tage, an denen du verzichtest.
+Checklisten können wöchentlich sein.
+Mo passt jetzt ins Widget. Fehlt es, füge es neu hinzu.
 Sicherungen häufen sich nicht mehr an.
 Neues hat gleich einen Namen: behalte oder ändere ihn.
 Reading: vor Sonntag keine Erinnerung an Lesetagen; „Zz“ stellt Mo heute stumm, auch auf Home. Sonntags Haken erst beim Wochenziel, sonst deckt ein Token.

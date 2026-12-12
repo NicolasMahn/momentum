@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.persistence
 
+import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
+import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.checklist.ChecklistRewards
 import de.nicolasmahn.momentum.domain.measurement.applyingMeasurementEdits
 import de.nicolasmahn.momentum.domain.measurement.EarlierWeeks
@@ -87,6 +89,7 @@ class StoredGrowthTest {
             AddedField(StoredPayload.TrackerState, "substances", "label", WhenAbsent.NotRecorded),
             AddedField(StoredPayload.TrackerState, "substances", "icon", WhenAbsent.Fallback("science")),
             AddedField(StoredPayload.TrackerState, "substances", "hue", WhenAbsent.Fallback("pink")),
+            AddedField(StoredPayload.TrackerState, "substances", "stayAwayWeekdays", WhenAbsent.NoRecords),
             AddedField(StoredPayload.TrackerState, "activity", "logsDuration", WhenAbsent.Fallback(false)),
             AddedField(StoredPayload.PassChoices, "", "checkpointChoices", WhenAbsent.NoRecords),
             AddedField(StoredPayload.PassChoices, "", "weekChoices", WhenAbsent.NoRecords),
@@ -109,6 +112,7 @@ class StoredGrowthTest {
         assertEquals(null, state.substances.label)
         assertEquals(ViewIcon.Science, state.substances.icon)
         assertEquals(ViewHue.Pink, state.substances.hue)
+        assertEquals(Dated.always(emptyMap<String, Set<DayOfWeek>>()), state.substances.stayAwayWeekdays)
         // Activity asks for no duration until Settings switches it on, and what was recorded stays.
         assertEquals(false, requireNotNull(state.activity).logsDuration)
         assertTrue(state.sessions.any { it.durationMinutes != null })
@@ -116,6 +120,23 @@ class StoredGrowthTest {
         val choices = PassChoicesCodec.decode(older.stores.getValue(PreferencesTrackerRepository.PREFERENCES_NAME).getValue(PreferencesPassChoiceRepository.SettingsKey))
         assertTrue(choices.trackers.isNotEmpty())
         assertTrue(choices.checkpoints.isEmpty() && choices.weeks.isEmpty())
+    }
+
+    @Test
+    fun substanceWeekdaysSurviveRestoreWithTheirHistory() {
+        val stored = AppStateJsonCodec.decodeVersion32(trackerState())
+        val settings = stored.substances.applyEdit(
+            SubstanceEdit.SetStayAwayDays("sub_own", setOf(DayOfWeek.SUNDAY)), LocalDate.parse("2026-11-16"),
+        )
+        assertTrue(settings.stayAwayWeekdays.isDated)
+        val state = stored.copy(substances = settings)
+        val encoded = AppStateJsonCodec.encode(state)
+        assertEquals(state, AppStateJsonCodec.decodeVersion32(encoded))
+        val snapshot = schema32()
+        val tracker = snapshot.stores.getValue(PreferencesTrackerRepository.PREFERENCES_NAME) + (PreferencesTrackerRepository.STATE_V32_KEY to encoded)
+        validateRestoreCompatibility(BackupSnapshot(snapshot.stores + (PreferencesTrackerRepository.PREFERENCES_NAME to tracker)))
+        val lost = JSONObject(encoded).also { it.getJSONObject("substances").remove("stayAwayWeekdays") }
+        assertTrue(runCatching { requireTrackerRestored(JSONObject(encoded), lost) }.isFailure)
     }
 
     /**
