@@ -120,6 +120,23 @@ class MadeQuestionsSettingsTest {
     }
 
     @Test
+    fun anAnswerCanBeReplacedBeforeTheQuestionIsTyped() {
+        compose.setContent { App() }
+        openSetup()
+        click("questions_setup_details_items")
+        val tag = "questions_setup_question_0"
+        repeat(2) { click("${tag}_answer_0_remove") }
+        click("${tag}_add_answer")
+        type("${tag}_answer_4", "Brilliant")
+        click("questions_setup_details_done")
+        type("questions_setup_question_0", "How was your day?")
+        click("questions_setup_create")
+        val answers = made().questions.single().answers
+        assertEquals(5, answers.size)
+        assertEquals("Brilliant", answers.last().label)
+    }
+
+    @Test
     fun aQuestionsViewOpensForItsFirstRecord() {
         compose.setContent { App() }
         openSetup()

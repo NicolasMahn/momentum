@@ -52,6 +52,10 @@
     <string name="questions_settings_answer_missing">Gib eine Antwort ein</string>
     <!-- Takes the field's label while what was typed cannot be stored. %d: the most characters the text may have. -->
     <string name="questions_settings_text_invalid">Höchstens %d Zeichen, ohne Zeilenumbruch</string>
+    <plurals name="questions_settings_answer_limit">
+        <item quantity="one">Maximal %d Antwort</item>
+        <item quantity="other">Maximal %d Antworten</item>
+    </plurals>
     <string name="questions_settings_add_answer">Antwort hinzufügen</string>
     <string name="questions_settings_add_question">Frage hinzufügen</string>
     <!-- The remove buttons, spoken. %1$d: the question's place, from 1. -->

@@ -95,14 +95,14 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
     invalidAnswers: Boolean = false,
     options: SetupOptions? = null,
     items: @Composable (C) -> Unit = {},
-    lookEnd: @Composable (C) -> Unit = {},
+    motifPicker: (@Composable (C) -> Unit)? = null,
     content: @Composable (C) -> Unit,
 ) {
     val form = state.form
     form.follow(form.stored, today)
     val draft = remember(form.stored, form.edits, today) { form.edited }
     var failure by remember { mutableStateOf<Int?>(null) }
-    val waiting = if (state.name == null) stringResource(R.string.setup_title_missing) else hint
+    val waiting = if (state.showsMissingName) stringResource(R.string.setup_title_missing) else hint
 
     SetupFrame(
         testTag = testTag,
@@ -131,7 +131,8 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
         },
         modifier = modifier,
         details = SetupDetails(
-            streak = takesPart(draft),
+            streak = streakSummary(takesPart(draft)),
+            appearance = if (motifPicker == null) R.string.setup_appearance else R.string.setup_appearance_mo,
             reminder = reminders.summary(draft.checkpoint),
             options = options,
             issue = when {
@@ -142,7 +143,7 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
             },
         ) { part ->
             when (part) {
-                ChecklistPage.Look -> LoggedViewLook(draft, form, testTag, icons, end = { lookEnd(draft) }) {}
+                ChecklistPage.Look -> LoggedViewLook(draft, form, testTag, icons, end = { motifPicker?.invoke(draft) }) {}
                 ChecklistPage.Reminders -> {
                     var picking by rememberSaveable { mutableStateOf(false) }
                     if (picking) LoggedViewReminderTimePicker(draft, form) { picking = false }

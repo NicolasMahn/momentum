@@ -149,6 +149,8 @@ class MadeMeasurementSettingsTest {
         type("measurement_setup_unit", "cm")
         click("measurement_setup_details_items")
         compose.onNodeWithTag("measurement_setup_unit").assert(holds("cm"))
+        compose.onNodeWithTag("measurement_setup_unit_note").assertDoesNotExist()
+        click("measurement_setup_trend_14")
         type("measurement_setup_unit", tooLong)
         click("measurement_setup_details_done")
         compose.onNodeWithTag("measurement_setup_unit").assert(holds(tooLong)).assert(refused)
@@ -161,6 +163,7 @@ class MadeMeasurementSettingsTest {
         assertTrue(state.madeMeasurements.isEmpty())
         click("measurement_setup_create")
         assertEquals("kg", state.madeMeasurements.single().unit)
+        assertEquals(14, state.madeMeasurements.single().trendDays)
         assertEquals(string(R.string.measurement_new_label), state.madeMeasurements.single().label)
     }
 

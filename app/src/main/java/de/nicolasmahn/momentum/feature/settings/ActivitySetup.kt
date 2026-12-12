@@ -1,9 +1,5 @@
 package de.nicolasmahn.momentum.feature.settings
 
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.platform.testTag
-import de.nicolasmahn.momentum.domain.activity.OtherActivityIcon
-import java.time.DayOfWeek
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -50,13 +48,16 @@ import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
+import de.nicolasmahn.momentum.domain.activity.OtherActivityIcon
 import de.nicolasmahn.momentum.domain.activity.activityNameKey
 import de.nicolasmahn.momentum.domain.activity.freshActivityId
 import de.nicolasmahn.momentum.domain.activity.routine.Routine
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.feature.checklist.vector
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.Locale
 
@@ -71,6 +72,10 @@ internal fun ActivitySetup(
     today: LocalDate,
     named: NamedActivityIds,
     onScratch: (() -> Unit)?,
+    reminderSettings: ReminderSettings,
+    remindersAllowed: Boolean,
+    saveReminder: (ReminderSettings) -> Boolean,
+    reminderRow: @Composable (FeatureSettingsDraft, ActivityConfiguration?, () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val suggestions = linkedMapOf(
@@ -101,6 +106,8 @@ internal fun ActivitySetup(
     val options = rememberSaveable(saver = ActivitySettingsDraft.Saver) { ActivitySettingsDraft(activity, today) }
     options.follow(activity, today)
     val settings = options.edited
+    val reminder = rememberSaveable(saver = FeatureSettingsDraft.Saver) { FeatureSettingsDraft() }
+    val pendingReminder = reminder.hasUnsavedWork(reminderSettings)
     val chosen = view.selectedForCreation(selected)
     val week = settings.week.on(today)
     // An unchecked sport can no longer be on the plan. The other weekdays keep their choices.
@@ -145,13 +152,19 @@ internal fun ActivitySetup(
             }
             onSave(edits) in listOf(ViewWrite.Stored, ViewWrite.StoredWithoutAlarm)
         },
-        onEnable = onEnable,
+        pendingReminder = pendingReminder,
+        onEnable = {
+            (!pendingReminder || saveReminder(reminder.appliedTo(reminderSettings))) && onEnable()
+        },
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         modifier = modifier,
         details = SetupDetails(
-            streak = settings.rewards.takesPartOn(today),
+            streak = streakSummary(settings.rewards.takesPartOn(today)),
+            appearance = R.string.setup_appearance_activity,
+            reminder = reminderSummary(reminder.enabledIn(reminderSettings), reminder.timeIn(reminderSettings)),
+            issue = SetupIssue.ReminderAccess.takeIf { reminder.enabledIn(reminderSettings) && !remindersAllowed },
             options = SetupOptions(R.string.setup_week, stringResource(R.string.setup_week_summary)),
             afterLink = { if (onScratch != null) StartFromScratch(onScratch) },
         ) { part ->
@@ -172,7 +185,18 @@ internal fun ActivitySetup(
                     }) {}
                 }
                 ChecklistPage.Streak -> ActivityStreak(settings, options, "new_activity")
-                else -> Unit
+                ChecklistPage.Reminders -> {
+                    var pickingTime by rememberSaveable { mutableStateOf(false) }
+                    reminderRow(reminder, settings) { pickingTime = true }
+                    if (pickingTime) SettingsTimePickerDialog(
+                        initialTime = reminder.timeIn(reminderSettings),
+                        onDismiss = { pickingTime = false },
+                        onConfirm = {
+                            pickingTime = false
+                            reminder.at(it)
+                        },
+                    )
+                }
             }
         },
         scrollKey = path,
@@ -180,7 +204,8 @@ internal fun ActivitySetup(
             BarButton(stringResource(R.string.setup_activity_add), !duplicate, "new_activity_add", ::acceptTyped)
         },
         barButton = if (level == ActivitiesLevel.List) null else {
-            BarButton(stringResource(R.string.activity_settings_new_activity_done), true, "new_activity_done") { path = level.up.path }
+            val back = if (level is ActivitiesLevel.Day) R.string.setup_back_to_activity else R.string.setup_details_done
+            BarButton(stringResource(back), true, "new_activity_done") { path = level.up.path }
         },
     ) {
         if (level != ActivitiesLevel.List) {

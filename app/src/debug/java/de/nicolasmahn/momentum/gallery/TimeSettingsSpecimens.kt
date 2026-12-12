@@ -81,7 +81,7 @@ internal val timeSettingsSpecimens = listOf(
 @Composable
 private fun TimeSetupSpecimen() {
     val today = requireNotNull(parseDateKey(FixtureTodayKey))
-    val starter = remember { AppState(time = listOf(DemoReadingTime)).starterTime("Time") }
+    val starter = remember { AppState(time = listOf(DemoReadingTime)).starterTime("Timer") }
     var created by remember { mutableStateOf<TimeConfiguration?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenFrame(height = 860.dp) {

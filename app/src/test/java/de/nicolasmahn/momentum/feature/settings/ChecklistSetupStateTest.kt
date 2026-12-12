@@ -1,18 +1,18 @@
 package de.nicolasmahn.momentum.feature.settings
 
-import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import androidx.compose.runtime.saveable.SaverScope
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit
+import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import de.nicolasmahn.momentum.domain.checklist.applyingEdits
 import de.nicolasmahn.momentum.domain.checklist.starterChecklist
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class ChecklistSetupStateTest {
     private val today = LocalDate.parse("2026-10-14")

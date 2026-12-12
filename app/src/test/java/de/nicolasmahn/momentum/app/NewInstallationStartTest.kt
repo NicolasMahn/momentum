@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.app
 
+import androidx.compose.ui.test.assertTextEquals
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -223,7 +224,9 @@ class NewInstallationStartTest {
             detail("_day_", contains = true).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.activity_settings_exercise_name))
                 .performTextReplacement("Pull-ups")
+            compose.onNodeWithTag("new_activity_done").assertTextEquals(context.getString(R.string.setup_back_to_activity))
             click("new_activity_done")
+            compose.onNodeWithTag("new_activity_done").assertTextEquals(context.getString(R.string.setup_details_done))
             click("new_activity_done")
             click("new_activity_create")
             val activities = requireNotNull(PreferencesTrackerRepository(context).load().activity).activities
@@ -306,6 +309,31 @@ class NewInstallationStartTest {
     }
 
     @Test
+    fun onlySelectedActivitiesCanBeInTheSavedWeek() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            click("start_scratch")
+            scrollAndClick("settings_activity_new")
+            scrollAndClick("new_activity_Dumbbell")
+            scrollAndClick("new_activity_Running")
+            scrollAndClick("new_activity_details_items")
+            scrollAndClick("new_activity_week_plan_1")
+            compose.onNodeWithText(context.getString(R.string.builtin_jogging)).performClick()
+            scrollAndClick("new_activity_week_plan_3")
+            compose.onNodeWithText(context.getString(R.string.builtin_gym)).performClick()
+            scenario.recreate()
+            compose.waitForIdle()
+            click("new_activity_details_done")
+            scrollAndClick("new_activity_Dumbbell")
+            click("new_activity_create")
+
+            val saved = requireNotNull(PreferencesTrackerRepository(context).load().activity)
+            val jog = saved.activities.single()
+            assertEquals(ViewIcon.Running, jog.icon)
+            assertEquals(listOf(jog.id, null, null), saved.week.on(currentHabitDate()).days.map { it.activityId })
+        }
+    }
+
+    @Test
     fun activityDetailsApplyToTheTrackerAndLeaveTheSelectionAlone() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             click("start_scratch")
@@ -319,6 +347,9 @@ class NewInstallationStartTest {
             compose.waitForIdle()
             click("top_back")
             compose.onNodeWithTag("new_activity_Dumbbell").assertIsOn()
+            scrollAndClick("new_activity_details_items")
+            compose.onNodeWithTag("new_activity_week_note").assertDoesNotExist()
+            click("new_activity_details_done")
             click("new_activity_create")
 
             val saved = requireNotNull(PreferencesTrackerRepository(context).load().activity)

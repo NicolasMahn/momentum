@@ -4,11 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.domain.measurement.MaximumMeasurementUnitLength
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
-import de.nicolasmahn.momentum.domain.measurement.MaximumMeasurementUnitLength
 import java.time.LocalDate
 
 internal class MeasurementSetupState(
@@ -41,6 +42,7 @@ internal fun MeasurementSetup(
     val state = rememberSaveable(saver = MeasurementSetupState.Saver) { MeasurementSetupState(starter(), today) }
     // Both routes to the unit must show the same text, including a value the draft can't store.
     val unit = rememberSaveable(saver = NameFieldText.Saver) { NameFieldText(state.starter.unit) }
+    val days = state.form.edited.trendDays
     LoggedViewSetup(
         state = state,
         today = today,
@@ -51,7 +53,10 @@ internal fun MeasurementSetup(
         createLabel = stringResource(R.string.measurement_setup_create),
         icons = MeasurementIcons,
         reminders = reminders,
-        options = SetupOptions(R.string.setup_unit, stringResource(R.string.setup_unit_summary)),
+        options = SetupOptions(
+            R.string.measurement_settings_unit_part,
+            stringResource(R.string.setup_unit_summary, pluralStringResource(R.plurals.measurement_settings_trend_days, days, days)),
+        ),
         items = { view ->
             MeasurementUnitPart(view, state.form, "measurement_setup") {
                 MeasurementUnitField(view, state.form, "measurement_setup", unit)

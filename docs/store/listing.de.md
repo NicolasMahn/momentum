@@ -42,7 +42,7 @@ Ich empfehle A, aus demselben Grund wie im Englischen.
 
 ## Vollständige Beschreibung
 
-3329 von 4000 Zeichen:
+3325 von 4000 Zeichen:
 
 ```text
 Momentum ist ein Habit-Tracker für das, was du beibehalten willst: Training, ein täglicher Messwert, eine Checkliste, ein paar Fragen zu deinem Tag, Leseminuten oder der Verzicht auf Alkohol oder Nikotin.
@@ -64,7 +64,7 @@ Wähle, was du erfassen möchtest, oder übernimm Teile eines Beispiels.
 - Aktivität: Training und Sport erfassen. Eine Aktivität kann eine Routine haben, mit Tagen, Übungen, Sätzen, Wiederholungen und Gewichten.
 - Substanzen: Wähle, was du erfasst, trag einen Konsum ein oder „Heute nichts“, und entscheide, worauf du verzichten willst. Mengen sind freiwillig. Belohnungen hängen nie von ihnen ab.
 
-Leg direkt mit dem ersten Eintrag los. Neues zählt für deinen Streak. Das kannst du in den Einstellungen ändern, das Aussehen anpassen und Erinnerungen einrichten. „Etwas Neues erfassen“ findest du auf der Startseite und in den Einstellungen.
+Leg direkt mit dem ersten Eintrag los oder passe vorher Antworten, Aussehen und Erinnerungen an. Neues zählt für deinen Streak, wenn du das nicht ausschaltest. „Etwas Neues erfassen“ findest du auf der Startseite und in den Einstellungen.
 
 Was Momentum noch kann
 

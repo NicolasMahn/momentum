@@ -1,9 +1,10 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,7 +20,11 @@ import de.nicolasmahn.momentum.core.ui.MomentumTileGrid
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.domain.activity.activityNameKey
 import de.nicolasmahn.momentum.domain.checklist.freshId
+import de.nicolasmahn.momentum.domain.checklist.on
+import de.nicolasmahn.momentum.domain.reminder.Bedtime
+import de.nicolasmahn.momentum.domain.reminder.ReminderTime
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
+import de.nicolasmahn.momentum.domain.substance.SubstanceCheckIn
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
@@ -40,6 +45,9 @@ internal fun SubstanceSetup(
     leaveRequested: Boolean,
     onLeaveAnswered: (Boolean) -> Unit,
     onUnsavedWorkChange: (Boolean) -> Unit,
+    bedtime: Bedtime,
+    remindersAllowed: Boolean,
+    reminderRow: @Composable (SubstanceCheckIn, (Boolean) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // An amount's unit can't change after creation. Keep it with its row even if a row above is cleared.
@@ -54,6 +62,8 @@ internal fun SubstanceSetup(
     val options = rememberSaveable(saver = SubstanceSettingsDraft.Saver) { SubstanceSettingsDraft(substances, today) }
     options.follow(substances.applyingEdits(base, today), today)
     val settings = options.edited
+    val checkIn = settings.checkIn
+    val time = checkIn.at.on(bedtime)
     BuiltInSetup(
         page = SettingsPage.NewSubstances,
         identity = settings.viewIdentity(),
@@ -78,14 +88,26 @@ internal fun SubstanceSetup(
                 })
             })
         },
-        details = SetupDetails(streak = settings.goalOn(today) != null) { part ->
+        details = SetupDetails(
+            streak = stringResource(R.string.setup_substance_streak, streakSummary(settings.goalOn(today) != null)),
+            appearance = R.string.setup_appearance_mo,
+            reminder = reminderSummary(checkIn.remind, ReminderTime(time.hour, time.minute)),
+            issue = SetupIssue.ReminderAccess.takeIf { checkIn.remind && !remindersAllowed },
+        ) { part ->
             when (part) {
                 ChecklistPage.Look -> SubstanceLook(settings, options, today, "new_substances")
                 ChecklistPage.Streak -> {
                     SubstanceStances(settings, options::edit)
                     SubstanceStreak(settings, today, options::edit)
                 }
-                else -> Unit
+                ChecklistPage.Reminders -> CheckInEditor(
+                    checkIn = checkIn,
+                    bedtime = bedtime,
+                    reminderRow = reminderRow,
+                    onRemind = { options.edit(SubstanceEdit.Remind(it)) },
+                    onChange = { options.edit(SubstanceEdit.CheckInAt(it)) },
+                )
+                ChecklistPage.Items -> Unit
             }
         },
         onEnable = onEnable,
@@ -164,24 +186,27 @@ internal fun BuiltInSetup(
     scrollKey: String = "",
     barButton: BarButton? = null,
     addButton: BarButton? = null,
+    pendingReminder: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     var typedName by rememberSaveable { mutableStateOf<String?>(null) }
     val name = typedName ?: initialName
     var failed by rememberSaveable { mutableStateOf(false) }
     val hint = when {
+        stored && pendingReminder -> details.issue?.message
         stored -> null
         name.isBlank() -> R.string.setup_title_missing
         else -> waitingFor
     }
     val tag = page.key
-    // Settings and visibility are separate writes. A retry only needs the second one.
+    // Configuration, the optional workout reminder and visibility can fail independently.
+    // Once the configuration exists, a retry must never add the same activities again.
     SetupFrame(
         testTag = tag,
         scrollKey = scrollKey,
         pageKey = tag,
         colors = identity.colors,
-        unsavedWork = !stored && (name != initialName || changes),
+        unsavedWork = pendingReminder || (!stored && (name != initialName || changes)),
         discard = DiscardQuestion(stringResource(R.string.core_discard_title), stringResource(R.string.core_discard_message)),
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,
@@ -216,7 +241,10 @@ internal fun BuiltInSetup(
         modifier = modifier,
         hint = hint?.let { BarLine(stringResource(it), "${tag}_hint") },
     ) {
-        if (stored) {
+        if (stored && pendingReminder) {
+            EditorNote(stringResource(R.string.setup_reminder_retry, initialName))
+            CompositionLocalProvider(LocalCreatingTracker provides true) { details.content(ChecklistPage.Reminders) }
+        } else if (stored) {
             EditorNote(stringResource(R.string.builtin_saved_hidden, initialName))
         } else {
             content()

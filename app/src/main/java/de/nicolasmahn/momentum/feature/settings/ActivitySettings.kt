@@ -749,7 +749,8 @@ internal fun ActivityWeek(
 ) {
     val week = view.week.on(draft.today)
     Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
-        WeekDaysEditor(chosen = week.chosen, steps = view.rewards.tokenSteps.on(draft.today), testTag = testTag) { draft.setWeekDays(it) }
+        val steps = view.rewards.tokenSteps.on(draft.today).takeIf { view.rewards.takesPartOn(draft.today) }
+        WeekDaysEditor(week.chosen, steps, testTag, draft::setWeekDays)
         planned()
         reminder()
     }
@@ -791,14 +792,14 @@ internal fun PlannedDays(view: ActivityConfiguration, week: WeekPlan, testTag: S
  * tagged `<testTag>_week_day_<1..7>`, the line `<testTag>_week_note`.
  */
 @Composable
-private fun WeekDaysEditor(chosen: Set<DayOfWeek>, steps: ActivityTokenSteps, testTag: String, onChange: (Set<DayOfWeek>) -> Boolean) {
+private fun WeekDaysEditor(chosen: Set<DayOfWeek>, steps: ActivityTokenSteps?, testTag: String, onChange: (Set<DayOfWeek>) -> Boolean) {
     EditorGroup(stringResource(R.string.activity_settings_days_a_week)) {
         WeekdayToggles(
             chosen = chosen,
             testTag = { "${testTag}_week_day_${it.value}" },
             onChange = onChange,
         )
-        ReservedMessage(
+        if (steps != null) ReservedMessage(
             text = daysNote(chosen.size, steps.steps.first().tokens, steps.total.takeIf { steps.steps.size > 1 }),
             testTag = "${testTag}_week_note",
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -101,10 +101,8 @@ import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
 import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.reminder.MoCheckInSettings
-import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.feature.checklist.tagName
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
-import de.nicolasmahn.momentum.domain.checklist.isInUse
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.reminder.usualNight
 import de.nicolasmahn.momentum.feature.checklist.presentation
@@ -175,7 +173,8 @@ internal fun SettingsScreen(
     val context = LocalContext.current
     val presentation = settingsPresentation()
     val today = rewardsDay ?: java.time.LocalDate.parse(todayKey)
-    val creatingTracker = page?.trackerCreationType != null
+    val creatingTracker = page?.trackerCreationType != null || page == SettingsPage.NewActivity ||
+        page == SettingsPage.RunningExample || page == SettingsPage.NewSubstances
     var errorRes by remember(page) { mutableStateOf<Int?>(null) }
     var openRestore by remember { mutableStateOf(false) }
     // Opening a tracker leaves the list branch. Keep the example selection and scroll here.
@@ -597,7 +596,7 @@ internal fun SettingsScreen(
     }
 
     fun dependencyOf(feature: DashboardFeature): ReminderDependency = reminderDependency(
-        featureVisible = featureVisibility.isVisible(feature),
+        featureVisible = creatingTracker || featureVisibility.isVisible(feature),
         exactAlarmAllowed = exactAlarmAllowed,
         notificationsAllowed = notificationsAllowed,
     )
@@ -781,6 +780,7 @@ internal fun SettingsScreen(
             )
         }
 
+        val remindersAllowed = exactAlarmAllowed && notificationsAllowed
         val trackerHost = TrackerSettingsHost(
             today = today,
             bedtime = bedtime,
@@ -792,7 +792,7 @@ internal fun SettingsScreen(
             onCreated = onCreated,
             message = errorRes?.let { stringResource(it) },
             modifier = modifier.fillMaxSize(),
-            remindersAllowed = exactAlarmAllowed && notificationsAllowed,
+            remindersAllowed = remindersAllowed,
             reminderRow = { row, onChange ->
                 FeatureReminder(
                     label = stringResource(R.string.checklist_settings_reminder),
@@ -844,6 +844,22 @@ internal fun SettingsScreen(
             )
         }
 
+        val substanceReminder: @Composable (SubstanceCheckIn, (Boolean) -> Unit) -> Unit = { checkIn, onRemindChange ->
+            FeatureReminder(
+                label = stringResource(R.string.substance_settings_check_in),
+                checked = checkIn.remind,
+                onCheckedChange = onRemindChange,
+                dependency = dependencyOf(DashboardFeature.Substances),
+                featureLabel = substanceSettings.viewLabel().resolve(),
+                timing = checkpointTimingText(checkIn.at, settings).resolve(),
+                onRequestAccess = ::requestAccessFor,
+                test = TestReminder.Substances(substanceAskedDay(today).toString(), opens = visibilityInUse.isVisible(DashboardFeature.Substances)),
+                onSendTest = ::sendTest,
+                testTag = "substance_settings_reminder",
+                timingTestTag = "substance_settings_reminder_timing",
+            )
+        }
+
         val moduleView = page?.trackerRef?.let(trackerModules::view)
         val moduleCreation = page?.trackerCreationType?.let { trackerModules.creation(it, page.trackerCreationVariant) }
         when {
@@ -851,11 +867,15 @@ internal fun SettingsScreen(
                 activityConfiguration, onActivitySave, { activate(DashboardFeature.Activity, ActivityTrackerRef) },
                 leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
                 today = today, named = activityNamedIds, modifier = modifier,
+                reminderSettings = settings, remindersAllowed = remindersAllowed,
+                saveReminder = onSettingsChange, reminderRow = workoutReminder,
                 onScratch = if (page == SettingsPage.RunningExample) ({ onOpenPage(SettingsPage.NewView) }) else null,
             )
             page == SettingsPage.NewSubstances -> SubstanceSetup(
                 substanceSettings, today, onSubstancesSave, { activate(DashboardFeature.Substances, SubstancesTrackerRef) },
-                leaveRequested, onLeaveAnswered, onUnsavedWorkChange, modifier,
+                leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
+                bedtime = bedtime, remindersAllowed = remindersAllowed,
+                reminderRow = substanceReminder, modifier = modifier,
             )
             moduleView != null -> key(moduleView.ref) { moduleView.Settings(trackerHost) }
             moduleCreation != null -> key(moduleCreation.typeId, moduleCreation.variant) { moduleCreation.Setup(trackerHost) }
@@ -869,21 +889,7 @@ internal fun SettingsScreen(
                 today = today,
                 bedtime = bedtime,
                 onSave = onSubstancesSave,
-                reminderRow = { checkIn: SubstanceCheckIn, onRemindChange: (Boolean) -> Unit ->
-                    FeatureReminder(
-                        label = stringResource(R.string.substance_settings_check_in),
-                        checked = checkIn.remind,
-                        onCheckedChange = onRemindChange,
-                        dependency = dependencyOf(DashboardFeature.Substances),
-                        featureLabel = substanceSettings.viewLabel().resolve(),
-                        timing = checkpointTimingText(checkIn.at, settings).resolve(),
-                        onRequestAccess = ::requestAccessFor,
-                        test = TestReminder.Substances(substanceAskedDay(today).toString(), opens = visibilityInUse.isVisible(DashboardFeature.Substances)),
-                        onSendTest = ::sendTest,
-                        testTag = "substance_settings_reminder",
-                        timingTestTag = "substance_settings_reminder_timing",
-                    )
-                },
+                reminderRow = substanceReminder,
                 onClose = { onClosePage() },
                 opensOn = if (substanceSettings.tracked.isEmpty()) ChecklistPage.Items else ChecklistPage.Look,
                 leaveRequested = leaveRequested,
@@ -1367,7 +1373,7 @@ private fun FeatureReminder(
             // The schedule is stated whatever stands in its way, so a blocked reminder still says
             // when it would arrive once the way is clear.
             NoteText(text = timing, testTag = timingTestTag, modifier = Modifier.weight(1f))
-            if (onSendTest != null) {
+            if (!LocalCreatingTracker.current && onSendTest != null) {
                 // A hidden feature's reminder leads to a screen that cannot open, so it is not sent either.
                 MomentumButton(
                     text = stringResource(R.string.settings_send_test),

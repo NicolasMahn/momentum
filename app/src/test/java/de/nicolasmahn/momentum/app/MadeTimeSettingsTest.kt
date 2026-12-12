@@ -174,6 +174,7 @@ class MadeTimeSettingsTest {
         click("time_setup_details_done")
         assertTrue(state.madeTime.isEmpty())
         assertEquals("[time_setup_goal] field=\"90\"", line("time_setup_goal"))
+        compose.onNodeWithTag("time_setup_goal_note").assertDoesNotExist()
         click("time_setup_create")
         assertEquals("Piano", made().label)
         assertEquals(ViewIcon.Music, made().icon)

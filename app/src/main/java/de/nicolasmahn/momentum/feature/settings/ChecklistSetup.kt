@@ -196,7 +196,8 @@ internal fun ChecklistSetup(
         },
         modifier = modifier,
         details = SetupDetails(
-            streak = draft.rewards?.takesPartOn(today) == true,
+            streak = streakSummary(draft.rewards?.takesPartOn(today) == true),
+            appearance = R.string.setup_appearance_mo,
             options = SetupOptions(R.string.setup_checklist_rules, stringResource(R.string.setup_checklist_summary)),
             reminder = draft.checkpoints.map { point ->
                 listOfNotNull(point.label, reminders.summary(point)).joinToString(" · ")

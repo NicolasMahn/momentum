@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -515,6 +516,7 @@ private fun AnswerEditor(
             question.answers.forEachIndexed { index, answer ->
                 key(answer.id) {
                     val field = QuestionsSettingsDraft.answerField(question.id, answer.id)
+                    val answerTag = "${testTag}_answer_${if (setup) index else answer.id}"
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TypedLineField(
                             text = answer.label,
@@ -525,14 +527,14 @@ private fun AnswerEditor(
                             isValid = ::isValidAnswerLabel,
                             settled = draft.textStored(field),
                             enabled = true,
-                            testTag = "${testTag}_answer_${if (setup) index else answer.id}",
+                            testTag = answerTag,
                             onType = { draft.typeAnswer(question.id, answer.id, it) },
                             modifier = Modifier.weight(1f),
                         )
                         MomentumRemoveButton(
                             description = stringResource(R.string.questions_settings_remove_answer, index + 1, number),
                             onRemove = { draft.removeAnswer(question.id, answer.id) },
-                            testTag = "${testTag}_answer_${if (setup) index else answer.id}_remove",
+                            testTag = "${answerTag}_remove",
                             variant = MomentumButtonVariant.Quiet,
                             enabled = answersRemovable,
                         )
@@ -540,19 +542,21 @@ private fun AnswerEditor(
                 }
             }
             StayNote(stringResource(R.string.questions_settings_two_answers), shown = !answersRemovable, testTag = "${testTag}_keep_answers")
-            // At five it stays where it is and cannot be pressed, so the fifth answer moves nothing but itself.
+            val limit = AnswersPerQuestion.last
+            val canAdd = question.answers.size < limit
             MomentumButton(
-                text = stringResource(R.string.questions_settings_add_answer),
+                text = if (canAdd) stringResource(R.string.questions_settings_add_answer)
+                    else pluralStringResource(R.plurals.questions_settings_answer_limit, limit, limit),
                 onClick = onAddAnswer,
                 variant = MomentumButtonVariant.Quiet,
-                icon = Icons.Rounded.Add,
-                enabled = question.answers.size < AnswersPerQuestion.last,
+                icon = Icons.Rounded.Add.takeIf { canAdd },
+                enabled = canAdd,
                 testTag = "${testTag}_add_answer",
             )
         }
 
         MomentumDisclosure(
-            label = stringResource(R.string.questions_more_options),
+            label = stringResource(R.string.questions_settings_help),
             expanded = moreOptions,
             onExpandedChange = { moreOptions = it },
             testTag = "${testTag}_more_options",

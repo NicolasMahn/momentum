@@ -9,9 +9,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
@@ -25,22 +25,24 @@ import androidx.test.espresso.Espresso
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.time.currentDateKey
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
-import de.nicolasmahn.momentum.domain.mo.TrackerMoPolicy
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.mo.TrackerMoPolicy
+import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
+import de.nicolasmahn.momentum.domain.reminder.usualNight
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.substance.applyingEdits
 import de.nicolasmahn.momentum.feature.settings.SubstanceSetup
 import de.nicolasmahn.momentum.testing.appString
-import java.time.DayOfWeek
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 /**
  * Staying away is chosen in Settings, a substance is marked as one to stay away from, the bank is
@@ -75,6 +77,9 @@ class SubstanceStayingAwayFlowTest {
             WorkoutTrackerTheme {
                 SubstanceSetup(
                     substances = initial,
+                    bedtime = ReminderSettings().usualNight,
+                    remindersAllowed = true,
+                    reminderRow = { _, _ -> },
                     today = today,
                     onSave = { saved = initial.applyingEdits(it, today); true },
                     onEnable = { true },

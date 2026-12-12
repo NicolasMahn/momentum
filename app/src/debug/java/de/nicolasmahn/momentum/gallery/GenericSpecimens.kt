@@ -1,6 +1,8 @@
 package de.nicolasmahn.momentum.gallery
 
 import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.feature.checklist.presentation
+import de.nicolasmahn.momentum.feature.settings.SetupTitle
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,8 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.app.AppDestination
@@ -56,6 +56,7 @@ import de.nicolasmahn.momentum.core.ui.CompletionButtonColors
 import de.nicolasmahn.momentum.core.ui.DayCover
 import de.nicolasmahn.momentum.core.ui.DayCoverMark
 import de.nicolasmahn.momentum.core.ui.DayCoverSeal
+import de.nicolasmahn.momentum.core.ui.NavigationRow
 import de.nicolasmahn.momentum.core.ui.sealInk
 import de.nicolasmahn.momentum.core.ui.blankDayStyle
 import de.nicolasmahn.momentum.core.ui.MomentumBlockingDialog
@@ -92,7 +93,6 @@ import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.SelectedDayLine
 import androidx.compose.foundation.layout.Spacer
 import de.nicolasmahn.momentum.core.ui.MomentumButtonDefaults
-import androidx.compose.foundation.layout.widthIn
 import de.nicolasmahn.momentum.core.ui.MomentumActionBar
 import de.nicolasmahn.momentum.core.ui.MomentumBarAction
 import de.nicolasmahn.momentum.core.ui.ActionBarLine
@@ -110,6 +110,14 @@ internal val genericSpecimens: List<GallerySpecimen> = homeRowSpecimens + listOf
     GallerySpecimen("MomentumButton, disabled") { ButtonVariantsSpecimen(enabled = false) },
     GallerySpecimen("MomentumButton with icon") {
         MomentumButton(text = "Remind me", onClick = {}, icon = Icons.Rounded.Alarm)
+    },
+    GallerySpecimen("MomentumButton, wrapped label") {
+        MomentumButton(
+            text = "Restore a backup",
+            onClick = {},
+            variant = MomentumButtonVariant.Quiet,
+            modifier = Modifier.width(128.dp),
+        )
     },
     GallerySpecimen("MomentumCard") { CardsSpecimen() },
     GallerySpecimen("MomentumOpenTaskBadge") {
@@ -762,21 +770,21 @@ private fun DateFieldSpecimen() {
             textAlign = TextAlign.End,
             testTag = "gallery_text_field_number",
         )
-        // A name the app suggests, as a new view's setup opens on: selected whole until it is
-        // edited, so the first key typed replaces it.
+        var title by remember { mutableStateOf<String?>("Measurement") }
         var suggested by remember { mutableStateOf(true) }
-        var name by remember { mutableStateOf(TextFieldValue("Measurement")) }
-        MomentumTextField(
-            value = if (suggested) name.copy(selection = TextRange(0, name.text.length)) else name,
-            onValueChange = { changed ->
-                if (changed.text != name.text) suggested = false
-                name = changed
-            },
-            label = "Name",
-            error = null,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "gallery_text_field_suggested",
-        )
+        NavigationRow(onBack = {}) {
+            SetupTitle(
+                title = title,
+                suggested = suggested,
+                label = "Measurement title",
+                identity = DemoWeightMeasurement.presentation(),
+                testTag = "gallery_text_field_suggested",
+                onChange = {
+                    title = it
+                    suggested = false
+                },
+            )
+        }
         // A field that only shows what cannot be changed here, as a built-in question's text: it
         // wraps, since nothing can scroll its line.
         MomentumTextField(

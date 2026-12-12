@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.core.ui.theme.MomentumTransparent
@@ -226,6 +227,7 @@ internal fun MomentumButton(
 internal fun MomentumButtonLabel(text: String) {
     Text(
         text = text,
+        textAlign = TextAlign.Center,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
     )

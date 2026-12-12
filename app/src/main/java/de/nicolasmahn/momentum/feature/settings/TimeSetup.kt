@@ -51,7 +51,7 @@ internal fun TimeSetup(
         icons = TimeIcons,
         reminders = reminders,
         invalidStreak = state.form.stepsRefused,
-        lookEnd = { view ->
+        motifPicker = { view ->
             MoFlavorPicker(selected = view.motif, motifs = TimerMotifs, testTag = "time_setup") { state.form.setMotif(it) }
         },
         streak = { TimeStreak(it, state.form, today, "time_setup") },
@@ -68,6 +68,6 @@ internal fun TimeSetup(
         message = message,
         hint = if (state.form.goalRefused) stringResource(R.string.time_settings_goal_invalid, WeeklyGoalMinutes.first, WeeklyGoalMinutes.last) else null,
     ) { draft ->
-        TimeGoalPart(draft, state.form, today, "time_setup")
+        TimeGoalPart(draft, state.form, today, "time_setup", showRewards = draft.rewards?.takesPartOn(today) == true)
     }
 }

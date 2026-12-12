@@ -1,6 +1,5 @@
 package de.nicolasmahn.momentum.feature.settings
 
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,14 +34,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumBarAction
-import de.nicolasmahn.momentum.core.ui.rememberBarExplanation
-import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
 import de.nicolasmahn.momentum.core.ui.MomentumDialog
 import de.nicolasmahn.momentum.core.ui.MomentumDialogAction
 import de.nicolasmahn.momentum.core.ui.MomentumMenu
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
+import de.nicolasmahn.momentum.core.ui.rememberBarExplanation
 import de.nicolasmahn.momentum.domain.DailyView
 import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.ViewLook

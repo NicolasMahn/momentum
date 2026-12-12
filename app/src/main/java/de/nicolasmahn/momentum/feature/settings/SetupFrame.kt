@@ -1,49 +1,49 @@
 package de.nicolasmahn.momentum.feature.settings
 
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import de.nicolasmahn.momentum.core.ui.NavigationRow
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.runtime.remember
-import de.nicolasmahn.momentum.core.ui.ViewIdentity
-import de.nicolasmahn.momentum.domain.checklist.on
-import de.nicolasmahn.momentum.domain.reminder.ReminderTime
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumBarAction
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
+import de.nicolasmahn.momentum.core.ui.NavigationRow
 import de.nicolasmahn.momentum.core.ui.ViewColors
+import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
+import de.nicolasmahn.momentum.domain.checklist.on
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
+import de.nicolasmahn.momentum.domain.reminder.ReminderTime
 
 /** The host owns the phone's clock and notification access. A draft can only preview a reminder. */
 internal class SetupReminders(
@@ -58,8 +58,9 @@ internal class SetupOptions(@param:StringRes val label: Int, val summary: String
 
 /** Each link and its tab lead to the same part of this draft. */
 internal class SetupDetails(
-    val streak: Boolean,
-    val reminder: String? = null,
+    val streak: String,
+    val reminder: String,
+    @param:StringRes val appearance: Int = R.string.setup_appearance,
     val options: SetupOptions? = null,
     val issue: SetupIssue? = null,
     val afterLink: @Composable () -> Unit = {},
@@ -68,13 +69,17 @@ internal class SetupDetails(
     val parts = listOfNotNull(
         ChecklistPage.Look,
         options?.let { ChecklistPage.Items },
-        reminder?.let { ChecklistPage.Reminders },
+        ChecklistPage.Reminders,
         ChecklistPage.Streak,
     )
 
     @Composable
     fun label(part: ChecklistPage) = stringResource(if (part == ChecklistPage.Items) requireNotNull(options).label else part.label)
 }
+
+@Composable
+internal fun streakSummary(enabled: Boolean): String =
+    stringResource(if (enabled) R.string.setup_on else R.string.setup_off)
 
 @Composable
 internal fun reminderSummary(enabled: Boolean, time: ReminderTime): String =
@@ -180,11 +185,10 @@ internal fun SetupFrame(
                         for (option in details.parts) {
                             val warning = issue.takeIf { details.issue?.page == option }
                             val (icon, summary) = when (option) {
-                                ChecklistPage.Look -> Icons.Rounded.Palette to stringResource(R.string.setup_appearance)
+                                ChecklistPage.Look -> Icons.Rounded.Palette to stringResource(details.appearance)
                                 ChecklistPage.Items -> Icons.Rounded.Tune to requireNotNull(details.options).summary
-                                ChecklistPage.Reminders -> Icons.Rounded.Notifications to requireNotNull(details.reminder)
-                                ChecklistPage.Streak -> Icons.Rounded.LocalFireDepartment to
-                                    stringResource(if (details.streak) R.string.setup_on else R.string.setup_off)
+                                ChecklistPage.Reminders -> Icons.Rounded.Notifications to details.reminder
+                                ChecklistPage.Streak -> Icons.Rounded.LocalFireDepartment to details.streak
                             }
                             SettingsLinkRow(
                                 icon = icon,
@@ -219,7 +223,7 @@ internal fun SetupTitle(
     var focused by remember { mutableStateOf(false) }
     val shown = when {
         !focused -> TextFieldValue(text)
-        suggested -> TextFieldValue(text, TextRange(0, text.length))
+        suggested && typed == null -> TextFieldValue(text, TextRange(0, text.length))
         field.text == text -> field
         else -> TextFieldValue(text, TextRange(text.length))
     }

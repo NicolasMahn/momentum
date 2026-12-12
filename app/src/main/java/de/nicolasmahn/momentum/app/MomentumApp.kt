@@ -1,6 +1,5 @@
 package de.nicolasmahn.momentum.app
 
-import de.nicolasmahn.momentum.core.ui.NavigationRow
 import de.nicolasmahn.momentum.core.locale.currentLocale
 import de.nicolasmahn.momentum.core.format.formatDate
 import de.nicolasmahn.momentum.core.format.DateStyle
@@ -33,6 +32,9 @@ import de.nicolasmahn.momentum.domain.measurement.deleteMeasurement
 import de.nicolasmahn.momentum.domain.measurement.recordedDaysOf
 import de.nicolasmahn.momentum.domain.measurement.starterMeasurement
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -49,6 +51,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
@@ -58,6 +61,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,7 +89,6 @@ import de.nicolasmahn.momentum.domain.trackerRef
 import de.nicolasmahn.momentum.feature.tracker.trackerRef
 import de.nicolasmahn.momentum.feature.tracker.trackerCreationType
 import de.nicolasmahn.momentum.feature.tracker.trackerCreationVariant
-import de.nicolasmahn.momentum.feature.tracker.loggedViewRefOrNull
 import de.nicolasmahn.momentum.core.text.resolve
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -98,6 +102,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -115,6 +120,9 @@ import de.nicolasmahn.momentum.core.time.parseDateKey
 import de.nicolasmahn.momentum.core.ui.LocalDaysOff
 import de.nicolasmahn.momentum.core.ui.LocalTrackerIdentity
 import de.nicolasmahn.momentum.core.ui.LocalDayCovers
+import de.nicolasmahn.momentum.core.ui.MomentumButton
+import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
+import de.nicolasmahn.momentum.core.ui.NavigationRow
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.core.ui.LeaveGuard
 import de.nicolasmahn.momentum.core.ui.ViewTheme
@@ -122,7 +130,6 @@ import de.nicolasmahn.momentum.core.ui.platformAnimationsEnabled
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
-import de.nicolasmahn.momentum.domain.loggedView
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.questions.QuestionsConfiguration
 import de.nicolasmahn.momentum.domain.questions.QuestionsEdit
@@ -217,8 +224,6 @@ import de.nicolasmahn.momentum.domain.checklist.starterChecklist
 import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit
 import de.nicolasmahn.momentum.domain.visibilityInUse
 import de.nicolasmahn.momentum.feature.checklist.presentation
-import de.nicolasmahn.momentum.feature.checklist.vector
-import de.nicolasmahn.momentum.feature.checklist.ChecklistScreen
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.feature.measurement.MeasurementDayChange
 import de.nicolasmahn.momentum.domain.DayChangeResult
@@ -343,6 +348,8 @@ internal fun MomentumApp(
     }.getOrNull()
     var selectedSettingsPage by rememberSaveable { mutableStateOf(if (firstStartOpen) SettingsPage.Views.key else null) }
     var addingFromHome by rememberSaveable { mutableStateOf(false) }
+    // A freshly created tracker's editor can go straight back to its first record.
+    var createdPageKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedActivityId by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedChecklistDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedSubstanceDateKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -551,15 +558,15 @@ internal fun MomentumApp(
     // A settings page or a day screen says whether it holds work that leaving would lose; while it
     // does, any way away from it waits in the guard until the person has answered, and the page asks.
     val guard = rememberSaveable(saver = NavigationGuard.Saver) { NavigationGuard() }
-    // The ways below are read when they are taken, and Back can still hold the ones composed
-    // during the first start after it ended; read through this, they see that it ended.
-    val settingUp by rememberUpdatedState(firstStartOpen)
 
     /** Where the time view [viewId] is looked at. */
     fun timeTarget(viewId: String) = NavigationTarget(AppDestination.Tracker, tracker = TrackerRef(TrackerTypeId("time"), viewId))
 
     fun go(requested: NavigationTarget, justCreated: Boolean = false) {
         val target = requested.normalized()
+        if (!justCreated && (target.screen != AppDestination.SettingsPage || target.pageKey != createdPageKey)) {
+            createdPageKey = null
+        }
         // The note about the last session is for the next look at its view, not for later ones.
         if (timeSessions.note?.let { target.isAt(timeTarget(it.viewId)) } != true) timeSessions.dismissNote()
         selectedChecklistId = target.checklistId
@@ -594,10 +601,13 @@ internal fun MomentumApp(
     fun open(screen: AppDestination, checklistId: String? = null, loggedViewId: String? = null, page: SettingsPage? = null) =
         openTarget(NavigationTarget(screen, checklistId = checklistId, loggedViewId = loggedViewId, pageKey = page?.key))
 
+    fun returnFromEdit(): NavigationTarget? = createdPageKey?.takeIf { it == selectedSettingsPage }
+        ?.let(SettingsPage::fromKey)?.recordTarget()
+
     /** The open page closed itself, after saving, creating or deleting, so nothing on it is left to guard. */
     fun closePage() {
         guard.pageClosed()
-        go(NavigationTarget(AppDestination.Settings))
+        go(returnFromEdit() ?: NavigationTarget(AppDestination.Settings))
     }
 
     // Once nothing guards the page any more, as when it was discarded or disposed, the way waits no longer.
@@ -610,18 +620,16 @@ internal fun MomentumApp(
         onUnsavedWorkChange = { guard.unsavedWork = it },
     )
 
-    // A page of Settings belongs to Settings, so going back from it returns there. The stored
-    // name is read when back is pressed: the system back handler keeps an earlier composition's
-    // callback while its enabled state stays the same.
     fun backTarget(): NavigationTarget {
-        if (settingUp) {
+        if (firstStartOpen) {
             // After a partial save the configured view already exists. Its switch in Settings
             // can finish enabling it, but examples must no longer be able to create over it.
-            if (!latestState.isUntouched(reminderSettings.workout)) return NavigationTarget(AppDestination.Settings)
+            if (!state.isUntouched(reminderSettings.workout)) return NavigationTarget(AppDestination.Settings)
             val parent = selectedSettingsPage?.let(SettingsPage::fromKey)?.parentPage ?: SettingsPage.Views
             return NavigationTarget(AppDestination.SettingsPage, pageKey = parent.key)
         }
         if (selectedScreenName != AppDestination.SettingsPage.name) return NavigationTarget(AppDestination.Home)
+        returnFromEdit()?.let { return it }
         if (addingFromHome && selectedSettingsPage == SettingsPage.NewView.key) return NavigationTarget(AppDestination.Home)
         val parent = selectedSettingsPage?.let(SettingsPage::fromKey)?.parentPage
         return parent?.let { NavigationTarget(AppDestination.SettingsPage, pageKey = it.key) } ?: NavigationTarget(AppDestination.Settings)
@@ -793,7 +801,9 @@ internal fun MomentumApp(
     }
 
     val firstPicker = firstStartOpen && selectedScreen == AppDestination.SettingsPage && settingsPage == SettingsPage.Views
-    BackHandler(enabled = selectedScreen != AppDestination.Home && sessionView == null && !firstPicker, onBack = ::goBack)
+    // A reference to the local function compares equal across compositions and can keep
+    // the tracker list from before Create. Back needs the current list to reopen the new tracker.
+    BackHandler(enabled = selectedScreen != AppDestination.Home && sessionView == null && !firstPicker) { goBack() }
 
     // The first start is Settings' pages; a way out of them, such as a notification's, answers it.
     LaunchedEffect(selectedScreen, firstStartOpen) {
@@ -915,6 +925,11 @@ internal fun MomentumApp(
                         },
                         onBack = { backDispatcher?.onBackPressed() ?: goBack() },
                     )
+                }
+
+                val createdPage = createdPageKey?.let(SettingsPage::fromKey)
+                if (createdPage != null && selectedScreen == createdPage.recordTarget()?.screen) {
+                    CreatedNotice { open(AppDestination.SettingsPage, page = createdPage) }
                 }
 
                 if (!LocalInspectionMode.current && !firstStartOpen) {
@@ -1111,13 +1126,14 @@ internal fun MomentumApp(
                                 onClosePage = ::closePage,
                                 onCreated = { ref ->
                                     guard.pageClosed()
-                                    val target = when (ref) {
-                                        ActivityTrackerRef -> NavigationTarget(AppDestination.Activity)
-                                        SubstancesTrackerRef -> NavigationTarget(AppDestination.Substances)
-                                        else -> NavigationTarget(AppDestination.Tracker, tracker = ref)
+                                    val editor = when (ref) {
+                                        ActivityTrackerRef -> SettingsPage.Feature(DashboardFeature.Activity)
+                                        SubstancesTrackerRef -> SettingsPage.Substances
+                                        else -> SettingsPage.Tracker(ref)
                                     }
+                                    createdPageKey = editor.key
                                     // The new view joins the module list on the next composition.
-                                    go(target, justCreated = true)
+                                    go(requireNotNull(editor.recordTarget()), justCreated = true)
                                 },
                                 onExampleCreate = { example ->
                                     onExampleCreate(example).also { stored ->
@@ -1176,6 +1192,35 @@ private const val LeavingScale = 1.06f
 
 private fun FeatureVisibilitySettings.canOpen(destination: AppDestination): Boolean =
     destination.dashboardFeature?.let(::isVisible) ?: true
+
+private fun SettingsPage.recordTarget(): NavigationTarget? = when (this) {
+    SettingsPage.Feature(DashboardFeature.Activity) -> NavigationTarget(AppDestination.Activity)
+    SettingsPage.Substances -> NavigationTarget(AppDestination.Substances)
+    else -> trackerRef?.let { NavigationTarget(AppDestination.Tracker, tracker = it) }
+}
+
+@Composable
+private fun CreatedNotice(onEdit: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+        Text(
+            text = stringResource(R.string.setup_created),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        MomentumButton(
+            text = stringResource(R.string.setup_edit),
+            icon = Icons.Rounded.Edit,
+            variant = MomentumButtonVariant.Quiet,
+            onClick = onEdit,
+            testTag = "created_edit",
+        )
+    }
+}
 
 @Composable
 private fun TopNavigation(

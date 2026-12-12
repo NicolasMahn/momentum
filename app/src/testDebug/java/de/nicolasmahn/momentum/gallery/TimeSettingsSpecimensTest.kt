@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -46,6 +47,9 @@ class TimeSettingsSpecimensTest {
         compose.setContent { WorkoutTrackerTheme { shown?.let { specimen -> key(specimen.name) { specimen.content() } } } }
 
         show("TimeSetup")
+        compose.onNodeWithTag("time_setup_name").assertTextContains("Timer")
+        compose.onNodeWithTag("time_setup_create").assertIsEnabled()
+        compose.onNodeWithTag("time_setup_name").performTextReplacement("")
         compose.onNodeWithTag("time_setup_create").assertIsNotEnabled()
         compose.onNodeWithTag("time_setup_name").performTextReplacement("Example")
         compose.onNodeWithTag("time_setup_goal").assertExists()

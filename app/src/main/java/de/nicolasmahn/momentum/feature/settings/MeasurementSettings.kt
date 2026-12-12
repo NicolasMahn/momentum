@@ -268,9 +268,9 @@ internal fun MeasurementStreak(measurement: MeasurementConfiguration, draft: Mea
 
 /**
  * The configured unit and trend line, shared by measurement settings and setup, over
- * [measurement] as [draft] is changing it. Under the unit a line says what changing it does not
- * do: no number already recorded is converted. The step of − and + is not here: it is changed
- * where it is used, on the measurement's own screen. Tags follow from [testTag]: the unit is
+ * [measurement] as [draft] changes it. Only a saved measurement can have records, so
+ * only its page explains that changing the unit leaves existing numbers alone.
+ * The − and + step belongs on the measurement's own screen. The unit is
  * `<testTag>_unit` and the line `<testTag>_unit_note`.
  */
 @Composable
@@ -282,7 +282,9 @@ internal fun MeasurementUnitPart(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         unit()
-        EditorNote(stringResource(R.string.measurement_settings_unit_note), testTag = "${testTag}_unit_note")
+        if (!LocalCreatingTracker.current) {
+            EditorNote(stringResource(R.string.measurement_settings_unit_note), testTag = "${testTag}_unit_note")
+        }
         MeasurementTrendChoice(trendDays = measurement.trendDays, testTag = testTag) { draft.edit(MeasurementEdit.SetTrendDays(it)) }
     }
 }

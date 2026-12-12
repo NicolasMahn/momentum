@@ -44,7 +44,7 @@ I recommend A. It describes what you can do with the app. B tells a stranger not
 
 ## Full description
 
-2949 of 4000 characters:
+2959 of 4000 characters:
 
 ```text
 Momentum is a habit tracker for the things you decide to keep up: training, a daily measurement, a checklist, a few questions about your day, minutes of reading, or staying away from alcohol or nicotine.
@@ -66,7 +66,7 @@ Pick what you want to track or choose parts of an example to get started.
 - Activity: log workouts and sports. An activity can have a routine with days, exercises, sets, reps and weights.
 - Substances: choose what you track, log a use or "None today", and decide what you want to stay away from. Amounts are optional. Rewards never depend on them.
 
-Start recording right away. New trackers count toward your streak. In Settings you can change that, choose a look and set reminders. Add more from Home or Settings with “Track something new”.
+Start recording right away or pick your own answers, look and reminders first. New trackers count toward your streak unless you turn that off. Add more from Home or Settings with “Track something new”.
 
 What else it does
 

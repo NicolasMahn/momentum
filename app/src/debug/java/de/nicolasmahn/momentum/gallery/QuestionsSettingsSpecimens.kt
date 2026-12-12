@@ -44,7 +44,7 @@ import java.time.LocalTime
  * changes it and with long fully stored prompts.
  */
 internal val questionsSettingsSpecimens = listOf(
-    GallerySpecimen("QuestionsSetup, draft answers and help") { QuestionsSetupSpecimen() },
+    GallerySpecimen("QuestionsSetup") { QuestionsSetupSpecimen() },
     // The page on each of its parts: Look, its three questions, the reminder on after waking, and
     // the streak a week after it joined.
     GallerySpecimen("MadeQuestionsSettingsPage, Look") { MadeQuestionsSettingsPageSpecimen(ChecklistPage.Look) },

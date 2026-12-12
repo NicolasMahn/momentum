@@ -5,22 +5,21 @@ import androidx.compose.ui.platform.LocalContext
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.domain.AppState
-import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.DayChangeResult
 import de.nicolasmahn.momentum.domain.LoggedViewRef
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.feature.checklist.vector
+import de.nicolasmahn.momentum.feature.measurement.MeasurementDayChange
+import de.nicolasmahn.momentum.feature.measurement.MeasurementScreen
 import de.nicolasmahn.momentum.feature.settings.MadeMeasurementSettingsPage
 import de.nicolasmahn.momentum.feature.settings.MeasurementSetup
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
-import de.nicolasmahn.momentum.feature.measurement.MeasurementDayChange
-import de.nicolasmahn.momentum.feature.measurement.MeasurementScreen
-import de.nicolasmahn.momentum.reminder.sendTestReminder
 
 /** The measurement kind owns its screens, setup, settings and typed store connections. */
 internal class MeasurementTrackerModule(

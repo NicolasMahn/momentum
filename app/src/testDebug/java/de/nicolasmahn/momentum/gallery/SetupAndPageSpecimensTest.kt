@@ -38,6 +38,9 @@ class SetupAndPageSpecimensTest {
         compose.setContent { WorkoutTrackerTheme { shown?.let { specimen -> key(specimen.name) { specimen.content() } } } }
 
         show("MeasurementSetup")
+        compose.onNodeWithTag("measurement_setup_name").assertTextContains("Measurement")
+        compose.onNodeWithTag("measurement_setup_create").assertIsEnabled()
+        compose.onNodeWithTag("measurement_setup_name").performTextReplacement("")
         compose.onNodeWithTag("measurement_setup_create").assertIsNotEnabled()
         compose.onNodeWithTag("measurement_setup_name").performTextReplacement("Example")
         compose.onNodeWithTag("measurement_setup_unit").assertExists()

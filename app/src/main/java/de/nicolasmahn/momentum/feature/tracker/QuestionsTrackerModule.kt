@@ -7,10 +7,10 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.LocalDayCovers
 import de.nicolasmahn.momentum.domain.AppState
-import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.DayChangeResult
 import de.nicolasmahn.momentum.domain.LoggedViewRef
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.questions.Question
@@ -19,14 +19,13 @@ import de.nicolasmahn.momentum.domain.questions.QuestionsEdit
 import de.nicolasmahn.momentum.domain.questions.starterQuestion
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.feature.checklist.vector
-import de.nicolasmahn.momentum.feature.questions.words
 import de.nicolasmahn.momentum.feature.questions.QuestionsDayChange
 import de.nicolasmahn.momentum.feature.questions.QuestionsScreen
+import de.nicolasmahn.momentum.feature.questions.words
 import de.nicolasmahn.momentum.feature.settings.DefaultAnswerLabels
 import de.nicolasmahn.momentum.feature.settings.MadeQuestionsSettingsPage
 import de.nicolasmahn.momentum.feature.settings.NamedQuestionIds
 import de.nicolasmahn.momentum.feature.settings.QuestionsSetup
-import de.nicolasmahn.momentum.reminder.sendTestReminder
 
 /** The questions kind owns its screens, setup, settings and typed store connections. */
 internal class QuestionsTrackerModule(

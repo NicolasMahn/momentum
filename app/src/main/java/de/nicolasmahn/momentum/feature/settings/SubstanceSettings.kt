@@ -252,7 +252,6 @@ internal fun SubstanceSettingsPage(
     var error by remember { mutableStateOf<Int?>(null) }
     var part by rememberSaveable { mutableStateOf(opensOn) }
     val ownWord = SubstancesOwnWord.resolve()
-    var pickingTime by rememberSaveable { mutableStateOf(false) }
     val typedText = stringResource(R.string.settings_typed_text_pending)
     fun edit(change: SubstanceEdit): Boolean = draft.edit(change)
 
@@ -298,19 +297,6 @@ internal fun SubstanceSettingsPage(
         // The kind's own part wears the app's word for substances, in its label and its tag: "Items" is
         // not what substances are, and a view renamed to "Alcohol" still lists substances there.
         partLabel = { stringResource(if (it == ChecklistPage.Items) R.string.feature_substances else it.label) },
-        dialogs = {
-            if (pickingTime) {
-                val at = edited.checkIn.at
-                SettingsTimePickerDialog(
-                    initialTime = (at as? CheckpointTime.Fixed)?.time?.let { ReminderTime(it.hour, it.minute) } ?: ReminderTime(at.on(bedtime).hour, at.on(bedtime).minute),
-                    onDismiss = { pickingTime = false },
-                    onConfirm = { time ->
-                        pickingTime = false
-                        edit(SubstanceEdit.CheckInAt(CheckpointTime.Fixed(LocalTime.of(time.hour, time.minute))))
-                    },
-                )
-            }
-        },
     ) { shown ->
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             when (shown) {
@@ -335,7 +321,6 @@ internal fun SubstanceSettingsPage(
                     reminderRow = reminderRow,
                     onRemind = { edit(SubstanceEdit.Remind(it)) },
                     onChange = { edit(SubstanceEdit.CheckInAt(it)) },
-                    onPickTime = { pickingTime = true },
                 )
 
                 ChecklistPage.Streak -> SubstanceStreak(edited, today, onEdit = ::edit)
@@ -525,14 +510,25 @@ private fun StanceEditor(substance: Substance, days: Set<DayOfWeek>, onEdit: (Su
 
 /** The check-in: its switch, with what Settings has to say about it, and when it asks. */
 @Composable
-private fun CheckInEditor(
+internal fun CheckInEditor(
     checkIn: SubstanceCheckIn,
     bedtime: Bedtime,
     reminderRow: @Composable (SubstanceCheckIn, (Boolean) -> Unit) -> Unit,
     onRemind: (Boolean) -> Unit,
     onChange: (CheckpointTime) -> Unit,
-    onPickTime: () -> Unit,
 ) {
+    var pickingTime by rememberSaveable { mutableStateOf(false) }
+    if (pickingTime) {
+        val time = checkIn.at.on(bedtime)
+        SettingsTimePickerDialog(
+            initialTime = ReminderTime(time.hour, time.minute),
+            onDismiss = { pickingTime = false },
+            onConfirm = { chosen ->
+                pickingTime = false
+                onChange(CheckpointTime.Fixed(LocalTime.of(chosen.hour, chosen.minute)))
+            },
+        )
+    }
     Column(
         modifier = Modifier.testTag("substance_settings_check_in"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -543,7 +539,7 @@ private fun CheckInEditor(
             today = checkIn.at.on(bedtime),
             testTag = "substance_settings_check_in",
             onChange = { onChange(it); true },
-            onPickTime = onPickTime,
+            onPickTime = { pickingTime = true },
         )
     }
 }

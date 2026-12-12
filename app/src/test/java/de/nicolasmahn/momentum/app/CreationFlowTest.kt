@@ -1,6 +1,5 @@
 package de.nicolasmahn.momentum.app
 
-import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -9,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -25,6 +26,7 @@ import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.applyingActivityEdits
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
+import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.addChecklist
 import de.nicolasmahn.momentum.domain.checklist.applyingEdits
@@ -34,6 +36,7 @@ import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
 import de.nicolasmahn.momentum.domain.measurement.addMeasurement
 import de.nicolasmahn.momentum.domain.measurement.applyingMeasurementEdits
 import de.nicolasmahn.momentum.domain.measurement.withWeight
+import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.weight.transcript
@@ -233,7 +236,10 @@ class CreationFlowTest {
 
     private var activitySaves = 0
 
-    private fun startWithFirstVisibilityWriteFailing(): StateRestorationTester {
+    private var reminderSettings by mutableStateOf(ReminderSettings())
+    private var reminderSaves = 0
+
+    private fun startWithFirstWriteFailing(reminder: Boolean = false): StateRestorationTester {
         state = AppState(activity = newInstallationActivity("Activity"))
         var visibility by mutableStateOf(NewInstallationVisibility)
         var attempts = 0
@@ -249,9 +255,17 @@ class CreationFlowTest {
                         state = state.applyingActivityEdits(it, today)
                         ViewWrite.Stored
                     },
+                    reminderSettings = reminderSettings,
+                    onReminderSettingsChange = {
+                        reminderSaves++
+                        if (reminder && reminderSaves == 1) false else {
+                            reminderSettings = it
+                            true
+                        }
+                    },
                     featureVisibility = visibility,
                     onFeatureVisibilityChange = {
-                        if (++attempts == 1) false else {
+                        if (!reminder && ++attempts == 1) false else {
                             visibility = it
                             true
                         }
@@ -265,8 +279,88 @@ class CreationFlowTest {
     }
 
     @Test
+    fun retryingTheWorkoutReminderOnlySavesThePendingChange() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val restore = startWithFirstWriteFailing(reminder = true)
+        click("example_Sam")
+        click("new_activity_details_reminders")
+        compose.onNodeWithTag("settings_workout_reminder").assertIsOff()
+        compose.onNodeWithTag("settings_workout_reminder_test").assertDoesNotExist()
+        click("settings_workout_reminder")
+        click("new_activity_details_done")
+        assertEquals(0, reminderSaves)
+        assertEquals(0, activitySaves)
+        click("new_activity_create")
+        assertEquals(1, reminderSaves)
+        assertFalse(reminderSettings.workout.enabled)
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("settings_workout_reminder").assertIsOn()
+        click("new_activity_create")
+        assertEquals(1, activitySaves)
+        assertEquals(2, reminderSaves)
+        assertTrue(reminderSettings.workout.enabled)
+        compose.onNodeWithTag("created_edit").assertExists()
+        click("created_edit")
+        compose.onNodeWithTag("feature_settings").assertExists()
+        click("top_back")
+        compose.onNodeWithTag("created_edit").assertDoesNotExist()
+    }
+
+    @Test
+    fun aSubstanceCheckInStaysInTheDraftUntilCreateAndSurvivesAVisibilityFailure() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val restore = startWithFirstWriteFailing()
+        click("start_scratch")
+        click("settings_substances_new")
+        click("new_substances_coffee")
+        click("new_substances_details_reminders")
+        compose.onNodeWithTag("substance_settings_reminder").assertIsOff()
+        compose.onNodeWithTag("substance_settings_reminder_test").assertDoesNotExist()
+        click("substance_settings_reminder")
+        restore.emulateSavedInstanceStateRestore()
+        click("top_back")
+        assertFalse(state.substances.checkIn.remind)
+        click("new_substances_create")
+        assertTrue(state.substances.checkIn.remind)
+        assertEquals(0, reminderSaves)
+        compose.onNodeWithTag("created_edit").assertDoesNotExist()
+        click("new_substances_create")
+        click("created_edit")
+        compose.onNodeWithTag("substance_settings").assertExists()
+    }
+
+    @Test
+    fun backFromTheCreationShortcutReturnsToTheNewTracker() {
+        compose.setContent { App() }
+        openSetup("settings_measurement_new")
+        click("measurement_setup_create")
+        click("created_edit")
+        click("top_back")
+        compose.onNodeWithTag("measurement_value").assertExists()
+        compose.onNodeWithTag("created_edit").assertDoesNotExist()
+    }
+
+    @Test
+    fun theCreationShortcutEditsTheSavedTrackerAndOnlyShowsOnTheFirstVisit() {
+        compose.setContent { App() }
+        openSetup("settings_measurement_new")
+        click("measurement_setup_create")
+        val created = state.madeMeasurements.single()
+        click("created_edit")
+        compose.onNodeWithTag("measurement_settings_name").performTextReplacement("Waist")
+        click("measurement_settings_save")
+        assertEquals("Waist", state.madeMeasurements.single().label)
+        compose.onNodeWithTag("created_edit").assertDoesNotExist()
+        compose.onNodeWithTag("measurement_value").assertTextContains("Waist")
+        click("top_back")
+        compose.onNodeWithTag("created_edit").assertDoesNotExist()
+        click("home_settings")
+        compose.onNodeWithTag("settings_group_measurement_${created.id}").assertExists()
+    }
+
+    @Test
     fun samsSavedActivityCanStillBeShownAfterRestartWithoutSavingItAgain() {
-        val restoration = startWithFirstVisibilityWriteFailing()
+        val restoration = startWithFirstWriteFailing()
         click("example_Sam")
         click("new_activity_create")
         assertEquals(1, requireNotNull(state.activity).activities.size)
@@ -279,7 +373,7 @@ class CreationFlowTest {
 
     @Test
     fun backAfterAVisibilityFailureShowsTheSavedTrackerInSettings() {
-        startWithFirstVisibilityWriteFailing()
+        startWithFirstWriteFailing()
         click("start_scratch")
         click("settings_substances_new")
         click("new_substances_coffee")

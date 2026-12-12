@@ -383,13 +383,19 @@ internal fun TimePart(
  * follow from [testTag]: the field is `<testTag>_goal` and the line `<testTag>_goal_note`.
  */
 @Composable
-internal fun TimeGoalPart(view: TimeConfiguration, draft: TimeSettingsDraft, today: LocalDate, testTag: String) {
+internal fun TimeGoalPart(
+    view: TimeConfiguration,
+    draft: TimeSettingsDraft,
+    today: LocalDate,
+    testTag: String,
+    showRewards: Boolean = true,
+) {
     val goal = view.goal.on(today)
     val steps = view.rewards?.tokenSteps?.on(today) ?: DefaultTokenSteps
     val atTheGoal = steps.steps.first().tokens
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TimeGoalField(goal, view.id, draft, testTag)
-        EditorNote(
+        if (showRewards) EditorNote(
             text = listOfNotNull(
                 pluralStringResource(R.plurals.time_settings_goal_note, goal, goal, pluralStringResource(R.plurals.settings_tokens, atTheGoal, atTheGoal)),
                 if (steps.steps.size > 1) pluralStringResource(R.plurals.time_settings_goal_note_more, steps.total, steps.total) else null,
