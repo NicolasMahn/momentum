@@ -15,7 +15,6 @@
     <string name="setup_title_missing">Enter a title</string>
     <string name="setup_appearance">Icon and colour</string>
     <string name="setup_appearance_mo">Icon, colour and Mo’s flavor</string>
-    <string name="setup_appearance_activity">Icon, colour and duration</string>
     <string name="setup_substance_streak">%1$s · Goal and days to stay away</string>
     <string name="setup_on">On</string>
     <string name="setup_off">Off</string>
@@ -23,7 +22,7 @@
     <string name="setup_time_off">Off · %1$s</string>
     <string name="setup_answers">Answers</string>
     <string name="setup_answer_options">Edit the scale, help and day</string>
-    <string name="setup_review_answers">Check the answers before creating.</string>
+    <string name="setup_review_answers">Check the answers.</string>
     <string name="setup_unit_summary">Trend over %1$s</string>
     <string name="setup_checklist_rules">Schedule</string>
     <string name="setup_checklist_summary">Days and goals per item</string>

@@ -12,6 +12,9 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
+import de.nicolasmahn.momentum.domain.checklist.ScheduleEveningTime
+import de.nicolasmahn.momentum.domain.checklist.StarterCheckpointTime
 import de.nicolasmahn.momentum.domain.settings.ViewRef
 import de.nicolasmahn.momentum.domain.viewRefOrNull
 import de.nicolasmahn.momentum.feature.mo.FriendPortrait
@@ -21,15 +24,12 @@ import de.nicolasmahn.momentum.feature.mo.rememberMoClock
 /** An editor in an example only changes the draft. The overview owns the final save. */
 internal val LocalExampleDraft = staticCompositionLocalOf { false }
 
-@Composable
-internal fun editActionLabel(save: Int): String =
-    stringResource(if (LocalExampleDraft.current) R.string.examples_apply else save)
-
 internal class ExamplePreview(
     val example: Example,
     val state: AppState,
     val selectedCount: Int,
     val onBack: () -> Unit,
+    val onChange: (AppState) -> Boolean,
     val onConfirm: () -> Boolean,
 )
 
@@ -49,7 +49,7 @@ internal fun ExamplePreview.detail(ref: TrackerRef): String? = when (val key = r
 }
 
 internal sealed class ExampleView(val label: String) {
-    class Checklist(label: String, val items: List<String>) : ExampleView(label)
+    class Checklist(label: String, val items: List<String>, val at: CheckpointTime = StarterCheckpointTime) : ExampleView(label)
     class Measurement(label: String, val unit: String) : ExampleView(label)
     class Questions(label: String, val prompt: String, val answers: List<String>) : ExampleView(label)
     class Timer(label: String, val minutes: Int) : ExampleView(label)
@@ -65,7 +65,11 @@ internal enum class Example(val topic: Int, val title: Int, val friend: MoFriend
 
     fun views(text: (Int) -> String): List<ExampleView> = when (this) {
         Jonas -> listOf(
-            ExampleView.Checklist(text(R.string.example_evening), listOf(text(R.string.example_brush), text(R.string.example_floss))),
+            ExampleView.Checklist(
+                text(R.string.example_evening),
+                listOf(text(R.string.example_brush), text(R.string.example_floss)),
+                at = ScheduleEveningTime,
+            ),
             ExampleView.Measurement(text(R.string.example_weight), text(R.string.example_kg)),
             ExampleView.Timer(text(R.string.example_reading), 180),
         )

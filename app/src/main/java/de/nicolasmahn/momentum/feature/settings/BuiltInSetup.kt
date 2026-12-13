@@ -23,6 +23,7 @@ import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.checklist.on
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
 import de.nicolasmahn.momentum.domain.reminder.ReminderTime
+import de.nicolasmahn.momentum.domain.substance.OwnSubstance
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceCheckIn
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
@@ -49,18 +50,21 @@ internal fun SubstanceSetup(
     remindersAllowed: Boolean,
     reminderRow: @Composable (SubstanceCheckIn, (Boolean) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
+    onApplyExample: ((SubstanceSettings) -> Boolean)? = null,
 ) {
+    val editing = onApplyExample != null
+    val existing = if (editing) substances.own else emptyList()
     // An amount's unit can't change after creation. Keep it with its row even if a row above is cleared.
-    var units by rememberSaveable { mutableStateOf(emptyMap<Int, SubstanceAmountUnit>()) }
+    var units by rememberSaveable { mutableStateOf(existing.indices.associateWith { existing[it].unit }) }
     val initialName = substances.viewLabel().resolve()
     val choices = SubstanceKind.Offered.associate { it.id to it.label().resolve() }
-    var selected by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var own by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var ownIds by rememberSaveable { mutableStateOf(emptyMap<Int, String>()) }
+    var selected by rememberSaveable { mutableStateOf(if (editing) choices.keys.filter(substances::isTracked) else emptyList()) }
+    var own by rememberSaveable { mutableStateOf(existing.map { it.label }) }
+    var ownIds by rememberSaveable { mutableStateOf(existing.indices.associateWith { existing[it].id }) }
     val names = selected.map(choices::getValue) + own.entriesToCreate()
     val base = newSubstanceEdits(selected, own, units, ownIds)
     val options = rememberSaveable(saver = SubstanceSettingsDraft.Saver) { SubstanceSettingsDraft(substances, today) }
-    options.follow(substances.applyingEdits(base, today), today)
+    options.follow(if (editing) substances.withSelection(selected, base) else substances.applyingEdits(base, today), today)
     val settings = options.edited
     val checkIn = settings.checkIn
     val time = checkIn.at.on(bedtime)
@@ -68,14 +72,16 @@ internal fun SubstanceSetup(
         page = SettingsPage.NewSubstances,
         identity = settings.viewIdentity(),
         initialName = initialName,
-        changes = names.isNotEmpty() || options.isDirty,
+        editingExample = editing,
+        changes = if (editing) settings != substances else names.isNotEmpty() || options.isDirty,
         waitingFor = when {
             names.isEmpty() -> R.string.builtin_choose_substance
             names.distinctBy(::activityNameKey).size != names.size -> R.string.builtin_duplicate
             else -> null
         },
-        stored = substances.tracked.isNotEmpty(),
+        stored = !editing && substances.tracked.isNotEmpty(),
         onSave = { name ->
+            if (onApplyExample != null) return@BuiltInSetup onApplyExample(if (name == initialName) settings else settings.copy(label = name))
             onSave(buildList {
                 if (name != initialName) add(SubstanceEdit.Rename(name))
                 addAll(base)
@@ -153,6 +159,18 @@ internal fun SubstanceSetup(
     }
 }
 
+/** Before the first save, removing a row also removes the choices attached to its ID. */
+private fun SubstanceSettings.withSelection(selected: List<String>, edits: List<SubstanceEdit>): SubstanceSettings {
+    val own = edits.filterIsInstance<SubstanceEdit.AddOwn>().map { OwnSubstance(it.id, it.label, it.unit) }
+    val tracked = selected.toSet() + own.map { it.id }
+    return copy(
+        own = own,
+        tracked = tracked,
+        stayingAway = stayingAway.map { it.intersect(tracked) },
+        stayAwayWeekdays = stayAwayWeekdays.map { days -> days.filterKeys { it in tracked } },
+    )
+}
+
 internal fun newSubstanceEdits(
     selected: List<String>,
     own: List<String>,
@@ -187,6 +205,7 @@ internal fun BuiltInSetup(
     barButton: BarButton? = null,
     addButton: BarButton? = null,
     pendingReminder: Boolean = false,
+    editingExample: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     var typedName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -203,6 +222,7 @@ internal fun BuiltInSetup(
     // Once the configuration exists, a retry must never add the same activities again.
     SetupFrame(
         testTag = tag,
+        editingExample = editingExample,
         scrollKey = scrollKey,
         pageKey = tag,
         colors = identity.colors,

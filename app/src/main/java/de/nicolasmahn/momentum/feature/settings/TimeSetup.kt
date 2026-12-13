@@ -16,8 +16,10 @@ internal class TimeSetupState(
     form: TimeSettingsDraft,
     name: String? = null,
     nameTouched: Boolean = false,
-) : LoggedViewSetupState<TimeConfiguration, TimeEdit, TimeSettingsDraft>(form, name, nameTouched, TimeEdit.JoinRewards) {
-    constructor(starter: TimeConfiguration, today: LocalDate) : this(TimeSettingsDraft(starter, today))
+    editingExample: Boolean = false,
+) : LoggedViewSetupState<TimeConfiguration, TimeEdit, TimeSettingsDraft>(form, name, nameTouched, TimeEdit.JoinRewards, editingExample) {
+    constructor(starter: TimeConfiguration, today: LocalDate, editingExample: Boolean = false) :
+        this(TimeSettingsDraft(starter, today), editingExample = editingExample)
 
     override val valid: Boolean get() = !form.goalRefused && !form.stepsRefused
 
@@ -38,8 +40,11 @@ internal fun TimeSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
+    example: LoggedExample<TimeConfiguration, TimeEdit>? = null,
 ) {
-    val state = rememberSaveable(saver = TimeSetupState.Saver) { TimeSetupState(starter(), today) }
+    val state = rememberSaveable(saver = TimeSetupState.Saver) {
+        TimeSetupState(example?.original ?: starter(), today, editingExample = example != null)
+    }
     LoggedViewSetup(
         state = state,
         today = today,
@@ -60,6 +65,7 @@ internal fun TimeSetup(
             message = stringResource(R.string.time_setup_discard_message),
         ),
         onCreate = onCreate,
+        example = example,
         onClose = onClose,
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,

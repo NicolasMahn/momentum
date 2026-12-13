@@ -16,8 +16,10 @@ internal class MeasurementSetupState(
     form: MeasurementDraft,
     name: String? = null,
     nameTouched: Boolean = false,
-) : LoggedViewSetupState<MeasurementConfiguration, MeasurementEdit, MeasurementDraft>(form, name, nameTouched, MeasurementEdit.JoinRewards) {
-    constructor(starter: MeasurementConfiguration, today: LocalDate) : this(MeasurementDraft(starter, today))
+    editingExample: Boolean = false,
+) : LoggedViewSetupState<MeasurementConfiguration, MeasurementEdit, MeasurementDraft>(form, name, nameTouched, MeasurementEdit.JoinRewards, editingExample) {
+    constructor(starter: MeasurementConfiguration, today: LocalDate, editingExample: Boolean = false) :
+        this(MeasurementDraft(starter, today), editingExample = editingExample)
 
     override val valid: Boolean get() = !form.unitRefused
 
@@ -38,8 +40,11 @@ internal fun MeasurementSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
+    example: LoggedExample<MeasurementConfiguration, MeasurementEdit>? = null,
 ) {
-    val state = rememberSaveable(saver = MeasurementSetupState.Saver) { MeasurementSetupState(starter(), today) }
+    val state = rememberSaveable(saver = MeasurementSetupState.Saver) {
+        MeasurementSetupState(example?.original ?: starter(), today, editingExample = example != null)
+    }
     // Both routes to the unit must show the same text, including a value the draft can't store.
     val unit = rememberSaveable(saver = NameFieldText.Saver) { NameFieldText(state.starter.unit) }
     val days = state.form.edited.trendDays
@@ -68,6 +73,7 @@ internal fun MeasurementSetup(
             message = stringResource(R.string.measurement_setup_discard_message),
         ),
         onCreate = onCreate,
+        example = example,
         onClose = onClose,
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,

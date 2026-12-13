@@ -134,7 +134,7 @@ import java.util.Locale
  * view is called and how it looks, what is on it, when it reminds, and how it counts. A view shows
  * the parts it has. A checklist has all four.
  */
-internal enum class ChecklistPage(@StringRes val label: Int) {
+internal enum class ChecklistPage(@param:StringRes val label: Int) {
     Look(R.string.checklist_editor_tab_look),
     Items(R.string.checklist_editor_items),
     Reminders(R.string.checklist_editor_tab_reminders),
@@ -282,7 +282,7 @@ internal fun ChecklistEditor(
         state.edit(change, today, recordedDates).also { error = if (it) null else R.string.checklist_error_save_failed }
 
     // A checklist without an item is of no use until it has one, so its page opens where that is added.
-    val initialPart = if (LocalExampleDraft.current || !checklist.isInUse(today)) ChecklistPage.Items else ChecklistPage.Look
+    val initialPart = if (!checklist.isInUse(today)) ChecklistPage.Items else ChecklistPage.Look
     var page by rememberSaveable(checklist.id) { mutableStateOf(initialPart) }
     var confirmingDelete by rememberSaveable(checklist.id) { mutableStateOf(false) }
     val typedText = stringResource(R.string.settings_typed_text_pending)
@@ -312,7 +312,7 @@ internal fun ChecklistEditor(
             // Saved, yet the page stays while typed text waits to be added; it says so.
             val explain = rememberBarExplanation()
             MomentumBarAction(
-                text = editActionLabel(if (draft.isSchedule(today)) R.string.checklist_schedule_save else R.string.checklist_editor_save),
+                text = stringResource(if (draft.isSchedule(today)) R.string.checklist_schedule_save else R.string.checklist_editor_save),
                 onClick = {
                     if (onSave(state.edits)) {
                         state.saved()
@@ -335,8 +335,9 @@ internal fun ChecklistEditor(
         },
         dialogs = {
             if (confirmingDelete) {
-                DeleteDialog(
-                    checklist = checklist,
+                TrackerDeleteDialog(
+                    testTag = "checklist_editor",
+                    label = checklist.label,
                     recordedDays = recordedDays,
                     onDismiss = { confirmingDelete = false },
                     onConfirm = {
@@ -567,12 +568,14 @@ internal const val AddCheckpointButton = "checklist_editor_add_checkpoint"
 
 /** Names the checklist and what goes with it, so the one irreversible edit here is taken knowingly. */
 @Composable
-private fun DeleteDialog(checklist: ChecklistConfiguration, recordedDays: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun TrackerDeleteDialog(testTag: String, label: String, recordedDays: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     MomentumDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.testTag("checklist_editor_delete_dialog"),
-        title = stringResource(R.string.checklist_editor_delete_title, checklist.label),
-        message = if (recordedDays == 0) {
+        modifier = Modifier.testTag("${testTag}_delete_dialog"),
+        title = stringResource(R.string.checklist_editor_delete_title, label),
+        message = if (LocalExampleDraft.current) {
+            stringResource(R.string.examples_delete_message)
+        } else if (recordedDays == 0) {
             stringResource(R.string.checklist_editor_delete_message_none)
         } else {
             pluralStringResource(R.plurals.checklist_editor_delete_message, recordedDays, recordedDays)
@@ -581,12 +584,12 @@ private fun DeleteDialog(checklist: ChecklistConfiguration, recordedDays: Int, o
             text = stringResource(R.string.checklist_editor_delete_confirm),
             onClick = onConfirm,
             destructive = true,
-            testTag = "checklist_editor_delete_confirm",
+            testTag = "${testTag}_delete_confirm",
         ),
         dismiss = MomentumDialogAction(
             text = stringResource(R.string.settings_cancel),
             onClick = onDismiss,
-            testTag = "checklist_editor_delete_cancel",
+            testTag = "${testTag}_delete_cancel",
         ),
     )
 }
@@ -817,6 +820,7 @@ internal fun TimeEditor(
                 range = OffsetRange,
                 step = OffsetStep,
                 valueText = pluralStringResource(R.plurals.checklist_editor_minutes, at.minutes, at.minutes),
+                widestValue = pluralStringResource(R.plurals.checklist_editor_minutes, OffsetRange.last, OffsetRange.last),
                 testTag = "${testTag}_offset",
                 onChange = { onChange(CheckpointTime.AfterWake(it)) },
             )
@@ -826,6 +830,7 @@ internal fun TimeEditor(
                 range = OffsetRange,
                 step = OffsetStep,
                 valueText = pluralStringResource(R.plurals.checklist_editor_minutes, at.minutes, at.minutes),
+                widestValue = pluralStringResource(R.plurals.checklist_editor_minutes, OffsetRange.last, OffsetRange.last),
                 testTag = "${testTag}_offset",
                 onChange = { onChange(CheckpointTime.BeforeSleep(it)) },
             )
@@ -1523,6 +1528,7 @@ internal fun RewardRuleSteppers(
         value = everyKeptDays,
         range = 1..MaxKeptDaysPerPass,
         valueText = pluralStringResource(R.plurals.checklist_editor_days, everyKeptDays, everyKeptDays),
+        widestValue = pluralStringResource(R.plurals.checklist_editor_days, MaxKeptDaysPerPass, MaxKeptDaysPerPass),
         testTag = "${testTag}_every_kept_days",
         onChange = { onChange(maxPasses, it) },
     )
@@ -1563,31 +1569,53 @@ internal fun NumberStepper(
     onChange: (Int) -> Boolean,
     step: Int = 1,
     compact: Boolean = false,
+    widestValue: String = valueText,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (!compact) Text(text = label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        SmallIconButton(
-            description = stringResource(R.string.checklist_editor_decrease, label),
-            icon = Icons.Rounded.Remove,
-            enabled = value > range.first,
-            testTag = "${testTag}_less",
-            onClick = { onChange((value - step).coerceAtLeast(range.first)) },
-        )
-        Text(
-            text = valueText,
-            modifier = Modifier
-                .widthIn(min = if (compact) CompactStepperValueWidth else 88.dp)
-                .testTag("${testTag}_value"),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        SmallIconButton(
-            description = stringResource(R.string.checklist_editor_increase, label),
-            icon = Icons.Rounded.Add,
-            enabled = value < range.last,
-            testTag = "${testTag}_more",
-            onClick = { onChange((value + step).coerceAtMost(range.last)) },
-        )
+    val minValueWidth = if (compact) CompactStepperValueWidth else 88.dp
+    val controls: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SmallIconButton(
+                description = stringResource(R.string.checklist_editor_decrease, label),
+                icon = Icons.Rounded.Remove,
+                enabled = value > range.first,
+                testTag = "${testTag}_less",
+                onClick = { onChange((value - step).coerceAtLeast(range.first)) },
+            )
+            Text(
+                text = valueText,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .widthIn(min = minValueWidth)
+                    .testTag("${testTag}_value"),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            SmallIconButton(
+                description = stringResource(R.string.checklist_editor_increase, label),
+                icon = Icons.Rounded.Add,
+                enabled = value < range.last,
+                testTag = "${testTag}_more",
+                onClick = { onChange((value + step).coerceAtMost(range.last)) },
+            )
+        }
+    }
+    if (compact) return controls()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Keep the buttons on the same line for the whole range, including the jump from 9 to 10.
+        val style = MaterialTheme.typography.bodyLarge
+        val labelWidth = widestTextWidth(listOf(label), style)
+        val valueWidth = maxOf(minValueWidth, widestTextWidth(listOf(widestValue), MaterialTheme.typography.titleMedium))
+        if (maxWidth < labelWidth + StepButtonWidth * 2 + valueWidth) {
+            Column {
+                Text(label, style = style)
+                controls()
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, modifier = Modifier.weight(1f), style = style)
+                controls()
+            }
+        }
     }
 }
 

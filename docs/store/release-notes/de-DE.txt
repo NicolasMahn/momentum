@@ -1,1 +1,3 @@
-Du kannst Beispiele jetzt direkt bearbeiten, ergänzen und miteinander vergleichen. Beim Zurückgehen bleibt dein Entwurf erhalten. „Auswahl speichern“ übernimmt nur die eingeschalteten Einträge. Wenn du eine Aktivität auswählst, kannst du gleich eine Routine hinzufügen und die erste Übung eintragen.
+Du kannst Beispiele direkt bearbeiten, ergänzen und vergleichen. Jeder Eintrag öffnet sich mit den wichtigsten Angaben in der Übersicht. Über „Details einrichten“ kommst du zu den weiteren Einstellungen. „Auswahl speichern“ übernimmt nur die eingeschalteten Einträge.
+
+Bei einer ausgewählten Aktivität kannst du direkt eine Routine hinzufügen. Der Stift öffnet die Einstellungen für diese Aktivität. „Dauer erfassen“ steht unter der Liste.

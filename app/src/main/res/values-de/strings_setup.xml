@@ -15,7 +15,6 @@
     <string name="setup_title_missing">Gib einen Titel ein</string>
     <string name="setup_appearance">Symbol und Farbe</string>
     <string name="setup_appearance_mo">Symbol, Farbe und Mos Note</string>
-    <string name="setup_appearance_activity">Symbol, Farbe und Dauer</string>
     <string name="setup_substance_streak">%1$s · Ziel und Verzichtstage</string>
     <string name="setup_on">An</string>
     <string name="setup_off">Aus</string>
@@ -23,7 +22,7 @@
     <string name="setup_time_off">Aus · %1$s</string>
     <string name="setup_answers">Antworten</string>
     <string name="setup_answer_options">Skala, Hilfetext und Tag ändern</string>
-    <string name="setup_review_answers">Prüfe die Antworten vor dem Erstellen.</string>
+    <string name="setup_review_answers">Prüfe die Antworten.</string>
     <string name="setup_unit_summary">Trendlinie über %1$s</string>
     <string name="setup_checklist_rules">Rhythmus</string>
     <string name="setup_checklist_summary">Tage und Ziele pro Punkt</string>

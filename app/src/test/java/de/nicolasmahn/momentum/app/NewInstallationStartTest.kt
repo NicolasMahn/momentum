@@ -9,12 +9,14 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,6 +30,7 @@ import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
 import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
+import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
@@ -410,8 +413,9 @@ class NewInstallationStartTest {
             click("start_scratch")
             scrollAndClick("settings_activity_new")
             scrollAndClick("new_activity_Dumbbell")
-            scrollAndClick("new_activity_details")
             scrollAndClick("new_activity_logs_duration")
+            scrollAndClick("new_activity_details")
+            compose.onNodeWithTag("new_activity_logs_duration").assertDoesNotExist()
             scrollAndClick("new_activity_tab_streak")
             scrollAndClick("new_activity_rewards")
             scenario.recreate()
@@ -476,15 +480,99 @@ class NewInstallationStartTest {
             scrollAndClick("example_Sam")
             compose.onNodeWithTag("settings_feature_activity").assertIsOn()
             scrollAndClick("settings_group_activity")
-            compose.onNodeWithTag("feature_settings_tab_activities").assertIsSelected()
-            compose.onNodeWithText(context.getString(R.string.activity_settings_add_routine)).assertExists()
+            compose.onNodeWithTag("new_activity_Running").assertIsOn()
+            compose.onNodeWithTag("new_activity_details_items").assertExists()
+            scrollAndClick("new_activity_logs_duration")
+            scrollAndClick("new_activity_details_items")
+            scrollAndClick("new_activity_week_plan_1")
+            compose.onNodeWithText(context.getString(R.string.builtin_jogging)).performClick()
+            click("new_activity_details_done")
+            click("new_activity_create")
+            scrollAndClick("settings_group_activity")
+            compose.onNodeWithTag("new_activity_logs_duration").assertIsOn()
             click("top_back")
             assertTrue(requireNotNull(PreferencesTrackerRepository(context).load().activity).activities.isEmpty())
             click("example_create")
             val view = requireNotNull(PreferencesTrackerRepository(context).load().activity)
             assertEquals(ViewIcon.Running, view.activities.single().icon)
+            assertTrue(view.logsDuration)
+            assertEquals(view.activities.single().id, view.week.current.days.first().activityId)
             assertEquals(3, view.week.current.chosen.size)
             compose.onNodeWithTag("home_log_activity").assertExists()
+        }
+    }
+
+    @Test
+    fun deselectingACustomSportInAnExampleKeepsTheOtherSportAndItsPlan() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scrollAndClick("example_Sam")
+            scrollAndClick("settings_group_activity")
+            compose.onNodeWithTag("new_activity_own_0").performTextReplacement("Swimming")
+            scrollAndClick("new_activity_own_icon")
+            scrollAndClick("new_activity_own_icon_swimming")
+            click("new_activity_add")
+            click("new_activity_create")
+            scrollAndClick("settings_group_activity")
+            compose.onNodeWithText("Swimming").assertIsOn().performScrollTo().performClick()
+            click("new_activity_create")
+            click("example_create")
+            val view = requireNotNull(PreferencesTrackerRepository(context).load().activity)
+            assertEquals(ViewIcon.Running, view.activities.single().icon)
+            assertEquals(3, view.week.current.chosen.size)
+        }
+    }
+
+    @Test
+    fun editingTheEveningExampleStartsWithItsItemsAndReturnsFromDetailsToTheSameOverview() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val repository = PreferencesTrackerRepository(context)
+            val before = repository.load()
+            click("example_Jonas")
+            compose.onNodeWithText(context.getString(R.string.example_evening)).performScrollTo().performClick()
+            compose.onNodeWithTag("checklist_setup_item_0_0").assertTextContains(context.getString(R.string.example_brush))
+                .performTextReplacement("Feed the cat")
+            compose.onNodeWithTag("checklist_setup_create").assertTextEquals(context.getString(R.string.examples_apply))
+            scrollAndClick("checklist_setup_details_streak")
+            scenario.recreate()
+            compose.waitForIdle()
+            click("top_back")
+            compose.onNodeWithTag("checklist_setup_item_0_0").assertTextContains("Feed the cat")
+            click("checklist_setup_create")
+            assertEquals(before, repository.load())
+            compose.onNodeWithText(context.getString(R.string.example_evening)).performScrollTo().performClick()
+            compose.onNodeWithTag("checklist_setup_item_0_0").assertTextContains("Feed the cat")
+            click("top_back")
+            click("example_create")
+            assertEquals(listOf("Feed the cat", context.getString(R.string.example_floss)), repository.load().checklists.single().items.map { it.label })
+        }
+    }
+
+    @Test
+    fun reopeningASplitExampleKeepsTheRuleOnTheItemBeingRenamed() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            fun openList() = compose.onNodeWithText(context.getString(R.string.example_evening)).performScrollTo().performClick()
+            click("example_Jonas")
+            openList()
+            scrollAndClick("checklist_setup_split")
+            compose.onNodeWithTag("checklist_setup_item_0_0").performTextReplacement("Get dressed")
+            scrollAndClick("checklist_setup_details_items")
+            compose.onAllNodesWithText(context.getString(R.string.checklist_editor_due))[1].performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.checklist_editor_some_days)).performScrollTo().performClick()
+            click("checklist_setup_details_done")
+            click("checklist_setup_create")
+            openList()
+            compose.onNodeWithTag("checklist_setup_item_0_0").assertTextContains("Get dressed")
+            compose.onNodeWithTag("checklist_setup_item_1_0").assertTextContains(context.getString(R.string.example_brush))
+                .performTextReplacement("Brush")
+            click("checklist_setup_create")
+            click("example_create")
+
+            val saved = PreferencesTrackerRepository(context).load().checklists.single()
+            assertEquals(2, saved.checkpoints.size)
+            val brush = saved.items.single { it.label == "Brush" }
+            assertTrue(brush.target is ChecklistTarget.Weekdays)
+            assertEquals(saved.checkpoints.last().id, brush.checkpoints?.single())
+            assertEquals(saved.checkpoints.first().id, saved.items.single { it.label == "Get dressed" }.checkpoints?.single())
         }
     }
 
@@ -500,10 +588,9 @@ class NewInstallationStartTest {
             compose.onNodeWithText(context.getString(R.string.setup_saved)).assertDoesNotExist()
             exampleSwitch(R.string.example_weight).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.example_reading)).performScrollTo().performClick()
-            compose.onNodeWithTag("time_settings_tab_goal").assertIsSelected()
-            click("time_settings_tab_look")
-            compose.onNodeWithTag("time_settings_name").performTextReplacement("Books")
-            click("time_settings_save")
+            compose.onNodeWithTag("time_setup_details").assertExists()
+            compose.onNodeWithTag("time_setup_name").performTextReplacement("Books")
+            click("time_setup_create")
             compose.onNodeWithText("Books").assertExists()
             assertEquals(before, repository.load())
             scenario.recreate()
@@ -523,6 +610,78 @@ class NewInstallationStartTest {
             assertEquals("Steps", saved.measurements.single().label)
             assertEquals("Books", saved.time.single().label)
             assertEquals(1, saved.checklists.size)
+        }
+    }
+
+    @Test
+    fun anExampleKeepsAnswerScalesAndAnOptOutWhenReopened() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scrollAndClick("example_Lena")
+            fun openQuestions() = compose.onNodeWithText(context.getString(R.string.example_focus)).performScrollTo().performClick()
+            openQuestions()
+            compose.onNodeWithTag("questions_setup_question_0").assertTextContains(context.getString(R.string.example_study_day))
+            compose.onNodeWithTag("questions_setup_question_1").performTextReplacement("Energy?")
+            scrollAndClick("questions_setup_details_items")
+            compose.onNodeWithTag("questions_setup_question_1_answer_0").performScrollTo().performTextReplacement("Tired")
+            scrollAndClick("questions_setup_tab_streak")
+            scrollAndClick("questions_setup_rewards")
+            click("questions_setup_details_done")
+            click("questions_setup_create")
+            openQuestions()
+            scenario.recreate()
+            compose.waitForIdle()
+            compose.onNodeWithTag("questions_setup_question_1").assertTextContains("Energy?")
+            compose.onNodeWithTag("questions_setup_question_0").performTextReplacement("")
+            click("questions_setup_create")
+            click("example_create")
+            val view = PreferencesTrackerRepository(context).load().questions.single()
+            assertEquals("Energy?", view.questions.single().text)
+            assertEquals("Tired", view.questions.single().answers.first().label)
+            assertFalse(view.rewards?.takesPartOn(currentHabitDate()) == true)
+        }
+    }
+
+    @Test
+    fun editingAnExcludedMeasurementDoesNotSwitchItBackOnAndDeletionStaysInTheExample() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            click("example_Jonas")
+            exampleSwitch(R.string.example_weight).performScrollTo().performClick()
+            fun openWeight() = compose.onNodeWithText(context.getString(R.string.example_weight)).performScrollTo().performClick()
+            openWeight()
+            compose.onNodeWithTag("measurement_setup_unit").performTextReplacement("lb")
+            click("measurement_setup_create")
+            exampleSwitch(R.string.example_weight).assertIsOff()
+            openWeight()
+            compose.onNodeWithTag("measurement_setup_unit").assertTextContains("lb")
+            click("measurement_setup_delete")
+            click("measurement_setup_delete_confirm")
+            compose.onNodeWithText(context.getString(R.string.example_weight)).assertDoesNotExist()
+            click("example_create")
+            assertTrue(PreferencesTrackerRepository(context).load().measurements.isEmpty())
+        }
+    }
+
+    @Test
+    fun reopeningAddedSubstancesPreservesThePersonalChoicesAndGoal() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            click("example_Jonas")
+            scrollAndClick("settings_new")
+            scrollAndClick("settings_substances_new")
+            scrollAndClick("new_substances_coffee")
+            compose.onNodeWithTag("new_substances_own_0").performTextReplacement("Tea")
+            scrollAndClick("new_substances_details_streak")
+            scrollAndClick("substance_settings_staying_away_coffee")
+            scrollAndClick("substance_settings_goal_staying_away")
+            click("new_substances_details_done")
+            click("new_substances_create")
+            scrollAndClick("settings_group_substances")
+            compose.onNodeWithTag("new_substances_own_0").assertTextContains("Tea").performTextReplacement("Green tea")
+            click("new_substances_create")
+            click("example_create")
+            val view = PreferencesTrackerRepository(context).load().substances
+            assertEquals("Green tea", view.own.single().label)
+            assertTrue(view.isStayingAway("coffee"))
+            assertEquals(SubstanceGoal.StayingAway, view.goalOn(currentHabitDate()))
         }
     }
 

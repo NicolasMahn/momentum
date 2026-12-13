@@ -150,13 +150,14 @@ fun AppState.starterChecklist(
     today: LocalDate,
     random: Random = Random.Default,
     visibility: FeatureVisibilitySettings = NewInstallationVisibility,
+    at: CheckpointTime = StarterCheckpointTime,
 ): ChecklistConfiguration =
     ChecklistConfiguration(
         id = freshId("chk", namedChecklistIds + visibility.namedChecklistIds, random),
         label = label,
         icon = ViewIcon.Checklist,
         hue = starterHue(visibility),
-        checkpoints = listOf(Checkpoint(freshId("cpt", emptySet(), random), StarterCheckpointTime, remind = false, from = today)),
+        checkpoints = listOf(Checkpoint(freshId("cpt", emptySet(), random), at, remind = false, from = today)),
         items = emptyList(),
     )
 
@@ -179,7 +180,7 @@ fun ChecklistConfiguration.asSchedule(
     return copy(icon = ViewIcon.Schedule, checkpoints = points)
 }
 
-private val ScheduleEveningTime = CheckpointTime.Fixed(LocalTime.of(20, 0))
+internal val ScheduleEveningTime = CheckpointTime.Fixed(LocalTime.of(20, 0))
 
 /** Configurations and orphan facts both reserve their owner's identity. */
 val AppState.namedChecklistIds: Set<String>

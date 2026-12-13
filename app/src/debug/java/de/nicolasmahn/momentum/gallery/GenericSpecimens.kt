@@ -772,6 +772,16 @@ private fun DateFieldSpecimen() {
             textAlign = TextAlign.End,
             testTag = "gallery_text_field_number",
         )
+        var question by remember { mutableStateOf("How well could you concentrate during your study session today?") }
+        MomentumTextField(
+            value = question,
+            onValueChange = { question = it },
+            label = "Question",
+            error = null,
+            modifier = Modifier.width(240.dp),
+            maxLines = 4,
+            testTag = "gallery_wrapped_prompt",
+        )
         var title by remember { mutableStateOf<String?>("Measurement") }
         var suggested by remember { mutableStateOf(true) }
         NavigationRow(onBack = {}) {

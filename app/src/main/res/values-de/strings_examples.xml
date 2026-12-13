@@ -33,6 +33,7 @@
         <item quantity="other">%d Minuten pro Woche</item>
     </plurals>
     <string name="examples_add">Zum Entwurf hinzufügen</string>
+    <string name="examples_delete_message">Dieser Eintrag wird aus deinem Entwurf entfernt.</string>
     <string name="examples_apply">Übernehmen</string>
     <string name="examples_create">Auswahl speichern\u00a0(%d)</string>
 </resources>

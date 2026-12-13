@@ -277,7 +277,7 @@ internal fun SubstanceSettingsPage(
             // Saved, yet the page stays while typed text waits to be added; it says so.
             val explain = rememberBarExplanation()
             MomentumBarAction(
-                text = editActionLabel(R.string.substance_settings_save),
+                text = stringResource(R.string.substance_settings_save),
                 onClick = {
                     if (onSave(draft.edits)) {
                         draft.saved()

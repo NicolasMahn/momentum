@@ -3,6 +3,7 @@ package de.nicolasmahn.momentum.app
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import de.nicolasmahn.momentum.domain.ref
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
@@ -24,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.LocalDate
+import java.time.LocalTime
 
 @RunWith(RobolectricTestRunner::class)
 class CreateExampleTest {
@@ -54,6 +56,8 @@ class CreateExampleTest {
         val checklist = saved.checklists.single()
         assertEquals((views.first() as ExampleView.Checklist).items, checklist.items.map { it.label })
         assertTrue(checklist.items.all { it.from == today })
+        assertEquals(CheckpointTime.Fixed(LocalTime.of(20, 0)), checklist.checkpoints.single().at)
+        assertFalse(checklist.checkpoints.single().remind)
         assertNotNull(checklist.rewards)
         assertEquals(180, saved.time.single().goal.current)
         assertNotNull(saved.time.single().rewards)

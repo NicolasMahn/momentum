@@ -22,18 +22,21 @@ internal class QuestionsSetupState(
     form: QuestionsSettingsDraft,
     name: String? = null,
     nameTouched: Boolean = false,
-) : LoggedViewSetupState<QuestionsConfiguration, QuestionsEdit, QuestionsSettingsDraft>(form, name, nameTouched, QuestionsEdit.JoinRewards) {
-    constructor(starter: QuestionsConfiguration, today: LocalDate) : this(QuestionsSettingsDraft(starter, today))
+    editingExample: Boolean = false,
+) : LoggedViewSetupState<QuestionsConfiguration, QuestionsEdit, QuestionsSettingsDraft>(form, name, nameTouched, QuestionsEdit.JoinRewards, editingExample) {
+    constructor(starter: QuestionsConfiguration, today: LocalDate, editingExample: Boolean = false) :
+        this(QuestionsSettingsDraft(starter, today), editingExample = editingExample)
 
     // A row keeps its own question ID and scale even when an earlier row is cleared.
-    private var typed by mutableStateOf(emptyList<String>())
+    private val original = if (editingExample) starter.questions.map { it.text } else emptyList()
+    private var typed by mutableStateOf(original)
     var texts: List<String>
         get() = typed
         set(rows) {
             typed = rows
             val questions = form.edited.questions
             val ids = questions.mapTo(mutableSetOf()) { it.id }
-            val template = starter.questions.single()
+            val template = starter.questions.first()
             for (index in questions.size until minOf(rows.size, QuestionsPerView.last)) {
                 val question = starterQuestion(template.text, template.answers.map { it.label }, ids)
                 ids += question.id
@@ -52,7 +55,7 @@ internal class QuestionsSetupState(
         prompts.size in QuestionsPerView && prompts.all(::isValidQuestionText)
     }
 
-    override val formTouched: Boolean get() = super.formTouched || texts.any { it.isNotBlank() }
+    override val formTouched: Boolean get() = super.formTouched || texts.entriesToCreate() != original
 
     override fun creationEdits(): List<QuestionsEdit> = buildList {
         addAll(form.edits)
@@ -89,8 +92,11 @@ internal fun QuestionsSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
+    example: LoggedExample<QuestionsConfiguration, QuestionsEdit>? = null,
 ) {
-    val state = rememberSaveable(saver = QuestionsSetupState.Saver) { QuestionsSetupState(starter(), today) }
+    val state = rememberSaveable(saver = QuestionsSetupState.Saver) {
+        QuestionsSetupState(example?.original ?: starter(), today, editingExample = example != null)
+    }
     val shown = state.form.edited.questions.filterIndexed { index, _ -> state.shown(index) }
     val scale = shown.singleOrNull()?.answers?.joinToString(" · ") { it.label }
     LoggedViewSetup(
@@ -112,6 +118,7 @@ internal fun QuestionsSetup(
             message = stringResource(R.string.questions_setup_discard_message),
         ),
         onCreate = onCreate,
+        example = example,
         onClose = onClose,
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,

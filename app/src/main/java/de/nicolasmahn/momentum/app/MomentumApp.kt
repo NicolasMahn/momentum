@@ -79,6 +79,7 @@ import de.nicolasmahn.momentum.feature.tracker.QuestionsTrackerModule
 import de.nicolasmahn.momentum.feature.tracker.TimeTrackerModule
 import de.nicolasmahn.momentum.feature.tracker.LoggedTrackerActions
 import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.feature.tracker.homeTracker
 import de.nicolasmahn.momentum.feature.tracker.trackerRef
 import de.nicolasmahn.momentum.feature.tracker.trackerCreationType
 import de.nicolasmahn.momentum.feature.tracker.trackerCreationVariant
@@ -856,7 +857,8 @@ internal fun MomentumApp(
                 val query = settingsQuery.takeIf { selectedScreen == AppDestination.Settings }
                 val shownPage = settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }
                 val trackerCreation = shownPage?.trackerCreationType?.let { modules.creation(it, shownPage.trackerCreationVariant) }
-                val draftHeader = when (shownPage) {
+                val editingExample = examplePreview != null && shownPage?.homeTracker != null
+                val draftHeader = editingExample || when (shownPage) {
                     SettingsPage.NewActivity, SettingsPage.NewSubstances -> true
                     else -> trackerCreation != null && trackerCreation.pageTitle == null
                 }
@@ -1216,13 +1218,6 @@ private const val LeavingScale = 1.06f
 
 private fun FeatureVisibilitySettings.canOpen(destination: AppDestination): Boolean =
     destination.dashboardFeature?.let(::isVisible) ?: true
-
-private val SettingsPage.homeTracker: TrackerRef?
-    get() = when (this) {
-        SettingsPage.Feature(DashboardFeature.Activity) -> ActivityTrackerRef
-        SettingsPage.Substances -> SubstancesTrackerRef
-        else -> trackerRef
-    }
 
 @Composable
 private fun TopNavigation(

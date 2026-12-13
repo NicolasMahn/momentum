@@ -229,8 +229,7 @@ internal fun <C : ViewLook, E> DraftSettingsPage(
 ) {
     val today = draft.today
     val edited = remember(draft.stored, draft.edits, today) { draft.edited }
-    val initialPart = if (LocalExampleDraft.current && ChecklistPage.Items in parts) ChecklistPage.Items else opensOn
-    var shownPart by rememberSaveable(edited.id) { mutableStateOf(initialPart) }
+    var shownPart by rememberSaveable(edited.id) { mutableStateOf(opensOn) }
 
     ViewSettingsFrame(
         testTag = testTag,
@@ -254,7 +253,7 @@ internal fun <C : ViewLook, E> DraftSettingsPage(
             // Saved, yet the page stays while typed text waits to be added; it says so.
             val explain = rememberBarExplanation()
             MomentumBarAction(
-                text = editActionLabel(R.string.settings_feature_save),
+                text = stringResource(R.string.settings_feature_save),
                 onClick = {
                     onSave()
                     if (draft.hasUnsavedWork) explain()

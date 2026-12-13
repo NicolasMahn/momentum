@@ -106,6 +106,7 @@ internal class MeasurementTrackerModule(
                 starter = { newMeasurement(context.getString(R.string.measurement_new_label)) },
                 today = host.today,
                 onCreate = actions.create,
+                example = actions.example(host.exampleEntry, state.measurements),
                 reminders = host.setupReminders(typeId),
                 onClose = { host.onCreated(TrackerRef(typeId, it)) },
                 leaveRequested = host.leaveRequested,

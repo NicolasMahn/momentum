@@ -445,6 +445,7 @@ private fun TokenCoverStepper(cover: TokenCover, goal: Int, testTag: String, onC
             // a token covering more than the goal only means one token covers the whole week.
             range = TokenCoverMinutes,
             valueText = stringResource(R.string.time_settings_step_minutes, minutes),
+            widestValue = stringResource(R.string.time_settings_step_minutes, TokenCoverMinutes.last),
             testTag = "${testTag}_token_cover",
             onChange = onChange,
             step = TokenCoverStep,

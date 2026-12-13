@@ -6,11 +6,11 @@ Momentum helps people record what matters to them, notice patterns, and follow t
 
 First launch asks what people want to track. Each card names a topic and shows what the example includes. Keep “Start from scratch” and “Restore a backup” within reach below the list. Show all six kinds with equal weight in the picker.
 
-Opening an example goes straight to its editable list. Each row shows the tracker’s color, its name and a detail from the current draft. The switch includes it in the selection. People can edit any row, add more trackers or go back to compare examples. Each example keeps its own draft during setup. Only “Save selection” installs the enabled trackers and opens Home.
+Opening an example goes straight to its editable list. Each row shows the tracker’s color, its name and a detail from the current draft. The switch includes it in the selection. Opening a row shows the same overview as starting from scratch, filled with the example’s title and entries. “Apply changes” updates that row and leaves its switch alone. People can also add trackers or go back to compare examples. Each example keeps its own draft during setup. Only “Save selection” installs the enabled trackers and opens Home.
 
 Suggest an editable title beside the tracker’s icon. Keep the essential fields in the draft and show the optional settings and their current values under “Set up details”. Each link opens the relevant tab, including answers for questions and the unit for a measurement. “Back to draft” and the Back gesture keep edits. Tracker reminders start off.
 
-The button beside an activity’s name opens two rows of symbols, with the current one first. “More icons” shows the rest. Accepting a typed name adds a checked row. “Add a routine” on a selected activity opens its first exercise. A configured routine shows its number of days.
+The button beside an activity’s name opens two rows of symbols, with the current one first. “More icons” shows the rest. Accepting a typed name adds a checked row. On a selected activity, the pencil opens the name, icon and routine. “Add a routine” opens the first exercise directly. A configured routine shows its number of days. The duration switch below the list applies to every selected activity.
 
 After the first creation from scratch, show the saved selection. People can edit any entry, track something else, or go to Home. The switches work exactly as in Settings. A hidden entry stays saved, stops counting toward the streak and sends no reminders while hidden. Each editor returns to the selection. Leaving the overview with Back or relaunching the app goes to Home.
 

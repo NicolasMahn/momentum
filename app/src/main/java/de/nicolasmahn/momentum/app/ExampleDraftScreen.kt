@@ -83,7 +83,7 @@ internal fun ExampleDraftScreen(
             change(created.applyingEdits(starter.id, edits, today))
         },
         onChecklistDelete = { change(draft.state.deleteChecklist(it)) },
-        examplePreview = ExamplePreview(example, draft.state, selection.count, onBack) {
+        examplePreview = ExamplePreview(example, draft.state, selection.count, onBack, ::change) {
             onConfirm(selection.startingOn(currentHabitDate()))
         },
     )

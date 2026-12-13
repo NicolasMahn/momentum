@@ -124,6 +124,7 @@ internal class QuestionsTrackerModule(
                 },
                 today = host.today,
                 onCreate = actions.create,
+                example = actions.example(host.exampleEntry, state.questions),
                 reminders = host.setupReminders(typeId),
                 onClose = { host.onCreated(TrackerRef(typeId, it)) },
                 leaveRequested = host.leaveRequested,

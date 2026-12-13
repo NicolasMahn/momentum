@@ -37,6 +37,8 @@ import de.nicolasmahn.momentum.domain.activity.routine.Routine
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
 import de.nicolasmahn.momentum.domain.activity.namedActivityIds
+import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
+import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.feature.checklist.presentation
@@ -48,6 +50,8 @@ import de.nicolasmahn.momentum.feature.settings.ActivitiesPart
 import de.nicolasmahn.momentum.feature.settings.ActivityNameRow
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsPage
+import de.nicolasmahn.momentum.feature.settings.ActivitySetup
+import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.settings.ActivityStreak
 import de.nicolasmahn.momentum.feature.settings.ActivityWeek
 import de.nicolasmahn.momentum.feature.settings.ChecklistPage
@@ -65,6 +69,27 @@ import java.time.DayOfWeek
  * week and with steps; the icon grid's longest labels; and the settings row the list is made of.
  */
 internal val activitySettingsSpecimens = listOf(
+    GallerySpecimen("ActivitySetup, adding a routine and logging duration") {
+        val gym = ListedActivity(GymActivityId, stringResource(R.string.builtin_gym), ViewIcon.Dumbbell)
+        val activity = newInstallationActivity("Activity").copy(activities = listOf(gym))
+        ScreenFrame(height = 720.dp) {
+            ActivitySetup(
+                activity = activity,
+                onSave = { ViewWrite.Stored },
+                onEnable = { true },
+                leaveRequested = false,
+                onLeaveAnswered = {},
+                onUnsavedWorkChange = {},
+                today = requireNotNull(parseDateKey(FixtureTodayKey)),
+                named = fixtureAppState.namedActivityIds,
+                reminderSettings = ReminderSettings(),
+                remindersAllowed = true,
+                saveReminder = { true },
+                reminderRow = { draft, _, _ -> SpecimenReminderRow(draft.enabledIn(ReminderSettings()), draft::remind) },
+                onApplyExample = { true },
+            )
+        }
+    },
     GallerySpecimen("ActivitySettingsPage, Look") { ActivitySettingsPageSpecimen(ChecklistPage.Look) },
     GallerySpecimen("ActivitySettingsPage, Activities") { ActivitySettingsPageSpecimen(ChecklistPage.Items) },
     GallerySpecimen("ActivitySettingsPage, Activities, the gym's page") { ActivitySettingsPageSpecimen(ChecklistPage.Items, ActivitiesLevel.Activity(GymActivityId)) },

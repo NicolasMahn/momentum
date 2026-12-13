@@ -40,6 +40,9 @@ import androidx.compose.ui.text.style.TextOverflow
  * scroll its line then, so it wraps and shows all of its text. A number with a [suffix] is set
  * against it with [textAlign] at the end, so "200 %" reads as one value.
  *
+ * [maxLines] lets a longer prompt wrap. Keep it stable while editing so Compose can restore
+ * the field's scroll direction.
+ *
  * A [placeholder] is what an empty field means, such as "No unit", so it shows greyed whether or
  * not the field is focused, with the label small above it. Material shows a placeholder only while
  * the field is focused; unfocused, [ShownWhileEmpty] draws it as the field's text instead, which
@@ -61,6 +64,7 @@ internal fun MomentumTextField(
     textAlign: TextAlign = TextAlign.Start,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = 1,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -79,7 +83,8 @@ internal fun MomentumTextField(
         isError = error != null,
         visualTransformation = if (placeholder != null && !focused) ShownWhileEmpty(placeholder, hint) else VisualTransformation.None,
         interactionSource = interactionSource,
-        singleLine = enabled,
+        singleLine = enabled && maxLines == 1,
+        maxLines = if (enabled) maxLines else Int.MAX_VALUE,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
     )

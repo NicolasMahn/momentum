@@ -16,16 +16,24 @@ import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import java.time.LocalDate
 
+/** These edits affect one existing entry in an example. The example owns the final save. */
+internal class LoggedExample<C : LoggedView, E>(
+    val original: C,
+    val apply: (List<E>) -> ViewWrite,
+    val delete: () -> Boolean,
+)
+
 /** Keep the starter's ID across restoration and retries, even when Create could not store it. */
 internal abstract class LoggedViewSetupState<C : LoggedView, E, D : LoggedViewDraft<C, E>>(
     val form: D,
     name: String?,
     nameTouched: Boolean,
     private val joinRewards: E,
+    val editingExample: Boolean,
 ) {
     init {
         // Keep this first so an explicit opt-out wins, even if the draft crosses the day boundary.
-        if (form.edits.isEmpty()) form.edit(joinRewards)
+        if (!editingExample && form.edits.isEmpty()) form.edit(joinRewards)
     }
 
     val starter: C get() = form.stored
@@ -36,7 +44,8 @@ internal abstract class LoggedViewSetupState<C : LoggedView, E, D : LoggedViewDr
     var created: Boolean by mutableStateOf(false)
         private set
 
-    protected open val formTouched: Boolean get() = form.heldBack || form.changedBeyond(joinRewards)
+    protected open val formTouched: Boolean
+        get() = form.heldBack || if (editingExample) form.edited != starter else form.changedBeyond(joinRewards)
     val touched: Boolean get() = !created && (nameTouched || formTouched)
     val showsMissingName: Boolean get() = name == null && nameTouched
     val canCreate: Boolean get() = name != null && valid
@@ -59,14 +68,14 @@ internal abstract class LoggedViewSetupState<C : LoggedView, E, D : LoggedViewDr
 
 internal fun <D : LoggedViewDraft<*, *>, S : LoggedViewSetupState<*, *, D>> setupStateSaver(
     formSaver: Saver<D, Any>,
-    restored: (form: D, name: String?, nameTouched: Boolean) -> S,
+    restored: (form: D, name: String?, nameTouched: Boolean, editingExample: Boolean) -> S,
 ): Saver<S, Any> = listSaver(
     save = { state ->
         val scope = this
-        listOf(requireNotNull(with(formSaver) { scope.save(state.form) }), state.name.orEmpty(), state.nameTouched)
+        listOf(requireNotNull(with(formSaver) { scope.save(state.form) }), state.name.orEmpty(), state.nameTouched, state.editingExample)
     },
     restore = {
-        restored(requireNotNull(formSaver.restore(it[0])), (it[1] as String).ifEmpty { null }, it[2] as Boolean)
+        restored(requireNotNull(formSaver.restore(it[0])), (it[1] as String).ifEmpty { null }, it[2] as Boolean, it.getOrNull(3) == true)
     },
 )
 
@@ -85,6 +94,7 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
     discard: DiscardQuestion,
     onCreate: (starter: C, edits: List<E>) -> ViewWrite,
     onClose: (String) -> Unit,
+    example: LoggedExample<C, E>?,
     leaveRequested: Boolean,
     onLeaveAnswered: (discard: Boolean) -> Unit,
     onUnsavedWorkChange: (Boolean) -> Unit,
@@ -125,9 +135,16 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
             )
         },
         createLabel = createLabel,
+        editingExample = state.editingExample,
+        delete = exampleDelete(testTag, state.starter.label, example?.delete) {
+            if (it) onClose(state.starter.id) else failure = R.string.settings_error_view
+        },
         canCreate = state.canCreate && !state.created,
         onCreate = {
-            if (state.create(onCreate) == ViewWrite.NotStored) failure = R.string.settings_error_view else onClose(state.starter.id)
+            val saved = state.create { starter, edits ->
+                if (example == null) onCreate(starter, edits) else example.apply(edits)
+            }
+            if (saved == ViewWrite.NotStored) failure = R.string.settings_error_view else onClose(state.starter.id)
         },
         modifier = modifier,
         details = SetupDetails(

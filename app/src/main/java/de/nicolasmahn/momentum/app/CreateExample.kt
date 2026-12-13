@@ -161,7 +161,7 @@ private fun AppState.addExampleView(view: ExampleView, today: LocalDate): AppSta
         applyingActivityEdits(listOf(ActivityEdit.AddActivity(jogging)), today)
     }
     is ExampleView.Checklist -> {
-        val checklist = view.items.fold(starterChecklist(view.label, today)) { draft, item ->
+        val checklist = view.items.fold(starterChecklist(view.label, today, at = view.at)) { draft, item ->
             draft.applyEdit(ChecklistEdit.AddItem(freshId("itm", draft.itemIds), item), today)
         }
         addChecklist(checklist.applyEdit(ChecklistEdit.JoinRewards, today))

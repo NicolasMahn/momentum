@@ -59,6 +59,7 @@ import de.nicolasmahn.momentum.feature.tracker.TrackerReminderFlow
 import de.nicolasmahn.momentum.feature.tracker.TrackerReminderEffect
 import de.nicolasmahn.momentum.feature.tracker.TrackerVisibilityFlow
 import de.nicolasmahn.momentum.feature.tracker.TrackerVisibilityEffect
+import de.nicolasmahn.momentum.feature.tracker.homeTracker
 import de.nicolasmahn.momentum.feature.tracker.trackerRef
 import de.nicolasmahn.momentum.feature.about.AboutPage
 import de.nicolasmahn.momentum.feature.about.LegalText
@@ -175,8 +176,9 @@ internal fun SettingsScreen(
     val context = LocalContext.current
     val presentation = settingsPresentation()
     val today = rewardsDay ?: java.time.LocalDate.parse(todayKey)
+    val exampleEntry = page?.homeTracker?.takeIf { examplePreview != null }
     val creatingTracker = page?.trackerCreationType != null || page == SettingsPage.NewActivity ||
-        page == SettingsPage.NewSubstances
+        page == SettingsPage.NewSubstances || exampleEntry != null
     var errorRes by remember(page) { mutableStateOf<Int?>(null) }
     var openRestore by remember { mutableStateOf(false) }
     // Opening a tracker leaves the list branch. Keep its scroll position here.
@@ -207,7 +209,7 @@ internal fun SettingsScreen(
     // Activity's page keeps what the person wants of its reminder until Save. It is kept here,
     // not on the page, because its Save may wait for a permission, and the phone's answer comes
     // back to Settings.
-    val featureDraft = (page as? SettingsPage.Feature)?.takeIf { it.feature == DashboardFeature.Activity }?.let { open ->
+    val featureDraft = (page as? SettingsPage.Feature)?.takeIf { it.feature == DashboardFeature.Activity && exampleEntry == null }?.let { open ->
         rememberSaveable(open.key, saver = FeatureSettingsDraft.Saver) { FeatureSettingsDraft() }
     }
     // Configuration and reminder drafts share one save continuation while platform access is requested.
@@ -246,6 +248,11 @@ internal fun SettingsScreen(
     }
 
     fun activate(feature: DashboardFeature, ref: TrackerRef): Boolean {
+        // Editing must leave the example's inclusion switch alone.
+        if (exampleEntry == ref) {
+            onClosePage()
+            return true
+        }
         val stored = onFeatureVisibilityChange(featureVisibility.withVisibility(feature, true, today))
         if (stored) onCreated(ref)
         return stored
@@ -810,6 +817,7 @@ internal fun SettingsScreen(
 
         val remindersAllowed = exactAlarmAllowed && notificationsAllowed
         val trackerHost = TrackerSettingsHost(
+            exampleEntry = exampleEntry,
             today = today,
             bedtime = bedtime,
             daysOff = holidaySchedule,
@@ -827,7 +835,7 @@ internal fun SettingsScreen(
                     checked = row.checkpoint.remind,
                     onCheckedChange = onChange,
                     dependency = reminderDependency(
-                        featureVisible = trackerModules.view(row.target.view)?.visible ?: true,
+                        featureVisible = creatingTracker || trackerModules.view(row.target.view)?.visible != false,
                         exactAlarmAllowed = exactAlarmAllowed,
                         notificationsAllowed = notificationsAllowed,
                     ),
@@ -889,23 +897,33 @@ internal fun SettingsScreen(
         }
 
         val moduleView = page?.trackerRef?.let(trackerModules::view)
-        val moduleCreation = page?.trackerCreationType?.let { trackerModules.creation(it, page.trackerCreationVariant) }
+        val moduleCreation = if (exampleEntry != null && moduleView != null) {
+            trackerModules.creation(exampleEntry.type)
+        } else {
+            page?.trackerCreationType?.let { trackerModules.creation(it, page.trackerCreationVariant) }
+        }
         when {
-            page == SettingsPage.NewActivity && activityConfiguration != null -> ActivitySetup(
+            (page == SettingsPage.NewActivity || exampleEntry == ActivityTrackerRef) && activityConfiguration != null -> ActivitySetup(
                 activityConfiguration, onActivitySave, { activate(DashboardFeature.Activity, ActivityTrackerRef) },
                 leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
                 today = today, named = activityNamedIds, modifier = modifier,
                 reminderSettings = settings, remindersAllowed = remindersAllowed,
                 saveReminder = onSettingsChange, reminderRow = workoutReminder,
+                onApplyExample = examplePreview?.takeIf { exampleEntry == ActivityTrackerRef }?.let { preview ->
+                    { preview.onChange(preview.state.copy(activity = it)) }
+                },
             )
-            page == SettingsPage.NewSubstances -> SubstanceSetup(
+            page == SettingsPage.NewSubstances || exampleEntry == SubstancesTrackerRef -> SubstanceSetup(
                 substanceSettings, today, onSubstancesSave, { activate(DashboardFeature.Substances, SubstancesTrackerRef) },
                 leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
                 bedtime = bedtime, remindersAllowed = remindersAllowed,
                 reminderRow = substanceReminder, modifier = modifier,
+                onApplyExample = examplePreview?.takeIf { exampleEntry == SubstancesTrackerRef }?.let { preview ->
+                    { preview.onChange(preview.state.copy(substances = it)) }
+                },
             )
+            moduleCreation != null -> key(moduleCreation.typeId.value, moduleCreation.variant, exampleEntry?.id) { moduleCreation.Setup(trackerHost) }
             moduleView != null -> key(moduleView.ref) { moduleView.Settings(trackerHost) }
-            moduleCreation != null -> key(moduleCreation.typeId, moduleCreation.variant) { moduleCreation.Setup(trackerHost) }
             else -> when (page) {
             // The check-in's switch is a feature reminder's row, with the permissions Settings owns;
             // its answer goes to the page's draft, saved with it. A test's tap opens Substances
@@ -918,7 +936,7 @@ internal fun SettingsScreen(
                 onSave = onSubstancesSave,
                 reminderRow = substanceReminder,
                 onClose = { onClosePage() },
-                opensOn = if (examplePreview != null || substanceSettings.tracked.isEmpty()) ChecklistPage.Items else ChecklistPage.Look,
+                opensOn = if (substanceSettings.tracked.isEmpty()) ChecklistPage.Items else ChecklistPage.Look,
                 leaveRequested = leaveRequested,
                 onLeaveAnswered = onLeaveAnswered,
                 onUnsavedWorkChange = onUnsavedWorkChange,

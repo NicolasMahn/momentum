@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,7 +27,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -122,6 +130,8 @@ internal fun SetupFrame(
     scrollKey: String = "",
     barButton: BarButton? = null,
     details: SetupDetails? = null,
+    editingExample: Boolean = false,
+    delete: ViewDelete? = null,
     content: @Composable () -> Unit,
 ) {
     var selected by rememberSaveable(pageKey) { mutableStateOf<ChecklistPage?>(null) }
@@ -146,12 +156,14 @@ internal fun SetupFrame(
         partLabel = { requireNotNull(details).label(it) },
         partTestTag = { "${testTag}_tab_${it.tagName}" },
         unsavedWork = unsavedWork,
-        discard = discard,
+        discard = if (LocalExampleDraft.current) {
+            DiscardQuestion(stringResource(R.string.core_discard_title), stringResource(R.string.core_discard_message))
+        } else discard,
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         error = error.takeUnless { inDetails },
-        delete = null,
+        delete = delete.takeUnless { inDetails },
         header = {
             val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             NavigationRow(onBack = { dispatcher?.onBackPressed() }) { title() }
@@ -166,7 +178,11 @@ internal fun SetupFrame(
                 )
             } else {
                 MomentumBarAction(
-                    text = if (LocalExampleDraft.current) stringResource(R.string.examples_add) else createLabel,
+                    text = when {
+                        editingExample -> stringResource(R.string.examples_apply)
+                        LocalExampleDraft.current -> stringResource(R.string.examples_add)
+                        else -> createLabel
+                    },
                     onClick = onCreate,
                     ready = canCreate && issue == null,
                     testTag = "${testTag}_create",
@@ -206,6 +222,24 @@ internal fun SetupFrame(
     )
 }
 
+/** An example entry can be removed entirely, or simply left out with its switch. */
+@Composable
+internal fun exampleDelete(testTag: String, label: String, onDelete: (() -> Boolean)?, closed: (Boolean) -> Unit): ViewDelete? {
+    if (onDelete == null) return null
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    if (confirming) TrackerDeleteDialog(
+        testTag = testTag,
+        label = label,
+        recordedDays = 0,
+        onDismiss = { confirming = false },
+        onConfirm = {
+            confirming = false
+            closed(onDelete())
+        },
+    )
+    return ViewDelete.Offered { confirming = true }
+}
+
 /** Select the suggested Home title on focus. Later taps can move the cursor within it. */
 @Composable
 internal fun SetupTitle(
@@ -228,28 +262,32 @@ internal fun SetupTitle(
         field.text == text -> field
         else -> TextFieldValue(text, TextRange(text.length))
     }
-    CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
-        MomentumTextField(
-            value = shown,
-            onValueChange = { next ->
-                field = next
-                if (next.text != text) {
-                    typed = next.text
-                    onChange(next.text.trim().ifEmpty { null })
-                }
-            },
-            label = label,
-            error = if (text.isBlank()) stringResource(R.string.setup_title_missing) else null,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
-            testTag = testTag,
-            leadingIcon = { Icon(identity.icon, contentDescription = null, tint = identity.colors.accent) },
-            trailingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Done,
-            ),
-        )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 230.dp * LocalDensity.current.fontScale
+        val style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge
+        CompositionLocalProvider(LocalTextStyle provides style) {
+            MomentumTextField(
+                value = shown,
+                onValueChange = { next ->
+                    field = next
+                    if (next.text != text) {
+                        typed = next.text
+                        onChange(next.text.trim().ifEmpty { null })
+                    }
+                },
+                label = label,
+                error = if (text.isBlank()) stringResource(R.string.setup_title_missing) else null,
+                modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+                testTag = testTag,
+                leadingIcon = { Icon(identity.icon, contentDescription = null, tint = identity.colors.accent) },
+                trailingIcon = if (compact) null else { { Icon(Icons.Rounded.Edit, contentDescription = null) } },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Done,
+                ),
+            )
+        }
     }
 }
 
@@ -262,9 +300,11 @@ internal fun GrowingFields(
     testTag: String,
     modifier: Modifier = Modifier,
     limit: Int = Int.MAX_VALUE,
+    filledLabel: String = label,
     error: (String) -> String? = { null },
     afterField: @Composable (Int) -> Unit = {},
 ) {
+    val focus = LocalFocusManager.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val count = if (values.lastOrNull()?.isEmpty() == true) values.size else (values.size + 1).coerceAtMost(limit)
         repeat(count) { index ->
@@ -276,9 +316,17 @@ internal fun GrowingFields(
                         if (index == size) add(typed) else this[index] = typed
                     })
                 },
-                label = label,
+                label = if (text.isBlank()) label else filledLabel,
+                maxLines = 4,
                 error = error(text),
-                modifier = Modifier.fillMaxWidth(),
+                // A long question can wrap. A physical Enter still advances to the next row.
+                modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
+                    if (event.key != Key.Enter && event.key != Key.NumPadEnter) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyDown) {
+                        if (index + 1 < count) focus.moveFocus(FocusDirection.Next) else focus.clearFocus()
+                    }
+                    true
+                },
                 testTag = "${testTag}_$index",
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,

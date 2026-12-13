@@ -1,1 +1,3 @@
-Edit an example, add your own trackers or go back to compare it with another. Each example keeps its own draft. “Save selection” adds only the trackers you’ve switched on. When you select an activity, you can now add a routine and enter your first exercise right there.
+You can edit examples, add trackers and go back to compare them. Each entry opens with its main fields filled in. “Set up details” opens the other options. “Save selection” adds only the trackers you’ve switched on.
+
+You can add a routine directly under a selected activity. The pencil opens that activity’s settings. The switch for logging duration is below the list.

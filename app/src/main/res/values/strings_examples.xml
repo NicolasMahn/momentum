@@ -33,6 +33,7 @@
         <item quantity="other">%d minutes a week</item>
     </plurals>
     <string name="examples_add">Add to draft</string>
+    <string name="examples_delete_message">This removes the tracker from your draft.</string>
     <string name="examples_apply">Apply changes</string>
     <string name="examples_create">Save selection\u00a0(%d)</string>
 </resources>
