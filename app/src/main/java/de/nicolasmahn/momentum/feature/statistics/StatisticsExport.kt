@@ -452,17 +452,25 @@ private class StatisticsExportWriter(
         heading(text(settings.viewLabel()))
         val stayingAway = settings.trackedSubstances.filter { settings.isStayingAway(it.id) }
         val tracking = settings.trackedSubstances.filterNot { settings.isStayingAway(it.id) }
-        val goal = when {
-            settings.goal.current == SubstanceGoal.Logging -> R.string.statistics_export_substances_logging
-            settings.exceptionsOnly.current -> R.string.statistics_export_substances_staying_away
-            else -> R.string.statistics_export_substances_check_in
+        val goal = when (settings.activeGoalOn(today)) {
+            null -> R.string.statistics_export_substances_off
+            SubstanceGoal.Logging -> R.string.statistics_export_substances_logging
+            SubstanceGoal.StayingAway -> if (settings.exceptionsOnly.on(today)) {
+                R.string.statistics_export_substances_staying_away
+            } else R.string.statistics_export_substances_check_in
         }
         line(t(R.string.statistics_export_goal, t(goal)))
         if (stayingAway.isNotEmpty()) {
             val names = stayingAway.joinToString(", ") { substance ->
                 val label = text(substance.label())
-                val days = settings.stayAwayDays(substance.id)
-                if (days.size == DayOfWeek.entries.size) label else t(R.string.statistics_export_substance_days, label, weekdays(days))
+                val plan = requireNotNull(settings.stayAwayTarget(substance.id))
+                val schedule = when {
+                    plan.isDaily -> return@joinToString label
+                    plan.flexible == 0 -> weekdays(plan.fixed)
+                    plan.fixed.isEmpty() -> text(pluralText(R.plurals.substance_any_days, plan.daysPerWeek, plan.daysPerWeek))
+                    else -> text(pluralText(R.plurals.substance_including_days, plan.daysPerWeek, plan.daysPerWeek, weekdays(plan.fixed)))
+                }
+                t(R.string.statistics_export_substance_days, label, schedule)
             }
             line(t(R.string.statistics_export_staying_away, names))
         }
@@ -481,8 +489,10 @@ private class StatisticsExportWriter(
             }
             val none = state.substanceNoneDays.any { it.dateKey == key }
             val logged = if (uses.isEmpty() && none) t(R.string.statistics_export_none) else uses.joinToString(", ")
-            // A day is judged by the due day that asks about it, the morning after.
-            line("| $key | ${cell(logged)} | ${result(SubstancesTrackerRef, substanceJudgmentDayFor(day), recorded = day)} |")
+            // Outside the streak, tracking is optional. The stored logging default is no daily goal.
+            val due = substanceJudgmentDayFor(day)
+            val outcome = if (settings.countsTowardStreakOn(due)) result(SubstancesTrackerRef, due, recorded = day) else ""
+            line("| $key | ${cell(logged)} | $outcome |")
         }
         line()
     }

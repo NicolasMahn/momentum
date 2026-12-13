@@ -222,6 +222,7 @@ class SubstancesLookTest {
         compose.onNodeWithTag("substance_settings_motif_unwatched").assertDoesNotExist()
         // The rule itself stands under "Counts toward the streak".
         click("substance_settings_tab_streak")
+        click("substance_settings_reward_options")
         compose.onNodeWithTag("substance_settings_mo_watches").assertExists()
     }
 }

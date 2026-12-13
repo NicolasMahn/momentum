@@ -360,6 +360,18 @@ private fun ChecklistConfiguration.weekProgress(week: WeekItemRules, date: Local
     }
 }
 
+/** Feed eligible days in order. A later change of target never reallocates an earlier day. */
+internal class WeekAllowance {
+    private var freeDaysUsed = 0
+    private var kept = 0
+
+    fun take(completed: Boolean, target: Int, size: Int = DaysPerWeek, keepLimit: Int = target): WeekStanding = when {
+        completed -> if (kept < keepLimit) WeekStanding.Done.also { kept++ } else WeekStanding.Extra
+        freeDaysUsed < size - target -> WeekStanding.Free.also { freeDaysUsed++ }
+        else -> WeekStanding.Gap
+    }
+}
+
 /**
  * Deals a week's free days, its [size] less what it asks, to the item's empty days in order, Monday
  * first, and reads where [date] stands. [dayOf] names the checkpoints a day of the week can be
@@ -388,18 +400,18 @@ private fun dealt(
     size: Int,
     asked: Int,
 ): WeekItemProgress {
-    var freeDaysUsed = 0
-    var kept = 0
+    val allowance = WeekAllowance()
     var done = 0
     var standing: WeekStanding? = null
     days.forEach { day ->
         val checkpoints = dayOf(day) ?: return@forEach
         if (day > date) return@forEach
-        val today = when {
-            checkpoints.any { tickOf(it.id, week.item.id) in records.on(day).ticks } -> if (kept < keepsOn(day)) WeekStanding.Done.also { kept++ } else WeekStanding.Extra
-            freeDaysUsed < size - asksOn(day) -> WeekStanding.Free.also { freeDaysUsed++ }
-            else -> WeekStanding.Gap
-        }
+        val today = allowance.take(
+            completed = checkpoints.any { tickOf(it.id, week.item.id) in records.on(day).ticks },
+            target = asksOn(day),
+            size = size,
+            keepLimit = keepsOn(day),
+        )
         if (today == WeekStanding.Done || today == WeekStanding.Extra) done++
         if (day == date) standing = today
     }

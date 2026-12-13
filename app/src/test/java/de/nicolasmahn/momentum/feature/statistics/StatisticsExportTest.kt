@@ -29,9 +29,11 @@ import de.nicolasmahn.momentum.domain.mo.MoDayRecord
 import de.nicolasmahn.momentum.domain.mo.MoEvaluation
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
+import de.nicolasmahn.momentum.domain.substance.SubstanceLog
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.time.TimeLog
@@ -94,6 +96,28 @@ class StatisticsExportTest {
 
     private fun assertLine(export: String, line: String) = assertTrue("Missing:\n$line\nin:\n$export", line in export.lines())
 
+    @Test fun justTrackingDoesNotAdvertiseADailyGoalInTheExport() {
+        val tracking = SubstanceSettings(tracked = setOf(SubstanceKind.COFFEE.id))
+        val coffee = SubstanceLog("coffee", SubstanceKind.COFFEE.id, monday.toString(), 1L)
+        val document = export(
+            state = state.copy(substances = tracking, substanceLogs = listOf(coffee)),
+            views = listOf(SubstancesTrackerRef),
+        )
+        assertTrue(document, "Substances do not count toward the streak." in document)
+        assertLine(document, "| 2026-10-05 | Coffee |  |")
+        assertLine(document, "| 2026-10-06 |  |  |")
+
+        val paused = tracking.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), monday)
+            .applyEdit(SubstanceEdit.SetGoal(null), monday.plusDays(3))
+        val earlier = export(
+            state = state.copy(substances = paused, substanceLogs = listOf(coffee)),
+            views = listOf(SubstancesTrackerRef),
+        )
+        assertLine(earlier, "| 2026-10-05 | Coffee | kept |")
+        assertLine(earlier, "| 2026-10-06 |  | missed |")
+        assertLine(earlier, "| 2026-10-07 |  |  |")
+    }
+
     @Test fun substancePlanNamesTheWeekdaysAndWhetherAnEntryIsRequired() {
         val settings = SubstanceSettings.Legacy
             .applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), monday)
@@ -105,6 +129,9 @@ class StatisticsExportTest {
         val optional = plan(true)
         assertTrue(optional, "Alcohol (Sunday)" in optional)
         assertTrue(optional, "counts without an entry" in optional)
+        val mixed = settings.applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.ALCOHOL.id, StayAwayPlan(2, setOf(java.time.DayOfWeek.SUNDAY))), monday)
+        val weekly = export(state = state.copy(substances = mixed), views = listOf(SubstancesTrackerRef))
+        assertTrue(weekly, "Alcohol (2 days per week, including Sunday)" in weekly)
         val required = plan(false)
         assertTrue(required, "needs an entry" in required)
     }

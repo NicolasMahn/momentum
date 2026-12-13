@@ -118,6 +118,7 @@ import de.nicolasmahn.momentum.feature.statistics.StatisticsRange
 import de.nicolasmahn.momentum.feature.statistics.StatisticsScreen
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.substance.OwnSubstance
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
@@ -152,6 +153,7 @@ import de.nicolasmahn.momentum.domain.checklist.joinRewards
 import de.nicolasmahn.momentum.core.time.parseDateKey
 import de.nicolasmahn.momentum.domain.checklist.ChecklistDay
 import de.nicolasmahn.momentum.domain.checklist.tickOf
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -646,6 +648,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
         GallerySpecimen("ChecklistEditor, no items yet") { ChecklistEditorSpecimen(DemoSecondChecklist.copy(items = emptyList())) },
         GallerySpecimen("ChecklistSetup") { ChecklistSetupSpecimen() },
         GallerySpecimen("SubstanceSettingsPage") { SubstanceSettingsPageSpecimen() },
+        GallerySpecimen("SubstanceSettingsPage, weekly goals") { SubstanceSettingsPageSpecimen(ChecklistPage.Streak) },
         GallerySpecimen("MadeMeasurementSettingsPage, Weight, Look") { WeightSettingsPageSpecimen() },
         GallerySpecimen("MadeMeasurementSettingsPage, Weight, Unit") { WeightSettingsPageSpecimen(ChecklistPage.Items) },
         GallerySpecimen("MadeMeasurementSettingsPage, Weight, Reminders") { WeightSettingsPageSpecimen(ChecklistPage.Reminders) },
@@ -852,27 +855,22 @@ private fun WeekMeasurementStreakSpecimen() {
     }
 }
 
-/**
- * The real Substances page over a choice held here, opening on Look as it does in Settings: its
- * name, the app's own word until one is typed, its icon, its color and Mo's flavor. Behind the
- * other tabs are the three everyone had, stayed away from, and one of the person's own that
- * already has records, so its remove stays disabled and it is just tracked. Staying away has
- * counted toward the streak for a week, so the Streak part shows its tiles, "Only log uses", the
- * bank's steppers and the holiday rule, and the flavors say nothing about Mo not watching. Save applies the edits made to the
- * choice shown, from the fixture's today, as the store does on the day a save runs.
- */
+/** One each of daily, flexible, Sunday plus a flexible day and tracking alone. */
 @Composable
-private fun SubstanceSettingsPageSpecimen() {
+private fun SubstanceSettingsPageSpecimen(part: ChecklistPage = ChecklistPage.Look) {
     val own = OwnSubstance("sub_demo", DemoOwnSubstanceLabel, SubstanceAmountUnit.GRAMS)
     val today = requireNotNull(parseDateKey(FixtureTodayKey))
     var stored by remember {
         mutableStateOf(
             SubstanceSettings(tracked = SubstanceSettings.Legacy.tracked + own.id, own = listOf(own), stayingAway = Dated.always(SubstanceSettings.Legacy.tracked))
-                .applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), today.minusWeeks(1)),
+                .applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), today.minusWeeks(1))
+                .applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))), today)
+                .applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.ALCOHOL.id, StayAwayPlan(3)), today),
         )
     }
     ScreenFrame(height = 720.dp) {
         SubstanceSettingsPage(
+            opensOn = part,
             substances = stored,
             recorded = setOf(SubstanceKind.ALCOHOL.id, own.id),
             today = today,

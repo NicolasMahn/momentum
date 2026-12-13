@@ -9,7 +9,9 @@ import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.settings.canCreateActivity
 import de.nicolasmahn.momentum.domain.settings.canCreateSubstances
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
+import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
@@ -71,7 +73,29 @@ class BuiltInSetupTest {
     }
 
     @Test
-    fun clearingAnEarlierRowKeepsTheNextUnitAndTheStreakStartsOnSave() {
+    fun removingSetupRowsCannotRestartAPauseOrLeaveAnEmptyBank() {
+        val coffee = SubstanceKind.COFFEE.id
+        val alcohol = SubstanceKind.ALCOHOL.id
+        val both = SubstanceSettings(tracked = setOf(coffee, alcohol))
+        val draft = SubstanceSettingsDraft(both, today)
+        draft.edit(SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan(2)))
+        draft.edit(SubstanceEdit.SetExceptionsOnly(false))
+        draft.edit(SubstanceEdit.SetRewardRules(1, 3))
+        draft.edit(SubstanceEdit.SetGoal(null))
+        draft.edit(SubstanceEdit.SetWeeklyGoal(alcohol, StayAwayPlan(4)))
+        draft.followSetup(both.copy(tracked = setOf(alcohol)), today)
+        assertEquals(StayAwayPlan(4), draft.edited.stayAwayTarget(alcohol))
+        assertNull(draft.edited.rewards)
+
+        draft.edit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway))
+        assertFalse(draft.edited.exceptionsOnly.current)
+        assertEquals(1, draft.edited.rewards?.maxPasses?.current)
+        draft.followSetup(both.copy(tracked = setOf(coffee)), today)
+        assertNull(draft.edited.rewards)
+    }
+
+    @Test
+    fun clearingAnEarlierRowKeepsTheNextUnitAndTrackingAloneHasNoStreak() {
         val coffee = SubstanceKind.COFFEE.id
         val edits = newSubstanceEdits(
             ownIds = mapOf(1 to "tea", 2 to "soda"),
@@ -85,7 +109,7 @@ class BuiltInSetupTest {
         assertEquals(listOf(SubstanceAmountUnit.CUPS, SubstanceAmountUnit.USES), saved.own.map { it.unit })
         assertEquals(setOf(coffee) + saved.own.map { it.id }, saved.tracked)
         assertNull(saved.goalOn(today.minusDays(1)))
-        assertEquals(SubstanceGoal.Logging, saved.goalOn(today))
+        assertNull(saved.goalOn(today))
         assertFalse(saved.checkIn.remind)
     }
 }

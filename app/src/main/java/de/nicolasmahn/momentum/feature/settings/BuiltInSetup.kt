@@ -60,7 +60,7 @@ internal fun SubstanceSetup(
     val names = selected.map(choices::getValue) + own.entriesToCreate()
     val base = newSubstanceEdits(selected, own, units, ownIds)
     val options = rememberSaveable(saver = SubstanceSettingsDraft.Saver) { SubstanceSettingsDraft(substances, today) }
-    options.follow(substances.applyingEdits(base, today), today)
+    options.followSetup(substances.applyingEdits(base, today), today)
     val settings = options.edited
     val checkIn = settings.checkIn
     val time = checkIn.at.on(bedtime)
@@ -79,27 +79,23 @@ internal fun SubstanceSetup(
             onSave(buildList {
                 if (name != initialName) add(SubstanceEdit.Rename(name))
                 addAll(base)
-                addAll(options.edits.filter { edit ->
-                    when (edit) {
-                        is SubstanceEdit.StayAway -> settings.isTracked(edit.id)
-                        is SubstanceEdit.SetStayAwayDays -> settings.isTracked(edit.id)
-                        else -> true
-                    }
-                })
+                addAll(options.edits)
             })
         },
         details = SetupDetails(
-            streak = stringResource(R.string.setup_substance_streak, streakSummary(settings.goalOn(today) != null)),
+            streak = when (settings.activeGoalOn(today)) {
+                null -> stringResource(if (settings.stayingAway.current.isEmpty()) R.string.setup_substance_streak else R.string.setup_off)
+                SubstanceGoal.Logging -> stringResource(R.string.setup_substance_logging)
+                SubstanceGoal.StayingAway -> settings.trackedSubstances.filter { settings.isStayingAway(it.id) }
+                    .map { it.label().resolve() }.joinToString()
+            },
             appearance = R.string.setup_appearance_mo,
             reminder = reminderSummary(checkIn.remind, ReminderTime(time.hour, time.minute)),
             issue = SetupIssue.ReminderAccess.takeIf { checkIn.remind && !remindersAllowed },
         ) { part ->
             when (part) {
                 ChecklistPage.Look -> SubstanceLook(settings, options, today, "new_substances")
-                ChecklistPage.Streak -> {
-                    SubstanceStances(settings, options::edit)
-                    SubstanceStreak(settings, today, options::edit)
-                }
+                ChecklistPage.Streak -> SubstanceStreak(settings, options)
                 ChecklistPage.Reminders -> CheckInEditor(
                     checkIn = checkIn,
                     bedtime = bedtime,
@@ -153,6 +149,31 @@ internal fun SubstanceSetup(
     }
 }
 
+/** A later goal must not become the first and switch the streak on again when a setup row goes. */
+internal fun SubstanceSettingsDraft.followSetup(selection: SubstanceSettings, today: LocalDate) {
+    if (selection.tracked.containsAll(stored.tracked)) return follow(selection, today)
+    val previous = edited
+
+    // Setup starts with a blank view. Rebuild the remaining goals first, then apply the shared choices.
+    val goals = previous.stayingAway.current.intersect(selection.tracked).map { id ->
+        SubstanceEdit.SetWeeklyGoal(id, planInEditor(previous, id))
+    }
+    val goal = previous.activeGoalOn(today)
+    val rules = if (goal == null) beforePause() else previous
+    val otherEdits = edits.filterNot {
+        it is SubstanceEdit.SetWeeklyGoal || it is SubstanceEdit.StayAway || it is SubstanceEdit.SetStayAwayDays ||
+            it is SubstanceEdit.SetGoal || it is SubstanceEdit.SetExceptionsOnly || it is SubstanceEdit.SetRewardRules
+    }
+    follow(selection, today)
+    saved()
+    otherEdits.forEach(::edit)
+    goals.forEach(::edit)
+    if (rules?.activeGoalOn(today) == SubstanceGoal.Logging) edit(SubstanceEdit.SetGoal(SubstanceGoal.Logging))
+    if (edited.goalOn(today) == null) return
+    rules?.let(::restoreRules)
+    if (goal == null) edit(SubstanceEdit.SetGoal(null))
+}
+
 internal fun newSubstanceEdits(
     selected: List<String>,
     own: List<String>,
@@ -165,7 +186,6 @@ internal fun newSubstanceEdits(
             add(SubstanceEdit.AddOwn(ownIds.getValue(index), text.trim(), units[index] ?: SubstanceAmountUnit.USES))
         }
     }
-    add(SubstanceEdit.SetGoal(SubstanceGoal.Logging))
 }
 
 @Composable

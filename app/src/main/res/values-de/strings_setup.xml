@@ -16,7 +16,8 @@
     <string name="setup_appearance">Symbol und Farbe</string>
     <string name="setup_appearance_mo">Symbol, Farbe und Mos Note</string>
     <string name="setup_appearance_activity">Symbol, Farbe und Dauer</string>
-    <string name="setup_substance_streak">%1$s · Ziel und Verzichtstage</string>
+    <string name="setup_substance_streak">Aus · Wochenziele festlegen</string>
+    <string name="setup_substance_logging">Tägliches Erfassen</string>
     <string name="setup_on">An</string>
     <string name="setup_off">Aus</string>
     <string name="setup_time_on">An · %1$s</string>
@@ -34,7 +35,7 @@
     <string name="setup_activity_icons">Symbole</string>
     <string name="setup_activity_create">Aktivitäten erstellen</string>
     <string name="setup_substances_create">Substanzen hinzufügen</string>
-    <string name="setup_choose_for_days">Wähle im Entwurf eine Substanz aus. Hier kannst du dann die Verzichtstage festlegen.</string>
+    <string name="setup_choose_for_days">Wähle zuerst eine Substanz für dein Wochenziel aus.</string>
     <string name="setup_retry">Erneut versuchen</string>
     <string name="setup_reminder_retry">„%1$s“ ist gespeichert. Die Einstellungen für die Erinnerung konnten nicht gespeichert werden.</string>
     <string name="setup_created">„%1$s“ erstellt</string>

@@ -1,16 +1,31 @@
 package de.nicolasmahn.momentum.domain.substance
 
-import de.nicolasmahn.momentum.domain.mo.TrackerMoPolicy
 import de.nicolasmahn.momentum.domain.checklist.ChecklistRewards
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.Dated
+import de.nicolasmahn.momentum.domain.checklist.DaysPerWeek
 import de.nicolasmahn.momentum.domain.checklist.MoMotif
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.requireLabel
+import de.nicolasmahn.momentum.domain.mo.TrackerMoPolicy
 import java.time.DayOfWeek
 import java.time.LocalDate
+
+/** Fixed days are part of the total. The remaining days can fall anywhere else in the week. */
+data class StayAwayPlan(val daysPerWeek: Int, val fixed: Set<DayOfWeek> = emptySet()) {
+    init {
+        require(daysPerWeek in 1..DaysPerWeek && fixed.size <= daysPerWeek)
+    }
+
+    val isDaily: Boolean get() = daysPerWeek == DaysPerWeek
+    val flexible: Int get() = daysPerWeek - fixed.size
+
+    companion object {
+        val Daily = StayAwayPlan(DaysPerWeek)
+    }
+}
 
 /**
  * Which substances a person tracks, the ones they named themselves, and what Substances asks of
@@ -21,10 +36,10 @@ import java.time.LocalDate
  * or one they are just tracking, whose stat only says when it was last logged. The [checkIn] asks
  * once a day whether there is anything to log, and [rewards] lets Substances count toward the
  * streak with the [goal] of the day: logging, where any record keeps the day, or staying away,
- * where a use of a substance in that day's stance is a gap. All of it is off until switched on.
+ * where each substance follows its own schedule. All of it is off until switched on.
  *
  * These settings judge days once Substances takes part, so each is dated and every earlier day keeps
- * the rule it had: the goal, [exceptionsOnly] and the [stayingAway] stance with its weekdays. Only today's stance
+ * the rule it had: the goal, [exceptionsOnly] and the [stayingAway] stance with its targets. Only today's stance
  * must be a subset of what is tracked today; an earlier revision may name a substance since
  * untracked, which is why one it names cannot be removed.
  *
@@ -52,8 +67,8 @@ data class SubstanceSettings(
     val label: String? = null,
     val icon: ViewIcon = DefaultSubstancesIcon,
     val hue: ViewHue = DefaultSubstancesHue,
-    /** Only partial weeks need an entry. Every other ID in [stayingAway] applies every day. */
-    val stayAwayWeekdays: Dated<Map<String, Set<DayOfWeek>>> = Dated.always(emptyMap()),
+    /** Only partial weeks and flexible counts need an entry. Every other ID in [stayingAway] applies every day. */
+    val stayAwayTargets: Dated<Map<String, StayAwayPlan>> = Dated.always(emptyMap()),
 ) {
     init {
         label?.let(::requireLabel)
@@ -63,14 +78,14 @@ data class SubstanceSettings(
         require(tracked.all { substance(it) != null }) { "Only a known substance can be tracked." }
         require(stayingAway.current.all { it in tracked }) { "Only a tracked substance can be one to stay away from." }
         require(stayingAway.revisions.all { revision -> revision.value.all { substance(it) != null } }) { "A stance names known substances." }
-        require(!stayAwayWeekdays.everWith(stayingAway) { schedules, ids ->
-            schedules.any { (id, days) -> id !in ids || days.isEmpty() || days.size == DayOfWeek.entries.size }
-        }) { "Weekday selections must be partial weeks for substances stayed away from." }
+        require(!stayAwayTargets.everWith(stayingAway) { schedules, ids ->
+            schedules.any { (id, plan) -> id !in ids || plan.isDaily }
+        }) { "A schedule must name a substance stayed away from and specify weekdays or a weekly count." }
         // Logging joined the streak after periods existed, so it is never in without a dated start.
         require(rewards?.periods != null || rewards == null) { "Substances' streak has dated periods." }
         // The goal and its rule exist only beside a bank; without one no day was ever judged by them.
         require(rewards != null || (goal == Dated.always(SubstanceGoal.Logging) && exceptionsOnly == Dated.always(true))) { "Without a bank there is no goal." }
-        require(whenAway.revisions.none { it.value == WhenAway.LowerTarget }) { "Substances has no count a week to lower." }
+        require(whenAway.revisions.none { it.value == WhenAway.LowerTarget }) { "Substances supports only due or excused holidays." }
     }
 
     /** Every substance that can be named, the catalogue in its order and the person's own after it. */
@@ -87,15 +102,18 @@ data class SubstanceSettings(
     /** Whether [id] has a staying-away goal on any weekday; the stats read this, the walk reads each day's own stance. */
     fun isStayingAway(id: String): Boolean = id in stayingAway.current
 
-    fun stayAwayDays(id: String): Set<DayOfWeek> =
-        if (isStayingAway(id)) stayAwayWeekdays.current[id] ?: EveryDay else emptySet()
+    fun stayAwayTarget(id: String): StayAwayPlan? =
+        if (isStayingAway(id)) stayAwayTargets.current[id] ?: StayAwayPlan.Daily else null
 
-    /** The weekday belongs to the record, even though its check-in is the following day. */
+    /** Candidates on the recorded day. A flexible target also depends on earlier records this week. */
     fun stayingAwayOn(date: LocalDate): Set<String> {
-        val schedules = stayAwayWeekdays.on(date)
+        val schedules = stayAwayTargets.on(date)
         val ids = stayingAway.on(date)
         if (schedules.isEmpty()) return ids
-        return ids.filterTo(mutableSetOf()) { date.dayOfWeek in (schedules[it] ?: EveryDay) }
+        return ids.filterTo(mutableSetOf()) { id ->
+            val target = schedules[id]
+            target == null || target.flexible > 0 || date.dayOfWeek in target.fixed
+        }
     }
 
     /** Whether Substances counts toward the streak on [date]. */
@@ -104,16 +122,13 @@ data class SubstanceSettings(
     /** The goal that keeps a day on [date], or null while Substances takes no part in the streak then. */
     fun goalOn(date: LocalDate): SubstanceGoal? = goal.on(date).takeIf { countsTowardStreakOn(date) }
 
-    /**
-     * Whether Substances asks anything of [date] while it takes part: logging always does; staying
-     * away only while that day's stance names a substance, as a checklist asks nothing on a day
-     * none of its items is due.
-     */
-    fun asksOn(date: LocalDate): Boolean = goal.on(date) == SubstanceGoal.Logging || stayingAwayOn(date).isNotEmpty()
+    /** The rule the person has selected for new records. The reward walk reads the due day separately. */
+    fun activeGoalOn(date: LocalDate): SubstanceGoal? = goalOn(date)?.takeIf { hasGoalOn(date) }
+
+    /** The bank stays visible between scheduled days and after the weekly goal is met. */
+    fun hasGoalOn(date: LocalDate): Boolean = goal.on(date) == SubstanceGoal.Logging || stayingAway.on(date).isNotEmpty()
 
     companion object {
-        private val EveryDay = DayOfWeek.entries.toSet()
-
         /**
          * What tracker state 18 and older meant without saying so: the three everyone had, and none
          * of their own. Every substance tracked before a person could choose otherwise is one they
@@ -123,16 +138,12 @@ data class SubstanceSettings(
     }
 }
 
-/**
- * What keeps a day while Substances counts toward the streak. Each is a doing or a logging goal in
- * the contract's words; Substances is the one view that offers both, because what a person wants
- * there can be not doing something.
- */
+/** With no weekly goals, daily logging is an explicit opt-in. */
 enum class SubstanceGoal(val storageId: String) {
     /** Any record keeps the day, a use or "none"; what was logged is never read. */
     Logging("logging"),
 
-    /** A day is kept unless it holds a use of a substance stayed away from that day; amounts are never read. */
+    /** Each weekly goal judges days without use. A use only costs a day when it conflicts with the goal. */
     StayingAway("stayingAway"),
     ;
 
