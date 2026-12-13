@@ -17,6 +17,7 @@
     <string name="setup_appearance_mo">Symbol, Farbe und Mos Note</string>
     <string name="setup_appearance_activity">Symbol, Farbe und Dauer</string>
     <string name="setup_substance_streak">Aus · Wochenziele festlegen</string>
+    <string name="setup_substance_logging">Tägliches Erfassen</string>
     <string name="setup_on">An</string>
     <string name="setup_off">Aus</string>
     <string name="setup_time_on">An · %1$s</string>

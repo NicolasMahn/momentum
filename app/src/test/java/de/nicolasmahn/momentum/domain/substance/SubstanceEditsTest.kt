@@ -64,17 +64,23 @@ class SubstanceEditsTest {
     }
 
     @Test
-    fun untrackingTheLastSubstanceClosesTheStreakAndKeepsEarlierRules() {
-        val tracked = SubstanceSettings(tracked = setOf(cannabis))
-        val earlier = today.minusWeeks(1)
-        for (settings in listOf(
-            tracked.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan(3)), earlier),
-            tracked.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), earlier),
-        )) {
-            val empty = settings.applyEdit(SubstanceEdit.Track(cannabis, false), today)
-            assertNull(empty.goalOn(today))
-            assertEquals(settings.activeGoalOn(yesterday), empty.activeGoalOn(yesterday))
-            assertEquals(settings.stayAwayTargets.on(yesterday), empty.stayAwayTargets.on(yesterday))
+    fun untrackingTheLastWeeklyGoalClosesTheStreakAndKeepsEarlierRules() {
+        val settings = SubstanceSettings(tracked = setOf(cannabis))
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan(3)), today.minusWeeks(1))
+        val empty = settings.applyEdit(SubstanceEdit.Track(cannabis, false), today)
+        assertNull(empty.goalOn(today))
+        assertEquals(SubstanceGoal.StayingAway, empty.activeGoalOn(yesterday))
+        assertEquals(settings.stayAwayTargets.on(yesterday), empty.stayAwayTargets.on(yesterday))
+    }
+
+    @Test
+    fun reselectingOrReplacingTheOnlySubstanceKeepsDailyLogging() {
+        val logging = SubstanceSettings(tracked = setOf(coffee)).joiningStreak(today.minusWeeks(1))
+        for (id in listOf(coffee, alcohol)) {
+            val edits = listOf(SubstanceEdit.Track(coffee, false), SubstanceEdit.Track(id, true))
+            val expected = logging.copy(tracked = setOf(id))
+            assertEquals(expected, logging.applyingEdits(edits, today))
+            assertEquals(expected, AppState(substances = logging).applyingSubstanceEdits(edits, today).substances)
         }
     }
 

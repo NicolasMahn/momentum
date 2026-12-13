@@ -9,11 +9,13 @@ import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
+import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceLog
 import de.nicolasmahn.momentum.domain.substance.SubstanceNoneDay
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.feature.substances.substanceHistoryWindow
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -63,6 +65,16 @@ class SubstanceObservationProgressTest {
             assertNull(mood.latestTrackerToday)
             assertEquals(facts(daily), facts(scheduled))
         }
+    }
+
+    @Test fun aPausedOrClearedGoalCannotGiveHomeAnAssumedDay() {
+        val planned = SubstanceSettings(tracked = setOf(kind.id)).applyEdit(
+            SubstanceEdit.SetWeeklyGoal(kind.id, StayAwayPlan(2, setOf(asked.dayOfWeek))), dayBefore,
+        )
+        fun progress(choice: SubstanceSettings) = evaluate(AppState(substances = choice)).todayProgress()[ref]
+        assertEquals(DayProgress(1, 1, assumed = true), progress(planned))
+        assertNull(progress(planned.applyEdit(SubstanceEdit.SetGoal(null), asked)))
+        assertNull(progress(planned.applyEdit(SubstanceEdit.SetWeeklyGoal(kind.id, null), today)))
     }
 
     @Test fun aLoggingUseIsAnActualCompletedPart() {

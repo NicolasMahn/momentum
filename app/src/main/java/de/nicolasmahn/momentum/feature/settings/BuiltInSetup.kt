@@ -60,7 +60,7 @@ internal fun SubstanceSetup(
     val names = selected.map(choices::getValue) + own.entriesToCreate()
     val base = newSubstanceEdits(selected, own, units, ownIds)
     val options = rememberSaveable(saver = SubstanceSettingsDraft.Saver) { SubstanceSettingsDraft(substances, today) }
-    options.follow(substances.applyingEdits(base, today), today)
+    options.followSetup(substances.applyingEdits(base, today), today)
     val settings = options.edited
     val checkIn = settings.checkIn
     val time = checkIn.at.on(bedtime)
@@ -79,20 +79,13 @@ internal fun SubstanceSetup(
             onSave(buildList {
                 if (name != initialName) add(SubstanceEdit.Rename(name))
                 addAll(base)
-                addAll(options.edits.filter { edit ->
-                    when (edit) {
-                        is SubstanceEdit.SetWeeklyGoal -> settings.isTracked(edit.id)
-                        is SubstanceEdit.StayAway -> settings.isTracked(edit.id)
-                        is SubstanceEdit.SetStayAwayDays -> settings.isTracked(edit.id)
-                        else -> true
-                    }
-                })
+                addAll(options.edits)
             })
         },
         details = SetupDetails(
             streak = when (settings.activeGoalOn(today)) {
-                null -> stringResource(R.string.setup_substance_streak)
-                SubstanceGoal.Logging -> stringResource(R.string.substance_count_logging)
+                null -> stringResource(if (settings.stayingAway.current.isEmpty()) R.string.setup_substance_streak else R.string.setup_off)
+                SubstanceGoal.Logging -> stringResource(R.string.setup_substance_logging)
                 SubstanceGoal.StayingAway -> settings.trackedSubstances.filter { settings.isStayingAway(it.id) }
                     .map { it.label().resolve() }.joinToString()
             },
@@ -102,7 +95,7 @@ internal fun SubstanceSetup(
         ) { part ->
             when (part) {
                 ChecklistPage.Look -> SubstanceLook(settings, options, today, "new_substances")
-                ChecklistPage.Streak -> SubstanceStreak(settings, today, options::edit)
+                ChecklistPage.Streak -> SubstanceStreak(settings, options)
                 ChecklistPage.Reminders -> CheckInEditor(
                     checkIn = checkIn,
                     bedtime = bedtime,
@@ -153,6 +146,32 @@ internal fun SubstanceSetup(
                 testTag = "new_substances_unit_$index",
             )
         }
+    }
+}
+
+/** A later goal must not become the first and switch the streak on again when a setup row goes. */
+internal fun SubstanceSettingsDraft.followSetup(selection: SubstanceSettings, today: LocalDate) {
+    val previous = if (selection.tracked.containsAll(stored.tracked)) null else edited
+    follow(selection, today)
+    if (previous == null) return
+
+    // Setup starts with a blank view. Rebuild the remaining goals first, then apply the shared choices.
+    val goals = previous.stayingAway.current.intersect(selection.tracked).map { id ->
+        SubstanceEdit.SetWeeklyGoal(id, planInEditor(previous, id))
+    }
+    val otherEdits = edits.filterNot {
+        it is SubstanceEdit.SetWeeklyGoal || it is SubstanceEdit.StayAway || it is SubstanceEdit.SetStayAwayDays ||
+            it is SubstanceEdit.SetGoal || it is SubstanceEdit.SetExceptionsOnly || it is SubstanceEdit.SetRewardRules
+    }
+    saved()
+    otherEdits.forEach(::edit)
+    goals.forEach(::edit)
+    val goal = previous.activeGoalOn(today)?.takeIf { it == SubstanceGoal.Logging || goals.isNotEmpty() }
+    if (edited.goalOn(today) != goal) edit(SubstanceEdit.SetGoal(goal))
+    if (goal != null) {
+        if (!previous.exceptionsOnly.current) edit(SubstanceEdit.SetExceptionsOnly(false))
+        val bank = requireNotNull(previous.rewards)
+        edit(SubstanceEdit.SetRewardRules(bank.maxPasses.current, bank.everyKeptDays.current))
     }
 }
 

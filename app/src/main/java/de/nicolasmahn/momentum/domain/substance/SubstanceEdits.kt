@@ -177,7 +177,7 @@ private fun SubstanceSettings.untracking(id: String, today: LocalDate): Substanc
 
 /** Removing the final goal must never silently turn daily logging on. */
 private fun SubstanceSettings.stopIfEmpty(today: LocalDate): SubstanceSettings =
-    if (countsTowardStreakOn(today) && (tracked.isEmpty() || !hasGoalOn(today))) applyEdit(SubstanceEdit.SetGoal(null), today) else this
+    if (countsTowardStreakOn(today) && !hasGoalOn(today)) applyEdit(SubstanceEdit.SetGoal(null), today) else this
 
 private fun SubstanceSettings.withoutStance(id: String, today: LocalDate): SubstanceSettings = copy(
     stayingAway = stayingAway.changedFrom(today, stayingAway.current - id, judgedBefore(today)),

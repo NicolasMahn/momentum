@@ -53,7 +53,11 @@ internal object SubstanceRuntime : TrackerRuntimeProvider {
                 countsOn = { day -> visible(day) && plan.counts(substanceRecordJudgedOn(day)) },
                 participatesInMood = substances.mo.enabled,
                 progressPolicy = TrackerProgressPolicy.RecordedParts,
-                partKeptOn = { _, day -> plan.kept(substanceRecordJudgedOn(day)) },
+                // Outside the streak Home can show a real check-in, but never an assumed one.
+                partKeptOn = { _, day ->
+                    val recorded = substanceRecordJudgedOn(day)
+                    (substances.countsTowardStreakOn(day) || records.isSubstancesLogged(recorded)) && plan.kept(recorded)
+                },
                 assumedOn = { day ->
                     substanceRecordJudgedOn(day).let { recorded ->
                         substances.goal.on(recorded) == SubstanceGoal.StayingAway &&

@@ -271,6 +271,18 @@ class SubstanceSettingsDraftTest {
         assertFalse(draft.isDirty)
     }
 
+    @Test
+    fun undoingAPauseKeepsTodaysCheckInAndTokenChoices() {
+        val draft = SubstanceSettingsDraft(SubstanceSettings(tracked = setOf(coffee)), today)
+        draft.edit(SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan(2)))
+        draft.edit(SubstanceEdit.SetExceptionsOnly(false))
+        draft.edit(SubstanceEdit.SetRewardRules(1, 3))
+        val before = draft.edited
+        draft.edit(SubstanceEdit.SetGoal(null))
+        draft.edit(SubstanceEdit.SetGoal(draft.goalToResume(draft.edited)))
+        assertEquals(before, draft.edited)
+    }
+
     /** Counting since an earlier day, choosing Off and the same goal again leaves nothing to save. */
     @Test
     fun leavingTakenBackBeforeSaveLeavesNothing() {

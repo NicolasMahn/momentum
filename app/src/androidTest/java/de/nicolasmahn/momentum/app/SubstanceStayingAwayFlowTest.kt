@@ -71,7 +71,7 @@ class SubstanceStayingAwayFlowTest {
     }
 
     @Test
-    fun setupKeepsTheWeekdaysWhenReturningFromDetailsAndCreatingTheView() {
+    fun removingTheFirstSetupGoalKeepsTheOtherGoalAndCheckInRule() {
         val today = LocalDate.parse("2026-12-12")
         val initial = SubstanceSettings()
         var saved: SubstanceSettings? = null
@@ -92,17 +92,24 @@ class SubstanceStayingAwayFlowTest {
             }
         }
         fun tap(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().performClick()
+        tap("new_substances_coffee")
         tap("new_substances_alcohol")
         tap("new_substances_details")
         tap("new_substances_tab_streak")
+        tap("substance_settings_goal_coffee")
+        tap("substance_settings_count_coffee_3")
+        tap("substance_settings_only_uses")
         tap("substance_settings_goal_alcohol")
         tap("substance_settings_count_alcohol_2")
         tap("substance_settings_day_alcohol_7")
         composeRule.onNodeWithTag("new_substances_details_done").performClick()
         composeRule.runOnIdle { assertNull(saved) }
+        tap("new_substances_coffee")
         composeRule.onNodeWithTag("new_substances_create").performClick()
         composeRule.runOnIdle {
             assertEquals(SubstanceGoal.StayingAway, saved?.goalOn(today))
+            assertEquals(false, saved?.exceptionsOnly?.current)
+            assertEquals(setOf(SubstanceKind.ALCOHOL.id), saved?.tracked)
             assertEquals(StayAwayPlan(2, setOf(DayOfWeek.SUNDAY)), saved?.stayAwayTarget(SubstanceKind.ALCOHOL.id))
         }
     }
@@ -118,6 +125,7 @@ class SubstanceStayingAwayFlowTest {
         composeRule.onNodeWithTag("substance_settings_rewards").assertIsOff()
         tap("substance_settings_day_cannabis_7")
         composeRule.onNodeWithTag("substance_settings_count_cannabis_1").assertIsSelected()
+        tap("substance_settings_count_cannabis_7")
         tap("substance_settings_count_cannabis_2")
         composeRule.onNodeWithTag("substance_settings_day_cannabis_7").assertIsSelected()
         composeRule.onNodeWithTag("substance_settings_day_cannabis_1").assertIsNotSelected()
