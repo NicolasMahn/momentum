@@ -112,9 +112,26 @@
     <string name="substance_action_open">Open records</string>
 
     <!-- The Substances page in Settings. -->
-    <string name="substance_settings_note">Select substances to log. Set goals under Streak.</string>
+    <string name="substance_settings_note">Choose what to log. Set weekly goals under Streak.</string>
+    <string name="substance_weekly_goals">Days without each week</string>
+    <string name="substance_just_tracking">Just tracking</string>
+    <string name="substance_except_day">Every day except %s</string>
+    <string name="substance_clear_goal">Clear goal</string>
+    <string name="substance_choose_for_goal">Choose what to log under Substances first.</string>
+    <string name="substance_count_logging">Count daily logging toward the streak</string>
+    <string name="substance_count_goals">Count days without instead</string>
+    <string name="substance_daily_entry">Log each day, even when there was no use.</string>
+    <string name="substance_reward_options">Tokens and holidays</string>
+    <plurals name="substance_flexible_days">
+        <item quantity="one">Any %d day</item>
+        <item quantity="other">Any %d days</item>
+    </plurals>
+    <plurals name="substance_other_days">
+        <item quantity="one">%1$s + %2$d other day</item>
+        <item quantity="other">%1$s + %2$d other days</item>
+    </plurals>
     <string name="substance_fixed_days">Always include (optional)</string>
-    <string name="substance_days_per_week">Days without per week</string>
+    <string name="substance_days_per_week">Weekly total</string>
     <plurals name="substance_including_days">
         <item quantity="one">%1$d day per week, including %2$s</item>
         <item quantity="other">%1$d days per week, including %2$s</item>
@@ -130,14 +147,12 @@
     <string name="substance_settings_keeps_records">Has records, so it stays.</string>
     <string name="substance_settings_save">Save</string>
     <string name="substance_settings_error_save_failed">Couldn\'t save. Try again.</string>
-    <string name="substance_settings_staying_away">Stay away from</string>
     <string name="substance_settings_check_in">Check-in reminder</string>
     <string name="substance_settings_streak_note">Your current streak counts daily logging. Changing a goal switches it to days without.</string>
-    <string name="substance_settings_staying_away_note">An empty day counts toward your goal. Fixed days are part of the weekly total.</string>
-    <string name="substance_settings_staying_away_check_in_note">Log the days you stay away. Fixed days are part of the weekly total.</string>
+    <string name="substance_settings_staying_away_note">Days without an entry count as days without use.</string>
+    <string name="substance_settings_staying_away_check_in_note">Confirm days without use at the next check-in.</string>
     <!-- The checkbox under Staying away, worded like a checklist's "Only log misses". Checked, a day with nothing logged counts, so no check-in is needed on a day without a use. -->
     <string name="substance_settings_only_uses">Only log uses</string>
-    <string name="substance_settings_nothing_stayed_away">Nothing is due until you choose a substance to stay away from.</string>
     <!-- Beside a disabled remove: an own substance an earlier day was judged against stays, like one with records. -->
     <string name="substance_settings_keeps_stance">Was stayed away from, so it stays.</string>
 

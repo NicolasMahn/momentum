@@ -185,6 +185,7 @@
     <string name="statistics_export_questions_goal">einmal am Tag antworten. Notizen sind nicht enthalten.</string>
     <string name="statistics_export_question">- %1$s: %2$s.</string>
     <string name="statistics_export_questions_title">- Fragen:</string>
+    <string name="statistics_export_substances_off">Substanzen zählen nicht für den Streak.</string>
     <string name="statistics_export_substances_logging">jeden Tag am Morgen danach erfassen, mit seinen Einträgen oder „nichts“. Jeder Eintrag zählt den Tag.</string>
     <string name="statistics_export_substances_staying_away">Am Folgetag geprüft. Ein Tag ohne Konsum zählt auch ohne Eintrag. Feste Tage zählen zum Wochenziel von Montag bis Sonntag.</string>
     <string name="statistics_export_substances_check_in">Am Folgetag geprüft. Ein Tag ohne Konsum zählt nur mit Eintrag. Feste Tage zählen zum Wochenziel von Montag bis Sonntag.</string>

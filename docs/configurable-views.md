@@ -323,7 +323,10 @@ is always required, even if all six earlier days were kept. Each substance has
 its own allowance. A day with several misses costs at most one token. A day
 with nothing due keeps the bank visible and earns nothing.
 
-Existing daily logging streaks keep their rule until the person changes a goal.
+Tracking alone has no daily requirement. Daily logging can be turned on explicitly.
+The first weekly goal starts counting days without. Further edits respect a paused streak.
+Clearing the last weekly goal returns to tracking alone. Existing daily logging streaks
+keep their rule until the person changes it or sets a weekly goal.
 Every use still contributes to statistics regardless of schedule.
 
 Logging and staying-away goals have explicit dated policies. Exception-only staying-away may

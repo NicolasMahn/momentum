@@ -95,7 +95,7 @@ class SubstanceStayingAwayFlowTest {
         tap("new_substances_alcohol")
         tap("new_substances_details")
         tap("new_substances_tab_streak")
-        tap("substance_settings_staying_away_alcohol")
+        tap("substance_settings_goal_alcohol")
         tap("substance_settings_count_alcohol_2")
         tap("substance_settings_day_alcohol_7")
         composeRule.onNodeWithTag("new_substances_details_done").performClick()
@@ -114,23 +114,52 @@ class SubstanceStayingAwayFlowTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         tap("settings_group_substances")
         tap("substance_settings_tab_streak")
-        tap("substance_settings_staying_away_cannabis")
-        tap("substance_settings_count_cannabis_1")
+        tap("substance_settings_goal_cannabis")
+        composeRule.onNodeWithTag("substance_settings_rewards").assertIsOff()
         tap("substance_settings_day_cannabis_7")
+        composeRule.onNodeWithTag("substance_settings_count_cannabis_1").assertIsSelected()
         tap("substance_settings_count_cannabis_2")
         composeRule.onNodeWithTag("substance_settings_day_cannabis_7").assertIsSelected()
         composeRule.onNodeWithTag("substance_settings_day_cannabis_1").assertIsNotSelected()
         composeRule.onNodeWithTag("substance_settings_save").performClick()
         composeRule.runOnIdle {
             assertEquals(StayAwayPlan(2, setOf(DayOfWeek.SUNDAY)), state.substances.stayAwayTarget(SubstanceKind.CANNABIS.id))
-            assertNull(state.substances.rewards)
+            assertEquals(SubstanceGoal.StayingAway, state.substances.activeGoalOn(LocalDate.parse(currentDateKey())))
         }
         tap("settings_group_substances")
         tap("substance_settings_tab_streak")
+        composeRule.onNodeWithTag("substance_settings_count_cannabis_2").assertDoesNotExist()
+        tap("substance_settings_goal_cannabis")
         composeRule.onNodeWithTag("substance_settings_count_cannabis_2").performScrollTo().assertIsSelected()
         tap("substance_settings_day_cannabis_7")
         composeRule.onNodeWithTag("substance_settings_save").performClick()
         composeRule.runOnIdle { assertEquals(StayAwayPlan(2), state.substances.stayAwayTarget(SubstanceKind.CANNABIS.id)) }
+    }
+
+    @Test
+    fun clearingTheOnlyGoalResumesTrackingWithoutRequiringDailyLogging() {
+        setApp()
+        fun tap(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().performClick()
+        composeRule.onNodeWithTag("home_settings").performClick()
+        tap("settings_group_substances")
+        tap("substance_settings_tab_streak")
+        tap("substance_settings_goal_cannabis")
+        tap("substance_settings_count_cannabis_2")
+        tap("substance_settings_day_cannabis_7")
+        composeRule.onNodeWithTag("substance_settings_save").performClick()
+        tap("settings_group_substances")
+        tap("substance_settings_tab_streak")
+        tap("substance_settings_goal_cannabis")
+        tap("substance_settings_clear_cannabis")
+        composeRule.onNodeWithTag("substance_settings_rewards").assertIsOff()
+        composeRule.onNodeWithTag("substance_settings_only_uses").assertDoesNotExist()
+        composeRule.onNodeWithTag("substance_settings_reward_options").assertDoesNotExist()
+        composeRule.onNodeWithTag("substance_settings_save").performClick()
+        composeRule.runOnIdle {
+            assertTrue(state.substances.isTracked(SubstanceKind.CANNABIS.id))
+            assertNull(state.substances.stayAwayTarget(SubstanceKind.CANNABIS.id))
+            assertNull(state.substances.goalOn(LocalDate.parse(currentDateKey())))
+        }
     }
 
     @Test
@@ -142,12 +171,12 @@ class SubstanceStayingAwayFlowTest {
         composeRule.onNodeWithTag("settings_group_substances").performScrollTo().performClick()
 
         composeRule.onNodeWithTag("substance_settings_tab_streak").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_rewards").assertIsOn()
-        composeRule.onNodeWithTag("substance_settings_nothing_stayed_away").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("substance_settings_staying_away_cannabis").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_rewards").assertIsOff()
+        composeRule.onNodeWithTag("substance_settings_reward_options").assertDoesNotExist()
+        composeRule.onNodeWithTag("substance_settings_goal_cannabis").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_count_cannabis_7").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOn()
-        composeRule.onNodeWithTag("substance_settings_nothing_stayed_away").assertDoesNotExist()
+        composeRule.onNodeWithTag("substance_settings_reward_options").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_max_passes_more").performScrollTo().performClick()
         composeRule.runOnIdle { assertNull(state.substances.rewards) }
         composeRule.onNodeWithTag("substance_settings_save").performClick()
@@ -184,7 +213,7 @@ class SubstanceStayingAwayFlowTest {
 
     /**
      * "Only log uses" is exceptions only as it is stored, in a checklist's direction: the box
-     * starts checked, the explanation above it follows a press, and Save stores the state the box
+     * starts checked, the explanation below it follows a press, and Save stores the state the box
      * shows, which is what a reopened page shows again. Its label, role and state are one element.
      */
     @Test
@@ -204,8 +233,8 @@ class SubstanceStayingAwayFlowTest {
 
         // The choice belongs to the staying-away goal alone.
         composeRule.onNodeWithTag(box).assertDoesNotExist()
-        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_staying_away_cannabis").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_goal_cannabis").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_count_cannabis_7").performScrollTo().performClick()
         composeRule.onNodeWithTag(box).performScrollTo().assertIsOn()
             .assertTextEquals(appString(R.string.substance_settings_only_uses))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))

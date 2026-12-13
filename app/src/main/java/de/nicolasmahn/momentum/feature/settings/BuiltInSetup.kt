@@ -81,6 +81,7 @@ internal fun SubstanceSetup(
                 addAll(base)
                 addAll(options.edits.filter { edit ->
                     when (edit) {
+                        is SubstanceEdit.SetWeeklyGoal -> settings.isTracked(edit.id)
                         is SubstanceEdit.StayAway -> settings.isTracked(edit.id)
                         is SubstanceEdit.SetStayAwayDays -> settings.isTracked(edit.id)
                         else -> true
@@ -89,7 +90,12 @@ internal fun SubstanceSetup(
             })
         },
         details = SetupDetails(
-            streak = stringResource(R.string.setup_substance_streak, streakSummary(settings.goalOn(today) != null)),
+            streak = when (settings.activeGoalOn(today)) {
+                null -> stringResource(R.string.setup_substance_streak)
+                SubstanceGoal.Logging -> stringResource(R.string.substance_count_logging)
+                SubstanceGoal.StayingAway -> settings.trackedSubstances.filter { settings.isStayingAway(it.id) }
+                    .map { it.label().resolve() }.joinToString()
+            },
             appearance = R.string.setup_appearance_mo,
             reminder = reminderSummary(checkIn.remind, ReminderTime(time.hour, time.minute)),
             issue = SetupIssue.ReminderAccess.takeIf { checkIn.remind && !remindersAllowed },
@@ -162,7 +168,6 @@ internal fun newSubstanceEdits(
             add(SubstanceEdit.AddOwn(ownIds.getValue(index), text.trim(), units[index] ?: SubstanceAmountUnit.USES))
         }
     }
-    add(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway))
 }
 
 @Composable

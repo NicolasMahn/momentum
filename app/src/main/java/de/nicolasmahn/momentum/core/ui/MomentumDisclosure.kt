@@ -56,6 +56,8 @@ internal fun MomentumDisclosure(
     summary: String? = null,
     enabled: Boolean = true,
     motionEnabled: Boolean = platformAnimationsEnabled(),
+    /** A custom row for settings whose name and value need more than a single line. */
+    heading: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -76,26 +78,30 @@ internal fun MomentumDisclosure(
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Name on the left, what it is set to on the right: the row reads as a setting, not an action.
-            Text(
-                text = label,
-                modifier = Modifier.padding(end = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            if (summary != null) {
-                Text(
-                    text = summary,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            if (heading != null) {
+                Column(Modifier.weight(1f)) { heading() }
             } else {
-                Spacer(Modifier.weight(1f))
+                // Name on the left, what it is set to on the right: the row reads as a setting, not an action.
+                Text(
+                    text = label,
+                    modifier = Modifier.padding(end = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                if (summary != null) {
+                    Text(
+                        text = summary,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
             }
             Spacer(Modifier.width(8.dp))
             Icon(

@@ -138,15 +138,20 @@ class StoredGrowthTest {
         assertEquals(settings, restored.substances)
         requireTrackerRestored(previous, JSONObject(AppStateJsonCodec.encode(restored)))
 
-        val mixed = settings.applyEdit(
-            SubstanceEdit.SetStayAwayDays("sub_own", StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))), LocalDate.parse("2026-11-17"),
-        )
+        val next = LocalDate.parse("2026-11-17")
+        val mixed = settings
+            .applyEdit(SubstanceEdit.SetWeeklyGoal("sub_own", StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))), next)
+            .applyEdit(SubstanceEdit.SetWeeklyGoal("coffee", StayAwayPlan(3)), next)
         val state = stored.copy(substances = mixed)
         val encoded = AppStateJsonCodec.encode(state)
         assertEquals(state, AppStateJsonCodec.decodeVersion32(encoded))
         val snapshot = schema32()
         val tracker = snapshot.stores.getValue(PreferencesTrackerRepository.PREFERENCES_NAME) + (PreferencesTrackerRepository.STATE_V32_KEY to encoded)
         validateRestoreCompatibility(BackupSnapshot(snapshot.stores + (PreferencesTrackerRepository.PREFERENCES_NAME to tracker)))
+        val missingTotals = JSONObject(encoded)
+        val revisions = missingTotals.getJSONObject("substances").getJSONArray("stayAwayWeekdays")
+        revisions.getJSONObject(revisions.length() - 1).remove("weeklyCounts")
+        assertTrue(runCatching { requireTrackerRestored(JSONObject(encoded), missingTotals) }.isFailure)
         val lost = JSONObject(encoded).also { it.getJSONObject("substances").remove("stayAwayWeekdays") }
         assertTrue(runCatching { requireTrackerRestored(JSONObject(encoded), lost) }.isFailure)
     }

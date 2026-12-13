@@ -1,6 +1,5 @@
 package de.nicolasmahn.momentum.domain.mo
 
-import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.DayProgress
 import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
@@ -9,6 +8,7 @@ import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceLog

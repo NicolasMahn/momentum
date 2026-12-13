@@ -4,10 +4,10 @@ import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
 import de.nicolasmahn.momentum.domain.TrackerEvaluationContext
 import de.nicolasmahn.momentum.domain.TrackerRuntimeProvider
 import de.nicolasmahn.momentum.domain.checklist.Dated
-import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.DaysPerWeek
 import de.nicolasmahn.momentum.domain.checklist.WeekAllowance
 import de.nicolasmahn.momentum.domain.checklist.WeekStanding
+import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.mo.MoContentKey
 import de.nicolasmahn.momentum.domain.mo.MoRecordIndex
@@ -93,8 +93,7 @@ private fun SubstanceSettings.trackerReward(
         // A scheduled rest day keeps the bank and Mo's history visible, even with nothing due.
         bankShownOn = { day ->
             val recorded = substanceRecordJudgedOn(day)
-            visibility.on(day) && bank.takesPartOn(day) &&
-                hasGoalOn(recorded)
+            visibility.on(day) && bank.takesPartOn(day) && hasGoalOn(recorded)
         },
         excusedOn = { day -> substanceRecordJudgedOn(day).let { holidays.isHoliday(it) && whenAway.on(it) == WhenAway.Excused } },
     )
@@ -121,9 +120,11 @@ private class SubstancePlan(
         var result = Result.Idle
         for (id in settings.stayingAwayOn(day)) {
             val target = settings.stayAwayTargets.on(day)[id]
-            val standing = if (target != null && day.dayOfWeek !in target.fixed) {
-                weeklyStanding(id, day)
-            } else if (avoided(id, day)) WeekStanding.Done else WeekStanding.Gap
+            val standing = when {
+                target != null && day.dayOfWeek !in target.fixed -> weeklyStanding(id, day)
+                avoided(id, day) -> WeekStanding.Done
+                else -> WeekStanding.Gap
+            }
             when (standing) {
                 WeekStanding.Gap -> return@getOrPut Result.Gap
                 WeekStanding.Done -> result = Result.Kept

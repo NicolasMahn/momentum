@@ -1,6 +1,5 @@
 package de.nicolasmahn.momentum.persistence.json
 
-import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.core.time.isValidDateKey
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
@@ -8,6 +7,7 @@ import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.parseCheckpointTime
 import de.nicolasmahn.momentum.domain.substance.OwnSubstance
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceCheckIn
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal

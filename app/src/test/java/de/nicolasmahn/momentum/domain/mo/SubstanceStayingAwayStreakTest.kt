@@ -1,6 +1,5 @@
 package de.nicolasmahn.momentum.domain.mo
 
-import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.compatibility.kept
 
 import de.nicolasmahn.momentum.domain.compatibility.history
@@ -22,6 +21,7 @@ import de.nicolasmahn.momentum.domain.holiday.DayRange
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.measurement.asMeasurementLogs
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
@@ -134,6 +134,29 @@ class SubstanceStayingAwayStreakTest {
         val explicit = state.copy(substances = settings.applyEdit(SubstanceEdit.SetExceptionsOnly(false), monday))
         val needsEntry = MoLedger.of(explicit, substancesOnly, week.last()).history(SubstancesTrackerRef)
         assertEquals(listOf(null, null) + List(5) { MoStatus.Missed } + null, week.map(needsEntry::get))
+    }
+
+    @Test fun aPausedSickOrExcusedDayDoesNotSpendTheOnlyFlexibleDay() {
+        val kind = SubstanceKind.CANNABIS
+        val plan = SubstanceSettings(tracked = setOf(kind.id))
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(kind.id, StayAwayPlan(6)), monday)
+        val due = (1L..3L).map(monday::plusDays)
+        val uses = due.map { use(it, kind) }
+        fun outcomes(settings: SubstanceSettings, daysOff: HolidaySchedule = HolidaySchedule()): List<MoStatus?> {
+            val state = AppState(substances = settings, substanceLogs = uses)
+            val history = MoLedger.of(state, substancesOnly, friday, daysOff).history(SubstancesTrackerRef)
+            return due.map(history::get)
+        }
+
+        assertEquals(listOf(null, MoStatus.Missed, MoStatus.Missed), outcomes(plan))
+        // Monday's use is judged on Tuesday. Excused holidays follow the record, pauses and sickness the check-in.
+        val expected = listOf(null, null, MoStatus.Missed)
+        val away = plan.applyEdit(SubstanceEdit.SetWhenAway(WhenAway.Excused), monday)
+        assertEquals(expected, outcomes(away, HolidaySchedule().withHoliday(DayRange(monday, monday))))
+        assertEquals(expected, outcomes(plan, HolidaySchedule().withSickDays(DayRange(due.first(), due.first()))))
+        val paused = plan.applyEdit(SubstanceEdit.SetGoal(null), due.first())
+            .applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), due[1])
+        assertEquals(expected, outcomes(paused))
     }
 
     @Test fun eachSubstanceHasItsOwnFreeDaysAndTwoMissesCostOneToken() {

@@ -214,6 +214,7 @@
     <string name="statistics_export_question">- %1$s: %2$s.</string>
     <string name="statistics_export_questions_title">- Questions:</string>
     <!-- Substances. -->
+    <string name="statistics_export_substances_off">Substances do not count toward the streak.</string>
     <string name="statistics_export_substances_logging">each day logged the morning after, with its uses or \"none\". Any record keeps the day.</string>
     <string name="statistics_export_substances_staying_away">Checked the next day. A day without use counts without an entry. Required weekdays count toward the Monday–Sunday total.</string>
     <string name="statistics_export_substances_check_in">Checked the next day. A day without use needs an entry to count. Required weekdays count toward the Monday–Sunday total.</string>

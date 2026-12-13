@@ -1372,8 +1372,9 @@ internal fun CountRow(
     enabled: Boolean = true,
     shown: (Int) -> Boolean = { true },
     canChoose: (Int) -> Boolean = { true },
+    wrapOnNarrowScreens: Boolean = false,
 ) {
-    FingertipRow(counts) { count, tileModifier ->
+    FingertipRow(counts, wrapOnNarrowScreens) { count, tileModifier ->
         val visible = shown(count)
         MomentumChoiceTile(
             label = count.toString(),
@@ -1901,10 +1902,11 @@ internal fun WeekdayToggles(
     testTag: (DayOfWeek) -> String,
     onChange: (Set<DayOfWeek>) -> Boolean,
     allowEmpty: Boolean = false,
+    wrapOnNarrowScreens: Boolean = false,
 ) {
     val locale = currentLocale()
     val days = DayOfWeek.entries
-    FingertipRow(days) { day, tileModifier ->
+    FingertipRow(days, wrapOnNarrowScreens) { day, tileModifier ->
         ToggleTile(
             option = day,
             allowEmpty = allowEmpty,
@@ -1920,13 +1922,21 @@ internal fun WeekdayToggles(
 }
 
 /**
- * A short set as one full row of equal tiles. Where fingertip-wide tiles do not fit, the row
- * scrolls rather than shrink them, so no option is ever harder to hit than its neighbours.
+ * Keep a fingertip of width for each tile. Paired selectors can wrap together so a saved
+ * choice at the end of one row stays visible while the person edits the other.
  */
 @Composable
-private fun <T> FingertipRow(options: List<T>, tile: @Composable RowScope.(T, Modifier) -> Unit) {
+private fun <T> FingertipRow(
+    options: List<T>,
+    wrapOnNarrowScreens: Boolean,
+    tile: @Composable RowScope.(T, Modifier) -> Unit,
+) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val fits = (maxWidth - TileGap * (options.size - 1)) / options.size >= MinimumTileWidth
+        if (!fits && wrapOnNarrowScreens) {
+            MomentumTileGrid(options, columns = (options.size + 1) / 2, tile = tile)
+            return@BoxWithConstraints
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

@@ -21,9 +21,9 @@ import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
-import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.testing.appString
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -31,7 +31,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** An existing daily logging streak survives reminder edits and accepts either kind of record. */
+/** Daily logging can be turned on explicitly and survives changes to the reminder. */
 class SubstanceCheckInFlowTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -47,6 +47,22 @@ class SubstanceCheckInFlowTest {
                     onActivitySave = ActivitySaveNotExpected,
                 )
             }
+        }
+    }
+
+    @Test
+    fun withNoGoalsTheSwitchOptsIntoDailyLogging() {
+        state = AppState(substances = SubstanceSettings(tracked = SubstanceSettings.Legacy.tracked))
+        setApp()
+        composeRule.onNodeWithTag("home_settings").performClick()
+        composeRule.onNodeWithTag("settings_group_substances").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_tab_streak").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOff().performClick()
+        composeRule.onNodeWithTag("substance_settings_only_uses").assertDoesNotExist()
+        composeRule.onNodeWithTag("substance_settings_save").performClick()
+        composeRule.runOnIdle {
+            assertEquals(SubstanceGoal.Logging, state.substances.activeGoalOn(LocalDate.parse(currentDateKey())))
+            assertTrue(state.substances.stayingAway.current.isEmpty())
         }
     }
 
@@ -68,6 +84,7 @@ class SubstanceCheckInFlowTest {
         composeRule.onNodeWithTag("substance_settings_reminder").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_tab_streak").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOn()
+        composeRule.onNodeWithTag("substance_settings_reward_options").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_away_excused").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_away_excused").assertIsSelected()
         composeRule.runOnIdle { assertEquals(logging, state.substances) }

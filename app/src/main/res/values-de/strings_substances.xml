@@ -112,9 +112,26 @@
     <string name="substance_action_open">Einträge öffnen</string>
 
     <!-- The Substances page in Settings. -->
-    <string name="substance_settings_note">Wähle Substanzen zum Erfassen aus. Ziele legst du unter „Streak“ fest.</string>
-    <string name="substance_fixed_days">Davon immer (optional)</string>
-    <string name="substance_days_per_week">Tage ohne pro Woche</string>
+    <string name="substance_settings_note">Wähle aus, was du erfassen möchtest. Wochenziele legst du unter „Streak“ fest.</string>
+    <string name="substance_weekly_goals">Tage ohne pro Woche</string>
+    <string name="substance_just_tracking">Nur erfassen</string>
+    <string name="substance_except_day">Jeden Tag außer %s</string>
+    <string name="substance_clear_goal">Ziel entfernen</string>
+    <string name="substance_choose_for_goal">Wähle zuerst unter „Substanzen“ aus, was du erfassen möchtest.</string>
+    <string name="substance_count_logging">Tägliches Erfassen zählt für den Streak</string>
+    <string name="substance_count_goals">Tage ohne zählen lassen</string>
+    <string name="substance_daily_entry">Trag jeden Tag ein, auch wenn du nichts konsumiert hast.</string>
+    <string name="substance_reward_options">Token und Urlaub</string>
+    <plurals name="substance_flexible_days">
+        <item quantity="one">%d beliebiger Tag</item>
+        <item quantity="other">%d beliebige Tage</item>
+    </plurals>
+    <plurals name="substance_other_days">
+        <item quantity="one">%1$s + %2$d weiterer Tag</item>
+        <item quantity="other">%1$s + %2$d weitere Tage</item>
+    </plurals>
+    <string name="substance_fixed_days">Feste Tage (optional)</string>
+    <string name="substance_days_per_week">Tage insgesamt</string>
     <plurals name="substance_including_days">
         <item quantity="one">%1$d Tag pro Woche, davon immer %2$s</item>
         <item quantity="other">%1$d Tage pro Woche, davon immer %2$s</item>
@@ -130,14 +147,12 @@
     <string name="substance_settings_keeps_records">Hat Einträge und bleibt deshalb.</string>
     <string name="substance_settings_save">Speichern</string>
     <string name="substance_settings_error_save_failed">Konnte nicht speichern. Versuch es noch einmal.</string>
-    <string name="substance_settings_staying_away">Verzichten auf</string>
     <string name="substance_settings_check_in">Check-in-Erinnerung</string>
     <string name="substance_settings_streak_note">Für deinen Streak zählt bisher das tägliche Erfassen. Änderst du ein Ziel, zählen stattdessen Tage ohne.</string>
-    <string name="substance_settings_staying_away_note">Ein Tag ohne Eintrag zählt für dein Ziel. Feste Tage zählen zum Wochenziel.</string>
-    <string name="substance_settings_staying_away_check_in_note">Trag die Tage ein, an denen du verzichtest. Feste Tage zählen zum Wochenziel.</string>
+    <string name="substance_settings_staying_away_note">Tage ohne Eintrag zählen als Tage ohne Konsum.</string>
+    <string name="substance_settings_staying_away_check_in_note">Bestätige Tage ohne Konsum beim nächsten Check-in.</string>
     <!-- The checkbox under Staying away, worded like a checklist's "Only log misses". Checked, a day with nothing logged counts, so no check-in is needed on a day without a use. -->
     <string name="substance_settings_only_uses">Nur Konsum eintragen</string>
-    <string name="substance_settings_nothing_stayed_away">Erst wenn du auf eine Substanz verzichtest, ist etwas fällig.</string>
     <!-- Beside a disabled remove: an own substance an earlier day was judged against stays, like one with records. -->
     <string name="substance_settings_keeps_stance">Du hast darauf verzichtet, deshalb bleibt sie.</string>
 

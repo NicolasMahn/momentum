@@ -1,6 +1,5 @@
 package de.nicolasmahn.momentum.feature.settings
 
-import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.checklist.MoMotif
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
@@ -8,6 +7,7 @@ import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.substance.OwnSubstance
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
@@ -182,7 +182,9 @@ class SubstanceSettingsDraftTest {
         listOf(
             SubstanceEdit.Track(SubstanceKind.ALCOHOL.id, false),
             SubstanceEdit.StayAway(id, true),
-            SubstanceEdit.SetStayAwayDays(id, StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))),
+            SubstanceEdit.SetWeeklyGoal(id, null),
+            SubstanceEdit.SetWeeklyGoal(id, StayAwayPlan(2)),
+            SubstanceEdit.SetWeeklyGoal(id, StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))),
             SubstanceEdit.SetGoal(SubstanceGoal.StayingAway),
             SubstanceEdit.SetExceptionsOnly(false),
             SubstanceEdit.SetRewardRules(5, 10),
@@ -230,9 +232,9 @@ class SubstanceSettingsDraftTest {
         assertEquals(setOf(coffee), draft.edited.stayingAway.current - SubstanceSettings.Legacy.tracked)
     }
 
-    /** Off, Logging and Staying away: joining starts a period today, leaving closes it after yesterday, and a bank that never held a day is not kept. */
+    /** A bank that never held a day disappears when the draft returns to tracking. */
     @Test
-    fun theGoalTilesJoinAndLeaveTheStreak() {
+    fun aStreakCanBeStartedAndStoppedInTheSameDraft() {
         val draft = SubstanceSettingsDraft(SubstanceSettings.Legacy, today)
         assertNull(draft.edited.goalOn(today))
 
