@@ -361,7 +361,7 @@ class ActivityPartsTest {
         assertEquals("Swimming", swimming.label)
         assertEquals(ViewIcon.Swimming, swimming.icon)
         // Added, the next step offers what it may come with; up from there is the list.
-        compose.onNodeWithText("Swimming is added. Give it a routine now, or later on its page.").assertExists()
+        compose.onNodeWithText("Swimming added.").assertExists()
         compose.onNodeWithTag("${tag}_activity_${swimming.id}_add_routine").assertExists()
         back()
         compose.onNodeWithTag("${tag}_activity_${swimming.id}").assertTextEquals("Swimming", "Add a routine")

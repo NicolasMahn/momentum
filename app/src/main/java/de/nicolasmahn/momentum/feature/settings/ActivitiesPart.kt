@@ -72,7 +72,7 @@ import de.nicolasmahn.momentum.feature.logactivity.lookOf
 
 /**
  * Where Activities stands: its list; a new activity being made, first its name and icon, then
- * what it comes with, a routine for now; one activity's page; or one routine day's page under its
+ * how it is logged; one activity's page; or one routine day's page under its
  * activity. It is kept as text, its [path], `new`, `new/<id>`, `activity/<id>` or
  * `activity/<id>/day/<dayId>`, a day reached while making its activity `new/<id>/day/<dayId>`,
  * the list's being empty, so it survives the process with the page.
@@ -178,8 +178,7 @@ internal fun ActivitiesPart(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                DurationSwitch(activity, view.logsDurationFor(activity), draft, "${testTag}_activity_${activity.id}")
-                RoutineRows(
+                ActivityTracking(
                     view = view,
                     activity = activity,
                     draft = draft,
@@ -278,18 +277,6 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
     }
 }
 
-@Composable
-internal fun DurationSwitch(activity: ListedActivity, enabled: Boolean, draft: ActivitySettingsDraft, testTag: String) {
-    val label = stringResource(R.string.activity_settings_logs_duration)
-    EditorSwitch(
-        label = label,
-        checked = enabled,
-        testTag = "${testTag}_logs_duration",
-        spokenLabel = stringResource(R.string.builtin_activity_action, activity.label, label),
-        onCheckedChange = { draft.logDuration(activity.id, it) },
-    )
-}
-
 /**
  * Making an activity: its name, refused where another activity has it, and its icon, which also
  * gives it its color. Nothing is chosen for the person. Both are held by the draft, so leaving the
@@ -381,8 +368,7 @@ private fun ActivityPage(
                 onText = { draft.keepText(key, it) },
             )
         }
-        DurationSwitch(activity, view.logsDurationFor(activity), draft, tag)
-        RoutineRows(view = view, activity = activity, draft = draft, named = named, rowTag = tag, testTag = testTag, onOpenDay = onOpenDay)
+        ActivityTracking(view = view, activity = activity, draft = draft, named = named, rowTag = tag, testTag = testTag, onOpenDay = onOpenDay)
         if (onRemoved != null) RemoveRow(
             text = stringResource(R.string.checklist_editor_remove, activity.label),
             testTag = "${tag}_remove",
@@ -391,8 +377,8 @@ private fun ActivityPage(
 }
 
 /**
- * An activity's routine on its page. While it has none, "Add a routine", which adds its first
- * day; with one, under its title, one pressable row per retained day: its name and what it asks,
+ * The duration option and routine on a sport’s page. “Add a routine” opens its first
+ * day. An existing routine has one row per retained day with its name and what it asks,
  * "5 exercises · 14 sets", which says instead that a field on its page has something to fix while
  * one does, keeping the height of the longest it may say, with a quiet button that moves it up;
  * the row opens the day's page ([onOpenDay]). Under them "Add a day", which
@@ -402,7 +388,7 @@ private fun ActivityPage(
  * and `<rowTag>_remove_routine`.
  */
 @Composable
-private fun RoutineRows(
+private fun ActivityTracking(
     view: ActivityConfiguration,
     activity: ListedActivity,
     draft: ActivitySettingsDraft,
@@ -414,17 +400,14 @@ private fun RoutineRows(
     val routine = activity.routine
     val resources = LocalResources.current
     fun addDay() = draft.addDay(activity, named, resources, onOpenDay)
-    if (routine == null || !routine.isOffered) {
-        MomentumButton(
-            text = stringResource(R.string.activity_settings_add_routine),
-            onClick = ::addDay,
-            modifier = Modifier.fillMaxWidth(),
-            variant = MomentumButtonVariant.Secondary,
-            icon = Icons.Rounded.Add,
-            testTag = "${rowTag}_add_routine",
-        )
-        return
-    }
+    ActivityOptions(
+        activity = activity,
+        logsDuration = view.logsDurationFor(activity),
+        onDurationChange = { draft.logDuration(activity.id, it) },
+        onAddRoutine = ::addDay,
+        testTag = rowTag,
+    )
+    if (routine == null || !routine.isOffered) return
     val days = routine.retainedDays
     val toFixLine = stringResource(R.string.activity_settings_to_fix)
     val lines = listOf(daySummary(ExercisesADay.last, ExercisesADay.last * SetsAnExercise.last), toFixLine)

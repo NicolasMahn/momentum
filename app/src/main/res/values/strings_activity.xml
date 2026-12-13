@@ -163,7 +163,7 @@
     </plurals>
     <!-- The line under an activity's name on the Activities list while it has no routine, beside "Routine · 3 days" for one that has. -->
     <string name="activity_settings_add_routine">Add a routine</string>
-    <string name="activity_settings_added">%1$s is added. Give it a routine now, or later on its page.</string>
+    <string name="activity_settings_added">%1$s added.</string>
     <string name="activity_settings_new_activity_done">Done</string>
     <string name="activity_settings_remove_routine">Remove routine</string>
     <!-- The name fields of a routine day and of an exercise. -->

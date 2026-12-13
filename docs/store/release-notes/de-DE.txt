@@ -1,5 +1,5 @@
 Du kannst Beispiele bearbeiten, ergänzen und vergleichen. „Auswahl speichern“ übernimmt nur eingeschaltete Einträge. Ändere das Symbol neben dem Titel.
 
-Sams Ganzkörpertraining wechselt zwischen Tag A und B. Übungen, Sätze und Wiederholungen sind anpassbar. Pro Sportart kannst du eine Routine anlegen und die Dauer erfassen.
+Sams Ganzkörpertraining wechselt zwischen Tag A und B. Übungen, Sätze und Wiederholungen sind anpassbar. Pro Sportart kannst du eine Routine anlegen und „Dauer erfassen“ einschalten.
 
 Lege im Streak je Substanz Tage ohne Konsum fest, etwa Sonntag und einen weiteren Tag. Die Streak-Seite zeigt, wenn du dein Wochenziel in Minuten erreicht hast.

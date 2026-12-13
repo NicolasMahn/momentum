@@ -144,7 +144,7 @@
         <item quantity="other">%d Tage</item>
     </plurals>
     <string name="activity_settings_add_routine">Routine hinzufügen</string>
-    <string name="activity_settings_added">%1$s ist hinzugefügt. Eine Routine kannst du jetzt hinzufügen oder später auf der Seite der Aktivität.</string>
+    <string name="activity_settings_added">%1$s hinzugefügt.</string>
     <string name="activity_settings_new_activity_done">Fertig</string>
     <string name="activity_settings_remove_routine">Routine entfernen</string>
     <string name="activity_settings_day_name">Tag</string>

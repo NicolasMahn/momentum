@@ -1483,13 +1483,7 @@ internal fun StreakSwitch(takesPart: Boolean, testTag: String, onTakePart: (Bool
 
 /** A setting that is on or off: its [label] with the switch beside it, which is spoken by that label. */
 @Composable
-internal fun EditorSwitch(
-    label: String,
-    checked: Boolean,
-    testTag: String,
-    spokenLabel: String = label,
-    onCheckedChange: (Boolean) -> Unit,
-) {
+internal fun EditorSwitch(label: String, checked: Boolean, testTag: String, onCheckedChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(text = label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Switch(
@@ -1497,7 +1491,7 @@ internal fun EditorSwitch(
             onCheckedChange = onCheckedChange,
             modifier = Modifier
                 .testTag(testTag)
-                .semantics { contentDescription = spokenLabel },
+                .semantics { contentDescription = label },
         )
     }
 }

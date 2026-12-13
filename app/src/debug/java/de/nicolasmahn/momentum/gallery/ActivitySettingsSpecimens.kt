@@ -24,6 +24,7 @@ import de.nicolasmahn.momentum.domain.activity.ActivityTokenStep
 import de.nicolasmahn.momentum.domain.activity.ActivityTokenSteps
 import de.nicolasmahn.momentum.domain.activity.BoulderingActivityId
 import de.nicolasmahn.momentum.domain.activity.CyclingActivityId
+import de.nicolasmahn.momentum.domain.activity.DurationLogging
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
 import de.nicolasmahn.momentum.domain.activity.JoggingActivityId
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
@@ -71,7 +72,8 @@ import java.time.DayOfWeek
 internal val activitySettingsSpecimens = listOf(
     GallerySpecimen("ActivitySetup, adding a routine and logging duration") {
         val gym = ListedActivity(GymActivityId, stringResource(R.string.builtin_gym), ViewIcon.Dumbbell)
-        val activity = newInstallationActivity("Activity").copy(activities = listOf(gym))
+        val run = ListedActivity(JoggingActivityId, stringResource(R.string.builtin_jogging), ViewIcon.Running, duration = DurationLogging.On)
+        val activity = newInstallationActivity("Activity").copy(activities = listOf(gym, run))
         ScreenFrame(height = 720.dp) {
             ActivitySetup(
                 activity = activity,

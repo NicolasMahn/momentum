@@ -1,20 +1,15 @@
 package de.nicolasmahn.momentum.feature.settings
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +28,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -43,7 +37,6 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.locale.AppLanguage
 import de.nicolasmahn.momentum.core.text.titleRes
 import de.nicolasmahn.momentum.core.ui.MomentumButton
-import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
@@ -360,31 +353,16 @@ private fun ActivityChoice(
                 }
             }
             if (checked) {
-                val routine = activity.routine?.takeIf { it.isOffered }
-                val text = when {
-                    toFix -> stringResource(R.string.activity_settings_to_fix)
-                    routine != null -> routineSummary(routine.retainedDays.size)
-                    else -> stringResource(R.string.activity_settings_add_routine)
-                }
-                val spoken = stringResource(R.string.builtin_activity_action, activity.label, text)
-                val add = routine == null && !toFix
-                Column(Modifier.padding(start = if (compact) 0.dp else 48.dp, bottom = 8.dp)) {
-                    DurationSwitch(activity, logsDuration, draft, tag)
-                    MomentumButton(
-                        variant = MomentumButtonVariant.Secondary,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = if (add) onAddRoutine else onEdit,
-                        testTag = "${tag}_routine",
-                        faceModifier = Modifier.semantics { contentDescription = spoken },
-                    ) {
-                        if (add) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(22.dp))
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        Box(Modifier.clearAndSetSemantics {}) { MomentumButtonLabel(text) }
-                        if (!add) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp))
-                    }
-                }
+                ActivityOptions(
+                    activity = activity,
+                    logsDuration = logsDuration,
+                    onDurationChange = { draft.logDuration(activity.id, it) },
+                    onAddRoutine = onAddRoutine,
+                    testTag = tag,
+                    modifier = Modifier.padding(start = if (compact) 0.dp else 48.dp, bottom = 8.dp),
+                    onEdit = onEdit,
+                    toFix = toFix,
+                )
             }
         }
     }
