@@ -162,16 +162,19 @@ class StatisticsExportTest {
         assertLine(export, "| 2026-10-08 |  | missed |")
     }
 
-    /** A walk with no time logged, then a timed gym visit: the minutes stay with the gym. */
     @Test fun anOpenStartingWeightExportsTheStepWithoutInventingALoad() {
-        val gym = requireNotNull(state.activity)
-        val plan = gym.applyEdit(
-            ActivityEdit.SetExerciseNumbers("bench_press", 3, 8..10, ExerciseWeight(null, 2.5), 8),
-            today,
-        )
-        assertTrue("Bench Press, 3 sets of 8 to 10 reps, steps of 2.5 kg" in export(state = state.copy(activity = plan)))
+        fun plan(sets: Int): String {
+            val gym = requireNotNull(state.activity).applyEdit(
+                ActivityEdit.SetExerciseNumbers("bench_press", sets, 8..10, ExerciseWeight(null, 2.5), 8),
+                today,
+            )
+            return export(state = state.copy(activity = gym))
+        }
+        assertTrue("Bench Press, 3 sets of 8 to 10 reps, steps of 2.5 kg" in plan(3))
+        assertTrue("Bench Press, 1 set of 8 to 10 reps, steps of 2.5 kg" in plan(1))
     }
 
+    /** A walk with no time logged, then a timed gym visit: the minutes stay with the gym. */
     @Test fun eachActivityOfADayKeepsItsOwnMinutes() {
         val walk = ActivityEntry("e-walk", "act_walk", "Walk", monday.toString(), 0L)
         val export = export(state = state.copy(activityEntries = listOf(walk, trained(monday))))

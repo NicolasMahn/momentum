@@ -144,9 +144,12 @@
     <string name="statistics_export_activity_with_routine">%s (mit Routine)</string>
     <string name="statistics_export_activity_routine">- Routine von %s, Tage der Reihe nach:</string>
     <string name="statistics_export_routine_day">- %1$s: %2$s</string>
-    <string name="statistics_export_exercise_step">%1$s, %2$d Sätze mit %3$d bis %4$d Wiederholungen, in Schritten von %5$s kg</string>
-    <string name="statistics_export_exercise_weight">%1$s, %2$d Sätze mit %3$d bis %4$d Wiederholungen, begonnen mit %5$s kg, in Schritten von %6$s kg</string>
-    <string name="statistics_export_exercise">%1$s, %2$d Sätze mit %3$d bis %4$d Wiederholungen</string>
+    <plurals name="statistics_export_exercise">
+        <item quantity="one">%1$s, %2$d Satz mit %3$d bis %4$d Wiederholungen</item>
+        <item quantity="other">%1$s, %2$d Sätze mit %3$d bis %4$d Wiederholungen</item>
+    </plurals>
+    <string name="statistics_export_exercise_step">%1$s, in Schritten von %2$s kg</string>
+    <string name="statistics_export_exercise_weight">%1$s, begonnen mit %2$s kg, in Schritten von %3$s kg</string>
     <string name="statistics_export_activity_header">| Datum | Aktivität | Ergebnis |</string>
     <string name="statistics_export_session">%1$s, %2$s</string>
     <string name="statistics_export_sets_weight">%1$d × %2$s mit %3$s kg</string>

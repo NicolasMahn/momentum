@@ -34,8 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -659,8 +659,7 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
 /** What an exercise asks, in one line: its sets and its rep range. */
 @Composable
 private fun exerciseSummary(exercise: RoutineExercise): String {
-    val screen = LocalConfiguration.current
-    return if (screen.screenWidthDp < 300 * screen.fontScale) {
+    return if (LocalWindowInfo.current.containerDpSize.width < 300.dp * LocalDensity.current.fontScale) {
         stringResource(R.string.activity_settings_short_target, exercise.sets, exercise.reps.first, exercise.reps.last)
     } else {
         pluralStringResource(R.plurals.activity_gym_exercise_target, exercise.sets, exercise.sets, exercise.reps.first, exercise.reps.last)
