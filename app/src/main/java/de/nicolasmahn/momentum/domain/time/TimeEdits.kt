@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.domain.time
 
 
+import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
@@ -14,6 +15,8 @@ import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.endingBefore
 import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.checklist.reachBefore
+import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.domain.starterHue
 import de.nicolasmahn.momentum.domain.checklist.takingPartFrom
 import java.time.DayOfWeek
@@ -167,13 +170,17 @@ fun AppState.addTime(view: TimeConfiguration, hidden: Set<String> = emptySet()):
  * still due on holiday, its reminder off at 09:00, in a color chosen by [starterHue].
  * Its ID is one nothing names yet ([freshTimeId]). Everything else is set with [TimeEdit]s.
  */
-fun AppState.starterTime(label: String, hidden: Set<String> = emptySet(), random: Random = Random.Default): TimeConfiguration {
-    val id = freshTimeId(hidden, random)
+fun AppState.starterTime(
+    label: String,
+    visibility: FeatureVisibilitySettings = NewInstallationVisibility,
+    random: Random = Random.Default,
+): TimeConfiguration {
+    val id = freshTimeId(visibility.namedIds(LoggedViewKind.Time), random)
     return TimeConfiguration(
         id = id,
         label = label,
         icon = ViewIcon.Timer,
-        hue = starterHue(),
+        hue = starterHue(visibility),
         goal = Dated.always(DefaultWeeklyGoalMinutes),
         rewards = null,
         whenAway = MadeTimeWhenAway,

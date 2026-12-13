@@ -148,7 +148,7 @@ internal fun RowScope.MomentumBarAction(
     MomentumButton(
         onClick = if (ready) onClick else explain,
         modifier = Modifier.weight(1f).fillMaxHeight(),
-        contentPadding = MomentumActionBarDefaults.ButtonPadding,
+        contentPadding = MomentumActionBarDefaults.buttonPadding,
         colors = if (ready) colors else colors.copy(
             container = colors.disabledContainer,
             content = colors.disabledContent,
@@ -193,7 +193,8 @@ private val LocalExplainWaiting = staticCompositionLocalOf<() -> Unit> { {} }
 
 internal object MomentumActionBarDefaults {
     // Leave room for both Delete and Save on a narrow phone with large text.
-    val ButtonPadding = PaddingValues(8.dp)
+    val buttonPadding: PaddingValues?
+        @Composable get() = if (LocalDensity.current.fontScale > 1f) PaddingValues(8.dp) else null
     val ShadowHeight = 14.dp
     const val ShadowAlpha = 0.32f
     const val ExplainMillis = 4_000L

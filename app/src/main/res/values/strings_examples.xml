@@ -28,7 +28,7 @@
     <string name="example_piano">Piano</string>
     <string name="example_progress">Progress</string>
     <string name="example_session">How did practice go?</string>
-    <string name="examples_choose">Uncheck anything you don’t need. Both options save your selection.</string>
+    <string name="examples_choose">Uncheck anything you don’t need. “%1$s” also saves your selection.</string>
     <string name="examples_measurement">Measure in %s</string>
     <plurals name="examples_week">
         <item quantity="one">%d minute a week</item>

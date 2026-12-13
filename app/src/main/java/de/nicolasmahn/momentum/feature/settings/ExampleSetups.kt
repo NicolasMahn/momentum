@@ -90,7 +90,8 @@ internal fun ExampleSelection(example: Example, onCreate: (example: ExampleSetup
     val views = example.views(resources::getString)
     var included by rememberSaveable { mutableStateOf(List(views.size) { true }) }
     var failed by rememberSaveable { mutableStateOf(false) }
-    Text(stringResource(R.string.examples_choose), style = MaterialTheme.typography.bodyMedium)
+    val customizeLabel = stringResource(R.string.examples_customize)
+    Text(stringResource(R.string.examples_choose, customizeLabel), style = MaterialTheme.typography.bodyMedium)
     views.forEachIndexed { index, view ->
         MomentumCheckboxRow(
             checked = included[index],
@@ -118,7 +119,7 @@ internal fun ExampleSelection(example: Example, onCreate: (example: ExampleSetup
         testTag = "example_create",
     )
     MomentumButton(
-        text = stringResource(R.string.examples_customize),
+        text = customizeLabel,
         icon = Icons.Rounded.Edit,
         variant = MomentumButtonVariant.Quiet,
         enabled = chosen.isNotEmpty(),

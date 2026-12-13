@@ -491,6 +491,27 @@ class NewInstallationStartTest {
     }
 
     @Test
+    fun openingSettingsWhileSetupIsLeavingShowsAllSettings() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            click("start_scratch")
+            scrollAndClick("settings_time_new")
+            click("time_setup_create")
+            compose.mainClock.autoAdvance = false
+            try {
+                click("setup_home")
+                compose.mainClock.advanceTimeBy(96)
+                compose.onNodeWithTag("setup_home").assertExists()
+                click("home_settings")
+            } finally {
+                compose.mainClock.autoAdvance = true
+            }
+            compose.onNodeWithTag("settings_search").assertExists()
+            compose.onNodeWithTag("settings_open_reminders").assertExists()
+            compose.onNodeWithTag("setup_home").assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun closingAfterFirstCreationLeavesSetupFinished() {
         ActivityScenario.launch(MainActivity::class.java).use {
             click("start_scratch")

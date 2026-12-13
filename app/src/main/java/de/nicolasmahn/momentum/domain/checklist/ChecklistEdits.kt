@@ -2,6 +2,8 @@ package de.nicolasmahn.momentum.domain.checklist
 
 import de.nicolasmahn.momentum.core.time.HabitDayStart
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.domain.starterHue
 import java.time.LocalDate
 import java.time.LocalTime
@@ -143,12 +145,17 @@ fun AppState.deleteChecklist(checklistId: String): AppState {
  * of rewards, in a color chosen by [starterHue]. Everything else is set with [ChecklistEdit]s,
  * so a change on its first day leaves nothing behind.
  */
-fun AppState.starterChecklist(label: String, today: LocalDate, random: Random = Random.Default, hidden: Set<String> = emptySet()): ChecklistConfiguration =
+fun AppState.starterChecklist(
+    label: String,
+    today: LocalDate,
+    random: Random = Random.Default,
+    visibility: FeatureVisibilitySettings = NewInstallationVisibility,
+): ChecklistConfiguration =
     ChecklistConfiguration(
-        id = freshId("chk", namedChecklistIds + hidden, random),
+        id = freshId("chk", namedChecklistIds + visibility.namedChecklistIds, random),
         label = label,
         icon = ViewIcon.Checklist,
-        hue = starterHue(),
+        hue = starterHue(visibility),
         checkpoints = listOf(Checkpoint(freshId("cpt", emptySet(), random), StarterCheckpointTime, remind = false, from = today)),
         items = emptyList(),
     )

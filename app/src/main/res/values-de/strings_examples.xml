@@ -28,7 +28,7 @@
     <string name="example_piano">Klavier</string>
     <string name="example_progress">Fortschritt</string>
     <string name="example_session">Wie lief das Üben?</string>
-    <string name="examples_choose">Lass angehakt, was du erfassen möchtest. Beide Optionen speichern deine Auswahl.</string>
+    <string name="examples_choose">Lass angehakt, was du erfassen möchtest. Auch „%1$s“ speichert deine Auswahl.</string>
     <string name="examples_measurement">Messung in %s</string>
     <plurals name="examples_week">
         <item quantity="one">%d Minute pro Woche</item>

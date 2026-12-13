@@ -106,7 +106,7 @@ class MadeTimeTest {
         val state = AppState(timeLogs = listOf(TimeLog("tim_bbbb", "2026-10-13", 1L, 20))).withReading().withActivity()
             .let { it.copy(time = it.time + testMadeTime(id = "tim_aaaa"), measurements = listOf(testMadeMeasurement()), questions = listOf(testMadeQuestions())) }
 
-        val starter = state.starterTime("Time", hidden = setOf("tim_cccc"), random = Repeating(0, 1, 2, 3))
+        val starter = state.starterTime("Time", visibility = FeatureVisibilitySettings(hiddenTime = setOf("tim_cccc")), random = Repeating(0, 1, 2, 3))
 
         assertEquals(
             TimeConfiguration(

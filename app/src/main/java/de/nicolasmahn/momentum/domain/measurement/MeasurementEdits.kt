@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.domain.measurement
 
+import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
@@ -10,6 +11,8 @@ import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.checklist.joining
 import de.nicolasmahn.momentum.domain.checklist.judgedBefore
 import de.nicolasmahn.momentum.domain.checklist.leaving
+import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.domain.starterHue
 import java.time.LocalDate
 import kotlin.random.Random
@@ -127,14 +130,18 @@ fun AppState.firstMeasuredDay(measurementId: String): LocalDate? =
 /**
  * A measurement as a person starts one: the ruler, steps of 0.1, no unit, outside the streak, still
  * due on holiday, its reminder off at 09:00, in a color chosen by [starterHue].
- * Its ID is absent from both [namedMeasurementIds] and the [hidden] measurements of the
- * visibility settings. Everything else is set with [MeasurementEdit]s.
+ * Its ID is absent from both [namedMeasurementIds] and the measurement IDs in [visibility].
+ * Everything else is set with [MeasurementEdit]s.
  */
-fun AppState.starterMeasurement(label: String, hidden: Set<String> = emptySet(), random: Random = Random.Default): MeasurementConfiguration = MeasurementConfiguration(
-    id = freshId("msr", namedMeasurementIds + hidden, random),
+fun AppState.starterMeasurement(
+    label: String,
+    visibility: FeatureVisibilitySettings = NewInstallationVisibility,
+    random: Random = Random.Default,
+): MeasurementConfiguration = MeasurementConfiguration(
+    id = freshId("msr", namedMeasurementIds + visibility.namedIds(LoggedViewKind.Measurement), random),
     label = label,
     icon = ViewIcon.Ruler,
-    hue = starterHue(),
+    hue = starterHue(visibility),
     unit = "",
     step = DefaultMeasurementStep,
     rewards = null,

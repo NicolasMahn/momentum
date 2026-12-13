@@ -462,7 +462,7 @@ internal fun MomentumApp(
             onSave = onChecklistSave,
             onCreate = onChecklistCreate,
             onDelete = onChecklistDelete,
-            starter = { label -> state.starterChecklist(label, currentHabitDate(), hidden = featureVisibility.namedChecklistIds) },
+            starter = { label -> state.starterChecklist(label, currentHabitDate(), visibility = featureVisibility) },
             progress = { checklist -> state.progressOf(checklist, checklist.recordDayFor(requireNotNull(parseDateKey(todayKey))).toString(), holidaySchedule) },
             recordedDays = { checklist -> state.checklistDays.count { it.checklistId == checklist.id } },
             recordedDates = { checklist -> state.checklistRecordedDates(checklist.id) },
@@ -473,7 +473,7 @@ internal fun MomentumApp(
             state, featureVisibility,
             onVisibilityChange = { ref, visible -> onFeatureVisibilityChange(featureVisibility.withVisibility(ref, visible, requireNotNull(parseDateKey(todayKey)))) },
             actions = LoggedTrackerActions(onMeasurementSave, onMeasurementCreate, onMeasurementDelete),
-            newMeasurement = { label -> state.starterMeasurement(label, hidden = featureVisibility.namedIds(LoggedViewKind.Measurement)) },
+            newMeasurement = { label -> state.starterMeasurement(label, visibility = featureVisibility) },
             onDayChange = { change -> onMeasurementDayChange(change).also { result ->
                 if (result is DayChangeResult.Stored) onDayLogged(LoggedViewRef(LoggedViewKind.Measurement, change.measurementId), change.dateKey, result.before, result.after)
             } },
@@ -485,7 +485,7 @@ internal fun MomentumApp(
             state, featureVisibility,
             onVisibilityChange = { ref, visible -> onFeatureVisibilityChange(featureVisibility.withVisibility(ref, visible, requireNotNull(parseDateKey(todayKey)))) },
             actions = LoggedTrackerActions(onQuestionsSave, onQuestionsCreate, onQuestionsDelete),
-            newQuestions = { label, question -> state.starterQuestions(label, question, requireNotNull(parseDateKey(todayKey)), hidden = featureVisibility.namedIds(LoggedViewKind.Questions)) },
+            newQuestions = { label, question -> state.starterQuestions(label, question, requireNotNull(parseDateKey(todayKey)), visibility = featureVisibility) },
             onDayChange = { change -> onQuestionsDayChange(change).also { result ->
                 if (result is DayChangeResult.Stored) onDayLogged(LoggedViewRef(LoggedViewKind.Questions, change.viewId), change.dateKey, result.before, result.after)
             } },
@@ -498,7 +498,7 @@ internal fun MomentumApp(
             state, featureVisibility,
             onVisibilityChange = { ref, visible -> onFeatureVisibilityChange(featureVisibility.withVisibility(ref, visible, requireNotNull(parseDateKey(todayKey)))) },
             actions = LoggedTrackerActions(onTimeSave, onTimeCreate, onTimeDelete),
-            newTime = { label -> state.starterTime(label, hidden = featureVisibility.namedIds(LoggedViewKind.Time)) },
+            newTime = { label -> state.starterTime(label, visibility = featureVisibility) },
             onDayChange = ::changeTimeDay,
             loggedDays = { state.loggedDaysOf(it.id) },
             daysOff = holidaySchedule,
@@ -841,6 +841,7 @@ internal fun MomentumApp(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
+                val destination = DestinationContent(selectedScreen, setupOverview = selectedScreen == AppDestination.Settings && reviewingSetup)
                 val query = settingsQuery.takeIf { selectedScreen == AppDestination.Settings }
                 val shownPage = settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }
                 val trackerCreation = shownPage?.trackerCreationType?.let { modules.creation(it, shownPage.trackerCreationVariant) }
@@ -854,7 +855,7 @@ internal fun MomentumApp(
                         SettingsSearchField(query, onChange = { settingsQuery = it })
                     }
                 } else if (selectedScreen != AppDestination.Home && !firstPicker && !draftHeader &&
-                    !(reviewingSetup && selectedScreen == AppDestination.Settings)
+                    !destination.setupOverview
                 ) {
                     val shownTracker = if (selectedScreen == AppDestination.Tracker) openTracker
                         else settingsPage?.trackerRef?.takeIf { selectedScreen == AppDestination.SettingsPage }?.let(modules::view)
@@ -951,10 +952,10 @@ internal fun MomentumApp(
                 }
 
                 AnimatedContent(
-                    targetState = selectedScreen,
+                    targetState = destination,
                     transitionSpec = { destinationTransform(motionEnabled) },
                     label = "destination",
-                ) { screen ->
+                ) { (screen, setupOverview) ->
                     when (screen) {
                         AppDestination.Home -> {
                             val context = LocalContext.current
@@ -1103,8 +1104,6 @@ internal fun MomentumApp(
                         // chosen any more. It shows nothing then, not the list: the screen coming
                         // in is that list, and building it twice made every return slower.
                         AppDestination.Settings, AppDestination.SettingsPage -> if (screen == AppDestination.Settings || settingsPage != null) {
-                            // While the overview slides out, keep its rows instead of flashing full Settings.
-                            val overview = screen == AppDestination.Settings && remember { reviewingSetup }
                             SettingsScreen(
                                 trackerModules = modules,
                                 todayKey = todayKey,
@@ -1129,7 +1128,7 @@ internal fun MomentumApp(
                                     open(AppDestination.SettingsPage, page = it)
                                 },
                                 onClosePage = { closePage() },
-                                onFinishSetup = if (overview) ({
+                                onFinishSetup = if (setupOverview) ({
                                     open(AppDestination.Home)
                                 }) else null,
                                 onCreated = created@{ ref ->
@@ -1176,19 +1175,22 @@ internal fun MomentumApp(
 /** What a host without a store or alarms makes of a write, a preview, the gallery or a test: stored or not. */
 private fun viewWrite(stored: Boolean): ViewWrite = if (stored) ViewWrite.Stored else ViewWrite.NotStored
 
+/** The setup list and full Settings can both be on screen if Settings opens while the list is leaving. */
+private data class DestinationContent(val screen: AppDestination, val setupOverview: Boolean)
+
 /**
  * Opening a view pushes it in from just behind the launchpad; going back pulls it away again. The
  * new screen is composed at once, so the motion only covers the work, never waits for it. The size
  * snaps because the transform must never re-lay out the screen under a finger.
  */
-private fun AnimatedContentTransitionScope<AppDestination>.destinationTransform(
+private fun AnimatedContentTransitionScope<DestinationContent>.destinationTransform(
     motionEnabled: Boolean,
 ): ContentTransform {
     val keepSize = SizeTransform(clip = false) { _, _ -> snap() }
     if (!motionEnabled) {
         return (EnterTransition.None togetherWith ExitTransition.None) using keepSize
     }
-    val opening = targetState != AppDestination.Home
+    val opening = targetState.screen != AppDestination.Home
     val entering = if (opening) EnteringScale else LeavingScale
     val leaving = if (opening) LeavingScale else EnteringScale
     val enter = fadeIn(tween(NavigationDurationMillis)) +

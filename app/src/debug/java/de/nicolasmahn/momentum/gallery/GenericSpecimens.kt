@@ -679,7 +679,7 @@ private fun ActionBarSpecimen() {
                 MomentumButton(
                     onClick = {},
                     modifier = Modifier.fillMaxHeight(),
-                    contentPadding = MomentumActionBarDefaults.ButtonPadding,
+                    contentPadding = MomentumActionBarDefaults.buttonPadding,
                     variant = MomentumButtonVariant.Secondary,
                     colors = MomentumButtonDefaults.destructiveColors(MomentumButtonVariant.Secondary),
                 ) { MomentumButtonLabel("Delete") }

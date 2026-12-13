@@ -191,7 +191,7 @@ internal val LocalRecordsExist = staticCompositionLocalOf { true }
 private fun RowScope.DeleteButton(delete: ViewDelete.Offered, testTag: String) {
     MomentumButton(
         onClick = delete.onClick,
-        contentPadding = MomentumActionBarDefaults.ButtonPadding,
+        contentPadding = MomentumActionBarDefaults.buttonPadding,
         modifier = Modifier.fillMaxHeight(),
         variant = MomentumButtonVariant.Secondary,
         colors = MomentumButtonDefaults.destructiveColors(MomentumButtonVariant.Secondary),

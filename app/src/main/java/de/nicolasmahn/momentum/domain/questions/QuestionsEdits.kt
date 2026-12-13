@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.domain.questions
 
 
 import de.nicolasmahn.momentum.domain.judgmentDayFor
+import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.AboutDay
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
@@ -15,6 +16,8 @@ import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.checklist.joining
 import de.nicolasmahn.momentum.domain.checklist.judgedBefore
 import de.nicolasmahn.momentum.domain.checklist.leaving
+import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.domain.starterHue
 import de.nicolasmahn.momentum.domain.checklist.withRules
 import java.time.LocalDate
@@ -187,13 +190,13 @@ fun AppState.starterQuestions(
     label: String,
     question: Question,
     today: LocalDate,
-    hidden: Set<String> = emptySet(),
+    visibility: FeatureVisibilitySettings = NewInstallationVisibility,
     random: Random = Random.Default,
 ): QuestionsConfiguration = QuestionsConfiguration(
-    id = freshQuestionsId(hidden, random),
+    id = freshQuestionsId(visibility.namedIds(LoggedViewKind.Questions), random),
     label = label,
     icon = ViewIcon.Journal,
-    hue = starterHue(),
+    hue = starterHue(visibility),
     questions = listOf(question),
     about = Dated.always(AboutDay.Today),
     rewards = null,

@@ -29,6 +29,7 @@ import de.nicolasmahn.momentum.domain.activity.applyingActivityEdits
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
 import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
+import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.addChecklist
 import de.nicolasmahn.momentum.domain.checklist.applyingEdits
 import de.nicolasmahn.momentum.domain.compatibility.madeMeasurements
@@ -40,6 +41,7 @@ import de.nicolasmahn.momentum.domain.measurement.withWeight
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
+import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.feature.weight.transcript
 import de.nicolasmahn.momentum.persistence.isUntouched
 import org.junit.Assert.assertEquals
@@ -353,6 +355,17 @@ class CreationFlowTest {
         click("new_substances_create")
         click("settings_group_substances")
         compose.onNodeWithTag("substance_settings").assertExists()
+    }
+
+    @Test
+    fun visibleActivityAndSubstancesKeepTheirColorsInUseEvenWithEmptyLists() {
+        state = AppState(activity = newInstallationActivity("Activity"), substances = SubstanceSettings(hue = ViewHue.Orange))
+        compose.setContent { App() }
+        compose.onNodeWithTag("home_log_activity").assertExists()
+        compose.onNodeWithTag("home_substances").assertExists()
+        openSetup("settings_measurement_new")
+        click("measurement_setup_create")
+        assertEquals(ViewHue.Sky, state.measurements.single().hue)
     }
 
     @Test
