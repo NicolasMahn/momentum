@@ -24,6 +24,10 @@ import de.nicolasmahn.momentum.domain.mo.only
 import de.nicolasmahn.momentum.domain.mo.sickToday
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.time.TimeLog
+import de.nicolasmahn.momentum.domain.time.TimeEdit
+import de.nicolasmahn.momentum.domain.time.TokenStep
+import de.nicolasmahn.momentum.domain.time.TokenSteps
+import de.nicolasmahn.momentum.domain.time.applyingTimeEdits
 import de.nicolasmahn.momentum.domain.time.withReading
 import de.nicolasmahn.momentum.domain.activity.withActivity
 import de.nicolasmahn.momentum.domain.compatibility.ReadingTimeId
@@ -154,6 +158,25 @@ class MoStreakScreenTest {
         )
         assertEquals(originalLogs, state.timeLogs)
         assertNull(reservationChange)
+    }
+
+    /** The weekly goal is 60 minutes and the next step 90: the row says the goal is reached, not that 90 is asked. */
+    @Test
+    fun aReachedWeeklyGoalIsMeasuredAgainstTheGoal() {
+        fun rowAfter(minutes: Int): String {
+            val state = AppState(timeLogs = listOf(TimeLog(ReadingTimeId, monday.toString(), 1L, minutes)))
+                .withReading()
+                .applyingTimeEdits(ReadingTimeId, listOf(TimeEdit.SetTokenSteps(TokenSteps(listOf(TokenStep(100, 1), TokenStep(150, 1))))), monday)
+            shown = moMood(state, only(MoNeed.Reading), monday.plusDays(6))
+            compose.waitForIdle()
+            return compose.onNodeWithTag(trackerBankTag(MoNeed.Reading))
+                .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+        }
+        render()
+
+        assertTrue(rowAfter(40), rowAfter(40).endsWith("next token: 40/60 min this week"))
+        assertTrue(rowAfter(66), rowAfter(66).endsWith("66/60 min this week. next token: 66/90 min this week"))
+        assertTrue(rowAfter(100), rowAfter(100).endsWith(". 100/60 min this week"))
     }
 
     private val monday = LocalDate.parse("2026-10-05")

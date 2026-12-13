@@ -70,6 +70,9 @@ sealed interface Earn {
 
         /** The amount the next pass takes once the week holds [amount]: the next step's, and the last step's own once it is reached. */
         fun nextAmountAfter(amount: Int): Int = steps.firstOrNull { it.amount > amount }?.amount ?: steps.last().amount
+
+        /** The amounts of the steps below [next], each once though two steps may ask the same. */
+        fun amountsBelow(next: Int): List<Int> = steps.map { it.amount }.filter { it < next }.distinct()
     }
 
     /** One step of a weekly amount: a week that reaches [amount] has earned [passes] in all. */
