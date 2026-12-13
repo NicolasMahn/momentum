@@ -1,5 +1,5 @@
 Edit examples, add trackers or go back to compare them. “Save selection” adds only the trackers you’ve switched on. Tap the icon beside a title to change it.
 
-Sam’s new full-body routine alternates between two training days. You can change the exercises, sets and reps. Each activity has its own options for adding a routine and logging duration.
+Sam’s full-body plan alternates between days A and B. Change exercises, sets and reps. Each sport has its own routine and duration settings.
 
-Under Streak, set a weekly goal for each substance, like Sunday and one other day without it.
+Under Streak, set a weekly goal for each substance, like Sunday and one other day without it. The streak page shows when you reach your weekly goal in minutes.
