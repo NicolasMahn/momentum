@@ -163,20 +163,21 @@ class MoStreakScreenTest {
     /** The weekly goal is 60 minutes and the next step 90: the row says the goal is reached, not that 90 is asked. */
     @Test
     fun aReachedWeeklyGoalIsMeasuredAgainstTheGoal() {
-        fun rowAfter(minutes: Int): String {
+        fun assertRow(minutes: Int, ending: String) {
             val state = AppState(timeLogs = listOf(TimeLog(ReadingTimeId, monday.toString(), 1L, minutes)))
                 .withReading()
                 .applyingTimeEdits(ReadingTimeId, listOf(TimeEdit.SetTokenSteps(TokenSteps(listOf(TokenStep(100, 1), TokenStep(150, 1))))), monday)
             shown = moMood(state, only(MoNeed.Reading), monday.plusDays(6))
             compose.waitForIdle()
-            return compose.onNodeWithTag(trackerBankTag(MoNeed.Reading))
+            val spoken = compose.onNodeWithTag(trackerBankTag(MoNeed.Reading))
                 .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+            assertTrue(spoken, spoken.endsWith(ending))
         }
         render()
 
-        assertTrue(rowAfter(40), rowAfter(40).endsWith("next token: 40/60 min this week"))
-        assertTrue(rowAfter(66), rowAfter(66).endsWith("66/60 min this week. next token: 66/90 min this week"))
-        assertTrue(rowAfter(100), rowAfter(100).endsWith(". 100/60 min this week"))
+        assertRow(40, "next token: 40/60 min this week")
+        assertRow(66, "66/60 min this week. next token: 66/90 min this week")
+        assertRow(100, ". 100/60 min this week")
     }
 
     private val monday = LocalDate.parse("2026-10-05")
