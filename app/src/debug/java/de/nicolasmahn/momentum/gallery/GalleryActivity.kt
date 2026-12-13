@@ -51,12 +51,18 @@ class GalleryActivity : AppCompatActivity() {
 @Composable
 internal fun GalleryScreen() {
     var openSectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var window by rememberSaveable { mutableStateOf<AdaptiveExample?>(null) }
     val openSection = openSectionId?.let(::gallerySection)
 
     WorkoutTrackerTheme {
         // Each task of Mo's wears the look it was built with, as the app shows it before a view stores its own.
         CompositionLocalProvider(LocalTrackerIdentity provides { ref -> demoTrackerIdentity(ref) }) {
             Surface(color = MaterialTheme.colorScheme.background) {
+                window?.let { example ->
+                    BackHandler { window = null }
+                    AdaptiveSpecimen(example, onDone = { window = null })
+                    return@Surface
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -65,7 +71,7 @@ internal fun GalleryScreen() {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (openSection == null) {
-                        GalleryIndex(onOpen = { openSectionId = it.id })
+                        GalleryIndex(onOpen = { openSectionId = it.id }, onWindow = { window = it })
                     } else {
                         BackHandler { openSectionId = null }
                         GallerySectionScreen(
@@ -80,13 +86,21 @@ internal fun GalleryScreen() {
 }
 
 @Composable
-private fun GalleryIndex(onOpen: (GallerySection) -> Unit) {
+private fun GalleryIndex(onOpen: (GallerySection) -> Unit, onWindow: (AdaptiveExample) -> Unit) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         gallerySections.forEach { section ->
             GalleryIndexRow(section = section, onClick = { onOpen(section) })
+        }
+        AdaptiveExample.entries.forEach { example ->
+            MomentumButton(
+                text = example.title,
+                onClick = { onWindow(example) },
+                modifier = Modifier.fillMaxWidth(),
+                variant = MomentumButtonVariant.Secondary,
+            )
         }
         DemoDataPanel(modifier = Modifier.padding(top = 20.dp))
     }

@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -113,8 +111,8 @@ internal fun MomentumActionBar(
                     drawRect(color = surface, size = Size(size.width, size.height + below))
                     drawRect(color = edge, size = Size(size.width, 1.dp.toPx()))
                 }
-                // The page already stands above the navigation bar, so only the keyboard's rise beyond it counts.
-                .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
+                // MomentumWindow has already consumed the navigation bar insets.
+                .imePadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) { (sayingPart, rowPart), constraints ->
             val row = rowPart.single().measure(constraints.copy(minHeight = 0))

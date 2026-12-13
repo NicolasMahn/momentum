@@ -26,7 +26,8 @@ import androidx.compose.ui.unit.dp
  * says of the row's state in place of checked or not, such as that the check is assumed or the
  * item was marked missed: a look that only the eye can tell from another needs its words.
  *
- * The label is a slot because each screen gives it the type its own list needs.
+ * The label is a slot because each screen gives it the type its own list needs. [compact] removes
+ * the extra space around the box, which still reserves its full minimum touch target.
  */
 @Composable
 internal fun MomentumCheckboxRow(
@@ -36,6 +37,7 @@ internal fun MomentumCheckboxRow(
     enabled: Boolean = true,
     stateDescription: String? = null,
     testTag: String? = null,
+    compact: Boolean = false,
     label: @Composable RowScope.() -> Unit,
 ) {
     // The box shares the row's interaction source so it still sinks while the row is held.
@@ -53,7 +55,7 @@ internal fun MomentumCheckboxRow(
                 onValueChange = onCheckedChange,
             )
             .then(if (stateDescription != null) Modifier.semantics { this.stateDescription = stateDescription } else Modifier)
-            .padding(vertical = 8.dp),
+            .padding(vertical = if (compact) 0.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -27,6 +27,7 @@ import de.nicolasmahn.momentum.feature.tracker.TrackerHomeStatus
 /** Home's rows in every look the gallery offers, with one sample of each kind of day picture. */
 internal val homeRowSpecimens: List<GallerySpecimen> = listOf(
     GallerySpecimen("HomeRow, bars (Home)") { HomeRowsSpecimen(HomeDayPictureStyle.Bars) },
+    GallerySpecimen("HomeRow, pinned beside a tracker") { HomeRowsSpecimen(HomeDayPictureStyle.Bars, selected = 2) },
     GallerySpecimen("HomeRow, dots") { HomeRowsSpecimen(HomeDayPictureStyle.Dots) },
     GallerySpecimen("HomeRow, a day in progress and a day done") { HomeRowStatesSpecimen() },
     GallerySpecimen("HomeRow, a rest day, a quiet day and days a token covers") {
@@ -57,9 +58,9 @@ private val sampleRows = listOf(
 private fun sampleWeek(vararg past: WeekDay) = HomeDayPicture.Week(past.toList() + List(7 - past.size) { WeekDay.Ahead })
 
 @Composable
-private fun HomeRowsSpecimen(style: HomeDayPictureStyle, rows: List<SampleRow> = sampleRows) {
+private fun HomeRowsSpecimen(style: HomeDayPictureStyle, rows: List<SampleRow> = sampleRows, selected: Int? = null) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(HomeRowDefaults.Gap)) {
-        rows.forEach { row ->
+        rows.forEachIndexed { index, row ->
             HomeRow(
                 title = row.title,
                 icon = row.icon,
@@ -69,6 +70,7 @@ private fun HomeRowsSpecimen(style: HomeDayPictureStyle, rows: List<SampleRow> =
                 onClick = {},
                 testTag = "gallery_home_${row.title}",
                 style = style,
+                selected = selected?.let { index == it },
             )
         }
     }

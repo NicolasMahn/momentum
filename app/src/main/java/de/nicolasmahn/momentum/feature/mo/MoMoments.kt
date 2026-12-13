@@ -18,17 +18,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,12 +68,16 @@ import de.nicolasmahn.momentum.core.locale.currentLocale
 import de.nicolasmahn.momentum.core.locale.withAppLanguage
 import de.nicolasmahn.momentum.core.format.DateStyle
 import de.nicolasmahn.momentum.core.format.formatDate
+import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumMenu
 import de.nicolasmahn.momentum.core.ui.MomentumMenuItem
+import de.nicolasmahn.momentum.core.ui.PageWidth
 import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.core.ui.appPlaceViewColors
+import de.nicolasmahn.momentum.core.ui.firstPane
+import de.nicolasmahn.momentum.core.ui.lastPane
 import de.nicolasmahn.momentum.core.ui.platformAnimationsEnabled
 import de.nicolasmahn.momentum.core.ui.theme.MoAsh
 import de.nicolasmahn.momentum.core.ui.theme.MoAshDark
@@ -130,21 +139,25 @@ internal fun MoLevelTakeover(
     val progress = remember(arrival) { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(arrival) { progress.animateTo(1f, tween(LeapMillis, easing = LinearEasing)) }
     val level = arrival.level
-    MomentStage(warm = true, testTag = "mo_level_takeover", modifier = modifier) {
-        MomentKicker(stringResource(R.string.mo_level_new, level.ordinal + 1, MoLevel.entries.size), MoCoin)
-        // Mo takes the height the words and buttons leave, so nothing below him is ever squeezed out.
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
-            Canvas(Modifier.fillMaxSize()) { drawRays(progress.value) }
-            Mo(
-                look = MoAtHisBest,
-                modifier = Modifier.fillMaxHeight(StageFigureHeight).leaping { progress.value },
-                lift = { leapLift(progress.value) },
-            )
-            Medal(
-                days = level.days,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).landing { progress.value },
-            )
-        }
+    MomentStage(
+        warm = true, testTag = "mo_level_takeover", modifier = modifier,
+        figure = {
+            MomentKicker(stringResource(R.string.mo_level_new, level.ordinal + 1, MoLevel.entries.size), MoCoin)
+            // Mo takes the height the words and buttons leave, so nothing below him is ever squeezed out.
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
+                Canvas(Modifier.fillMaxSize()) { drawRays(progress.value) }
+                Mo(
+                    look = MoAtHisBest,
+                    modifier = Modifier.fillMaxHeight(StageFigureHeight).leaping { progress.value },
+                    lift = { leapLift(progress.value) },
+                )
+                Medal(
+                    days = level.days,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).landing { progress.value },
+                )
+            }
+        },
+    ) {
         Text(
             text = stringResource(level.labelRes),
             style = MaterialTheme.typography.displayMedium,
@@ -196,36 +209,40 @@ internal fun MoLossTakeover(
     LaunchedEffect(loss) { progress.animateTo(1f, tween(LossMillis, easing = LinearEasing)) }
     var listing by remember(loss) { mutableStateOf(false) }
     val locale = currentLocale()
-    MomentStage(warm = false, testTag = "mo_loss_takeover", modifier = modifier) {
-        MomentKicker(stringResource(R.string.mo_lost_title), MaterialTheme.colorScheme.onSurfaceVariant)
-        // Mo takes the height the words and actions leave, so every action keeps its room.
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
-            Canvas(Modifier.fillMaxSize()) { drawSmoke(progress.value) }
-            // He burns down through his own states, so every frame is a drawing he already has.
-            val state = when {
-                progress.value < 0.3f -> MoState.Steady
-                progress.value < 0.6f -> MoState.Dimming
-                else -> MoState.Cold
+    MomentStage(
+        warm = false, testTag = "mo_loss_takeover", modifier = modifier,
+        figure = {
+            MomentKicker(stringResource(R.string.mo_lost_title), MaterialTheme.colorScheme.onSurfaceVariant)
+            // Mo takes the height the words and actions leave, so every action keeps its room.
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
+                Canvas(Modifier.fillMaxSize()) { drawSmoke(progress.value) }
+                // He burns down through his own states, so every frame is a drawing he already has.
+                val state = when {
+                    progress.value < 0.3f -> MoState.Steady
+                    progress.value < 0.6f -> MoState.Dimming
+                    else -> MoState.Cold
+                }
+                Mo(
+                    look = MoLook(state),
+                    modifier = Modifier
+                        .fillMaxHeight(LossFigureHeight)
+                        .graphicsLayer {
+                            // Shrink towards the height of the next body before handing the pose to it.
+                            val p = progress.value
+                            val shrink = when (state) {
+                                MoState.Steady -> 1f - 0.29f * ((p - 0.18f) / 0.12f).coerceIn(0f, 1f)
+                                MoState.Dimming -> 1f - 0.17f * ((p - 0.48f) / 0.12f).coerceIn(0f, 1f)
+                                else -> 1f
+                            }
+                            val flicker = if (p < 0.6f) sin(p * 60f) * 0.02f else 0f
+                            scaleX = shrink + flicker
+                            scaleY = shrink - flicker
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                        },
+                )
             }
-            Mo(
-                look = MoLook(state),
-                modifier = Modifier
-                    .fillMaxHeight(LossFigureHeight)
-                    .graphicsLayer {
-                        // Shrink towards the height of the next body before handing the pose to it.
-                        val p = progress.value
-                        val shrink = when (state) {
-                            MoState.Steady -> 1f - 0.29f * ((p - 0.18f) / 0.12f).coerceIn(0f, 1f)
-                            MoState.Dimming -> 1f - 0.17f * ((p - 0.48f) / 0.12f).coerceIn(0f, 1f)
-                            else -> 1f
-                        }
-                        val flicker = if (p < 0.6f) sin(p * 60f) * 0.02f else 0f
-                        scaleX = shrink + flicker
-                        scaleY = shrink - flicker
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                    },
-            )
-        }
+        },
+    ) {
         // One sentence, so it reads whole in every language and to TalkBack; its first line is the count, shown large.
         val sentence = pluralStringResource(R.plurals.mo_lost_sentence, loss.days, loss.days, formatDate(loss.lostOn, DateStyle.WeekdayDayMonth, locale))
         val headline = MaterialTheme.typography.displayMedium.toSpanStyle().copy(fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
@@ -294,7 +311,8 @@ internal fun MomentStage(
     warm: Boolean,
     testTag: String,
     modifier: Modifier = Modifier,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    figure: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
         modifier = modifier
@@ -303,24 +321,44 @@ internal fun MomentStage(
             // Nothing under the stage can be touched while it stands.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Image, onClick = {}),
     ) {
+        val split = LocalPaneSplit.current
         Canvas(Modifier.fillMaxSize()) {
             val (glow, mid) = if (warm) MoStageWarmGlow to MoStageWarmMid else MoStageColdGlow to MoStageColdMid
+            val first = split?.let { (it.trailingSize + it.gap).toPx() } ?: 0f
+            val width = if (split?.sideBySide == true) size.width - first else size.width
+            val height = if (split?.sideBySide == false) size.height - first else size.height
             drawRect(
                 Brush.radialGradient(
                     0f to glow,
                     0.45f to mid,
                     1f to MoStageDark,
-                    center = Offset(size.width / 2f, size.height * 0.34f),
+                    center = Offset(width / 2f, height * 0.34f),
                     radius = maxOf(size.width, size.height) * 0.8f,
                 ),
             )
         }
-        Column(
-            modifier = Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            content = content,
-        )
+        val stage = if (split == null) Modifier else Modifier.firstPane(split)
+        BoxWithConstraints(stage.fillMaxSize().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                figure()
+                if (split == null) content()
+            }
+        }
+        if (split != null) {
+            Box(lastPane(split).fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    modifier = Modifier.widthIn(max = PageWidth).fillMaxWidth()
+                        .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    content = content,
+                )
+            }
+        }
     }
 }
 

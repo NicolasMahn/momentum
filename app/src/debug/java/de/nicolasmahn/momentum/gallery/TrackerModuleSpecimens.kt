@@ -188,7 +188,7 @@ private fun FollowPageLifecycle(host: TrackerSettingsHost) {
     }
 }
 
-private fun galleryTimeSessions() = TimeSessions(
+internal fun galleryTimeSessions() = TimeSessions(
     store = object : TimeSessionStore {
         override var session: TimeSession? = null
         override var focusChange: FocusChange? = null

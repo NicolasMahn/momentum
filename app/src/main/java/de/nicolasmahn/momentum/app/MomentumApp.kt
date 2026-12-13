@@ -48,8 +48,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -111,6 +111,10 @@ import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.core.time.localDateKeys
 import de.nicolasmahn.momentum.core.time.nowMillis
 import de.nicolasmahn.momentum.core.time.parseDateKey
+import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
+import de.nicolasmahn.momentum.core.ui.SupportingPane
+import de.nicolasmahn.momentum.core.ui.firstPane
+import de.nicolasmahn.momentum.core.ui.lastPane
 import de.nicolasmahn.momentum.core.ui.LocalDaysOff
 import de.nicolasmahn.momentum.core.ui.LocalTrackerIdentity
 import de.nicolasmahn.momentum.core.ui.LocalDayCovers
@@ -562,6 +566,15 @@ internal fun MomentumApp(
     // Keep the search while editing a result. A language change replaces the labels it matched.
     var settingsQuery by rememberSaveable(inSettings, currentLocale()) { mutableStateOf<String?>(null) }
     val openTracker = storedTarget.tracker?.let(modules::view)
+    val dayTracker = when (selectedScreen) {
+        AppDestination.Activity -> ActivityTrackerRef
+        AppDestination.Substances -> SubstancesTrackerRef
+        AppDestination.Tracker -> openTracker?.ref
+        else -> null
+    }
+    // A pin belongs to this visit. A narrow window hides it until the book opens again.
+    var pinHome by rememberSaveable { mutableStateOf(false) }
+    val canPin = LocalPaneSplit.current?.sideBySide == true
 
     // A settings page or a day screen says whether it holds work that leaving would lose; while it
     // does, any way away from it waits in the guard until the person has answered, and the page asks.
@@ -585,6 +598,9 @@ internal fun MomentumApp(
         selectedTrackerId = target.tracker?.id
         val screen = if (canOpen(target)) target.screen else AppDestination.Home
         selectedScreenName = screen.name
+        if (screen != AppDestination.Activity && screen != AppDestination.Tracker && screen != AppDestination.Substances) {
+            pinHome = false
+        }
         // What a reminder asked for happens on arrival, where the screen reached consumes it.
         if (target.startSession && screen == AppDestination.Tracker) target.tracker?.let(modules::view)?.startSession?.invoke()
         if (target.activityTarget is ActivityLaunchTarget.Activity && screen == AppDestination.Activity) requestedActivityId = target.activityTarget.activityId
@@ -836,7 +852,12 @@ internal fun MomentumApp(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            val book = LocalPaneSplit.current?.takeIf { it.atFold && it.sideBySide }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                SnackbarHost(snackbarHostState, modifier = if (book == null) Modifier else lastPane(book))
+            }
+        },
     ) { innerPadding ->
         CompositionLocalProvider(
             LocalDayCovers provides remember(mood.streak, freeDays, additionalViews, todayKey, mood.chosenTrackersToday) {
@@ -852,10 +873,66 @@ internal fun MomentumApp(
                 else -> missingTrackerIdentity()
             } },
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
+            @Composable
+            fun Dashboard(pinned: TrackerRef? = null) {
+                val context = LocalContext.current
+                val createdPage = createdPageKey?.let(SettingsPage::fromKey)
+                HomeScreen(
+                    pinnedTracker = pinned,
+                    onPinHome = if (canPin) ({ pinHome = true }) else null,
+                    createdTracker = createdPage?.homeTracker,
+                    onEditCreated = { createdPage?.let { open(AppDestination.SettingsPage, page = it) } },
+                    backupPrompt = { HomeBackupPrompt(state, todayKey) { open(AppDestination.SettingsPage, page = SettingsPage.Backups) } },
+                    onTrackNew = {
+                        addingFromHome = true
+                        open(AppDestination.SettingsPage, page = SettingsPage.NewView)
+                    },
+                    mood = mood,
+                    moIsAngry = steadyPicture.angry,
+                    moScene = steadyPicture.scene,
+                    moEvent = moEvent.takeIf { pinned == null },
+                    onMoEventDone = {
+                        moEvent?.let { shown ->
+                            val key = shown.momentKey
+                            // Every ordinary event waiting now counts as handed over, so news
+                            // that a milestone played in front of must not replay after a restart.
+                            if (key == null && moEvents.any { it.isNews }) moNewsSeen.markSeen(todayKey)
+                            if (key != null) moMomentsSeen.markSeen(key)
+                            moLedger = moLedger.handedOver(shown, moEvents)
+                        }
+                    },
+                    onOpenStreak = { open(AppDestination.Streak) },
+                    celebrateMo = newlyLogged,
+                    moSaveTurn = steadyPicture.saveTurn,
+                    onMoCelebrated = {
+                        observedCompletions = observedCompletions.copy(pending = emptyList())
+                    },
+                    featureVisibility = shownVisibility,
+                    onLogActivity = { open(AppDestination.Activity) },
+                    activity = state.activity,
+                    substances = state.substances,
+                    trackers = modules.views,
+                    onOpenTracker = { ref -> openTarget(NavigationTarget(AppDestination.Tracker, tracker = ref)) },
+                    activityStatus = homeStatuses[ActivityTrackerRef] ?: TrackerHomeStatus.None,
+                    substanceStatus = (homeStatuses[SubstancesTrackerRef] ?: TrackerHomeStatus.None).let { if (it == TrackerHomeStatus.Done) TrackerHomeStatus.Kept else it },
+                    onOpenSubstances = { open(AppDestination.Substances) },
+                    pictures = remember(state, todayKey, holidaySchedule) {
+                        homeDayPictures(state, LocalDate.parse(todayKey), holidaySchedule)
+                    },
+                    dueMinutes = { ref -> mood.trackerDueMinutes(ref, reminderSettings) },
+                    nowMinute = habitDayMinuteOf(minuteNow),
+                    onOpenStatistics = { open(AppDestination.Statistics) },
+                    onOpenSettings = { open(AppDestination.Settings) },
+                    onShareStreak = { look -> shareStreak(context, look) },
+                    onTalkToAgent = { exportStatistics(context) },
+                    lossBackfills = (moEvent as? MoEvent.StreakLost)?.let { lossBackfills(it.loss, currentLocale()) }.orEmpty(),
+                )
+            }
+
+            SupportingPane(
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                show = pinHome && canPin && dayTracker != null,
+                leading = { Dashboard(dayTracker) },
             ) {
                 val destination = DestinationContent(selectedScreen, setupOverview = selectedScreen == AppDestination.Settings && reviewingSetup)
                 val query = settingsQuery.takeIf { selectedScreen == AppDestination.Settings }
@@ -876,12 +953,7 @@ internal fun MomentumApp(
                 ) {
                     val shownTracker = if (selectedScreen == AppDestination.Tracker) openTracker
                         else settingsPage?.trackerRef?.takeIf { selectedScreen == AppDestination.SettingsPage }?.let(modules::view)
-                    val standingRef = when (selectedScreen) {
-                        AppDestination.Activity -> ActivityTrackerRef
-                        AppDestination.Tracker -> shownTracker?.ref
-                        AppDestination.Substances -> SubstancesTrackerRef
-                        else -> null
-                    }
+                    val standingRef = dayTracker
                     // A checklist with several checkpoints shows its tokens on them, not here.
                     val bank = standingRef?.takeUnless(mood::tokensOnCheckpoints)?.let { mood.streak.standings[it] }
                     val restDays = (mood.streak.freeDaysLeftByTracker[ActivityTrackerRef] ?: 0).takeIf { standingRef == ActivityTrackerRef && mood.plannedRestDays() > 0 }
@@ -920,6 +992,7 @@ internal fun MomentumApp(
                             ?: shownSubstances?.viewIdentity()
                             ?: pageFeature?.destination?.viewIdentity()
                             ?: selectedScreen.viewIdentity(),
+                        pin = if (canPin && dayTracker != null) ({ HomePinButton(pinHome) { pinHome = !pinHome } }) else null,
                         trailing = if (selectedScreen == AppDestination.Settings) ({
                             IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.testTag("settings_search")) {
                                 Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search))
@@ -949,6 +1022,8 @@ internal fun MomentumApp(
                     )
                 }
 
+                val book = LocalPaneSplit.current?.takeIf { it.atFold && it.sideBySide }
+                val notice = if (book == null) Modifier else Modifier.firstPane(book)
                 // A recording under way is said on every screen but its own page, so one left
                 // running is not forgotten; the banner opens that page.
                 if (!LocalInspectionMode.current) {
@@ -956,6 +1031,7 @@ internal fun MomentumApp(
                     val recording by remember(context) { RouteRecorder.of(context) }.recording.collectAsState()
                     recording?.takeUnless { selectedScreen == AppDestination.Activity && recordingPage.open }?.let { under ->
                         RecordingBanner(
+                            modifier = notice,
                             recording = under,
                             activityLabel = state.activity?.activity(under.activityId)?.label.orEmpty(),
                             colors = (state.activity?.presentation() ?: AppDestination.Activity.viewIdentity()).colors,
@@ -967,20 +1043,20 @@ internal fun MomentumApp(
                     }
                 }
 
-                val createdPage = createdPageKey?.let(SettingsPage::fromKey)
-
                 if (!LocalInspectionMode.current && !firstStartOpen && examplePreview == null) {
                     val context = LocalContext.current
                     val backupManager = remember(context) { DurableBackupManager.get(context) }
                     val backupStatus by backupManager.status.collectAsState()
-                    BackupWarning(backupStatus) { open(AppDestination.SettingsPage, page = SettingsPage.Backups) }
+                    Box(notice) {
+                        BackupWarning(backupStatus) { open(AppDestination.SettingsPage, page = SettingsPage.Backups) }
+                    }
                 }
 
                 // A day to fill in that the screen cannot open on itself is named above it.
                 correctionDateKey?.takeIf { selectedScreen == AppDestination.Activity || selectedScreen == AppDestination.Tracker }?.let { key ->
                     Text(
                         text = stringResource(R.string.mo_lost_backfill_hint, formatDate(LocalDate.parse(key), DateStyle.WeekdayDayMonth, currentLocale())),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("correction_hint"),
+                        modifier = notice.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("correction_hint"),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -995,57 +1071,7 @@ internal fun MomentumApp(
                     label = "destination",
                 ) { (screen, setupOverview) ->
                     when (screen) {
-                        AppDestination.Home -> {
-                            val context = LocalContext.current
-                            HomeScreen(
-                            createdTracker = createdPage?.homeTracker,
-                            onEditCreated = { createdPage?.let { open(AppDestination.SettingsPage, page = it) } },
-                            backupPrompt = { HomeBackupPrompt(state, todayKey) { open(AppDestination.SettingsPage, page = SettingsPage.Backups) } },
-                            onTrackNew = {
-                                addingFromHome = true
-                                open(AppDestination.SettingsPage, page = SettingsPage.NewView)
-                            },
-                            mood = mood,
-                            moIsAngry = steadyPicture.angry,
-                            moScene = steadyPicture.scene,
-                            moEvent = moEvent,
-                            onMoEventDone = {
-                                moEvent?.let { shown ->
-                                    val key = shown.momentKey
-                                    // Every ordinary event waiting now counts as handed over, so news
-                                    // that a milestone played in front of must not replay after a restart.
-                                    if (key == null && moEvents.any { it.isNews }) moNewsSeen.markSeen(todayKey)
-                                    if (key != null) moMomentsSeen.markSeen(key)
-                                    moLedger = moLedger.handedOver(shown, moEvents)
-                                }
-                            },
-                            onOpenStreak = { open(AppDestination.Streak) },
-                            celebrateMo = newlyLogged,
-                            moSaveTurn = steadyPicture.saveTurn,
-                            onMoCelebrated = {
-                                observedCompletions = observedCompletions.copy(pending = emptyList())
-                            },
-                            featureVisibility = shownVisibility,
-                            onLogActivity = { open(AppDestination.Activity) },
-                            activity = state.activity,
-                            substances = state.substances,
-                            trackers = modules.views,
-                            onOpenTracker = { ref -> openTarget(NavigationTarget(AppDestination.Tracker, tracker = ref)) },
-                            activityStatus = homeStatuses[ActivityTrackerRef] ?: TrackerHomeStatus.None,
-                            substanceStatus = (homeStatuses[SubstancesTrackerRef] ?: TrackerHomeStatus.None).let { if (it == TrackerHomeStatus.Done) TrackerHomeStatus.Kept else it },
-                            onOpenSubstances = { open(AppDestination.Substances) },
-                            pictures = remember(state, todayKey, holidaySchedule) {
-                                homeDayPictures(state, LocalDate.parse(todayKey), holidaySchedule)
-                            },
-                            dueMinutes = { ref -> mood.trackerDueMinutes(ref, reminderSettings) },
-                            nowMinute = habitDayMinuteOf(minuteNow),
-                            onOpenStatistics = { open(AppDestination.Statistics) },
-                            onOpenSettings = { open(AppDestination.Settings) },
-                            onShareStreak = { look -> shareStreak(context, look) },
-                            onTalkToAgent = { exportStatistics(context) },
-                            lossBackfills = (moEvent as? MoEvent.StreakLost)?.let { lossBackfills(it.loss, currentLocale()) }.orEmpty(),
-                        )
-                        }
+                        AppDestination.Home -> Dashboard()
 
                         AppDestination.Activity -> ActivityLogScreen(
                             state = state,
@@ -1145,6 +1171,7 @@ internal fun MomentumApp(
                         AppDestination.Settings, AppDestination.SettingsPage -> if (screen == AppDestination.Settings || settingsPage != null) {
                             SettingsScreen(
                                 trackerModules = modules,
+                                setup = firstStartOpen || startedOnFirstLaunch || reviewingSetup,
                                 todayKey = todayKey,
                                 holidaySchedule = holidaySchedule,
                                 onHolidayScheduleChange = onHolidayScheduleChange,
@@ -1246,10 +1273,17 @@ private fun FeatureVisibilitySettings.canOpen(destination: AppDestination): Bool
 private fun TopNavigation(
     screenLabel: String,
     identity: ViewIdentity,
+    pin: (@Composable () -> Unit)?,
     trailing: (@Composable () -> Unit)?,
     onBack: () -> Unit,
 ) {
-    NavigationRow(onBack) {
+    val actions: (@Composable () -> Unit)? = if (trailing == null && pin == null) null else ({
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (trailing != null) ViewTheme(identity.colors, trailing)
+            pin?.invoke()
+        }
+    })
+    NavigationRow(onBack, trailing = actions) {
         Icon(
             imageVector = identity.icon,
             contentDescription = null,
@@ -1267,9 +1301,6 @@ private fun TopNavigation(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (trailing != null) {
-            Box(Modifier.padding(end = 8.dp)) { ViewTheme(identity.colors, trailing) }
-        }
     }
 }
 

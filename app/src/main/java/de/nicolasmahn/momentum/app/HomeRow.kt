@@ -78,6 +78,7 @@ internal fun HomeRow(
     testTag: String,
     modifier: Modifier = Modifier,
     style: HomeDayPictureStyle = HomeDayPictureStyle.Bars,
+    selected: Boolean? = null,
 ) {
     // The row is the view, as its Home tile was: its whole face wears the view's tint, and one
     // darker shade is both its outline and its ledge. Kept, it turns over into the view's full
@@ -85,10 +86,14 @@ internal fun HomeRow(
     // rest day, a day a token covers and a day Mo was asked not to ask turn over too: they are
     // settled for today.
     val face = if (status is TrackerHomeStatus.Open || status == TrackerHomeStatus.None) colors else colors.keptFace()
+    val card = MomentumCardColors(container = face.container, content = face.onContainer, border = face.ledge, ledge = face.ledge)
     MomentumCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(HomeRowDefaults.Height),
-        colors = MomentumCardColors(container = face.container, content = face.onContainer, border = face.ledge, ledge = face.ledge),
+        colors = card,
+        selected = selected,
+        // The face still reports today's progress when this tracker is open beside Home.
+        selectedColors = card.copy(border = colors.label, ledge = colors.label),
         testTag = testTag,
     ) {
         Row(

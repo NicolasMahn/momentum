@@ -12,12 +12,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,27 +33,36 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import de.nicolasmahn.momentum.core.text.resolve
+import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumDialog
 import de.nicolasmahn.momentum.core.ui.MomentumDialogAction
-import de.nicolasmahn.momentum.core.text.resolve
+import de.nicolasmahn.momentum.core.ui.PageWidth
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.ViewColors
 import de.nicolasmahn.momentum.core.ui.ViewTheme
+import de.nicolasmahn.momentum.core.ui.firstPane
+import de.nicolasmahn.momentum.core.ui.lastPane
 import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.domain.time.TimeSession
 import de.nicolasmahn.momentum.domain.time.minutesAt
 import de.nicolasmahn.momentum.feature.mo.Mo
+import de.nicolasmahn.momentum.feature.mo.MoAspectRatio
+import de.nicolasmahn.momentum.feature.mo.MoHeadroom
 import de.nicolasmahn.momentum.feature.mo.MoLook
 import kotlinx.coroutines.delay
 
@@ -131,7 +143,7 @@ internal fun TimeSessionHost(
 
 /**
  * A calm room to stay in: Mo keeping company using the configured motif, how long
- * this has been going on in small type, and one way out. Nothing on it moves except Mo's quiet
+ * this has been going on, and one way out. Nothing on it moves except Mo's quiet
  * idle, and the count only changes once a minute, so there are no seconds to watch.
  */
 @Composable
@@ -144,41 +156,101 @@ internal fun TimeSessionScreen(
     val words = appearance.words
     val testTagPrefix = appearance.testTagPrefix
     ViewTheme(appearance.colors) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .systemBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
                 .testTag("${testTagPrefix}_session"),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Mo(look = appearance.mo, modifier = Modifier.fillMaxWidth(MoWidthFraction))
+            // A flat tablet has room for the whole scene. On short book screens the count
+            // gets the opposite page. Done stays at the bottom in either posture.
+            val split = LocalPaneSplit.current?.takeIf { it.atFold || maxWidth < 960.dp || maxHeight < 420.dp }
+            val book = split?.sideBySide == true
+
+            @Composable
+            fun Minutes() {
+                val style = if (book) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.bodyMedium
+                Text(
+                    text = words.sessionMinutes(minutes).resolve(),
+                    modifier = Modifier.testTag("${testTagPrefix}_session_minutes"),
+                    style = style,
+                    autoSize = if (book) TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = style.fontSize) else null,
+                    textAlign = TextAlign.Center,
+                    color = if (book) appearance.colors.label else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Text(
-                text = words.sessionMinutes(minutes).resolve(),
-                modifier = Modifier.testTag("${testTagPrefix}_session_minutes"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            ReservedMessage(
-                text = if (saveFailed) words.saveFailed.resolve() else null,
-                testTag = "${testTagPrefix}_session_error",
-            )
-            MomentumButton(
-                text = words.sessionDone.resolve(),
-                onClick = onDone,
-                modifier = Modifier.fillMaxWidth(),
-                variant = MomentumButtonVariant.Secondary,
-                testTag = "${testTagPrefix}_session_done",
-            )
+
+            @Composable
+            fun Done() {
+                Column(
+                    Modifier.widthIn(max = 400.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ReservedMessage(
+                        text = if (saveFailed) words.saveFailed.resolve() else null,
+                        testTag = "${testTagPrefix}_session_error",
+                        reserving = listOf(words.saveFailed.resolve()),
+                    )
+                    MomentumButton(
+                        text = words.sessionDone.resolve(),
+                        onClick = onDone,
+                        modifier = Modifier.fillMaxWidth(),
+                        variant = MomentumButtonVariant.Secondary,
+                        testTag = "${testTagPrefix}_session_done",
+                    )
+                }
+            }
+
+            Column(
+                modifier = (if (split == null) Modifier.widthIn(max = PageWidth) else Modifier.firstPane(split))
+                    .fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Reserve the action first. Even a long timer name on a short cover cannot push it off-screen.
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val width = if (book) maxWidth else maxWidth * MoWidthFraction
+                        // Balance the space above Mo's head when he has a page to himself.
+                        val below = if (book) MoHeadroom else 0f
+                        val height = minOf(width / MoAspectRatio, maxHeight / (1f + below))
+                        Mo(
+                            look = appearance.mo,
+                            modifier = Modifier.padding(bottom = height * below).width(height * MoAspectRatio),
+                        )
+                    }
+                    if (!book) Minutes()
+                }
+                if (split == null) Done()
+            }
+            if (split != null) {
+                Layout(
+                    modifier = lastPane(split).fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
+                    content = {
+                        if (book) Minutes()
+                        Done()
+                    },
+                ) { children, constraints ->
+                    // Centre the count on the page. Only move it up when it would touch the action.
+                    val width = constraints.maxWidth
+                    val height = constraints.maxHeight
+                    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                    val action = children.last().measure(loose)
+                    val foot = height - action.height
+                    val count = if (book) children.first().measure(loose.copy(maxHeight = foot)) else null
+                    layout(width, height) {
+                        if (count != null) {
+                            count.place((width - count.width) / 2, minOf((height - count.height) / 2, foot - count.height))
+                        }
+                        action.place((width - action.width) / 2, foot)
+                    }
+                }
+            }
         }
     }
 }

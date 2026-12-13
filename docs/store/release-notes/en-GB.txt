@@ -1,5 +1,5 @@
-New, in beta: record a run or ride with GPS. In Settings, switch on “GPS recording” for an activity, then press “Start recording”: distance, time, speed and your route on a map. Miles and pounds are under the list of activities. Entries have no pencil: remove one and log it again.
+Tablets and foldables show the calendar beside your entry. Pin Home or use the Settings sidebar.
 
-Edit examples before you save them; “Save selection” adds only the trackers you’ve switched on. Each sport has a routine button and a duration switch.
+GPS recording (beta) for runs and rides shows distance, time, speed and a map. Enable it in Settings. Miles and pounds are below the activity list. To fix an entry, remove it and log it again.
 
-Under Streak, set a weekly goal for days without each substance.
+Edit examples before saving. Only enabled trackers go to Home. Each sport has a routine and optional duration. Set weekly goals for days without each substance.

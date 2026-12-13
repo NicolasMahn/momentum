@@ -1,6 +1,16 @@
 package de.nicolasmahn.momentum.app
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
+import de.nicolasmahn.momentum.core.ui.PageWidth
+import de.nicolasmahn.momentum.core.ui.firstPane
+import de.nicolasmahn.momentum.core.ui.lastPane
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -114,6 +124,8 @@ internal fun HomeScreen(
     onTalkToAgent: () -> Unit = {},
     /** The views whose miss broke a lost streak, offered to be filled in. */
     lossBackfills: List<MoBackfill> = emptyList(),
+    pinnedTracker: TrackerRef? = null,
+    onPinHome: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val activityCards = if (featureVisibility.isVisible(DashboardFeature.Activity)) listOf(
@@ -156,70 +168,100 @@ internal fun HomeScreen(
         }
     }
 
-    Box(modifier.fillMaxSize()) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = HomePadding, vertical = 12.dp),
-        ) {
-            // Mo keeps the same share of the screen however many views there are; the rows scroll under him.
-            val moHeight = (maxHeight * MoShare - ScoreBarHeight).coerceAtLeast(MinimumMoHeight)
-            val roomForNoticeIcons = maxWidth >= 220.dp * LocalDensity.current.fontScale
+    val split = LocalPaneSplit.current
+    val rowsScroll = rememberScrollState()
 
+    @Composable
+    fun Header(height: Dp, lift: Dp = 0.dp) {
+        MoHeader(
+            mood,
+            moHeight = height.coerceAtLeast(0.dp),
+            angry = moIsAngry,
+            scene = moScene,
+            celebrate = celebrateMo,
+            saveTurn = moSaveTurn,
+            onCelebrated = onMoCelebrated,
+            onOpenStreak = onOpenStreak,
+            lift = lift,
+        )
+    }
+
+    @Composable
+    fun Rows(modifier: Modifier) {
+        BoxWithConstraints(modifier.fillMaxWidth()) {
+            val roomForNoticeIcons = maxWidth >= 220.dp * LocalDensity.current.fontScale
             Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(HomeGap),
+                modifier = Modifier.fillMaxWidth()
+                    .momentumScrollFades(rowsScroll, bleed = HomePadding)
+                    .verticalScroll(rowsScroll),
+                verticalArrangement = Arrangement.spacedBy(HomeRowDefaults.Gap, Alignment.CenterVertically),
             ) {
-                MoHeader(
-                    mood,
-                    moHeight,
-                    angry = moIsAngry,
-                    scene = moScene,
-                    celebrate = celebrateMo,
-                    saveTurn = moSaveTurn,
-                    onCelebrated = onMoCelebrated,
-                    onOpenStreak = onOpenStreak,
-                    lift = MoLift,
-                )
-                // The rows scroll on their own, so Mo and the bar stay where they are, and they fade
-                // out at an edge with more beyond it, across the whole screen.
-                val rowsScroll = rememberScrollState()
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        // Mo stands lifted, so his floor reaches down to here; the rows keep clear of it.
-                        .padding(top = RowsClearance)
-                        .momentumScrollFades(rowsScroll, bleed = HomePadding)
-                        .verticalScroll(rowsScroll),
-                    verticalArrangement = Arrangement.spacedBy(HomeRowDefaults.Gap),
-                ) {
-                    order.forEach { index ->
-                        val row = unsorted[index]
-                        val identity = row.identity()
-                        val title = row.title()
-                        if (row.ref == createdTracker) CreatedNotice(title, roomForNoticeIcons, onEditCreated)
-                        HomeRow(
-                            title = title,
-                            icon = identity.icon,
-                            colors = identity.colors,
-                            picture = pictures[row.ref] ?: HomeDayPicture.Empty,
-                            status = row.status,
-                            onClick = row.onClick,
-                            testTag = row.testTag,
-                        )
-                    }
-                    // Keep the first record in reach even on small screens.
-                    backupPrompt()
+                order.forEach { index ->
+                    val row = unsorted[index]
+                    val identity = row.identity()
+                    val title = row.title()
+                    if (row.ref == createdTracker) CreatedNotice(title, roomForNoticeIcons, onEditCreated)
+                    HomeRow(
+                        title = title,
+                        icon = identity.icon,
+                        colors = identity.colors,
+                        picture = pictures[row.ref] ?: HomeDayPicture.Empty,
+                        status = row.status,
+                        onClick = row.onClick,
+                        testTag = row.testTag,
+                        selected = pinnedTracker?.let { row.ref == it },
+                    )
+                }
+                backupPrompt()
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     MomentumButton(
                         text = stringResource(R.string.settings_new),
                         onClick = onTrackNew,
                         variant = MomentumButtonVariant.Quiet,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.weight(1f),
                         testTag = "home_new",
                     )
+                    if (split?.sideBySide == true && order.isNotEmpty() && onPinHome != null) {
+                        HomePinButton(pinned = false) {
+                            onPinHome()
+                            unsorted[order.first()].onClick()
+                        }
+                    }
                 }
-                HomeBottomBar(onOpenStatistics = onOpenStatistics, onOpenSettings = onOpenSettings)
+            }
+        }
+    }
+
+    Box(modifier.fillMaxSize()) {
+        val page = Modifier.widthIn(max = PageWidth).fillMaxSize().padding(horizontal = HomePadding, vertical = 12.dp)
+        if (split != null) {
+            Box(Modifier.firstPane(split).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Column(page, verticalArrangement = Arrangement.spacedBy(HomeGap)) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { Header(maxHeight - ScoreBarHeight) }
+                    if (split.sideBySide) HomeBottomBar(onOpenStatistics, onOpenSettings)
+                }
+            }
+            Box(lastPane(split).fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(page, verticalArrangement = Arrangement.spacedBy(HomeGap, Alignment.CenterVertically)) {
+                    Rows(Modifier.weight(1f, fill = false))
+                    if (!split.sideBySide) HomeBottomBar(onOpenStatistics, onOpenSettings)
+                }
+            }
+        } else {
+            BoxWithConstraints(page) {
+                val share = when {
+                    pinnedTracker != null -> 0.28f
+                    maxWidth >= 560.dp -> 0.36f
+                    else -> MoShare
+                }
+                val moHeight = (maxHeight * share - ScoreBarHeight)
+                    .coerceAtLeast(if (pinnedTracker == null) MinimumMoHeight else 64.dp)
+                    .coerceAtMost(maxHeight - ScoreBarHeight - BottomBarHeight - HomeRowDefaults.Height - HomeGap * 2)
+                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(HomeGap)) {
+                    Header(moHeight, minOf(MoLift, moHeight.coerceAtLeast(0.dp) / 4))
+                    Rows(Modifier.weight(1f).padding(top = RowsClearance))
+                    HomeBottomBar(onOpenStatistics, onOpenSettings)
+                }
             }
         }
         // Drawn over all of Home, its padding included, and laid out by nothing, so Home itself never moves for it.
@@ -241,6 +283,16 @@ internal fun HomeScreen(
             )
             else -> MoEventTakeover(moEvent, mood, onDone = onMoEventDone)
         }
+    }
+}
+
+@Composable
+internal fun HomePinButton(pinned: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.testTag("pin_home")) {
+        Icon(
+            imageVector = if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+            contentDescription = stringResource(if (pinned) R.string.app_unpin_home else R.string.app_pin_home),
+        )
     }
 }
 

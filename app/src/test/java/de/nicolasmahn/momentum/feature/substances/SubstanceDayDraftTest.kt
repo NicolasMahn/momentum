@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.substances
 
+import androidx.compose.runtime.saveable.SaverScope
 import de.nicolasmahn.momentum.core.format.parseMetricNumber
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
@@ -16,6 +17,25 @@ import de.nicolasmahn.momentum.domain.substance.SubstanceNoneDay
 import org.junit.Assert.assertSame
 
 class SubstanceDayDraftTest {
+    @Test
+    fun restoringAnEditKeepsItsOriginalRecordsForConflictChecks() {
+        val date = "2026-09-16"
+        val first = log("a", SubstanceKind.ALCOHOL, date, 200L, 2.0)
+        val second = log("b", SubstanceKind.CANNABIS, date, 100L, 0.5)
+        val state = AppState(substanceLogs = listOf(first, second), substances = SubstanceSettings.Legacy)
+        val draft = substanceDayDraft(state.substanceLogs, date, Locale.GERMAN, state.substances)
+            .updateAmount("a", "1,5")
+            .markDeleted("b")
+        val saver = substanceDraftSaver(state.substances)
+        val saved = requireNotNull(with(saver) { SaverScope { true }.save(draft) })
+        val restored = requireNotNull(saver.restore(saved))
+        assertEquals(draft, restored)
+        assertFalse(hasSubstanceDayConflict(state, restored))
+        val newer = state.copy(substanceLogs = listOf(first.copy(timestampMillis = 300L), second))
+        assertTrue(hasSubstanceDayConflict(newer, restored))
+        assertEquals("0,5", restored.toggle(second.substanceId).rows.single { it.id == "b" }.amountText)
+    }
+
     @Test
     fun amountIsPrefilledInTheScreenLanguageAndStaysValid() {
         val log = SubstanceLog("c1", SubstanceKind.CANNABIS.id, "2026-09-16", 0L, 0.5, SubstanceAmountUnit.GRAMS)

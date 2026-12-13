@@ -53,6 +53,7 @@ import de.nicolasmahn.momentum.core.ui.LeaveGuard
 import de.nicolasmahn.momentum.core.ui.MomentaryCompletionButton
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
+import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.SelectedDayLine
@@ -397,16 +398,16 @@ internal fun ActivityLogScreen(
                 onKeep = { closeDayAsked = false },
             )
         }
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(screenScrollState)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            val current = recording
-            if (current != null && recordingPage.open) {
+        val current = recording
+        if (current != null && recordingPage.open) {
+            Column(
+                modifier = modifier
+                    .fillMaxSize()
+                    .imePadding()
+                    .verticalScroll(screenScrollState)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 RoutePanel(
                     recording = current,
                     activityLabel = rules.activity(current.activityId)?.label.orEmpty(),
@@ -424,9 +425,35 @@ internal fun ActivityLogScreen(
                         routeMessage = null
                     },
                 )
-                return@Column
             }
+            return@ViewTheme
+        }
+        MomentumPanes(
+            modifier = modifier,
+            scroll = screenScrollState,
+            verticalPadding = 12.dp,
+            detailFirst = true,
+            leading = {
+                ActivityHistory(
+                    grid = history,
+                    configuration = rules,
+                    selectedDateKey = selectedDateKey,
+                    todayKey = todayKey,
+                    onDayClick = ::selectDay,
+                )
 
+                ActivityTimeline(
+                    items = timeline,
+                    configuration = rules,
+                    dayLabel = parseDateKey(selectedDateKey)
+                        ?.let { formatDate(it, DateStyle.WeekdayDayMonth, locale) }
+                        .orEmpty(),
+                    expandedItemId = expandedTimelineItemId,
+                    onExpandedItemChange = { expandedTimelineItemId = it },
+                    onRemove = ::removeTimelineItem,
+                )
+            },
+        ) {
             SelectedDayLine(
                 selectedDateKey = selectedDateKey,
                 openingDateKey = todayKey,
@@ -625,25 +652,6 @@ internal fun ActivityLogScreen(
                     }
                 }
             }
-
-            ActivityHistory(
-                grid = history,
-                configuration = rules,
-                selectedDateKey = selectedDateKey,
-                todayKey = todayKey,
-                onDayClick = ::selectDay,
-            )
-
-            ActivityTimeline(
-                items = timeline,
-                configuration = rules,
-                dayLabel = parseDateKey(selectedDateKey)
-                    ?.let { formatDate(it, DateStyle.WeekdayDayMonth, locale) }
-                    .orEmpty(),
-                expandedItemId = expandedTimelineItemId,
-                onExpandedItemChange = { expandedTimelineItemId = it },
-                onRemove = ::removeTimelineItem,
-            )
         }
     }
 }

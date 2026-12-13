@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumButton
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.core.ui.theme.enableDarkEdgeToEdge
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.LoggedViewKind
@@ -91,7 +90,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             // A pending restore must recover before any screen can load defaults or write new data.
             setContent {
-                WorkoutTrackerTheme {
+                RecoveryWindow {
                     androidx.compose.foundation.layout.Column {
                         androidx.compose.material3.Text(stringResource(R.string.app_open_failed_message))
                         MomentumButton(
@@ -110,7 +109,7 @@ class MainActivity : AppCompatActivity() {
         val repository = PreferencesTrackerRepository(applicationContext)
         val initialState = repository.loadIfReadable()
         if (initialState == null) {
-            setContent { WorkoutTrackerTheme { UnreadableRecordsScreen(onRetry = ::recreate) } }
+            setContent { RecoveryWindow { UnreadableRecordsScreen(onRetry = ::recreate) } }
             return
         }
         trackerRepository = repository
@@ -163,7 +162,7 @@ class MainActivity : AppCompatActivity() {
         val firstStartWaits = firstStart.waitsFor(initialState, initialFeatureVisibility, initialReminderSettings.workout)
 
         setContent {
-            WorkoutTrackerTheme {
+            MainWindow {
                 var firstStartOpen by remember { mutableStateOf(firstStartWaits) }
                 var example by rememberSaveable { mutableStateOf<Example?>(null) }
 
@@ -226,7 +225,7 @@ class MainActivity : AppCompatActivity() {
                                 },
                             )
                         }
-                        return@WorkoutTrackerTheme
+                        return@MainWindow
                     }
                 }
 

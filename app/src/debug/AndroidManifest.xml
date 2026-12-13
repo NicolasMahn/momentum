@@ -13,6 +13,7 @@
         -->
         <activity
             android:name=".gallery.GalleryActivity"
+            android:configChanges="screenLayout|screenSize|smallestScreenSize|orientation|density"
             android:exported="true"
             android:label="@string/gallery_label"
             android:taskAffinity="de.nicolasmahn.momentum.gallery"

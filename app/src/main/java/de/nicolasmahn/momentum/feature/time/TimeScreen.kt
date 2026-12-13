@@ -5,17 +5,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreTime
@@ -59,6 +55,8 @@ import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.SelectedDayLine
+import de.nicolasmahn.momentum.core.ui.DiscardChangesDialog
+import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.DayChangeResult
@@ -128,7 +126,8 @@ private fun TimeDays(
     // Kept across process death with what is typed. It sits inside the view's own key and is never
     // keyed on today, so it is neither another view's nor dropped when the day changes.
     var selectedDateKey by rememberSaveable { mutableStateOf(todayKey) }
-    var minutesProblem by remember { mutableStateOf<MinutesError?>(null) }
+    var pendingDateKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var minutesProblem by remember(selectedDateKey) { mutableStateOf<MinutesError?>(null) }
     // Never a preset: a number already in the field would be minutes nobody recorded. Typed minutes
     // belong to the date they were typed for, so another date starts empty.
     var minutesText by rememberSaveable(selectedDateKey) { mutableStateOf("") }
@@ -171,12 +170,35 @@ private fun TimeDays(
 
     ViewTheme(presentation.colors) {
         GuardUnsavedWork(minutesText.isNotEmpty(), leave, testTag = "${testTagPrefix}_discard")
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        pendingDateKey?.let { date ->
+            DiscardChangesDialog(
+                testTag = "${testTagPrefix}_discard",
+                onDiscard = {
+                    pendingDateKey = null
+                    selectedDateKey = date
+                },
+                onKeep = { pendingDateKey = null },
+            )
+        }
+        MomentumPanes(
+            detailFirst = true,
+            leading = {
+                TimeHistory(
+                    window = historyWindow,
+                    words = words,
+                    selectedDateKey = selectedDateKey,
+                    todayKey = todayKey,
+                    testTagPrefix = testTagPrefix,
+                    onDayClick = { day ->
+                        when {
+                            selectedDateKey == day.dateKey -> Unit
+                            minutesText.isNotEmpty() -> pendingDateKey = day.dateKey
+                            else -> selectedDateKey = day.dateKey
+                        }
+                    },
+                    covers = covers,
+                )
+            },
         ) {
             // The week, the action and its message line are one group, closer to each other than
             // to the calendar, so the empty message slot opens no band of dead space above it.
@@ -343,20 +365,6 @@ private fun TimeDays(
                     },
                 )
             }
-
-            TimeHistory(
-                window = historyWindow,
-                words = words,
-                selectedDateKey = selectedDateKey,
-                todayKey = todayKey,
-                testTagPrefix = testTagPrefix,
-                onDayClick = { day ->
-                    selectedDateKey = day.dateKey
-                    saveError = false
-                },
-                covers = covers,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }

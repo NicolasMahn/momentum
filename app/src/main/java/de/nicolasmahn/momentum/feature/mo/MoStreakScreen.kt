@@ -12,14 +12,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.ui.glyph
 import de.nicolasmahn.momentum.domain.holiday.DayOff
 import de.nicolasmahn.momentum.feature.checklist.presentation
@@ -104,27 +102,26 @@ internal fun MoStreakScreen(
     /** Shares the streak as a picture: only its days and level, never anything recorded. */
     onShare: (() -> Unit)? = null,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(28.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            StreakAndFreezes(mood.streak)
-            ThisWeeksDays(mood)
-            if (onShare != null) {
-                MomentumButton(
-                    text = stringResource(R.string.mo_streak_share),
-                    onClick = onShare,
-                    modifier = Modifier.fillMaxWidth(),
-                    variant = MomentumButtonVariant.Secondary,
-                    icon = Icons.Rounded.Share,
-                    testTag = "streak_share",
-                )
+    MomentumPanes(
+        modifier = modifier,
+        spacing = 28.dp,
+        leading = {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                StreakAndFreezes(mood.streak)
+                ThisWeeksDays(mood)
+                if (onShare != null) {
+                    MomentumButton(
+                        text = stringResource(R.string.mo_streak_share),
+                        onClick = onShare,
+                        modifier = Modifier.fillMaxWidth(),
+                        variant = MomentumButtonVariant.Secondary,
+                        icon = Icons.Rounded.Share,
+                        testTag = "streak_share",
+                    )
+                }
             }
-        }
+        },
+    ) {
         TokenShelf(mood, banks)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Rule(R.string.mo_rule_done, R.string.mo_rule_done_effect) { drawStreakCoin() }

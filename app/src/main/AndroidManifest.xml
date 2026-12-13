@@ -32,19 +32,16 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.WorkoutTracker">
         <!--
-        A language change recomposes in place instead of recreating the activity, so unsaved drafts
-        and a running reading session stay on screen. The first app-language change after launch
-        also reports a screenLayout difference, so that has to be handled alongside the locale.
+        Compose handles the app language, resizing and moving between displays in place. A fold
+        can change density as well as size while a draft or a timed session is open.
         -->
         <activity
             android:name=".app.MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.WorkoutTracker"
-            android:configChanges="locale|layoutDirection|screenLayout"
-            android:windowSoftInputMode="adjustResize"
-            tools:ignore="LockedOrientationActivity" />
+            android:configChanges="locale|layoutDirection|screenLayout|screenSize|smallestScreenSize|orientation|density"
+            android:windowSoftInputMode="adjustResize" />
 
         <!--
         The launcher entry keeps the name the activity had while the code lived in

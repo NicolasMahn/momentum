@@ -2,15 +2,11 @@ package de.nicolasmahn.momentum.feature.checklist
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +18,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.format.dateText
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.time.nowMillis
@@ -66,10 +64,13 @@ import de.nicolasmahn.momentum.domain.checklist.recordOn
 import de.nicolasmahn.momentum.domain.checklist.setCheckpointRecord
 import de.nicolasmahn.momentum.domain.checklist.setDayRecord
 import de.nicolasmahn.momentum.domain.checklist.tickOf
+import de.nicolasmahn.momentum.domain.checklist.ticks
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.trackerRef
 import de.nicolasmahn.momentum.domain.settings.ViewRef
 import de.nicolasmahn.momentum.core.ui.LocalDayCovers
+import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
+import de.nicolasmahn.momentum.core.ui.PageWidth
 
 /**
  * One screen for every checklist: pick a day in the calendar, tick what was done, save. The
@@ -102,7 +103,16 @@ internal fun ChecklistScreen(
     leave: LeaveGuard = LeaveGuard.None,
 ) {
     // A draft belongs to one checklist: opening another one, even at the same place, starts afresh.
-    key(checklist.id) { ChecklistForm(state, checklist, onStateChange, todayKey, daysOff, testTagPrefix, initialDateKey, onInitialDateConsumed, checkpointTokens, leave) }
+    key(checklist.id) {
+        BoxWithConstraints {
+            // A cover is short, while on a portrait tablet the full-width calendar is tall.
+            val compact = LocalPaneSplit.current != null || maxHeight < 640.dp || maxWidth >= PageWidth
+            ChecklistForm(
+                state, checklist, onStateChange, todayKey, daysOff, testTagPrefix, initialDateKey,
+                onInitialDateConsumed, checkpointTokens, leave, compact,
+            )
+        }
+    }
 }
 
 @Composable
@@ -117,17 +127,20 @@ private fun ChecklistForm(
     onInitialDateConsumed: () -> Unit,
     checkpointTokens: CheckpointTokens?,
     leave: LeaveGuard,
+    compact: Boolean,
 ) {
     val presentation = checklist.presentation()
     // The day picked survives the activity being recreated, as a correction must stay on its day.
     var selectedDateKey by rememberSaveable { mutableStateOf(checklist.openingDayKey(todayKey)) }
     val persistedSelection = checklistSelection(state, checklist, selectedDateKey, daysOff)
-    var selection by remember(
+    var marks by rememberSaveable(
         selectedDateKey,
         persistedSelection.progress,
         persistedSelection.persisted,
         persistedSelection.hasPersistedRecord,
-    ) { mutableStateOf(persistedSelection) }
+        stateSaver = marksSaver(persistedSelection.persisted, persistedSelection.recordable.ticks),
+    ) { mutableStateOf(persistedSelection.persisted) }
+    val selection = persistedSelection.copy(selected = marks)
     var saveError by remember(selectedDateKey, persistedSelection) { mutableStateOf(false) }
     var deleteError by remember(selectedDateKey, persistedSelection) { mutableStateOf(false) }
     val history = remember(checklist, state.checklistDays, todayKey, daysOff) {
@@ -135,7 +148,7 @@ private fun ChecklistForm(
     }
     // A checkpoint's unsaved ticks live in its own form, keyed on the selected date. Moving the date
     // replaces them, so the screen only follows a new day while no form has changes.
-    var unsavedCheckpoints by remember { mutableStateOf(emptySet<String>()) }
+    var unsavedCheckpoints by rememberSaveable(selectedDateKey) { mutableStateOf(emptySet<String>()) }
     val severalCheckpoints = checklist.checkpoints.size > 1
     // A notification's day moves an untouched screen, as the new day at 04:00 does below. A screen
     // holding unsaved ticks stays as it is; the request is answered either way.
@@ -157,7 +170,7 @@ private fun ChecklistForm(
     )
     val unsaved = selection.hasChanges || unsavedCheckpoints.isNotEmpty()
     // Another day replaces the ticks not saved yet, so a tap on one asks first while there are any.
-    var pendingDateKey by remember { mutableStateOf<String?>(null) }
+    var pendingDateKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun openDay(dateKey: String) {
         selectedDateKey = dateKey
@@ -171,12 +184,25 @@ private fun ChecklistForm(
         pendingDateKey?.let { dateKey ->
             DiscardChangesDialog(testTag = "${testTagPrefix}_discard", onDiscard = { openDay(dateKey) }, onKeep = { pendingDateKey = null })
         }
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        MomentumPanes(
+            detailFirst = true,
+            leading = {
+                ChecklistHistory(
+                    days = history,
+                    identity = presentation,
+                    selectedDateKey = selectedDateKey,
+                    todayKey = todayKey,
+                    testTagPrefix = testTagPrefix,
+                    covers = LocalDayCovers.current[ViewRef.Checklist(checklist.id).trackerRef].orEmpty(),
+                    onDayClick = { day ->
+                        when {
+                            day.dateKey == selectedDateKey -> Unit
+                            unsaved -> pendingDateKey = day.dateKey
+                            else -> openDay(day.dateKey)
+                        }
+                    },
+                )
+            },
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -220,12 +246,13 @@ private fun ChecklistForm(
                         testTag = "${testTagPrefix}_delete_error",
                     )
                 } else if (severalCheckpoints) {
-                    // Without boxes the checkpoints need real air between them to stay distinct.
-                    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    // The reserved message already separates the checkpoints on a short page.
+                    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 24.dp)) {
                         forms.forEach { persisted ->
                             key(persisted.checkpoint.id) {
                                 CheckpointForm(
                                     persisted = persisted,
+                                    compact = compact,
                                     weekItems = selection.progress.weekItems,
                                     dateKey = selectedDateKey,
                                     onSave = { selected ->
@@ -271,7 +298,7 @@ private fun ChecklistForm(
                                 mark = selection.markOf(tick),
                                 testTag = "${testTagPrefix}_status_${item.id}",
                                 onToggle = {
-                                    selection = selection.toggle(tick)
+                                    marks = selection.toggle(tick).selected
                                     saveError = false
                                 },
                             )
@@ -361,26 +388,22 @@ private fun ChecklistForm(
                     )
                 }
             }
-
-            ChecklistHistory(
-                days = history,
-                identity = presentation,
-                selectedDateKey = selectedDateKey,
-                todayKey = todayKey,
-                testTagPrefix = testTagPrefix,
-                covers = LocalDayCovers.current[ViewRef.Checklist(checklist.id).trackerRef].orEmpty(),
-                onDayClick = { day ->
-                    when {
-                        day.dateKey == selectedDateKey -> Unit
-                        unsaved -> pendingDateKey = day.dateKey
-                        else -> openDay(day.dateKey)
-                    }
-                },
-            )
-            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
+
+/** Only carry a draft over the same saved facts. An edit made elsewhere must win over a stale form. */
+private fun marksSaver(stored: DayRecord, available: Set<String>) = listSaver<DayRecord, List<String>>(
+    save = { draft ->
+        if (draft == stored) emptyList()
+        else listOf(stored.ticks.toList(), stored.misses.toList(), draft.ticks.toList(), draft.misses.toList())
+    },
+    restore = { (ticks, misses, picked, skipped) ->
+        if (ticks.toSet() == stored.ticks && misses.toSet() == stored.misses &&
+            available.containsAll(picked) && available.containsAll(skipped)
+        ) DayRecord(picked.toSet(), skipped.toSet()) else null
+    },
+)
 
 /**
  * Removes the selected day's record. It keeps its slot on days with nothing saved, so moving
@@ -424,6 +447,7 @@ private class CheckpointToken(
 @Composable
 private fun CheckpointForm(
     persisted: CheckpointSelection,
+    compact: Boolean,
     weekItems: List<WeekItemProgress>,
     dateKey: String,
     onSave: (DayRecord) -> Boolean,
@@ -432,7 +456,12 @@ private fun CheckpointForm(
     onUnsavedChange: (Boolean) -> Unit,
     token: CheckpointToken? = null,
 ) {
-    var selection by remember(dateKey, persisted) { mutableStateOf(persisted) }
+    var marks by rememberSaveable(
+        dateKey,
+        persisted,
+        stateSaver = marksSaver(persisted.persisted, persisted.recordableTicks),
+    ) { mutableStateOf(persisted.persisted) }
+    val selection = persisted.copy(selected = marks)
     var saveError by remember(dateKey, persisted) { mutableStateOf(false) }
     val currentOnUnsavedChange by rememberUpdatedState(onUnsavedChange)
     LaunchedEffect(selection.hasChanges) { currentOnUnsavedChange(selection.hasChanges) }
@@ -442,7 +471,7 @@ private fun CheckpointForm(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("${testTagPrefix}_card"),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp),
     ) {
         val label = persisted.checkpoint.label
         if (label != null || token != null) {
@@ -460,11 +489,12 @@ private fun CheckpointForm(
             val tick = tickOf(selection.checkpoint.id, item.id)
             ChecklistItemRow(
                 item = item,
+                compact = compact,
                 week = weekItems.of(item),
                 mark = selection.markOf(tick),
                 testTag = "${testTagPrefix}_${item.id}",
                 onToggle = {
-                    selection = selection.toggle(tick)
+                    marks = selection.toggle(tick).selected
                     saveError = false
                 },
             )
@@ -559,9 +589,11 @@ private fun ChecklistItemRow(
     mark: ItemMark,
     testTag: String,
     onToggle: () -> Unit,
+    compact: Boolean = false,
 ) {
     MomentumCheckboxRow(
         look = mark.look,
+        compact = compact,
         onCheckedChange = { onToggle() },
         stateDescription = when (mark) {
             ItemMark.Assumed -> stringResource(R.string.checklist_item_assumed_done)

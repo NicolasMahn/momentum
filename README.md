@@ -46,6 +46,7 @@ Connected tests run only on an emulator, or on a phone you list in `~/.config/mo
 - [`AGENTS.md`](AGENTS.md) holds the project's rules. They are written for the AI agents that do most of the work, and they are the fastest way for a person to learn how the code is meant to be.
 - [`docs/glossary.md`](docs/glossary.md) fixes the words Momentum uses for its own ideas.
 - [`docs/configurable-views.md`](docs/configurable-views.md) and [`docs/tracker-modules.md`](docs/tracker-modules.md) describe how a tracker is configured and stored.
+- [`docs/adaptive-layouts.md`](docs/adaptive-layouts.md) explains how screens use extra space and how to try folds in the emulator.
 - [`docs/data-durability.md`](docs/data-durability.md) describes backups and what they protect against.
 - [`docs/mo.md`](docs/mo.md) and [`docs/mo-acts.md`](docs/mo-acts.md) describe Mo and how his animations are made.
 

@@ -1,20 +1,14 @@
 package de.nicolasmahn.momentum.feature.measurement
 
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.time.isValidDateKey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -228,13 +222,22 @@ private fun MeasurementDays(
 
     ViewTheme(presentation.colors) {
         GuardUnsavedWork(draft.isDirty, leave, testTag = "measurement_discard")
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+        MomentumPanes(
+            spacing = 24.dp,
+            detailFirst = true,
+            leading = {
+                MeasurementHistory(
+                    window = historyWindow,
+                    selectedDateKey = draft.dateKey,
+                    onDateSelected = ::requestDate,
+                    words = words,
+                    chartSpacing = measurement.chartSpacing,
+                    selectedValue = selectedLog?.value,
+                    range = historyRange,
+                    onRangeChange = { historyRange = it },
+                    colors = presentation.colors,
+                )
+            },
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -336,18 +339,6 @@ private fun MeasurementDays(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            MeasurementHistory(
-                window = historyWindow,
-                selectedDateKey = draft.dateKey,
-                onDateSelected = ::requestDate,
-                words = words,
-                chartSpacing = measurement.chartSpacing,
-                selectedValue = selectedLog?.value,
-                range = historyRange,
-                onRangeChange = { historyRange = it },
-                colors = presentation.colors,
-            )
-            Spacer(Modifier.height(8.dp))
         }
 
         pendingDateKey?.let { dateKey ->

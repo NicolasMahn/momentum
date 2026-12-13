@@ -1,5 +1,5 @@
-Neu, als Beta: Läufe und Fahrten mit GPS aufzeichnen. Schalte in den Einstellungen bei einer Aktivität „GPS-Aufzeichnung“ ein und tippe auf „Aufzeichnung starten“: Strecke, Zeit, Geschwindigkeit und der Weg auf einer Karte. Meilen und Pfund stehen unter der Aktivitätenliste. Einträge haben keinen Stift mehr: entfernen und neu eintragen.
+Tablets und Faltgeräte zeigen Kalender und Eintrag nebeneinander. Du kannst die Startseite anheften. Die Einstellungen haben eine Seitenleiste.
 
-Beispiele kannst du vor dem Speichern bearbeiten. Jede Sportart hat eine Routine und einen Schalter für die Dauer.
+Aktiviere GPS (Beta) für Läufe und Fahrten in den Einstellungen. Sieh Strecke, Zeit, Tempo und Karte. Meilen und Pfund stehen unter der Aktivitätenliste. Einträge zum Korrigieren löschen und neu erfassen.
 
-Lege unter „Streak“ Tage ohne Konsum fest.
+Bearbeite Beispiele vor dem Speichern. Jede Sportart hat eine Routine und eine optionale Dauer. Lege Wochenziele für Tage ohne Konsum fest.

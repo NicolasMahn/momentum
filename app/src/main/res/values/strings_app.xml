@@ -2,6 +2,8 @@
 <!-- The app shell: navigation, Home and the screens shown when records cannot be opened. -->
 <resources>
     <string name="app_back">Back</string>
+    <string name="app_pin_home">Pin Home</string>
+    <string name="app_unpin_home">Unpin Home</string>
     <string name="app_workout_saved">Workout saved</string>
     <string name="app_workout_finished">Workout finished</string>
 

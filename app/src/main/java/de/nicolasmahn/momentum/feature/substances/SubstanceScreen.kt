@@ -4,15 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -26,6 +22,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.format.dateText
 import de.nicolasmahn.momentum.core.locale.currentLocale
 import de.nicolasmahn.momentum.core.text.resolve
@@ -68,6 +67,8 @@ import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.substance.Substance
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.SubstanceLog
+import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.deleteSubstanceLog
 import de.nicolasmahn.momentum.domain.substance.canSayNoSubstanceOn
 import de.nicolasmahn.momentum.domain.substance.deleteSubstanceNoneDay
@@ -100,8 +101,10 @@ internal fun SubstanceScreen(
     fun draftOf(state: AppState, dateKey: String) = substanceDayDraft(state.substanceLogs, dateKey, locale, substances, state.substanceNoneDays)
     // It opens on the day the check-in asks about, the one the streak judges now; see substanceAskedDay.
     fun askedKey(todayKey: String) = substanceAskedDay(LocalDate.parse(todayKey)).toString()
-    var draft by remember { mutableStateOf(draftOf(state, askedKey(todayKey))) }
-    var pendingDateKey by remember { mutableStateOf<String?>(null) }
+    var draft by rememberSaveable(stateSaver = substanceDraftSaver(substances)) {
+        mutableStateOf(draftOf(state, askedKey(todayKey)))
+    }
+    var pendingDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var invalidAmountKeys by remember { mutableStateOf(emptySet<String>()) }
     var saveError by remember { mutableStateOf(false) }
     var removeError by remember { mutableStateOf(false) }
@@ -114,7 +117,7 @@ internal fun SubstanceScreen(
         substanceHistoryWindow(state.substanceLogs, todayKey, substances, state.substanceNoneDays)
     }
     val featurePresentation = substances.viewIdentity()
-    var detailsExpanded by remember(draft.dateKey) {
+    var detailsExpanded by rememberSaveable(draft.dateKey) {
         mutableStateOf(draft.needsDetails(substances))
     }
 
@@ -215,13 +218,26 @@ internal fun SubstanceScreen(
 
     ViewTheme(featurePresentation.colors) {
         GuardUnsavedWork(draft.isDirty, leave, testTag = "substance_discard")
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+        MomentumPanes(
+            scroll = scrollState,
+            spacing = 24.dp,
+            detailFirst = true,
+            leading = {
+                // The tiles are the calendar's legend, so they sit close to it and keep the full gap
+                // to the editor above, where the reserved error line already holds a space open.
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SubstanceSummary(window)
+                    SubstanceHistory(
+                        window = window,
+                        selectedDateKey = draft.dateKey,
+                        todayKey = todayKey,
+                        onDayClick = { day -> requestDateChange(day.dateKey) },
+                    )
+                }
+            },
         ) {
             Column(
                 modifier = Modifier
@@ -383,22 +399,6 @@ internal fun SubstanceScreen(
                     testTag = "substance_save_error",
                 )
             }
-
-            // The tiles are the calendar's legend, so they sit close to it and keep the full gap
-            // to the editor above, where the reserved error line already holds a space open.
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SubstanceSummary(window)
-                SubstanceHistory(
-                    window = window,
-                    selectedDateKey = draft.dateKey,
-                    todayKey = todayKey,
-                    onDayClick = { day -> requestDateChange(day.dateKey) },
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
         }
 
         pendingDateKey?.let { targetDateKey ->
@@ -507,6 +507,47 @@ private fun SubstanceDetails(
 
 /** Three to a row, as the three always were. */
 private const val LoggingColumns = 3
+
+/** A restored edit must still be checked against the logs it opened on, even after a refresh. */
+internal fun substanceDraftSaver(substances: SubstanceSettings) = listSaver<SubstanceDayDraft, Any>(
+    save = { draft ->
+        fun rows(items: List<SubstanceDayRow>) = items.map { listOf(it.key, it.id, it.substanceId, it.amountText) }
+        val originals = draft.originalRows.mapNotNull { it.id?.let(draft::originalLog) }
+        listOf(
+            draft.dateKey, rows(draft.rows), draft.none, draft.deletedIds.toList(),
+            rows(draft.originalRows), draft.wasNone,
+            originals.map { listOf(it.id, it.substanceId, it.timestampMillis, it.amount, it.amountUnit?.storageId) },
+        )
+    },
+    restore = { saved ->
+        fun rows(value: Any) = (value as List<*>).map {
+            val row = it as List<*>
+            SubstanceDayRow(row[0] as String, row[1] as String?, row[2] as String, row[3] as String)
+        }
+        val date = saved[0] as String
+        val logs = (saved[6] as List<*>).map {
+            val log = it as List<*>
+            SubstanceLog(
+                id = log[0] as String,
+                substanceId = log[1] as String,
+                dateKey = date,
+                timestampMillis = log[2] as Long,
+                amount = log[3] as Double?,
+                amountUnit = (log[4] as String?)?.let(SubstanceAmountUnit::fromStorageId),
+            )
+        }
+        SubstanceDayDraft(
+            dateKey = date,
+            rows = rows(saved[1]),
+            none = saved[2] as Boolean,
+            deletedIds = (saved[3] as List<*>).mapTo(mutableSetOf()) { it as String },
+            originalRows = rows(saved[4]),
+            originalNone = saved[5] as Boolean,
+            originalLogs = logs.associateBy { it.id },
+            order = substances.all.withIndex().associate { it.value.id to it.index },
+        )
+    },
+)
 
 /**
  * Whether the day holds a record no tile shows: several of one substance left by an older
