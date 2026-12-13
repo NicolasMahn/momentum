@@ -461,8 +461,14 @@ private class StatisticsExportWriter(
         if (stayingAway.isNotEmpty()) {
             val names = stayingAway.joinToString(", ") { substance ->
                 val label = text(substance.label())
-                val days = settings.stayAwayDays(substance.id)
-                if (days.size == DayOfWeek.entries.size) label else t(R.string.statistics_export_substance_days, label, weekdays(days))
+                val plan = requireNotNull(settings.stayAwayTarget(substance.id))
+                val schedule = when {
+                    plan.daysPerWeek == DayOfWeek.entries.size -> return@joinToString label
+                    plan.flexible == 0 -> weekdays(plan.fixed)
+                    plan.fixed.isEmpty() -> text(pluralText(R.plurals.substance_any_days, plan.daysPerWeek, plan.daysPerWeek))
+                    else -> text(pluralText(R.plurals.substance_including_days, plan.daysPerWeek, plan.daysPerWeek, weekdays(plan.fixed)))
+                }
+                t(R.string.statistics_export_substance_days, label, schedule)
             }
             line(t(R.string.statistics_export_staying_away, names))
         }

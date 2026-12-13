@@ -21,12 +21,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.ui.MomentumBarAction
 import de.nicolasmahn.momentum.core.ui.rememberBarExplanation
@@ -216,9 +218,8 @@ internal fun SubstanceLook(
  * name, which is the app's own word until a person types another and again once they type that
  * word back, its icon, its color and Mo's flavor. The second, under the app's word for
  * substances, holds the catalogue as tiles, each tracked or not by a tap, the person's own after
- * it, each renamable and removable while nothing was recorded of it, and whether each tracked one
- * is stayed away from or just tracked; Reminders holds the check-in, and Streak how Substances
- * counts toward the streak.
+ * it, each renamable and removable while nothing was recorded of it. Reminders holds the check-in.
+ * Streak owns the per-substance targets and how they count.
  * Changes stay on the page until Save hands the edits made to [onSave], which stores them on the
  * day it runs; saved, the page returns to the list through [onClose], unless a new substance's
  * name was typed and not added, which leaving would lose. [recorded] names the substances that
@@ -312,7 +313,6 @@ internal fun SubstanceSettingsPage(
                         }
                     }
                     AddOwnSubstance(draft)
-                    SubstanceStances(edited, ::edit)
                 }
 
                 ChecklistPage.Reminders -> CheckInEditor(
@@ -461,52 +461,39 @@ private fun AddOwnSubstance(draft: SubstanceSettingsDraft) {
 }
 
 @Composable
-internal fun SubstanceStances(settings: SubstanceSettings, onEdit: (SubstanceEdit) -> Boolean) {
-    if (settings.tracked.isEmpty()) {
-        if (LocalCreatingTracker.current) EditorNote(stringResource(R.string.setup_choose_for_days))
-        return
-    }
-    NoteText(text = stringResource(R.string.substance_settings_stance_note), testTag = "substance_settings_stance_note")
-    settings.trackedSubstances.forEach { substance ->
-        key(substance.id) { StanceEditor(substance, settings.stayAwayDays(substance.id), onEdit) }
-    }
-}
-
-/**
- * Whether one tracked substance is stayed away from, so its stat counts days without and a use of
- * it is a gap on chosen weekdays under the staying-away goal, or just tracked, so its stat says when it was last
- * logged and logging it never costs anything.
- */
-@Composable
-private fun StanceEditor(substance: Substance, days: Set<DayOfWeek>, onEdit: (SubstanceEdit) -> Boolean) {
-    val stayingAway = days.isNotEmpty()
+private fun StanceEditor(substance: Substance, target: StayAwayPlan?, onEdit: (SubstanceEdit) -> Boolean) {
+    val stayingAway = target != null
     Column(
         modifier = Modifier.testTag("substance_settings_stance_${substance.id}"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(text = substance.label().resolve(), style = MaterialTheme.typography.bodyLarge)
-        MomentumChoiceTileRow {
-            MomentumChoiceTile(
-                label = stringResource(R.string.substance_settings_staying_away),
-                selected = stayingAway,
-                onClick = { if (!stayingAway) onEdit(SubstanceEdit.StayAway(substance.id, true)) },
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                testTag = "substance_settings_staying_away_${substance.id}",
-            )
-            MomentumChoiceTile(
-                label = stringResource(R.string.substance_settings_just_tracking),
-                selected = !stayingAway,
-                onClick = { if (stayingAway) onEdit(SubstanceEdit.StayAway(substance.id, false)) },
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                testTag = "substance_settings_just_tracking_${substance.id}",
-            )
+        MomentumCheckboxRow(
+            checked = stayingAway,
+            onCheckedChange = { onEdit(SubstanceEdit.StayAway(substance.id, it)) },
+            testTag = "substance_settings_staying_away_${substance.id}",
+        ) {
+            Text(text = substance.label().resolve(), style = MaterialTheme.typography.bodyLarge)
         }
-        if (stayingAway) {
-            WeekdayToggles(
-                chosen = days,
-                testTag = { "substance_settings_day_${substance.id}_${it.value}" },
-                onChange = { onEdit(SubstanceEdit.SetStayAwayDays(substance.id, it)) },
+        if (target != null) {
+            fun choose(plan: StayAwayPlan) = onEdit(SubstanceEdit.SetStayAwayDays(substance.id, plan))
+            Text(stringResource(R.string.substance_days_per_week), style = MaterialTheme.typography.bodyMedium)
+            CountRow(
+                counts = (1..DayOfWeek.entries.size).toList(),
+                chosen = target.daysPerWeek,
+                testTag = { "substance_settings_count_${substance.id}_$it" },
+                spoken = { pluralStringResource(R.plurals.substance_stat_days_without, it, it) },
+                canChoose = { it >= target.fixed.size },
+                onChoose = { choose(target.copy(daysPerWeek = it)) },
             )
+            if (target != StayAwayPlan.Daily) {
+                Text(stringResource(R.string.substance_fixed_days), style = MaterialTheme.typography.bodyMedium)
+                WeekdayToggles(
+                    chosen = target.fixed,
+                    allowEmpty = true,
+                    testTag = { "substance_settings_day_${substance.id}_${it.value}" },
+                    onChange = { days -> choose(StayAwayPlan(maxOf(target.daysPerWeek, days.size), days)) },
+                )
+            }
         }
     }
 }
@@ -547,65 +534,39 @@ internal fun CheckInEditor(
     }
 }
 
-/**
- * How Substances counts toward the streak: Off, Logging or Staying away, with the line under the
- * tiles saying plainly what keeps a day under the choice. Staying away adds "Only log uses", the
- * dated exceptions-only setting as it is stored: checked, a day with nothing logged counts, so no
- * check-in is needed on a day without a use, as a checklist's item that logs only misses needs no
- * tick. It also says while nothing is chosen to stay away from, since such a day asks nothing.
- * While it counts, the bank's two steppers a checklist has and what an away day asks follow.
- */
 @Composable
 internal fun SubstanceStreak(settings: SubstanceSettings, today: LocalDate, onEdit: (SubstanceEdit) -> Boolean) {
     val goal = settings.goalOn(today)
     val exceptionsOnly = settings.exceptionsOnly.on(today)
     Column(
         modifier = Modifier.testTag("substance_settings_streak"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(text = stringResource(R.string.checklist_settings_rewards), style = MaterialTheme.typography.bodyLarge)
-        StreakNotes("substance_settings")
-        MomentumChoiceTileRow {
-            listOf(
-                Triple(null, R.string.substance_settings_goal_off, "off"),
-                Triple(SubstanceGoal.Logging, R.string.substance_settings_goal_logging, "logging"),
-                Triple(SubstanceGoal.StayingAway, R.string.substance_settings_goal_staying_away, "staying_away"),
-            ).forEach { (option, text, tag) ->
-                MomentumChoiceTile(
-                    label = stringResource(text),
-                    selected = goal == option,
-                    onClick = { if (goal != option) onEdit(SubstanceEdit.SetGoal(option)) },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    testTag = "substance_settings_goal_$tag",
-                )
+        StreakSwitch(
+            takesPart = goal != null,
+            testTag = "substance_settings",
+            onTakePart = { onEdit(SubstanceEdit.SetGoal(if (it) SubstanceGoal.StayingAway else null)) },
+        )
+        if (settings.tracked.isEmpty() && LocalCreatingTracker.current) {
+            EditorNote(stringResource(R.string.setup_choose_for_days))
+        } else if (settings.tracked.isNotEmpty()) {
+            Text(stringResource(R.string.substance_settings_staying_away), style = MaterialTheme.typography.titleMedium)
+            settings.trackedSubstances.forEach { substance ->
+                key(substance.id) {
+                    StanceEditor(substance, settings.stayAwayTarget(substance.id)) { edit ->
+                        val applied = onEdit(edit)
+                        // Keep existing logging streaks intact until the person edits a goal.
+                        if (applied && goal == SubstanceGoal.Logging) onEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway))
+                        applied
+                    }
+                }
             }
         }
-        // Each goal explains itself at the height of the longest explanation, so choosing a tile
-        // never moves the controls under it.
-        val explanations = listOf(
-            R.string.substance_settings_goal_off_note,
-            R.string.substance_settings_streak_note,
-            R.string.substance_settings_staying_away_note,
-            R.string.substance_settings_staying_away_check_in_note,
-        ).map { stringResource(it) }
-        ReservedMessage(
-            text = when (goal) {
-                null -> explanations[0]
-                SubstanceGoal.Logging -> explanations[1]
-                SubstanceGoal.StayingAway -> if (exceptionsOnly) explanations[2] else explanations[3]
-            },
-            testTag = "substance_settings_streak_note",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            reserving = explanations,
-        )
-        if (goal == SubstanceGoal.StayingAway) {
-            val nothingStayedAway = stringResource(R.string.substance_settings_nothing_stayed_away)
-            ReservedMessage(
-                text = nothingStayedAway.takeIf { settings.stayingAway.on(today).isEmpty() },
-                testTag = "substance_settings_nothing_stayed_away",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                reserving = listOf(nothingStayedAway),
-            )
+        if (goal == SubstanceGoal.Logging) {
+            EditorNote(stringResource(R.string.substance_settings_streak_note), testTag = "substance_settings_streak_note")
+        } else if (goal != null && settings.stayingAway.current.isEmpty()) {
+            EditorNote(stringResource(R.string.substance_settings_nothing_stayed_away), testTag = "substance_settings_nothing_stayed_away")
+        } else if (goal != null) {
             MomentumCheckboxRow(
                 checked = exceptionsOnly,
                 onCheckedChange = { onEdit(SubstanceEdit.SetExceptionsOnly(it)) },
@@ -613,6 +574,16 @@ internal fun SubstanceStreak(settings: SubstanceSettings, today: LocalDate, onEd
             ) {
                 Text(text = stringResource(R.string.substance_settings_only_uses), style = MaterialTheme.typography.bodyLarge)
             }
+            val explanations = listOf(
+                stringResource(R.string.substance_settings_staying_away_note),
+                stringResource(R.string.substance_settings_staying_away_check_in_note),
+            )
+            ReservedMessage(
+                text = explanations[if (exceptionsOnly) 0 else 1],
+                testTag = "substance_settings_streak_note",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                reserving = explanations,
+            )
         }
         val rewards = settings.rewards
         if (goal != null && rewards != null) {

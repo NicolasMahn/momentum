@@ -29,6 +29,7 @@ import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.mo.TrackerMoPolicy
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.reminder.usualNight
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
@@ -95,35 +96,41 @@ class SubstanceStayingAwayFlowTest {
         tap("new_substances_details")
         tap("new_substances_tab_streak")
         tap("substance_settings_staying_away_alcohol")
-        tap("substance_settings_day_alcohol_6")
+        tap("substance_settings_count_alcohol_2")
         tap("substance_settings_day_alcohol_7")
-        tap("substance_settings_goal_staying_away")
         composeRule.onNodeWithTag("new_substances_details_done").performClick()
         composeRule.runOnIdle { assertNull(saved) }
         composeRule.onNodeWithTag("new_substances_create").performClick()
         composeRule.runOnIdle {
             assertEquals(SubstanceGoal.StayingAway, saved?.goalOn(today))
-            assertEquals(DayOfWeek.entries.take(5).toSet(), saved?.stayAwayDays(SubstanceKind.ALCOHOL.id))
+            assertEquals(StayAwayPlan(2, setOf(DayOfWeek.SUNDAY)), saved?.stayAwayTarget(SubstanceKind.ALCOHOL.id))
         }
     }
 
     @Test
-    fun stayingAwayCanBeLimitedToSunday() {
+    fun sundayCanBeRequiredWithinAFlexibleWeek() {
         setApp()
+        fun tap(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().performClick()
         composeRule.onNodeWithTag("home_settings").performClick()
-        composeRule.onNodeWithTag("settings_group_substances").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_tab_substances").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_staying_away_cannabis").performScrollTo().performClick()
-        DayOfWeek.entries.forEach { day ->
-            val tile = composeRule.onNodeWithTag("substance_settings_day_cannabis_${day.value}")
-            tile.performScrollTo().assertIsSelected().performClick()
-            if (day == DayOfWeek.SUNDAY) tile.assertIsSelected() else tile.assertIsNotSelected()
-        }
+        tap("settings_group_substances")
+        tap("substance_settings_tab_streak")
+        tap("substance_settings_staying_away_cannabis")
+        tap("substance_settings_count_cannabis_1")
+        tap("substance_settings_day_cannabis_7")
+        tap("substance_settings_count_cannabis_2")
+        composeRule.onNodeWithTag("substance_settings_day_cannabis_7").assertIsSelected()
+        composeRule.onNodeWithTag("substance_settings_day_cannabis_1").assertIsNotSelected()
         composeRule.onNodeWithTag("substance_settings_save").performClick()
         composeRule.runOnIdle {
-            assertEquals(setOf(DayOfWeek.SUNDAY), state.substances.stayAwayDays(SubstanceKind.CANNABIS.id))
+            assertEquals(StayAwayPlan(2, setOf(DayOfWeek.SUNDAY)), state.substances.stayAwayTarget(SubstanceKind.CANNABIS.id))
             assertNull(state.substances.rewards)
         }
+        tap("settings_group_substances")
+        tap("substance_settings_tab_streak")
+        composeRule.onNodeWithTag("substance_settings_count_cannabis_2").performScrollTo().assertIsSelected()
+        tap("substance_settings_day_cannabis_7")
+        composeRule.onNodeWithTag("substance_settings_save").performClick()
+        composeRule.runOnIdle { assertEquals(StayAwayPlan(2), state.substances.stayAwayTarget(SubstanceKind.CANNABIS.id)) }
     }
 
     @Test
@@ -135,15 +142,11 @@ class SubstanceStayingAwayFlowTest {
         composeRule.onNodeWithTag("settings_group_substances").performScrollTo().performClick()
 
         composeRule.onNodeWithTag("substance_settings_tab_streak").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_goal_staying_away").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_goal_staying_away").assertIsSelected()
-        // Nothing is stayed away from yet, so Streak says so; marking cannabis among the
-        // substances takes the line away, and the goal chosen is still chosen on the way back.
+        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_rewards").assertIsOn()
         composeRule.onNodeWithTag("substance_settings_nothing_stayed_away").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("substance_settings_tab_substances").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_staying_away_cannabis").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_tab_streak").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_goal_staying_away").performScrollTo().assertIsSelected()
+        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOn()
         composeRule.onNodeWithTag("substance_settings_nothing_stayed_away").assertDoesNotExist()
         composeRule.onNodeWithTag("substance_settings_max_passes_more").performScrollTo().performClick()
         composeRule.runOnIdle { assertNull(state.substances.rewards) }
@@ -201,7 +204,8 @@ class SubstanceStayingAwayFlowTest {
 
         // The choice belongs to the staying-away goal alone.
         composeRule.onNodeWithTag(box).assertDoesNotExist()
-        composeRule.onNodeWithTag("substance_settings_goal_staying_away").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_staying_away_cannabis").performScrollTo().performClick()
         composeRule.onNodeWithTag(box).performScrollTo().assertIsOn()
             .assertTextEquals(appString(R.string.substance_settings_only_uses))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))

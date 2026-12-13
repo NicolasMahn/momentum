@@ -1371,6 +1371,7 @@ internal fun CountRow(
     onChoose: (Int) -> Boolean,
     enabled: Boolean = true,
     shown: (Int) -> Boolean = { true },
+    canChoose: (Int) -> Boolean = { true },
 ) {
     FingertipRow(counts) { count, tileModifier ->
         val visible = shown(count)
@@ -1381,7 +1382,7 @@ internal fun CountRow(
             modifier = tileModifier
                 .graphicsLayer { alpha = if (visible) 1f else 0f }
                 .then(if (visible) Modifier else Modifier.clearAndSetSemantics {}),
-            enabled = enabled && visible,
+            enabled = enabled && visible && canChoose(count),
             testTag = testTag(count),
             spoken = spoken(count),
         )
@@ -1899,12 +1900,14 @@ internal fun WeekdayToggles(
     chosen: Set<DayOfWeek>,
     testTag: (DayOfWeek) -> String,
     onChange: (Set<DayOfWeek>) -> Boolean,
+    allowEmpty: Boolean = false,
 ) {
     val locale = currentLocale()
     val days = DayOfWeek.entries
     FingertipRow(days) { day, tileModifier ->
         ToggleTile(
             option = day,
+            allowEmpty = allowEmpty,
             options = days,
             chosen = chosen,
             label = stringResource(calendarWeekdayShortLabel(day)),
@@ -1946,6 +1949,7 @@ private fun <T> ToggleTile(
     onChange: (Set<T>) -> Boolean,
     modifier: Modifier,
     spoken: String? = null,
+    allowEmpty: Boolean = false,
 ) {
     val on = option in chosen
     MomentumChoiceTile(
@@ -1953,7 +1957,7 @@ private fun <T> ToggleTile(
         selected = on,
         onClick = {
             val updated = if (on) chosen - option else chosen + option
-            if (updated.isNotEmpty()) onChange(options.filter { it in updated }.toSet())
+            if (allowEmpty || updated.isNotEmpty()) onChange(options.filter { it in updated }.toSet())
         },
         modifier = modifier,
         role = Role.Checkbox,

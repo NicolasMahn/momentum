@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.checklist.MoMotif
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
@@ -181,7 +182,7 @@ class SubstanceSettingsDraftTest {
         listOf(
             SubstanceEdit.Track(SubstanceKind.ALCOHOL.id, false),
             SubstanceEdit.StayAway(id, true),
-            SubstanceEdit.SetStayAwayDays(id, setOf(DayOfWeek.SUNDAY)),
+            SubstanceEdit.SetStayAwayDays(id, StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))),
             SubstanceEdit.SetGoal(SubstanceGoal.StayingAway),
             SubstanceEdit.SetExceptionsOnly(false),
             SubstanceEdit.SetRewardRules(5, 10),

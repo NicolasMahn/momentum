@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.domain.mo
 
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.DayProgress
 import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
@@ -52,7 +53,7 @@ class SubstanceObservationProgressTest {
         for (onlyUses in listOf(true, false)) {
             val daily = state(SubstanceGoal.StayingAway, onlyUses).copy(substanceLogs = listOf(use))
             val scheduled = daily.copy(substances = daily.substances.copy(
-                stayAwayWeekdays = Dated.always(mapOf(kind.id to setOf(today.dayOfWeek))),
+                stayAwayTargets = Dated.always(mapOf(kind.id to StayAwayPlan(1, setOf(today.dayOfWeek)))),
             ))
             val evaluation = evaluate(scheduled)
             assertNull(evaluation.todayProgress()[ref])

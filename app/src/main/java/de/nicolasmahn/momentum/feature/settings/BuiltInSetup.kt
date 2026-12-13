@@ -96,10 +96,7 @@ internal fun SubstanceSetup(
         ) { part ->
             when (part) {
                 ChecklistPage.Look -> SubstanceLook(settings, options, today, "new_substances")
-                ChecklistPage.Streak -> {
-                    SubstanceStances(settings, options::edit)
-                    SubstanceStreak(settings, today, options::edit)
-                }
+                ChecklistPage.Streak -> SubstanceStreak(settings, today, options::edit)
                 ChecklistPage.Reminders -> CheckInEditor(
                     checkIn = checkIn,
                     bedtime = bedtime,
@@ -165,7 +162,7 @@ internal fun newSubstanceEdits(
             add(SubstanceEdit.AddOwn(ownIds.getValue(index), text.trim(), units[index] ?: SubstanceAmountUnit.USES))
         }
     }
-    add(SubstanceEdit.SetGoal(SubstanceGoal.Logging))
+    add(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway))
 }
 
 @Composable

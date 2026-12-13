@@ -112,8 +112,17 @@
     <string name="substance_action_open">Open records</string>
 
     <!-- The Substances page in Settings. -->
-    <string name="substance_settings_note">Tracked substances are offered when logging and get a stat. Every record stays.</string>
-    <string name="substance_settings_stance_note">Choose which days to stay away. To count them toward your streak, choose “Staying away” as your goal. Every logged use resets “days without”, even on other days.</string>
+    <string name="substance_settings_note">Select substances to log. Set goals under Streak.</string>
+    <string name="substance_fixed_days">Always include (optional)</string>
+    <string name="substance_days_per_week">Days without per week</string>
+    <plurals name="substance_including_days">
+        <item quantity="one">%1$d day per week, including %2$s</item>
+        <item quantity="other">%1$d days per week, including %2$s</item>
+    </plurals>
+    <plurals name="substance_any_days">
+        <item quantity="one">Any %d day from Monday to Sunday</item>
+        <item quantity="other">Any %d days from Monday to Sunday</item>
+    </plurals>
     <string name="substance_settings_new">New substance</string>
     <string name="substance_settings_unit">Unit</string>
     <!-- %s: the unit, for example "Grams". -->
@@ -121,24 +130,14 @@
     <string name="substance_settings_keeps_records">Has records, so it stays.</string>
     <string name="substance_settings_save">Save</string>
     <string name="substance_settings_error_save_failed">Couldn\'t save. Try again.</string>
-    <!-- Each tracked substance is one of these two; it only changes what its stat says. -->
-    <string name="substance_settings_staying_away">Staying away</string>
-    <string name="substance_settings_just_tracking">Just tracking</string>
+    <string name="substance_settings_staying_away">Stay away from</string>
     <string name="substance_settings_check_in">Check-in reminder</string>
-    <!-- Under "Counts toward the streak" while Logging is chosen: what keeps a day there. -->
-    <string name="substance_settings_streak_note">A day counts once it is logged, with a use or with None yesterday. What was logged never matters.</string>
-    <!-- "Counts toward the streak" as three tiles, with one line under them saying what keeps a day. -->
-    <string name="substance_settings_goal_off">Off</string>
-    <string name="substance_settings_goal_logging">Logging</string>
-    <string name="substance_settings_goal_staying_away">Staying away</string>
-    <string name="substance_settings_goal_off_note">Nothing here counts toward the streak.</string>
-    <string name="substance_settings_staying_away_note">Only selected days count. A day is missed if you use a substance you chose to stay away from that day.</string>
-    <!-- The same goal while "Only log uses" is unchecked: a day with no record at all is a gap too. -->
-    <string name="substance_settings_staying_away_check_in_note">Only selected days count. Log the day without using any substance you chose to stay away from that day.</string>
+    <string name="substance_settings_streak_note">Your current streak counts daily logging. Changing a goal switches it to days without.</string>
+    <string name="substance_settings_staying_away_note">An empty day counts toward your goal. Fixed days are part of the weekly total.</string>
+    <string name="substance_settings_staying_away_check_in_note">Log the days you stay away. Fixed days are part of the weekly total.</string>
     <!-- The checkbox under Staying away, worded like a checklist's "Only log misses". Checked, a day with nothing logged counts, so no check-in is needed on a day without a use. -->
     <string name="substance_settings_only_uses">Only log uses</string>
-    <!-- Under the tiles while Staying away names no substance: nothing is asked of such a day. -->
-    <string name="substance_settings_nothing_stayed_away">Nothing is chosen to stay away from yet.</string>
+    <string name="substance_settings_nothing_stayed_away">Nothing is due until you choose a substance to stay away from.</string>
     <!-- Beside a disabled remove: an own substance an earlier day was judged against stays, like one with records. -->
     <string name="substance_settings_keeps_stance">Was stayed away from, so it stays.</string>
 

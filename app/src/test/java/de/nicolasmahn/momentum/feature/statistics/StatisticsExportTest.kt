@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.statistics
 
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.core.text.resolve
@@ -105,6 +106,9 @@ class StatisticsExportTest {
         val optional = plan(true)
         assertTrue(optional, "Alcohol (Sunday)" in optional)
         assertTrue(optional, "counts without an entry" in optional)
+        val mixed = settings.applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.ALCOHOL.id, StayAwayPlan(2, setOf(java.time.DayOfWeek.SUNDAY))), monday)
+        val weekly = export(state = state.copy(substances = mixed), views = listOf(SubstancesTrackerRef))
+        assertTrue(weekly, "Alcohol (2 days per week, including Sunday)" in weekly)
         val required = plan(false)
         assertTrue(required, "needs an entry" in required)
     }

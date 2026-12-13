@@ -43,7 +43,9 @@ sealed interface SubstanceEdit {
     /** Whether the person stays away from the tracked substance [id], from today on. */
     data class StayAway(val id: String, val stayingAway: Boolean) : SubstanceEdit
 
-    data class SetStayAwayDays(val id: String, val days: Set<DayOfWeek>) : SubstanceEdit
+    data class SetStayAwayDays(val id: String, val target: StayAwayPlan) : SubstanceEdit {
+        constructor(id: String, days: Set<DayOfWeek>) : this(id, StayAwayPlan(days.size, days))
+    }
 
     /** A substance of the person's own, tracked from the start: that is why it was named. */
     data class AddOwn(val id: String, val label: String, val unit: SubstanceAmountUnit) : SubstanceEdit
@@ -87,10 +89,11 @@ fun SubstanceSettings.applyEdit(edit: SubstanceEdit, today: LocalDate): Substanc
         else withoutStance(edit.id, today)
     }
     is SubstanceEdit.SetStayAwayDays -> {
-        require(isStayingAway(edit.id) && edit.days.isNotEmpty())
-        val schedules = if (edit.days.size == DayOfWeek.entries.size) stayAwayWeekdays.current - edit.id
-            else stayAwayWeekdays.current + (edit.id to edit.days)
-        copy(stayAwayWeekdays = stayAwayWeekdays.changedFrom(today, schedules, judgedBefore(today)))
+        require(isStayingAway(edit.id))
+        val target = edit.target
+        val daily = target.daysPerWeek == DayOfWeek.entries.size
+        val schedules = if (daily) stayAwayTargets.current - edit.id else stayAwayTargets.current + (edit.id to target)
+        copy(stayAwayTargets = stayAwayTargets.changedFrom(today, schedules, judgedBefore(today)))
     }
     is SubstanceEdit.AddOwn -> {
         require(substance(edit.id) == null) { "Substance ${edit.id} exists." }
@@ -155,5 +158,5 @@ fun AppState.applyingSubstanceEdits(edits: List<SubstanceEdit>, today: LocalDate
 
 private fun SubstanceSettings.withoutStance(id: String, today: LocalDate): SubstanceSettings = copy(
     stayingAway = stayingAway.changedFrom(today, stayingAway.current - id, judgedBefore(today)),
-    stayAwayWeekdays = stayAwayWeekdays.changedFrom(today, stayAwayWeekdays.current - id, judgedBefore(today)),
+    stayAwayTargets = stayAwayTargets.changedFrom(today, stayAwayTargets.current - id, judgedBefore(today)),
 )

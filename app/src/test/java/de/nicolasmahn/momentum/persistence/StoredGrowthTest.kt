@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.persistence
 
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.checklist.ChecklistRewards
@@ -90,6 +91,7 @@ class StoredGrowthTest {
             AddedField(StoredPayload.TrackerState, "substances", "icon", WhenAbsent.Fallback("science")),
             AddedField(StoredPayload.TrackerState, "substances", "hue", WhenAbsent.Fallback("pink")),
             AddedField(StoredPayload.TrackerState, "substances", "stayAwayWeekdays", WhenAbsent.NoRecords),
+            AddedField(StoredPayload.TrackerState, "substances.stayAwayWeekdays[]", "weeklyCounts", WhenAbsent.NoRecords),
             AddedField(StoredPayload.TrackerState, "activity", "logsDuration", WhenAbsent.Fallback(false)),
             AddedField(StoredPayload.PassChoices, "", "checkpointChoices", WhenAbsent.NoRecords),
             AddedField(StoredPayload.PassChoices, "", "weekChoices", WhenAbsent.NoRecords),
@@ -112,7 +114,7 @@ class StoredGrowthTest {
         assertEquals(null, state.substances.label)
         assertEquals(ViewIcon.Science, state.substances.icon)
         assertEquals(ViewHue.Pink, state.substances.hue)
-        assertEquals(Dated.always(emptyMap<String, Set<DayOfWeek>>()), state.substances.stayAwayWeekdays)
+        assertEquals(Dated.always(emptyMap<String, StayAwayPlan>()), state.substances.stayAwayTargets)
         // Activity asks for no duration until Settings switches it on, and what was recorded stays.
         assertEquals(false, requireNotNull(state.activity).logsDuration)
         assertTrue(state.sessions.any { it.durationMinutes != null })
@@ -128,8 +130,18 @@ class StoredGrowthTest {
         val settings = stored.substances.applyEdit(
             SubstanceEdit.SetStayAwayDays("sub_own", setOf(DayOfWeek.SUNDAY)), LocalDate.parse("2026-11-16"),
         )
-        assertTrue(settings.stayAwayWeekdays.isDated)
-        val state = stored.copy(substances = settings)
+        assertTrue(settings.stayAwayTargets.isDated)
+        val previous = JSONObject(AppStateJsonCodec.encode(stored.copy(substances = settings)))
+        val history = previous.getJSONObject("substances").getJSONArray("stayAwayWeekdays")
+        repeat(history.length()) { history.getJSONObject(it).remove("weeklyCounts") }
+        val restored = AppStateJsonCodec.decodeVersion32(previous.toString())
+        assertEquals(settings, restored.substances)
+        requireTrackerRestored(previous, JSONObject(AppStateJsonCodec.encode(restored)))
+
+        val mixed = settings.applyEdit(
+            SubstanceEdit.SetStayAwayDays("sub_own", StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))), LocalDate.parse("2026-11-17"),
+        )
+        val state = stored.copy(substances = mixed)
         val encoded = AppStateJsonCodec.encode(state)
         assertEquals(state, AppStateJsonCodec.decodeVersion32(encoded))
         val snapshot = schema32()

@@ -85,7 +85,7 @@ class BuiltInSetupTest {
         assertEquals(listOf(SubstanceAmountUnit.CUPS, SubstanceAmountUnit.USES), saved.own.map { it.unit })
         assertEquals(setOf(coffee) + saved.own.map { it.id }, saved.tracked)
         assertNull(saved.goalOn(today.minusDays(1)))
-        assertEquals(SubstanceGoal.Logging, saved.goalOn(today))
+        assertEquals(SubstanceGoal.StayingAway, saved.goalOn(today))
         assertFalse(saved.checkIn.remind)
     }
 }

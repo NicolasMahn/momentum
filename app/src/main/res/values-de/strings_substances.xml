@@ -112,8 +112,17 @@
     <string name="substance_action_open">Einträge öffnen</string>
 
     <!-- The Substances page in Settings. -->
-    <string name="substance_settings_note">Ausgewählte Substanzen kannst du eintragen und siehst ihre Statistik. Alle Einträge bleiben erhalten.</string>
-    <string name="substance_settings_stance_note">Wähle die Tage, an denen du verzichtest. Für den Streak zählen sie, wenn du „Verzichten“ als Ziel wählst. Jeder eingetragene Konsum setzt die „Tage ohne“ zurück, auch an anderen Tagen.</string>
+    <string name="substance_settings_note">Wähle Substanzen zum Erfassen aus. Ziele legst du unter „Streak“ fest.</string>
+    <string name="substance_fixed_days">Davon immer (optional)</string>
+    <string name="substance_days_per_week">Tage ohne pro Woche</string>
+    <plurals name="substance_including_days">
+        <item quantity="one">%1$d Tag pro Woche, davon immer %2$s</item>
+        <item quantity="other">%1$d Tage pro Woche, davon immer %2$s</item>
+    </plurals>
+    <plurals name="substance_any_days">
+        <item quantity="one">%d beliebiger Tag von Montag bis Sonntag</item>
+        <item quantity="other">%d beliebige Tage von Montag bis Sonntag</item>
+    </plurals>
     <string name="substance_settings_new">Neue Substanz</string>
     <string name="substance_settings_unit">Einheit</string>
     <!-- %s: the unit, for example "Grams". -->
@@ -121,24 +130,14 @@
     <string name="substance_settings_keeps_records">Hat Einträge und bleibt deshalb.</string>
     <string name="substance_settings_save">Speichern</string>
     <string name="substance_settings_error_save_failed">Konnte nicht speichern. Versuch es noch einmal.</string>
-    <!-- Each tracked substance is one of these two; it only changes what its stat says. -->
-    <string name="substance_settings_staying_away">Verzichte darauf</string>
-    <string name="substance_settings_just_tracking">Nur erfassen</string>
+    <string name="substance_settings_staying_away">Verzichten auf</string>
     <string name="substance_settings_check_in">Check-in-Erinnerung</string>
-    <!-- Under "Counts toward the streak" while Logging is chosen: what keeps a day there. -->
-    <string name="substance_settings_streak_note">Ein Tag zählt, sobald er erfasst ist, mit Konsum oder mit „Gestern nichts“. Was erfasst wurde, spielt nie eine Rolle.</string>
-    <!-- "Counts toward the streak" as three tiles, with one line under them saying what keeps a day. -->
-    <string name="substance_settings_goal_off">Aus</string>
-    <string name="substance_settings_goal_logging">Erfassen</string>
-    <string name="substance_settings_goal_staying_away">Verzichten</string>
-    <string name="substance_settings_goal_off_note">Hier zählt nichts für den Streak.</string>
-    <string name="substance_settings_staying_away_note">Nur gewählte Tage zählen. Ein Tag ist verpasst, wenn du etwas konsumierst, worauf du an diesem Tag verzichtest.</string>
-    <!-- The same goal while "Only log uses" is unchecked: a day with no record at all is a gap too. -->
-    <string name="substance_settings_staying_away_check_in_note">Nur gewählte Tage zählen. Erfasse den Tag, ohne etwas zu konsumieren, worauf du an diesem Tag verzichtest.</string>
+    <string name="substance_settings_streak_note">Für deinen Streak zählt bisher das tägliche Erfassen. Änderst du ein Ziel, zählen stattdessen Tage ohne.</string>
+    <string name="substance_settings_staying_away_note">Ein Tag ohne Eintrag zählt für dein Ziel. Feste Tage zählen zum Wochenziel.</string>
+    <string name="substance_settings_staying_away_check_in_note">Trag die Tage ein, an denen du verzichtest. Feste Tage zählen zum Wochenziel.</string>
     <!-- The checkbox under Staying away, worded like a checklist's "Only log misses". Checked, a day with nothing logged counts, so no check-in is needed on a day without a use. -->
     <string name="substance_settings_only_uses">Nur Konsum eintragen</string>
-    <!-- Under the tiles while Staying away names no substance: nothing is asked of such a day. -->
-    <string name="substance_settings_nothing_stayed_away">Noch nichts gewählt, worauf du verzichtest.</string>
+    <string name="substance_settings_nothing_stayed_away">Erst wenn du auf eine Substanz verzichtest, ist etwas fällig.</string>
     <!-- Beside a disabled remove: an own substance an earlier day was judged against stays, like one with records. -->
     <string name="substance_settings_keeps_stance">Du hast darauf verzichtet, deshalb bleibt sie.</string>
 

@@ -407,7 +407,6 @@ class NewInstallationStartTest {
                 node.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith("substance_settings_staying_away_sub_")
             }
             compose.onAllNodes(stayingAway)[1].performScrollTo().performClick()
-            scrollAndClick("substance_settings_goal_staying_away")
             scenario.recreate()
             compose.waitForIdle()
             click("new_substances_details_done")

@@ -40,7 +40,7 @@ class SubstanceEditsTest {
         assertTrue(alcohol in sundays.stayingAwayOn(yesterday))
         assertFalse(alcohol in sundays.stayingAwayOn(today))
         assertTrue(alcohol in sundays.stayingAwayOn(today.plusDays(5)))
-        assertTrue(sundays.asksOn(today)) // Logging still asks every day.
+        assertTrue(sundays.hasGoalOn(today)) // Logging still asks every day.
         assertEquals(judged, sundays.applyEdit(SubstanceEdit.SetStayAwayDays(alcohol, DayOfWeek.entries.toSet()), today))
         assertThrows(IllegalArgumentException::class.java) { sundays.applyEdit(SubstanceEdit.SetStayAwayDays(alcohol, emptySet()), today) }
 
@@ -48,8 +48,8 @@ class SubstanceEditsTest {
         val untracked = sundays.applyEdit(SubstanceEdit.Track(alcohol, false), later)
         assertFalse(alcohol in untracked.stayingAwayOn(today))
         assertTrue(alcohol in untracked.stayingAwayOn(today.plusDays(5)))
-        assertTrue(untracked.stayAwayWeekdays.current.isEmpty())
-        assertTrue(sundays.applyEdit(SubstanceEdit.StayAway(alcohol, false), later).stayAwayWeekdays.current.isEmpty())
+        assertTrue(untracked.stayAwayTargets.current.isEmpty())
+        assertTrue(sundays.applyEdit(SubstanceEdit.StayAway(alcohol, false), later).stayAwayTargets.current.isEmpty())
     }
 
     /** The look judges no day: it applies at once, dates nothing, and a name taken back leaves the app's own word. */
@@ -165,10 +165,10 @@ class SubstanceEditsTest {
             listOf(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway)) + SubstanceSettings.Legacy.tracked.map { SubstanceEdit.StayAway(it, false) },
             today.minusDays(10),
         )
-        assertFalse(nothing.asksOn(today))
-        assertTrue(nothing.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today).asksOn(today))
+        assertFalse(nothing.hasGoalOn(today))
+        assertTrue(nothing.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today).hasGoalOn(today))
         val chosen = nothing.applyEdit(SubstanceEdit.StayAway(cannabis, true), today)
-        assertFalse(chosen.asksOn(yesterday))
-        assertTrue(chosen.asksOn(today))
+        assertFalse(chosen.hasGoalOn(yesterday))
+        assertTrue(chosen.hasGoalOn(today))
     }
 }

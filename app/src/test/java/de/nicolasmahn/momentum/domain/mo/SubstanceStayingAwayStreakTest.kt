@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.domain.mo
 
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.compatibility.kept
 
 import de.nicolasmahn.momentum.domain.compatibility.history
@@ -103,6 +104,52 @@ class SubstanceStayingAwayStreakTest {
                 }
             }
         }
+    }
+
+    @Test fun sundayIsRequiredAndOnlyOneOtherDayIsNeeded() {
+        val settings = stayingAway
+            .applyEdit(SubstanceEdit.StayAway(SubstanceKind.ALCOHOL.id, false), monday)
+            .applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.CANNABIS.id, StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))), monday)
+        val nextMonday = monday.plusWeeks(1)
+        val week = (1L..7L).map(monday::plusDays)
+        fun history(uses: List<LocalDate>) = MoLedger.of(
+            AppState(substances = settings, substanceLogs = uses.map { use(it, SubstanceKind.CANNABIS) }),
+            substancesOnly, nextMonday,
+        ).history(SubstancesTrackerRef).filterKeys { it in week }
+        // The helper dates each use the day before its check-in.
+        assertEquals(mapOf(week[5] to MoStatus.Kept, nextMonday to MoStatus.Kept), history(week.take(5)))
+        assertEquals(mapOf(week[0] to MoStatus.Kept, nextMonday to MoStatus.Missed), history(listOf(nextMonday)))
+        assertEquals(mapOf(week[5] to MoStatus.Missed, nextMonday to MoStatus.Kept), history(week.take(6)))
+    }
+
+    @Test fun flexibleTargetsCountDaysOnceAndResetOnTheRecordedMonday() {
+        val settings = stayingAway
+            .applyEdit(SubstanceEdit.StayAway(SubstanceKind.ALCOHOL.id, false), monday)
+            .applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.CANNABIS.id, StayAwayPlan(5)), monday)
+        val week = (1L..8L).map(monday::plusDays)
+        val logs = listOf(0, 1, 2, 7).map { use(week[it], SubstanceKind.CANNABIS) }
+        val state = AppState(substances = settings, substanceLogs = logs + logs.first().copy(id = "again"))
+        val history = MoLedger.of(state, substancesOnly, week.last()).history(SubstancesTrackerRef)
+        assertEquals(listOf(null, null, MoStatus.Missed) + List(4) { MoStatus.Kept } + null, week.map(history::get))
+        val explicit = state.copy(substances = settings.applyEdit(SubstanceEdit.SetExceptionsOnly(false), monday))
+        val needsEntry = MoLedger.of(explicit, substancesOnly, week.last()).history(SubstancesTrackerRef)
+        assertEquals(listOf(null, null) + List(5) { MoStatus.Missed } + null, week.map(needsEntry::get))
+    }
+
+    @Test fun eachSubstanceHasItsOwnFreeDaysAndTwoMissesCostOneToken() {
+        val settings = listOf(SubstanceKind.ALCOHOL, SubstanceKind.CANNABIS).fold(stayingAway) { current, kind ->
+            current.applyEdit(SubstanceEdit.SetStayAwayDays(kind.id, StayAwayPlan(6)), monday)
+        }
+        val state = AppState(substances = settings, substanceLogs = listOf(
+            use(monday.plusDays(1), SubstanceKind.CANNABIS),
+            use(monday.plusDays(2), SubstanceKind.ALCOHOL),
+            use(monday.plusDays(3), SubstanceKind.CANNABIS),
+            use(monday.plusDays(3), SubstanceKind.ALCOHOL),
+        ))
+        val streak = habitStreak(state, substancesOnly, friday)
+        assertEquals(listOf(MoDayMark.Perfect, MoDayMark.Perfect, MoDayMark.Protected), streak.week.subList(1, 4))
+        assertEquals(0, streak.standings.getValue(SubstancesTrackerRef).passes)
+        assertTrue(state.substanceNoneDays.isEmpty())
     }
 
     @Test fun onlyTheSubstancesScheduledForTheRecordDayCanCostTheFollowingDay() {
