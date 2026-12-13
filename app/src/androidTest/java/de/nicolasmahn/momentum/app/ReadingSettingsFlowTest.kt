@@ -196,6 +196,7 @@ class ReadingSettingsFlowTest {
         composeRule.onNodeWithTag("time_settings_hues_more").performScrollTo().performClick()
         composeRule.onNodeWithTag("time_settings_hue_plum").performScrollTo().performClick()
         composeRule.onNodeWithTag("time_settings_hue_plum").assertIsSelected()
+        composeRule.onNodeWithTag("time_settings_icons_more").performScrollTo().performClick()
         composeRule.onNodeWithTag("time_settings_icon_heart").performScrollTo().performClick()
         composeRule.onNodeWithTag("time_settings_save").assertIsEnabled()
         composeRule.onNodeWithTag("time_settings_name").performScrollTo().performTextReplacement("")
