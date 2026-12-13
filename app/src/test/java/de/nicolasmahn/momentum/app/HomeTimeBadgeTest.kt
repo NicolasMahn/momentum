@@ -142,9 +142,9 @@ class HomeTimeBadgeTest {
         assertTrue(compose.transcript().toString(), "[$row] spoken=\"Piano: 1 token. next token: 0/60 min this week\"" in compose.transcript())
         show(piano(today to 20, since = weeksAgo))
         assertTrue(compose.transcript().toString(), "[$row] spoken=\"Piano: 1 token. next token: 20/60 min this week\"" in compose.transcript())
-        // Its second token of the week is the next one once the first goal is reached.
+        // The goal reached, the minutes stay measured against it, and the week's second token is the next one.
         show(piano(today to 75, since = weeksAgo))
-        assertTrue(compose.transcript().toString(), "[$row] spoken=\"Piano: 1 token. next token: 75/120 min this week\"" in compose.transcript())
+        assertTrue(compose.transcript().toString(), "[$row] spoken=\"Piano: 1 token. 75/60 min this week. next token: 75/120 min this week\"" in compose.transcript())
 
         // Outside the streak it has no row.
         show(piano(today to 20, since = null))

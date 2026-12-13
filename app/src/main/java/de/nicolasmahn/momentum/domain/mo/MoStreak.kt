@@ -70,9 +70,16 @@ val MoStreak.sickToday: Boolean
 
 /**
  * Progress toward a token, in the unit that earns it: days, or minutes for a time view. A goal
- * set per week also has [week], Monday first, so each day can be shown where it falls.
+ * set per week also has [week], Monday first, so each day can be shown where it falls. A week of
+ * minutes has in [reached] the steps it already passed on the way to [goal], the weekly goal
+ * first, and its [done] goes on counting past the last step.
  */
-data class MoTokenProgress(val done: Int, val goal: Int, val week: List<MoWeekDay> = emptyList())
+data class MoTokenProgress(
+    val done: Int,
+    val goal: Int,
+    val week: List<MoWeekDay> = emptyList(),
+    val reached: List<Int> = emptyList(),
+)
 
 /** How one day of this week went for one task. */
 enum class MoWeekDay {
