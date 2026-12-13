@@ -238,7 +238,7 @@ class TimeFlowTest {
         }
 
         composeRule.onNodeWithTag("time_setup").assertDoesNotExist()
-        composeRule.onNodeWithTag("top_back").performClick()
+        tile("home_time_${made.id}").assertExists()
         tile("home_settings").performClick()
         tileNamed("settings_group_time_${made.id}", "Piano").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_feature_time_${made.id}").performScrollTo().assertIsOn()

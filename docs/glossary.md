@@ -69,7 +69,7 @@ Mo's game has its own objects. They keep one name in every language, like a bran
 | Set up details | Details einrichten | Links to optional settings on the same draft. Only Create saves it. |
 | Back to draft | Zurück zum Entwurf | Return to the main fields with the changes. |
 | Add to selection | Zur Auswahl hinzufügen | The keyboard action and this button select a new activity. “Aktivitäten erstellen” saves the selection. |
-| Created · Edit | Erstellt · Anpassen | After first setup, open the new tracker’s settings from its first record. |
+| Created “…” · Edit | „…“ erstellt · Anpassen | After first setup, show the new entry first on Home and offer to edit it on that visit. |
 | questions (a view a person makes) | Fragen | A few questions answered once a day, each with one tap: "Titel für die Fragen", "Fragen erstellen". The view is called by the plural, so a sentence about it says "sie": "bis du sie erstellst". Never "Fragebogen" or "Umfrage". Eating keeps its own name and its "Rückblick"; the part of its settings page that shows its questions is "Fragen" too. |
 | question, answer (of a questions view) | Frage, Antwort | The text a person types for a question and for each of its answers, shown as typed and never translated: "Frage hinzufügen", "Antwort hinzufügen". |
 | Not sure | Weiß nicht | The answer every question has beside its own. It stores nothing. |

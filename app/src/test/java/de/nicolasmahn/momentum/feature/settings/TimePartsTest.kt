@@ -235,7 +235,7 @@ class TimePartsTest {
         compose.onNodeWithTag("time_settings_motif_none").assertTextEquals("Plain").assertIsSelected()
         compose.onNodeWithTag("time_settings_motif_reading").assertTextEquals("Reading").assertIsNotSelected()
         (MoMotif.entries - MoMotif.Book).forEach { motif -> compose.onNodeWithTag("time_settings_motif_${motif.storageId}").assertDoesNotExist() }
-        assertTrue(top("time_settings_hue_navy") < top("time_settings_motif_none"))
+        assertTrue(top("time_settings_hue_sky") < top("time_settings_motif_none"))
         assertTrue(top("time_settings_motif_none") < top("time_settings_motif_reading"))
 
         click("time_settings_motif_reading")

@@ -44,6 +44,8 @@
     <string name="checklist_editor_name_missing">Gib einen Namen ein</string>
     <string name="checklist_editor_add">Hinzufügen</string>
     <string name="checklist_editor_icon">Symbol</string>
+    <string name="checklist_editor_hues_more">Mehr Farben</string>
+    <string name="checklist_editor_hues_fewer">Weniger Farben</string>
     <string name="checklist_editor_icons_more">Mehr Symbole</string>
     <string name="checklist_editor_icons_fewer">Weniger Symbole</string>
     <string name="checklist_editor_hue">Farbe</string>

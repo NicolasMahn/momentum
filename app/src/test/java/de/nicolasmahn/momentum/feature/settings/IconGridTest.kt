@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
+import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -43,6 +44,22 @@ class IconGridTest {
     val compose = createComposeRule()
 
     private val tag = "feature_settings"
+
+    @Test fun theColorGridExpandsOnRequestOrForASavedDeepColor() {
+        compose.setContent {
+            WorkoutTrackerTheme {
+                Column {
+                    HuePicker(ViewHue.Orange, "new") {}
+                    HuePicker(ViewHue.Rust, "saved") {}
+                }
+            }
+        }
+        compose.onNodeWithTag("saved_hue_rust").assertIsSelected()
+        compose.onNodeWithTag("new_hue_orange").assertIsSelected()
+        compose.onNodeWithTag("new_hue_rust").assertDoesNotExist()
+        compose.onNodeWithTag("new_hues_more").performClick()
+        compose.onNodeWithTag("new_hue_rust").assertExists()
+    }
 
     private fun showGrid() {
         val labels = mutableMapOf<ViewIcon, String>()

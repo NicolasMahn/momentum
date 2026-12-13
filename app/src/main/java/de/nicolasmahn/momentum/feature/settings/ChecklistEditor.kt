@@ -1827,9 +1827,10 @@ private fun IconTiles(icons: List<ViewIcon>, columns: Int, selected: ViewIcon?, 
 /** The colors a view can wear ([PickerHues]), each tile showing its own; a tile is tagged `<testTag>_hue_<id>`. */
 @Composable
 internal fun HuePicker(selected: ViewHue, testTag: String, onSelect: (ViewHue) -> Unit) {
+    var all by rememberSaveable(testTag) { mutableStateOf(selected.isDeep) }
     EditorGroup(stringResource(R.string.checklist_editor_hue)) {
         WithPickerColumns { columns ->
-            MomentumTileGrid(PickerHues, columns) { hue, tileModifier ->
+            MomentumTileGrid(if (all) PickerHues else ViewHue.starters, columns) { hue, tileModifier ->
                 val accent = hue.momentumHue.viewColors().accent
                 MomentumChoiceTile(
                     label = stringResource(hue.labelRes),
@@ -1838,10 +1839,19 @@ internal fun HuePicker(selected: ViewHue, testTag: String, onSelect: (ViewHue) -
                     modifier = tileModifier,
                     accent = accent,
                     swatch = accent,
+                    oneLine = true,
                     testTag = "${testTag}_hue_${hue.storageId}",
                 )
             }
         }
+        MomentumButton(
+            text = stringResource(if (all) R.string.checklist_editor_hues_fewer else R.string.checklist_editor_hues_more),
+            onClick = { all = !all },
+            modifier = Modifier.fillMaxWidth(),
+            variant = MomentumButtonVariant.Quiet,
+            icon = if (all) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            testTag = "${testTag}_hues_more",
+        )
     }
 }
 
@@ -2070,13 +2080,8 @@ internal fun MoFlavorPicker(selected: MoMotif?, motifs: List<MoMotif>, testTag: 
 /** Mo's six motifs are two full rows of three; Plain, which is no motif, has its own row above. */
 internal const val MotifColumns = 3
 
-/**
- * Each vivid hue beside its deep tone, so a family reads as one pair. Red is kept for warnings and
- * not offered; a checklist that already wears it keeps it.
- */
-internal val PickerHues: List<ViewHue> = ViewHue.entries.filterNot { it.isDeep || it == ViewHue.Red }
-    .zip(ViewHue.entries.filter { it.isDeep })
-    .flatMap { (vivid, deep) -> listOf(vivid, deep) }
+/** Red is reserved for warnings. Older trackers that use it keep their stored hue. */
+internal val PickerHues: List<ViewHue> = ViewHue.starters + ViewHue.entries.filter { it.isDeep }
 
 @get:StringRes
 private val ViewHue.labelRes: Int

@@ -32,9 +32,6 @@ import de.nicolasmahn.momentum.domain.measurement.deleteMeasurement
 import de.nicolasmahn.momentum.domain.measurement.recordedDaysOf
 import de.nicolasmahn.momentum.domain.measurement.starterMeasurement
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -51,9 +48,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,8 +56,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,8 +113,6 @@ import de.nicolasmahn.momentum.core.time.parseDateKey
 import de.nicolasmahn.momentum.core.ui.LocalDaysOff
 import de.nicolasmahn.momentum.core.ui.LocalTrackerIdentity
 import de.nicolasmahn.momentum.core.ui.LocalDayCovers
-import de.nicolasmahn.momentum.core.ui.MomentumButton
-import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.NavigationRow
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.core.ui.LeaveGuard
@@ -348,7 +339,7 @@ internal fun MomentumApp(
     }.getOrNull()
     var selectedSettingsPage by rememberSaveable { mutableStateOf(if (firstStartOpen) SettingsPage.Views.key else null) }
     var addingFromHome by rememberSaveable { mutableStateOf(false) }
-    // A freshly created tracker's editor can go straight back to its first record.
+    // Home offers a shortcut to edit the new tracker until the person moves on.
     var createdPageKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedActivityId by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedChecklistDateKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -553,7 +544,9 @@ internal fun MomentumApp(
     val inSettings = selectedScreen == AppDestination.Settings || selectedScreen == AppDestination.SettingsPage
     // A built-in can have saved its configuration before the final visibility write.
     // Keep its first-start origin across recreation while that write is retried.
-    val startedOnFirstLaunch = rememberSaveable(selectedSettingsPage) { firstStartOpen }
+    val startedOnFirstLaunch = rememberSaveable(selectedSettingsPage) {
+        firstStartOpen && settingsPage != null && settingsPage != SettingsPage.Backups
+    }
     var reviewingSetup by rememberSaveable(inSettings) { mutableStateOf(false) }
     // Keep the search while editing a result. A language change replaces the labels it matched.
     var settingsQuery by rememberSaveable(inSettings, currentLocale()) { mutableStateOf<String?>(null) }
@@ -566,9 +559,10 @@ internal fun MomentumApp(
     /** Where the time view [viewId] is looked at. */
     fun timeTarget(viewId: String) = NavigationTarget(AppDestination.Tracker, tracker = TrackerRef(TrackerTypeId("time"), viewId))
 
-    fun go(requested: NavigationTarget, justCreated: Boolean = false) {
+    fun go(requested: NavigationTarget) {
         val target = requested.normalized()
-        if (!justCreated && (target.screen != AppDestination.SettingsPage || target.pageKey != createdPageKey)) {
+        if (target.screen == AppDestination.Settings && startedOnFirstLaunch) reviewingSetup = true
+        if (target.screen != AppDestination.SettingsPage || target.pageKey != createdPageKey) {
             createdPageKey = null
         }
         // The note about the last session is for the next look at its view, not for later ones.
@@ -578,7 +572,7 @@ internal fun MomentumApp(
         selectedSettingsPage = target.pageKey
         selectedTrackerType = target.tracker?.type?.value
         selectedTrackerId = target.tracker?.id
-        val screen = if (justCreated || canOpen(target)) target.screen else AppDestination.Home
+        val screen = if (canOpen(target)) target.screen else AppDestination.Home
         selectedScreenName = screen.name
         // What a reminder asked for happens on arrival, where the screen reached consumes it.
         if (target.startSession && screen == AppDestination.Tracker) target.tracker?.let(modules::view)?.startSession?.invoke()
@@ -589,11 +583,6 @@ internal fun MomentumApp(
         // Only the screen it was asked for shows it; any other way there leaves it behind.
         correctionDateKey = target.correctionDateKey?.takeIf { screen == AppDestination.Activity || screen == AppDestination.Tracker }
         requestedChecklistDateKey = null
-    }
-
-    fun reviewSetup() {
-        reviewingSetup = true
-        go(NavigationTarget(AppDestination.Settings))
     }
 
     fun openTarget(target: NavigationTarget) {
@@ -610,8 +599,8 @@ internal fun MomentumApp(
     fun open(screen: AppDestination, checklistId: String? = null, loggedViewId: String? = null, page: SettingsPage? = null) =
         openTarget(NavigationTarget(screen, checklistId = checklistId, loggedViewId = loggedViewId, pageKey = page?.key))
 
-    fun returnFromEdit(): NavigationTarget? = createdPageKey?.takeIf { it == selectedSettingsPage }
-        ?.let(SettingsPage::fromKey)?.recordTarget()
+    fun returnFromEdit(): NavigationTarget? =
+        if (createdPageKey != null && createdPageKey == selectedSettingsPage) NavigationTarget(AppDestination.Home) else null
 
     /** The open page closed itself, after saving, creating or deleting, so nothing on it is left to guard. */
     fun closePage() {
@@ -630,8 +619,8 @@ internal fun MomentumApp(
     )
 
     fun backTarget(): NavigationTarget {
-        if (firstStartOpen) {
-            // After a partial save the configured view already exists. Its switch in Settings
+        if (firstStartOpen || startedOnFirstLaunch) {
+            // After a partial save the configured view already exists. Its switch in the overview
             // can finish enabling it, but examples must no longer be able to create over it.
             if (!state.isUntouched(reminderSettings.workout)) return NavigationTarget(AppDestination.Settings)
             val parent = selectedSettingsPage?.let(SettingsPage::fromKey)?.parentPage ?: SettingsPage.Views
@@ -811,7 +800,7 @@ internal fun MomentumApp(
 
     val firstPicker = firstStartOpen && selectedScreen == AppDestination.SettingsPage && settingsPage == SettingsPage.Views
     // A reference to the local function compares equal across compositions and can keep
-    // the tracker list from before Create. Back needs the current list to reopen the new tracker.
+    // the tracker list from before Create. Back needs to see even a partially saved tracker.
     BackHandler(enabled = selectedScreen != AppDestination.Home && sessionView == null && !firstPicker) { goBack() }
 
     // The first start is Settings' pages; a way out of them, such as a notification's, answers it.
@@ -943,9 +932,6 @@ internal fun MomentumApp(
                 }
 
                 val createdPage = createdPageKey?.let(SettingsPage::fromKey)
-                if (createdPage != null && selectedScreen == createdPage.recordTarget()?.screen) {
-                    CreatedNotice { open(AppDestination.SettingsPage, page = createdPage) }
-                }
 
                 if (!LocalInspectionMode.current && !firstStartOpen) {
                     val context = LocalContext.current
@@ -973,6 +959,8 @@ internal fun MomentumApp(
                         AppDestination.Home -> {
                             val context = LocalContext.current
                             HomeScreen(
+                            createdTracker = createdPage?.homeTracker,
+                            onEditCreated = { createdPage?.let { open(AppDestination.SettingsPage, page = it) } },
                             backupPrompt = { HomeBackupPrompt(state, todayKey) { open(AppDestination.SettingsPage, page = SettingsPage.Backups) } },
                             onTrackNew = {
                                 addingFromHome = true
@@ -1147,7 +1135,7 @@ internal fun MomentumApp(
                                 onCreated = created@{ ref ->
                                     guard.pageClosed()
                                     if (startedOnFirstLaunch || reviewingSetup) {
-                                        reviewSetup()
+                                        go(NavigationTarget(AppDestination.Settings))
                                         return@created
                                     }
                                     val editor = when (ref) {
@@ -1155,14 +1143,13 @@ internal fun MomentumApp(
                                         SubstancesTrackerRef -> SettingsPage.Substances
                                         else -> SettingsPage.Tracker(ref)
                                     }
+                                    go(NavigationTarget(AppDestination.Home))
                                     createdPageKey = editor.key
-                                    // The new view joins the module list on the next composition.
-                                    go(requireNotNull(editor.recordTarget()), justCreated = true)
                                 },
                                 onExampleCreate = { example, customize ->
                                     onExampleCreate(example).also { stored ->
                                         if (stored) {
-                                            if (customize) reviewSetup() else go(NavigationTarget(AppDestination.Home))
+                                            go(NavigationTarget(if (customize) AppDestination.Settings else AppDestination.Home))
                                         }
                                     }
                                 },
@@ -1219,34 +1206,12 @@ private const val LeavingScale = 1.06f
 private fun FeatureVisibilitySettings.canOpen(destination: AppDestination): Boolean =
     destination.dashboardFeature?.let(::isVisible) ?: true
 
-private fun SettingsPage.recordTarget(): NavigationTarget? = when (this) {
-    SettingsPage.Feature(DashboardFeature.Activity) -> NavigationTarget(AppDestination.Activity)
-    SettingsPage.Substances -> NavigationTarget(AppDestination.Substances)
-    else -> trackerRef?.let { NavigationTarget(AppDestination.Tracker, tracker = it) }
-}
-
-@Composable
-private fun CreatedNotice(onEdit: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(Icons.Rounded.CheckCircle, contentDescription = null)
-        Text(
-            text = stringResource(R.string.setup_created),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        MomentumButton(
-            text = stringResource(R.string.setup_edit),
-            icon = Icons.Rounded.Edit,
-            variant = MomentumButtonVariant.Quiet,
-            onClick = onEdit,
-            testTag = "created_edit",
-        )
+private val SettingsPage.homeTracker: TrackerRef?
+    get() = when (this) {
+        SettingsPage.Feature(DashboardFeature.Activity) -> ActivityTrackerRef
+        SettingsPage.Substances -> SubstancesTrackerRef
+        else -> trackerRef
     }
-}
 
 @Composable
 private fun TopNavigation(

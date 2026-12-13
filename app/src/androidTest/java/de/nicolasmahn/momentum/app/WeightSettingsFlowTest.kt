@@ -207,6 +207,7 @@ class WeightSettingsFlowTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         openWeightsPage()
 
+        composeRule.onNodeWithTag("measurement_settings_hues_more").performScrollTo().performClick()
         composeRule.onNodeWithTag("measurement_settings_hue_plum").performScrollTo().performClick()
         composeRule.onNodeWithTag("measurement_settings_hue_plum").assertIsSelected()
         composeRule.onNodeWithTag("measurement_settings_icon_heart").performScrollTo().performClick()
@@ -350,6 +351,7 @@ class WeightSettingsFlowTest {
         setApp()
         composeRule.onNodeWithTag("home_settings").performClick()
         openWeightsPage()
+        composeRule.onNodeWithTag("measurement_settings_hues_more").performScrollTo().performClick()
         composeRule.onNodeWithTag("measurement_settings_hue_plum").performScrollTo().performClick()
         openPart("reminders")
         composeRule.onNodeWithTag("measurement_settings_reminder").performScrollTo().assertIsOn().performClick()
@@ -375,6 +377,7 @@ class WeightSettingsFlowTest {
         setApp()
         composeRule.onNodeWithTag("home_settings").performClick()
         openWeightsPage()
+        composeRule.onNodeWithTag("measurement_settings_hues_more").performScrollTo().performClick()
         composeRule.onNodeWithTag("measurement_settings_hue_navy").performScrollTo().performClick()
         openPart("reminders")
         composeRule.onNodeWithTag("measurement_settings_reminder").performScrollTo().assertIsOn().performClick()
@@ -517,6 +520,7 @@ class WeightSettingsFlowTest {
             openWeightsPage()
 
             // A save that leaves the unit as it is leaves the reminder asking as it did.
+            composeRule.onNodeWithTag("measurement_settings_hues_more").performScrollTo().performClick()
             composeRule.onNodeWithTag("measurement_settings_hue_plum").performScrollTo().performClick()
             composeRule.onNodeWithTag("measurement_settings_save").performClick()
             composeRule.onNodeWithTag("measurement_settings").assertDoesNotExist()

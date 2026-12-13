@@ -18,6 +18,8 @@ import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.starterChecklist
+import de.nicolasmahn.momentum.domain.time.addTime
+import de.nicolasmahn.momentum.domain.time.starterTime
 import java.time.LocalTime
 import java.time.LocalDate
 import kotlin.random.Random
@@ -49,12 +51,22 @@ class MadeMeasurementsTest {
         assertTrue(starter.id.matches(Regex("msr_[a-z2-9]{4}")))
     }
 
+    @Test fun aTimerThenAMeasurementThenAChecklistUseDifferentStarterColors() {
+        val empty = AppState()
+        val timer = empty.starterTime("Practice")
+        val withTimer = empty.addTime(timer)
+        val measurement = withTimer.starterMeasurement("Steps")
+        val checklist = withTimer.addMeasurement(measurement).starterChecklist("Pack", today)
+
+        assertEquals(listOf(ViewHue.Orange, ViewHue.Green, ViewHue.Sky), listOf(timer.hue, measurement.hue, checklist.hue))
+    }
+
     /** The color is chosen as a checklist's starter chooses it, over what checklists and measurements wear together. */
     @Test fun aStarterWearsTheFirstStarterColorNoChecklistAndNoMeasurementWears() {
         val bare = AppState().withWeight()
         val first = bare.starterMeasurement("One").hue
         assertEquals(bare.starterChecklist("List", today).hue, first)
-        assertTrue(first.isDeep)
+        assertFalse(first.isDeep)
 
         // A checklist wears the first and a measurement the second, so the third is next.
         val checklist = bare.starterChecklist("List", today)
@@ -64,9 +76,12 @@ class MadeMeasurementsTest {
         val third = withChecklist.addMeasurement(second).starterMeasurement("Three").hue
         assertFalse(third in setOf(first, second.hue))
 
-        // With every color worn it takes the first, as a checklist's does.
+        // After one full round a second orange entry makes green the least-used first choice.
         val everyHue = ViewHue.entries.mapIndexed { index, hue -> testMadeMeasurement(id = "msr_$index", label = "M$index").copy(hue = hue) }
-        assertEquals(first, bare.copy(measurements = bare.measurements + everyHue).starterMeasurement("Next").hue)
+        val full = AppState(measurements = everyHue)
+        val next = full.starterMeasurement("Next")
+        assertEquals(ViewHue.Orange, next.hue)
+        assertEquals(ViewHue.Green, full.addMeasurement(next).starterMeasurement("Another").hue)
     }
 
     /**

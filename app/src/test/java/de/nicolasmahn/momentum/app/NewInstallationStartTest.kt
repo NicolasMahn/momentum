@@ -464,7 +464,7 @@ class NewInstallationStartTest {
             compose.onNodeWithTag("settings_open_reminders").assertDoesNotExist()
             compose.onNodeWithTag("settings_search").assertDoesNotExist()
             compose.onNodeWithTag("settings_open_about").assertDoesNotExist()
-            compose.onNodeWithTag("settings_feature_time_${timer.id}").assertDoesNotExist()
+            compose.onNodeWithTag("settings_feature_time_${timer.id}").assertIsOn()
             scrollAndClick("settings_group_time_${timer.id}")
             compose.onNodeWithTag("time_settings_name").performTextReplacement("Books")
             click("time_settings_save")
@@ -477,10 +477,16 @@ class NewInstallationStartTest {
             click("measurement_setup_create")
             compose.onNodeWithText("Books").assertExists()
             compose.onNodeWithText("Steps").assertExists()
+            scrollAndClick("settings_feature_time_${timer.id}")
+            compose.onNodeWithTag("settings_feature_time_${timer.id}").assertIsOff()
             click("setup_home")
-            compose.onNodeWithTag("home_settings").assertExists()
+            compose.onNodeWithTag("home_time_${timer.id}").assertDoesNotExist()
             click("home_settings")
             compose.onNodeWithTag("settings_open_reminders").assertExists()
+            compose.onNodeWithTag("settings_feature_time_${timer.id}").assertIsOff()
+            scrollAndClick("settings_feature_time_${timer.id}")
+            click("top_back")
+            compose.onNodeWithTag("home_time_${timer.id}").assertExists()
         }
     }
 

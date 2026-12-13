@@ -37,10 +37,11 @@
     <string name="setup_choose_for_days">Wähle im Entwurf eine Substanz aus. Hier kannst du dann die Verzichtstage festlegen.</string>
     <string name="setup_retry">Erneut versuchen</string>
     <string name="setup_reminder_retry">„%1$s“ ist gespeichert. Die Einstellungen für die Erinnerung konnten nicht gespeichert werden.</string>
-    <string name="setup_created">Erstellt</string>
+    <string name="setup_created">„%1$s“ erstellt</string>
+    <string name="setup_created_short">Erstellt</string>
     <string name="setup_edit">Anpassen</string>
     <string name="setup_saved">Auswahl gespeichert</string>
-    <string name="setup_saved_hint">Tippe auf einen Eintrag, um ihn anzupassen.</string>
+    <string name="setup_saved_hint">Tippe zum Anpassen auf einen Eintrag. Mit den Schaltern wählst du, was auf deiner Startseite erscheint.</string>
     <string name="setup_more">Noch etwas erfassen</string>
     <string name="setup_home">Zur Startseite</string>
 </resources>

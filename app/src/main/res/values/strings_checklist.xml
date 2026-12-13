@@ -69,6 +69,8 @@
     <string name="checklist_editor_name_missing">Enter a name</string>
     <string name="checklist_editor_add">Add</string>
     <string name="checklist_editor_icon">Icon</string>
+    <string name="checklist_editor_hues_more">More colours</string>
+    <string name="checklist_editor_hues_fewer">Fewer colours</string>
     <string name="checklist_editor_icons_more">More icons</string>
     <string name="checklist_editor_icons_fewer">Fewer icons</string>
     <string name="checklist_editor_hue">Colour</string>

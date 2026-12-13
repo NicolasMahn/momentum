@@ -193,6 +193,7 @@ class ReadingSettingsFlowTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         openReadingsPage()
 
+        composeRule.onNodeWithTag("time_settings_hues_more").performScrollTo().performClick()
         composeRule.onNodeWithTag("time_settings_hue_plum").performScrollTo().performClick()
         composeRule.onNodeWithTag("time_settings_hue_plum").assertIsSelected()
         composeRule.onNodeWithTag("time_settings_icon_heart").performScrollTo().performClick()
@@ -333,6 +334,7 @@ class ReadingSettingsFlowTest {
         setApp()
         composeRule.onNodeWithTag("home_settings").performClick()
         openReadingsPage()
+        composeRule.onNodeWithTag("time_settings_hues_more").performScrollTo().performClick()
         composeRule.onNodeWithTag("time_settings_hue_navy").performScrollTo().performClick()
         openPart("reminders")
         composeRule.onNodeWithTag("time_settings_reminder").performScrollTo().assertIsOn().performClick()

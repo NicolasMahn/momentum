@@ -134,6 +134,7 @@ class MadeTimeSettingsTest {
         assertEquals(false, view.checkpoint?.remind)
         assertTrue(view.id.matches(Regex("tim_[a-z2-9]{4}")))
 
+        click("home_time_${view.id}")
         assertEquals("[time_${view.id}_week_minutes] text=\"0 / 90 min\"", line("time_${view.id}_week_minutes"))
         assertEquals("$today", compose.transcript().selectedHistoryDay("time_${view.id}"))
     }

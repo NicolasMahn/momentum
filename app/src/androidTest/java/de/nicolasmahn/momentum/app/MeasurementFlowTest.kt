@@ -235,6 +235,7 @@ class MeasurementFlowTest {
             assertEquals(AppState(measurements = listOf(TestWeightMeasurement, made)), state)
         }
 
+        tile("home_measurement_${made.id}").performClick()
         composeRule.onNodeWithTag("measurement_value").assertExists()
         composeRule.onNodeWithTag("top_back").performClick()
         tile("home_settings").performClick()
@@ -474,7 +475,7 @@ class MeasurementFlowTest {
 
         // Its page has the four parts, each with what was chosen, and nothing to save.
         composeRule.onNodeWithTag("measurement_setup").assertDoesNotExist()
-        composeRule.onNodeWithTag("top_back").performClick()
+        tile("home_measurement_${made.id}").assertExists()
         tile("home_settings").performClick()
         openPage(made)
         composeRule.onNodeWithTag("measurement_settings_tab_look").performScrollTo().assertIsSelected()

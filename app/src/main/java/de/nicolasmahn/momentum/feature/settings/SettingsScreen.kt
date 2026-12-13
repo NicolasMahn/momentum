@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CloudUpload
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Sick
@@ -614,7 +613,6 @@ internal fun SettingsScreen(
         tagName = feature.name.lowercase(Locale.ROOT),
         identity = identity,
         visible = featureVisibility.isVisible(feature),
-        inSetup = onFinishSetup != null,
         onVisibleChange = { visible -> applyFeatureVisibility(feature, visible) },
         onOpen = onOpen,
     )
@@ -625,7 +623,6 @@ internal fun SettingsScreen(
         tagName = view.tagName,
         identity = view.identity(),
         visible = view.visible && view.usable,
-        inSetup = onFinishSetup != null,
         onVisibleChange = { visible ->
             trackerReminderFlow.cancel()
             applyTrackerVisibilityEffect(trackerVisibilityFlow.change(view, visible, canScheduleExactReminders(context), notificationsEnabled(context)))
@@ -1147,7 +1144,6 @@ private fun ViewRow(
     tagName: String,
     identity: ViewIdentity,
     visible: Boolean,
-    inSetup: Boolean,
     onVisibleChange: (Boolean) -> Unit,
     onOpen: (() -> Unit)?,
     enabled: Boolean = true,
@@ -1168,19 +1164,14 @@ private fun ViewRow(
                     Text(text = label, style = MaterialTheme.typography.titleMedium, color = identity.colors.label)
                     if (note != null) NoteText(text = note, testTag = "settings_feature_${tagName}_note")
                 }
-                // A failed Home write can leave a saved entry hidden. Keep the switch for retry.
-                if (inSetup && visible) {
-                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.setup_edit), modifier = Modifier.padding(12.dp))
-                } else {
-                    Switch(
-                        checked = visible,
-                        onCheckedChange = onVisibleChange,
-                        enabled = enabled,
-                        modifier = Modifier
-                            .testTag("settings_feature_$tagName")
-                            .semantics { contentDescription = showOnHome },
-                    )
-                }
+                Switch(
+                    checked = visible,
+                    onCheckedChange = onVisibleChange,
+                    enabled = enabled,
+                    modifier = Modifier
+                        .testTag("settings_feature_$tagName")
+                        .semantics { contentDescription = showOnHome },
+                )
             }
         }
         if (onOpen != null) {

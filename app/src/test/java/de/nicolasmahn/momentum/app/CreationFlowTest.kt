@@ -356,13 +356,19 @@ class CreationFlowTest {
     }
 
     @Test
-    fun backFromTheCreationShortcutReturnsToTheNewTracker() {
+    fun creatingFromHomeNamesTheNewEntryAndBackFromItsEditorGoesHome() {
         compose.setContent { App() }
-        openSetup("settings_measurement_new")
+        click("home_new")
+        click("settings_measurement_new")
+        compose.onNodeWithTag("measurement_setup_name").performTextReplacement("Waist")
         click("measurement_setup_create")
+        val homeTile = "home_measurement_${state.madeMeasurements.single().id}"
+        compose.onNodeWithTag(homeTile).assertExists()
+        compose.onNodeWithText(context.getString(R.string.setup_created, "Waist")).assertExists()
+        compose.onNodeWithTag("measurement_value").assertDoesNotExist()
         click("created_edit")
         click("top_back")
-        compose.onNodeWithTag("measurement_value").assertExists()
+        compose.onNodeWithTag(homeTile).assertExists()
         compose.onNodeWithTag("created_edit").assertDoesNotExist()
     }
 
@@ -377,6 +383,8 @@ class CreationFlowTest {
         click("measurement_settings_save")
         assertEquals("Waist", state.madeMeasurements.single().label)
         compose.onNodeWithTag("created_edit").assertDoesNotExist()
+        compose.onNodeWithTag("home_measurement_${created.id}").assertTextContains("Waist")
+        click("home_measurement_${created.id}")
         compose.onNodeWithTag("measurement_value").assertTextContains("Waist")
         click("top_back")
         compose.onNodeWithTag("created_edit").assertDoesNotExist()
@@ -417,7 +425,7 @@ class CreationFlowTest {
     }
 
     @Test
-    fun backAfterAVisibilityFailureShowsTheSavedTrackerInSettings() {
+    fun backAfterAVisibilityFailureShowsTheSavedTrackerInTheOverview() {
         startWithFirstWriteFailing()
         click("start_scratch")
         click("settings_substances_new")
@@ -427,6 +435,11 @@ class CreationFlowTest {
         compose.onNodeWithTag("new_substances_create").assertExists()
         click("top_back")
         compose.onNodeWithTag("settings_group_substances").assertExists()
+        compose.onNodeWithTag("settings_open_reminders").assertDoesNotExist()
         compose.onNodeWithTag("example_Jonas").assertDoesNotExist()
+        compose.onNodeWithTag("settings_feature_substances").assertIsOff()
+        click("settings_feature_substances")
+        click("setup_home")
+        compose.onNodeWithTag("home_substances").assertExists()
     }
 }

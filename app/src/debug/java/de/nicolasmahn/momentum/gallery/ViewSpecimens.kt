@@ -11,6 +11,7 @@ import de.nicolasmahn.momentum.feature.checklist.tagName
 import de.nicolasmahn.momentum.domain.checklist.isInUse
 
 import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.domain.checklist.ViewHue
 
 
 
@@ -94,6 +95,7 @@ import de.nicolasmahn.momentum.feature.time.words
 import de.nicolasmahn.momentum.feature.time.TimeHistory
 import de.nicolasmahn.momentum.feature.settings.BackupWarning
 import de.nicolasmahn.momentum.feature.settings.ChecklistEditor
+import de.nicolasmahn.momentum.feature.settings.HuePicker
 import de.nicolasmahn.momentum.feature.settings.ChecklistSetup
 import de.nicolasmahn.momentum.feature.settings.SetupReminders
 import de.nicolasmahn.momentum.domain.checklist.applyingEdits
@@ -273,7 +275,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                 )
             }
         },
-        GallerySpecimen("HomeScreen, a measurement that joined") {
+        GallerySpecimen("HomeScreen, a new measurement in the streak") {
             ScreenFrame(height = 560.dp) {
                 // The waist is in the streak and open today, so its tile wears the socket; the mood is outside it and wears nothing.
                 val today = requireNotNull(parseDateKey(FixtureTodayKey))
@@ -281,6 +283,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                 val mood = remember(state) { moMood(state, FeatureVisibilitySettings(disabledFeatures = emptySet()), today) }
                 HomeScreen(
                     mood = mood,
+                    createdTracker = DemoWaist.ref.trackerRef,
                     moIsAngry = false,
                     moScene = null,
                     moEvent = null,
@@ -620,6 +623,14 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
     ) + sleepSettingsSpecimens + reminderNotificationSpecimens
 
     AppDestination.SettingsPage -> listOf(
+        GallerySpecimen("HuePicker, new tracker and saved deep color") {
+            var starter by remember { mutableStateOf(ViewHue.Orange) }
+            var saved by remember { mutableStateOf(ViewHue.Rust) }
+            Column {
+                HuePicker(starter, "gallery_starter") { starter = it }
+                HuePicker(saved, "gallery_saved") { saved = it }
+            }
+        },
         GallerySpecimen("ChecklistEditor, a checklist of its own") { ChecklistEditorSpecimen(DemoSecondChecklist) },
         GallerySpecimen("ChecklistEditor, Care") { ChecklistEditorSpecimen(requireNotNull(fixtureAppState.careChecklist)) },
         // What Settings reports takes the bar's line.

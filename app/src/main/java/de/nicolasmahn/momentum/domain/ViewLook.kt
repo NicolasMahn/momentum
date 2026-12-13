@@ -14,3 +14,14 @@ interface ViewLook {
     val icon: ViewIcon
     val hue: ViewHue
 }
+
+/** Share the palette across kinds, breaking ties in picker order even after every color is used. */
+internal fun AppState.starterHue(): ViewHue {
+    val uses = buildList {
+        checklists.mapTo(this) { it.hue }
+        loggedViews.mapTo(this) { it.hue }
+        activity?.takeIf { it.retainedActivities.isNotEmpty() }?.let { add(it.hue) }
+        if (substances.tracked.isNotEmpty()) add(substances.hue)
+    }.groupingBy { it }.eachCount()
+    return ViewHue.starters.minBy { uses[it] ?: 0 }
+}

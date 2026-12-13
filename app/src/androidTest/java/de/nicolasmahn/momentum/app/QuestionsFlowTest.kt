@@ -196,7 +196,7 @@ class QuestionsFlowTest {
 
         // Rewards invent no first record, and the streak asks for the view from today, so its tile says so; it opens its stored questions.
         composeRule.onNodeWithTag("questions_setup").assertDoesNotExist()
-        composeRule.onNodeWithTag("top_back").performClick()
+        tile("home_questions_${made.id}").assertExists()
         tile("home_settings").performClick()
         tileNamed("settings_group_questions_${made.id}", "Sleep").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_feature_questions_${made.id}").performScrollTo().assertIsOn()

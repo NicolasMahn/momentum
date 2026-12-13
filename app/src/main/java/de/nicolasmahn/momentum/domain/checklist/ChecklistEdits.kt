@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.domain.checklist
 
 import de.nicolasmahn.momentum.core.time.HabitDayStart
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.starterHue
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.Month
@@ -139,17 +140,15 @@ fun AppState.deleteChecklist(checklistId: String): AppState {
 
 /**
  * A checklist as a person starts one on [today]: one checkpoint from today, nothing in it yet, out
- * of rewards, in a deep hue no other checklist wears while one is left; the built-in views wear the
- * vivid ones, and red is kept for warnings. It is a one-time copy that
- * remembers nothing of where it came from; everything else is set with [ChecklistEdit]s, so a
- * change on its first day leaves nothing behind.
+ * of rewards, in a color chosen by [starterHue]. Everything else is set with [ChecklistEdit]s,
+ * so a change on its first day leaves nothing behind.
  */
 fun AppState.starterChecklist(label: String, today: LocalDate, random: Random = Random.Default, hidden: Set<String> = emptySet()): ChecklistConfiguration =
     ChecklistConfiguration(
         id = freshId("chk", namedChecklistIds + hidden, random),
         label = label,
         icon = ViewIcon.Checklist,
-        hue = starterHue(worn = checklists.mapTo(HashSet()) { it.hue }),
+        hue = starterHue(),
         checkpoints = listOf(Checkpoint(freshId("cpt", emptySet(), random), StarterCheckpointTime, remind = false, from = today)),
         items = emptyList(),
     )
@@ -174,14 +173,6 @@ fun ChecklistConfiguration.asSchedule(
 }
 
 private val ScheduleEveningTime = CheckpointTime.Fixed(LocalTime.of(20, 0))
-
-private val StarterHues: List<ViewHue> = ViewHue.entries.filter { it.isDeep } + ViewHue.entries.filterNot { it.isDeep || it == ViewHue.Red }
-
-/**
- * The color a view a person starts wears: the first of the starter colors, the deep ones before the
- * vivid, that is not among [worn], or the first of all once every one is worn.
- */
-fun starterHue(worn: Set<ViewHue>): ViewHue = StarterHues.firstOrNull { it !in worn } ?: StarterHues.first()
 
 /** Configurations and orphan facts both reserve their owner's identity. */
 val AppState.namedChecklistIds: Set<String>

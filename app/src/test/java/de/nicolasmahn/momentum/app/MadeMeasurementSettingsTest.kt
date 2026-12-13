@@ -204,7 +204,6 @@ class MadeMeasurementSettingsTest {
         compose.onNodeWithTag("measurement_setup_create").assertIsEnabled()
         click("measurement_setup_create")
 
-        click("top_back")
         click("home_settings")
         val made = state.madeMeasurements.single()
         assertTrue(made.id, made.id.matches(Regex("msr_[a-z2-9]{4}")))
@@ -358,7 +357,6 @@ class MadeMeasurementSettingsTest {
         click("measurement_setup_create")
         val made = state.madeMeasurements.single()
         assertEquals("cm", made.unit)
-        click("top_back")
         click("home_settings")
         click("settings_group_measurement_${made.id}")
         click("measurement_settings_tab_unit")

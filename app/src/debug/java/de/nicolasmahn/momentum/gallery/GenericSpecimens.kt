@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.gallery
 
+import de.nicolasmahn.momentum.core.ui.MomentumActionBarDefaults
+import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
 import de.nicolasmahn.momentum.domain.trackerRef
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.feature.settings.SetupTitle
@@ -675,12 +677,12 @@ private fun ActionBarSpecimen() {
             waitingFor = ActionBarLine("Add at least one item to continue", "gallery_action_bar_waiting"),
             leading = {
                 MomentumButton(
-                    text = "Delete",
                     onClick = {},
                     modifier = Modifier.fillMaxHeight(),
+                    contentPadding = MomentumActionBarDefaults.ButtonPadding,
                     variant = MomentumButtonVariant.Secondary,
                     colors = MomentumButtonDefaults.destructiveColors(MomentumButtonVariant.Secondary),
-                )
+                ) { MomentumButtonLabel("Delete") }
             },
         ) {
             MomentumBarAction(text = "Next", onClick = {}, ready = ready, testTag = "gallery_action_bar_next")

@@ -159,6 +159,7 @@ class MadeQuestionsSettingsTest {
         assertEquals(today, view.madeOn)
         assertEquals(listOf(RewardPeriod(today)), view.rewards?.periods)
 
+        click("home_questions_${view.id}")
         assertTrue(compose.transcript().toString(), "text=\"How rested do you feel?\"" in compose.transcript())
         assertEquals(today.toString(), compose.transcript().selectedHistoryDay("questions_${view.id}"))
         compose.onNodeWithTag("questions_${view.id}_selected_day").assertDoesNotExist()

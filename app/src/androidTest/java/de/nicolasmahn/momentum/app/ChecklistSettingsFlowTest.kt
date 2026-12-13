@@ -113,7 +113,7 @@ class ChecklistSettingsFlowTest {
         Espresso.closeSoftKeyboard()
         composeRule.runOnIdle { assertTrue(state.configuredChecklists.isEmpty()) }
         composeRule.onNodeWithTag("checklist_setup_create").performClick()
-        composeRule.onNodeWithTag("top_back").performClick()
+        composeRule.onNodeWithTag("created_edit").assertExists()
         composeRule.onNodeWithTag("home_settings").performClick()
     }
 

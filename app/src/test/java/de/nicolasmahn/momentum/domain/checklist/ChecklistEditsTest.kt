@@ -407,8 +407,8 @@ class ChecklistEditsTest {
         val replaced = started.applyEdit(starter.id, ChecklistEdit.AddCheckpoint("cpt_b", "Evening", CheckpointTime.Fixed(LocalTime.of(20, 0)), remind = false), today)
             .applyEdit(starter.id, ChecklistEdit.RemoveCheckpoint(starter.checkpoints.single().id), today)
         assertEquals(listOf("cpt_b"), replaced.checklist(starter.id)!!.checkpoints.map { it.id })
-        assertEquals(ViewHue.Rust, starter.hue)
-        assertEquals(ViewHue.Olive, started.starterChecklist("Checklist", today, kotlin.random.Random(4)).hue)
+        assertEquals(ViewHue.Orange, starter.hue)
+        assertEquals(ViewHue.Green, started.starterChecklist("Checklist", today, kotlin.random.Random(4)).hue)
     }
 
     @Test fun freshIdsAreNewAndHaveNoSeparator() {

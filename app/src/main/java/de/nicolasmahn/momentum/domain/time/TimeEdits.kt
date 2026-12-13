@@ -14,7 +14,7 @@ import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.endingBefore
 import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.checklist.reachBefore
-import de.nicolasmahn.momentum.domain.checklist.starterHue
+import de.nicolasmahn.momentum.domain.starterHue
 import de.nicolasmahn.momentum.domain.checklist.takingPartFrom
 import java.time.DayOfWeek
 import java.time.temporal.TemporalAdjusters
@@ -164,9 +164,8 @@ fun AppState.addTime(view: TimeConfiguration, hidden: Set<String> = emptySet()):
 
 /**
  * A time view as a person starts one: the timer, Mo as he is, an hour a week, outside the streak,
- * still due on holiday, its reminder off at 09:00, in the first starter color no checklist, no
- * measurement, no questions view and no time view wears ([starterHue]). Its ID is one nothing
- * names yet ([freshTimeId]). It is a one-time copy; everything else is set with [TimeEdit]s.
+ * still due on holiday, its reminder off at 09:00, in a color chosen by [starterHue].
+ * Its ID is one nothing names yet ([freshTimeId]). Everything else is set with [TimeEdit]s.
  */
 fun AppState.starterTime(label: String, hidden: Set<String> = emptySet(), random: Random = Random.Default): TimeConfiguration {
     val id = freshTimeId(hidden, random)
@@ -174,7 +173,7 @@ fun AppState.starterTime(label: String, hidden: Set<String> = emptySet(), random
         id = id,
         label = label,
         icon = ViewIcon.Timer,
-        hue = starterHue(worn = checklists.mapTo(HashSet()) { it.hue } + measurements.map { it.hue } + questions.map { it.hue } + time.map { it.hue }),
+        hue = starterHue(),
         goal = Dated.always(DefaultWeeklyGoalMinutes),
         rewards = null,
         whenAway = MadeTimeWhenAway,

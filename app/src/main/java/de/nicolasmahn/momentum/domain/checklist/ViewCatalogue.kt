@@ -90,6 +90,9 @@ enum class ViewHue(val storageId: String, val isDeep: Boolean = false) {
     ;
 
     companion object {
+        /** The first page of the picker, in the order offered for new trackers. */
+        val starters = listOf(Orange, Green, Sky, Purple, Pink, Teal, Indigo, Yellow)
+
         fun fromStorageId(storageId: String): ViewHue? = entries.firstOrNull { it.storageId == storageId }
     }
 }

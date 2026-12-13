@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumActionBar
+import de.nicolasmahn.momentum.core.ui.MomentumActionBarDefaults
 import de.nicolasmahn.momentum.core.ui.MomentumPopOutGroup
 import de.nicolasmahn.momentum.core.ui.ActionBarLine
 import de.nicolasmahn.momentum.core.ui.MomentumBarAction
@@ -190,6 +191,7 @@ internal val LocalRecordsExist = staticCompositionLocalOf { true }
 private fun RowScope.DeleteButton(delete: ViewDelete.Offered, testTag: String) {
     MomentumButton(
         onClick = delete.onClick,
+        contentPadding = MomentumActionBarDefaults.ButtonPadding,
         modifier = Modifier.fillMaxHeight(),
         variant = MomentumButtonVariant.Secondary,
         colors = MomentumButtonDefaults.destructiveColors(MomentumButtonVariant.Secondary),

@@ -10,7 +10,11 @@ Suggest an editable title beside the tracker’s icon. Keep the essential fields
 
 The button beside an activity’s name opens two rows of symbols, with the current one first. “More icons” shows the rest. Accepting a typed name adds a checked row. Only Create saves the tracker.
 
-After the first creation from scratch or the running example, show the saved selection. People can edit any entry in place, track something else, or go to Home. Each editor returns to the selection. Leaving the overview with Back or relaunching the app goes to Home. Later, creating something from Home or Settings opens its first record with an Edit shortcut. Returning from that shortcut takes people back to the record.
+After the first creation from scratch or the running example, show the saved selection. People can edit any entry, track something else, or go to Home. The switches work exactly as in Settings. A hidden entry stays saved, stops counting toward the streak and sends no reminders while hidden. Each editor returns to the selection. Leaving the overview with Back or relaunching the app goes to Home.
+
+Later, creating something from Home or Settings returns to Home. Show the new entry first with its name and an Edit shortcut for this visit. Both Back and Save from there return to Home in its usual order.
+
+New checklists, measurements, questions and timers share eight suggested colors. Prefer a color used by the fewest existing trackers, beginning with orange, green and sky blue. “More colours” reveals the deeper tones. A saved deep color opens the full palette. The order of the picker never determines a saved color.
 
 Mo's friends show what someone could do with Momentum. Each example uses real tracker settings and starts without records. A person can pick parts of a collection or adjust the running example before creating it. Review these examples whenever a feature changes what people can record. See [adding a kind](tracker-modules.md).
 

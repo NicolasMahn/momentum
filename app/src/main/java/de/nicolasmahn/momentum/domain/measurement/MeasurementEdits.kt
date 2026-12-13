@@ -10,7 +10,7 @@ import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.checklist.joining
 import de.nicolasmahn.momentum.domain.checklist.judgedBefore
 import de.nicolasmahn.momentum.domain.checklist.leaving
-import de.nicolasmahn.momentum.domain.checklist.starterHue
+import de.nicolasmahn.momentum.domain.starterHue
 import java.time.LocalDate
 import kotlin.random.Random
 import de.nicolasmahn.momentum.core.time.parseDateKey
@@ -126,16 +126,15 @@ fun AppState.firstMeasuredDay(measurementId: String): LocalDate? =
 
 /**
  * A measurement as a person starts one: the ruler, steps of 0.1, no unit, outside the streak, still
- * due on holiday, its reminder off at 09:00, in the first starter color no checklist and no
- * measurement wears ([starterHue]). Its ID is one nothing names yet: no configuration, no record
- * ([namedMeasurementIds]) and no entry among the [hidden] measurements of the visibility settings.
- * It is a one-time copy; everything else is set with [MeasurementEdit]s.
+ * due on holiday, its reminder off at 09:00, in a color chosen by [starterHue].
+ * Its ID is absent from both [namedMeasurementIds] and the [hidden] measurements of the
+ * visibility settings. Everything else is set with [MeasurementEdit]s.
  */
 fun AppState.starterMeasurement(label: String, hidden: Set<String> = emptySet(), random: Random = Random.Default): MeasurementConfiguration = MeasurementConfiguration(
     id = freshId("msr", namedMeasurementIds + hidden, random),
     label = label,
     icon = ViewIcon.Ruler,
-    hue = starterHue(worn = checklists.mapTo(HashSet()) { it.hue } + measurements.map { it.hue }),
+    hue = starterHue(),
     unit = "",
     step = DefaultMeasurementStep,
     rewards = null,
