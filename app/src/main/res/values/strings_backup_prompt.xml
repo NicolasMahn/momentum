@@ -1,0 +1,5 @@
+<resources>
+    <string name="backup_prompt_setup">Set up backups</string>
+    <string name="backup_prompt_later">Later</string>
+    <string name="backup_prompt_stop">Don’t ask again</string>
+</resources>

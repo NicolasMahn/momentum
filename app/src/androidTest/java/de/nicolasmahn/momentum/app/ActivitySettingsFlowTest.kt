@@ -559,7 +559,7 @@ class ActivitySettingsFlowTest {
         openPart("activities")
         composeRule.onNodeWithTag("feature_settings_activity_${yoga.id}").performScrollTo().assertTextContains("Yoga")
         tap("feature_settings_activity_${yoga.id}")
-        composeRule.onNodeWithTag("feature_settings_activity_${yoga.id}_icon").performScrollTo().assertTextEquals("Icon", "Bolt")
+        composeRule.onNodeWithTag("feature_settings_activity_${yoga.id}_icon").performScrollTo().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Bolt"))
     }
 
     /**

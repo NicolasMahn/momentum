@@ -30,15 +30,11 @@
     <string name="questions_action_select">Select date</string>
     <string name="questions_action_open">Open answers</string>
     <!-- Settings: making a questions view, and the page of one a person made. This is the title of its setup. -->
-    <string name="questions_settings_new">New questions</string>
     <string name="questions_setup_create">Create questions</string>
     <!-- Leaving the setup before the view is created. -->
     <string name="questions_setup_discard_title">Discard the new questions?</string>
     <string name="questions_setup_discard_message">Nothing is saved until you create them.</string>
-    <!-- On the bar while the setup's Questions step, or the page's Save, waits for a question or an answer without its text. -->
-    <string name="questions_setup_text_needed">Give every question and answer its text to continue</string>
     <string name="questions_settings_text_needed">Give every question and answer its text to save</string>
-    <!-- The part of the page and the step of the setup that holds the questions, where a checklist has its items. -->
     <string name="questions_settings_questions">Questions</string>
     <!-- Over the choice of the day each day's answers are about. -->
     <string name="questions_settings_about">These questions are about</string>
@@ -56,6 +52,10 @@
     <string name="questions_settings_answer_missing">Enter an answer</string>
     <!-- Takes the field's label while what was typed cannot be stored. %d: the most characters the text may have. -->
     <string name="questions_settings_text_invalid">Up to %d characters, without line breaks</string>
+    <plurals name="questions_settings_answer_limit">
+        <item quantity="one">Up to %d answer</item>
+        <item quantity="other">Up to %d answers</item>
+    </plurals>
     <string name="questions_settings_add_answer">Add an answer</string>
     <string name="questions_settings_add_question">Add a question</string>
     <!-- The remove buttons, spoken. %1$d: the question's place, from 1. -->

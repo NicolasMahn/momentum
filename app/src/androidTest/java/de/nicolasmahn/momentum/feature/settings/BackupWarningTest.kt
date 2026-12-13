@@ -3,7 +3,6 @@ package de.nicolasmahn.momentum.feature.settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -15,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.persistence.backup.BackupError
 import de.nicolasmahn.momentum.persistence.backup.BackupStatus
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -28,7 +28,7 @@ class BackupWarningTest {
         composeRule.mainClock.autoAdvance = false
         val status = mutableStateOf(verified)
         composeRule.setContent {
-            MaterialTheme {
+            MomentumTestSurface {
                 Column {
                     BackupWarning(status.value) {}
                     Box(Modifier.size(32.dp).testTag("screen_content"))
@@ -57,7 +57,7 @@ class BackupWarningTest {
         composeRule.mainClock.autoAdvance = false
         var openedSettings = false
         composeRule.setContent {
-            MaterialTheme {
+            MomentumTestSurface {
                 BackupWarning(verified.copy(pending = true, error = BackupError.WriteFailed, pendingSinceMillis = System.currentTimeMillis())) {
                     openedSettings = true
                 }
@@ -70,21 +70,17 @@ class BackupWarningTest {
 
     @Test fun alreadyDelayedPendingCopyAppearsImmediatelyDespiteHistoricalVerification() {
         composeRule.setContent {
-            MaterialTheme {
+            MomentumTestSurface {
                 BackupWarning(verified.copy(pending = true, pendingSinceMillis = System.currentTimeMillis() - 31_000)) {}
             }
         }
         composeRule.onNodeWithText("Backup is taking longer than usual. Open Settings to check.").assertIsDisplayed()
     }
 
-    @Test fun setupPromptOpensSettingsWithoutWaiting() {
-        var openedSettings = false
+    @Test fun missingSetupDoesNotShowAPermanentWarning() {
         composeRule.setContent {
-            MaterialTheme {
-                BackupWarning(BackupStatus(false, null, true, null)) { openedSettings = true }
-            }
+            MomentumTestSurface { BackupWarning(BackupStatus(false, null, true, null)) {} }
         }
-        composeRule.onNodeWithText("Set up backups to protect records against uninstall.").assertIsDisplayed().performClick()
-        composeRule.runOnIdle { assertTrue(openedSettings) }
+        composeRule.onNodeWithTag("backup_warning").assertDoesNotExist()
     }
 }

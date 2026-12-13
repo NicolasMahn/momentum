@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.domain.measurement.asMeasurementLogs
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import de.nicolasmahn.momentum.testing.appString
 import de.nicolasmahn.momentum.testing.assertInputEquals
 import de.nicolasmahn.momentum.domain.AppState
@@ -400,8 +401,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         composeRule.onNodeWithTag("settings_workout_reminder").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_group_activity").performClick()
-        composeRule.onNodeWithTag("feature_settings_tab_reminders").performScrollTo().performClick()
-        composeRule.onNodeWithTag("settings_workout_reminder").assertExists()
+        composeRule.onNodeWithTag("settings_workout_reminder").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("top_back").performClick()
 
         composeRule.onNodeWithTag("settings_group_checklist_care").performScrollTo().performClick()
@@ -612,7 +612,7 @@ class LaunchpadNavigationTest {
         var todayKey by mutableStateOf("2026-09-16")
         val unchangedRecords = listOf(TimeLog(ReadingTimeId, "2026-09-16", 100L))
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = unchangedRecords,
                     onAddMinutes = { _, _ -> true },
@@ -808,7 +808,7 @@ class LaunchpadNavigationTest {
         val todayKey = "2026-09-16"
         composeRule.setContent {
             var records by remember { mutableStateOf(listOf(log)) }
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = records,
                     onAddMinutes = { _, _ -> true },
@@ -839,7 +839,7 @@ class LaunchpadNavigationTest {
         val todayKey = "2026-09-16"
         var requestedReadingId: String? = null
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = listOf(log),
                     onAddMinutes = { _, _ -> true },
@@ -1355,8 +1355,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("measurement_settings_reminder").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("settings_group_activity").performScrollTo().performClick()
-        composeRule.onNodeWithTag("feature_settings_tab_reminders").performScrollTo().performClick()
-        composeRule.onNodeWithTag("settings_workout_reminder").assertIsOn()
+        composeRule.onNodeWithTag("settings_workout_reminder").performScrollTo().assertIsDisplayed().assertIsOn()
         // Monday to Friday, the seeded week's days: the reminder comes on the week's days and has none of its own.
         composeRule.onNodeWithTag("settings_workout_timing")
             .performScrollTo()

@@ -171,6 +171,7 @@ class EatingSettingsFlowTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         openEatingsPage()
 
+        composeRule.onNodeWithTag("questions_settings_hues_more").performScrollTo().performClick()
         composeRule.onNodeWithTag("questions_settings_hue_plum").performScrollTo().performClick()
         composeRule.onNodeWithTag("questions_settings_hue_plum").assertIsSelected()
         composeRule.onNodeWithTag("questions_settings_icon_heart").performScrollTo().performClick()
@@ -265,6 +266,7 @@ class EatingSettingsFlowTest {
         setApp()
         composeRule.onNodeWithTag("home_settings").performClick()
         openEatingsPage()
+        composeRule.onNodeWithTag("questions_settings_hues_more").performScrollTo().performClick()
         composeRule.onNodeWithTag("questions_settings_hue_plum").performScrollTo().performClick()
         openPart("reminders")
         composeRule.onNodeWithTag("questions_settings_reminder").performScrollTo().assertIsOn().performClick()
@@ -290,6 +292,7 @@ class EatingSettingsFlowTest {
         setApp()
         composeRule.onNodeWithTag("home_settings").performClick()
         openEatingsPage()
+        composeRule.onNodeWithTag("questions_settings_hues_more").performScrollTo().performClick()
         composeRule.onNodeWithTag("questions_settings_hue_navy").performScrollTo().performClick()
         openPart("reminders")
         composeRule.onNodeWithTag("questions_settings_reminder").performScrollTo().assertIsOn().performClick()

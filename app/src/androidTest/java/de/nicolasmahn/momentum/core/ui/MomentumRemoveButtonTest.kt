@@ -15,7 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import de.nicolasmahn.momentum.R
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import de.nicolasmahn.momentum.testing.appString
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -29,7 +29,7 @@ class MomentumRemoveButtonTest {
     fun onlyTheSecondTapRemovesAndArmingNeverResizesTheButton() {
         var removals = 0
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 MomentumRemoveButton(
                     description = "Remove day",
                     onRemove = { removals += 1 },
@@ -57,7 +57,7 @@ class MomentumRemoveButtonTest {
         var removals = 0
         var subject by mutableStateOf("2026-09-15")
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 MomentumRemoveButton(
                     description = "Remove day",
                     onRemove = { removals += 1 },
@@ -93,7 +93,7 @@ class MomentumRemoveButtonTest {
         var removals = 0
         var hasSomethingToRemove by mutableStateOf(true)
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 Row {
                     MomentumButton(
                         text = "Neighbour",

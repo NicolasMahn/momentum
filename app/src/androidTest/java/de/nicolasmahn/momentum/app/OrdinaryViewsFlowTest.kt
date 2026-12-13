@@ -73,7 +73,7 @@ class OrdinaryViewsFlowTest {
 
     private val theFive = listOf("measurement_weight", "checklist_supplements", "time_reading", "questions_eating", "checklist_care")
 
-    /** A new installation has nothing on Home but Settings; Activity, Substances and Statistics are there to turn on. */
+    /** A configured but hidden Activity keeps its switch. Untouched Substances is offered in creation. */
     @Test
     fun aNewInstallationStartsWithNothingOnHome() {
         setApp(AppState(activity = SeededActivityRules), NewInstallationVisibility)
@@ -87,10 +87,11 @@ class OrdinaryViewsFlowTest {
 
         composeRule.onNodeWithTag("home_settings").performClick()
         composeRule.onNodeWithTag("settings_feature_activity").performScrollTo().assertIsOff()
-        composeRule.onNodeWithTag("settings_feature_substances").performScrollTo().assertIsOff()
+        composeRule.onNodeWithTag("settings_feature_substances").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_feature_statistics").assertDoesNotExist()
         theFive.forEach { composeRule.onNodeWithTag("settings_group_$it").assertDoesNotExist() }
-        composeRule.onNodeWithTag("settings_new").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_new").performClick()
+        composeRule.onNodeWithTag("settings_substances_new").performScrollTo().assertIsDisplayed()
     }
 
     /** Deleted from its page, Weight goes with every record of it; Home has no tile for it, and a way to it lands on Home. */

@@ -113,7 +113,7 @@
 
     <!-- The Substances page in Settings. -->
     <string name="substance_settings_note">Tracked substances are offered when logging and get a stat. Every record stays.</string>
-    <string name="substance_settings_stance_note">Choose which days to stay away. To count them toward your streak, choose “Staying away” under Streak. Every logged use resets “days without”, even on other days.</string>
+    <string name="substance_settings_stance_note">Choose which days to stay away. To count them toward your streak, choose “Staying away” as your goal. Every logged use resets “days without”, even on other days.</string>
     <string name="substance_settings_new">New substance</string>
     <string name="substance_settings_unit">Unit</string>
     <!-- %s: the unit, for example "Grams". -->

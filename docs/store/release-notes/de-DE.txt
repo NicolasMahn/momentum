@@ -1,8 +1,2 @@
+Starte mit einem Beispiel oder richte alles selbst ein. Wähle in der Übersicht, was auf die Startseite kommt. Neue Einträge bekommen kräftigere Farben. Deine Farben bleiben erhalten. Ändere Antworten und Erinnerungen, teile Checklisten nach Tageszeit auf und wähle pro Sportart ein Symbol und eine Routine. Suche in den Einstellungen nach Namen. Nach drei Tagen mit Einträgen fragt Momentum nach einer Sicherung, danach höchstens noch einmal.
 Wähle pro Substanz die Tage, an denen du verzichtest.
-Checklisten können wöchentlich sein.
-Mo passt jetzt ins Widget. Fehlt es, füge es neu hinzu.
-Sicherungen häufen sich nicht mehr an.
-Neues hat gleich einen Namen: behalte oder ändere ihn.
-Reading: vor Sonntag keine Erinnerung an Lesetagen; „Zz“ stellt Mo heute stumm, auch auf Home. Sonntags Haken erst beim Wochenziel, sonst deckt ein Token.
-Kalender zeigen keine Ruhetage mehr.
-Schrittweite von − und + jetzt am Messwert und im Training.

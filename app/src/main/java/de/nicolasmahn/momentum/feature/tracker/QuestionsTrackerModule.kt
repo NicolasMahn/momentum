@@ -7,10 +7,10 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.LocalDayCovers
 import de.nicolasmahn.momentum.domain.AppState
-import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.DayChangeResult
 import de.nicolasmahn.momentum.domain.LoggedViewRef
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.questions.Question
@@ -19,14 +19,13 @@ import de.nicolasmahn.momentum.domain.questions.QuestionsEdit
 import de.nicolasmahn.momentum.domain.questions.starterQuestion
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.feature.checklist.vector
-import de.nicolasmahn.momentum.feature.questions.words
 import de.nicolasmahn.momentum.feature.questions.QuestionsDayChange
 import de.nicolasmahn.momentum.feature.questions.QuestionsScreen
+import de.nicolasmahn.momentum.feature.questions.words
 import de.nicolasmahn.momentum.feature.settings.DefaultAnswerLabels
 import de.nicolasmahn.momentum.feature.settings.MadeQuestionsSettingsPage
 import de.nicolasmahn.momentum.feature.settings.NamedQuestionIds
 import de.nicolasmahn.momentum.feature.settings.QuestionsSetup
-import de.nicolasmahn.momentum.reminder.sendTestReminder
 
 /** The questions kind owns its screens, setup, settings and typed store connections. */
 internal class QuestionsTrackerModule(
@@ -106,7 +105,6 @@ internal class QuestionsTrackerModule(
     override val creation: TrackerCreation = object : TrackerCreation {
         override val typeId = this@QuestionsTrackerModule.typeId
         override val title = uiText(R.string.questions_destination)
-        override val pageTitle = uiText(R.string.questions_settings_new)
         override val description = uiText(R.string.settings_new_questions_description)
         override val icon = ViewIcon.Journal.vector
         override val testTag = "settings_questions_new"
@@ -125,12 +123,9 @@ internal class QuestionsTrackerModule(
                     )
                 },
                 today = host.today,
-                bedtime = host.bedtime,
-                daysOff = host.daysOff,
                 onCreate = actions.create,
-                onClose = host.onClose,
-                reminderRow = { edited, tag, onChange -> host.LoggedReminderRow(typeId, edited, tag, onChange) },
-                onSendTest = { test -> host.sendTest { context.sendTestReminder(test) } },
+                reminders = host.setupReminders(typeId),
+                onClose = { host.onCreated(TrackerRef(typeId, it)) },
                 leaveRequested = host.leaveRequested,
                 onLeaveAnswered = host.onLeaveAnswered,
                 onUnsavedWorkChange = host.onUnsavedWorkChange,

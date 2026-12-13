@@ -85,10 +85,7 @@ internal fun MomentumTextField(
     )
 }
 
-/**
- * The same field over a [TextFieldValue], for a caller that decides the selection: a name the
- * app suggested stays selected whole, so the first key typed replaces it rather than joining it.
- */
+/** Use [TextFieldValue] when a caller needs to set the initial selection. */
 @Composable
 internal fun MomentumTextField(
     value: TextFieldValue,
@@ -98,8 +95,12 @@ internal fun MomentumTextField(
     modifier: Modifier = Modifier,
     testTag: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
 ) {
     OutlinedTextField(
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fieldSemantics(testTag, error),

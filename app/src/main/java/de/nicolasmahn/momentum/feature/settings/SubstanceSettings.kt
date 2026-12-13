@@ -185,6 +185,31 @@ private class SubstancesLook(settings: SubstanceSettings, override val label: St
     override val hue: ViewHue = settings.hue
 }
 
+@Composable
+internal fun SubstanceLook(
+    edited: SubstanceSettings,
+    draft: SubstanceSettingsDraft,
+    today: LocalDate,
+    testTag: String,
+    nameField: @Composable () -> Unit = {},
+) {
+    LoggedViewLook(
+        view = SubstancesLook(edited, edited.viewLabel().resolve()),
+        edits = draft,
+        testTag = testTag,
+        icons = SubstanceIcons,
+        end = {
+            MoFlavorPicker(
+                selected = edited.mo.motif,
+                // A flavor stored from before the choice was limited stays on show, so the page says what is stored.
+                motifs = (SubstanceMotifs + listOfNotNull(draft.stored.mo.motif)).distinct(),
+                testTag = testTag,
+                watched = edited.mo.enabled || edited.countsTowardStreakOn(today),
+            ) { draft.setMotif(it) }
+        },
+    ) { nameField() }
+}
+
 /**
  * Which substances Momentum tracks and what it asks of the day, in the four parts every view's
  * page has ([ViewSettingsFrame]). Look is the one every view has ([LoggedViewLook]): the view's
@@ -218,8 +243,6 @@ internal fun SubstanceSettingsPage(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
-    /** Saving switches Substances on, as in the first start, so Save is offered even with nothing edited. */
-    switchesOn: Boolean = false,
     /** The part the page opens on: Look, as every view's does, unless a host shows another first, as Settings does while nothing is tracked. */
     opensOn: ChecklistPage = ChecklistPage.Look,
 ) {
@@ -229,7 +252,6 @@ internal fun SubstanceSettingsPage(
     var error by remember { mutableStateOf<Int?>(null) }
     var part by rememberSaveable { mutableStateOf(opensOn) }
     val ownWord = SubstancesOwnWord.resolve()
-    var pickingTime by rememberSaveable { mutableStateOf(false) }
     val typedText = stringResource(R.string.settings_typed_text_pending)
     fun edit(change: SubstanceEdit): Boolean = draft.edit(change)
 
@@ -265,7 +287,7 @@ internal fun SubstanceSettingsPage(
                         error = R.string.substance_settings_error_save_failed
                     }
                 },
-                ready = draft.canSave || (switchesOn && !draft.heldBack),
+                ready = draft.canSave,
                 testTag = "substance_settings_save",
             )
         },
@@ -275,19 +297,6 @@ internal fun SubstanceSettingsPage(
         // The kind's own part wears the app's word for substances, in its label and its tag: "Items" is
         // not what substances are, and a view renamed to "Alcohol" still lists substances there.
         partLabel = { stringResource(if (it == ChecklistPage.Items) R.string.feature_substances else it.label) },
-        dialogs = {
-            if (pickingTime) {
-                val at = edited.checkIn.at
-                SettingsTimePickerDialog(
-                    initialTime = (at as? CheckpointTime.Fixed)?.time?.let { ReminderTime(it.hour, it.minute) } ?: ReminderTime(at.on(bedtime).hour, at.on(bedtime).minute),
-                    onDismiss = { pickingTime = false },
-                    onConfirm = { time ->
-                        pickingTime = false
-                        edit(SubstanceEdit.CheckInAt(CheckpointTime.Fixed(LocalTime.of(time.hour, time.minute))))
-                    },
-                )
-            }
-        },
     ) { shown ->
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             when (shown) {
@@ -303,12 +312,7 @@ internal fun SubstanceSettingsPage(
                         }
                     }
                     AddOwnSubstance(draft)
-                    if (edited.tracked.isNotEmpty()) {
-                        NoteText(text = stringResource(R.string.substance_settings_stance_note), testTag = "substance_settings_stance_note")
-                    }
-                    edited.trackedSubstances.forEach { substance ->
-                        key(substance.id) { StanceEditor(substance, edited.stayAwayDays(substance.id), ::edit) }
-                    }
+                    SubstanceStances(edited, ::edit)
                 }
 
                 ChecklistPage.Reminders -> CheckInEditor(
@@ -317,26 +321,11 @@ internal fun SubstanceSettingsPage(
                     reminderRow = reminderRow,
                     onRemind = { edit(SubstanceEdit.Remind(it)) },
                     onChange = { edit(SubstanceEdit.CheckInAt(it)) },
-                    onPickTime = { pickingTime = true },
                 )
 
-                ChecklistPage.Streak -> StreakEditor(edited, today, onEdit = ::edit)
+                ChecklistPage.Streak -> SubstanceStreak(edited, today, onEdit = ::edit)
 
-                ChecklistPage.Look -> LoggedViewLook(
-                    view = SubstancesLook(edited, edited.viewLabel().resolve()),
-                    edits = draft,
-                    testTag = "substance_settings",
-                    icons = SubstanceIcons,
-                    end = {
-                        MoFlavorPicker(
-                            selected = edited.mo.motif,
-                            // A flavor stored from before the choice was limited stays on show, so the page says what is stored.
-                            motifs = (SubstanceMotifs + listOfNotNull(substances.mo.motif)).distinct(),
-                            testTag = "substance_settings",
-                            watched = edited.mo.enabled || edited.countsTowardStreakOn(today),
-                        ) { draft.setMotif(it) }
-                    },
-                ) {
+                ChecklistPage.Look -> SubstanceLook(edited, draft, today, "substance_settings") {
                     NameField(
                         name = edited.viewLabel().resolve(),
                         key = SubstancesNameKey,
@@ -471,6 +460,18 @@ private fun AddOwnSubstance(draft: SubstanceSettingsDraft) {
     }
 }
 
+@Composable
+internal fun SubstanceStances(settings: SubstanceSettings, onEdit: (SubstanceEdit) -> Boolean) {
+    if (settings.tracked.isEmpty()) {
+        if (LocalCreatingTracker.current) EditorNote(stringResource(R.string.setup_choose_for_days))
+        return
+    }
+    NoteText(text = stringResource(R.string.substance_settings_stance_note), testTag = "substance_settings_stance_note")
+    settings.trackedSubstances.forEach { substance ->
+        key(substance.id) { StanceEditor(substance, settings.stayAwayDays(substance.id), onEdit) }
+    }
+}
+
 /**
  * Whether one tracked substance is stayed away from, so its stat counts days without and a use of
  * it is a gap on chosen weekdays under the staying-away goal, or just tracked, so its stat says when it was last
@@ -512,14 +513,25 @@ private fun StanceEditor(substance: Substance, days: Set<DayOfWeek>, onEdit: (Su
 
 /** The check-in: its switch, with what Settings has to say about it, and when it asks. */
 @Composable
-private fun CheckInEditor(
+internal fun CheckInEditor(
     checkIn: SubstanceCheckIn,
     bedtime: Bedtime,
     reminderRow: @Composable (SubstanceCheckIn, (Boolean) -> Unit) -> Unit,
     onRemind: (Boolean) -> Unit,
     onChange: (CheckpointTime) -> Unit,
-    onPickTime: () -> Unit,
 ) {
+    var pickingTime by rememberSaveable { mutableStateOf(false) }
+    if (pickingTime) {
+        val time = checkIn.at.on(bedtime)
+        SettingsTimePickerDialog(
+            initialTime = ReminderTime(time.hour, time.minute),
+            onDismiss = { pickingTime = false },
+            onConfirm = { chosen ->
+                pickingTime = false
+                onChange(CheckpointTime.Fixed(LocalTime.of(chosen.hour, chosen.minute)))
+            },
+        )
+    }
     Column(
         modifier = Modifier.testTag("substance_settings_check_in"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -530,7 +542,7 @@ private fun CheckInEditor(
             today = checkIn.at.on(bedtime),
             testTag = "substance_settings_check_in",
             onChange = { onChange(it); true },
-            onPickTime = onPickTime,
+            onPickTime = { pickingTime = true },
         )
     }
 }
@@ -544,7 +556,7 @@ private fun CheckInEditor(
  * While it counts, the bank's two steppers a checklist has and what an away day asks follow.
  */
 @Composable
-private fun StreakEditor(settings: SubstanceSettings, today: LocalDate, onEdit: (SubstanceEdit) -> Boolean) {
+internal fun SubstanceStreak(settings: SubstanceSettings, today: LocalDate, onEdit: (SubstanceEdit) -> Boolean) {
     val goal = settings.goalOn(today)
     val exceptionsOnly = settings.exceptionsOnly.on(today)
     Column(

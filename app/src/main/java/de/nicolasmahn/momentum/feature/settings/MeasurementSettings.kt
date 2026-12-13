@@ -212,12 +212,6 @@ internal fun MadeMeasurementSettingsPage(
 /** A measurement's second part holds its unit and its trend line, not items. */
 internal val MeasurementOwnPart = OwnPart(R.string.measurement_settings_unit_part, tagName = "unit")
 
-/**
- * One part of a made measurement's page, the page's and the setup's alike, over [measurement] as
- * [draft] is changing it. [nameField] is Look's name, which the page and the setup keep
- * differently; [reminderRow], [onSendTest] and [onPickTime] are the Reminders part's
- * ([LoggedViewReminder]). Every tag follows from [testTag].
- */
 @Composable
 internal fun MadeMeasurementPart(
     part: ChecklistPage,
@@ -274,26 +268,23 @@ internal fun MeasurementStreak(measurement: MeasurementConfiguration, draft: Mea
 
 /**
  * The configured unit and trend line, shared by measurement settings and setup, over
- * [measurement] as [draft] is changing it. Under the unit a line says what changing it does not
- * do: no number already recorded is converted. The step of − and + is not here: it is changed
- * where it is used, on the measurement's own screen. Tags follow from [testTag]: the unit is
+ * [measurement] as [draft] changes it. Only a saved measurement can have records, so
+ * only its page explains that changing the unit leaves existing numbers alone.
+ * The − and + step belongs on the measurement's own screen. The unit is
  * `<testTag>_unit` and the line `<testTag>_unit_note`.
  */
 @Composable
-internal fun MeasurementUnitPart(measurement: MeasurementConfiguration, draft: MeasurementDraft, testTag: String) {
+internal fun MeasurementUnitPart(
+    measurement: MeasurementConfiguration,
+    draft: MeasurementDraft,
+    testTag: String,
+    unit: @Composable () -> Unit = { MeasurementUnitField(measurement, draft, testTag) },
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TypedPartField(
-            text = measurement.unit,
-            key = measurement.id,
-            label = stringResource(R.string.measurement_settings_unit),
-            error = if (draft.unitRefused) stringResource(R.string.measurement_settings_unit_invalid, MaximumMeasurementUnitLength) else null,
-            settled = draft.unitStored,
-            testTag = "${testTag}_unit",
-            onType = draft::typeUnit,
-            placeholder = stringResource(R.string.measurement_settings_no_unit),
-            choices = unitChoices(current = measurement.unit, testTag = "${testTag}_unit_menu"),
-        )
-        EditorNote(stringResource(R.string.measurement_settings_unit_note), testTag = "${testTag}_unit_note")
+        unit()
+        if (!LocalCreatingTracker.current) {
+            EditorNote(stringResource(R.string.measurement_settings_unit_note), testTag = "${testTag}_unit_note")
+        }
         MeasurementTrendChoice(trendDays = measurement.trendDays, testTag = testTag) { draft.edit(MeasurementEdit.SetTrendDays(it)) }
     }
 }
@@ -339,7 +330,7 @@ private val TrendDayChoices = listOf(7, 14, 21, 28)
  * `<testTag>_trend_note`.
  */
 @Composable
-private fun MeasurementTrendChoice(trendDays: Int, testTag: String, onChoose: (Int) -> Unit) {
+internal fun MeasurementTrendChoice(trendDays: Int, testTag: String, onChoose: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(R.string.measurement_settings_trend),
@@ -358,4 +349,25 @@ private fun MeasurementTrendChoice(trendDays: Int, testTag: String, onChoose: (I
         }
         EditorNote(pluralStringResource(R.plurals.measurement_settings_trend_note, trendDays, trendDays), testTag = "${testTag}_trend_note")
     }
+}
+
+@Composable
+internal fun MeasurementUnitField(
+    measurement: MeasurementConfiguration,
+    draft: MeasurementDraft,
+    testTag: String,
+    field: NameFieldText = rememberSaveable(measurement.id, saver = NameFieldText.Saver) { NameFieldText(measurement.unit) },
+) {
+    TypedPartField(
+        text = measurement.unit,
+        field = field,
+        key = measurement.id,
+        label = stringResource(R.string.measurement_settings_unit),
+        error = if (draft.unitRefused) stringResource(R.string.measurement_settings_unit_invalid, MaximumMeasurementUnitLength) else null,
+        settled = draft.unitStored,
+        testTag = "${testTag}_unit",
+        onType = draft::typeUnit,
+        placeholder = stringResource(R.string.measurement_settings_no_unit),
+        choices = unitChoices(current = measurement.unit, testTag = "${testTag}_unit_menu"),
+    )
 }

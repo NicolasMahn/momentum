@@ -1,0 +1,39 @@
+<resources>
+    <string name="examples_question">Was möchtest du erfassen?</string>
+    <string name="examples_browse">Tippe auf ein Beispiel und wähle, was auf deine Startseite kommt.</string>
+    <string name="example_habits">Tägliche Routinen</string>
+    <string name="example_exams">Für Prüfungen lernen</string>
+    <string name="example_piano_practice">Klavier üben</string>
+    <string name="example_running_topic">Lauftraining</string>
+    <string name="example_jonas">Jonas’ Alltag</string>
+    <string name="example_lena">Lenas Lernplan</string>
+    <string name="example_mara">Mara übt Klavier</string>
+    <string name="example_sam">Sam joggt</string>
+    <string name="example_running">Joggen an drei Tagen pro Woche</string>
+    <string name="example_evening">Abendroutine</string>
+    <string name="example_brush">Zähne putzen</string>
+    <string name="example_floss">Zahnseide benutzen</string>
+    <string name="example_weight">Gewicht</string>
+    <string name="example_kg">kg</string>
+    <string name="example_reading">Lesen</string>
+    <string name="example_study">Lernen</string>
+    <string name="example_revision">Wiederholen</string>
+    <string name="example_cards">Karteikarten durchgehen</string>
+    <string name="example_quiz">Eine Prüfungsaufgabe lösen</string>
+    <string name="example_focus">Konzentration</string>
+    <string name="example_study_day">Wie gut konntest du dich konzentrieren?</string>
+    <string name="example_practice">Übungsroutine</string>
+    <string name="example_scales">Tonleitern spielen</string>
+    <string name="example_piece">Ein Stück üben</string>
+    <string name="example_piano">Klavier</string>
+    <string name="example_progress">Fortschritt</string>
+    <string name="example_session">Wie lief das Üben?</string>
+    <string name="examples_choose">Lass angehakt, was du erfassen möchtest. Auch „%1$s“ speichert deine Auswahl.</string>
+    <string name="examples_measurement">Messung in %s</string>
+    <plurals name="examples_week">
+        <item quantity="one">%d Minute pro Woche</item>
+        <item quantity="other">%d Minuten pro Woche</item>
+    </plurals>
+    <string name="examples_create">Auswahl erstellen (%d)</string>
+    <string name="examples_customize">Beispiel anpassen</string>
+</resources>

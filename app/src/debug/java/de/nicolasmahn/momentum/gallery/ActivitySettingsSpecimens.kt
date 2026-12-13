@@ -12,8 +12,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.time.parseDateKey
+import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
@@ -42,6 +45,7 @@ import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
 import de.nicolasmahn.momentum.feature.logactivity.lookOf
 import de.nicolasmahn.momentum.feature.settings.ActivitiesLevel
 import de.nicolasmahn.momentum.feature.settings.ActivitiesPart
+import de.nicolasmahn.momentum.feature.settings.ActivityNameRow
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsPage
 import de.nicolasmahn.momentum.feature.settings.ActivityStreak
@@ -80,6 +84,7 @@ internal val activitySettingsSpecimens = listOf(
     GallerySpecimen("ActivityStreak, one day a week") { ActivityStreakSpecimen(fixtureAppState.activityRules, daysAWeek = 1) },
     GallerySpecimen("ActivityStreak, out of the streak since last week") { ActivityStreakSpecimen(fixtureAppState.activityRules, left = true) },
     GallerySpecimen("ActivityStreak, steps at the days and two days more") { ActivityStreakSpecimen(fixtureAppState.activityRules, steps = ActivityTokenSteps(listOf(ActivityTokenStep(0, 1), ActivityTokenStep(1, 2), ActivityTokenStep(2, 1)))) },
+    GallerySpecimen("ActivityNameRow, name beside the open icon picker") { ActivityNameRowSpecimen() },
     GallerySpecimen("IconGrid, the longest labels on one line in English and German, at full width and at 320 dp") { OneLineIconGridSpecimen() },
     GallerySpecimen("SettingsLinkRow, an icon in a color, a line kept at its tallest, and an action") { SettingsLinkRowSpecimen() },
 )
@@ -172,6 +177,23 @@ private fun ActivityStreakSpecimen(configuration: ActivityConfiguration, daysAWe
     }
     ViewTheme(draft.edited.presentation().colors) {
         ActivityStreak(view = draft.edited, draft = draft, testTag = "gallery_activity")
+    }
+}
+
+@Composable
+private fun ActivityNameRowSpecimen() {
+    var name by remember { mutableStateOf("") }
+    var icon by remember { mutableStateOf(ViewIcon.Tennis) }
+    var expanded by remember { mutableStateOf(true) }
+    ViewTheme(fixtureAppState.activityRules.presentation().colors) {
+        ActivityNameRow(icon, "gallery_activity", expanded, { expanded = it }, { icon = it }) {
+            MomentumTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = stringResource(R.string.activity_name_label),
+                error = null,
+            )
+        }
     }
 }
 

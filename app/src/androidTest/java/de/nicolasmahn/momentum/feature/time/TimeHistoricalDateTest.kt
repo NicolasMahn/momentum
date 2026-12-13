@@ -17,11 +17,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.testfixtures.ReadingTimeId
 import de.nicolasmahn.momentum.domain.time.addTimeMinutes
 import de.nicolasmahn.momentum.feature.time.TimeSessionNote
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,7 +35,7 @@ class TimeHistoricalDateTest {
     fun partialSessionsOnDifferentDaysReachWeeklyGoal() {
         val records = mutableStateOf(emptyList<TimeLog>())
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = records.value,
                     onAddMinutes = { date, minutes ->
@@ -66,7 +66,7 @@ class TimeHistoricalDateTest {
         val todayKey = "2026-09-17"
         var completedDateKey: String? = null
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = emptyList(),
                     onAddMinutes = { dateKey, _ ->
@@ -93,7 +93,7 @@ class TimeHistoricalDateTest {
         val todayKey = "2026-09-17"
         var saveCalls = 0
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = emptyList(),
                     onAddMinutes = { _, _ ->
@@ -120,7 +120,7 @@ class TimeHistoricalDateTest {
         val todayKey = "2026-09-17"
         var saveCalls = 0
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = emptyList(),
                     onAddMinutes = { _, _ ->
@@ -151,7 +151,7 @@ class TimeHistoricalDateTest {
     fun olderReadingShowsUnknownTimeAndCanReceiveMinutes() {
         val todayKey = "2026-09-17"
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = listOf(TimeLog(ReadingTimeId, "2026-09-16", 100L)),
                     onAddMinutes = { _, _ -> true },
@@ -175,7 +175,7 @@ class TimeHistoricalDateTest {
         val log = TimeLog(ReadingTimeId, "2026-09-15", 100L)
         val todayKey = "2026-09-17"
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = listOf(log),
                     onAddMinutes = { _, _ -> true },
@@ -196,7 +196,7 @@ class TimeHistoricalDateTest {
     @Test
     fun removeButtonKeepsItsPlaceAndOnlyEnablesForDaysThatHaveAReading() {
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = listOf(TimeLog(ReadingTimeId, "2026-09-15", 100L)),
                     onAddMinutes = { _, _ -> true },
@@ -219,7 +219,7 @@ class TimeHistoricalDateTest {
         var allowDelete = false
         var saves = 0
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(records.value, { _, _ ->
                     saves += 1
                     records.value = listOf(log)
@@ -249,7 +249,7 @@ class TimeHistoricalDateTest {
     fun delayedRecordRefreshDoesNotBlockAnotherDateOrAllowDuplicateSave() {
         val savedDates = mutableListOf<String>()
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(emptyList(), { dateKey, _ -> savedDates += dateKey; true }, { true }, "2026-09-17")
             }
         }
@@ -267,7 +267,7 @@ class TimeHistoricalDateTest {
     fun persistedSaveCelebratesButSelectingExistingDateDoesNotReplayIt() {
         val todayKey = "2026-09-17"
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(listOf(TimeLog(ReadingTimeId, "2026-09-15", 100)), { _, _ -> true }, { true }, todayKey)
             }
         }
@@ -289,7 +289,7 @@ class TimeHistoricalDateTest {
         val records = mutableStateOf(emptyList<TimeLog>())
         var persisted = false
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = records.value,
                     onAddMinutes = { dateKey, _ ->
@@ -324,7 +324,7 @@ class TimeHistoricalDateTest {
         var starts = 0
         val saves = mutableListOf<Int>()
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = emptyList(),
                     onAddMinutes = { _, minutes -> saves += minutes; true },
@@ -362,7 +362,7 @@ class TimeHistoricalDateTest {
     @Test
     fun aSessionThatEndedByLeavingLeavesOneQuietLine() {
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = emptyList(),
                     onAddMinutes = { _, _ -> true },

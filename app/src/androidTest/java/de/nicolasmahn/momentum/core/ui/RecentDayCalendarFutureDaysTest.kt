@@ -15,7 +15,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import de.nicolasmahn.momentum.core.time.calendarWeekDateKeys
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +30,7 @@ class RecentDayCalendarFutureDaysTest {
 
     private fun showCalendar(selectedDateKey: String?) {
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 RecentDayCalendar(
                     days = calendarWeekDateKeys(todayKey),
                     dateKey = { it },

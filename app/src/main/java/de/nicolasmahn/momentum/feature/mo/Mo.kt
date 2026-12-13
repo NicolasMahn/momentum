@@ -41,7 +41,7 @@ internal fun Mo(
 
 /** Seconds since he appeared, or since [restart] last changed. With system animations off it stays 0, which is his resting pose. */
 @Composable
-private fun rememberMoClock(restart: Any?): FloatState {
+internal fun rememberMoClock(restart: Any? = null): FloatState {
     val seconds = remember(restart) { mutableFloatStateOf(0f) }
     if (platformAnimationsEnabled()) {
         LaunchedEffect(seconds) {

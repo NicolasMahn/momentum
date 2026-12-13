@@ -11,7 +11,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -24,7 +24,7 @@ class MomentumDropdownTest {
     fun theClosedFieldSaysItsLabelAndValueAndOpensAListMarkingTheChoice() {
         val selected = mutableStateOf("English")
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 MomentumDropdown(
                     label = "Language",
                     options = listOf("System language", "English", "Deutsch"),

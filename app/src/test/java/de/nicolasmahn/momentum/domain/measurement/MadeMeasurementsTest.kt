@@ -11,6 +11,8 @@ import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
 import de.nicolasmahn.momentum.domain.withoutLeftoverEntries
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
+import de.nicolasmahn.momentum.domain.activity.withActivity
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.Dated
@@ -18,6 +20,10 @@ import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.starterChecklist
+import de.nicolasmahn.momentum.domain.substance.SubstanceKind
+import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.time.addTime
+import de.nicolasmahn.momentum.domain.time.starterTime
 import java.time.LocalTime
 import java.time.LocalDate
 import kotlin.random.Random
@@ -49,12 +55,48 @@ class MadeMeasurementsTest {
         assertTrue(starter.id.matches(Regex("msr_[a-z2-9]{4}")))
     }
 
+    @Test fun aTimerThenAMeasurementThenAChecklistUseDifferentStarterColors() {
+        val empty = AppState()
+        val timer = empty.starterTime("Practice")
+        val withTimer = empty.addTime(timer)
+        val measurement = withTimer.starterMeasurement("Steps")
+        val checklist = withTimer.addMeasurement(measurement).starterChecklist("Pack", today)
+
+        assertEquals(listOf(ViewHue.Orange, ViewHue.Green, ViewHue.Sky), listOf(timer.hue, measurement.hue, checklist.hue))
+    }
+
+    @Test fun onlyConfiguredActivitiesAndSubstancesReserveColorsBeforeBeingShown() {
+        val others = listOf(ViewHue.Orange, ViewHue.Sky, ViewHue.Purple).mapIndexed { index, hue ->
+            testMadeMeasurement(id = "msr_$index", label = "M$index").copy(hue = hue)
+        }
+        val fresh = AppState(measurements = others, activity = newInstallationActivity("Activity"))
+        val active = fresh.withActivity()
+        val both = active.copy(substances = SubstanceSettings(tracked = setOf(SubstanceKind.COFFEE.id)))
+
+        assertEquals(ViewHue.Green, fresh.starterMeasurement("Next").hue)
+        assertEquals(ViewHue.Pink, active.starterMeasurement("Next").hue)
+        assertEquals(ViewHue.Teal, both.starterMeasurement("Next").hue)
+    }
+
+    @Test fun aVisibleLegacyActivityReservesItsFallbackColor() {
+        val legacy = AppState(measurements = listOf(testMadeMeasurement().copy(hue = ViewHue.Orange)))
+        assertEquals(ViewHue.Sky, legacy.starterMeasurement("Next", visibility = FeatureVisibilitySettings()).hue)
+    }
+
+    @Test fun emptyHiddenTrackersKeepTheirCustomColorsInUse() {
+        val hidden = AppState(
+            activity = newInstallationActivity("Activity").copy(hue = ViewHue.Orange),
+            substances = SubstanceSettings(hue = ViewHue.Green),
+        )
+        assertEquals(ViewHue.Sky, hidden.starterMeasurement("Next").hue)
+    }
+
     /** The color is chosen as a checklist's starter chooses it, over what checklists and measurements wear together. */
     @Test fun aStarterWearsTheFirstStarterColorNoChecklistAndNoMeasurementWears() {
         val bare = AppState().withWeight()
         val first = bare.starterMeasurement("One").hue
         assertEquals(bare.starterChecklist("List", today).hue, first)
-        assertTrue(first.isDeep)
+        assertFalse(first.isDeep)
 
         // A checklist wears the first and a measurement the second, so the third is next.
         val checklist = bare.starterChecklist("List", today)
@@ -64,9 +106,12 @@ class MadeMeasurementsTest {
         val third = withChecklist.addMeasurement(second).starterMeasurement("Three").hue
         assertFalse(third in setOf(first, second.hue))
 
-        // With every color worn it takes the first, as a checklist's does.
+        // After one full round a second orange entry makes green the least-used first choice.
         val everyHue = ViewHue.entries.mapIndexed { index, hue -> testMadeMeasurement(id = "msr_$index", label = "M$index").copy(hue = hue) }
-        assertEquals(first, bare.copy(measurements = bare.measurements + everyHue).starterMeasurement("Next").hue)
+        val full = AppState(measurements = everyHue)
+        val next = full.starterMeasurement("Next")
+        assertEquals(ViewHue.Orange, next.hue)
+        assertEquals(ViewHue.Green, full.addMeasurement(next).starterMeasurement("Another").hue)
     }
 
     /**
@@ -94,7 +139,7 @@ class MadeMeasurementsTest {
         val visibility = FeatureVisibilitySettings(hiddenChecklists = setOf("msr_bbbb", "chk_gone"), hiddenMeasurements = setOf("msr_aaaa", "msr_bbbb"))
 
         // Draws "aaaa", then "bbbb", then "cccc".
-        assertEquals("msr_cccc", state.starterMeasurement("Next", hidden = visibility.namedIds(LoggedViewKind.Measurement), random = Repeating(0, 1, 2)).id)
+        assertEquals("msr_cccc", state.starterMeasurement("Next", visibility = visibility, random = Repeating(0, 1, 2)).id)
         assertEquals("msr_bbbb", state.starterMeasurement("Next", random = Repeating(0, 1, 2)).id)
         assertThrows(IllegalArgumentException::class.java) { state.addMeasurement(testMadeMeasurement(id = "msr_bbbb"), hidden = visibility.namedIds(LoggedViewKind.Measurement)) }
         assertEquals(3, state.addMeasurement(testMadeMeasurement(id = "msr_cccc"), hidden = visibility.namedIds(LoggedViewKind.Measurement)).measurements.size)

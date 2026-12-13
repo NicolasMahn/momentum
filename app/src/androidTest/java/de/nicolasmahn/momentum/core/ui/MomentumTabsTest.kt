@@ -26,7 +26,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -76,7 +76,7 @@ class MomentumTabsTest {
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1f)) {
-                WorkoutTrackerTheme {
+                MomentumTestSurface {
                     MomentumTabs(
                         tabs = german,
                         selected = german.first(),
@@ -100,7 +100,7 @@ class MomentumTabsTest {
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-                WorkoutTrackerTheme {
+                MomentumTestSurface {
                     MomentumTabs(
                         tabs = german,
                         selected = german.first(),
@@ -124,7 +124,7 @@ class MomentumTabsTest {
             // A fixed font scale keeps the row too narrow for both labels on any test device.
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1f)) {
-                WorkoutTrackerTheme {
+                MomentumTestSurface {
                     MomentumTabs(
                         tabs = listOf(ShortLabel, LongLabel),
                         selected = selected.value,

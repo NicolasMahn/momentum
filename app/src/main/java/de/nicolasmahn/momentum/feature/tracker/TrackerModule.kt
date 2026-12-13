@@ -14,6 +14,7 @@ import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
+import de.nicolasmahn.momentum.feature.settings.SetupReminders
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import java.time.LocalDate
 
@@ -28,7 +29,7 @@ internal interface TrackerModule {
     val views: List<TrackerView>
     val creation: TrackerCreation?
 
-    /** Every way the kind can be started; most have the one [creation], a checklist also a schedule. */
+    /** The ways this kind can be started. */
     val creations: List<TrackerCreation> get() = listOfNotNull(creation)
     val rewards: List<TrackerReward> get() = emptyList()
     val observations: List<TrackerObservation> get() = emptyList()
@@ -66,10 +67,11 @@ internal interface TrackerView {
 internal interface TrackerCreation {
     val typeId: TrackerTypeId
 
-    /** Tells apart two ways one kind is started, as a schedule is a checklist started with times of day. */
+    /** Distinguishes alternative ways to start one kind. */
     val variant: String? get() = null
     val title: UiText
-    val pageTitle: UiText
+    /** SetupFrame owns the editable title. Other creation pages can request a standard app bar. */
+    val pageTitle: UiText? get() = null
     val description: UiText
     val icon: ImageVector
     val testTag: String
@@ -126,12 +128,19 @@ internal class TrackerSettingsHost(
     val onLeaveAnswered: (Boolean) -> Unit,
     val onUnsavedWorkChange: (Boolean) -> Unit,
     val onClose: () -> Unit,
+    val onCreated: (TrackerRef) -> Unit,
     val message: String?,
     val modifier: Modifier,
+    private val remindersAllowed: Boolean,
     val reminderRow: @Composable (TrackerReminderRow, (Boolean) -> Unit) -> Unit,
     val sendTest: (() -> Boolean) -> Unit,
     private val saveWithAccess: (TrackerReminderRef, () -> ViewWrite, () -> ViewWrite) -> ViewWrite,
 ) {
+    fun setupReminders(typeId: TrackerTypeId) = SetupReminders(remindersAllowed, bedtime, daysOff) { id, label, checkpoint, tag, change ->
+        val target = TrackerReminderRef(TrackerRef(typeId, id), checkpoint.id)
+        reminderRow(TrackerReminderRow(target, label, checkpoint, tag), change)
+    }
+
     fun <E> save(
         target: TrackerReminderRef,
         reminderEnabled: Boolean,

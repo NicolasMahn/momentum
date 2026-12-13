@@ -3,20 +3,25 @@ package de.nicolasmahn.momentum.app
 import android.Manifest
 import android.app.Activity
 import android.app.Application
+import android.app.NotificationManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
@@ -57,8 +62,21 @@ class ReminderSwitchWaitsForThePhoneTest {
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
     }
 
+    private var writes = 0
+    private var reconciliations = 0
+
     private fun setApp(restoration: StateRestorationTester? = null) {
-        val app = @androidx.compose.runtime.Composable { WorkoutTrackerTheme { MomentumApp(state = state, onStateChange = { state = it; true }, onActivitySave = ActivitySaveNotExpected) } }
+        val app = @Composable {
+            WorkoutTrackerTheme {
+                MomentumApp(
+                    state = state,
+                    onStateChange = { state = it; true },
+                    onActivitySave = ActivitySaveNotExpected,
+                    onReminderSettingsChange = { writes++; true },
+                    onReminderAccessGranted = { reconciliations++ },
+                )
+            }
+        }
         if (restoration == null) compose.setContent(app) else restoration.setContent(app)
     }
 
@@ -96,6 +114,68 @@ class ReminderSwitchWaitsForThePhoneTest {
         assertFalse(stored(view.ref).checkpoint.remind)
         compose.onNodeWithTag("${view.page}_reminder").assertIsOn()
         compose.onNodeWithTag("${view.page}_save").assertIsEnabled()
+    }
+
+    private fun openNewTimerReminder() {
+        setApp()
+        click("home_settings")
+        click("settings_new")
+        click("settings_time_new")
+        click("time_setup_details")
+        click("time_setup_tab_reminders")
+        click("time_setup_reminder")
+    }
+
+    @Test fun grantingAccessForAnUnsavedTimerDoesNotWriteReminderSettings() {
+        val before = state
+        openNewTimerReminder()
+        click("time_setup_reminder_allow")
+        answerExactAlarms(granted = false)
+        click("time_setup_details_done")
+        compose.onNodeWithTag("time_setup_error").assertDoesNotExist()
+        compose.onNodeWithTag("time_setup_create").assertIsNotEnabled().performClick()
+        compose.onNodeWithTag("time_setup_hint").assertTextEquals(compose.activity.getString(R.string.setup_reminders_blocked))
+        click("time_setup_details_reminders")
+        click("time_setup_reminder_allow")
+        answerExactAlarms(granted = true)
+        compose.onNodeWithTag("time_setup_reminder_dependency").assertDoesNotExist()
+        compose.onNodeWithTag("time_setup_reminder").assertIsOn()
+        assertEquals(0, writes)
+        assertEquals(1, reconciliations)
+        assertEquals(before, state)
+    }
+
+    @Test fun returningFromAndroidSettingsWithAccessReschedulesExistingAlarmsOnce() {
+        openNewTimerReminder()
+        val scenario = compose.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.STARTED)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.onNodeWithTag("time_setup_reminder_dependency").assertDoesNotExist()
+        assertEquals(1, reconciliations)
+        assertEquals(0, writes)
+    }
+
+    @Test fun decliningNotificationsAndSwitchingOffTheReminderRestoresTheDraftHint() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val activity = compose.activity
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        shadowOf(activity.application as Application).denyPermissions(permission)
+        shadowOf(activity.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
+        shadowOf(activity.packageManager).setShouldShowRequestPermissionRationale(permission, true)
+        openNewTimerReminder()
+        val asked = requireNotNull(shadowOf(activity).lastRequestedPermission)
+        assertEquals(listOf(permission), asked.requestedPermissions.toList())
+        compose.runOnIdle {
+            activity.activityResultRegistry.dispatchResult(asked.requestCode, false)
+        }
+        compose.onNodeWithTag("time_setup_reminder_dependency").assertExists()
+        click("time_setup_reminder")
+        click("time_setup_details_done")
+        compose.onNodeWithTag("time_setup_error").assertDoesNotExist()
+        compose.onNodeWithTag("time_setup_create").assertIsEnabled()
+        compose.onNodeWithTag("time_setup_hint").assertDoesNotExist()
+        assertEquals(0, writes)
     }
 
     @Test fun aMeasurementRefusedStaysOff() = refused(testMadeMeasurement())

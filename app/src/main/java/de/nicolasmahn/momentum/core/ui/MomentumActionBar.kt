@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -147,6 +148,7 @@ internal fun RowScope.MomentumBarAction(
     MomentumButton(
         onClick = if (ready) onClick else explain,
         modifier = Modifier.weight(1f).fillMaxHeight(),
+        contentPadding = MomentumActionBarDefaults.buttonPadding,
         colors = if (ready) colors else colors.copy(
             container = colors.disabledContainer,
             content = colors.disabledContent,
@@ -190,6 +192,9 @@ internal fun rememberBarExplanation(): () -> Unit = LocalExplainWaiting.current
 private val LocalExplainWaiting = staticCompositionLocalOf<() -> Unit> { {} }
 
 internal object MomentumActionBarDefaults {
+    // Leave room for both Delete and Save on a narrow phone with large text.
+    val buttonPadding: PaddingValues?
+        @Composable get() = if (LocalDensity.current.fontScale > 1f) PaddingValues(8.dp) else null
     val ShadowHeight = 14.dp
     const val ShadowAlpha = 0.32f
     const val ExplainMillis = 4_000L

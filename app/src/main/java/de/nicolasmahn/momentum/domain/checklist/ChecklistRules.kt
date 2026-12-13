@@ -478,4 +478,4 @@ private fun ChecklistTarget.isScheduledOn(date: LocalDate): Boolean = when (this
 private fun ChecklistItem.isRecordableOn(date: LocalDate): Boolean =
     isWithin(from, until, date) && (months == null || date.month in months)
 
-private fun ChecklistItem.isAt(checkpoint: Checkpoint): Boolean = checkpoints?.contains(checkpoint.id) ?: true
+internal fun ChecklistItem.isAt(checkpoint: Checkpoint): Boolean = checkpoints?.contains(checkpoint.id) ?: true

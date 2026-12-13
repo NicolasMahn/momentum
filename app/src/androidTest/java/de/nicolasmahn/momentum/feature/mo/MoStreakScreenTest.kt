@@ -6,7 +6,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import de.nicolasmahn.momentum.TestSupplementsChecklist
 import de.nicolasmahn.momentum.TestWeightMeasurement
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.careState
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.testfixtures.CareChecklistId
@@ -30,6 +29,7 @@ import de.nicolasmahn.momentum.domain.settings.ViewRef
 import de.nicolasmahn.momentum.domain.loggedViews
 import de.nicolasmahn.momentum.domain.ref
 import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
@@ -56,7 +56,7 @@ class MoStreakScreenTest {
     fun onlyChecklistsInTheStreakHaveABank() {
         val state = joinRewards(AppState(checklists = listOf(medication, plants)), medication.id, today.minusDays(7))
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 val mood = moMood(state, FeatureVisibilitySettings(), today)
                 MoStreakScreen(mood = mood, banks = testBanks(state, mood))
             }
@@ -85,7 +85,7 @@ class MoStreakScreenTest {
             .applyingMeasurementEdits("msr_ch3s", listOf(MeasurementEdit.JoinRewards), today.minusDays(7))
             .applyingMeasurementEdits("msr_ch3s", listOf(MeasurementEdit.LeaveRewards), today)
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 val mood = moMood(state, FeatureVisibilitySettings(), today)
                 MoStreakScreen(mood = mood, banks = testBanks(state, mood))
             }
@@ -101,7 +101,7 @@ class MoStreakScreenTest {
     fun aTaskWhoseChecklistLeftTheStreakHasNoBank() {
         val left = leaveRewards(careState().let { it.copy(checklists = it.checklists + TestSupplementsChecklist) }, CareChecklistId, today)
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 val mood = moMood(left, FeatureVisibilitySettings(), today)
                 MoStreakScreen(mood = mood, banks = testBanks(left, mood))
             }

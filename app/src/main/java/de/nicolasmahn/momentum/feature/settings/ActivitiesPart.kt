@@ -8,6 +8,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,12 +33,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
@@ -56,6 +62,8 @@ import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDays
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
 import de.nicolasmahn.momentum.domain.activity.routine.SetsAnExercise
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.activityKey
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.dayKey
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.exerciseKey
@@ -140,9 +148,9 @@ private fun ActivitiesLevel.shownIn(view: ActivityConfiguration): ActivitiesLeve
  * longer offers shows the list. While a page is open, Back goes up one level: composed inside the
  * screen, this handler is registered after the app's and so answers first, and the header's arrow
  * goes through it as the system's Back does. A page also opens with the way up, named by where it
- * leads ([UpButton]), so a day's page says whose day it is. Removing an activity goes to the list,
- * removing a day to its activity, and a day added opens on its page, where its exercise waits for
- * a name.
+ * leads ([UpButton]). During creation the footer already offers this action.
+ * Removing an activity returns to the list. Removing a day returns to its activity.
+ * A new day opens on its own page, ready for the first exercise.
  */
 @Composable
 internal fun ActivitiesPart(
@@ -152,6 +160,7 @@ internal fun ActivitiesPart(
     level: ActivitiesLevel,
     onLevel: (ActivitiesLevel) -> Unit,
     testTag: String,
+    creating: Boolean = false,
 ) {
     val shown = level.shownIn(view)
     BackHandler(enabled = shown != ActivitiesLevel.List) { onLevel(shown.up) }
@@ -182,7 +191,7 @@ internal fun ActivitiesPart(
             }
         }
         is ActivitiesLevel.Activity -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { onLevel(shown.up) }
+            if (!creating) UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { onLevel(shown.up) }
             ActivityPage(
                 view = view,
                 activity = requireNotNull(view.activity(shown.activityId)),
@@ -190,12 +199,16 @@ internal fun ActivitiesPart(
                 named = named,
                 testTag = testTag,
                 onOpenDay = { onLevel(ActivitiesLevel.Day(shown.activityId, it)) },
-                onRemoved = { onLevel(ActivitiesLevel.List) },
+                onRemoved = if (creating) null else ({ onLevel(ActivitiesLevel.List) }),
             )
         }
         is ActivitiesLevel.Day -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val activity = requireNotNull(view.activity(shown.activityId))
-            UpButton(to = activity.label, testTag = "${testTag}_up") { onLevel(shown.up) }
+            if (creating) {
+                Text(activity.label, style = MaterialTheme.typography.titleMedium)
+            } else {
+                UpButton(to = activity.label, testTag = "${testTag}_up") { onLevel(shown.up) }
+            }
             RoutineDayPage(
                 activity = activity,
                 day = requireNotNull(activity.day(shown.dayId)),
@@ -263,7 +276,7 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
  * `<testTag>_logs_duration`, the line `…_note`.
  */
 @Composable
-private fun DurationSwitch(logsDuration: Boolean, testTag: String, onChange: (Boolean) -> Unit) {
+internal fun DurationSwitch(logsDuration: Boolean, testTag: String, onChange: (Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         EditorSwitch(
             label = stringResource(R.string.activity_settings_logs_duration),
@@ -304,14 +317,59 @@ private fun NewActivityPage(draft: ActivitySettingsDraft, testTag: String) {
 private fun routineSummary(days: Int): String =
     stringResource(R.string.activity_settings_routine) + " · " + pluralStringResource(R.plurals.activity_settings_routine_days, days, days)
 
-/**
- * One activity's page: its name, refused in the field where another activity has it; its icon
- * behind a disclosure whose summary names the icon it wears; its routine ([RoutineRows]); and
- * last the two-step remove of the activity, which goes back to the list ([onRemoved]). A removal
- * belongs with the thing it removes, so it is here and not on the list's row. Tags follow from
- * the activity's, `<testTag>_activity_<id>`: its field `…_name`, the disclosure `…_icon`, an
- * icon `…_icon_<icon>` and the remove `…_remove`.
- */
+/** The same icon button beside the name when adding an activity and when changing it. */
+@Composable
+internal fun ActivityNameRow(
+    icon: ViewIcon,
+    testTag: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelect: (ViewIcon) -> Unit,
+    nameField: @Composable () -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    val current = stringResource(icon.labelRes)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MomentumButton(
+                onClick = {
+                    focus.clearFocus()
+                    onExpandedChange(!expanded)
+                },
+                variant = MomentumButtonVariant.Secondary,
+                modifier = Modifier.size(64.dp),
+                contentPadding = PaddingValues(0.dp),
+                faceModifier = Modifier.semantics { stateDescription = current },
+                testTag = "${testTag}_icon",
+            ) {
+                Icon(
+                    imageVector = icon.vector,
+                    contentDescription = stringResource(
+                        if (expanded) R.string.core_disclosure_hide else R.string.core_disclosure_show,
+                        stringResource(R.string.setup_activity_icons),
+                    ),
+                    modifier = Modifier.size(30.dp),
+                )
+                Icon(
+                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            nameField()
+        }
+        if (expanded) {
+            IconGrid(icon, testTag, ActivityIcons, compact = true) {
+                onSelect(it)
+                onExpandedChange(false)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ActivityPage(
     view: ActivityConfiguration,
@@ -320,13 +378,19 @@ private fun ActivityPage(
     named: NamedActivityIds,
     testTag: String,
     onOpenDay: (String) -> Unit,
-    onRemoved: () -> Unit,
+    onRemoved: (() -> Unit)?,
 ) {
     val tag = "${testTag}_activity_${activity.id}"
     val key = activityKey(activity.id)
     var showingIcon by rememberSaveable(activity.id) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ActivityNameRow(
+            icon = activity.icon,
+            testTag = tag,
+            expanded = showingIcon,
+            onExpandedChange = { showingIcon = it },
+            onSelect = { draft.setActivityIcon(activity.id, it) },
+        ) {
             NameField(
                 name = draft.textOf(key) ?: activity.label,
                 key = key,
@@ -338,20 +402,9 @@ private fun ActivityPage(
                 error = stringResource(R.string.activity_settings_name_taken).takeIf { draft.nameTaken(activity.id) },
                 onText = { draft.keepText(key, it) },
             )
-            MomentumDisclosure(
-                label = stringResource(R.string.checklist_editor_icon),
-                expanded = showingIcon,
-                onExpandedChange = { showingIcon = it },
-                testTag = "${tag}_icon",
-                summary = stringResource(activity.icon.labelRes),
-            ) {
-                Box(Modifier.padding(top = 8.dp)) {
-                    IconGrid(selected = activity.icon, testTag = tag, icons = ActivityIcons) { draft.setActivityIcon(activity.id, it) }
-                }
-            }
         }
         RoutineRows(view = view, activity = activity, draft = draft, named = named, rowTag = tag, testTag = testTag, onOpenDay = onOpenDay)
-        RemoveRow(
+        if (onRemoved != null) RemoveRow(
             text = stringResource(R.string.checklist_editor_remove, activity.label),
             testTag = "${tag}_remove",
         ) { if (draft.removeActivity(activity.id)) onRemoved() }
@@ -381,9 +434,13 @@ private fun RoutineRows(
 ) {
     val exerciseWord = stringResource(R.string.activity_settings_exercise_name)
     val routine = activity.routine
-    // A day's letter follows every day the routine ever had, so no two days are lettered alike.
-    val newDayLabel = stringResource(R.string.activity_settings_day_lettered, dayLetter(routine?.days?.size ?: 0))
+    val resources = LocalResources.current
     fun addDay() {
+        // A discarded draft day has no history. A saved day keeps its letter, even after removal.
+        val labels = routine?.days.orEmpty().filter { !it.removed || draft.stored.routineDay(it.id) != null }.map { it.label }
+        val newDayLabel = generateSequence(labels.size) { it + 1 }
+            .map { resources.getString(R.string.activity_settings_day_lettered, dayLetter(it)) }
+            .first { it !in labels }
         if (draft.addRoutineDay(activity.id, newDayLabel, exerciseWord, named)) {
             draft.edited.activity(activity.id)?.routine?.retainedDays?.lastOrNull()?.let { onOpenDay(it.id) }
         }
@@ -443,7 +500,7 @@ private fun daySummary(exercises: Int, sets: Int): String = listOf(
     pluralStringResource(R.plurals.activity_sets, sets, sets),
 ).joinToString(" · ")
 
-/** A day's letter by its place among every day the routine ever had: A, B, C, …, and a number once the alphabet is spent. */
+/** A, B, C, …, and a number once the alphabet is spent. */
 private fun dayLetter(index: Int): String = if (index < Alphabet) ('A' + index).toString() else (index + 1).toString()
 
 private const val Alphabet = 26

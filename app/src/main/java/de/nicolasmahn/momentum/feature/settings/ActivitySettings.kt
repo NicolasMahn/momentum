@@ -551,8 +551,6 @@ internal fun ActivitySettingsPage(
     message: String? = null,
     opensOn: ChecklistPage = LoggedViewParts.first(),
     opensAt: ActivitiesLevel = ActivitiesLevel.List,
-    /** Saving switches Activity on, so Save is offered even with nothing edited ([BuiltInViewSettingsPage]). */
-    switchesOn: Boolean = false,
 ) {
     val draft = save.configuration
     var pickingTime by rememberSaveable { mutableStateOf(false) }
@@ -575,7 +573,6 @@ internal fun ActivitySettingsPage(
         partLabel = { ActivityOwnPart.nameOf(it) },
         partTagName = ActivityOwnPart::tagNameOf,
         scrollKey = level,
-        switchesOn = switchesOn,
         // Making an activity is a setup of its own inside the part: its steps hold the bar.
         barButton = { shown ->
             val at = ActivitiesLevel.of(level)
@@ -741,11 +738,20 @@ private fun stepsTotal(days: Int, tokens: Int): String =
  * and names what is planned.
  */
 @Composable
-internal fun ActivityWeek(view: ActivityConfiguration, draft: ActivitySettingsDraft, testTag: String, reminder: @Composable () -> Unit) {
+internal fun ActivityWeek(
+    view: ActivityConfiguration,
+    draft: ActivitySettingsDraft,
+    testTag: String,
+    planned: @Composable () -> Unit = {
+        PlannedDays(view, view.week.on(draft.today), testTag) { day, activityId -> draft.planOn(day, activityId) }
+    },
+    reminder: @Composable () -> Unit,
+) {
     val week = view.week.on(draft.today)
     Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
-        WeekDaysEditor(chosen = week.chosen, steps = view.rewards.tokenSteps.on(draft.today), testTag = testTag) { draft.setWeekDays(it) }
-        PlannedDays(view = view, week = week, testTag = testTag) { day, activityId -> draft.planOn(day, activityId) }
+        val steps = view.rewards.tokenSteps.on(draft.today).takeIf { view.rewards.takesPartOn(draft.today) }
+        WeekDaysEditor(week.chosen, steps, testTag, draft::setWeekDays)
+        planned()
         reminder()
     }
 }
@@ -757,7 +763,7 @@ internal fun ActivityWeek(view: ActivityConfiguration, draft: ActivitySettingsDr
  * `<testTag>_week_plan_<1..7>` by its weekday and an option `…_<activity ID>`, or `…_any`.
  */
 @Composable
-private fun PlannedDays(view: ActivityConfiguration, week: WeekPlan, testTag: String, onPlan: (DayOfWeek, String?) -> Boolean) {
+internal fun PlannedDays(view: ActivityConfiguration, week: WeekPlan, testTag: String, onPlan: (DayOfWeek, String?) -> Boolean) {
     val locale = currentLocale()
     val anyActivity = stringResource(R.string.activity_settings_any_activity)
     val options: List<String?> = listOf(null) + view.retainedActivities.map { it.id }
@@ -786,14 +792,14 @@ private fun PlannedDays(view: ActivityConfiguration, week: WeekPlan, testTag: St
  * tagged `<testTag>_week_day_<1..7>`, the line `<testTag>_week_note`.
  */
 @Composable
-private fun WeekDaysEditor(chosen: Set<DayOfWeek>, steps: ActivityTokenSteps, testTag: String, onChange: (Set<DayOfWeek>) -> Boolean) {
+private fun WeekDaysEditor(chosen: Set<DayOfWeek>, steps: ActivityTokenSteps?, testTag: String, onChange: (Set<DayOfWeek>) -> Boolean) {
     EditorGroup(stringResource(R.string.activity_settings_days_a_week)) {
         WeekdayToggles(
             chosen = chosen,
             testTag = { "${testTag}_week_day_${it.value}" },
             onChange = onChange,
         )
-        ReservedMessage(
+        if (steps != null) ReservedMessage(
             text = daysNote(chosen.size, steps.steps.first().tokens, steps.total.takeIf { steps.steps.size > 1 }),
             testTag = "${testTag}_week_note",
             color = MaterialTheme.colorScheme.onSurfaceVariant,

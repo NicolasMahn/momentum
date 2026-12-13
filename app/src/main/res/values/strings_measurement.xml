@@ -69,7 +69,6 @@
     <string name="measurement_statistics_caption_nothing">%s · nothing logged yet</string>
 
     <!-- Settings: making a measurement, and the page of one a person made. This is the title of its setup. -->
-    <string name="measurement_settings_new">New measurement</string>
     <!-- The name a new measurement starts with until one is typed. -->
     <string name="measurement_new_label">Measurement</string>
     <string name="measurement_setup_create">Create measurement</string>

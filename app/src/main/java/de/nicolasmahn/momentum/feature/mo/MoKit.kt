@@ -525,6 +525,15 @@ private fun DrawScope.leg(body: MoBody, leg: MoLeg, side: Float, palette: MoPale
     return foot
 }
 
+/** Mo's friends share his eyes and expressions, with their own silhouettes and poses. */
+internal fun DrawScope.friendFace(at: Offset, time: Float, expression: MoMouth, gaze: Offset = Offset.Zero) {
+    val eyes = MoEye(gaze = gaze)
+    val open = blink(time)
+    eye(at - Offset(30f, 0f), eyes, -1f, 24f, MoInk, open)
+    eye(at + Offset(30f, 0f), eyes, 1f, 24f, MoInk, open)
+    mouth(at + Offset(0f, 37f), expression, MoInk, time)
+}
+
 private fun DrawScope.eye(centre: Offset, eye: MoEye, side: Float, bodyRadius: Float, ink: Color, blink: Float) {
     val r = bodyRadius * eye.scale
     when (eye.shape) {

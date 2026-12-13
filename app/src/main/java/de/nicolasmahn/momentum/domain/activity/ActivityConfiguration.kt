@@ -374,6 +374,8 @@ const val DefaultActivityAwayDays = 2
 
 const val DefaultActivityBankSize = 3
 
+val DefaultActivityHue = ViewHue.Green
+
 /** The IDs of the seeded activities: the gym, which the first tile always was, and the three activities beside it. */
 const val GymActivityId = "gym"
 const val BoulderingActivityId = "bouldering"
@@ -398,7 +400,7 @@ data class ActivityLabels(
 fun newInstallationActivity(label: String) = ActivityConfiguration(
     label = label,
     icon = ViewIcon.Hiking,
-    hue = ViewHue.Green,
+    hue = DefaultActivityHue,
     week = Dated.always(WeekPlan(listOf(PlannedDay(DayOfWeek.MONDAY), PlannedDay(DayOfWeek.WEDNESDAY), PlannedDay(DayOfWeek.FRIDAY)))),
     whenAway = Dated.always(WhenAway.LowerTarget),
     awayDays = Dated.always(DefaultActivityAwayDays),
@@ -415,7 +417,7 @@ fun newInstallationActivity(label: String) = ActivityConfiguration(
 fun defaultActivityConfiguration(labels: ActivityLabels) = ActivityConfiguration(
     label = labels.activity,
     icon = ViewIcon.Hiking,
-    hue = ViewHue.Green,
+    hue = DefaultActivityHue,
     week = Dated.always(DefaultActivityWeek),
     whenAway = Dated.always(WhenAway.LowerTarget),
     awayDays = Dated.always(DefaultActivityAwayDays),

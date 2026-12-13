@@ -7,10 +7,10 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.LocalDayCovers
 import de.nicolasmahn.momentum.domain.AppState
-import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.DayChangeResult
 import de.nicolasmahn.momentum.domain.LoggedViewRef
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
@@ -24,7 +24,6 @@ import de.nicolasmahn.momentum.feature.time.TimeDayChange
 import de.nicolasmahn.momentum.feature.time.TimeScreen
 import de.nicolasmahn.momentum.feature.time.TimeSessions
 import de.nicolasmahn.momentum.feature.time.words
-import de.nicolasmahn.momentum.reminder.sendTestReminder
 
 /** The time kind owns its screens, setup, settings and typed store connections. */
 internal class TimeTrackerModule(
@@ -107,7 +106,6 @@ internal class TimeTrackerModule(
     override val creation: TrackerCreation = object : TrackerCreation {
         override val typeId = this@TimeTrackerModule.typeId
         override val title = uiText(R.string.time_destination)
-        override val pageTitle = uiText(R.string.time_settings_new)
         override val description = uiText(R.string.settings_new_time_description)
         override val icon = ViewIcon.Timer.vector
         override val testTag = "settings_time_new"
@@ -118,12 +116,9 @@ internal class TimeTrackerModule(
             TimeSetup(
                 starter = { newTime(context.getString(R.string.time_destination)) },
                 today = host.today,
-                bedtime = host.bedtime,
-                daysOff = host.daysOff,
                 onCreate = actions.create,
-                onClose = host.onClose,
-                reminderRow = { edited, tag, onChange -> host.LoggedReminderRow(typeId, edited, tag, onChange) },
-                onSendTest = { test -> host.sendTest { context.sendTestReminder(test) } },
+                reminders = host.setupReminders(typeId),
+                onClose = { host.onCreated(TrackerRef(typeId, it)) },
                 leaveRequested = host.leaveRequested,
                 onLeaveAnswered = host.onLeaveAnswered,
                 onUnsavedWorkChange = host.onUnsavedWorkChange,

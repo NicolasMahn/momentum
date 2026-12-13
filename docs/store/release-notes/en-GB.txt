@@ -1,8 +1,2 @@
+Start with an example or build your own setup. Edit your selection and choose what appears on Home. New entries start with brighter colours. Your saved colours stay the same. Change answers and reminders, split checklists by time of day and give each activity an icon and a routine. Find your entries by name in Settings. Momentum asks about backups after you’ve recorded on three days, then at most once more.
 Choose which days to stay away from each substance.
-Checklists can be weekly.
-Mo is redrawn and fits the widget. Add it again if missing.
-Backups no longer pile up.
-New items start with a name you can change.
-Reading: before Sunday, no reminder on a day you read, and “Zz” quiets Mo for the day, on Home too. On Sunday it is ticked only at the goal; a token covers a short week.
-Calendars no longer mark rest days.
-− and + steps are now set on a measurement and in a workout.

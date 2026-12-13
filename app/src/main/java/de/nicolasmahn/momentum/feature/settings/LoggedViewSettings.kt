@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,14 +34,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumBarAction
-import de.nicolasmahn.momentum.core.ui.rememberBarExplanation
-import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
 import de.nicolasmahn.momentum.core.ui.MomentumDialog
 import de.nicolasmahn.momentum.core.ui.MomentumDialogAction
 import de.nicolasmahn.momentum.core.ui.MomentumMenu
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
+import de.nicolasmahn.momentum.core.ui.rememberBarExplanation
 import de.nicolasmahn.momentum.domain.DailyView
 import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.ViewLook
@@ -132,6 +132,9 @@ internal abstract class ConfigurationDraft<C, E>(
 
     override val isDirty: Boolean get() = edited != stored
 
+    /** A default applied on the day of creation, such as joining the streak, is not user input. */
+    fun changedBeyond(default: E): Boolean = edited != stored.applying(default, today)
+
     /** Whether the draft takes [edit], which it refuses as the stored configuration would. */
     fun edit(edit: E): Boolean = keep(edit) { edited.applying(edit, today) }
 
@@ -179,7 +182,7 @@ internal class OwnPart(
     }
 }
 
-/** The four parts the page of a logged view has, and its setup walks as its steps: Look, the kind's own, Reminders and Streak. */
+/** Settings shows all four tabs. Creation keeps the kind's main fields on the first page. */
 internal val LoggedViewParts = listOf(ChecklistPage.Look, ChecklistPage.Items, ChecklistPage.Reminders, ChecklistPage.Streak)
 
 /**
@@ -597,8 +600,8 @@ internal fun TypedPartField(
     textAlign: TextAlign = TextAlign.Start,
     placeholder: String? = null,
     choices: FieldChoices? = null,
+    field: NameFieldText = rememberSaveable(key, saver = NameFieldText.Saver) { NameFieldText(text) },
 ) {
-    val field = rememberSaveable(key, saver = NameFieldText.Saver) { NameFieldText(text) }
     fun type(typed: String) {
         field.type(typed)
         onType(typed)
@@ -631,6 +634,7 @@ internal fun TypedPartField(
                 expanded = open,
                 onDismissRequest = { open = false },
                 modifier = Modifier.width(with(LocalDensity.current) { fieldWidth.toDp() }),
+                shape = OutlinedTextFieldDefaults.shape,
             ) {
                 choices.items(this) { chosen ->
                     open = false

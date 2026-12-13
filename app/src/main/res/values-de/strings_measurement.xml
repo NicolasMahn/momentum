@@ -70,7 +70,6 @@
     <string name="measurement_statistics_caption_nothing">%s · noch nichts erfasst</string>
 
     <!-- Settings: making a measurement, and the page of one a person made. This is the title of its setup. -->
-    <string name="measurement_settings_new">Neuer Messwert</string>
     <!-- The name a new measurement starts with until one is typed. -->
     <string name="measurement_new_label">Messwert</string>
     <string name="measurement_setup_create">Messwert erstellen</string>

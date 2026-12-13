@@ -12,69 +12,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.domain.LoggedView
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import java.time.LocalDate
 
-/**
- * The state of the guided setup of a logged view, a measurement's, a questions view's or a time
- * view's: the step shown ([steps]), the name, and the view as it will be created, which
- * is the [starter] with the edits made on the steps ([form]). The starter carries the ID the view
- * will have, made once when the setup opens: it is kept with the rest across process death and
- * through every press of Create, so the store can refuse a second creation.
- *
- * Nothing reaches storage until [create] hands the starter and the edits over. A step is left
- * forward only once it is complete, which is the kind's to say ([isComplete]).
- */
+/** Keep the starter's ID across restoration and retries, even when Create could not store it. */
 internal abstract class LoggedViewSetupState<C : LoggedView, E, D : LoggedViewDraft<C, E>>(
     val form: D,
-    parts: List<ChecklistPage>,
     name: String?,
     nameTouched: Boolean,
-    step: ChecklistPage,
+    private val joinRewards: E,
 ) {
-    /** The parts of the view's page, walked in their order. */
-    val steps = SetupSteps(parts, step)
+    init {
+        // Keep this first so an explicit opt-out wins, even if the draft crosses the day boundary.
+        if (form.edits.isEmpty()) form.edit(joinRewards)
+    }
 
-    /** The defaults the setup started from, under the ID the view is created with. */
     val starter: C get() = form.stored
-
-    /** The name, trimmed: the starter's until something is typed, null while the field is blank; the draft keeps the last one. */
-    var name: String? by mutableStateOf(name)
+    var name: String? by mutableStateOf(if (nameTouched) name else form.stored.label)
         private set
-
-    /** Whether the name field was typed into, so a field nobody touched yet is not told it is missing. */
     var nameTouched: Boolean by mutableStateOf(nameTouched)
         private set
-
-    /**
-     * Whether the view is stored: Create made it, with its alarm or, where that could neither be
-     * set nor the creation taken back, without. From then on nothing here is left to create or to
-     * lose, and the setup closes.
-     */
     var created: Boolean by mutableStateOf(false)
         private set
 
-    /** Whether the form holds something typed or chosen that leaving would lose. */
-    protected open val formTouched: Boolean get() = form.hasUnsavedWork
-
-    /** Whether anything was typed or chosen that leaving would lose, so leaving an untouched setup, or one that created, has nothing to ask about. */
+    protected open val formTouched: Boolean get() = form.heldBack || form.changedBeyond(joinRewards)
     val touched: Boolean get() = !created && (nameTouched || formTouched)
-
-    /** The name is said to be missing once the person typed and left nothing, never before. */
     val showsMissingName: Boolean get() = name == null && nameTouched
-
-    /** Whether [step] has settled what it must settle. Each field says itself what it still needs. */
-    abstract fun isComplete(step: ChecklistPage): Boolean
-
-    /** Whether the open step can be left forward. */
-    val canContinue: Boolean get() = isComplete(steps.step)
-
-    /** Create waits for every step to be complete. */
-    val canCreate: Boolean get() = steps.parts.all(::isComplete)
-
-    fun next() {
-        if (canContinue) steps.next()
-    }
+    val canCreate: Boolean get() = name != null && valid
+    protected abstract val valid: Boolean
+    protected open fun creationEdits(): List<E> = form.edits
 
     fun rename(typed: String?) {
         nameTouched = true
@@ -83,61 +50,26 @@ internal abstract class LoggedViewSetupState<C : LoggedView, E, D : LoggedViewDr
         if (typed != null) form.rename(typed)
     }
 
-    /**
-     * Stores the view through [onCreate], as the starter and the edits made to it, once every step
-     * is complete, and never twice: a second press after the first stored it is answered that it
-     * is stored without creating anything more. A creation that left nothing stored leaves the
-     * setup as it is, with its ID, ready to try again.
-     */
     fun create(onCreate: (starter: C, edits: List<E>) -> ViewWrite): ViewWrite {
         if (created) return ViewWrite.Stored
         if (!canCreate) return ViewWrite.NotStored
-        return onCreate(starter, form.edits).also { created = it != ViewWrite.NotStored }
+        return onCreate(starter, creationEdits()).also { created = it != ViewWrite.NotStored }
     }
 }
 
-/**
- * How such a setup is kept across process death, whichever kind it sets up: its draft by
- * [formSaver], the name, whether the name field was typed into, and the open step.
- * [restored] makes the kind's own state of them.
- */
 internal fun <D : LoggedViewDraft<*, *>, S : LoggedViewSetupState<*, *, D>> setupStateSaver(
     formSaver: Saver<D, Any>,
-    restored: (form: D, name: String?, nameTouched: Boolean, step: ChecklistPage) -> S,
+    restored: (form: D, name: String?, nameTouched: Boolean) -> S,
 ): Saver<S, Any> = listSaver(
     save = { state ->
         val scope = this
-        listOf(requireNotNull(with(formSaver) { scope.save(state.form) }), state.name.orEmpty(), state.nameTouched, state.steps.step.name)
+        listOf(requireNotNull(with(formSaver) { scope.save(state.form) }), state.name.orEmpty(), state.nameTouched)
     },
     restore = {
-        restored(
-            requireNotNull(formSaver.restore(it[0])),
-            (it[1] as String).ifEmpty { null },
-            it[2] as Boolean,
-            ChecklistPage.valueOf(it[3] as String),
-        )
+        restored(requireNotNull(formSaver.restore(it[0])), (it[1] as String).ifEmpty { null }, it[2] as Boolean)
     },
 )
 
-/**
- * A new logged view set up in numbered steps, the parts of its page in order over one draft, with
- * Back and Next at the bottom and the view created on the last step ([SetupFrame]).
- * It starts from the starter [state] holds, a one-time copy of sensible defaults under the ID it
- * will keep, and nothing is stored until [onCreate] says it is, given the starter and the edits
- * made; [onClose] is the way out after creating. A view that is stored closes the setup, with the
- * alarm it asked for or without: one that could not be set is set the next time the app starts, as
- * every alarm is.
- *
- * A kind brings the content of a [step]: it is handed the step, the view as the draft is changing
- * it, what opens the picker of the reminder's fixed time, and Look's name field, which says it is
- * missing only once something was typed. What the open step still waits for is the [hint].
- *
- * Leaving a setup something was typed or chosen in asks first, in the kind's words ([discard]),
- * through [leaveRequested] and [onLeaveAnswered] as every page does, and [onUnsavedWorkChange]
- * says when there is something to ask about. The bar says what went wrong, in Settings too
- * ([message]). Every tag follows from [testTag]; a step is called by its part's word unless the
- * kind has another ([stepName], and [partTagName] in its tab's tag).
- */
 @Composable
 internal fun <C : LoggedView, E> LoggedViewSetup(
     state: LoggedViewSetupState<C, E, *>,
@@ -145,63 +77,94 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
     testTag: String,
     pageKey: String,
     createLabel: String,
+    titleLabel: String,
+    takesPart: (C) -> Boolean,
+    icons: List<ViewIcon>,
+    reminders: SetupReminders,
+    streak: @Composable (C) -> Unit,
     discard: DiscardQuestion,
     onCreate: (starter: C, edits: List<E>) -> ViewWrite,
-    onClose: () -> Unit,
+    onClose: (String) -> Unit,
     leaveRequested: Boolean,
     onLeaveAnswered: (discard: Boolean) -> Unit,
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
-    hint: BarLine? = null,
-    stepName: @Composable (ChecklistPage) -> String = { stringResource(it.label) },
-    partTagName: (ChecklistPage) -> String = { it.tagName },
-    step: @Composable (shown: ChecklistPage, draft: C, onPickTime: () -> Unit, nameField: @Composable () -> Unit) -> Unit,
+    hint: String? = null,
+    invalidStreak: Boolean = false,
+    invalidAnswers: Boolean = false,
+    options: SetupOptions? = null,
+    items: @Composable (C) -> Unit = {},
+    motifPicker: (@Composable (C) -> Unit)? = null,
+    content: @Composable (C) -> Unit,
 ) {
     val form = state.form
-    // The starter is the setup's own, and what is shown of it follows the day as a page's draft does.
     form.follow(form.stored, today)
     val draft = remember(form.stored, form.edits, today) { form.edited }
     var failure by remember { mutableStateOf<Int?>(null) }
-    var pickingTime by rememberSaveable { mutableStateOf(false) }
+    val waiting = if (state.showsMissingName) stringResource(R.string.setup_title_missing) else hint
 
     SetupFrame(
         testTag = testTag,
         pageKey = pageKey,
         colors = draft.presentation().colors,
-        steps = state.steps,
-        stepTestTag = { "${testTag}_tab_${partTagName(it)}" },
         unsavedWork = state.touched,
         discard = discard,
         leaveRequested = leaveRequested,
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         error = (failure?.let { stringResource(it) } ?: message)?.let { BarLine(it, "${testTag}_error") },
+        title = {
+            SetupTitle(
+                title = state.name,
+                suggested = !state.nameTouched,
+                label = titleLabel,
+                identity = draft.presentation(),
+                testTag = "${testTag}_name",
+                onChange = state::rename,
+            )
+        },
         createLabel = createLabel,
-        canContinue = state.canContinue,
         canCreate = state.canCreate && !state.created,
-        onNext = state::next,
         onCreate = {
-            if (state.create(onCreate) == ViewWrite.NotStored) failure = R.string.settings_error_view else onClose()
+            if (state.create(onCreate) == ViewWrite.NotStored) failure = R.string.settings_error_view else onClose(state.starter.id)
         },
         modifier = modifier,
-        hint = hint,
-        stepName = stepName,
-        dialogs = {
-            if (pickingTime) LoggedViewReminderTimePicker(draft, form, onDismiss = { pickingTime = false })
+        details = SetupDetails(
+            streak = streakSummary(takesPart(draft)),
+            appearance = if (motifPicker == null) R.string.setup_appearance else R.string.setup_appearance_mo,
+            reminder = reminders.summary(draft.checkpoint),
+            options = options,
+            issue = when {
+                invalidAnswers -> SetupIssue.InvalidAnswers
+                !reminders.allowed && draft.checkpoint.remind -> SetupIssue.ReminderAccess
+                invalidStreak -> SetupIssue.InvalidSteps
+                else -> null
+            },
+        ) { part ->
+            when (part) {
+                ChecklistPage.Look -> LoggedViewLook(draft, form, testTag, icons, end = { motifPicker?.invoke(draft) }) {}
+                ChecklistPage.Reminders -> {
+                    var picking by rememberSaveable { mutableStateOf(false) }
+                    if (picking) LoggedViewReminderTimePicker(draft, form) { picking = false }
+                    LoggedViewReminder(
+                        view = draft,
+                        edits = form,
+                        today = today,
+                        bedtime = reminders.bedtime,
+                        daysOff = reminders.daysOff,
+                        testTag = testTag,
+                        reminderRow = { view, tag, change -> reminders.row(view.id, view.label, view.checkpoint, tag, change) },
+                        onSendTest = null,
+                        onPickTime = { picking = true },
+                    )
+                }
+                ChecklistPage.Streak -> streak(draft)
+                ChecklistPage.Items -> items(draft)
+            }
         },
-    ) { shown ->
-        step(shown, draft, { pickingTime = true }) {
-            NameField(
-                name = state.name,
-                key = draft.id,
-                label = stringResource(R.string.checklist_editor_name),
-                testTag = "${testTag}_name",
-                onName = state::rename,
-                settled = form.nameStored(draft.id),
-                missingShown = state.showsMissingName,
-                suggested = !state.nameTouched,
-            )
-        }
+        hint = waiting?.let { BarLine(it, "${testTag}_hint") },
+    ) {
+        content(draft)
     }
 }
