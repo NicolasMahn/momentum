@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -14,10 +13,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -74,7 +69,7 @@ internal fun ActivitySetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     today: LocalDate,
     named: NamedActivityIds,
-    onScratch: (() -> Unit)?,
+    runningExample: Boolean,
     reminderSettings: ReminderSettings,
     remindersAllowed: Boolean,
     saveReminder: (ReminderSettings) -> Boolean,
@@ -95,7 +90,7 @@ internal fun ActivitySetup(
         ActivitySettingsDraft(activity.copy(activities = choices), today)
     }
     draft.translateSuggestions(suggestions, today)
-    val start = draft.stored.activities.filter { onScratch != null && it.icon == ViewIcon.Running }
+    val start = draft.stored.activities.filter { runningExample && it.icon == ViewIcon.Running }
     // Unticking an activity keeps its routine for a change of mind. Only checked rows are stored.
     val view = draft.edited
     var selected by rememberSaveable { mutableStateOf(start.map { it.id }) }
@@ -169,7 +164,6 @@ internal fun ActivitySetup(
             reminder = reminderSummary(reminder.enabledIn(reminderSettings), reminder.timeIn(reminderSettings)),
             issue = SetupIssue.ReminderAccess.takeIf { reminder.enabledIn(reminderSettings) && !remindersAllowed },
             options = SetupOptions(R.string.setup_week, stringResource(R.string.setup_week_summary)),
-            afterLink = { if (onScratch != null) StartFromScratch(onScratch) },
         ) { part ->
             when (part) {
                 ChecklistPage.Look -> LoggedViewLook(settings, options, "new_activity", ActivityIcons, end = {
@@ -215,7 +209,7 @@ internal fun ActivitySetup(
             ActivitiesPart(view, draft, named, level, { path = it.path }, "new_activity", creating = true)
             return@BuiltInSetup
         }
-        if (onScratch != null) Text(stringResource(R.string.example_sam), style = MaterialTheme.typography.titleMedium)
+        if (runningExample) Text(stringResource(R.string.example_sam), style = MaterialTheme.typography.titleMedium)
         Column {
             view.activities.forEach { item ->
                 val tag = "new_activity_" + (draft.stored.activity(item.id)?.icon?.name ?: item.id)
@@ -232,43 +226,27 @@ internal fun ActivitySetup(
                 }
             }
         }
-        MomentumTextField(
-            value = typed,
-            onValueChange = { typed = it },
-            label = stringResource(R.string.activity_settings_new_activity),
-            error = if (duplicate) stringResource(R.string.activity_settings_name_taken) else null,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "new_activity_own_0",
-            leadingIcon = {
-                IconButton(
-                    onClick = {
-                        focus.clearFocus()
-                        pickingIcon = !pickingIcon
-                    },
-                    modifier = Modifier.testTag("new_activity_own_icon"),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(newIcon.vector, contentDescription = stringResource(R.string.setup_activity_icon), tint = MaterialTheme.colorScheme.primary)
-                        Icon(
-                            if (pickingIcon) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
-            },
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(onDone = { if (typed.isBlank()) focus.clearFocus() else acceptTyped() }),
-        )
-        if (pickingIcon) {
-            IconGrid(newIcon, "new_activity_own", ActivityIcons) {
-                chosenIcon = it
-                pickingIcon = false
-            }
+        ActivityNameRow(
+            icon = newIcon,
+            testTag = "new_activity_own",
+            expanded = pickingIcon,
+            onExpandedChange = { pickingIcon = it },
+            onSelect = { chosenIcon = it },
+        ) {
+            MomentumTextField(
+                value = typed,
+                onValueChange = { typed = it },
+                label = stringResource(R.string.activity_settings_new_activity),
+                error = if (duplicate) stringResource(R.string.activity_settings_name_taken) else null,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "new_activity_own_0",
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { if (typed.isBlank()) focus.clearFocus() else acceptTyped() }),
+            )
         }
         EditorGroup(stringResource(R.string.activity_settings_days_a_week)) {
             WeekdayToggles(settings.week.on(today).chosen, { "new_activity_day_${it.value}" }, options::setWeekDays)

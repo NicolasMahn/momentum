@@ -180,7 +180,7 @@ class ActivityPartsTest {
 
         click("${tag}_activity_gym")
         assertEquals("Gym", input("${tag}_activity_gym_name"))
-        compose.onNodeWithTag("${tag}_activity_gym_icon").assertTextEquals("Icon", "Dumbbell")
+        compose.onNodeWithTag("${tag}_activity_gym_icon").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Dumbbell"))
         compose.onNodeWithTag("${tag}_activity_gym_day_A").assertTextContains("Day A").assertTextContains("5 exercises · 14 sets")
         compose.onNodeWithTag("${tag}_activity_gym_day_A_up").assertIsNotEnabled()
         compose.onNodeWithTag("${tag}_activity_bouldering").assertDoesNotExist()

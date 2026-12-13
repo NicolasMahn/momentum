@@ -63,11 +63,13 @@ Mo's game has its own objects. They keep one name in every language, like a bran
 | Mark all done (a checklist's reminder) | Alles erledigt | The action a checklist's notification carries, which ticks what it names; an item that logs only misses is left as it is. Mo's lines for Supplements and Care name it and then the open items after a colon. If it could not be saved, the notification stays and says so: "Das wurde nicht gespeichert. Tipp noch einmal auf Alles erledigt." |
 | still due, not due (on holiday) | weiter fällig, nicht fällig | The two answers under "Im Urlaub" for a checklist's item, for Weight, for Eating, for Reading and for a measurement, a questions view or a time view a person made. What not due means for each is the contract's to say. |
 | Mo’s friends | Mos Freunde | The characters in the examples. Lead with the topic and introduce the character by name in the preview. Opening an example creates nothing. |
-| Start from scratch | Selbst erstellen | Opens the six choices from the examples or a preview. |
+| Start from scratch | Selbst erstellen | Opens the six choices below the list of examples. |
+| Customize example | Beispiel anpassen | Saves the checked items and opens the saved selection for editing. “Create selected” goes straight to Home. |
+| Track something else | Noch etwas erfassen | Add to the saved selection during first setup. “Go to Home” ends setup. |
 | Set up details | Details einrichten | Links to optional settings on the same draft. Only Create saves it. |
 | Back to draft | Zurück zum Entwurf | Return to the main fields with the changes. |
 | Add to selection | Zur Auswahl hinzufügen | The keyboard action and this button select a new activity. “Aktivitäten erstellen” saves the selection. |
-| Created · Edit | Erstellt · Anpassen | On the first record, open the settings for the tracker just created. |
+| Created · Edit | Erstellt · Anpassen | After first setup, open the new tracker’s settings from its first record. |
 | questions (a view a person makes) | Fragen | A few questions answered once a day, each with one tap: "Titel für die Fragen", "Fragen erstellen". The view is called by the plural, so a sentence about it says "sie": "bis du sie erstellst". Never "Fragebogen" or "Umfrage". Eating keeps its own name and its "Rückblick"; the part of its settings page that shows its questions is "Fragen" too. |
 | question, answer (of a questions view) | Frage, Antwort | The text a person types for a question and for each of its answers, shown as typed and never translated: "Frage hinzufügen", "Antwort hinzufügen". |
 | Not sure | Weiß nicht | The answer every question has beside its own. It stores nothing. |

@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
@@ -40,7 +45,7 @@ import de.nicolasmahn.momentum.feature.mo.MoLook
 @Composable
 internal fun FirstStart(
     onRestore: () -> Unit,
-    onExampleCreate: (ExampleSetup) -> Boolean,
+    onExampleCreate: (example: ExampleSetup, customize: Boolean) -> Boolean,
     onRunning: (() -> Unit)?,
     onScratch: () -> Unit,
     modifier: Modifier = Modifier,
@@ -53,7 +58,7 @@ internal fun FirstStart(
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp)) {
         // Keep the way to start from scratch within reach even if the friends need to scroll.
         Column(
-            modifier = Modifier.weight(1f, fill = example == null)
+            modifier = Modifier.weight(1f)
                 .padding(bottom = 16.dp)
                 .verticalScroll(if (example == null) listScroll else rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -89,8 +94,14 @@ internal fun FirstStart(
                 key(example) { ExampleSelection(example, onExampleCreate) }
             }
         }
-        StartFromScratch(onScratch, primary = example == null)
         if (example == null) {
+            MomentumButton(
+                text = stringResource(R.string.settings_scratch),
+                onClick = onScratch,
+                icon = Icons.Rounded.Add,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "start_scratch",
+            )
             MomentumButton(
                 text = stringResource(R.string.settings_first_restore),
                 onClick = onRestore,
@@ -102,14 +113,58 @@ internal fun FirstStart(
     }
 }
 
+/** The first save is complete. These rows reopen the same editors as Settings. */
 @Composable
-internal fun StartFromScratch(onClick: () -> Unit, primary: Boolean = false) {
-    MomentumButton(
-        text = stringResource(R.string.settings_scratch),
-        onClick = onClick,
-        icon = Icons.Rounded.Add,
-        variant = if (primary) MomentumButtonVariant.Primary else MomentumButtonVariant.Quiet,
-        modifier = Modifier.fillMaxWidth(),
-        testTag = "start_scratch",
-    )
+internal fun SetupOverview(
+    hasEntries: Boolean,
+    onAdd: () -> Unit,
+    onHome: () -> Unit,
+    modifier: Modifier = Modifier,
+    entries: @Composable () -> Unit,
+) {
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(
+            modifier = Modifier.weight(1f).padding(bottom = 16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (hasEntries) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(vertical = 12.dp),
+                ) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(28.dp))
+                    Text(
+                        stringResource(R.string.setup_saved),
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
+            MomentumButton(
+                text = stringResource(if (hasEntries) R.string.setup_more else R.string.settings_new),
+                icon = Icons.Rounded.Add,
+                onClick = onAdd,
+                variant = MomentumButtonVariant.Secondary,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "settings_new",
+            )
+            if (hasEntries) {
+                Text(
+                    stringResource(R.string.setup_saved_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                entries()
+            }
+        }
+        MomentumButton(
+            text = stringResource(R.string.setup_home),
+            icon = Icons.Rounded.Home,
+            onClick = onHome,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "setup_home",
+        )
+    }
 }

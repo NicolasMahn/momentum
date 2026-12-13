@@ -8,6 +8,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -37,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
@@ -57,6 +62,8 @@ import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDays
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
 import de.nicolasmahn.momentum.domain.activity.routine.SetsAnExercise
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.activityKey
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.dayKey
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.exerciseKey
@@ -310,14 +317,59 @@ private fun NewActivityPage(draft: ActivitySettingsDraft, testTag: String) {
 private fun routineSummary(days: Int): String =
     stringResource(R.string.activity_settings_routine) + " · " + pluralStringResource(R.plurals.activity_settings_routine_days, days, days)
 
-/**
- * One activity's page: its name, refused in the field where another activity has it; its icon
- * behind a disclosure whose summary names the icon it wears; its routine ([RoutineRows]); and
- * last the two-step remove of the activity, which goes back to the list ([onRemoved]). A removal
- * belongs with the thing it removes, so it is here and not on the list's row. Tags follow from
- * the activity's, `<testTag>_activity_<id>`: its field `…_name`, the disclosure `…_icon`, an
- * icon `…_icon_<icon>` and the remove `…_remove`.
- */
+/** The same icon button beside the name when adding an activity and when changing it. */
+@Composable
+internal fun ActivityNameRow(
+    icon: ViewIcon,
+    testTag: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelect: (ViewIcon) -> Unit,
+    nameField: @Composable () -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    val current = stringResource(icon.labelRes)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MomentumButton(
+                onClick = {
+                    focus.clearFocus()
+                    onExpandedChange(!expanded)
+                },
+                variant = MomentumButtonVariant.Secondary,
+                modifier = Modifier.size(64.dp),
+                contentPadding = PaddingValues(0.dp),
+                faceModifier = Modifier.semantics { stateDescription = current },
+                testTag = "${testTag}_icon",
+            ) {
+                Icon(
+                    imageVector = icon.vector,
+                    contentDescription = stringResource(
+                        if (expanded) R.string.core_disclosure_hide else R.string.core_disclosure_show,
+                        stringResource(R.string.setup_activity_icons),
+                    ),
+                    modifier = Modifier.size(30.dp),
+                )
+                Icon(
+                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            nameField()
+        }
+        if (expanded) {
+            IconGrid(icon, testTag, ActivityIcons, compact = true) {
+                onSelect(it)
+                onExpandedChange(false)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ActivityPage(
     view: ActivityConfiguration,
@@ -332,7 +384,13 @@ private fun ActivityPage(
     val key = activityKey(activity.id)
     var showingIcon by rememberSaveable(activity.id) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ActivityNameRow(
+            icon = activity.icon,
+            testTag = tag,
+            expanded = showingIcon,
+            onExpandedChange = { showingIcon = it },
+            onSelect = { draft.setActivityIcon(activity.id, it) },
+        ) {
             NameField(
                 name = draft.textOf(key) ?: activity.label,
                 key = key,
@@ -344,17 +402,6 @@ private fun ActivityPage(
                 error = stringResource(R.string.activity_settings_name_taken).takeIf { draft.nameTaken(activity.id) },
                 onText = { draft.keepText(key, it) },
             )
-            MomentumDisclosure(
-                label = stringResource(R.string.checklist_editor_icon),
-                expanded = showingIcon,
-                onExpandedChange = { showingIcon = it },
-                testTag = "${tag}_icon",
-                summary = stringResource(activity.icon.labelRes),
-            ) {
-                Box(Modifier.padding(top = 8.dp)) {
-                    IconGrid(selected = activity.icon, testTag = tag, icons = ActivityIcons) { draft.setActivityIcon(activity.id, it) }
-                }
-            }
         }
         RoutineRows(view = view, activity = activity, draft = draft, named = named, rowTag = tag, testTag = testTag, onOpenDay = onOpenDay)
         if (onRemoved != null) RemoveRow(

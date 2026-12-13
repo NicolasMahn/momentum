@@ -64,7 +64,6 @@ internal class SetupDetails(
     @param:StringRes val appearance: Int = R.string.setup_appearance,
     val options: SetupOptions? = null,
     val issue: SetupIssue? = null,
-    val afterLink: @Composable () -> Unit = {},
     val content: @Composable (ChecklistPage) -> Unit,
 ) {
     val parts = listOfNotNull(
@@ -201,7 +200,6 @@ internal fun SetupFrame(
                             )
                         }
                     }
-                    details.afterLink()
                 }
             }
         },

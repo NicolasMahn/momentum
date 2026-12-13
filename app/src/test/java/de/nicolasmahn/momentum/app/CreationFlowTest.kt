@@ -251,6 +251,10 @@ class CreationFlowTest {
                 MomentumApp(
                     state = state,
                     onStateChange = { state = it; true },
+                    onMeasurementCreate = { starter, edits ->
+                        state = state.addMeasurement(starter).applyingMeasurementEdits(starter.id, edits, today)
+                        ViewWrite.Stored
+                    },
                     onActivitySave = {
                         activitySaves++
                         state = state.applyingActivityEdits(it, today)
@@ -297,7 +301,7 @@ class CreationFlowTest {
         assertEquals(2, reminderSaves)
         assertEquals(17, reminderSettings.workout.fixedTime.hour)
         assertFalse(reminderSettings.workout.enabled)
-        compose.onNodeWithTag("created_edit").assertExists()
+        compose.onNodeWithTag("settings_group_activity").assertExists()
     }
 
     @Test
@@ -321,11 +325,11 @@ class CreationFlowTest {
         assertEquals(1, activitySaves)
         assertEquals(2, reminderSaves)
         assertTrue(reminderSettings.workout.enabled)
-        compose.onNodeWithTag("created_edit").assertExists()
-        click("created_edit")
+        compose.onNodeWithTag("settings_group_activity").assertExists()
+        click("settings_group_activity")
         compose.onNodeWithTag("feature_settings").assertExists()
         click("top_back")
-        compose.onNodeWithTag("created_edit").assertDoesNotExist()
+        compose.onNodeWithTag("setup_home").assertExists()
     }
 
     @Test
@@ -345,9 +349,9 @@ class CreationFlowTest {
         click("new_substances_create")
         assertTrue(state.substances.checkIn.remind)
         assertEquals(0, reminderSaves)
-        compose.onNodeWithTag("created_edit").assertDoesNotExist()
+        compose.onNodeWithTag("setup_home").assertDoesNotExist()
         click("new_substances_create")
-        click("created_edit")
+        click("settings_group_substances")
         compose.onNodeWithTag("substance_settings").assertExists()
     }
 
@@ -389,8 +393,27 @@ class CreationFlowTest {
         restoration.emulateSavedInstanceStateRestore()
         click("new_activity_create")
         assertEquals(1, activitySaves)
-        click("top_back")
+        click("setup_home")
         compose.onNodeWithTag("home_log_activity").assertExists()
+    }
+
+    @Test
+    fun aPartialSaveDuringSetupCanStillBeShownOnHomeFromTheOverview() {
+        startWithFirstWriteFailing()
+        click("start_scratch")
+        click("settings_measurement_new")
+        click("measurement_setup_create")
+        click("settings_new")
+        click("settings_substances_new")
+        click("new_substances_coffee")
+        click("new_substances_create")
+        compose.onNodeWithTag("new_substances_create").assertExists()
+        click("top_back")
+        click("top_back")
+        compose.onNodeWithTag("settings_feature_substances").assertIsOff()
+        click("settings_feature_substances")
+        click("setup_home")
+        compose.onNodeWithTag("home_substances").assertExists()
     }
 
     @Test

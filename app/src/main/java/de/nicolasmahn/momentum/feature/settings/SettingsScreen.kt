@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Sick
@@ -153,7 +154,8 @@ internal fun SettingsScreen(
     onOpenPage: (SettingsPage) -> Unit = {},
     onClosePage: () -> Unit = {},
     onCreated: (TrackerRef) -> Unit = {},
-    onExampleCreate: (ExampleSetup) -> Boolean = { false },
+    onExampleCreate: (example: ExampleSetup, customize: Boolean) -> Boolean = { _, _ -> false },
+    onFinishSetup: (() -> Unit)? = null,
     activityConfiguration: ActivityConfiguration? = null,
     activityReminder: () -> MoReminderSubject.Activity,
     activityNamedIds: NamedActivityIds = NamedActivityIds(),
@@ -612,7 +614,8 @@ internal fun SettingsScreen(
         tagName = feature.name.lowercase(Locale.ROOT),
         identity = identity,
         visible = featureVisibility.isVisible(feature),
-        onVisibleChange = { applyFeatureVisibility(feature, it) },
+        inSetup = onFinishSetup != null,
+        onVisibleChange = { visible -> applyFeatureVisibility(feature, visible) },
         onOpen = onOpen,
     )
 
@@ -622,6 +625,7 @@ internal fun SettingsScreen(
         tagName = view.tagName,
         identity = view.identity(),
         visible = view.visible && view.usable,
+        inSetup = onFinishSetup != null,
         onVisibleChange = { visible ->
             trackerReminderFlow.cancel()
             applyTrackerVisibilityEffect(trackerVisibilityFlow.change(view, visible, canScheduleExactReminders(context), notificationsEnabled(context)))
@@ -668,6 +672,19 @@ internal fun SettingsScreen(
                 }
             }
         }
+        val ordered = views.sortedBy { it.order }
+        if (onFinishSetup != null) {
+            SetupOverview(
+                hasEntries = ordered.isNotEmpty(),
+                onAdd = { onOpenPage(SettingsPage.NewView) },
+                onHome = onFinishSetup,
+                modifier = modifier,
+            ) {
+                ordered.forEach { it.content() }
+                ReservedMessage(text = errorRes?.let { stringResource(it) }, testTag = "settings_reminder_error")
+            }
+            return
+        }
         val results = buildList<@Composable () -> Unit> {
             // Render the same labels we searched so changing a title or language also updates search.
             fun entry(title: Int, row: @Composable (String) -> Unit) {
@@ -684,7 +701,7 @@ internal fun SettingsScreen(
                     testTag = "settings_new",
                 )
             }
-            views.sortedBy { it.order }.forEach { add(it.content) }
+            ordered.forEach { add(it.content) }
             if (query.isEmpty()) add { Spacer(Modifier.height(8.dp)) }
             entry(R.string.settings_reminders_title) { title ->
                 val enabled = remindersOn(settings, featureVisibility, substanceSettings.checkIn.remind) +
@@ -869,7 +886,7 @@ internal fun SettingsScreen(
                 today = today, named = activityNamedIds, modifier = modifier,
                 reminderSettings = settings, remindersAllowed = remindersAllowed,
                 saveReminder = onSettingsChange, reminderRow = workoutReminder,
-                onScratch = if (page == SettingsPage.RunningExample) ({ onOpenPage(SettingsPage.NewView) }) else null,
+                runningExample = page == SettingsPage.RunningExample,
             )
             page == SettingsPage.NewSubstances -> SubstanceSetup(
                 substanceSettings, today, onSubstancesSave, { activate(DashboardFeature.Substances, SubstancesTrackerRef) },
@@ -944,6 +961,10 @@ internal fun SettingsScreen(
                 )
             }
             listStates.SaveableStateProvider(page?.key ?: if (searchQuery == null) "" else "search") {
+            if (page == null && onFinishSetup != null) {
+                SettingsList(offerActivity, offerSubstances)
+                return@SaveableStateProvider
+            }
             if (page == SettingsPage.Views) {
                 FirstStart(
                     onRestore = {
@@ -1126,6 +1147,7 @@ private fun ViewRow(
     tagName: String,
     identity: ViewIdentity,
     visible: Boolean,
+    inSetup: Boolean,
     onVisibleChange: (Boolean) -> Unit,
     onOpen: (() -> Unit)?,
     enabled: Boolean = true,
@@ -1146,14 +1168,19 @@ private fun ViewRow(
                     Text(text = label, style = MaterialTheme.typography.titleMedium, color = identity.colors.label)
                     if (note != null) NoteText(text = note, testTag = "settings_feature_${tagName}_note")
                 }
-                Switch(
-                    checked = visible,
-                    onCheckedChange = onVisibleChange,
-                    enabled = enabled,
-                    modifier = Modifier
-                        .testTag("settings_feature_$tagName")
-                        .semantics { contentDescription = showOnHome },
-                )
+                // A failed Home write can leave a saved entry hidden. Keep the switch for retry.
+                if (inSetup && visible) {
+                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.setup_edit), modifier = Modifier.padding(12.dp))
+                } else {
+                    Switch(
+                        checked = visible,
+                        onCheckedChange = onVisibleChange,
+                        enabled = enabled,
+                        modifier = Modifier
+                            .testTag("settings_feature_$tagName")
+                            .semantics { contentDescription = showOnHome },
+                    )
+                }
             }
         }
         if (onOpen != null) {

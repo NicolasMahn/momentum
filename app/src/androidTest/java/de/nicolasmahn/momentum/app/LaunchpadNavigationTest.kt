@@ -401,8 +401,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         composeRule.onNodeWithTag("settings_workout_reminder").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_group_activity").performClick()
-        composeRule.onNodeWithTag("feature_settings_tab_reminders").performScrollTo().performClick()
-        composeRule.onNodeWithTag("settings_workout_reminder").assertExists()
+        composeRule.onNodeWithTag("settings_workout_reminder").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("top_back").performClick()
 
         composeRule.onNodeWithTag("settings_group_checklist_care").performScrollTo().performClick()
@@ -1356,8 +1355,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("measurement_settings_reminder").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("settings_group_activity").performScrollTo().performClick()
-        composeRule.onNodeWithTag("feature_settings_tab_reminders").performScrollTo().performClick()
-        composeRule.onNodeWithTag("settings_workout_reminder").assertIsOn()
+        composeRule.onNodeWithTag("settings_workout_reminder").performScrollTo().assertIsDisplayed().assertIsOn()
         // Monday to Friday, the seeded week's days: the reminder comes on the week's days and has none of its own.
         composeRule.onNodeWithTag("settings_workout_timing")
             .performScrollTo()

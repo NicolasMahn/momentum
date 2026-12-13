@@ -3,6 +3,8 @@ package de.nicolasmahn.momentum.feature.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumButton
+import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.feature.mo.FriendPortrait
@@ -82,12 +85,12 @@ internal fun ExampleChoices(onChoose: (Example) -> Unit, onRunning: (() -> Unit)
 }
 
 @Composable
-internal fun ExampleSelection(example: Example, onCreate: (ExampleSetup) -> Boolean) {
+internal fun ExampleSelection(example: Example, onCreate: (example: ExampleSetup, customize: Boolean) -> Boolean) {
     val resources = LocalResources.current
     val views = example.views(resources::getString)
     var included by rememberSaveable { mutableStateOf(List(views.size) { true }) }
     var failed by rememberSaveable { mutableStateOf(false) }
-    Text(stringResource(R.string.examples_edit_later), style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(R.string.examples_choose), style = MaterialTheme.typography.bodyMedium)
     views.forEachIndexed { index, view ->
         MomentumCheckboxRow(
             checked = included[index],
@@ -104,12 +107,24 @@ internal fun ExampleSelection(example: Example, onCreate: (ExampleSetup) -> Bool
         }
     }
     val chosen = views.filterIndexed { index, _ -> included[index] }
+    fun create(customize: Boolean) {
+        failed = !onCreate(ExampleSetup(chosen), customize)
+    }
     MomentumButton(
         text = stringResource(R.string.examples_create, chosen.size),
         enabled = chosen.isNotEmpty(),
-        onClick = { failed = !onCreate(ExampleSetup(chosen)) },
+        onClick = { create(customize = false) },
         modifier = Modifier.fillMaxWidth(),
         testTag = "example_create",
+    )
+    MomentumButton(
+        text = stringResource(R.string.examples_customize),
+        icon = Icons.Rounded.Edit,
+        variant = MomentumButtonVariant.Quiet,
+        enabled = chosen.isNotEmpty(),
+        onClick = { create(customize = true) },
+        modifier = Modifier.fillMaxWidth(),
+        testTag = "example_customize",
     )
     val error = stringResource(R.string.settings_error_view)
     ReservedMessage(if (failed) error else null, reserving = listOf(error))

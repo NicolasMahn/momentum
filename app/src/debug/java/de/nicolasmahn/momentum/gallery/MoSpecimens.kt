@@ -54,7 +54,7 @@ import de.nicolasmahn.momentum.feature.settings.FirstStart
 internal val moSpecimens: List<GallerySpecimen> = listOf(
     GallerySpecimen("Mo's friends and their example setups") {
         ScreenFrame(height = 720.dp) {
-            FirstStart(onRestore = {}, onExampleCreate = { true }, onRunning = {}, onScratch = {})
+            FirstStart(onRestore = {}, onExampleCreate = { _, _ -> true }, onRunning = {}, onScratch = {})
         }
     },
     GallerySpecimen("Mo event, a special moment takes over Home (tap Continue for the next)") {

@@ -550,8 +550,12 @@ internal fun MomentumApp(
         pageKey = selectedSettingsPage, tracker = selectedTracker(),
     ).atSavedScreen(selectedScreenName)
     val selectedScreen = storedTarget.screen.takeIf { canOpen(storedTarget) } ?: AppDestination.Home
-    // Keep the search while editing a result. A language change replaces the labels it matched.
     val inSettings = selectedScreen == AppDestination.Settings || selectedScreen == AppDestination.SettingsPage
+    // A built-in can have saved its configuration before the final visibility write.
+    // Keep its first-start origin across recreation while that write is retried.
+    val startedOnFirstLaunch = rememberSaveable(selectedSettingsPage) { firstStartOpen }
+    var reviewingSetup by rememberSaveable(inSettings) { mutableStateOf(false) }
+    // Keep the search while editing a result. A language change replaces the labels it matched.
     var settingsQuery by rememberSaveable(inSettings, currentLocale()) { mutableStateOf<String?>(null) }
     val openTracker = storedTarget.tracker?.let(modules::view)
 
@@ -585,6 +589,11 @@ internal fun MomentumApp(
         // Only the screen it was asked for shows it; any other way there leaves it behind.
         correctionDateKey = target.correctionDateKey?.takeIf { screen == AppDestination.Activity || screen == AppDestination.Tracker }
         requestedChecklistDateKey = null
+    }
+
+    fun reviewSetup() {
+        reviewingSetup = true
+        go(NavigationTarget(AppDestination.Settings))
     }
 
     fun openTarget(target: NavigationTarget) {
@@ -855,7 +864,9 @@ internal fun MomentumApp(
                     NavigationRow(onBack = { settingsQuery = null }) {
                         SettingsSearchField(query, onChange = { settingsQuery = it })
                     }
-                } else if (selectedScreen != AppDestination.Home && !firstPicker && !draftHeader) {
+                } else if (selectedScreen != AppDestination.Home && !firstPicker && !draftHeader &&
+                    !(reviewingSetup && selectedScreen == AppDestination.Settings)
+                ) {
                     val shownTracker = if (selectedScreen == AppDestination.Tracker) openTracker
                         else settingsPage?.trackerRef?.takeIf { selectedScreen == AppDestination.SettingsPage }?.let(modules::view)
                     val standingRef = when (selectedScreen) {
@@ -880,7 +891,11 @@ internal fun MomentumApp(
                         SettingsPage.SickDays -> R.string.settings_sick_title
                         SettingsPage.Sleep -> R.string.settings_sleep_title
                         SettingsPage.Reminders -> R.string.settings_reminders_title
-                        SettingsPage.NewView -> if (firstStartOpen) R.string.settings_scratch else R.string.settings_new
+                        SettingsPage.NewView -> when {
+                            firstStartOpen -> R.string.settings_scratch
+                            reviewingSetup -> R.string.setup_more
+                            else -> R.string.settings_new
+                        }
                         SettingsPage.About -> R.string.about_title
                         SettingsPage.Privacy -> R.string.about_privacy_title
                         SettingsPage.LegalNotice -> R.string.about_legal_notice_title
@@ -1100,6 +1115,8 @@ internal fun MomentumApp(
                         // chosen any more. It shows nothing then, not the list: the screen coming
                         // in is that list, and building it twice made every return slower.
                         AppDestination.Settings, AppDestination.SettingsPage -> if (screen == AppDestination.Settings || settingsPage != null) {
+                            // While the overview slides out, keep its rows instead of flashing full Settings.
+                            val overview = screen == AppDestination.Settings && remember { reviewingSetup }
                             SettingsScreen(
                                 trackerModules = modules,
                                 todayKey = todayKey,
@@ -1124,8 +1141,15 @@ internal fun MomentumApp(
                                     open(AppDestination.SettingsPage, page = it)
                                 },
                                 onClosePage = { closePage() },
-                                onCreated = { ref ->
+                                onFinishSetup = if (overview) ({
+                                    open(AppDestination.Home)
+                                }) else null,
+                                onCreated = created@{ ref ->
                                     guard.pageClosed()
+                                    if (startedOnFirstLaunch || reviewingSetup) {
+                                        reviewSetup()
+                                        return@created
+                                    }
                                     val editor = when (ref) {
                                         ActivityTrackerRef -> SettingsPage.Feature(DashboardFeature.Activity)
                                         SubstancesTrackerRef -> SettingsPage.Substances
@@ -1135,9 +1159,11 @@ internal fun MomentumApp(
                                     // The new view joins the module list on the next composition.
                                     go(requireNotNull(editor.recordTarget()), justCreated = true)
                                 },
-                                onExampleCreate = { example ->
+                                onExampleCreate = { example, customize ->
                                     onExampleCreate(example).also { stored ->
-                                        if (stored) go(NavigationTarget(AppDestination.Home))
+                                        if (stored) {
+                                            if (customize) reviewSetup() else go(NavigationTarget(AppDestination.Home))
+                                        }
                                     }
                                 },
                                 substanceSettings = state.substances,

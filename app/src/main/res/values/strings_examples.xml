@@ -28,11 +28,12 @@
     <string name="example_piano">Piano</string>
     <string name="example_progress">Progress</string>
     <string name="example_session">How did practice go?</string>
-    <string name="examples_edit_later">Uncheck anything you don’t need. You can make changes later in Settings.</string>
+    <string name="examples_choose">Uncheck anything you don’t need. Both options save your selection.</string>
     <string name="examples_measurement">Measure in %s</string>
     <plurals name="examples_week">
         <item quantity="one">%d minute a week</item>
         <item quantity="other">%d minutes a week</item>
     </plurals>
     <string name="examples_create">Create selected (%d)</string>
+    <string name="examples_customize">Customize example</string>
 </resources>

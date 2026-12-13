@@ -4,11 +4,13 @@ Momentum helps people record what matters to them, notice patterns, and follow t
 
 ## First launch
 
-First launch asks what people want to track. Each card names the activity and shows what the example includes. Opening it introduces the friend and lets people choose what to add. They can also start from scratch or restore a backup. Keep “Start from scratch” within reach in the list and each preview. Show all six kinds with equal weight in the picker.
+First launch asks what people want to track. Each card names the activity and shows what the example includes. Opening it introduces the friend and lets people choose what to add. They can also start from scratch or restore a backup. Keep “Start from scratch” within reach below the list. In a collection preview, both actions save only the checked items. “Create selected” goes to Home. “Customize example” opens the saved selection for editing. Show all six kinds with equal weight in the picker.
 
 Suggest an editable title beside the tracker’s icon. Keep the essential fields in the draft and show the optional settings and their current values under “Set up details”. Each link opens the relevant tab, including answers for questions and the unit for a measurement. “Back to draft” and the Back gesture keep edits. Tracker reminders start off.
 
-Typing a new activity and accepting it adds a checked row. Only Create saves the tracker. It opens the first record with an Edit shortcut so the person can change the setup without hunting through Settings. Returning from that shortcut takes them back to the record.
+The button beside an activity’s name opens two rows of symbols, with the current one first. “More icons” shows the rest. Accepting a typed name adds a checked row. Only Create saves the tracker.
+
+After the first creation from scratch or the running example, show the saved selection. People can edit any entry in place, track something else, or go to Home. Each editor returns to the selection. Leaving the overview with Back or relaunching the app goes to Home. Later, creating something from Home or Settings opens its first record with an Edit shortcut. Returning from that shortcut takes people back to the record.
 
 Mo's friends show what someone could do with Momentum. Each example uses real tracker settings and starts without records. A person can pick parts of a collection or adjust the running example before creating it. Review these examples whenever a feature changes what people can record. See [adding a kind](tracker-modules.md).
 

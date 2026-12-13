@@ -1770,7 +1770,7 @@ internal fun AddField(
  */
 @Composable
 internal fun IconPicker(selected: ViewIcon, testTag: String, icons: List<ViewIcon> = ViewIcon.entries, onSelect: (ViewIcon) -> Unit) {
-    EditorGroup(stringResource(R.string.checklist_editor_icon)) { IconGrid(selected, testTag, icons, onSelect) }
+    EditorGroup(stringResource(R.string.checklist_editor_icon)) { IconGrid(selected, testTag, icons, onSelect = onSelect) }
 }
 
 /**
@@ -1779,14 +1779,21 @@ internal fun IconPicker(selected: ViewIcon, testTag: String, icons: List<ViewIco
  * taller than the others.
  */
 @Composable
-internal fun IconGrid(selected: ViewIcon?, testTag: String, icons: List<ViewIcon> = ViewIcon.entries, onSelect: (ViewIcon) -> Unit) {
-    // Two rows of the icons that suit the kind, and the whole catalogue behind More: scrolling past
-    // fifty icons to reach a name or a color is too far. One chosen further down opens it.
-    val first = icons.take(PickerColumns * IconPreviewRows)
+internal fun IconGrid(
+    selected: ViewIcon?,
+    testTag: String,
+    icons: List<ViewIcon> = ViewIcon.entries,
+    compact: Boolean = false,
+    onSelect: (ViewIcon) -> Unit,
+) = WithPickerColumns { columns ->
+    // A compact picker closes on selection. Pin that icon so reopening always starts at two
+    // rows. A persistent picker keeps its order and opens far enough to show the current choice.
+    val choices = if (compact && selected != null) listOf(selected) + (icons - selected) else icons
+    val first = choices.take((if (compact) columns else PickerColumns) * IconPreviewRows)
     var all by rememberSaveable(testTag) { mutableStateOf(selected != null && selected !in first) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconTiles(if (all) icons else first, selected, testTag, onSelect)
-        if (icons.size > first.size) {
+        IconTiles(if (all) choices else first, columns, selected, testTag, onSelect)
+        if (choices.size > first.size) {
             MomentumButton(
                 text = stringResource(if (all) R.string.checklist_editor_icons_fewer else R.string.checklist_editor_icons_more),
                 onClick = { all = !all },
@@ -1803,8 +1810,8 @@ internal fun IconGrid(selected: ViewIcon?, testTag: String, icons: List<ViewIcon
 private const val IconPreviewRows = 2
 
 @Composable
-private fun IconTiles(icons: List<ViewIcon>, selected: ViewIcon?, testTag: String, onSelect: (ViewIcon) -> Unit) {
-    PickerGrid(icons) { icon, tileModifier ->
+private fun IconTiles(icons: List<ViewIcon>, columns: Int, selected: ViewIcon?, testTag: String, onSelect: (ViewIcon) -> Unit) {
+    MomentumTileGrid(icons, columns) { icon, tileModifier ->
         MomentumChoiceTile(
             label = stringResource(icon.labelRes),
             selected = icon == selected,
@@ -1821,17 +1828,19 @@ private fun IconTiles(icons: List<ViewIcon>, selected: ViewIcon?, testTag: Strin
 @Composable
 internal fun HuePicker(selected: ViewHue, testTag: String, onSelect: (ViewHue) -> Unit) {
     EditorGroup(stringResource(R.string.checklist_editor_hue)) {
-        PickerGrid(PickerHues) { hue, tileModifier ->
-            val accent = hue.momentumHue.viewColors().accent
-            MomentumChoiceTile(
-                label = stringResource(hue.labelRes),
-                selected = hue == selected,
-                onClick = { onSelect(hue) },
-                modifier = tileModifier,
-                accent = accent,
-                swatch = accent,
-                testTag = "${testTag}_hue_${hue.storageId}",
-            )
+        WithPickerColumns { columns ->
+            MomentumTileGrid(PickerHues, columns) { hue, tileModifier ->
+                val accent = hue.momentumHue.viewColors().accent
+                MomentumChoiceTile(
+                    label = stringResource(hue.labelRes),
+                    selected = hue == selected,
+                    onClick = { onSelect(hue) },
+                    modifier = tileModifier,
+                    accent = accent,
+                    swatch = accent,
+                    testTag = "${testTag}_hue_${hue.storageId}",
+                )
+            }
         }
     }
 }
@@ -2009,10 +2018,10 @@ internal val ViewIcon.labelRes: Int
 internal const val PickerColumns = 4
 
 @Composable
-private fun <T> PickerGrid(options: List<T>, tile: @Composable RowScope.(T, Modifier) -> Unit) {
+private fun WithPickerColumns(content: @Composable (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (maxWidth / PickerColumns >= 72.dp * LocalDensity.current.fontScale) PickerColumns else PickerColumns / 2
-        MomentumTileGrid(options, columns, tile = tile)
+        content(columns)
     }
 }
 
