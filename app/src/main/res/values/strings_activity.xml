@@ -147,9 +147,10 @@
     </plurals>
     <!-- The field that names an activity to add, beside Add. -->
     <string name="activity_settings_new_activity">New activity</string>
-    <!-- The switch under the list of activities, off at first, and the line under it. -->
+    <!-- The individual switch, followed by the default under the list of activities. -->
     <string name="activity_settings_logs_duration">Log how long it took</string>
-    <string name="activity_settings_logs_duration_note">Adds a field for the minutes when you log an activity.</string>
+    <string name="activity_settings_duration_default">Log duration by default</string>
+    <string name="activity_settings_logs_duration_note">Applies to Other and activities without their own setting.</string>
     <!-- Shown in a name field's label line while another activity, a removed one included, has the name typed. -->
     <string name="activity_settings_name_taken">Already in use</string>
     <!-- Spoken by the button that moves an activity, a day or an exercise one place up. %s: its name. -->

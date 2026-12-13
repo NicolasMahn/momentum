@@ -202,6 +202,24 @@ class CurrentTrackerJsonTest {
         assertEquals(state.activity!!.copy(logsDuration = false), AppStateJsonCodec.decodeVersion32(before.toString()).activity)
     }
 
+    @Test fun olderSportsFollowTheStoredDurationSwitchAndNewOverridesSurvive() {
+        val state = AppState(activity = testActivityConfiguration().copy(logsDuration = true))
+        val raw = AppStateJsonCodec.encode(state)
+        fun first(root: JSONObject) = root.getJSONObject("activity").getJSONArray("activities").getJSONObject(0)
+        val old = JSONObject(raw).also { first(it).remove("durationMode") }
+        val legacy = requireNotNull(AppStateJsonCodec.decodeVersion32(old.toString()).activity)
+        assertEquals(true, legacy.logsDurationFor(legacy.activities.first()))
+        val changed = JSONObject(raw).also { first(it).put("durationMode", "off") }
+        val edited = AppStateJsonCodec.decodeVersion32(changed.toString())
+        val view = requireNotNull(edited.activity)
+        assertEquals(false, view.logsDurationFor(view.activities.first()))
+        assertEquals(true, view.logsDurationFor(view.activities.last()))
+        assertEquals(edited, AppStateJsonCodec.decodeVersion32(AppStateJsonCodec.encode(edited)))
+        listOf("unsupported", true, JSONObject.NULL).forEach { value ->
+            assertRefused(JSONObject(raw).also { first(it).put("durationMode", value) })
+        }
+    }
+
     @Test fun aDamagedRecordRefusesTheWholePayloadInsteadOfDroppingOrRepairingIt() {
         val state = AppState(checklists = listOf(checklist))
         val cases: List<Pair<String, Any>> = listOf(

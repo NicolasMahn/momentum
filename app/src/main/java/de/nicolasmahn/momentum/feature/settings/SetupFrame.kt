@@ -47,8 +47,8 @@ import de.nicolasmahn.momentum.core.ui.MomentumBarAction
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.NavigationRow
 import de.nicolasmahn.momentum.core.ui.ViewColors
-import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.on
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
@@ -108,6 +108,8 @@ internal enum class SetupIssue(val page: ChecklistPage, @param:StringRes val mes
 /** An unsaved tracker has no destination for a test notification. */
 internal val LocalCreatingTracker = staticCompositionLocalOf { false }
 
+internal class SetupIcon(val current: ViewIcon, val choices: List<ViewIcon>, val select: (ViewIcon) -> Unit)
+
 private val Basics = listOf(ChecklistPage.Items)
 
 @Composable
@@ -121,6 +123,7 @@ internal fun SetupFrame(
     onLeaveAnswered: (discard: Boolean) -> Unit,
     onUnsavedWorkChange: (Boolean) -> Unit,
     error: BarLine?,
+    icon: SetupIcon?,
     title: @Composable () -> Unit,
     createLabel: String,
     canCreate: Boolean,
@@ -135,23 +138,33 @@ internal fun SetupFrame(
     content: @Composable () -> Unit,
 ) {
     var selected by rememberSaveable(pageKey) { mutableStateOf<ChecklistPage?>(null) }
+    var iconsOpen by rememberSaveable(pageKey) { mutableStateOf(false) }
+    val picking = iconsOpen && icon != null
     val focus = LocalFocusManager.current
     val part = selected?.takeIf { details != null && it in details.parts }
     val inDetails = part != null
     fun show(page: ChecklistPage?) {
         focus.clearFocus()
+        iconsOpen = false
         selected = page
     }
-    BackHandler(enabled = inDetails) { show(null) }
+    fun back() {
+        if (picking) iconsOpen = false else show(null)
+    }
+    BackHandler(enabled = picking || inDetails) { back() }
     val issue = details?.issue?.let { stringResource(it.message) }
     ViewSettingsFrame(
         testTag = testTag,
-        pageKey = if (inDetails) "$pageKey/details" else pageKey,
-        scrollKey = scrollKey to inDetails,
+        pageKey = when {
+            picking && inDetails -> "$pageKey/icons"
+            inDetails -> "$pageKey/details"
+            else -> pageKey
+        },
+        scrollKey = Triple(scrollKey, inDetails, picking),
         barButton = barButton.takeUnless { inDetails },
         colors = colors,
-        parts = if (inDetails) requireNotNull(details).parts else Basics,
-        selected = part ?: ChecklistPage.Items,
+        parts = if (inDetails && !picking) requireNotNull(details).parts else Basics,
+        selected = if (picking) ChecklistPage.Items else part ?: ChecklistPage.Items,
         onSelect = ::show,
         partLabel = { requireNotNull(details).label(it) },
         partTestTag = { "${testTag}_tab_${it.tagName}" },
@@ -166,13 +179,18 @@ internal fun SetupFrame(
         delete = delete.takeUnless { inDetails },
         header = {
             val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-            NavigationRow(onBack = { dispatcher?.onBackPressed() }) { title() }
+            NavigationRow(onBack = { dispatcher?.onBackPressed() }) {
+                if (icon != null) {
+                    ViewIconButton(icon.current, "${testTag}_title_icon", picking, size = 56.dp) { iconsOpen = !picking }
+                }
+                title()
+            }
         },
         buttons = {
             if (inDetails) {
                 MomentumBarAction(
-                    text = stringResource(R.string.setup_details_done),
-                    onClick = { show(null) },
+                    text = stringResource(if (picking) R.string.app_back else R.string.setup_details_done),
+                    onClick = { back() },
                     ready = true,
                     testTag = "${testTag}_details_done",
                 )
@@ -192,9 +210,15 @@ internal fun SetupFrame(
         modifier = modifier,
         hint = if (inDetails) null else issue?.let { BarLine(it, "${testTag}_hint") } ?: hint,
         part = { page ->
-            if (details != null && inDetails) {
+            if (picking) {
+                IconGrid(icon.current, "${testTag}_title", icon.choices, compact = true) {
+                    icon.select(it)
+                    iconsOpen = false
+                }
+            }
+            if (details != null && inDetails && !picking) {
                 CompositionLocalProvider(LocalCreatingTracker provides true) { details.content(page) }
-            } else {
+            } else if (!inDetails) {
                 content()
                 if (details != null) {
                     EditorGroup(stringResource(R.string.setup_details)) {
@@ -246,7 +270,6 @@ internal fun SetupTitle(
     title: String?,
     suggested: Boolean,
     label: String,
-    identity: ViewIdentity,
     testTag: String,
     onChange: (String?) -> Unit,
 ) {
@@ -263,7 +286,7 @@ internal fun SetupTitle(
         else -> TextFieldValue(text, TextRange(text.length))
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val compact = maxWidth < 230.dp * LocalDensity.current.fontScale
+        val compact = maxWidth < 204.dp * LocalDensity.current.fontScale
         val style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge
         CompositionLocalProvider(LocalTextStyle provides style) {
             MomentumTextField(
@@ -275,11 +298,10 @@ internal fun SetupTitle(
                         onChange(next.text.trim().ifEmpty { null })
                     }
                 },
-                label = label,
+                label = if (maxWidth < 155.dp * LocalDensity.current.fontScale) stringResource(R.string.setup_home_title) else label,
                 error = if (text.isBlank()) stringResource(R.string.setup_title_missing) else null,
                 modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
                 testTag = testTag,
-                leadingIcon = { Icon(identity.icon, contentDescription = null, tint = identity.colors.accent) },
                 trailingIcon = if (compact) null else { { Icon(Icons.Rounded.Edit, contentDescription = null) } },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,

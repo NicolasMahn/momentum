@@ -134,7 +134,8 @@
     </plurals>
     <string name="activity_settings_new_activity">Neue Aktivität</string>
     <string name="activity_settings_logs_duration">Dauer erfassen</string>
-    <string name="activity_settings_logs_duration_note">Fügt beim Erfassen einer Aktivität ein Feld für die Minuten hinzu.</string>
+    <string name="activity_settings_duration_default">Dauer standardmäßig erfassen</string>
+    <string name="activity_settings_logs_duration_note">Gilt für „Andere“ und für Aktivitäten ohne eigene Einstellung.</string>
     <string name="activity_settings_name_taken">Schon vergeben</string>
     <string name="activity_settings_move_up">%s nach oben</string>
     <string name="activity_settings_routine">Routine</string>

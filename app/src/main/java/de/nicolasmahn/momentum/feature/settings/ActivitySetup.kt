@@ -143,6 +143,7 @@ internal fun ActivitySetup(
     BuiltInSetup(
         page = SettingsPage.NewActivity,
         identity = settings.presentation(),
+        icon = SetupIcon(settings.icon, ActivityIcons, options::setIcon),
         initialName = activity.setupName(),
         editingExample = editing,
         changes = chosen != existing || invalid || typed.isNotBlank() || options.isDirty || plan != week || chosenIcon != null,
@@ -226,6 +227,8 @@ internal fun ActivitySetup(
                 key(item.id) {
                     ActivityChoice(
                         activity = item,
+                        logsDuration = view.logsDurationFor(item),
+                        draft = draft,
                         checked = item.id in selected,
                         toFix = needsAttention(item.id),
                         onCheckedChange = { check -> selected = if (check) selected + item.id else selected - item.id },
@@ -260,7 +263,6 @@ internal fun ActivitySetup(
                 keyboardActions = KeyboardActions(onDone = { if (typed.isBlank()) focus.clearFocus() else acceptTyped() }),
             )
         }
-        DurationSwitch(settings.logsDuration, "new_activity") { options.logDuration(it) }
         EditorGroup(stringResource(R.string.activity_settings_days_a_week)) {
             WeekdayToggles(settings.week.on(today).chosen, { "new_activity_day_${it.value}" }, options::setWeekDays)
         }
@@ -318,10 +320,12 @@ internal fun ActivitySettingsDraft.translateSuggestions(suggestions: Map<ViewIco
     follow(stored.copy(activities = translated), today)
 }
 
-/** The pencil edits the whole sport. The separate action opens its routine directly. */
+/** Routine and minutes are independent. The pencil opens the rest of the sport’s settings. */
 @Composable
 private fun ActivityChoice(
     activity: ListedActivity,
+    logsDuration: Boolean,
+    draft: ActivitySettingsDraft,
     checked: Boolean,
     toFix: Boolean,
     onCheckedChange: (Boolean) -> Unit,
@@ -364,19 +368,22 @@ private fun ActivityChoice(
                 }
                 val spoken = stringResource(R.string.builtin_activity_action, activity.label, text)
                 val add = routine == null && !toFix
-                MomentumButton(
-                    variant = MomentumButtonVariant.Secondary,
-                    modifier = Modifier.padding(start = if (compact) 0.dp else 48.dp, bottom = 8.dp),
-                    onClick = if (add) onAddRoutine else onEdit,
-                    testTag = "${tag}_routine",
-                    faceModifier = Modifier.semantics { contentDescription = spoken },
-                ) {
-                    if (add) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(6.dp))
+                Column(Modifier.padding(start = if (compact) 0.dp else 48.dp, bottom = 8.dp)) {
+                    DurationSwitch(activity, logsDuration, draft, tag)
+                    MomentumButton(
+                        variant = MomentumButtonVariant.Secondary,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = if (add) onAddRoutine else onEdit,
+                        testTag = "${tag}_routine",
+                        faceModifier = Modifier.semantics { contentDescription = spoken },
+                    ) {
+                        if (add) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Box(Modifier.clearAndSetSemantics {}) { MomentumButtonLabel(text) }
+                        if (!add) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp))
                     }
-                    Box(Modifier.clearAndSetSemantics {}) { MomentumButtonLabel(text) }
-                    if (!add) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp))
                 }
             }
         }

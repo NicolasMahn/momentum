@@ -38,6 +38,7 @@ class ActivityEditJsonTest {
             ActivityEdit.AddActivity(ListedActivity("act_yoga", "Yoga", ViewIcon.Bolt)),
             ActivityEdit.RenameActivity("act_yoga", "Hot yoga"),
             ActivityEdit.SetActivityIcon("act_yoga", ViewIcon.Swimming),
+            ActivityEdit.SetActivityDuration("act_yoga", true),
             ActivityEdit.MoveActivityUp("act_yoga"),
             ActivityEdit.RemoveActivity("act_yoga"),
             ActivityEdit.AddRoutineDay("act_yoga", RoutineDay("day_d", "Legs", listOf(exercise))),
@@ -51,6 +52,7 @@ class ActivityEditJsonTest {
             ActivityEdit.MoveExerciseUp("ex_2"),
             ActivityEdit.RemoveExercise("ex_2"),
             ActivityEdit.SetExerciseNumbers("ex_1", 3, 8..10, ExerciseWeight(42.5, 2.5), 9),
+            ActivityEdit.SetExerciseNumbers("ex_1", 3, 8..10, ExerciseWeight(null, 2.5), 9),
             ActivityEdit.SetExerciseNumbers("ex_1", 3, 8..10, null, 9),
         )
         val encoded = AppStateJsonCodec.encodeActivityEdits(edits)
@@ -70,6 +72,7 @@ class ActivityEditJsonTest {
             """[{"edit":"icon","icon":"kettlebell"}]""",
             """[{"edit":"logsDuration","logsDuration":"true"}]""",
             """[{"edit":"logsDuration"}]""",
+            """[{"edit":"activityDuration","activity":"gym","enabled":"true"}]""",
             """[{"edit":"addActivity","activity":{"id":"act_x","label":"","icon":"bolt"}}]""",
             """[{"edit":"exerciseNumbers","exercise":"ex_1","sets":3,"reps":{"from":8,"to":10},"start":{"weightKg":"42.5","reps":9},"stepKg":2.5}]""",
             """[{"edit":"exerciseNumbers","exercise":"ex_1","sets":3,"reps":{"from":8,"to":10},"start":{"weightKg":42.5,"reps":9}}]""",

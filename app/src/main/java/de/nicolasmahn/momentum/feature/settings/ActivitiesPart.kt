@@ -8,8 +8,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,8 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,7 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -43,7 +42,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
@@ -65,7 +63,6 @@ import de.nicolasmahn.momentum.domain.activity.routine.RoutineDays
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
 import de.nicolasmahn.momentum.domain.activity.routine.SetsAnExercise
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
-import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.activityKey
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.dayKey
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.exerciseKey
@@ -181,6 +178,7 @@ internal fun ActivitiesPart(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                DurationSwitch(activity, view.logsDurationFor(activity), draft, "${testTag}_activity_${activity.id}")
                 RoutineRows(
                     view = view,
                     activity = activity,
@@ -230,7 +228,7 @@ internal fun ActivitiesPart(
  * one does; a quiet button that moves it up, which the first cannot press; and the row opens its
  * page through [onOpen]. The line keeps the height of the longest it may say, so no row grows
  * when it changes and every row stands alike. Under the rows "New activity" opens the page that
- * makes one ([onNew]), and last stands what logging any of them asks for ([DurationSwitch]). A row
+ * makes one ([onNew]), followed by the default for activities without a duration choice. A row
  * is tagged `<testTag>_activity_<id>`, its button `…_up`, and "New activity"
  * `<testTag>_new_activity`.
  */
@@ -268,26 +266,28 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
             icon = Icons.Rounded.Add,
             testTag = "${testTag}_new_activity",
         )
-        DurationSwitch(logsDuration = view.logsDuration, testTag = testTag) { draft.logDuration(it) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            EditorSwitch(
+                label = stringResource(R.string.activity_settings_duration_default),
+                checked = view.logsDuration,
+                testTag = "${testTag}_logs_duration",
+                onCheckedChange = draft::logDuration,
+            )
+            EditorNote(stringResource(R.string.activity_settings_logs_duration_note), testTag = "${testTag}_logs_duration_note")
+        }
     }
 }
 
-/**
- * Whether logging an activity asks how long it took, with the line that says what that adds. It is
- * about every activity alike, so it stands under their list and on no activity's page. Tagged
- * `<testTag>_logs_duration`, the line `…_note`.
- */
 @Composable
-internal fun DurationSwitch(logsDuration: Boolean, testTag: String, onChange: (Boolean) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        EditorSwitch(
-            label = stringResource(R.string.activity_settings_logs_duration),
-            checked = logsDuration,
-            testTag = "${testTag}_logs_duration",
-            onCheckedChange = onChange,
-        )
-        EditorNote(stringResource(R.string.activity_settings_logs_duration_note), testTag = "${testTag}_logs_duration_note")
-    }
+internal fun DurationSwitch(activity: ListedActivity, enabled: Boolean, draft: ActivitySettingsDraft, testTag: String) {
+    val label = stringResource(R.string.activity_settings_logs_duration)
+    EditorSwitch(
+        label = label,
+        checked = enabled,
+        testTag = "${testTag}_logs_duration",
+        spokenLabel = stringResource(R.string.builtin_activity_action, activity.label, label),
+        onCheckedChange = { draft.logDuration(activity.id, it) },
+    )
 }
 
 /**
@@ -329,37 +329,13 @@ internal fun ActivityNameRow(
     onSelect: (ViewIcon) -> Unit,
     nameField: @Composable () -> Unit,
 ) {
-    val focus = LocalFocusManager.current
-    val current = stringResource(icon.labelRes)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            MomentumButton(
-                onClick = {
-                    focus.clearFocus()
-                    onExpandedChange(!expanded)
-                },
-                variant = MomentumButtonVariant.Secondary,
-                modifier = Modifier.size(64.dp),
-                contentPadding = PaddingValues(0.dp),
-                faceModifier = Modifier.semantics { stateDescription = current },
-                testTag = "${testTag}_icon",
-            ) {
-                Icon(
-                    imageVector = icon.vector,
-                    contentDescription = stringResource(
-                        if (expanded) R.string.core_disclosure_hide else R.string.core_disclosure_show,
-                        stringResource(R.string.setup_activity_icons),
-                    ),
-                    modifier = Modifier.size(30.dp),
-                )
-                Icon(
-                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
+            ViewIconButton(icon, "${testTag}_icon", expanded, stringResource(R.string.setup_activity_icons)) {
+                onExpandedChange(!expanded)
             }
             nameField()
         }
@@ -405,6 +381,7 @@ private fun ActivityPage(
                 onText = { draft.keepText(key, it) },
             )
         }
+        DurationSwitch(activity, view.logsDurationFor(activity), draft, tag)
         RoutineRows(view = view, activity = activity, draft = draft, named = named, rowTag = tag, testTag = testTag, onOpenDay = onOpenDay)
         if (onRemoved != null) RemoveRow(
             text = stringResource(R.string.checklist_editor_remove, activity.label),
@@ -591,29 +568,38 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
     val refused = ExerciseNumber.entries.any { draft.numberRefused(exercise.id, it) }
     MomentumPopOut(open = open || refused, onClose = { if (!refused) open = false }) {
         Column(modifier = Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NameField(
-                    name = draft.textOf(key) ?: exercise.label,
-                    key = key,
-                    label = stringResource(R.string.activity_settings_exercise_name),
-                    testTag = "${tag}_name",
-                    onName = { draft.nameExercise(exercise.id, it) },
-                    modifier = Modifier.weight(1f),
-                    settled = true,
-                    missingShown = typedIn,
-                    onText = {
-                        typedIn = true
-                        draft.keepText(key, it)
-                    },
-                )
-                MoveUpButton(name = exercise.label, enabled = !first, testTag = "${tag}_up") { draft.moveExerciseUp(exercise.id) }
-                MomentumRemoveButton(
-                    description = stringResource(R.string.checklist_editor_remove, exercise.label),
-                    onRemove = { draft.removeExercise(exercise.id) },
-                    testTag = "${tag}_remove",
-                    variant = MomentumButtonVariant.Quiet,
-                    enabled = removable,
-                )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val stackButtons = maxWidth < 320.dp * LocalDensity.current.fontScale
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NameField(
+                        name = draft.textOf(key) ?: exercise.label,
+                        key = key,
+                        label = stringResource(R.string.activity_settings_exercise_name),
+                        maxLines = 4,
+                        testTag = "${tag}_name",
+                        onName = { draft.nameExercise(exercise.id, it) },
+                        modifier = Modifier.weight(1f),
+                        settled = true,
+                        missingShown = typedIn,
+                        onText = {
+                            typedIn = true
+                            draft.keepText(key, it)
+                        },
+                    )
+                    FlowRow(
+                        maxItemsInEachRow = if (stackButtons) 1 else 2,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MoveUpButton(name = exercise.label, enabled = !first, testTag = "${tag}_up") { draft.moveExerciseUp(exercise.id) }
+                        MomentumRemoveButton(
+                            description = stringResource(R.string.checklist_editor_remove, exercise.label),
+                            onRemove = { draft.removeExercise(exercise.id) },
+                            testTag = "${tag}_remove",
+                            variant = MomentumButtonVariant.Quiet,
+                            enabled = removable,
+                        )
+                    }
+                }
             }
             // An error opens the fold, and the fold stays open once it is fixed: a field shown again
             // with its error must not fold away under the first digit that settles it.
@@ -648,7 +634,7 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (weight != null) {
-                            ExerciseNumberField(activity, exercise, ExerciseNumber.StartWeight, formatMetricNumber(weight.startKg, locale), stringResource(R.string.activity_settings_start_weight), draft, tag, Modifier.weight(1f), suffix = kg)
+                            ExerciseNumberField(activity, exercise, ExerciseNumber.StartWeight, weight.startKg?.let { formatMetricNumber(it, locale) }.orEmpty(), stringResource(R.string.activity_settings_start_weight), draft, tag, Modifier.weight(1f), suffix = kg)
                         }
                         ExerciseNumberField(activity, exercise, ExerciseNumber.StartReps, exercise.startReps.toString(), stringResource(R.string.activity_settings_start_reps), draft, tag, Modifier.weight(1f))
                     }

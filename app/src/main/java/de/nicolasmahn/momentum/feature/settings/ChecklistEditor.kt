@@ -1481,7 +1481,13 @@ internal fun StreakSwitch(takesPart: Boolean, testTag: String, onTakePart: (Bool
 
 /** A setting that is on or off: its [label] with the switch beside it, which is spoken by that label. */
 @Composable
-internal fun EditorSwitch(label: String, checked: Boolean, testTag: String, onCheckedChange: (Boolean) -> Unit) {
+internal fun EditorSwitch(
+    label: String,
+    checked: Boolean,
+    testTag: String,
+    spokenLabel: String = label,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(text = label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Switch(
@@ -1489,7 +1495,7 @@ internal fun EditorSwitch(label: String, checked: Boolean, testTag: String, onCh
             onCheckedChange = onCheckedChange,
             modifier = Modifier
                 .testTag(testTag)
-                .semantics { contentDescription = label },
+                .semantics { contentDescription = spokenLabel },
         )
     }
 }
@@ -1708,6 +1714,7 @@ internal fun NameField(
     error: String? = null,
     onText: (String) -> Unit = {},
     imeAction: ImeAction = ImeAction.Done,
+    maxLines: Int = 1,
 ) {
     val field = rememberSaveable(key, saver = NameFieldText.Saver) { NameFieldText(name.orEmpty()) }
     field.follow(name, settled)
@@ -1726,6 +1733,7 @@ internal fun NameField(
         error = shownError,
         modifier = modifier.fillMaxWidth(),
         testTag = testTag,
+        maxLines = maxLines,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
     )
 }
@@ -1819,7 +1827,8 @@ internal fun IconGrid(
     // rows. A persistent picker keeps its order and opens far enough to show the current choice.
     val choices = if (compact && selected != null) listOf(selected) + (icons - selected) else icons
     val first = choices.take((if (compact) columns else PickerColumns) * IconPreviewRows)
-    var all by rememberSaveable(testTag) { mutableStateOf(selected != null && selected !in first) }
+    var all by if (compact) remember(testTag) { mutableStateOf(false) }
+    else rememberSaveable(testTag) { mutableStateOf(selected != null && selected !in first) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         IconTiles(if (all) choices else first, columns, selected, testTag, onSelect)
         if (choices.size > first.size) {

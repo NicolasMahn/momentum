@@ -44,6 +44,8 @@ internal object AddedAfterBaseline {
         AddedField(StoredPayload.TrackerState, SubstancesOwner, SubstancesHueField, WhenAbsent.Fallback(SubstancesHueWhenAbsent)),
         AddedField(StoredPayload.TrackerState, SubstancesOwner, StayAwayWeekdaysField, WhenAbsent.NoRecords),
         AddedField(StoredPayload.TrackerState, ActivityOwner, LogsDurationField, WhenAbsent.Fallback(LogsDurationWhenAbsent)),
+        AddedField(StoredPayload.TrackerState, "activity.activities[]", DurationModeField, WhenAbsent.Fallback(DurationModeWhenAbsent)),
+        AddedField(StoredPayload.TrackerState, "activity.activities[].routine.days[].exercises[].start", AskForWeightField, WhenAbsent.Fallback(AskForWeightWhenAbsent)),
         AddedField(StoredPayload.PassChoices, "", CheckpointChoicesField, WhenAbsent.NoRecords),
         AddedField(StoredPayload.PassChoices, "", WeekChoicesField, WhenAbsent.NoRecords),
     )
@@ -130,6 +132,14 @@ internal const val LogsDurationField = "logsDuration"
  * it. A duration recorded before stays with its entry or session. Never changes.
  */
 internal const val LogsDurationWhenAbsent = false
+
+/** No individual choice in an older backup means the tracker-wide setting still applies. */
+internal const val DurationModeField = "durationMode"
+internal const val DurationModeWhenAbsent = "default"
+
+/** Only an explicit choice may leave a weighted exercise without a starting load. */
+internal const val AskForWeightField = "askForWeight"
+internal const val AskForWeightWhenAbsent = false
 
 /** The checkpoints a token is set aside for on the choices' day, each with its checklist. No choice was made where it is missing. */
 internal const val CheckpointChoicesField = "checkpointChoices"

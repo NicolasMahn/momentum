@@ -1,3 +1,3 @@
-Du kannst Beispiele direkt bearbeiten, ergänzen und vergleichen. Jeder Eintrag öffnet sich mit den wichtigsten Angaben in der Übersicht. Über „Details einrichten“ kommst du zu den weiteren Einstellungen. „Auswahl speichern“ übernimmt nur die eingeschalteten Einträge.
+Du kannst Beispiele bearbeiten, ergänzen und vergleichen. „Auswahl speichern“ übernimmt nur die eingeschalteten Einträge. Über die Taste neben dem Titel wählst du ein passendes Symbol.
 
-Bei einer ausgewählten Aktivität kannst du direkt eine Routine hinzufügen. Der Stift öffnet die Einstellungen für diese Aktivität. „Dauer erfassen“ steht unter der Liste.
+Neu ist Sams Ganzkörpertraining mit zwei Trainingstagen im Wechsel. Übungen, Sätze und Wiederholungen kannst du ändern. Für jede Aktivität entscheidest du einzeln, ob du eine Routine hinterlegst und die Dauer erfasst.

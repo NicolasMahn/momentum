@@ -177,7 +177,7 @@ fun ChecklistConfiguration.asSchedule(
     }
     val points = if (morning) listOf(kept, added.copy(at = ScheduleEveningTime))
     else listOf(added.copy(at = StarterCheckpointTime), kept)
-    return copy(icon = ViewIcon.Schedule, checkpoints = points)
+    return copy(icon = if (icon == ViewIcon.Checklist) ViewIcon.Schedule else icon, checkpoints = points)
 }
 
 internal val ScheduleEveningTime = CheckpointTime.Fixed(LocalTime.of(20, 0))

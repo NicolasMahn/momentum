@@ -10,7 +10,6 @@ import de.nicolasmahn.momentum.domain.activity.namedActivityIds
 import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit
 import de.nicolasmahn.momentum.domain.checklist.ChecklistRewards
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
-import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.addChecklist
 import de.nicolasmahn.momentum.domain.checklist.applyEdit
 import de.nicolasmahn.momentum.domain.checklist.freshId
@@ -114,7 +113,7 @@ internal fun AppState.previewExample(
     reminders: ReminderSettings = ReminderSettings(),
 ): ExampleDraft {
     val preview = views.fold(this) { current, view -> current.addExampleView(view, today) }
-    val visibility = NewInstallationVisibility.withVisibility(DashboardFeature.Activity, views.any { it is ExampleView.Running }, today)
+    val visibility = NewInstallationVisibility.withVisibility(DashboardFeature.Activity, views.any { it is ExampleView.Strength }, today)
     return ExampleDraft(preview, visibility, reminders)
 }
 
@@ -156,27 +155,40 @@ private val ExampleSelection.needsAlarm: Boolean
         state.time.any { it.checkpoint.remind }
 
 private fun AppState.addExampleView(view: ExampleView, today: LocalDate): AppState = when (view) {
-    is ExampleView.Running -> {
-        val jogging = ListedActivity(freshActivityId(namedActivityIds.activities), view.sport, ViewIcon.Running)
-        applyingActivityEdits(listOf(ActivityEdit.AddActivity(jogging)), today)
+    is ExampleView.Strength -> {
+        val ids = namedActivityIds
+        val gym = ListedActivity(freshActivityId(ids.activities), view.sport, view.icon, routine = view.routine(ids))
+        val week = requireNotNull(activity).week.on(today)
+        applyingActivityEdits(
+            listOf(
+                ActivityEdit.Rename(view.label),
+                ActivityEdit.SetIcon(view.icon),
+                ActivityEdit.AddActivity(gym),
+                ActivityEdit.SetWeek(week.copy(days = week.days.map { it.copy(activityId = gym.id) })),
+            ),
+            today,
+        )
     }
     is ExampleView.Checklist -> {
         val checklist = view.items.fold(starterChecklist(view.label, today, at = view.at)) { draft, item ->
             draft.applyEdit(ChecklistEdit.AddItem(freshId("itm", draft.itemIds), item), today)
         }
-        addChecklist(checklist.applyEdit(ChecklistEdit.JoinRewards, today))
+        addChecklist(checklist.applyEdit(ChecklistEdit.SetIcon(view.icon), today).applyEdit(ChecklistEdit.JoinRewards, today))
     }
     is ExampleView.Measurement -> addMeasurement(
         starterMeasurement(view.label)
+            .applyEdit(MeasurementEdit.SetIcon(view.icon), today)
             .applyEdit(MeasurementEdit.SetUnit(view.unit), today)
             .applyEdit(MeasurementEdit.JoinRewards, today),
     )
     is ExampleView.Questions -> addQuestions(
         starterQuestions(view.label, starterQuestion(view.prompt, view.answers), today)
+            .applyEdit(QuestionsEdit.SetIcon(view.icon), today)
             .applyEdit(QuestionsEdit.JoinRewards, today),
     )
     is ExampleView.Timer -> addTime(
         starterTime(view.label)
+            .applyEdit(TimeEdit.SetIcon(view.icon), today)
             .applyEdit(TimeEdit.SetGoal(view.minutes), today)
             .applyEdit(TimeEdit.JoinRewards, today),
     )

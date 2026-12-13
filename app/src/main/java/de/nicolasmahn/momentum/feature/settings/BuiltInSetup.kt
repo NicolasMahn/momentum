@@ -71,6 +71,7 @@ internal fun SubstanceSetup(
     BuiltInSetup(
         page = SettingsPage.NewSubstances,
         identity = settings.viewIdentity(),
+        icon = SetupIcon(settings.icon, SubstanceIcons, options::setIcon),
         initialName = initialName,
         editingExample = editing,
         changes = if (editing) settings != substances else names.isNotEmpty() || options.isDirty,
@@ -190,6 +191,7 @@ internal fun newSubstanceEdits(
 internal fun BuiltInSetup(
     page: SettingsPage,
     identity: ViewIdentity,
+    icon: SetupIcon,
     initialName: String,
     changes: Boolean,
     waitingFor: Int?,
@@ -232,6 +234,7 @@ internal fun BuiltInSetup(
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         error = if (failed && !stored && barButton == null) BarLine(stringResource(R.string.settings_error_features), "${tag}_error") else null,
+        icon = icon.takeUnless { stored || barButton != null },
         title = {
             if (stored || barButton != null) {
                 Text(name, style = MaterialTheme.typography.titleLarge)
@@ -240,7 +243,6 @@ internal fun BuiltInSetup(
                     title = name,
                     suggested = typedName == null,
                     label = stringResource(if (page == SettingsPage.NewActivity) R.string.setup_title_activity else R.string.setup_title_substances),
-                    identity = identity,
                     testTag = "${tag}_name",
                     onChange = { typedName = it.orEmpty() },
                 )

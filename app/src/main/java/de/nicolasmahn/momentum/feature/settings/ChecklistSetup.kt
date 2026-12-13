@@ -91,7 +91,7 @@ internal class ChecklistSetupState(starter: ChecklistConfiguration) {
             // An enabled reminder owns its displayed time, even if the person accepted the default.
             val reminder = draft.checkpoints.find { it.id == point.id && it.remind }
             val single = point.copy(label = null, at = reminder?.at ?: StarterCheckpointTime)
-            starter.copy(icon = ViewIcon.Checklist, checkpoints = listOf(single))
+            starter.copy(icon = if (starter.icon == ViewIcon.Schedule) ViewIcon.Checklist else starter.icon, checkpoints = listOf(single))
         } else starter.copy(checkpoints = remaining)
         items = items - id
     }
@@ -197,12 +197,14 @@ internal fun ChecklistSetup(
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         error = (error?.let { stringResource(it) } ?: message)?.let { BarLine(it, "checklist_setup_error") },
+        icon = SetupIcon(draft.icon, if (state.split) ScheduleIcons else ChecklistIcons) {
+            form.edit(ChecklistEdit.SetIcon(it), today, emptySet())
+        },
         title = {
             SetupTitle(
                 title = state.name,
                 suggested = state.name == state.starter.label,
                 label = stringResource(R.string.setup_title_checklist),
-                identity = draft.presentation(),
                 testTag = "checklist_setup_name",
                 onChange = { state.name = it },
             )

@@ -91,6 +91,8 @@ class StoredGrowthTest {
             AddedField(StoredPayload.TrackerState, "substances", "hue", WhenAbsent.Fallback("pink")),
             AddedField(StoredPayload.TrackerState, "substances", "stayAwayWeekdays", WhenAbsent.NoRecords),
             AddedField(StoredPayload.TrackerState, "activity", "logsDuration", WhenAbsent.Fallback(false)),
+            AddedField(StoredPayload.TrackerState, "activity.activities[]", "durationMode", WhenAbsent.Fallback("default")),
+            AddedField(StoredPayload.TrackerState, "activity.activities[].routine.days[].exercises[].start", "askForWeight", WhenAbsent.Fallback(false)),
             AddedField(StoredPayload.PassChoices, "", "checkpointChoices", WhenAbsent.NoRecords),
             AddedField(StoredPayload.PassChoices, "", "weekChoices", WhenAbsent.NoRecords),
         )

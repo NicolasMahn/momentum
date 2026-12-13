@@ -1,3 +1,3 @@
-You can edit examples, add trackers and go back to compare them. Each entry opens with its main fields filled in. “Set up details” opens the other options. “Save selection” adds only the trackers you’ve switched on.
+Edit examples, add trackers or go back to compare them. “Save selection” adds only the trackers you’ve switched on. Tap the icon beside a title to change it.
 
-You can add a routine directly under a selected activity. The pencil opens that activity’s settings. The switch for logging duration is below the list.
+Sam’s new full-body routine alternates between two training days. You can change the exercises, sets and reps. Each activity has its own options for adding a routine and logging duration.

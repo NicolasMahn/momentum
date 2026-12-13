@@ -413,9 +413,9 @@ class NewInstallationStartTest {
             click("start_scratch")
             scrollAndClick("settings_activity_new")
             scrollAndClick("new_activity_Dumbbell")
-            scrollAndClick("new_activity_logs_duration")
+            scrollAndClick("new_activity_Dumbbell_logs_duration")
             scrollAndClick("new_activity_details")
-            compose.onNodeWithTag("new_activity_logs_duration").assertDoesNotExist()
+            compose.onNodeWithTag("new_activity_Dumbbell_logs_duration").assertDoesNotExist()
             scrollAndClick("new_activity_tab_streak")
             scrollAndClick("new_activity_rewards")
             scenario.recreate()
@@ -429,7 +429,8 @@ class NewInstallationStartTest {
 
             val saved = requireNotNull(PreferencesTrackerRepository(context).load().activity)
             assertEquals(ViewIcon.Dumbbell, saved.activities.single().icon)
-            assertTrue(saved.logsDuration)
+            assertTrue(saved.logsDurationFor(saved.activities.single()))
+            assertFalse(saved.logsDuration)
             assertFalse(saved.rewards.takesPartOn(currentHabitDate()))
         }
     }
@@ -462,7 +463,7 @@ class NewInstallationStartTest {
     }
 
     @Test
-    fun lookingAtTheRunningExampleDoesNotChangeStartingFromScratch() {
+    fun lookingAtTheGymExampleDoesNotChangeStartingFromScratch() {
         ActivityScenario.launch(MainActivity::class.java).use {
             scrollAndClick("example_Sam")
             compose.onNodeWithTag("start_scratch").assertDoesNotExist()
@@ -475,29 +476,42 @@ class NewInstallationStartTest {
     }
 
     @Test
-    fun theRunningExampleCanBeEditedBeforeConfirmation() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+    fun theStrengthPlanCanBeEditedWithoutGivingJoggingARoutine() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scrollAndClick("example_Sam")
             compose.onNodeWithTag("settings_feature_activity").assertIsOn()
             scrollAndClick("settings_group_activity")
-            compose.onNodeWithTag("new_activity_Running").assertIsOn()
-            compose.onNodeWithTag("new_activity_details_items").assertExists()
-            scrollAndClick("new_activity_logs_duration")
+            compose.onNodeWithTag("new_activity_Dumbbell").assertIsOn()
+            compose.onNodeWithTag("new_activity_Running").assertIsOff()
+            scrollAndClick("new_activity_Running")
+            scrollAndClick("new_activity_Running_logs_duration")
+            scrollAndClick("new_activity_Dumbbell_routine")
+            compose.onNodeWithText(context.getString(R.string.activity_settings_day_lettered, "B")).assertExists()
+            compose.onNodeWithText(context.getString(R.string.activity_settings_day_lettered, "A")).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.example_bench_press)).performTextReplacement("Bench")
+            scenario.recreate()
+            compose.waitForIdle()
+            compose.onNodeWithText("Bench").assertExists()
+            click("new_activity_done")
+            click("new_activity_done")
             scrollAndClick("new_activity_details_items")
             scrollAndClick("new_activity_week_plan_1")
             compose.onNodeWithText(context.getString(R.string.builtin_jogging)).performClick()
             click("new_activity_details_done")
             click("new_activity_create")
             scrollAndClick("settings_group_activity")
-            compose.onNodeWithTag("new_activity_logs_duration").assertIsOn()
+            compose.onNodeWithTag("new_activity_Running_logs_duration").assertIsOn()
+            compose.onNodeWithTag("new_activity_Dumbbell_logs_duration").assertIsOff()
             click("top_back")
             assertTrue(requireNotNull(PreferencesTrackerRepository(context).load().activity).activities.isEmpty())
             click("example_create")
             val view = requireNotNull(PreferencesTrackerRepository(context).load().activity)
-            assertEquals(ViewIcon.Running, view.activities.single().icon)
-            assertTrue(view.logsDuration)
-            assertEquals(view.activities.single().id, view.week.current.days.first().activityId)
-            assertEquals(3, view.week.current.chosen.size)
+            val (gym, jog) = view.activities
+            assertEquals("Bench", gym.routine?.days?.first()?.exercises?.first()?.label)
+            assertFalse(view.logsDurationFor(gym))
+            assertTrue(view.logsDurationFor(jog))
+            assertTrue(jog.routine == null)
+            assertEquals(listOf(jog.id, gym.id, gym.id), view.week.current.days.map { it.activityId })
             compose.onNodeWithTag("home_log_activity").assertExists()
         }
     }
@@ -517,8 +531,9 @@ class NewInstallationStartTest {
             click("new_activity_create")
             click("example_create")
             val view = requireNotNull(PreferencesTrackerRepository(context).load().activity)
-            assertEquals(ViewIcon.Running, view.activities.single().icon)
-            assertEquals(3, view.week.current.chosen.size)
+            val gym = view.activities.single()
+            assertEquals(ViewIcon.Dumbbell, gym.icon)
+            assertEquals(listOf(gym.id, gym.id, gym.id), view.week.current.days.map { it.activityId })
         }
     }
 
@@ -569,6 +584,7 @@ class NewInstallationStartTest {
 
             val saved = PreferencesTrackerRepository(context).load().checklists.single()
             assertEquals(2, saved.checkpoints.size)
+            assertEquals(ViewIcon.Toothbrush, saved.icon)
             val brush = saved.items.single { it.label == "Brush" }
             assertTrue(brush.target is ChecklistTarget.Weekdays)
             assertEquals(saved.checkpoints.last().id, brush.checkpoints?.single())
@@ -590,6 +606,24 @@ class NewInstallationStartTest {
             compose.onNodeWithText(context.getString(R.string.example_reading)).performScrollTo().performClick()
             compose.onNodeWithTag("time_setup_details").assertExists()
             compose.onNodeWithTag("time_setup_name").performTextReplacement("Books")
+            click("time_setup_title_icon")
+            compose.onNodeWithTag("time_setup_title_icon_book").assertIsSelected()
+            click("top_back")
+            compose.onNodeWithTag("time_setup_name").assertTextContains("Books")
+            click("time_setup_title_icon")
+            scrollAndClick("time_setup_title_icon_music")
+            compose.onNodeWithTag("time_setup_title_icon_book").assertDoesNotExist()
+            scrollAndClick("time_setup_details")
+            compose.onNodeWithTag("time_setup_icon_music").assertIsSelected()
+            click("time_setup_title_icon")
+            scrollAndClick("time_setup_title_icons_more")
+            click("top_back")
+            compose.onNodeWithTag("time_setup_icon_music").assertIsSelected()
+            click("time_setup_title_icon")
+            compose.onNodeWithTag("time_setup_title_icon_music").assertIsSelected()
+            compose.onNodeWithTag("time_setup_title_icon_tennis").assertDoesNotExist()
+            click("top_back")
+            click("time_setup_details_done")
             click("time_setup_create")
             compose.onNodeWithText("Books").assertExists()
             assertEquals(before, repository.load())
@@ -609,6 +643,7 @@ class NewInstallationStartTest {
             val saved = repository.load()
             assertEquals("Steps", saved.measurements.single().label)
             assertEquals("Books", saved.time.single().label)
+            assertEquals(ViewIcon.Music, saved.time.single().icon)
             assertEquals(1, saved.checklists.size)
         }
     }

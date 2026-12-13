@@ -126,6 +126,9 @@ internal fun SetupOverview(
                 testTag = "settings_new",
             )
             if (hasEntries) entries()
+            if (preview?.example == Example.Sam) {
+                EditorNote(stringResource(R.string.example_strength_source))
+            }
         }
         MomentumButton(
             text = if (preview == null) stringResource(R.string.setup_home)

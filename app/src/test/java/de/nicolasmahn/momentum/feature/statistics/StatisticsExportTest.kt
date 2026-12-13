@@ -7,6 +7,9 @@ import de.nicolasmahn.momentum.domain.ActivityTrackerRef
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
+import de.nicolasmahn.momentum.domain.activity.ActivityEdit
+import de.nicolasmahn.momentum.domain.activity.applyEdit
+import de.nicolasmahn.momentum.domain.activity.routine.ExerciseWeight
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
 import de.nicolasmahn.momentum.domain.activity.withActivity
@@ -133,6 +136,15 @@ class StatisticsExportTest {
     }
 
     /** A walk with no time logged, then a timed gym visit: the minutes stay with the gym. */
+    @Test fun anOpenStartingWeightExportsTheStepWithoutInventingALoad() {
+        val gym = requireNotNull(state.activity)
+        val plan = gym.applyEdit(
+            ActivityEdit.SetExerciseNumbers("bench_press", 3, 8..10, ExerciseWeight(null, 2.5), 8),
+            today,
+        )
+        assertTrue("Bench Press, 3 sets of 8 to 10 reps, steps of 2.5 kg" in export(state = state.copy(activity = plan)))
+    }
+
     @Test fun eachActivityOfADayKeepsItsOwnMinutes() {
         val walk = ActivityEntry("e-walk", "act_walk", "Walk", monday.toString(), 0L)
         val export = export(state = state.copy(activityEntries = listOf(walk, trained(monday))))

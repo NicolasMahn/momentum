@@ -80,6 +80,8 @@ sealed interface ActivityEdit {
 
     data class SetActivityIcon(val activityId: String, val icon: ViewIcon) : ActivityEdit
 
+    data class SetActivityDuration(val activityId: String, val enabled: Boolean) : ActivityEdit
+
     /** One place up among the activities still offered; the first cannot move. */
     data class MoveActivityUp(val activityId: String) : ActivityEdit
 
@@ -161,6 +163,14 @@ fun ActivityConfiguration.applyEdit(edit: ActivityEdit, today: LocalDate, firstR
     }
     is ActivityEdit.RenameActivity -> withActivity(edit.activityId) { it.copy(label = edit.label) }
     is ActivityEdit.SetActivityIcon -> withActivity(edit.activityId) { it.copy(icon = edit.icon) }
+    is ActivityEdit.SetActivityDuration -> withActivity(edit.activityId) {
+        val duration = when {
+            edit.enabled == logsDuration -> DurationLogging.Default
+            edit.enabled -> DurationLogging.On
+            else -> DurationLogging.Off
+        }
+        it.copy(duration = duration)
+    }
     is ActivityEdit.MoveActivityUp -> copy(activities = activities.movedUp(edit.activityId, { it.id }, { it.removed }))
     is ActivityEdit.RemoveActivity -> withActivity(edit.activityId) {
         require(!it.removed) { "Activity ${edit.activityId} is removed already." }

@@ -5,8 +5,17 @@ import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.ref
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
+import de.nicolasmahn.momentum.domain.activity.nextRoutineDay
+import de.nicolasmahn.momentum.domain.activity.routine.ExerciseLog
+import de.nicolasmahn.momentum.domain.activity.routine.LoggedSet
+import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
+import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
+import de.nicolasmahn.momentum.feature.logactivity.gym.createDraft
+import de.nicolasmahn.momentum.feature.logactivity.gym.sessionExercises
+import de.nicolasmahn.momentum.feature.logactivity.gym.toLoggedSetOrNull
 import de.nicolasmahn.momentum.feature.settings.Example
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
@@ -26,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 class CreateExampleTest {
@@ -63,6 +73,56 @@ class CreateExampleTest {
         assertNotNull(saved.time.single().rewards)
         assertNull(repository.createExample(choice))
         assertEquals(saved, repository.load())
+    }
+
+    @Test
+    fun theBeginnerPlanHasTwoAlternatingDaysAndNoRecordedSetsOrPrescribedLoad() {
+        val preview = empty.previewExample(Example.Sam.views(context::getString), today)
+        val view = requireNotNull(preview.state.activity)
+        val gym = view.activities.single()
+        assertEquals(ViewIcon.Dumbbell, view.icon)
+        assertEquals(listOf(gym.id, gym.id, gym.id), view.week.on(today).days.map { it.activityId })
+        val days = requireNotNull(gym.routine).days
+        assertEquals(listOf("Day A", "Day B"), days.map { it.label })
+        val (a, b) = days
+        assertEquals(listOf(8..10, 8..10, 6..10, 10..15, 6..10, 10..15), a.exercises.map { it.reps })
+        assertEquals(listOf(3, 3, 3, 3, 3, 2), a.exercises.map { it.sets })
+        assertEquals(listOf(8..10, 8..12, 8..10, 8..12, 8..12), b.exercises.map { it.reps })
+        assertTrue(b.exercises.all { it.sets == 3 })
+        assertNull(a.exercises[2].weight)
+        assertEquals(10, (a.exercises + b.exercises).count { it.weight != null })
+        assertTrue((a.exercises + b.exercises).all { it.startReps == it.reps.first && it.weight?.startKg == null })
+        assertTrue(preview.state.sessions.isEmpty())
+
+        fun record(day: RoutineDay, date: LocalDate): WorkoutSession {
+            val lift = day.exercises.first()
+            return WorkoutSession(
+                id = "workout-$date", activityId = gym.id, day = day.id, dateKey = date.toString(), timestampMillis = 1L,
+                exerciseLogs = listOf(ExerciseLog(lift.id, lift.label, listOf(LoggedSet(5.0, 8.0)))),
+            )
+        }
+        assertEquals(a, gym.nextRoutineDay(preview.state.sessions))
+        val first = record(a, today)
+        assertEquals(b, gym.nextRoutineDay(listOf(first)))
+        assertEquals(a, gym.nextRoutineDay(listOf(first, record(b, today.plusDays(2)))))
+    }
+
+    @Test
+    fun anUnspecifiedWeightStaysBlankThroughSavingAndDoesNotRecordBodyweight() {
+        val repository = trackerRepository(CurrentTrackerStore())
+        assertTrue(repository.save(empty))
+        val preview = empty.previewExample(Example.Sam.views(context::getString), today)
+        assertNotNull(repository.createExample(preview.selection(empty, ReminderSettings())))
+        val state = repository.load()
+        val gym = requireNotNull(state.activity).activities.single()
+        val day = requireNotNull(gym.nextRoutineDay(state.sessions))
+        val key = today.toString()
+        val exercises = state.sessionExercises(gym, day, key)
+        val rows = createDraft(gym, day, exercises, state, key, Locale.ENGLISH).setsByExercise
+        val bench = rows.getValue(day.exercises.first().id).first()
+        assertEquals("", bench.weightText)
+        assertNull(bench.copy(repsText = "8").toLoggedSetOrNull())
+        assertEquals(LoggedSet(0.0, 8.0), bench.copy(repsText = "8", weightText = "0").toLoggedSetOrNull())
     }
 
     @Test

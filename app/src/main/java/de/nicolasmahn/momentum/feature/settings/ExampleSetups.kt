@@ -12,9 +12,12 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
+import de.nicolasmahn.momentum.domain.activity.routine.Routine
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.ScheduleEveningTime
 import de.nicolasmahn.momentum.domain.checklist.StarterCheckpointTime
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.settings.ViewRef
 import de.nicolasmahn.momentum.domain.viewRefOrNull
 import de.nicolasmahn.momentum.feature.mo.FriendPortrait
@@ -48,42 +51,47 @@ internal fun ExamplePreview.detail(ref: TrackerRef): String? = when (val key = r
     else -> null
 }
 
-internal sealed class ExampleView(val label: String) {
-    class Checklist(label: String, val items: List<String>, val at: CheckpointTime = StarterCheckpointTime) : ExampleView(label)
-    class Measurement(label: String, val unit: String) : ExampleView(label)
-    class Questions(label: String, val prompt: String, val answers: List<String>) : ExampleView(label)
-    class Timer(label: String, val minutes: Int) : ExampleView(label)
-    class Running(label: String, val sport: String) : ExampleView(label)
+internal sealed class ExampleView(val label: String, val icon: ViewIcon) {
+    class Checklist(label: String, icon: ViewIcon, val items: List<String>, val at: CheckpointTime = StarterCheckpointTime) :
+        ExampleView(label, icon)
+    class Measurement(label: String, val unit: String) : ExampleView(label, ViewIcon.Scale)
+    class Questions(label: String, icon: ViewIcon, val prompt: String, val answers: List<String>) : ExampleView(label, icon)
+    class Timer(label: String, icon: ViewIcon, val minutes: Int) : ExampleView(label, icon)
+    class Strength(label: String, val sport: String, val routine: (NamedActivityIds) -> Routine) : ExampleView(label, ViewIcon.Dumbbell)
 }
 
 internal enum class Example(val topic: Int, val title: Int, val friend: MoFriend) {
     Jonas(R.string.example_habits, R.string.example_jonas, MoFriend.Jonas),
     Lena(R.string.example_exams, R.string.example_lena, MoFriend.Lena),
     Mara(R.string.example_piano_practice, R.string.example_mara, MoFriend.Mara),
-    Sam(R.string.example_running_topic, R.string.example_sam, MoFriend.Sam),
+    Sam(R.string.example_strength, R.string.example_sam, MoFriend.Sam),
     ;
 
     fun views(text: (Int) -> String): List<ExampleView> = when (this) {
         Jonas -> listOf(
             ExampleView.Checklist(
-                text(R.string.example_evening),
+                text(R.string.example_evening), ViewIcon.Toothbrush,
                 listOf(text(R.string.example_brush), text(R.string.example_floss)),
                 at = ScheduleEveningTime,
             ),
             ExampleView.Measurement(text(R.string.example_weight), text(R.string.example_kg)),
-            ExampleView.Timer(text(R.string.example_reading), 180),
+            ExampleView.Timer(text(R.string.example_reading), ViewIcon.Book, 180),
         )
         Lena -> listOf(
-            ExampleView.Checklist(text(R.string.example_revision), listOf(text(R.string.example_cards), text(R.string.example_quiz))),
-            ExampleView.Questions(text(R.string.example_focus), text(R.string.example_study_day), DefaultAnswerLabels.map(text)),
-            ExampleView.Timer(text(R.string.example_study), 600),
+            ExampleView.Checklist(text(R.string.example_revision), ViewIcon.Journal, listOf(text(R.string.example_cards), text(R.string.example_quiz))),
+            ExampleView.Questions(text(R.string.example_focus), ViewIcon.Mind, text(R.string.example_study_day), DefaultAnswerLabels.map(text)),
+            ExampleView.Timer(text(R.string.example_study), ViewIcon.Study, 600),
         )
         Mara -> listOf(
-            ExampleView.Checklist(text(R.string.example_practice), listOf(text(R.string.example_scales), text(R.string.example_piece))),
-            ExampleView.Questions(text(R.string.example_progress), text(R.string.example_session), DefaultAnswerLabels.map(text)),
-            ExampleView.Timer(text(R.string.example_piano), 90),
+            ExampleView.Checklist(text(R.string.example_practice), ViewIcon.Calendar, listOf(text(R.string.example_scales), text(R.string.example_piece))),
+            ExampleView.Questions(text(R.string.example_progress), ViewIcon.Star, text(R.string.example_session), DefaultAnswerLabels.map(text)),
+            ExampleView.Timer(text(R.string.example_piano), ViewIcon.Music, 90),
         )
-        Sam -> listOf(ExampleView.Running(text(R.string.example_running), text(R.string.builtin_jogging)))
+        Sam -> listOf(
+            ExampleView.Strength(text(R.string.example_strength), text(R.string.builtin_gym)) { ids ->
+                beginnerRoutine(ids, text)
+            },
+        )
     }
 }
 
@@ -96,7 +104,8 @@ internal fun ExampleChoices(onChoose: (Example) -> Unit, offerActivity: Boolean)
         SettingsLinkRow(
             leading = { FriendPortrait(option.friend, Modifier.size(64.dp), clock) },
             title = stringResource(option.topic),
-            summary = option.views(resources::getString).joinToString(" · ") { it.label },
+            summary = if (option == Example.Sam) stringResource(R.string.example_full_body)
+                else option.views(resources::getString).joinToString(" · ") { it.label },
             onClick = { onChoose(option) },
             testTag = "example_${option.name}",
         )

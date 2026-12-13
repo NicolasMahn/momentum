@@ -6,6 +6,7 @@
     <string name="setup_time_of_day">Time of day</string>
     <string name="setup_split">Split by time of day</string>
     <string name="setup_add_time">Add another time of day</string>
+    <string name="setup_home_title">Home title</string>
     <string name="setup_title_checklist">Checklist title</string>
     <string name="setup_title_measurement">Measurement title</string>
     <string name="setup_title_questions">Title for these questions</string>
@@ -30,6 +31,7 @@
     <string name="setup_week_summary">Plan an activity for each day</string>
     <string name="setup_back_to_activity">Back to activity</string>
     <string name="setup_activity_add">Add to selection</string>
+    <string name="setup_home_icons">Home icons</string>
     <string name="setup_activity_icons">icons</string>
     <string name="setup_activity_create">Create activity tracker</string>
     <string name="setup_substances_create">Create substance tracker</string>

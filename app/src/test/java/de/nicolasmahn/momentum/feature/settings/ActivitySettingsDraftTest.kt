@@ -6,6 +6,7 @@ import de.nicolasmahn.momentum.domain.activity.ActivityTokenSteps
 import de.nicolasmahn.momentum.domain.activity.ActivityViewId
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
 import de.nicolasmahn.momentum.domain.activity.applyingEdits
+import de.nicolasmahn.momentum.domain.activity.routine.ExerciseWeight
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
@@ -96,7 +97,7 @@ class ActivitySettingsDraftTest {
         assertEquals(listOf("back_squat", "bench_press", "row", "lateral_raises", "triceps_pushdowns"), gym.day("A")!!.exercises.map { it.id })
         assertTrue(gym.exercise("row")!!.removed)
         assertEquals("Bench" to 4, gym.exercise("bench_press")!!.let { it.label to it.sets })
-        assertEquals(22.5, gym.exercise("bench_press")!!.weight!!.startKg, 0.0)
+        assertEquals(22.5, gym.exercise("bench_press")!!.weight!!.startKg)
         assertEquals(seeded.applyingEdits(draft.edits, today), edited)
         assertTrue(draft.canSave)
 
@@ -191,16 +192,21 @@ class ActivitySettingsDraftTest {
         fun bench() = draft.edited.routineExercise(bench)!!
 
         draft.typeNumber(bench, ExerciseNumber.StartWeight, " 22,5 ")
-        assertEquals(22.5, bench().weight!!.startKg, 0.0)
+        assertEquals(22.5, bench().weight!!.startKg)
         draft.typeNumber(bench, ExerciseNumber.StartWeight, "-19")
-        assertEquals(-19.0, bench().weight!!.startKg, 0.0)
+        assertEquals(-19.0, bench().weight!!.startKg)
         assertEquals("-19", draft.numberText(bench, ExerciseNumber.StartWeight))
-        listOf("", "abc", "600", "-201", "1.234", "1e2").forEach { refused ->
+        listOf("abc", "600", "-201", "1.234", "1e2").forEach { refused ->
             draft.typeNumber(bench, ExerciseNumber.StartWeight, refused)
             assertTrue(refused, draft.numberRefused(bench, ExerciseNumber.StartWeight))
-            assertEquals(refused, -19.0, bench().weight!!.startKg, 0.0)
+            assertEquals(refused, -19.0, bench().weight!!.startKg)
             assertFalse(refused, draft.canSave)
         }
+        draft.typeNumber(bench, ExerciseNumber.StartWeight, "")
+        assertFalse(draft.numberRefused(bench, ExerciseNumber.StartWeight))
+        assertEquals(ExerciseWeight(null, 2.5), bench().weight)
+        draft.typeNumber(bench, ExerciseNumber.StartWeight, "0")
+        assertEquals(0.0, bench().weight?.startKg)
         draft.typeNumber(bench, ExerciseNumber.StartWeight, "20")
         assertFalse(draft.numberRefused(bench, ExerciseNumber.StartWeight))
 

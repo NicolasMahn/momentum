@@ -664,7 +664,10 @@ internal fun SettingsScreen(
                 view(0, label, { listOf(title) + activityConfiguration?.retainedActivities.orEmpty().map { it.label } }) { match ->
                     val note = if (examplePreview != null && activityConfiguration != null) {
                         val locale = currentLocale()
-                        val sports = activityConfiguration.retainedActivities.map { it.label }
+                        val sports = activityConfiguration.retainedActivities.flatMap { sport ->
+                            val days = sport.routine?.retainedDays.orEmpty()
+                            listOfNotNull(sport.label, days.takeIf { it.isNotEmpty() }?.joinToString(" / ") { it.label })
+                        }
                         val days = activityConfiguration.week.current.chosen.sorted().joinToString { it.getDisplayName(TextStyle.SHORT, locale) }
                         (sports + days).joinToString(" · ")
                     } else match

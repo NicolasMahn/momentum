@@ -3,7 +3,9 @@ package de.nicolasmahn.momentum.gallery
 import de.nicolasmahn.momentum.core.ui.MomentumActionBarDefaults
 import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
 import de.nicolasmahn.momentum.domain.trackerRef
-import de.nicolasmahn.momentum.feature.checklist.presentation
+import de.nicolasmahn.momentum.feature.settings.ViewIconButton
+import de.nicolasmahn.momentum.feature.settings.IconGrid
+import de.nicolasmahn.momentum.feature.settings.MeasurementIcons
 import de.nicolasmahn.momentum.feature.settings.SetupTitle
 
 import androidx.compose.foundation.background
@@ -784,18 +786,24 @@ private fun DateFieldSpecimen() {
         )
         var title by remember { mutableStateOf<String?>("Measurement") }
         var suggested by remember { mutableStateOf(true) }
+        var icon by remember { mutableStateOf(DemoWeightMeasurement.icon) }
+        var expanded by remember { mutableStateOf(false) }
         NavigationRow(onBack = {}) {
+            ViewIconButton(icon, "gallery_title_icon", expanded, size = 56.dp) { expanded = !expanded }
             SetupTitle(
                 title = title,
                 suggested = suggested,
                 label = "Measurement title",
-                identity = DemoWeightMeasurement.presentation(),
                 testTag = "gallery_text_field_suggested",
                 onChange = {
                     title = it
                     suggested = false
                 },
             )
+        }
+        if (expanded) IconGrid(icon, "gallery_title", MeasurementIcons, compact = true) {
+            icon = it
+            expanded = false
         }
         // A field that only shows what cannot be changed here, as a built-in question's text: it
         // wraps, since nothing can scroll its line.

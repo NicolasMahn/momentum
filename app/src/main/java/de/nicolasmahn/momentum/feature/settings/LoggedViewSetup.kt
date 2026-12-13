@@ -124,12 +124,12 @@ internal fun <C : LoggedView, E> LoggedViewSetup(
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         error = (failure?.let { stringResource(it) } ?: message)?.let { BarLine(it, "${testTag}_error") },
+        icon = SetupIcon(draft.icon, icons, form::setIcon),
         title = {
             SetupTitle(
                 title = state.name,
                 suggested = !state.nameTouched,
                 label = titleLabel,
-                identity = draft.presentation(),
                 testTag = "${testTag}_name",
                 onChange = state::rename,
             )

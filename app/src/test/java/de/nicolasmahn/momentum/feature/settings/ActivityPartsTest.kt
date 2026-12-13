@@ -297,7 +297,7 @@ class ActivityPartsTest {
         assertNoError("${tag}_exercise_bench_press_start_weight")
         type("${tag}_exercise_bench_press_start_weight", "20")
         assertEquals("20", input("${tag}_exercise_bench_press_start_weight"))
-        assertEquals(20.0, draft.edited.routineExercise("bench_press")!!.weight!!.startKg, 0.0)
+        assertEquals(20.0, draft.edited.routineExercise("bench_press")!!.weight!!.startKg)
     }
 
     /**
@@ -638,18 +638,13 @@ class ActivityPartsTest {
         compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Routine · 1 day")
     }
 
-    /**
-     * Under the list, "Log how long it took" is off until it is switched on and says what it adds;
-     * it shows what the stored configuration holds, and no activity's page has it, since it is
-     * about every activity alike.
-     */
     @Test
     fun loggingHowLongItTookIsOffUntilSwitchedOnAndShowsWhatIsStored() {
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
         activities(draft)
-        compose.onNodeWithTag("${tag}_logs_duration").assertIsOff().assertContentDescriptionEquals("Log how long it took")
-        compose.onNodeWithTag("${tag}_logs_duration_note").assertTextEquals("Adds a field for the minutes when you log an activity.")
+        compose.onNodeWithTag("${tag}_logs_duration").assertIsOff().assertContentDescriptionEquals("Log duration by default")
+        compose.onNodeWithTag("${tag}_logs_duration_note").assertTextEquals("Applies to Other and activities without their own setting.")
         assertTrue(top("${tag}_new_activity") < top("${tag}_logs_duration"))
         assertFalse(draft.canSave)
 
@@ -671,6 +666,12 @@ class ActivityPartsTest {
 
         activities(stored, ActivitiesLevel.Activity("bouldering"))
         compose.onNodeWithTag("${tag}_logs_duration").assertDoesNotExist()
+        val own = "${tag}_activity_bouldering_logs_duration"
+        compose.onNodeWithTag(own).assertIsOff().assertContentDescriptionEquals("Bouldering, Log how long it took")
+        click(own)
+        compose.onNodeWithTag(own).assertIsOn()
+        assertFalse(stored.edited.logsDuration)
+        assertTrue(stored.edited.logsDurationFor(stored.edited.activity("bouldering")))
     }
 
     /**
