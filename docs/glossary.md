@@ -115,7 +115,7 @@ Mo's game has its own objects. They keep one name in every language, like a bran
 | exercise | Übung | One exercise of a routine day: "Übung hinzufügen", "Ein Tag behält mindestens eine Übung." An exercise may have no weight, "Mit Gewicht" ("With weight") unchecked in its fold; then it has no kg fields and its sets are reps alone. |
 | target (of an exercise) | Vorgabe | The fold under an exercise that holds its sets, reps and weight, its row reading "Vorgabe" and then the numbers. Never "Plan". |
 | reps | Wdh. | Wiederholungen, shortened wherever a field or a fold holds them: "8–10 Wdh.", "Wdh. von", "Wdh. bis", "Start-Wdh.", and where reps stand without a weight: "Zuletzt im Schnitt 6 Wdh." ("Last avg 6 reps"). |
-| starting set (of an exercise) | Startgewicht, Start-Wdh. | The set a session of the exercise starts from until one was recorded, typed as its weight and its reps; the screen says "Start 22,5 kg × 10". |
+| starting set (of an exercise) | Startgewicht, Start-Wdh. | The weight and reps a session starts with until a set has been recorded, for example "Start 22,5 kg × 10". For a weighted exercise, leaving Startgewicht empty asks for the first weight during training. Entering 0 kg means bodyweight. |
 | step (of an exercise's − and + buttons) | Schrittweite | What the − and + buttons of a set add and take, "Schrittweite von − und +" as a measurement's, set in the workout, never in the plan; a new exercise's is 2.5 kg. |
 
 ## Substances
