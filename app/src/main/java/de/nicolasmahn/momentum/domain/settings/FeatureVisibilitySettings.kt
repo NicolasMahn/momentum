@@ -156,10 +156,13 @@ private val NeverHidden: Dated<Boolean> = Dated.always(false)
 /** What a new installation starts with: nothing on Home until a person chooses it. */
 val NewInstallationVisibility = FeatureVisibilitySettings(disabledFeatures = setOf(DashboardFeature.Activity, DashboardFeature.Substances, DashboardFeature.Statistics))
 
-/** A configured view switched off in Settings keeps its row and its history. */
+/** A configured view keeps its look while hidden. Older states can also show a tile without a configuration. */
+internal fun FeatureVisibilitySettings.hasActivityLook(activity: ActivityConfiguration?): Boolean =
+    if (activity == null) isVisible(DashboardFeature.Activity)
+    else hidden[ViewRef.Feature(DashboardFeature.Activity)] != HiddenFromTheBeginning || activity != newInstallationActivity(activity.label)
+
 internal fun FeatureVisibilitySettings.canCreateActivity(activity: ActivityConfiguration?, workout: WorkoutReminderSettings): Boolean =
-    hidden[ViewRef.Feature(DashboardFeature.Activity)] == HiddenFromTheBeginning &&
-        activity != null && activity == newInstallationActivity(activity.label) && workout == WorkoutReminderSettings()
+    activity != null && !hasActivityLook(activity) && workout == WorkoutReminderSettings()
 
 internal fun FeatureVisibilitySettings.canCreateSubstances(substances: SubstanceSettings): Boolean =
     hidden[ViewRef.Feature(DashboardFeature.Substances)] == HiddenFromTheBeginning && substances == SubstanceSettings()

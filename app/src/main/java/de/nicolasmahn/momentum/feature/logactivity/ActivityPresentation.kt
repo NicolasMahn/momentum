@@ -16,9 +16,11 @@ import de.nicolasmahn.momentum.core.ui.theme.MomentumRampStep
 import de.nicolasmahn.momentum.core.ui.theme.MomentumRamps
 import de.nicolasmahn.momentum.core.ui.viewColors
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
+import de.nicolasmahn.momentum.domain.activity.DefaultActivityHue
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.OtherActivityIcon
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.feature.checklist.momentumHue
 import de.nicolasmahn.momentum.feature.checklist.vector
 
 /**
@@ -48,7 +50,7 @@ internal data class ActivityLook(
 @Composable
 internal fun logActivityPresentation(): ViewIdentity = ViewIdentity(
     icon = Icons.Rounded.Hiking,
-    colors = MomentumHues.Green.viewColors(),
+    colors = DefaultActivityHue.momentumHue.viewColors(),
 )
 
 /**

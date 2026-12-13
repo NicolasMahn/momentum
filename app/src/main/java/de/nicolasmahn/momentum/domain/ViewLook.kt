@@ -1,9 +1,11 @@
 package de.nicolasmahn.momentum.domain
 
+import de.nicolasmahn.momentum.domain.activity.DefaultActivityHue
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
-import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.settings.canCreateSubstances
+import de.nicolasmahn.momentum.domain.settings.hasActivityLook
 
 /**
  * What a view is called and how it looks, under the ID it is stored by: a tracker configuration's stable ID. A settings page sets them on its Look part and
@@ -22,9 +24,8 @@ internal fun AppState.starterHue(visibility: FeatureVisibilitySettings): ViewHue
     val uses = buildList {
         checklists.mapTo(this) { it.hue }
         loggedViews.mapTo(this) { it.hue }
-        // An empty list can still have a tile. Only skip it if it's also off Home.
-        activity?.takeIf { it.activities.isNotEmpty() || visibility.isVisible(DashboardFeature.Activity) }?.let { add(it.hue) }
-        if (substances.tracked.isNotEmpty() || visibility.isVisible(DashboardFeature.Substances)) add(substances.hue)
+        if (visibility.hasActivityLook(activity)) add(activity?.hue ?: DefaultActivityHue)
+        if (!visibility.canCreateSubstances(substances)) add(substances.hue)
     }.groupingBy { it }.eachCount()
     return ViewHue.starters.minBy { uses[it] ?: 0 }
 }

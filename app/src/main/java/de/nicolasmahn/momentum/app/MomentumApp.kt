@@ -953,6 +953,9 @@ internal fun MomentumApp(
 
                 AnimatedContent(
                     targetState = destination,
+                    // Compose restores child drafts by this key. An enum nested in a data class
+                    // hashes by process identity, whereas a direct enum key uses its stable ordinal.
+                    contentKey = { if (it.setupOverview) "setup_overview" else it.screen },
                     transitionSpec = { destinationTransform(motionEnabled) },
                     label = "destination",
                 ) { (screen, setupOverview) ->
@@ -1122,7 +1125,7 @@ internal fun MomentumApp(
                                 onActivitySave = onActivitySave,
                                 rewardsDay = parseDateKey(todayKey),
                                 page = settingsPage.takeIf { screen == AppDestination.SettingsPage },
-                                searchQuery = settingsQuery.takeIf { screen == AppDestination.Settings },
+                                searchQuery = settingsQuery.takeIf { screen == AppDestination.Settings && !setupOverview },
                                 onOpenPage = {
                                     if (it == SettingsPage.NewView) addingFromHome = false
                                     open(AppDestination.SettingsPage, page = it)

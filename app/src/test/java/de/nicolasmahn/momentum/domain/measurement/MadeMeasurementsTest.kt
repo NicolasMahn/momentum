@@ -78,6 +78,19 @@ class MadeMeasurementsTest {
         assertEquals(ViewHue.Teal, both.starterMeasurement("Next").hue)
     }
 
+    @Test fun aVisibleLegacyActivityReservesItsFallbackColor() {
+        val legacy = AppState(measurements = listOf(testMadeMeasurement().copy(hue = ViewHue.Orange)))
+        assertEquals(ViewHue.Sky, legacy.starterMeasurement("Next", visibility = FeatureVisibilitySettings()).hue)
+    }
+
+    @Test fun emptyHiddenTrackersKeepTheirCustomColorsInUse() {
+        val hidden = AppState(
+            activity = newInstallationActivity("Activity").copy(hue = ViewHue.Orange),
+            substances = SubstanceSettings(hue = ViewHue.Green),
+        )
+        assertEquals(ViewHue.Sky, hidden.starterMeasurement("Next").hue)
+    }
+
     /** The color is chosen as a checklist's starter chooses it, over what checklists and measurements wear together. */
     @Test fun aStarterWearsTheFirstStarterColorNoChecklistAndNoMeasurementWears() {
         val bare = AppState().withWeight()
