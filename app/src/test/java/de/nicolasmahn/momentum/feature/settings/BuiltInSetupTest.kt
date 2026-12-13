@@ -79,6 +79,8 @@ class BuiltInSetupTest {
         val both = SubstanceSettings(tracked = setOf(coffee, alcohol))
         val draft = SubstanceSettingsDraft(both, today)
         draft.edit(SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan(2)))
+        draft.edit(SubstanceEdit.SetExceptionsOnly(false))
+        draft.edit(SubstanceEdit.SetRewardRules(1, 3))
         draft.edit(SubstanceEdit.SetGoal(null))
         draft.edit(SubstanceEdit.SetWeeklyGoal(alcohol, StayAwayPlan(4)))
         draft.followSetup(both.copy(tracked = setOf(alcohol)), today)
@@ -86,6 +88,8 @@ class BuiltInSetupTest {
         assertNull(draft.edited.rewards)
 
         draft.edit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway))
+        assertFalse(draft.edited.exceptionsOnly.current)
+        assertEquals(1, draft.edited.rewards?.maxPasses?.current)
         draft.followSetup(both.copy(tracked = setOf(coffee)), today)
         assertNull(draft.edited.rewards)
     }

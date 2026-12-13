@@ -122,25 +122,45 @@ internal class SubstanceSettingsDraft(
 
     override fun SubstanceEdit.removes(): String? = (this as? SubstanceEdit.RemoveOwn)?.id
 
-    /** Undo a pause before it can discard a new bank and the check-in rule chosen with it. */
+    /** A new bank disappears on pause. Its choices still belong to this draft until Save. */
+    fun beforePause(): SubstanceSettings? {
+        val index = edits.indexOfLast { it is SubstanceEdit.SetGoal }
+        if (index < 0 || edits[index] != SubstanceEdit.SetGoal(null)) return null
+        return stored.applyingEdits(edits.take(index), today)
+    }
+
     fun edit(edit: SubstanceEdit): Boolean {
-        if (edit is SubstanceEdit.SetGoal && edit.goal != null && edits.lastOrNull() == SubstanceEdit.SetGoal(null)) {
-            val before = stored.applyingEdits(edits.dropLast(1), today)
-            if (before.activeGoalOn(today) == edit.goal) return keepInstead(edit, undoes = true) { before }
+        val current = edited
+        val resume = if (edit is SubstanceEdit.SetGoal && edit.goal != null && current.activeGoalOn(today) == null) {
+            beforePause()?.takeIf { it.activeGoalOn(today) == edit.goal }
+        } else null
+        if (!keep(edit) { current.applyEdit(edit, today) }) return false
+        if (resume != null) restoreRules(resume)
+        return true
+    }
+
+    fun restoreRules(from: SubstanceSettings) {
+        val bank = from.rewards ?: return
+        val current = edited
+        if (current.exceptionsOnly.current != from.exceptionsOnly.current) {
+            edit(SubstanceEdit.SetExceptionsOnly(from.exceptionsOnly.current))
         }
-        return keep(edit) { edited.applyEdit(edit, today) }
+        if (current.rewards != bank) edit(SubstanceEdit.SetRewardRules(bank.maxPasses.current, bank.everyKeptDays.current))
     }
 
     /** A logging streak may have saved weekdays too. Only choosing a goal changes the rule. */
     fun goalToResume(settings: SubstanceSettings): SubstanceGoal {
         if (settings.stayingAway.current.isEmpty()) return SubstanceGoal.Logging
+        val last = stored.rewards?.periods?.lastOrNull()?.until ?: today
+        val unchanged = stored.stayingAway.on(last) == stored.stayingAway.current &&
+            stored.stayAwayTargets.on(last) == stored.stayAwayTargets.current
         return edits.asReversed().firstNotNullOfOrNull {
             when (it) {
                 is SubstanceEdit.SetGoal -> it.goal
                 is SubstanceEdit.SetWeeklyGoal -> it.plan?.let { SubstanceGoal.StayingAway }
                 else -> null
             }
-        } ?: stored.activeGoalOn(today) ?: SubstanceGoal.StayingAway
+        } ?: stored.goalOn(last)?.takeIf { unchanged } ?: SubstanceGoal.StayingAway
     }
 
     /** Every day needs no stored weekdays, but the draft can still restore them if the count goes back down. */

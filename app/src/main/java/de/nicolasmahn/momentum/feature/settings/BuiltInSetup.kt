@@ -151,28 +151,27 @@ internal fun SubstanceSetup(
 
 /** A later goal must not become the first and switch the streak on again when a setup row goes. */
 internal fun SubstanceSettingsDraft.followSetup(selection: SubstanceSettings, today: LocalDate) {
-    val previous = if (selection.tracked.containsAll(stored.tracked)) null else edited
-    follow(selection, today)
-    if (previous == null) return
+    if (selection.tracked.containsAll(stored.tracked)) return follow(selection, today)
+    val previous = edited
 
     // Setup starts with a blank view. Rebuild the remaining goals first, then apply the shared choices.
     val goals = previous.stayingAway.current.intersect(selection.tracked).map { id ->
         SubstanceEdit.SetWeeklyGoal(id, planInEditor(previous, id))
     }
+    val goal = previous.activeGoalOn(today)
+    val rules = if (goal == null) beforePause() else previous
     val otherEdits = edits.filterNot {
         it is SubstanceEdit.SetWeeklyGoal || it is SubstanceEdit.StayAway || it is SubstanceEdit.SetStayAwayDays ||
             it is SubstanceEdit.SetGoal || it is SubstanceEdit.SetExceptionsOnly || it is SubstanceEdit.SetRewardRules
     }
+    follow(selection, today)
     saved()
     otherEdits.forEach(::edit)
     goals.forEach(::edit)
-    val goal = previous.activeGoalOn(today)?.takeIf { it == SubstanceGoal.Logging || goals.isNotEmpty() }
-    if (edited.goalOn(today) != goal) edit(SubstanceEdit.SetGoal(goal))
-    if (goal != null) {
-        if (!previous.exceptionsOnly.current) edit(SubstanceEdit.SetExceptionsOnly(false))
-        val bank = requireNotNull(previous.rewards)
-        edit(SubstanceEdit.SetRewardRules(bank.maxPasses.current, bank.everyKeptDays.current))
-    }
+    if (rules?.activeGoalOn(today) == SubstanceGoal.Logging) edit(SubstanceEdit.SetGoal(SubstanceGoal.Logging))
+    if (edited.goalOn(today) == null) return
+    rules?.let(::restoreRules)
+    if (goal == null) edit(SubstanceEdit.SetGoal(null))
 }
 
 internal fun newSubstanceEdits(

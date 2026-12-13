@@ -13,7 +13,9 @@ import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.substance.joiningStreak
+import de.nicolasmahn.momentum.persistence.json.AppStateJsonCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -272,6 +274,28 @@ class SubstanceSettingsDraftTest {
     }
 
     @Test
+    fun aSavedPauseKeepsDailyLoggingUntilTheWeeklyPlanChanges() {
+        val sunday = setOf(DayOfWeek.SUNDAY)
+        val logging = SubstanceSettings.Legacy.joiningStreak(today.minusWeeks(2))
+            .applyEdit(SubstanceEdit.SetStayAwayDays(cannabis, sunday), today.minusWeeks(1))
+        val paused = logging.applyEdit(SubstanceEdit.SetGoal(null), today)
+        fun reopen(settings: SubstanceSettings, day: LocalDate): SubstanceSettingsDraft {
+            val saved = AppStateJsonCodec.encodeSubstances(settings)
+            return SubstanceSettingsDraft(AppStateJsonCodec.decodeSubstances(saved), day)
+        }
+        for (day in listOf(today, today.plusDays(2))) {
+            val draft = reopen(paused, day)
+            draft.edit(SubstanceEdit.SetGoal(draft.goalToResume(draft.edited)))
+            assertEquals(SubstanceGoal.Logging, draft.edited.activeGoalOn(day))
+            assertEquals(StayAwayPlan(1, sunday), draft.edited.stayAwayTarget(cannabis))
+        }
+        val changed = paused.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan(2, sunday)), today)
+        val draft = reopen(changed, today.plusDays(2))
+        assertNull(draft.edited.activeGoalOn(draft.today))
+        assertEquals(SubstanceGoal.StayingAway, draft.goalToResume(draft.edited))
+    }
+
+    @Test
     fun undoingAPauseKeepsTodaysCheckInAndTokenChoices() {
         val draft = SubstanceSettingsDraft(SubstanceSettings(tracked = setOf(coffee)), today)
         draft.edit(SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan(2)))
@@ -281,6 +305,12 @@ class SubstanceSettingsDraftTest {
         draft.edit(SubstanceEdit.SetGoal(null))
         draft.edit(SubstanceEdit.SetGoal(draft.goalToResume(draft.edited)))
         assertEquals(before, draft.edited)
+
+        draft.edit(SubstanceEdit.SetGoal(null))
+        val change = SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan(3))
+        draft.edit(change)
+        draft.edit(SubstanceEdit.SetGoal(draft.goalToResume(draft.edited)))
+        assertEquals(before.applyEdit(change, today), draft.edited)
     }
 
     /** Counting since an earlier day, choosing Off and the same goal again leaves nothing to save. */
