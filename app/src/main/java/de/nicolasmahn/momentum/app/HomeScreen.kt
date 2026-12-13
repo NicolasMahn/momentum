@@ -300,7 +300,7 @@ private fun PlaceButton(
         Text(
             text = label,
             style = labelStyle,
-            autoSize = TextAutoSize.StepBased(minFontSize = PlaceLabelMinSize, maxFontSize = labelStyle.fontSize, stepSize = 0.5.sp),
+            autoSize = TextAutoSize.StepBased(minFontSize = HomeRowDefaults.minLabelSize, maxFontSize = labelStyle.fontSize, stepSize = 0.5.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -311,7 +311,6 @@ private val PlaceGap = 12.dp
 private val PlacePadding = 12.dp
 private val PlaceIconSize = 22.dp
 private val PlaceIconGap = 8.dp
-private val PlaceLabelMinSize = 12.sp
 
 private const val MinutesInADay = 24 * 60
 
