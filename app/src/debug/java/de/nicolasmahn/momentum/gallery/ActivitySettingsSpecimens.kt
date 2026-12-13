@@ -264,12 +264,12 @@ private fun ActivityConfiguration.plannedEveryDay(): ActivityConfiguration {
 @Composable
 private fun SettingsLinkRowSpecimen() {
     val rules = fixtureAppState.activityRules
-    val lines = listOf("Routine · 7 days", "No routine", "Something to fix")
+    val lines = listOf("Routine · 7 days", "Add a routine", "Something to fix")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val gym = rules.lookOf(ActivityMark.Listed(GymActivityId))
         SettingsLinkRow(icon = gym.icon, iconTint = gym.containerColor, title = "Gym", summary = "Routine · 3 days", reserving = lines, onClick = {}, testTag = "gallery_link_summary", action = { SpecimenMoveUp() })
         val cycling = rules.lookOf(ActivityMark.Listed(CyclingActivityId))
-        SettingsLinkRow(icon = cycling.icon, iconTint = cycling.containerColor, title = "Cycling", summary = "No routine", reserving = lines, onClick = {}, testTag = "gallery_link_plain", action = { SpecimenMoveUp() })
+        SettingsLinkRow(icon = cycling.icon, iconTint = cycling.containerColor, title = "Cycling", summary = "Add a routine", reserving = lines, onClick = {}, testTag = "gallery_link_plain", action = { SpecimenMoveUp() })
         SettingsLinkRow(icon = ViewIcon.MartialArts.vector, iconTint = cycling.containerColor, title = "Brazilian jiu-jitsu with the club on Thursdays", summary = "Something to fix", summaryIsWarning = true, reserving = lines, onClick = {}, testTag = "gallery_link_warning", action = { SpecimenMoveUp() })
         SettingsLinkRow(icon = ViewIcon.Bolt.vector, title = "Backups", summary = "Latest saved changes are backed up.", onClick = {}, testTag = "gallery_link_settings")
     }

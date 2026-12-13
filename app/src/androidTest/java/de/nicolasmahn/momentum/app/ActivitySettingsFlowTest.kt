@@ -148,7 +148,9 @@ class ActivitySettingsFlowTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         openActivitysPage()
 
-        composeRule.onNodeWithTag("feature_settings_tab_look").assertIsSelected()
+        composeRule.onNodeWithTag("feature_settings_tab_activities").assertIsSelected()
+        composeRule.onNodeWithTag("feature_settings_activity_jogging").assertTextContains("Add a routine")
+        openPart("look")
         composeRule.onNodeWithTag("feature_settings_tab_items").assertDoesNotExist()
         composeRule.onNodeWithTag("feature_settings_tab_reminders").assertDoesNotExist()
         composeRule.onNodeWithTag("feature_settings_name").performScrollTo().assertInputEquals("Activity")
@@ -251,6 +253,7 @@ class ActivitySettingsFlowTest {
 
         tap("feature_settings_new_activity")
         type("feature_settings_add_activity", "Yoga")
+        tap("feature_settings_new_icons_more")
         tap("feature_settings_new_icon_meditation")
         // Add is the page's own while it makes an activity, in the bar where Save stands.
         composeRule.onNodeWithTag("feature_settings_new_activity_next").performClick()
@@ -569,7 +572,8 @@ class ActivitySettingsFlowTest {
      */
     @Test
     fun activityLeavesTheStreakAndJoinsAgain() {
-        val firstEntry = today.minusDays(9)
+        // Even after a weekend of rest days, the missed streak is old enough for Home to open directly.
+        val firstEntry = today.minusWeeks(2)
         state = state.copy(activityEntries = listOf(ActivityEntry("a1", "bouldering", "Bouldering", firstEntry.toString(), 1L)))
         setApp()
         composeRule.onNodeWithTag("home_settings").performClick()

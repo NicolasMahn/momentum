@@ -41,7 +41,6 @@
     <string name="setup_created_short">Created</string>
     <string name="setup_edit">Edit</string>
     <string name="setup_saved">Saved</string>
-    <string name="setup_saved_hint">Tap an item to edit it. Use the switches to choose what appears on Home.</string>
     <string name="setup_more">Track something else</string>
     <string name="setup_home">Go to Home</string>
 </resources>

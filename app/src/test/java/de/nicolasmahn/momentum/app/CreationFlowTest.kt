@@ -285,10 +285,16 @@ class CreationFlowTest {
         return restoration
     }
 
+    private fun startRunningActivity() {
+        click("start_scratch")
+        click("settings_activity_new")
+        click("new_activity_Running")
+    }
+
     @Test
     fun retryingJustTheWorkoutTimeKeepsTheReminderOff() {
         startWithFirstWriteFailing(reminder = true)
-        click("example_Sam")
+        startRunningActivity()
         click("new_activity_details_reminders")
         click("settings_workout_time")
         compose.onNodeWithContentDescription("17 hours").performSemanticsAction(SemanticsActions.OnClick)
@@ -310,7 +316,7 @@ class CreationFlowTest {
     fun retryingTheWorkoutReminderOnlySavesThePendingChange() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         val restore = startWithFirstWriteFailing(reminder = true)
-        click("example_Sam")
+        startRunningActivity()
         click("new_activity_details_reminders")
         compose.onNodeWithTag("settings_workout_reminder").assertIsOff()
         compose.onNodeWithTag("settings_workout_reminder_test").assertDoesNotExist()
@@ -406,9 +412,9 @@ class CreationFlowTest {
     }
 
     @Test
-    fun samsSavedActivityCanStillBeShownAfterRestartWithoutSavingItAgain() {
+    fun aSavedActivityCanStillBeShownAfterRestartWithoutSavingItAgain() {
         val restoration = startWithFirstWriteFailing()
-        click("example_Sam")
+        startRunningActivity()
         click("new_activity_create")
         assertEquals(1, requireNotNull(state.activity).activities.size)
         restoration.emulateSavedInstanceStateRestore()

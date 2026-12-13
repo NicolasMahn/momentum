@@ -282,7 +282,8 @@ internal fun ChecklistEditor(
         state.edit(change, today, recordedDates).also { error = if (it) null else R.string.checklist_error_save_failed }
 
     // A checklist without an item is of no use until it has one, so its page opens where that is added.
-    var page by rememberSaveable(checklist.id) { mutableStateOf(if (checklist.isInUse(today)) ChecklistPage.Look else ChecklistPage.Items) }
+    val initialPart = if (LocalExampleDraft.current || !checklist.isInUse(today)) ChecklistPage.Items else ChecklistPage.Look
+    var page by rememberSaveable(checklist.id) { mutableStateOf(initialPart) }
     var confirmingDelete by rememberSaveable(checklist.id) { mutableStateOf(false) }
     val typedText = stringResource(R.string.settings_typed_text_pending)
     // A part added here starts empty, and a time of the day with nothing to tick must not be saved.
@@ -311,7 +312,7 @@ internal fun ChecklistEditor(
             // Saved, yet the page stays while typed text waits to be added; it says so.
             val explain = rememberBarExplanation()
             MomentumBarAction(
-                text = stringResource(if (draft.isSchedule(today)) R.string.checklist_schedule_save else R.string.checklist_editor_save),
+                text = editActionLabel(if (draft.isSchedule(today)) R.string.checklist_schedule_save else R.string.checklist_editor_save),
                 onClick = {
                     if (onSave(state.edits)) {
                         state.saved()
@@ -754,7 +755,7 @@ internal fun ReminderPreview(message: MoReminderMessage?, sent: Boolean, onSendT
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             reserving = listOf(nothingDue, nothingOwed, off),
         )
-        if (!LocalCreatingTracker.current) MomentumButton(
+        if (!LocalCreatingTracker.current && !LocalExampleDraft.current) MomentumButton(
             text = stringResource(R.string.settings_send_test),
             onClick = { onSendTest?.invoke() },
             modifier = Modifier.align(Alignment.End),

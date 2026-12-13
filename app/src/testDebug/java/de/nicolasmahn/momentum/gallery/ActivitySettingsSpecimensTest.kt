@@ -83,6 +83,6 @@ class ActivitySettingsSpecimensTest {
         show("IconGrid, the longest labels on one line in English and German, at full width and at 320 dp")
         compose.onNodeWithTag("gallery_icons_narrow_de_icon_martial_arts").assertTextContains("Kampfsport")
         show("SettingsLinkRow, an icon in a color, a line kept at its tallest, and an action")
-        compose.onNodeWithTag("gallery_link_plain").assertTextContains("Cycling").assertTextContains("No routine")
+        compose.onNodeWithTag("gallery_link_plain").assertTextContains("Cycling").assertTextContains("Add a routine")
     }
 }

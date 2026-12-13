@@ -166,7 +166,7 @@ internal fun SetupFrame(
                 )
             } else {
                 MomentumBarAction(
-                    text = createLabel,
+                    text = if (LocalExampleDraft.current) stringResource(R.string.examples_add) else createLabel,
                     onClick = onCreate,
                     ready = canCreate && issue == null,
                     testTag = "${testTag}_create",

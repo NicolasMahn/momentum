@@ -173,7 +173,7 @@ class ActivityPartsTest {
         activities(draft)
 
         compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Gym").assertTextContains("Routine · 3 days")
-        compose.onNodeWithTag("${tag}_activity_bouldering").assertTextEquals("Bouldering", "No routine")
+        compose.onNodeWithTag("${tag}_activity_bouldering").assertTextEquals("Bouldering", "Add a routine")
         compose.onNodeWithTag("${tag}_activity_gym_up").assertIsNotEnabled()
         compose.onNodeWithTag("${tag}_activity_bouldering_up").assertIsEnabled()
         compose.onNodeWithTag("${tag}_activity_gym_name").assertDoesNotExist()
@@ -215,7 +215,7 @@ class ActivityPartsTest {
     }
 
     /**
-     * Every activity's row has a line under its name, "No routine" where it has none, and "Something
+     * Every activity's row has a line under its name, "Add a routine" where it has none, and "Something
      * to fix" takes that line's place while its page holds an error: a name that wraps keeps its
      * row's height either way, so nothing under it moves.
      */
@@ -231,7 +231,7 @@ class ActivityPartsTest {
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNode(hasText(long) and hasAnyAncestor(hasTestTag(row)), useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
         assertTrue("the name wraps", layouts.single().lineCount > 1)
-        compose.onNodeWithTag(row).assertTextContains("No routine")
+        compose.onNodeWithTag(row).assertTextContains("Add a routine")
         compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Routine · 3 days")
         val height = compose.onNodeWithTag(row).fetchSemanticsNode().boundsInRoot.height
         val add = top("${tag}_new_activity")
@@ -364,7 +364,7 @@ class ActivityPartsTest {
         compose.onNodeWithText("Swimming is added. Give it a routine now, or later on its page.").assertExists()
         compose.onNodeWithTag("${tag}_activity_${swimming.id}_add_routine").assertExists()
         back()
-        compose.onNodeWithTag("${tag}_activity_${swimming.id}").assertTextEquals("Swimming", "No routine")
+        compose.onNodeWithTag("${tag}_activity_${swimming.id}").assertTextEquals("Swimming", "Add a routine")
         click("${tag}_new_activity")
         assertEquals("", input("${tag}_add_activity"))
         back()

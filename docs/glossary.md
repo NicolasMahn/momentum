@@ -64,9 +64,10 @@ Mo's game has its own objects. They keep one name in every language, like a bran
 | still due, not due (on holiday) | weiter fällig, nicht fällig | The two answers under "Im Urlaub" for a checklist's item, for Weight, for Eating, for Reading and for a measurement, a questions view or a time view a person made. What not due means for each is the contract's to say. |
 | Mo’s friends | Mos Freunde | The characters in the examples. Lead with the topic and introduce the character by name in the preview. Opening an example creates nothing. |
 | Start from scratch | Selbst erstellen | Opens the six choices below the list of examples. |
-| Customize example | Beispiel anpassen | Saves the checked items and opens the saved selection for editing. “Create selected” goes straight to Home. |
-| Track something else | Noch etwas erfassen | Add to the saved selection during first setup. “Go to Home” ends setup. |
-| Set up details | Details einrichten | Links to optional settings on the same draft. Only Create saves it. |
+| Save selection | Auswahl speichern | Adds the enabled trackers from the example to Home. The number gives the size of the selection. |
+| Apply changes, Add to draft | Übernehmen, Zum Entwurf hinzufügen | Updates one tracker or adds one within the open example. All changes remain in the draft until “Save selection”. |
+| Track something else | Noch etwas erfassen | Add a tracker to an example or to the saved list after creating one from scratch. |
+| Set up details | Details einrichten | Links to optional settings on the same draft. |
 | Back to draft | Zurück zum Entwurf | Return to the main fields with the changes. |
 | Add to selection | Zur Auswahl hinzufügen | The keyboard action and this button select a new activity. “Aktivitäten erstellen” saves the selection. |
 | Created “…” · Edit | „…“ erstellt · Anpassen | After first setup, show the new entry first on Home and offer to edit it on that visit. |

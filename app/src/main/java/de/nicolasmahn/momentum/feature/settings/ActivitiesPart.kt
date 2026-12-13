@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -224,7 +226,7 @@ internal fun ActivitiesPart(
 /**
  * The activities a person lists, one pressable row each in the list's order ([SettingsLinkRow]):
  * the activity's icon in its color, its name and a line under it, how many days its routine has
- * or that it has none, which says instead that a field on its pages has something to fix while
+ * or the option to add one. The line says instead that a field has something to fix while
  * one does; a quiet button that moves it up, which the first cannot press; and the row opens its
  * page through [onOpen]. The line keeps the height of the longest it may say, so no row grows
  * when it changes and every row stands alike. Under the rows "New activity" opens the page that
@@ -235,8 +237,8 @@ internal fun ActivitiesPart(
 @Composable
 private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDraft, testTag: String, onNew: () -> Unit, onOpen: (String) -> Unit) {
     val toFixLine = stringResource(R.string.activity_settings_to_fix)
-    val noRoutine = stringResource(R.string.activity_settings_no_routine)
-    val lines = listOf(routineSummary(RoutineDays.last), noRoutine, toFixLine)
+    val addRoutine = stringResource(R.string.activity_settings_add_routine)
+    val lines = listOf(routineSummary(RoutineDays.last), addRoutine, toFixLine)
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             view.retainedActivities.forEachIndexed { index, activity ->
@@ -248,7 +250,7 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
                         icon = look.icon,
                         iconTint = look.containerColor,
                         title = activity.label,
-                        summary = if (toFix) toFixLine else activity.routine?.takeIf { it.isOffered }?.let { routineSummary(it.retainedDays.size) } ?: noRoutine,
+                        summary = if (toFix) toFixLine else activity.routine?.takeIf { it.isOffered }?.let { routineSummary(it.retainedDays.size) } ?: addRoutine,
                         summaryIsWarning = toFix,
                         reserving = lines,
                         onClick = { onOpen(activity.id) },
@@ -314,7 +316,7 @@ private fun NewActivityPage(draft: ActivitySettingsDraft, testTag: String) {
 
 /** What a routine of [days] days is, in a line: "Routine · 3 days". */
 @Composable
-private fun routineSummary(days: Int): String =
+internal fun routineSummary(days: Int): String =
     stringResource(R.string.activity_settings_routine) + " · " + pluralStringResource(R.plurals.activity_settings_routine_days, days, days)
 
 /** The same icon button beside the name when adding an activity and when changing it. */
@@ -432,19 +434,9 @@ private fun RoutineRows(
     testTag: String,
     onOpenDay: (String) -> Unit,
 ) {
-    val exerciseWord = stringResource(R.string.activity_settings_exercise_name)
     val routine = activity.routine
     val resources = LocalResources.current
-    fun addDay() {
-        // A discarded draft day has no history. A saved day keeps its letter, even after removal.
-        val labels = routine?.days.orEmpty().filter { !it.removed || draft.stored.routineDay(it.id) != null }.map { it.label }
-        val newDayLabel = generateSequence(labels.size) { it + 1 }
-            .map { resources.getString(R.string.activity_settings_day_lettered, dayLetter(it)) }
-            .first { it !in labels }
-        if (draft.addRoutineDay(activity.id, newDayLabel, exerciseWord, named)) {
-            draft.edited.activity(activity.id)?.routine?.retainedDays?.lastOrNull()?.let { onOpenDay(it.id) }
-        }
-    }
+    fun addDay() = draft.addDay(activity, named, resources, onOpenDay)
     if (routine == null || !routine.isOffered) {
         MomentumButton(
             text = stringResource(R.string.activity_settings_add_routine),
@@ -490,6 +482,23 @@ private fun RoutineRows(
             testTag = "${rowTag}_add_day",
         )
         RemoveRow(text = stringResource(R.string.activity_settings_remove_routine), testTag = "${rowTag}_remove_routine") { draft.removeRoutine(activity.id) }
+    }
+}
+
+/** The first day and additional days use the same labels, whether opened from setup or Settings. */
+internal fun ActivitySettingsDraft.addDay(
+    activity: ListedActivity,
+    named: NamedActivityIds,
+    resources: Resources,
+    onOpenDay: (String) -> Unit,
+) {
+    // A discarded draft day has no history. A saved day keeps its letter, even after removal.
+    val labels = activity.routine?.days.orEmpty().filter { !it.removed || stored.routineDay(it.id) != null }.map { it.label }
+    val newDayLabel = generateSequence(labels.size) { it + 1 }
+        .map { resources.getString(R.string.activity_settings_day_lettered, dayLetter(it)) }
+        .first { it !in labels }
+    if (addRoutineDay(activity.id, newDayLabel, resources.getString(R.string.activity_settings_exercise_name), named)) {
+        edited.activity(activity.id)?.routine?.retainedDays?.lastOrNull()?.let { onOpenDay(it.id) }
     }
 }
 
@@ -651,10 +660,14 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
 
 /** What an exercise asks, in one line: its sets and its rep range. */
 @Composable
-private fun exerciseSummary(exercise: RoutineExercise): String = listOfNotNull(
-    pluralStringResource(R.plurals.activity_sets, exercise.sets, exercise.sets),
-    stringResource(R.string.activity_settings_reps_range, exercise.reps.first, exercise.reps.last),
-).joinToString(" · ")
+private fun exerciseSummary(exercise: RoutineExercise): String {
+    val screen = LocalConfiguration.current
+    return if (screen.screenWidthDp < 300 * screen.fontScale) {
+        stringResource(R.string.activity_settings_short_target, exercise.sets, exercise.reps.first, exercise.reps.last)
+    } else {
+        pluralStringResource(R.plurals.activity_gym_exercise_target, exercise.sets, exercise.sets, exercise.reps.first, exercise.reps.last)
+    }
+}
 
 /**
  * One typed number of an exercise, kept by the draft as typed ([ActivitySettingsDraft.typeNumber]):

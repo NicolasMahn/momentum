@@ -198,12 +198,14 @@ import de.nicolasmahn.momentum.feature.settings.BackupWarning
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.core.text.titleRes
 import de.nicolasmahn.momentum.feature.settings.LocalRecordsExist
+import de.nicolasmahn.momentum.feature.settings.LocalExampleDraft
 import de.nicolasmahn.momentum.feature.settings.SettingsPage
 import de.nicolasmahn.momentum.feature.settings.SettingsSearchField
 import de.nicolasmahn.momentum.feature.settings.parentPage
 import de.nicolasmahn.momentum.persistence.hasRecords
 import de.nicolasmahn.momentum.persistence.isUntouched
-import de.nicolasmahn.momentum.feature.settings.ExampleSetup
+import de.nicolasmahn.momentum.feature.settings.Example
+import de.nicolasmahn.momentum.feature.settings.ExamplePreview
 import de.nicolasmahn.momentum.feature.settings.SettingsScreen
 import de.nicolasmahn.momentum.feature.statistics.StatisticsScreen
 import de.nicolasmahn.momentum.feature.substances.SubstanceScreen
@@ -323,12 +325,19 @@ internal fun MomentumApp(
     onReminderCompletion: (ReminderCompletionNotification) -> Unit = {},
     /** The one timed session of the app, whichever time view it is of. */
     timeSessions: TimeSessions = TimeSessions.of(LocalContext.current.applicationContext),
-    onExampleCreate: (ExampleSetup) -> Boolean = { false },
+    onChooseExample: (Example) -> Unit = {},
+    examplePreview: ExamplePreview? = null,
     firstStartOpen: Boolean = false,
     /** The first start was finished, and never comes again. */
     onFirstStartAnswered: () -> Unit = {},
 ) {
-    var selectedScreenName by rememberSaveable { mutableStateOf(if (firstStartOpen) AppDestination.SettingsPage.name else AppDestination.Home.name) }
+    var selectedScreenName by rememberSaveable {
+        mutableStateOf(when {
+            examplePreview != null -> AppDestination.Settings.name
+            firstStartOpen -> AppDestination.SettingsPage.name
+            else -> AppDestination.Home.name
+        })
+    }
     var selectedChecklistId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedLoggedViewId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTrackerType by rememberSaveable { mutableStateOf<String?>(null) }
@@ -520,9 +529,6 @@ internal fun MomentumApp(
     fun SettingsPage?.isOpenable(): Boolean = when (this) {
         null -> false
         SettingsPage.Views -> firstStartOpen
-        // A saved run ends first start even if showing Activity on Home still needs a retry.
-        SettingsPage.RunningExample -> state.activity != null && (firstStartOpen ||
-            (state.activity.activities.isNotEmpty() && !featureVisibility.isVisible(DashboardFeature.Activity)))
         SettingsPage.NewActivity -> state.activity != null
         else -> trackerRef?.let { modules.view(it) != null }
             ?: trackerCreationType?.let { modules.creation(it, trackerCreationVariant) != null } ?: true
@@ -547,7 +553,7 @@ internal fun MomentumApp(
     val startedOnFirstLaunch = rememberSaveable(selectedSettingsPage) {
         firstStartOpen && settingsPage != null && settingsPage != SettingsPage.Backups
     }
-    var reviewingSetup by rememberSaveable(inSettings) { mutableStateOf(false) }
+    var reviewingSetup by rememberSaveable(inSettings) { mutableStateOf(examplePreview != null) }
     // Keep the search while editing a result. A language change replaces the labels it matched.
     var settingsQuery by rememberSaveable(inSettings, currentLocale()) { mutableStateOf<String?>(null) }
     val openTracker = storedTarget.tracker?.let(modules::view)
@@ -695,6 +701,10 @@ internal fun MomentumApp(
             }
     }
     fun goBack() {
+        if (examplePreview != null && selectedScreen == AppDestination.Settings) {
+            examplePreview.onBack()
+            return
+        }
         openTarget(backTarget())
     }
 
@@ -828,6 +838,7 @@ internal fun MomentumApp(
                 moDayCovers(mood.streak, freeDays, ::recordDateForJudgmentDay, parseDateKey(todayKey), mood.saidTodayCovers())
             },
             LocalRecordsExist provides state.hasRecords,
+            LocalExampleDraft provides (examplePreview != null),
             LocalDaysOff provides remember(holidaySchedule) { { key -> parseDateKey(key)?.let(holidaySchedule::dayOff) } },
             // Each task of Mo's wears its view's stored look, wherever Mo or a calendar shows it.
             LocalTrackerIdentity provides { ref -> modules.view(ref)?.identity() ?: when (ref) {
@@ -846,7 +857,7 @@ internal fun MomentumApp(
                 val shownPage = settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }
                 val trackerCreation = shownPage?.trackerCreationType?.let { modules.creation(it, shownPage.trackerCreationVariant) }
                 val draftHeader = when (shownPage) {
-                    SettingsPage.NewActivity, SettingsPage.RunningExample, SettingsPage.NewSubstances -> true
+                    SettingsPage.NewActivity, SettingsPage.NewSubstances -> true
                     else -> trackerCreation != null && trackerCreation.pageTitle == null
                 }
                 if (query != null) {
@@ -934,7 +945,7 @@ internal fun MomentumApp(
 
                 val createdPage = createdPageKey?.let(SettingsPage::fromKey)
 
-                if (!LocalInspectionMode.current && !firstStartOpen) {
+                if (!LocalInspectionMode.current && !firstStartOpen && examplePreview == null) {
                     val context = LocalContext.current
                     val backupManager = remember(context) { DurableBackupManager.get(context) }
                     val backupStatus by backupManager.status.collectAsState()
@@ -1148,13 +1159,8 @@ internal fun MomentumApp(
                                     go(NavigationTarget(AppDestination.Home))
                                     createdPageKey = editor.key
                                 },
-                                onExampleCreate = { example, customize ->
-                                    onExampleCreate(example).also { stored ->
-                                        if (stored) {
-                                            go(NavigationTarget(if (customize) AppDestination.Settings else AppDestination.Home))
-                                        }
-                                    }
-                                },
+                                onChooseExample = onChooseExample,
+                                examplePreview = examplePreview,
                                 substanceSettings = state.substances,
                                 recordedSubstances = remember(state.substanceLogs) {
                                     state.substanceLogs.mapTo(HashSet()) { it.substanceId }

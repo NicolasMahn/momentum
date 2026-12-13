@@ -161,7 +161,6 @@
         <item quantity="other">%d days</item>
     </plurals>
     <!-- The line under an activity's name on the Activities list while it has no routine, beside "Routine · 3 days" for one that has. -->
-    <string name="activity_settings_no_routine">No routine</string>
     <string name="activity_settings_add_routine">Add a routine</string>
     <string name="activity_settings_added">%1$s is added. Give it a routine now, or later on its page.</string>
     <string name="activity_settings_new_activity_done">Done</string>
@@ -171,8 +170,8 @@
     <string name="activity_settings_exercise_name">Exercise</string>
     <!-- What a day added to the plan is called until it is renamed. %s: its letter, D after the seeded A, B and C. -->
     <string name="activity_settings_day_lettered">Day %s</string>
-    <!-- The fold of an exercise's numbers reads them out, for example "3 sets · 8–10 reps". Inside it: %1$d and %2$d, the rep range's ends. -->
-    <string name="activity_settings_reps_range">%1$d–%2$d reps</string>
+    <!-- The sets and rep range when space is tight, for example "3 × 8–10 reps". -->
+    <string name="activity_settings_short_target">%1$d × %2$d–%3$d reps</string>
     <!-- The exercise's numbers: a stepper and typed fields, each labelled, with the rule in the label's place while a field holds no number it may. -->
     <string name="activity_settings_sets">Sets</string>
     <string name="activity_settings_target">Target</string>

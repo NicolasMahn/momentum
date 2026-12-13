@@ -1,18 +1,21 @@
 package de.nicolasmahn.momentum.feature.settings
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,7 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -69,7 +74,6 @@ internal fun ActivitySetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     today: LocalDate,
     named: NamedActivityIds,
-    runningExample: Boolean,
     reminderSettings: ReminderSettings,
     remindersAllowed: Boolean,
     saveReminder: (ReminderSettings) -> Boolean,
@@ -90,10 +94,9 @@ internal fun ActivitySetup(
         ActivitySettingsDraft(activity.copy(activities = choices), today)
     }
     draft.translateSuggestions(suggestions, today)
-    val start = draft.stored.activities.filter { runningExample && it.icon == ViewIcon.Running }
     // Unticking an activity keeps its routine for a change of mind. Only checked rows are stored.
     val view = draft.edited
-    var selected by rememberSaveable { mutableStateOf(start.map { it.id }) }
+    var selected by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var typed by rememberSaveable { mutableStateOf("") }
     var chosenIcon by rememberSaveable { mutableStateOf<ViewIcon?>(null) }
     var pickingIcon by rememberSaveable { mutableStateOf(false) }
@@ -117,6 +120,7 @@ internal fun ActivitySetup(
     val invalid = selected.any(::needsAttention) || (matching != null && needsAttention(matching.id))
 
     val focus = LocalFocusManager.current
+    val resources = LocalResources.current
     fun acceptTyped() {
         if (typed.isBlank() || duplicate) return
         val id = matching?.id ?: draft.addActivity(typed.trim(), named, newIcon) ?: return
@@ -132,7 +136,7 @@ internal fun ActivitySetup(
         page = SettingsPage.NewActivity,
         identity = settings.presentation(),
         initialName = activity.setupName(),
-        changes = chosen != start || invalid || typed.isNotBlank() || options.isDirty || plan != week || chosenIcon != null,
+        changes = chosen.isNotEmpty() || invalid || typed.isNotBlank() || options.isDirty || plan != week || chosenIcon != null,
         waitingFor = when {
             duplicate -> R.string.builtin_duplicate
             selected.isEmpty() && typed.isBlank() -> R.string.builtin_choose_activity
@@ -209,18 +213,19 @@ internal fun ActivitySetup(
             ActivitiesPart(view, draft, named, level, { path = it.path }, "new_activity", creating = true)
             return@BuiltInSetup
         }
-        if (runningExample) Text(stringResource(R.string.example_sam), style = MaterialTheme.typography.titleMedium)
         Column {
             view.activities.forEach { item ->
                 val tag = "new_activity_" + (draft.stored.activity(item.id)?.icon?.name ?: item.id)
                 key(item.id) {
                     ActivityChoice(
-                        label = item.label,
-                        icon = item.icon,
+                        activity = item,
                         checked = item.id in selected,
                         toFix = needsAttention(item.id),
                         onCheckedChange = { check -> selected = if (check) selected + item.id else selected - item.id },
                         onEdit = { path = ActivitiesLevel.Activity(item.id).path },
+                        onAddRoutine = {
+                            draft.addDay(item, named, resources) { day -> path = ActivitiesLevel.Day(item.id, day).path }
+                        },
                         tag = tag,
                     )
                 }
@@ -294,42 +299,71 @@ internal fun ActivitySettingsDraft.translateSuggestions(suggestions: Map<ViewIco
     follow(stored.copy(activities = translated), today)
 }
 
-/** Let the action wrap under the activity when the two would squeeze each other. */
+/** Keep the routine action next to its sport even when the edit action needs a compact face. */
 @Composable
 private fun ActivityChoice(
-    label: String,
-    icon: ViewIcon,
+    activity: ListedActivity,
     checked: Boolean,
     toFix: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     onEdit: () -> Unit,
+    onAddRoutine: () -> Unit,
     tag: String,
 ) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        MomentumCheckboxRow(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = if (checked) Modifier.width(IntrinsicSize.Max) else Modifier,
-            testTag = tag,
-        ) {
-            Icon(icon.vector, contentDescription = null, modifier = Modifier.size(22.dp))
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-        }
-        if (checked) {
-            val text = stringResource(if (toFix) R.string.activity_settings_to_fix else R.string.builtin_activity_details)
-            val spoken = stringResource(R.string.builtin_activity_action, label, text)
-            MomentumButton(
-                variant = MomentumButtonVariant.Quiet,
-                onClick = onEdit,
-                testTag = "${tag}_details",
-                faceModifier = Modifier.semantics { contentDescription = spoken },
-            ) {
-                Box(Modifier.clearAndSetSemantics {}) { MomentumButtonLabel(text) }
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 328.dp * LocalDensity.current.fontScale
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MomentumCheckboxRow(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    modifier = Modifier.weight(1f),
+                    testTag = tag,
+                ) {
+                    Icon(activity.icon.vector, contentDescription = null, modifier = Modifier.size(22.dp))
+                    Text(activity.label, style = MaterialTheme.typography.bodyLarge)
+                }
+                if (checked) {
+                    val text = stringResource(if (toFix) R.string.activity_settings_to_fix else R.string.builtin_activity_details)
+                    val spoken = stringResource(R.string.builtin_activity_action, activity.label, text)
+                    MomentumButton(
+                        variant = MomentumButtonVariant.Quiet,
+                        onClick = onEdit,
+                        testTag = "${tag}_details",
+                        faceModifier = Modifier.semantics { contentDescription = spoken },
+                    ) {
+                        if (compact) {
+                            Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(22.dp))
+                        } else {
+                            Box(Modifier.clearAndSetSemantics {}) { MomentumButtonLabel(text) }
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
+            }
+            if (checked) {
+                val routine = activity.routine?.takeIf { it.isOffered }
+                val text = when {
+                    toFix && compact -> stringResource(R.string.activity_settings_to_fix)
+                    routine != null -> routineSummary(routine.retainedDays.size)
+                    else -> stringResource(R.string.activity_settings_add_routine)
+                }
+                val spoken = stringResource(R.string.builtin_activity_action, activity.label, text)
+                val add = routine == null && !(toFix && compact)
+                MomentumButton(
+                    variant = MomentumButtonVariant.Quiet,
+                    modifier = Modifier.padding(start = if (compact) 0.dp else 48.dp),
+                    onClick = if (add) onAddRoutine else onEdit,
+                    testTag = "${tag}_routine",
+                    faceModifier = Modifier.semantics { contentDescription = spoken },
+                ) {
+                    if (add) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Box(Modifier.clearAndSetSemantics {}) { MomentumButtonLabel(text) }
+                    if (!add) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp))
+                }
             }
         }
     }

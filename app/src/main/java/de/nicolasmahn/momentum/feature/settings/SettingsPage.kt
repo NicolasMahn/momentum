@@ -81,11 +81,6 @@ internal sealed interface SettingsPage {
         override val key = "new_view"
     }
 
-    /** Sam uses the Activity editor, but Back leads to the friends instead of the picker. */
-    data object RunningExample : SettingsPage {
-        override val key = "running_example"
-    }
-
     data object NewActivity : SettingsPage {
         override val key = "new_activity"
     }
@@ -157,7 +152,7 @@ internal sealed interface SettingsPage {
             key == Reminders.key -> Reminders
             key == Views.key -> Views
             key == NewView.key -> NewView
-            key == RunningExample.key -> RunningExample
+            key == "running_example" -> NewActivity
             key == NewActivity.key -> NewActivity
             key == NewSubstances.key -> NewSubstances
             key == NewChecklist.key -> NewTracker(TrackerTypeId("checklist"))

@@ -41,7 +41,6 @@
     <string name="setup_created_short">Erstellt</string>
     <string name="setup_edit">Anpassen</string>
     <string name="setup_saved">Gespeichert</string>
-    <string name="setup_saved_hint">Tippe zum Anpassen auf einen Eintrag. Mit den Schaltern wählst du, was auf deiner Startseite erscheint.</string>
     <string name="setup_more">Noch etwas erfassen</string>
     <string name="setup_home">Zur Startseite</string>
 </resources>

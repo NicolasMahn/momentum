@@ -142,7 +142,6 @@
         <item quantity="one">%d Tag</item>
         <item quantity="other">%d Tage</item>
     </plurals>
-    <string name="activity_settings_no_routine">Keine Routine</string>
     <string name="activity_settings_add_routine">Routine hinzufügen</string>
     <string name="activity_settings_added">%1$s ist hinzugefügt. Eine Routine kannst du jetzt hinzufügen oder später auf der Seite der Aktivität.</string>
     <string name="activity_settings_new_activity_done">Fertig</string>
@@ -150,7 +149,7 @@
     <string name="activity_settings_day_name">Tag</string>
     <string name="activity_settings_exercise_name">Übung</string>
     <string name="activity_settings_day_lettered">Tag %s</string>
-    <string name="activity_settings_reps_range">%1$d–%2$d Wdh.</string>
+    <string name="activity_settings_short_target">%1$d × %2$d–%3$d Wdh.</string>
     <string name="activity_settings_sets">Sätze</string>
     <string name="activity_settings_target">Vorgabe</string>
     <string name="activity_settings_reps_from">Wdh. von</string>

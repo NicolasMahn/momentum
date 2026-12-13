@@ -1,6 +1,5 @@
 package de.nicolasmahn.momentum.feature.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,11 +19,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -45,80 +39,54 @@ import de.nicolasmahn.momentum.feature.mo.MoLook
 @Composable
 internal fun FirstStart(
     onRestore: () -> Unit,
-    onExampleCreate: (example: ExampleSetup, customize: Boolean) -> Boolean,
-    onRunning: (() -> Unit)?,
+    onChooseExample: (Example) -> Unit,
+    offerActivity: Boolean,
     onScratch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selected by rememberSaveable { mutableStateOf<Example?>(null) }
-    val example = selected
-    val listScroll = rememberScrollState()
-    BackHandler(enabled = example != null) { selected = null }
-
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        // Keep the way to start from scratch within reach even if the friends need to scroll.
+        // Keep both exits within reach when the examples need to scroll.
         Column(
-            modifier = Modifier.weight(1f)
-                .padding(bottom = 16.dp)
-                .verticalScroll(if (example == null) listScroll else rememberScrollState()),
+            modifier = Modifier.weight(1f).padding(bottom = 16.dp).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (example == null) {
-                Column(
-                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Mo(look = MoLook(state = MoState.Blazing), modifier = Modifier.padding(bottom = 22.dp).size(112.dp))
-                    Text(
-                        stringResource(R.string.examples_question),
-                        style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        stringResource(R.string.examples_browse),
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                ExampleChoices(onChoose = { selected = it }, onRunning = onRunning)
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconButton(onClick = { selected = null }, modifier = Modifier.testTag("example_back")) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.app_back))
-                    }
-                    FriendPortrait(example.friend, Modifier.size(56.dp))
-                    Text(stringResource(example.title), style = MaterialTheme.typography.titleLarge)
-                }
-                key(example) { ExampleSelection(example, onExampleCreate) }
-            }
-        }
-        if (example == null) {
-            MomentumButton(
-                text = stringResource(R.string.settings_scratch),
-                onClick = onScratch,
-                icon = Icons.Rounded.Add,
-                modifier = Modifier.fillMaxWidth(),
-                testTag = "start_scratch",
+            Mo(
+                look = MoLook(state = MoState.Blazing),
+                modifier = Modifier.padding(top = 8.dp, bottom = 18.dp).size(112.dp),
             )
-            MomentumButton(
-                text = stringResource(R.string.settings_first_restore),
-                onClick = onRestore,
-                variant = MomentumButtonVariant.Quiet,
-                modifier = Modifier.fillMaxWidth(),
-                testTag = "start_restore",
+            Text(
+                stringResource(R.string.examples_question),
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 10.dp),
             )
+            ExampleChoices(onChoose = onChooseExample, offerActivity = offerActivity)
         }
+        MomentumButton(
+            text = stringResource(R.string.settings_scratch),
+            onClick = onScratch,
+            icon = Icons.Rounded.Add,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "start_scratch",
+        )
+        MomentumButton(
+            text = stringResource(R.string.settings_first_restore),
+            onClick = onRestore,
+            variant = MomentumButtonVariant.Quiet,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "start_restore",
+        )
     }
 }
 
-/** The first save is complete. These rows reopen the same editors as Settings. */
+/** Examples use the same editors and switches as the first saved list, with one explicit commit. */
 @Composable
 internal fun SetupOverview(
     hasEntries: Boolean,
     onAdd: () -> Unit,
     onHome: () -> Unit,
+    preview: ExamplePreview?,
     modifier: Modifier = Modifier,
     entries: @Composable () -> Unit,
 ) {
@@ -127,7 +95,15 @@ internal fun SetupOverview(
             modifier = Modifier.weight(1f).padding(bottom = 16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (hasEntries) {
+            if (preview != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconButton(onClick = preview.onBack, modifier = Modifier.testTag("example_back")) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.app_back))
+                    }
+                    FriendPortrait(preview.example.friend, Modifier.size(56.dp))
+                    Text(stringResource(preview.example.title), style = MaterialTheme.typography.headlineSmall)
+                }
+            } else if (hasEntries) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -149,22 +125,16 @@ internal fun SetupOverview(
                 modifier = Modifier.fillMaxWidth(),
                 testTag = "settings_new",
             )
-            if (hasEntries) {
-                Text(
-                    stringResource(R.string.setup_saved_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-                entries()
-            }
+            if (hasEntries) entries()
         }
         MomentumButton(
-            text = stringResource(R.string.setup_home),
+            text = if (preview == null) stringResource(R.string.setup_home)
+                else stringResource(R.string.examples_create, preview.selectedCount),
             icon = Icons.Rounded.Home,
             onClick = onHome,
+            enabled = preview == null || preview.selectedCount > 0,
             modifier = Modifier.fillMaxWidth(),
-            testTag = "setup_home",
+            testTag = if (preview == null) "setup_home" else "example_create",
         )
     }
 }

@@ -225,7 +225,7 @@ internal fun FeatureSettingsPage(
         delete = ViewDelete.BuiltIn,
         buttons = {
             MomentumBarAction(
-                text = stringResource(R.string.settings_feature_save),
+                text = editActionLabel(R.string.settings_feature_save),
                 onClick = onSave,
                 ready = unsavedWork,
                 testTag = "feature_settings_save",
