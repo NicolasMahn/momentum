@@ -16,7 +16,8 @@
     <string name="setup_title_missing">Enter a title</string>
     <string name="setup_appearance">Icon and colour</string>
     <string name="setup_appearance_mo">Icon, colour and Mo’s flavor</string>
-    <string name="setup_substance_streak">%1$s · Goal and days to stay away</string>
+    <string name="setup_substance_streak">Off · Set weekly goals</string>
+    <string name="setup_substance_logging">Daily logging</string>
     <string name="setup_on">On</string>
     <string name="setup_off">Off</string>
     <string name="setup_time_on">On · %1$s</string>
@@ -35,7 +36,7 @@
     <string name="setup_activity_icons">icons</string>
     <string name="setup_activity_create">Create activity tracker</string>
     <string name="setup_substances_create">Create substance tracker</string>
-    <string name="setup_choose_for_days">Choose a substance in the draft to set the days you want to stay away.</string>
+    <string name="setup_choose_for_days">Choose a substance first to set a weekly goal.</string>
     <string name="setup_retry">Try again</string>
     <string name="setup_reminder_retry">%1$s was saved. The reminder settings could not be saved.</string>
     <string name="setup_created">Created “%1$s”</string>

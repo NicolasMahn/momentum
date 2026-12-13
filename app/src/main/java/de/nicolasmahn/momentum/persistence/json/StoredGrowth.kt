@@ -43,6 +43,7 @@ internal object AddedAfterBaseline {
         AddedField(StoredPayload.TrackerState, SubstancesOwner, SubstancesIconField, WhenAbsent.Fallback(SubstancesIconWhenAbsent)),
         AddedField(StoredPayload.TrackerState, SubstancesOwner, SubstancesHueField, WhenAbsent.Fallback(SubstancesHueWhenAbsent)),
         AddedField(StoredPayload.TrackerState, SubstancesOwner, StayAwayWeekdaysField, WhenAbsent.NoRecords),
+        AddedField(StoredPayload.TrackerState, "$SubstancesOwner.$StayAwayWeekdaysField[]", WeeklyCountsField, WhenAbsent.NoRecords),
         AddedField(StoredPayload.TrackerState, ActivityOwner, LogsDurationField, WhenAbsent.Fallback(LogsDurationWhenAbsent)),
         AddedField(StoredPayload.TrackerState, "activity.activities[]", DurationModeField, WhenAbsent.Fallback(DurationModeWhenAbsent)),
         AddedField(StoredPayload.TrackerState, "activity.activities[].routine.days[].exercises[].start", AskForWeightField, WhenAbsent.Fallback(AskForWeightWhenAbsent)),
@@ -106,6 +107,7 @@ internal const val QuarterOfGoalCover = "quarterOfGoal"
 
 /** Where Substances' settings stand in the tracker state. */
 internal const val SubstancesOwner = "substances"
+internal const val WeeklyCountsField = "weeklyCounts"
 internal const val StayAwayWeekdaysField = "stayAwayWeekdays"
 
 /** The name a person gave Substances. Where it is missing they gave none, and the view is called by the app's own word. */

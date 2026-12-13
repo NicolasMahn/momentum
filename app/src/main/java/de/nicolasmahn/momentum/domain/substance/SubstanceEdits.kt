@@ -43,7 +43,12 @@ sealed interface SubstanceEdit {
     /** Whether the person stays away from the tracked substance [id], from today on. */
     data class StayAway(val id: String, val stayingAway: Boolean) : SubstanceEdit
 
-    data class SetStayAwayDays(val id: String, val days: Set<DayOfWeek>) : SubstanceEdit
+    data class SetStayAwayDays(val id: String, val target: StayAwayPlan) : SubstanceEdit {
+        constructor(id: String, days: Set<DayOfWeek>) : this(id, StayAwayPlan(days.size, days))
+    }
+
+    /** A single edit so a dropped setup row cannot leave a streak behind. Null returns to tracking. */
+    data class SetWeeklyGoal(val id: String, val plan: StayAwayPlan?) : SubstanceEdit
 
     /** A substance of the person's own, tracked from the start: that is why it was named. */
     data class AddOwn(val id: String, val label: String, val unit: SubstanceAmountUnit) : SubstanceEdit
@@ -79,7 +84,7 @@ fun SubstanceSettings.applyEdit(edit: SubstanceEdit, today: LocalDate): Substanc
         require(substance(edit.id) != null) { "Only a known substance can be tracked." }
         copy(tracked = tracked + edit.id)
     } else {
-        withoutStance(edit.id, today).copy(tracked = tracked - edit.id)
+        untracking(edit.id, today)
     }
     is SubstanceEdit.StayAway -> {
         require(edit.id in tracked) { "Only a tracked substance can be one to stay away from." }
@@ -87,10 +92,24 @@ fun SubstanceSettings.applyEdit(edit: SubstanceEdit, today: LocalDate): Substanc
         else withoutStance(edit.id, today)
     }
     is SubstanceEdit.SetStayAwayDays -> {
-        require(isStayingAway(edit.id) && edit.days.isNotEmpty())
-        val schedules = if (edit.days.size == DayOfWeek.entries.size) stayAwayWeekdays.current - edit.id
-            else stayAwayWeekdays.current + (edit.id to edit.days)
-        copy(stayAwayWeekdays = stayAwayWeekdays.changedFrom(today, schedules, judgedBefore(today)))
+        require(isStayingAway(edit.id))
+        val target = edit.target
+        val schedules = if (target.isDaily) stayAwayTargets.current - edit.id else stayAwayTargets.current + (edit.id to target)
+        copy(stayAwayTargets = stayAwayTargets.changedFrom(today, schedules, judgedBefore(today)))
+    }
+    is SubstanceEdit.SetWeeklyGoal -> {
+        require(isTracked(edit.id))
+        val active = activeGoalOn(today)
+        if (edit.plan == null) {
+            withoutStance(edit.id, today).stopIfEmpty(today)
+        } else {
+            val planned = applyEdit(SubstanceEdit.StayAway(edit.id, true), today)
+                .applyEdit(SubstanceEdit.SetStayAwayDays(edit.id, edit.plan), today)
+            // A first goal starts counting. Editing an existing paused plan respects the switch.
+            if (stayingAway.current.isEmpty() || active == SubstanceGoal.Logging) {
+                planned.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), today)
+            } else planned
+        }
     }
     is SubstanceEdit.AddOwn -> {
         require(substance(edit.id) == null) { "Substance ${edit.id} exists." }
@@ -104,7 +123,7 @@ fun SubstanceSettings.applyEdit(edit: SubstanceEdit, today: LocalDate): Substanc
     // names cannot be removed; one stayed away from only since today leaves no revision behind.
     is SubstanceEdit.RemoveOwn -> {
         require(own.any { it.id == edit.id }) { "No own substance ${edit.id}." }
-        withoutStance(edit.id, today).copy(own = own.filterNot { it.id == edit.id }, tracked = tracked - edit.id)
+        untracking(edit.id, today).copy(own = own.filterNot { it.id == edit.id })
     }
     is SubstanceEdit.Remind -> copy(checkIn = checkIn.copy(remind = edit.remind))
     is SubstanceEdit.CheckInAt -> copy(checkIn = checkIn.copy(at = edit.at))
@@ -153,7 +172,14 @@ fun SubstanceSettings.applyingEdits(edits: List<SubstanceEdit>, today: LocalDate
 fun AppState.applyingSubstanceEdits(edits: List<SubstanceEdit>, today: LocalDate): AppState =
     edits.fold(this) { state, edit -> runCatching { saveSubstanceSettings(state, state.substances.applyEdit(edit, today)) }.getOrDefault(state) }
 
+private fun SubstanceSettings.untracking(id: String, today: LocalDate): SubstanceSettings =
+    withoutStance(id, today).copy(tracked = tracked - id).stopIfEmpty(today)
+
+/** Removing the final goal must never silently turn daily logging on. */
+private fun SubstanceSettings.stopIfEmpty(today: LocalDate): SubstanceSettings =
+    if (countsTowardStreakOn(today) && !hasGoalOn(today)) applyEdit(SubstanceEdit.SetGoal(null), today) else this
+
 private fun SubstanceSettings.withoutStance(id: String, today: LocalDate): SubstanceSettings = copy(
     stayingAway = stayingAway.changedFrom(today, stayingAway.current - id, judgedBefore(today)),
-    stayAwayWeekdays = stayAwayWeekdays.changedFrom(today, stayAwayWeekdays.current - id, judgedBefore(today)),
+    stayAwayTargets = stayAwayTargets.changedFrom(today, stayAwayTargets.current - id, judgedBefore(today)),
 )

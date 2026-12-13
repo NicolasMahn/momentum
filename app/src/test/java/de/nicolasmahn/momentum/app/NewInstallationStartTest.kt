@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -445,19 +446,29 @@ class NewInstallationStartTest {
             scrollAndClick("new_substances_details")
             scrollAndClick("new_substances_tab_streak")
             val stayingAway = SemanticsMatcher("Stay away from an own substance") { node ->
-                node.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith("substance_settings_staying_away_sub_")
+                node.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith("substance_settings_goal_sub_")
             }
-            compose.onAllNodes(stayingAway)[1].performScrollTo().performClick()
-            scrollAndClick("substance_settings_goal_staying_away")
+            val row = compose.onAllNodes(stayingAway)[1]
+            val id = row.fetchSemanticsNode().config[SemanticsProperties.TestTag].removePrefix("substance_settings_goal_")
+            row.performScrollTo().performClick()
+            compose.onNodeWithTag("substance_settings_goal_${id}_content").performScrollTo()
+            compose.onNodeWithTag("substance_settings_count_${id}_2").performScrollTo().assertIsDisplayed().performClick()
+            compose.onNodeWithTag("substance_settings_count_${id}_2").assertIsSelected()
+            scrollAndClick("substance_settings_day_${id}_7")
+            compose.onNodeWithTag("substance_settings_day_${id}_7").assertIsSelected()
             scenario.recreate()
             compose.waitForIdle()
+            compose.onNodeWithTag("substance_settings_day_${id}_7").assertIsSelected()
             click("new_substances_details_done")
             compose.onNodeWithTag("new_substances_own_0").performTextReplacement("")
             click("new_substances_create")
 
             val saved = PreferencesTrackerRepository(context).load().substances
             assertEquals("Soda", saved.own.single().label)
+            assertEquals(id, saved.own.single().id)
             assertEquals(setOf(saved.own.single().id), saved.stayingAway.current)
+            assertEquals(2, saved.stayAwayTarget(id)?.daysPerWeek)
+            assertEquals(setOf(java.time.DayOfWeek.SUNDAY), saved.stayAwayTarget(id)?.fixed)
             assertEquals(SubstanceGoal.StayingAway, saved.goalOn(currentHabitDate()))
         }
     }
@@ -705,8 +716,9 @@ class NewInstallationStartTest {
             scrollAndClick("new_substances_coffee")
             compose.onNodeWithTag("new_substances_own_0").performTextReplacement("Tea")
             scrollAndClick("new_substances_details_streak")
-            scrollAndClick("substance_settings_staying_away_coffee")
-            scrollAndClick("substance_settings_goal_staying_away")
+            scrollAndClick("substance_settings_goal_coffee")
+            scrollAndClick("substance_settings_count_coffee_2")
+            scrollAndClick("substance_settings_day_coffee_7")
             click("new_substances_details_done")
             click("new_substances_create")
             scrollAndClick("settings_group_substances")
@@ -716,7 +728,44 @@ class NewInstallationStartTest {
             val view = PreferencesTrackerRepository(context).load().substances
             assertEquals("Green tea", view.own.single().label)
             assertTrue(view.isStayingAway("coffee"))
+            assertEquals(2, view.stayAwayTarget("coffee")?.daysPerWeek)
+            assertEquals(setOf(java.time.DayOfWeek.SUNDAY), view.stayAwayTarget("coffee")?.fixed)
             assertEquals(SubstanceGoal.StayingAway, view.goalOn(currentHabitDate()))
+        }
+    }
+
+    @Test
+    fun removingASubstanceFromAReopenedExamplePreservesTheOtherPausedGoal() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            click("example_Jonas")
+            scrollAndClick("settings_new")
+            scrollAndClick("settings_substances_new")
+            scrollAndClick("new_substances_coffee")
+            scrollAndClick("new_substances_alcohol")
+            scrollAndClick("new_substances_details_streak")
+            scrollAndClick("substance_settings_goal_coffee")
+            scrollAndClick("substance_settings_count_coffee_3")
+            scrollAndClick("substance_settings_goal_alcohol")
+            scrollAndClick("substance_settings_count_alcohol_2")
+            scrollAndClick("substance_settings_day_alcohol_7")
+            scrollAndClick("substance_settings_rewards")
+            click("new_substances_details_done")
+            click("new_substances_create")
+            scrollAndClick("settings_group_substances")
+            scrollAndClick("new_substances_coffee")
+            scenario.recreate()
+            compose.waitForIdle()
+            scrollAndClick("new_substances_details_streak")
+            compose.onNodeWithTag("substance_settings_rewards").assertIsOff()
+            compose.onNodeWithTag("substance_settings_goal_coffee").assertDoesNotExist()
+            click("new_substances_details_done")
+            click("new_substances_create")
+            click("example_create")
+            val view = PreferencesTrackerRepository(context).load().substances
+            assertEquals(setOf("alcohol"), view.tracked)
+            assertEquals(2, view.stayAwayTarget("alcohol")?.daysPerWeek)
+            assertEquals(setOf(java.time.DayOfWeek.SUNDAY), view.stayAwayTarget("alcohol")?.fixed)
+            assertFalse(view.countsTowardStreakOn(currentHabitDate()))
         }
     }
 

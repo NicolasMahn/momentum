@@ -291,7 +291,7 @@ affect the streak.
 SubstanceSettings = {
   mo:Mo, tracked:[substance-ID], own:[{id,label,unit:amount-unit-ID}],
   stayingAway:[{ids:[substance-ID],from?:Date}],
-  stayAwayWeekdays:[{days:{substance-ID:[weekday]},from?:Date}],
+  stayAwayWeekdays:[{days:{substance-ID:[weekday]},weeklyCounts?:[{id,count}],from?:Date}],
   checkIn:{remind:Boolean,at:checkpoint-time},
   rewards:DailyBank|null, whenAway:Dated<WhenAway>,
   goal:Dated<"logging"|"stayingAway">, exceptionsOnly:Dated<Boolean>,
@@ -313,12 +313,24 @@ the app's language. `icon` and `hue` are written on every save; settings stored 
 `science` and `pink`, the look Substances had while it was fixed. Its `mo.motif` is any motif but
 `pills`.
 
-`stayAwayWeekdays` stores revisions of partial weeks. Each entry names a substance in the
-stance for that period and lists one to six weekdays. Other substances in the stance apply
-every day. An empty revision list or a backup without the field means daily throughout.
-A Sunday rule applies to Sunday's record, checked on Monday. Under the staying-away goal,
-a day with no scheduled substances earns nothing and costs nothing. Logging still applies
-daily, and every recorded use contributes to the statistics regardless of schedule.
+Each `stayAwayWeekdays` revision stores required weekdays in `days`. A `weeklyCounts`
+entry sets the total for a substance when at least one day is flexible. Required days
+are included in that total. Without a count, only the listed days are required.
+Without either, a substance in the stance applies every day. Older backups keep
+their exact weekdays or their daily default.
+
+A week runs Monday through Sunday by record date. Sunday is checked on Monday.
+For a target of two days including Sunday, the first day without use from Monday
+through Saturday counts. Five days of use are free. A sixth is a miss. Sunday
+is always required, even if all six earlier days were kept. Each substance has
+its own allowance. A day with several misses costs at most one token. A day
+with nothing due keeps the bank visible and earns nothing.
+
+Tracking alone has no daily requirement. Daily logging can be turned on explicitly.
+The first weekly goal starts counting days without. Further edits respect a paused streak.
+Clearing the last weekly goal returns to tracking alone. Existing daily logging streaks
+keep their rule until the person changes it or sets a weekly goal.
+Every use still contributes to statistics regardless of schedule.
 
 Logging and staying-away goals have explicit dated policies. Exception-only staying-away may
 keep an unrecorded day for rewards. It does not assert no use or create a factual none-day.

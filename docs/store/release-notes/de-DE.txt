@@ -1,3 +1,5 @@
-Du kannst Beispiele bearbeiten, ergänzen und vergleichen. „Auswahl speichern“ übernimmt nur die eingeschalteten Einträge. Über die Taste neben dem Titel wählst du ein passendes Symbol.
+Du kannst Beispiele bearbeiten, ergänzen und vergleichen. „Auswahl speichern“ übernimmt nur die eingeschalteten Einträge. Neben dem Titel kannst du das Symbol ändern.
 
-Neu ist Sams Ganzkörpertraining mit zwei Trainingstagen im Wechsel. Übungen, Sätze und Wiederholungen kannst du ändern. Für jede Aktivität entscheidest du einzeln, ob du eine Routine hinterlegst und die Dauer erfasst.
+Sams Ganzkörpertraining enthält zwei Trainingstage im Wechsel. Übungen, Sätze und Wiederholungen kannst du ändern. Für jede Sportart entscheidest du einzeln, ob du eine Routine hinterlegst und die Dauer erfasst.
+
+Lege im Streak je Substanz Tage ohne Konsum fest, etwa Sonntag und einen weiteren Tag.

@@ -145,7 +145,7 @@ The catalogue's names follow ordinary usage in each language. A person's own sub
 | tracked (a substance) | ausgewählt | Offered when logging, with its days without. Never "verfolgt". |
 | days without | Tage ohne | The stat of a substance stayed away from; whole days with nothing logged. Never "clean" or "sober". |
 | None yesterday, None that day | Gestern nichts, An diesem Tag nichts | The day's record when there was nothing to log, said only of a day that is over; the check-in's action asks about yesterday and says "Gestern nichts". "Heute nichts" names an old record of today's, never a new one. |
-| staying away (from a substance) | verzichte darauf | Choose weekdays per substance. The days without stat still counts from the last recorded use on any day. Never "quitting" or "abstinent". |
+| staying away (from a substance) | verzichte darauf | Under Streak, set a weekly total per substance. “Sunday + 1 other day” includes Sunday in the two days. The days without stat still counts from the last recorded use on any day. Never "quitting" or "abstinent". |
 | just tracking | nur erfassen | The choice whose stat only says when it was last logged ("zuletzt gestern erfasst"). |
 | check-in reminder (Substances) | Check-in-Erinnerung | Asks about yesterday, "Anything to log for yesterday?": "Gibt es für gestern etwas einzutragen?". Names no substance. |
 | drinks, uses, pouches, grams, cups, cans, pills (units) | Gläser, Mal, Beutel, Gramm, Tassen, Dosen, Tabletten | The plural, after the number. |
