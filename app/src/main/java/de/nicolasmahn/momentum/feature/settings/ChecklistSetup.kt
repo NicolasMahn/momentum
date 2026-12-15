@@ -32,6 +32,7 @@ import de.nicolasmahn.momentum.domain.checklist.asSchedule
 import de.nicolasmahn.momentum.domain.checklist.checkpointIds
 import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.checklist.isAt
+import de.nicolasmahn.momentum.domain.checklist.liveItems
 import de.nicolasmahn.momentum.domain.checklist.startedOn
 import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.feature.checklist.presentation
@@ -165,7 +166,8 @@ internal fun ChecklistSetup(
     message: String? = null,
     example: ChecklistExample? = null,
 ) {
-    val original = example?.original
+    // A rule changed after 04:00 can leave two dated versions of the same draft item.
+    val original = example?.original?.let { it.copy(items = it.liveItems(today)) }
     val state = rememberSaveable(saver = ChecklistSetupState.Saver) { ChecklistSetupState(original ?: starter()) }
     val starter = remember(state.starter, state.items, state.name, today, original) {
         val base = if (original == null) state.starter.startedOn(today) else state.starter

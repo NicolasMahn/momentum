@@ -2,4 +2,5 @@ Edit examples, add trackers or go back to compare them. “Save selection” add
 
 Mara’s practice plan works for any instrument. Sam’s full-body routine alternates between days A and B. Change exercises, sets and reps. Each sport has a routine button and a switch to log duration.
 
-Under Streak, set a weekly goal for days without each substance. You can also see when you reach your weekly goal in minutes.
+Under Streak, set a weekly goal for days without each substance.
+The streak page shows when you reach your weekly goal in minutes.

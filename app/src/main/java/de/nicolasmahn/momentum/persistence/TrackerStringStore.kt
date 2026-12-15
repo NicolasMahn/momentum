@@ -35,31 +35,31 @@ internal class SharedPreferencesTrackerStringStore(
 
     override fun write(key: String, value: String): Boolean = writeAll(mapOf(key to value))
 
-    override fun writeAll(values: Map<String, String>): Boolean =
-        synchronized(PersonalDataLock) {
-            backups?.recoverBeforeAccess()
-            backups?.beforeChange()
-            preferences.edit()
-                .apply { values.forEach { (key, value) -> putString(key, value) } }
-                .commit()
-                .also { backups?.afterChange() }
-        }
+    override fun writeAll(values: Map<String, String>): Boolean = commit(values)
+
+    override fun remove(keys: Set<String>): Boolean = commit(keys.associateWith { null })
 
     /**
-     * SharedPreferences forgets the keys in memory before it knows whether the file changed, and
-     * removing a key memory no longer holds may report success without writing the file. So when a
-     * removal fails, its entries are put back into memory, and a retry finds them and really writes.
+     * A failed commit still changes SharedPreferences in memory. Put the old values back before
+     * readers or backups see them, so a retry cannot succeed as a no-op while the file is stale.
      */
-    override fun remove(keys: Set<String>): Boolean =
-        synchronized(PersonalDataLock) {
-            backups?.recoverBeforeAccess()
-            backups?.beforeChange()
-            val held = keys.mapNotNull { key -> preferences.getString(key, null)?.let { key to it } }.toMap()
-            val removed = preferences.edit().apply { keys.forEach(::remove) }.commit()
-            if (!removed && held.isNotEmpty()) preferences.edit().apply { held.forEach { (key, value) -> putString(key, value) } }.commit()
-            backups?.afterChange()
-            removed
+    private fun commit(changes: Map<String, String?>): Boolean = synchronized(PersonalDataLock) {
+        backups?.recoverBeforeAccess()
+        val previous = changes.keys.associateWith { preferences.getString(it, null) }
+        backups?.beforeChange()
+        val saved = writeChanges(changes)
+        if (!saved) writeChanges(previous)
+        backups?.afterChange()
+        saved
+    }
+
+    private fun writeChanges(changes: Map<String, String?>): Boolean {
+        val editor = preferences.edit()
+        for ((key, value) in changes) {
+            if (value == null) editor.remove(key) else editor.putString(key, value)
         }
+        return editor.commit()
+    }
 }
 
 /** The values of one store as a snapshot holds them, for reading them the way the app reads its own; nothing is written. */

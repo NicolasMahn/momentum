@@ -2,4 +2,5 @@ Vergleiche, bearbeite und ergänze Beispiele. „Auswahl speichern“ übernimmt
 
 Maras Übungsplan passt zu jedem Instrument. Sams Ganzkörpertraining wechselt zwischen Tag A und B. Passe Übungen, Sätze und Wiederholungen an. Pro Sportart kannst du eine Routine anlegen und die Dauer erfassen.
 
-Lege im Streak pro Substanz Tage ohne Konsum fest. Dort siehst du auch, ob du dein Wochenziel in Minuten erreicht hast.
+Lege bei den Substanzen unter „Streak“ Tage ohne Konsum fest.
+Die Streak-Seite zeigt, ob du dein Wochenziel in Minuten erreicht hast.

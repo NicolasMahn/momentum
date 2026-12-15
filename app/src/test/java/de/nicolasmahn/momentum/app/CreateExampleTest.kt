@@ -22,7 +22,11 @@ import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.feature.settings.ExampleView
+import de.nicolasmahn.momentum.persistence.AndroidLikePreferences
 import de.nicolasmahn.momentum.persistence.CurrentTrackerStore
+import de.nicolasmahn.momentum.persistence.PreferencesFeatureVisibilityRepository
+import de.nicolasmahn.momentum.persistence.PreferencesReminderSettingsRepository
+import de.nicolasmahn.momentum.persistence.SharedPreferencesTrackerStringStore
 import de.nicolasmahn.momentum.persistence.hasRecords
 import de.nicolasmahn.momentum.persistence.trackerRepository
 import org.junit.Assert.assertEquals
@@ -172,18 +176,19 @@ class CreateExampleTest {
         val draft = empty.previewExample(Example.Sam.views(context::getString), today)
         val selection = draft.copy(reminders = defaults.copy(workout = WorkoutReminderSettings(enabled = true)))
             .selection(empty, defaults)
-        var visibility = NewInstallationVisibility
-        var reminders = defaults
+        val homeFile = AndroidLikePreferences(emptyMap())
+        val reminderFile = AndroidLikePreferences(emptyMap())
+        val visibility = PreferencesFeatureVisibilityRepository(SharedPreferencesTrackerStringStore(homeFile))
+        val reminders = PreferencesReminderSettingsRepository(SharedPreferencesTrackerStringStore(reminderFile))
+        assertTrue(visibility.save(NewInstallationVisibility))
         var shown = empty
         for (failAt in listOf("visibility", "reminder", "alarm", null)) {
+            homeFile.failNextCommit = failAt == "visibility"
+            reminderFile.failNextCommit = failAt == "reminder"
             val result = repository.commitExample(
-                selection, visibility, reminders,
-                show = { _, next ->
-                    (failAt != "visibility").also { if (it) visibility = next }
-                },
-                remind = { _, next ->
-                    (failAt != "reminder").also { if (it) reminders = next }
-                },
+                selection, visibility.load(), reminders.load(),
+                show = { _, next -> visibility.save(next) },
+                remind = { _, next -> reminders.save(next) },
                 reconcile = { saved ->
                     shown = saved
                     failAt != "alarm" || saved == empty
@@ -193,9 +198,13 @@ class CreateExampleTest {
             assertEquals(failAt == null, result)
             assertEquals(if (result) selection.state else empty, repository.load())
             assertEquals(repository.load(), shown)
-            assertEquals(if (result) selection.visibility else NewInstallationVisibility, visibility)
-            assertEquals(if (result) selection.reminders else defaults, reminders)
+            assertEquals(if (result) selection.visibility else NewInstallationVisibility, visibility.load())
+            assertEquals(if (result) selection.reminders else defaults, reminders.load())
         }
+        homeFile.restart()
+        reminderFile.restart()
+        assertEquals(selection.visibility, visibility.load())
+        assertEquals(selection.reminders, reminders.load())
     }
 
     @Test
