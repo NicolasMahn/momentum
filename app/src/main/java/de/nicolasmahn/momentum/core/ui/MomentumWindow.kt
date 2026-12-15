@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -25,6 +26,9 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
@@ -111,10 +115,22 @@ internal fun windowPages(
     )
 }
 
+/** Settings sizes the list to its labels and leaves the rest to the form, even across a crease. */
+internal fun settingsPages(width: Dp): WindowPages {
+    if (width < 640.dp) return WindowPages()
+    val limit = minOf(width, PageWidth * 2)
+    val sidebar = (limit * 0.32f).coerceIn(264.dp, 304.dp)
+    return WindowPages(
+        split = PaneSplit(sideBySide = true, trailingSize = limit - sidebar, gap = 0.dp, atFold = false),
+        widthLimit = limit,
+    )
+}
+
 /** Keep a single composition while a device changes size, density or posture. */
 @Composable
 internal fun MomentumWindow(
     fold: WindowFold? = null,
+    settings: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout)
@@ -124,7 +140,7 @@ internal fun MomentumWindow(
     ) {
         val density = LocalDensity.current
         val origin = if (fold?.vertical == true) safe.getLeft(density, LocalLayoutDirection.current) else safe.getTop(density)
-        val pages = windowPages(
+        val pages = if (settings) settingsPages(maxWidth) else windowPages(
             width = maxWidth,
             height = maxHeight,
             foldVertical = fold?.vertical,
@@ -133,10 +149,26 @@ internal fun MomentumWindow(
             separating = fold?.separating == true,
             keyboardOpen = fold?.vertical == false && WindowInsets.ime.getBottom(density) > safe.getBottom(density),
         )
+        val atLeftEdge = maxWidth <= pages.widthLimit
         Box(
             Modifier.padding(pages.margins).consumeWindowInsets(pages.margins)
                 .widthIn(max = pages.widthLimit).fillMaxSize(),
         ) {
+            // The controls respect the safe area. The rail itself continues under both system bars.
+            if (settings && pages.split != null) {
+                val sidebar = MaterialTheme.colorScheme.surfaceContainerLowest
+                Spacer(
+                    Modifier.matchParentSize().firstPane(pages.split).drawBehind {
+                        val left = if (atLeftEdge) safe.getLeft(this, layoutDirection).toFloat() else 0f
+                        val top = safe.getTop(this).toFloat()
+                        drawRect(
+                            color = sidebar,
+                            topLeft = Offset(-left, -top),
+                            size = Size(size.width + left, size.height + top + safe.getBottom(this)),
+                        )
+                    },
+                )
+            }
             CompositionLocalProvider(
                 LocalPaneSplit provides pages.split,
                 LocalDialogPane provides pages.dialogPane,

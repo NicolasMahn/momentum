@@ -162,7 +162,7 @@ class MainActivity : AppCompatActivity() {
         val firstStartWaits = firstStart.waitsFor(initialState, initialFeatureVisibility, initialReminderSettings.workout)
 
         setContent {
-            MainWindow {
+            MainWindow { fold ->
                 var firstStartOpen by remember { mutableStateOf(firstStartWaits) }
                 var example by rememberSaveable { mutableStateOf<Example?>(null) }
 
@@ -205,6 +205,7 @@ class MainActivity : AppCompatActivity() {
                     if (chosen != null) {
                         drafts.SaveableStateProvider(chosen.name) {
                             ExampleDraftScreen(
+                                windowFold = fold,
                                 example = chosen,
                                 initial = trackerState,
                                 reminders = reminderSettings,
@@ -308,6 +309,7 @@ class MainActivity : AppCompatActivity() {
                 val shown = trackerState
                 MomentumApp(
                     state = shown,
+                    windowFold = fold,
                     rewardStart = rewardStart,
                     onStateChange = { updated ->
                         trackerRepository.save(updated, base = shown).also {

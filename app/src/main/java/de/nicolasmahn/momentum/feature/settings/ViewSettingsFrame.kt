@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.ui.LocalCompactActions
 import de.nicolasmahn.momentum.core.ui.MomentumActionBar
 import de.nicolasmahn.momentum.core.ui.MomentumActionBarDefaults
 import de.nicolasmahn.momentum.core.ui.MomentumPopOutGroup
@@ -113,6 +114,7 @@ internal fun ViewSettingsFrame(
     header: @Composable () -> Unit = {},
     part: @Composable (ChecklistPage) -> Unit,
 ) {
+    val compact = LocalCompactActions.current
     val scroll = rememberScrollState()
     val shownParts = ChecklistPage.entries.filter { it in parts }
     val shownPart by rememberUpdatedState(selected)
@@ -142,8 +144,8 @@ internal fun ViewSettingsFrame(
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(scroll)
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                        .padding(horizontal = 16.dp, vertical = if (compact) 12.dp else 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 20.dp),
                 ) {
                     if (note != null) NoteText(text = note, testTag = "${testTag}_note")
 
@@ -189,12 +191,13 @@ internal val LocalRecordsExist = staticCompositionLocalOf { true }
 /** Delete is the rare way out, so it stays small and to the side, as Back does in setup. */
 @Composable
 private fun RowScope.DeleteButton(delete: ViewDelete.Offered, testTag: String) {
+    val variant = if (LocalCompactActions.current) MomentumButtonVariant.Quiet else MomentumButtonVariant.Secondary
     MomentumButton(
         onClick = delete.onClick,
         contentPadding = MomentumActionBarDefaults.buttonPadding,
         modifier = Modifier.fillMaxHeight(),
-        variant = MomentumButtonVariant.Secondary,
-        colors = MomentumButtonDefaults.destructiveColors(MomentumButtonVariant.Secondary),
+        variant = variant,
+        colors = MomentumButtonDefaults.destructiveColors(variant),
         testTag = testTag,
     ) {
         MomentumButtonLabel(stringResource(R.string.checklist_editor_delete))

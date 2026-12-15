@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +44,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
+/** A form beside a permanent navigation list uses a flat row of ordinary-sized actions. */
+internal val LocalCompactActions = staticCompositionLocalOf { false }
+
 /** A sentence the bar can say, and the tag a test finds it by. */
 internal class ActionBarLine(val text: String, val testTag: String)
 
@@ -75,6 +80,7 @@ internal fun MomentumActionBar(
         delay(MomentumActionBarDefaults.ExplainMillis)
         explaining = false
     }
+    val compact = LocalCompactActions.current
     val said = error ?: waitingFor?.takeIf { explaining }
     val surface = MaterialTheme.colorScheme.surfaceContainer
     val edge = MaterialTheme.colorScheme.outlineVariant
@@ -90,6 +96,7 @@ internal fun MomentumActionBar(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         leading()
+                        if (compact) Spacer(Modifier.weight(1f))
                         actions()
                     }
                 },
@@ -97,6 +104,10 @@ internal fun MomentumActionBar(
             modifier = modifier
                 .fillMaxWidth()
                 .drawBehind {
+                    if (compact) {
+                        drawRect(color = edge, size = Size(size.width, 1.dp.toPx()))
+                        return@drawBehind
+                    }
                     val fall = MomentumActionBarDefaults.ShadowHeight.toPx()
                     drawRect(
                         brush = Brush.verticalGradient(
@@ -113,7 +124,7 @@ internal fun MomentumActionBar(
                 }
                 // MomentumWindow has already consumed the navigation bar insets.
                 .imePadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = if (compact) 4.dp else 8.dp),
         ) { (sayingPart, rowPart), constraints ->
             val row = rowPart.single().measure(constraints.copy(minHeight = 0))
             val saying = sayingPart.singleOrNull()?.measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -142,15 +153,18 @@ internal fun RowScope.MomentumBarAction(
     testTag: String,
 ) {
     val explain = LocalExplainWaiting.current
-    val colors = MomentumButtonDefaults.colors(MomentumButtonVariant.Primary)
+    val compact = LocalCompactActions.current
+    val variant = if (compact) MomentumButtonVariant.Quiet else MomentumButtonVariant.Primary
+    val colors = MomentumButtonDefaults.colors(variant)
     MomentumButton(
         onClick = if (ready) onClick else explain,
-        modifier = Modifier.weight(1f).fillMaxHeight(),
+        variant = variant,
+        modifier = (if (compact) Modifier.widthIn(min = 88.dp) else Modifier.weight(1f)).fillMaxHeight(),
         contentPadding = MomentumActionBarDefaults.buttonPadding,
         colors = if (ready) colors else colors.copy(
             container = colors.disabledContainer,
             content = colors.disabledContent,
-            ledge = MaterialTheme.colorScheme.outlineVariant,
+            ledge = if (compact) colors.ledge else MaterialTheme.colorScheme.outlineVariant,
         ),
         testTag = testTag,
         faceModifier = Modifier.semantics { if (!ready) disabled() },

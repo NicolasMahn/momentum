@@ -60,10 +60,12 @@ class AdaptiveLayoutTest {
     private var size by mutableStateOf(DpSize(466.dp, 678.dp))
     private var fold by mutableStateOf<WindowFold?>(null)
 
-    private fun show(content: @Composable () -> Unit) = StateRestorationTester(compose).also { tester ->
+    private fun show(app: Boolean = false, content: @Composable () -> Unit) = StateRestorationTester(compose).also { tester ->
         tester.setContent {
             WorkoutTrackerTheme {
-                Box(Modifier.size(size)) { MomentumWindow(fold, content) }
+                Box(Modifier.size(size)) {
+                    if (app) content() else MomentumWindow(fold, content = content)
+                }
             }
         }
     }
@@ -148,8 +150,9 @@ class AdaptiveLayoutTest {
 
     private fun showApp(): StateRestorationTester {
         val state = AppState(measurements = listOf(DemoWeightMeasurement), time = listOf(DemoReadingTime))
-        return show {
+        return show(app = true) {
             MomentumApp(
+                windowFold = fold,
                 state = state,
                 onStateChange = { error("A change of layout must not store the field") },
                 onActivitySave = { ViewWrite.NotStored },
@@ -166,9 +169,12 @@ class AdaptiveLayoutTest {
         val field = node("measurement_value")
         fun checkValue() = assertEquals("82,4", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         weight.performScrollTo().performClick()
+        node("pin_home").assertDoesNotExist()
+        node("top_back").performClick()
+        node("pin_home").assertTextContains("Pin Home").performClick()
+        weight.performScrollTo().performClick().assertIsSelected()
+        node("pin_home").assertTextContains("Unpin Home")
         field.performScrollTo().performTextReplacement("82,4")
-        node("pin_home").performClick()
-        weight.assertIsSelected()
         checkValue()
         size = DpSize(466.dp, 678.dp)
         node("pin_home").assertDoesNotExist()
@@ -181,8 +187,24 @@ class AdaptiveLayoutTest {
         node("home_time_${DemoReadingTime.id}").performScrollTo().performClick()
         node("measurement_discard_stay").performClick()
         node("pin_home").performClick()
+        node("pin_home").assertDoesNotExist()
         weight.assertDoesNotExist()
         checkValue()
+    }
+
+    @Test
+    fun sidebarSearchKeepsFocusWhileResultsChange() {
+        size = DpSize(890.dp, 626.dp)
+        showApp()
+        node("home_settings").performClick()
+        node("settings_search").performClick()
+        val field = node("settings_query")
+        field.assertIsFocused().performTextInput("rea")
+        field.assertIsFocused().performTextInput("ding")
+        node("settings_group_time_${DemoReadingTime.id}").assertIsDisplayed()
+        node("settings_group_measurement_${DemoWeightMeasurement.id}").assertDoesNotExist()
+        node("top_back").performClick()
+        node("settings_group_measurement_${DemoWeightMeasurement.id}").assertIsDisplayed()
     }
 
     @Test
@@ -196,12 +218,26 @@ class AdaptiveLayoutTest {
         reading.performScrollTo().performClick()
         reading.assertIsSelected()
         homeSwitch.assertDoesNotExist()
+        assertTrue(bounds("time_settings").top < bounds("top_back").bottom)
+        assertTrue(bounds("time_settings_save").width < 160)
+        assertTrue(bounds("time_settings_save").height >= 48)
         val name = node("time_settings_name")
         name.performScrollTo().performTextReplacement("Evening reading")
         size = DpSize(466.dp, 678.dp)
         reading.assertDoesNotExist()
         size = DpSize(890.dp, 626.dp)
         reading.assertIsSelected()
+        val editor = bounds("time_settings")
+        assertTrue(editor.left in 280f..290f)
+        fold = WindowFold(vertical = true, start = 425, end = 445, separating = true)
+        assertEquals(editor, bounds("time_settings"))
+        val before = bounds("time_settings_name")
+        node("settings_open_about").performScrollTo().assertIsDisplayed()
+        assertEquals(before, bounds("time_settings_name"))
+        size = DpSize(744.dp, 1080.dp)
+        fold = WindowFold(vertical = false, start = 512, end = 532, separating = true)
+        assertEquals(264f, bounds("settings_sidebar").right, 1f)
+        assertTrue(bounds("time_settings").top < 48)
         node("settings_group_measurement_${DemoWeightMeasurement.id}").performScrollTo().performClick()
         node("time_settings_discard_dialog_stay").performClick()
         assertEquals("Evening reading", name.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)

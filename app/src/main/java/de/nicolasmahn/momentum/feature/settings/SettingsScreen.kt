@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Sick
@@ -51,6 +52,7 @@ import androidx.compose.material3.TimePickerDisplayMode
 import androidx.compose.material3.TimePickerLayoutType
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import de.nicolasmahn.momentum.feature.tracker.TrackerModules
@@ -97,6 +99,7 @@ import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.text.titleRes
 import de.nicolasmahn.momentum.core.text.uiText
+import de.nicolasmahn.momentum.core.ui.LocalCompactActions
 import de.nicolasmahn.momentum.core.ui.LocalDialogPane
 import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
 import de.nicolasmahn.momentum.core.ui.MomentumPanes
@@ -161,6 +164,7 @@ internal fun SettingsScreen(
     visibilityInUse: FeatureVisibilitySettings = featureVisibility,
     page: SettingsPage? = null,
     searchQuery: String? = null,
+    sidebarHeader: (@Composable () -> Unit)? = null,
     onOpenPage: (SettingsPage) -> Unit = {},
     onClosePage: () -> Unit = {},
     onCreated: (TrackerRef) -> Unit = {},
@@ -628,6 +632,7 @@ internal fun SettingsScreen(
 
     val split = LocalPaneSplit.current
     val inSetup = setup || onFinishSetup != null || page == SettingsPage.Views
+    val sidebar = sidebarHeader != null && !inSetup
 
     // The full index has Home switches. Beside an editor it only navigates and marks the open page.
     fun showing(target: SettingsPage) = page?.let { it == target }
@@ -639,6 +644,7 @@ internal fun SettingsScreen(
         tagName = feature.name.lowercase(Locale.ROOT),
         identity = identity,
         visible = featureVisibility.isVisible(feature),
+        sidebar = sidebar,
         selected = showing(target),
         onVisibleChange = { visible -> applyFeatureVisibility(feature, visible) },
         onOpen = { onOpenPage(target) },
@@ -650,6 +656,7 @@ internal fun SettingsScreen(
         tagName = view.tagName,
         identity = view.identity(),
         visible = view.visible && view.usable,
+        sidebar = sidebar,
         selected = page?.let { it.trackerRef == view.ref },
         onVisibleChange = { visible ->
             trackerReminderFlow.cancel()
@@ -661,7 +668,7 @@ internal fun SettingsScreen(
     )
 
     @Composable
-    fun SettingsList() {
+    fun SettingsList(inSidebar: Boolean = false) {
         val query = searchQuery.orEmpty().trim()
         val resources = LocalResources.current
         fun matches(name: String) = name.contains(query, ignoreCase = true)
@@ -730,7 +737,13 @@ internal fun SettingsScreen(
 
         val trackerRows = buildList<@Composable () -> Unit> {
             entry(R.string.settings_new) { title ->
-                MomentumButton(
+                if (inSidebar) SettingsSidebarItem(
+                    title = title,
+                    icon = Icons.Rounded.Add,
+                    selected = page == SettingsPage.NewView || creatingTracker,
+                    onClick = { onOpenPage(SettingsPage.NewView) },
+                    testTag = "settings_new",
+                ) else MomentumButton(
                     text = title,
                     onClick = { onOpenPage(SettingsPage.NewView) },
                     modifier = Modifier.fillMaxWidth(),
@@ -794,10 +807,19 @@ internal fun SettingsScreen(
             entry(R.string.settings_backups_title) { title ->
                 BackupLinkRow(title, selected = showing(SettingsPage.Backups), onClick = { onOpenPage(SettingsPage.Backups) })
             }
-            if (query.isEmpty()) add { Spacer(Modifier.height(8.dp)) }
-            entry(R.string.settings_language_title) { LanguageSettings() }
+            if (!inSidebar) {
+                if (query.isEmpty()) add { Spacer(Modifier.height(8.dp)) }
+                entry(R.string.settings_language_title) { LanguageSettings() }
+            }
             entry(R.string.about_title) { title ->
-                MomentumButton(
+                if (inSidebar) SettingsSidebarItem(
+                    title = title,
+                    icon = Icons.Rounded.Info,
+                    selected = page == SettingsPage.About || page == SettingsPage.Privacy ||
+                        page == SettingsPage.LegalNotice || page is SettingsPage.License,
+                    onClick = { onOpenPage(SettingsPage.About) },
+                    testTag = "settings_open_about",
+                ) else MomentumButton(
                     text = title,
                     onClick = { onOpenPage(SettingsPage.About) },
                     modifier = Modifier.fillMaxWidth(),
@@ -806,10 +828,12 @@ internal fun SettingsScreen(
                 )
             }
         }
-        if (page != null) {
+        if (inSidebar) {
             trackerRows.forEach { it() }
-            Spacer(Modifier.height(8.dp))
-            appRows.forEach { it() }
+            if (page != null) {
+                Spacer(Modifier.height(8.dp))
+                appRows.forEach { it() }
+            }
             return
         }
         key(searchQuery) {
@@ -820,8 +844,10 @@ internal fun SettingsScreen(
                     if (trackerRows.isEmpty() && appRows.isEmpty()) {
                         NoteText(stringResource(R.string.settings_no_results), testTag = "settings_no_results")
                     }
-                    trackerRows.forEach { it() }
-                    if (split == null && query.isEmpty()) Spacer(Modifier.height(8.dp))
+                    if (!sidebar) {
+                        trackerRows.forEach { it() }
+                        if (split == null && query.isEmpty()) Spacer(Modifier.height(8.dp))
+                    }
                 },
             ) {
                 appRows.forEach { it() }
@@ -834,18 +860,17 @@ internal fun SettingsScreen(
     fun SettingsFrame(content: @Composable () -> Unit) {
         ViewTheme(presentation.colors) {
             SupportingPane(
-                show = page != null || inSetup,
+                show = sidebar || inSetup,
                 leading = {
                     if (inSetup) {
                         SetupCompanion()
-                    } else {
-                        Column(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) { SettingsList() }
+                    } else if (sidebarHeader != null) {
+                        SettingsSidebar(query = searchQuery, header = sidebarHeader) { SettingsList(inSidebar = true) }
                     }
                 },
-            ) { content() }
+            ) {
+                CompositionLocalProvider(LocalCompactActions provides sidebar, content = content)
+            }
         }
     }
 
@@ -1185,7 +1210,11 @@ internal fun SettingsLinkRow(
     leading: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
-    MomentumCard(onClick = onClick, selected = selected, modifier = Modifier.fillMaxWidth(), testTag = testTag) {
+    if (selected != null && icon != null) {
+        SettingsSidebarItem(title, icon, selected, onClick, testTag)
+        return
+    }
+    MomentumCard(onClick = onClick, modifier = Modifier.fillMaxWidth(), testTag = testTag) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1230,6 +1259,7 @@ private fun ViewRow(
     tagName: String,
     identity: ViewIdentity,
     visible: Boolean,
+    sidebar: Boolean,
     selected: Boolean?,
     onVisibleChange: (Boolean) -> Unit,
     onOpen: (() -> Unit)?,
@@ -1238,6 +1268,32 @@ private fun ViewRow(
 ) {
     val showOnHome = stringResource(R.string.settings_show_feature_on_home, label)
     ViewTheme(identity.colors) {
+        @Composable
+        fun HomeSwitch() {
+            if (selected == null) Switch(
+                checked = visible,
+                onCheckedChange = onVisibleChange,
+                enabled = enabled,
+                modifier = Modifier
+                    .testTag("settings_feature_$tagName")
+                    .semantics { contentDescription = showOnHome },
+            )
+        }
+        if (sidebar && onOpen != null) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SettingsSidebarItem(
+                    title = label,
+                    icon = identity.icon,
+                    selected = selected == true,
+                    onClick = onOpen,
+                    testTag = "settings_group_$tagName",
+                    modifier = Modifier.weight(1f),
+                    note = note?.let { { NoteText(text = it, testTag = "settings_feature_${tagName}_note") } },
+                )
+                HomeSwitch()
+            }
+            return@ViewTheme
+        }
         val row = @Composable {
             Row(
                 modifier = Modifier
@@ -1251,14 +1307,7 @@ private fun ViewRow(
                     Text(text = label, style = MaterialTheme.typography.titleMedium, color = identity.colors.label)
                     if (note != null) NoteText(text = note, testTag = "settings_feature_${tagName}_note")
                 }
-                if (selected == null) Switch(
-                    checked = visible,
-                    onCheckedChange = onVisibleChange,
-                    enabled = enabled,
-                    modifier = Modifier
-                        .testTag("settings_feature_$tagName")
-                        .semantics { contentDescription = showOnHome },
-                )
+                HomeSwitch()
             }
         }
         if (onOpen != null) {

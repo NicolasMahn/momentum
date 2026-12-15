@@ -3,9 +3,7 @@ package de.nicolasmahn.momentum.app
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
 import de.nicolasmahn.momentum.core.ui.PageWidth
@@ -125,7 +123,7 @@ internal fun HomeScreen(
     /** The views whose miss broke a lost streak, offered to be filled in. */
     lossBackfills: List<MoBackfill> = emptyList(),
     pinnedTracker: TrackerRef? = null,
-    onPinHome: (() -> Unit)? = null,
+    onToggleHomePin: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val activityCards = if (featureVisibility.isVisible(DashboardFeature.Activity)) listOf(
@@ -213,23 +211,38 @@ internal fun HomeScreen(
                     )
                 }
                 backupPrompt()
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                MomentumButton(
+                    text = stringResource(R.string.settings_new),
+                    onClick = onTrackNew,
+                    variant = MomentumButtonVariant.Quiet,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "home_new",
+                )
+            }
+        }
+    }
+
+    @Composable
+    fun Places() {
+        if (onToggleHomePin != null && order.isNotEmpty()) {
+            val pinned = pinnedTracker != null
+            ViewTheme(appPlaceViewColors()) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     MomentumButton(
-                        text = stringResource(R.string.settings_new),
-                        onClick = onTrackNew,
-                        variant = MomentumButtonVariant.Quiet,
-                        modifier = Modifier.weight(1f),
-                        testTag = "home_new",
+                        text = stringResource(if (pinned) R.string.app_unpin_home else R.string.app_pin_home),
+                        icon = if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                        variant = MomentumButtonVariant.Secondary,
+                        modifier = Modifier.height(BottomBarHeight),
+                        onClick = {
+                            onToggleHomePin()
+                            if (!pinned) unsorted[order.first()].onClick()
+                        },
+                        testTag = "pin_home",
                     )
-                    if (split?.sideBySide == true && order.isNotEmpty() && onPinHome != null) {
-                        HomePinButton(pinned = false) {
-                            onPinHome()
-                            unsorted[order.first()].onClick()
-                        }
-                    }
                 }
             }
         }
+        HomeBottomBar(onOpenStatistics, onOpenSettings)
     }
 
     Box(modifier.fillMaxSize()) {
@@ -238,7 +251,7 @@ internal fun HomeScreen(
             Box(Modifier.firstPane(split).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Column(page, verticalArrangement = Arrangement.spacedBy(HomeGap)) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { Header(maxHeight - ScoreBarHeight) }
-                    if (split.sideBySide) HomeBottomBar(onOpenStatistics, onOpenSettings)
+                    if (split.sideBySide) Places()
                 }
             }
             Box(lastPane(split).fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -254,13 +267,14 @@ internal fun HomeScreen(
                     maxWidth >= 560.dp -> 0.36f
                     else -> MoShare
                 }
+                val pinSpace = if (onToggleHomePin != null && order.isNotEmpty()) BottomBarHeight + HomeGap else 0.dp
                 val moHeight = (maxHeight * share - ScoreBarHeight)
                     .coerceAtLeast(if (pinnedTracker == null) MinimumMoHeight else 64.dp)
-                    .coerceAtMost(maxHeight - ScoreBarHeight - BottomBarHeight - HomeRowDefaults.Height - HomeGap * 2)
+                    .coerceAtMost(maxHeight - ScoreBarHeight - BottomBarHeight - pinSpace - HomeRowDefaults.Height - HomeGap * 2)
                 Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(HomeGap)) {
                     Header(moHeight, minOf(MoLift, moHeight.coerceAtLeast(0.dp) / 4))
                     Rows(Modifier.weight(1f).padding(top = RowsClearance))
-                    HomeBottomBar(onOpenStatistics, onOpenSettings)
+                    Places()
                 }
             }
         }
@@ -283,16 +297,6 @@ internal fun HomeScreen(
             )
             else -> MoEventTakeover(moEvent, mood, onDone = onMoEventDone)
         }
-    }
-}
-
-@Composable
-internal fun HomePinButton(pinned: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.testTag("pin_home")) {
-        Icon(
-            imageVector = if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-            contentDescription = stringResource(if (pinned) R.string.app_unpin_home else R.string.app_pin_home),
-        )
     }
 }
 

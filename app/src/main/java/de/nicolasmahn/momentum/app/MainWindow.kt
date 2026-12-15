@@ -20,7 +20,7 @@ import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import kotlinx.coroutines.flow.map
 
 @Composable
-internal fun MainActivity.MainWindow(content: @Composable () -> Unit) {
+internal fun MainActivity.MainWindow(content: @Composable (WindowFold?) -> Unit) {
     val folds = remember(this) {
         WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).map { info ->
             val features = info.displayFeatures.filterIsInstance<FoldingFeature>()
@@ -37,15 +37,17 @@ internal fun MainActivity.MainWindow(content: @Composable () -> Unit) {
         }
     }
     val fold by folds.collectAsStateWithLifecycle(initialValue = null)
-    WorkoutTrackerTheme { MomentumWindow(fold, content) }
+    WorkoutTrackerTheme { content(fold) }
 }
 
 /** Recovery needs just one page, with its actions on the same side as the restore dialog. */
 @Composable
-internal fun MainActivity.RecoveryWindow(content: @Composable () -> Unit) = MainWindow {
-    val fold = LocalPaneSplit.current?.takeIf { it.atFold }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val page = if (fold == null) Modifier.widthIn(max = PageWidth) else lastPane(fold)
-        Box(page.fillMaxSize()) { content() }
+internal fun MainActivity.RecoveryWindow(content: @Composable () -> Unit) = MainWindow { fold ->
+    MomentumWindow(fold) {
+        val split = LocalPaneSplit.current?.takeIf { it.atFold }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val page = if (split == null) Modifier.widthIn(max = PageWidth) else lastPane(split)
+            Box(page.fillMaxSize()) { content() }
+        }
     }
 }

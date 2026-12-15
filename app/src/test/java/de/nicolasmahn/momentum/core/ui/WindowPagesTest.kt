@@ -20,6 +20,14 @@ class WindowPagesTest {
     }
 
     @Test
+    fun settingsKeepsTheSidebarNarrowAndReservesSpaceForTheForm() {
+        assertNull(settingsPages(639.dp).split)
+        assertEquals(PaneSplit(true, 376.dp, 0.dp, atFold = false), settingsPages(640.dp).split)
+        assertEquals(776.dp, settingsPages(1080.dp).split?.trailingSize)
+        assertEquals(settingsPages(1200.dp), settingsPages(1920.dp))
+    }
+
+    @Test
     fun aReportedCreaseCanMakeAPortraitWindowABookButOnlyABentScreenIsATabletop() {
         val book = windowPages(720.dp, 800.dp, foldVertical = true, foldStart = 320.dp, foldEnd = 332.dp)
         assertEquals(PaneSplit(sideBySide = true, 380.dp, 28.dp, atFold = true), book.split)

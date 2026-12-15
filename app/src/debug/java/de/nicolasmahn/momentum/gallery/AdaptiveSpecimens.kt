@@ -23,6 +23,7 @@ import de.nicolasmahn.momentum.feature.time.sessionAppearance
 internal enum class AdaptiveExample(val title: String, val vertical: Boolean, val timer: Boolean) {
     Book("Book · Care", vertical = true, timer = false),
     Tabletop("Tabletop · Care", vertical = false, timer = false),
+    BookSettings("Book · Settings", vertical = true, timer = false),
     BookTimer("Book · Timer", vertical = true, timer = true),
     TabletopTimer("Tabletop · Timer", vertical = false, timer = true),
 }
@@ -32,26 +33,31 @@ internal enum class AdaptiveExample(val title: String, val vertical: Boolean, va
 internal fun AdaptiveSpecimen(example: AdaptiveExample, onDone: () -> Unit = {}) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val centre = (if (example.vertical) constraints.maxWidth else constraints.maxHeight) / 2
-        MomentumWindow(WindowFold(example.vertical, centre, centre, separating = true)) {
-            if (example.timer) {
+        val fold = WindowFold(example.vertical, centre, centre, separating = true)
+        if (example.timer) {
+            MomentumWindow(fold) {
                 TimeSessionScreen(18, saveFailed = false, appearance = DemoReadingTime.sessionAppearance(), onDone = onDone)
-            } else {
-                var state by remember { mutableStateOf(demoHistory(FixtureTodayKey)) }
-                var reminders by remember { mutableStateOf(ReminderSettings()) }
-                var request by remember {
-                    mutableStateOf<AppNavigationRequest?>(AppNavigationRequest(AppDestination.Checklist, checklistId = DemoCareChecklist.id))
-                }
-                MomentumApp(
-                    state = state,
-                    onStateChange = { state = it; true },
-                    onActivitySave = { ViewWrite.NotStored },
-                    reminderSettings = reminders,
-                    onReminderSettingsChange = { reminders = it; true },
-                    requestedNavigation = request,
-                    onDestinationConsumed = { request = null },
-                    timeSessions = remember { galleryTimeSessions() },
+            }
+        } else {
+            var state by remember { mutableStateOf(demoHistory(FixtureTodayKey)) }
+            var reminders by remember { mutableStateOf(ReminderSettings()) }
+            var request by remember {
+                mutableStateOf<AppNavigationRequest?>(
+                    if (example == AdaptiveExample.BookSettings) AppNavigationRequest(AppDestination.Settings)
+                    else AppNavigationRequest(AppDestination.Checklist, checklistId = DemoCareChecklist.id),
                 )
             }
+            MomentumApp(
+                state = state,
+                windowFold = fold,
+                onStateChange = { state = it; true },
+                onActivitySave = { ViewWrite.NotStored },
+                reminderSettings = reminders,
+                onReminderSettingsChange = { reminders = it; true },
+                requestedNavigation = request,
+                onDestinationConsumed = { request = null },
+                timeSessions = remember { galleryTimeSessions() },
+            )
         }
     }
 }
@@ -71,3 +77,7 @@ private fun TabletopPreview() = WorkoutTrackerTheme { AdaptiveSpecimen(AdaptiveE
 @Preview(widthDp = 640, heightDp = 880)
 @Composable
 private fun TabletopTimerPreview() = WorkoutTrackerTheme { AdaptiveSpecimen(AdaptiveExample.TabletopTimer) }
+
+@Preview(widthDp = 890, heightDp = 626)
+@Composable
+private fun BookSettingsPreview() = WorkoutTrackerTheme { AdaptiveSpecimen(AdaptiveExample.BookSettings) }
