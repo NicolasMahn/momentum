@@ -2,10 +2,10 @@
     <string name="examples_question">Was möchtest du erfassen?</string>
     <string name="example_habits">Tägliche Routinen</string>
     <string name="example_exams">Für Prüfungen lernen</string>
-    <string name="example_piano_practice">Klavier üben</string>
+    <string name="example_instrument_practice">Instrument üben</string>
     <string name="example_jonas">Jonas’ Alltag</string>
     <string name="example_lena">Lenas Lernplan</string>
-    <string name="example_mara">Mara übt Klavier</string>
+    <string name="example_mara">Maras Übungsplan</string>
     <string name="example_strength">Krafttraining</string>
     <string name="example_sam">Sams Training</string>
     <string name="example_full_body">Ganzkörperroutine · Tag A und B</string>
@@ -36,7 +36,7 @@
     <string name="example_practice">Übungsroutine</string>
     <string name="example_scales">Tonleitern spielen</string>
     <string name="example_piece">Ein Stück üben</string>
-    <string name="example_piano">Klavier</string>
+    <string name="example_practice_time">Übungszeit</string>
     <string name="example_progress">Fortschritt</string>
     <string name="example_session">Wie lief das Üben?</string>
     <string name="examples_measurement">Messung in %s</string>

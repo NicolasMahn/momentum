@@ -2,10 +2,10 @@
     <string name="examples_question">What do you want to track?</string>
     <string name="example_habits">Daily habits</string>
     <string name="example_exams">Exam prep</string>
-    <string name="example_piano_practice">Piano practice</string>
+    <string name="example_instrument_practice">Play an instrument</string>
     <string name="example_jonas">Jonas’s daily habits</string>
     <string name="example_lena">Lena’s study routine</string>
-    <string name="example_mara">Mara’s piano practice</string>
+    <string name="example_mara">Mara’s practice plan</string>
     <string name="example_strength">Strength training</string>
     <string name="example_sam">Sam at the gym</string>
     <string name="example_full_body">Full body · Days A and B</string>
@@ -36,7 +36,7 @@
     <string name="example_practice">Practice routine</string>
     <string name="example_scales">Play scales</string>
     <string name="example_piece">Work on a piece</string>
-    <string name="example_piano">Piano</string>
+    <string name="example_practice_time">Practice time</string>
     <string name="example_progress">Progress</string>
     <string name="example_session">How did practice go?</string>
     <string name="examples_measurement">Measure in %s</string>

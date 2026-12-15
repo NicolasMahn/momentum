@@ -63,7 +63,7 @@ internal sealed class ExampleView(val label: String, val icon: ViewIcon) {
 internal enum class Example(val topic: Int, val title: Int, val friend: MoFriend) {
     Jonas(R.string.example_habits, R.string.example_jonas, MoFriend.Jonas),
     Lena(R.string.example_exams, R.string.example_lena, MoFriend.Lena),
-    Mara(R.string.example_piano_practice, R.string.example_mara, MoFriend.Mara),
+    Mara(R.string.example_instrument_practice, R.string.example_mara, MoFriend.Mara),
     Sam(R.string.example_strength, R.string.example_sam, MoFriend.Sam),
     ;
 
@@ -85,7 +85,7 @@ internal enum class Example(val topic: Int, val title: Int, val friend: MoFriend
         Mara -> listOf(
             ExampleView.Checklist(text(R.string.example_practice), ViewIcon.Calendar, listOf(text(R.string.example_scales), text(R.string.example_piece))),
             ExampleView.Questions(text(R.string.example_progress), ViewIcon.Star, text(R.string.example_session), DefaultAnswerLabels.map(text)),
-            ExampleView.Timer(text(R.string.example_piano), ViewIcon.Music, 90),
+            ExampleView.Timer(text(R.string.example_practice_time), ViewIcon.Music, 90),
         )
         Sam -> listOf(
             ExampleView.Strength(text(R.string.example_strength), text(R.string.builtin_gym)) { ids ->
