@@ -159,6 +159,46 @@ class BackupCompatibilityTest {
         rejected { requireTrackerRestored(before, current()) }
     }
 
+    @Test fun anExerciseCanAskForItsFirstWeightButCannotSilentlyLoseOne() {
+        fun lift(root: JSONObject) = root.getJSONObject("activity").getJSONArray("activities").getJSONObject(0)
+            .getJSONObject("routine").getJSONArray("days").getJSONObject(0).getJSONArray("exercises").getJSONObject(0)
+        val blank = current()
+        lift(blank).put("stepKg", 2.5).getJSONObject("start").put("askForWeight", true)
+        val archive = BackupArchive.decode(BackupArchive.encode(tracker(blank.toString())))
+        validateRestoreCompatibility(archive)
+        val restored = AppStateJsonCodec.decodeVersion32(archive.stores.getValue(trackerStore).getValue(trackerKey))
+        val load = requireNotNull(restored.activity?.routineExercise("pull")?.weight)
+        assertNull(load.startKg)
+        assertEquals(2.5, load.stepKg, 0.0)
+
+        val zero = JSONObject(blank.toString())
+        lift(zero).getJSONObject("start").put("weightKg", 0.0).remove("askForWeight")
+        validateRestoreCompatibility(tracker(zero.toString()))
+        rejected { requireTrackerRestored(zero, blank) }
+        rejected { requireTrackerRestored(blank, zero) }
+        val invalid: List<(JSONObject) -> Unit> = listOf(
+            { it.getJSONObject("start").remove("askForWeight") },
+            { it.getJSONObject("start").put("askForWeight", "true") },
+            { it.getJSONObject("start").put("weightKg", 0.0) },
+            { it.remove("stepKg") },
+        )
+        invalid.forEach { change ->
+            val broken = JSONObject(blank.toString())
+            change(lift(broken))
+            rejected { validateRestoreCompatibility(tracker(broken.toString())) }
+        }
+    }
+
+    @Test fun theDurationChoiceOfEachSportMustSurviveARestore() {
+        fun first(json: JSONObject) = json.getJSONObject("activity").getJSONArray("activities").getJSONObject(0)
+        val old = current().also { first(it).remove("durationMode") }
+        val custom = current().also { first(it).put("durationMode", "off") }
+        requireTrackerRestored(old, current())
+        rejected { requireTrackerRestored(old, custom) }
+        rejected { requireTrackerRestored(custom, current()) }
+        rejected { requireTrackerRestored(custom, old) }
+    }
+
     @Test fun moPoliciesArePreservedForAllSixTrackerKinds() {
         fun policies(json: JSONObject): List<JSONObject> = listOf(json.getJSONObject("activity"), json.getJSONObject("substances")) +
             listOf("checklists", "measurements", "questions", "time").map { json.getJSONArray(it).getJSONObject(0) }

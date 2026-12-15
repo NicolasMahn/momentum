@@ -135,6 +135,8 @@ internal class TrackerSettingsHost(
     val reminderRow: @Composable (TrackerReminderRow, (Boolean) -> Unit) -> Unit,
     val sendTest: (() -> Boolean) -> Unit,
     private val saveWithAccess: (TrackerReminderRef, () -> ViewWrite, () -> ViewWrite) -> ViewWrite,
+    /** Reopen this unsaved example entry in the same form that made it. */
+    val exampleEntry: TrackerRef? = null,
 ) {
     fun setupReminders(typeId: TrackerTypeId) = SetupReminders(remindersAllowed, bedtime, daysOff) { id, label, checkpoint, tag, change ->
         val target = TrackerReminderRef(TrackerRef(typeId, id), checkpoint.id)

@@ -15,6 +15,7 @@ import de.nicolasmahn.momentum.domain.checklist.ChecklistProgress
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.isInUse
 import de.nicolasmahn.momentum.domain.checklist.recordJudgedOn
+import de.nicolasmahn.momentum.domain.checklist.saveChecklist
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
@@ -22,6 +23,7 @@ import de.nicolasmahn.momentum.feature.checklist.ChecklistScreen
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.settings.ChecklistEditor
+import de.nicolasmahn.momentum.feature.settings.ChecklistExample
 import de.nicolasmahn.momentum.feature.settings.ChecklistSetup
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.reminder.sendTestReminder
@@ -115,7 +117,15 @@ internal class ChecklistTrackerModule(
 
         @Composable override fun Setup(host: TrackerSettingsHost) {
             val context = LocalContext.current
+            val entry = host.exampleEntry?.let { ref -> state.checklists.single { it.id == ref.id } }
             ChecklistSetup(
+                example = entry?.let { original ->
+                    ChecklistExample(
+                        original,
+                        apply = { onStateChange(original.id, state.saveChecklist(it)) },
+                        delete = { onDelete(original.id) },
+                    )
+                },
                 starter = { starter(context.getString(R.string.checklist_new_label)) },
                 today = host.today,
                 onCreate = onCreate,

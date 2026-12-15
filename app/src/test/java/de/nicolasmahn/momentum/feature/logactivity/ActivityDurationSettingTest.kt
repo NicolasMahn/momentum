@@ -15,6 +15,7 @@ import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.BoulderingActivityId
 import de.nicolasmahn.momentum.domain.activity.CyclingActivityId
+import de.nicolasmahn.momentum.domain.activity.DurationLogging
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
 import de.nicolasmahn.momentum.domain.activity.routine.ExerciseLog
 import de.nicolasmahn.momentum.domain.activity.routine.LoggedSet
@@ -99,6 +100,28 @@ class ActivityDurationSettingTest {
 
         logDurations(false)
         assertNoField()
+    }
+
+    @Test
+    fun durationFollowsTheSportIncludingWhenARecordedRoutineIsOpenedFromHistory() {
+        val rules = testActivityConfiguration()
+        state = state.withActivity(rules.copy(activities = rules.activities.map {
+            if (it.id == GymActivityId) it.copy(duration = DurationLogging.On) else it
+        }))
+        show()
+        compose.onNodeWithTag("activity_duration").assertExists()
+        click("activity_choice_cycling")
+        assertNoField()
+        click("activity_history_$recordedDay")
+        click("activity_entry_edit_workout:$recordedDay-A")
+        compose.onNodeWithTag("activity_duration").assertExists()
+        assertTrue(shows("50"))
+        click("gym_change_plan")
+        click("activity_choice_cycling")
+        assertNoField()
+        click("activity_save")
+        assertEquals(null, state.activityEntries.single { it.activityId == CyclingActivityId }.durationMinutes)
+        assertEquals(50, state.sessions.single().durationMinutes)
     }
 
     @Test

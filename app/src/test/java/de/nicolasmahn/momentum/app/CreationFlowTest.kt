@@ -27,6 +27,7 @@ import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.applyingActivityEdits
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
+import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit
 import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
@@ -40,6 +41,8 @@ import de.nicolasmahn.momentum.domain.measurement.applyingMeasurementEdits
 import de.nicolasmahn.momentum.domain.measurement.withWeight
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
+import de.nicolasmahn.momentum.feature.settings.Example
+import de.nicolasmahn.momentum.feature.settings.ExamplePreview
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.feature.weight.transcript
@@ -159,6 +162,38 @@ class CreationFlowTest {
         compose.waitForIdle()
         click("checklist_setup_create")
         assertEquals(listOf("Water", "Prune"), state.checklists.single().items.map { it.label })
+    }
+
+    @Test
+    fun reopeningAnExampleAfterAnOvernightRuleChangeKeepsEachItemOnceWithItsCurrentRule() {
+        val example = Example.Jonas
+        val draft = AppState().previewExample(example.views(::string), today.minusDays(1))
+        val list = draft.state.checklists.single()
+        val target = ChecklistTarget.PerWeek(2)
+        val edit = ChecklistEdit.SetItemTarget(list.items.first().id, target)
+        state = draft.state.applyingEdits(list.id, listOf(edit), today)
+        assertEquals(2, state.checklists.single().items.count { it.id == list.items.first().id })
+        fun change(updated: AppState): Boolean {
+            state = updated
+            return true
+        }
+        compose.setContent {
+            WorkoutTrackerTheme {
+                MomentumApp(
+                    state = state,
+                    featureVisibility = draft.visibility,
+                    onStateChange = ::change,
+                    onActivitySave = ActivitySaveNotExpected,
+                    examplePreview = ExamplePreview(example, state, 3, {}, ::change) { false },
+                )
+            }
+        }
+        compose.onNodeWithText(list.label).performClick()
+        compose.onNodeWithTag("checklist_setup_item_0_1").assertTextContains(list.items.last().label)
+        click("checklist_setup_create")
+        val items = state.checklists.single().items
+        assertEquals(list.items.map { it.id }, items.map { it.id })
+        assertEquals(target, items.first().target)
     }
 
     @Test
@@ -285,10 +320,16 @@ class CreationFlowTest {
         return restoration
     }
 
+    private fun startRunningActivity() {
+        click("start_scratch")
+        click("settings_activity_new")
+        click("new_activity_Running")
+    }
+
     @Test
     fun retryingJustTheWorkoutTimeKeepsTheReminderOff() {
         startWithFirstWriteFailing(reminder = true)
-        click("example_Sam")
+        startRunningActivity()
         click("new_activity_details_reminders")
         click("settings_workout_time")
         compose.onNodeWithContentDescription("17 hours").performSemanticsAction(SemanticsActions.OnClick)
@@ -310,7 +351,7 @@ class CreationFlowTest {
     fun retryingTheWorkoutReminderOnlySavesThePendingChange() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         val restore = startWithFirstWriteFailing(reminder = true)
-        click("example_Sam")
+        startRunningActivity()
         click("new_activity_details_reminders")
         compose.onNodeWithTag("settings_workout_reminder").assertIsOff()
         compose.onNodeWithTag("settings_workout_reminder_test").assertDoesNotExist()
@@ -406,9 +447,9 @@ class CreationFlowTest {
     }
 
     @Test
-    fun samsSavedActivityCanStillBeShownAfterRestartWithoutSavingItAgain() {
+    fun aSavedActivityCanStillBeShownAfterRestartWithoutSavingItAgain() {
         val restoration = startWithFirstWriteFailing()
-        click("example_Sam")
+        startRunningActivity()
         click("new_activity_create")
         assertEquals(1, requireNotNull(state.activity).activities.size)
         restoration.emulateSavedInstanceStateRestore()

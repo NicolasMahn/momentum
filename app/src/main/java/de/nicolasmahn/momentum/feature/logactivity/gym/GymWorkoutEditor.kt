@@ -360,7 +360,7 @@ private fun ExerciseEntryCard(
         }
 
         val presets = listOfNotNull(
-            lastWorkoutSummary?.let {
+            lastWorkoutSummary?.takeIf { !exercise.weighted || it.averageWeightKg != null }?.let {
                 Preset(
                     label = stringResource(R.string.activity_gym_preset_last),
                     icon = Icons.Rounded.History,

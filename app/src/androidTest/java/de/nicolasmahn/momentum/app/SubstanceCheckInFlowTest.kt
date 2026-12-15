@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.app
 
+import android.Manifest
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.time.currentDateKey
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
@@ -68,6 +71,11 @@ class SubstanceCheckInFlowTest {
 
     @Test
     fun changingRemindersPreservesAnExistingLoggingStreak() {
+        // This flow edits a reminder. A clean install would open the system permission dialog over the streak tab.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
         val today = LocalDate.parse(currentDateKey())
         val logging = SubstanceSettings.Legacy.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today)
         state = AppState(substances = logging)

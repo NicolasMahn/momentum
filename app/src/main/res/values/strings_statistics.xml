@@ -154,9 +154,12 @@
     <string name="statistics_export_activity_routine">- %s routine, days taken in turn:</string>
     <!-- %1$s: the routine day; %2$s: its exercises. -->
     <string name="statistics_export_routine_day">- %1$s: %2$s</string>
-    <!-- %1$s: exercise; %2$d: sets; %3$d to %4$d: reps; %5$s: starting weight; %6$s: step. -->
-    <string name="statistics_export_exercise_weight">%1$s, %2$d sets of %3$d to %4$d reps, started at %5$s kg, steps of %6$s kg</string>
-    <string name="statistics_export_exercise">%1$s, %2$d sets of %3$d to %4$d reps</string>
+    <plurals name="statistics_export_exercise">
+        <item quantity="one">%1$s, %2$d set of %3$d to %4$d reps</item>
+        <item quantity="other">%1$s, %2$d sets of %3$d to %4$d reps</item>
+    </plurals>
+    <string name="statistics_export_exercise_step">%1$s, steps of %2$s kg</string>
+    <string name="statistics_export_exercise_weight">%1$s, started at %2$s kg, steps of %3$s kg</string>
     <string name="statistics_export_activity_header">| Date | Activity | Result |</string>
     <!-- %1$s: the activity; %2$s: the routine day. -->
     <string name="statistics_export_session">%1$s, %2$s</string>

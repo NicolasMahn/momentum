@@ -1,3 +1,6 @@
-Starte mit einem Beispiel oder richte alles selbst ein. Wähle, was auf die Startseite kommt. Neue Einträge bekommen kräftigere Farben. Ändere Antworten und Erinnerungen, teile Checklisten nach Tageszeit auf und wähle pro Sportart ein Symbol und eine Routine. Nach drei Tagen mit Einträgen fragt Momentum bis zu zweimal nach einer Sicherung.
-Lege im Streak je Substanz Tage ohne Konsum fest, etwa Sonntag und einen weiteren Tag.
-Die Streak-Seite zeigt, wenn deine Wochenminuten erreicht sind.
+Vergleiche, bearbeite und ergänze Beispiele. „Auswahl speichern“ übernimmt nur eingeschaltete Einträge. Ändere das Symbol neben dem Titel.
+
+Maras Übungsplan passt zu jedem Instrument. Sams Ganzkörpertraining wechselt zwischen Tag A und B. Passe Übungen, Sätze und Wiederholungen an. Pro Sportart kannst du eine Routine anlegen und die Dauer erfassen.
+
+Lege bei den Substanzen unter „Streak“ Tage ohne Konsum fest.
+Die Streak-Seite zeigt, ob du dein Wochenziel in Minuten erreicht hast.

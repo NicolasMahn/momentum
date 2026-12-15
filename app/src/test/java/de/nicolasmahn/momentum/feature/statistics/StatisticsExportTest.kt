@@ -7,6 +7,9 @@ import de.nicolasmahn.momentum.domain.ActivityTrackerRef
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
+import de.nicolasmahn.momentum.domain.activity.ActivityEdit
+import de.nicolasmahn.momentum.domain.activity.applyEdit
+import de.nicolasmahn.momentum.domain.activity.routine.ExerciseWeight
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
 import de.nicolasmahn.momentum.domain.activity.withActivity
@@ -157,6 +160,18 @@ class StatisticsExportTest {
         assertLine(export, "| 2026-10-06 |  | rest day |")
         assertLine(export, "| 2026-10-07 |  | rest day |")
         assertLine(export, "| 2026-10-08 |  | missed |")
+    }
+
+    @Test fun anOpenStartingWeightExportsTheStepWithoutInventingALoad() {
+        fun plan(sets: Int): String {
+            val gym = requireNotNull(state.activity).applyEdit(
+                ActivityEdit.SetExerciseNumbers("bench_press", sets, 8..10, ExerciseWeight(null, 2.5), 8),
+                today,
+            )
+            return export(state = state.copy(activity = gym))
+        }
+        assertTrue("Bench Press, 3 sets of 8 to 10 reps, steps of 2.5 kg" in plan(3))
+        assertTrue("Bench Press, 1 set of 8 to 10 reps, steps of 2.5 kg" in plan(1))
     }
 
     /** A walk with no time logged, then a timed gym visit: the minutes stay with the gym. */

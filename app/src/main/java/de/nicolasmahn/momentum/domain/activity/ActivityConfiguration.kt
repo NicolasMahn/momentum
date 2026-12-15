@@ -65,7 +65,7 @@ data class ActivityConfiguration(
     val activities: List<ListedActivity>,
     val mo: TrackerMoPolicy = TrackerMoPolicy(enabled = true),
     /**
-     * Whether logging an activity asks how long it took. It decides what the screen offers and
+     * The default for an activity without its own choice. It decides what the screen offers and
      * nothing else: a duration an entry or a session already holds stays with it either way, and
      * no day, week or token is judged by one.
      */
@@ -90,6 +90,8 @@ data class ActivityConfiguration(
         val exerciseIds = activities.flatMap { activity -> activity.routine?.days.orEmpty().flatMap { day -> day.exercises.map { it.id } } }
         require(exerciseIds.distinct().size == exerciseIds.size) { "Two exercises share an ID." }
     }
+
+    fun logsDurationFor(activity: ListedActivity?): Boolean = activity?.duration?.enabled ?: logsDuration
 
     /** The one ID Activity is stored under ([ActivityViewId]); there is no second configuration of its kind. */
     override val id: String get() = ActivityViewId
@@ -304,6 +306,7 @@ data class ListedActivity(
     val removed: Boolean = false,
     /** Null for an activity that never had a routine; one whose routine was removed keeps it with every day marked removed. */
     val routine: Routine? = null,
+    val duration: DurationLogging = DurationLogging.Default,
 ) {
     init {
         requireId(id)
@@ -316,6 +319,13 @@ data class ListedActivity(
     fun day(dayId: String): RoutineDay? = routine?.day(dayId)
 
     fun exercise(exerciseId: String): RoutineExercise? = routine?.exercise(exerciseId)
+}
+
+/** Existing activities follow the tracker setting until a person chooses otherwise. */
+enum class DurationLogging(val storageId: String, val enabled: Boolean?) {
+    Default("default", null),
+    On("on", true),
+    Off("off", false),
 }
 
 /** The routine day next in turn for this activity, by its own sessions among [sessions]; null while it offers no routine. */

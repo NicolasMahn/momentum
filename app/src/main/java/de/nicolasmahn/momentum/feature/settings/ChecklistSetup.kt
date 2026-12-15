@@ -31,6 +31,8 @@ import de.nicolasmahn.momentum.domain.checklist.applyingEdits
 import de.nicolasmahn.momentum.domain.checklist.asSchedule
 import de.nicolasmahn.momentum.domain.checklist.checkpointIds
 import de.nicolasmahn.momentum.domain.checklist.freshId
+import de.nicolasmahn.momentum.domain.checklist.isAt
+import de.nicolasmahn.momentum.domain.checklist.liveItems
 import de.nicolasmahn.momentum.domain.checklist.startedOn
 import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.feature.checklist.presentation
@@ -39,11 +41,15 @@ import java.time.LocalDate
 
 /** Rules attach to the same item while its name is typed or its checkpoint moves. */
 internal class ChecklistSetupState(starter: ChecklistConfiguration) {
-    var starter by mutableStateOf(starter)
+    var starter by mutableStateOf(starter.copy(items = emptyList()))
         private set
     var name by mutableStateOf<String?>(starter.label)
     private data class Row(val id: String, val text: String)
-    private var rows by mutableStateOf<Map<String, List<Row>>>(emptyMap())
+    private var rows by mutableStateOf(
+        starter.checkpoints.associate { point ->
+            point.id to starter.items.filter { it.isAt(point) }.map { Row(it.id, it.label) }
+        }.filterValues { it.isNotEmpty() },
+    )
 
     var items: Map<String, List<String>>
         get() = rows.mapValues { (_, entries) -> entries.map { it.text } }
@@ -74,7 +80,7 @@ internal class ChecklistSetupState(starter: ChecklistConfiguration) {
             val schedule = starter.asSchedule(at = draft.checkpoints.single().at)
             schedule.copy(checkpoints = schedule.checkpoints.mapIndexed { i, point -> point.copy(label = if (i == 0) morning else evening) })
         } else {
-            val next = starter.checkpoints.first().copy(id = freshId("cpt", starter.checkpointIds), label = null, at = NewCheckpointTime)
+            val next = starter.checkpoints.first().copy(id = freshId("cpt", starter.checkpointIds), label = null, at = NewCheckpointTime, remind = false)
             starter.copy(checkpoints = starter.checkpoints + next)
         }
     }
@@ -86,7 +92,7 @@ internal class ChecklistSetupState(starter: ChecklistConfiguration) {
             // An enabled reminder owns its displayed time, even if the person accepted the default.
             val reminder = draft.checkpoints.find { it.id == point.id && it.remind }
             val single = point.copy(label = null, at = reminder?.at ?: StarterCheckpointTime)
-            starter.copy(icon = ViewIcon.Checklist, checkpoints = listOf(single))
+            starter.copy(icon = if (starter.icon == ViewIcon.Schedule) ViewIcon.Checklist else starter.icon, checkpoints = listOf(single))
         } else starter.copy(checkpoints = remaining)
         items = items - id
     }
@@ -137,6 +143,13 @@ internal class ChecklistSetupState(starter: ChecklistConfiguration) {
     }
 }
 
+/** Only example drafts have no record history and can replace their items as a whole. */
+internal class ChecklistExample(
+    val original: ChecklistConfiguration,
+    val apply: (ChecklistConfiguration) -> Boolean,
+    val delete: () -> Boolean,
+)
+
 @Composable
 internal fun ChecklistSetup(
     starter: () -> ChecklistConfiguration,
@@ -151,15 +164,21 @@ internal fun ChecklistSetup(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
+    example: ChecklistExample? = null,
 ) {
-    val state = rememberSaveable(saver = ChecklistSetupState.Saver) { ChecklistSetupState(starter()) }
-    val starter = remember(state.starter, state.items, state.name, today) {
-        state.starter.startedOn(today)
-            .copy(label = state.name ?: state.starter.label)
-            .applyingEdits(state.itemEdits(), today)
+    // A rule changed after 04:00 can leave two dated versions of the same draft item.
+    val original = example?.original?.let { it.copy(items = it.liveItems(today)) }
+    val state = rememberSaveable(saver = ChecklistSetupState.Saver) { ChecklistSetupState(original ?: starter()) }
+    val starter = remember(state.starter, state.items, state.name, today, original) {
+        val base = if (original == null) state.starter.startedOn(today) else state.starter
+        val list = base.copy(label = state.name ?: base.label).applyingEdits(state.itemEdits(), today)
+        // The text fields own names and grouping. A row keeps the rules set in earlier visits.
+        if (original == null) list else list.copy(items = list.items.map { row ->
+            original.items.find { it.id == row.id }?.copy(label = row.label, checkpoints = row.checkpoints) ?: row
+        })
     }
     val form = rememberSaveable(saver = ChecklistDraft.Saver) {
-        ChecklistDraft(starter, edits = listOf(ChecklistEdit.JoinRewards))
+        ChecklistDraft(starter, edits = if (original == null) listOf(ChecklistEdit.JoinRewards) else emptyList())
     }
     form.follow(starter)
     val draft = form.draft(today, emptySet())
@@ -170,7 +189,8 @@ internal fun ChecklistSetup(
         testTag = "checklist_setup",
         pageKey = SettingsPage.NewChecklist.key,
         colors = draft.presentation().colors,
-        unsavedWork = state.touched || draft != starter.applyingEdits(listOf(ChecklistEdit.JoinRewards), today),
+        unsavedWork = if (original == null) state.touched || draft != starter.applyingEdits(listOf(ChecklistEdit.JoinRewards), today)
+            else state.name == null || draft != original,
         discard = DiscardQuestion(
             title = stringResource(R.string.checklist_setup_discard_title),
             message = stringResource(R.string.checklist_setup_discard_message),
@@ -179,20 +199,27 @@ internal fun ChecklistSetup(
         onLeaveAnswered = onLeaveAnswered,
         onUnsavedWorkChange = onUnsavedWorkChange,
         error = (error?.let { stringResource(it) } ?: message)?.let { BarLine(it, "checklist_setup_error") },
+        icon = SetupIcon(draft.icon, if (state.split) ScheduleIcons else ChecklistIcons) {
+            form.edit(ChecklistEdit.SetIcon(it), today, emptySet())
+        },
         title = {
             SetupTitle(
                 title = state.name,
                 suggested = state.name == state.starter.label,
                 label = stringResource(R.string.setup_title_checklist),
-                identity = draft.presentation(),
                 testTag = "checklist_setup_name",
                 onChange = { state.name = it },
             )
         },
         createLabel = stringResource(R.string.checklist_setup_create),
+        editingExample = example != null,
+        delete = exampleDelete("checklist_setup", example?.original?.label ?: starter.label, example?.delete) {
+            if (it) onClose(starter.id) else error = R.string.checklist_editor_delete_failed
+        },
         canCreate = state.waitingFor == null,
         onCreate = {
-            if (state.create(today, form.edits, onCreate)) onClose(state.starter.id) else error = R.string.checklist_error_save_failed
+            val applied = example?.apply?.invoke(draft) ?: state.create(today, form.edits, onCreate)
+            if (applied) onClose(starter.id) else error = R.string.checklist_error_save_failed
         },
         modifier = modifier,
         details = SetupDetails(
@@ -248,6 +275,7 @@ internal fun ChecklistSetup(
                     values = state.items[point.id].orEmpty(),
                     onChange = { state.items = state.items + (point.id to it) },
                     label = stringResource(R.string.checklist_editor_add_item),
+                    filledLabel = stringResource(R.string.checklist_editor_item_name),
                     testTag = "checklist_setup_item_$index",
                 )
             }

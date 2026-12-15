@@ -4,16 +4,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.app.AppDestination
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,6 +47,25 @@ class ActivitySettingsSpecimensTest {
     private fun show(name: String) {
         shown = specimens.getValue(name)
         compose.waitForIdle()
+    }
+
+    @Test
+    fun tappingTheLabelOrSwitchTogglesOnlyThatSportsDuration() {
+        val setup = specimens.getValue("ActivitySetup, adding a routine and logging duration")
+        compose.setContent { WorkoutTrackerTheme { setup.content() } }
+
+        val gym = compose.onNodeWithTag("new_activity_Dumbbell_logs_duration")
+        val jogging = compose.onNodeWithTag("new_activity_Running_logs_duration")
+        val routine = compose.onNodeWithTag("new_activity_Dumbbell_routine")
+        gym.performScrollTo().assertIsOff().assertContentDescriptionEquals("Gym, Log how long it took")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        assertEquals(routine.fetchSemanticsNode().size.width, gym.fetchSemanticsNode().size.width)
+        gym.performTouchInput { click(Offset(36.dp.toPx(), centerY)) }
+        gym.assertIsOn()
+        gym.performTouchInput { click(Offset(width - 36.dp.toPx(), centerY)) }
+        gym.assertIsOff()
+        jogging.assertIsOn()
+        routine.assertContentDescriptionEquals("Gym, Add a routine")
     }
 
     @Test
@@ -83,6 +111,6 @@ class ActivitySettingsSpecimensTest {
         show("IconGrid, the longest labels on one line in English and German, at full width and at 320 dp")
         compose.onNodeWithTag("gallery_icons_narrow_de_icon_martial_arts").assertTextContains("Kampfsport")
         show("SettingsLinkRow, an icon in a color, a line kept at its tallest, and an action")
-        compose.onNodeWithTag("gallery_link_plain").assertTextContains("Cycling").assertTextContains("No routine")
+        compose.onNodeWithTag("gallery_link_plain").assertTextContains("Cycling").assertTextContains("Add a routine")
     }
 }

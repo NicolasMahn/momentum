@@ -1,15 +1,26 @@
 <resources>
     <string name="examples_question">Was möchtest du erfassen?</string>
-    <string name="examples_browse">Tippe auf ein Beispiel und wähle, was auf deine Startseite kommt.</string>
     <string name="example_habits">Tägliche Routinen</string>
     <string name="example_exams">Für Prüfungen lernen</string>
-    <string name="example_piano_practice">Klavier üben</string>
-    <string name="example_running_topic">Lauftraining</string>
+    <string name="example_instrument_practice">Instrument üben</string>
     <string name="example_jonas">Jonas’ Alltag</string>
     <string name="example_lena">Lenas Lernplan</string>
-    <string name="example_mara">Mara übt Klavier</string>
-    <string name="example_sam">Sam joggt</string>
-    <string name="example_running">Joggen an drei Tagen pro Woche</string>
+    <string name="example_mara">Maras Übungsplan</string>
+    <string name="example_strength">Krafttraining</string>
+    <string name="example_sam">Sams Training</string>
+    <string name="example_full_body">Ganzkörperroutine · Tag A und B</string>
+    <string name="example_strength_source">Vorlage nach Jeremy Ethier. Deine Gewichte trägst du selbst ein.</string>
+    <string name="example_bench_press">Bankdrücken mit Langhantel</string>
+    <string name="example_back_squat">Kniebeugen mit Langhantel</string>
+    <string name="example_pull_ups">Klimmzüge</string>
+    <string name="example_leg_curl">Beinbeugen im Liegen mit Kurzhantel</string>
+    <string name="example_overhead_press">Schulterdrücken im Stehen</string>
+    <string name="example_face_pulls">Face Pulls</string>
+    <string name="example_deadlift">Kreuzheben mit Langhantel</string>
+    <string name="example_incline_press">Schrägbankdrücken mit Kurzhanteln</string>
+    <string name="example_split_squat">Bulgarische Kniebeugen (je Bein)</string>
+    <string name="example_row">Rudern mit Brustauflage</string>
+    <string name="example_lateral_raise">Seitheben mit Kurzhanteln</string>
     <string name="example_evening">Abendroutine</string>
     <string name="example_brush">Zähne putzen</string>
     <string name="example_floss">Zahnseide benutzen</string>
@@ -25,15 +36,16 @@
     <string name="example_practice">Übungsroutine</string>
     <string name="example_scales">Tonleitern spielen</string>
     <string name="example_piece">Ein Stück üben</string>
-    <string name="example_piano">Klavier</string>
+    <string name="example_practice_time">Übungszeit</string>
     <string name="example_progress">Fortschritt</string>
     <string name="example_session">Wie lief das Üben?</string>
-    <string name="examples_choose">Lass angehakt, was du erfassen möchtest. Auch „%1$s“ speichert deine Auswahl.</string>
     <string name="examples_measurement">Messung in %s</string>
     <plurals name="examples_week">
         <item quantity="one">%d Minute pro Woche</item>
         <item quantity="other">%d Minuten pro Woche</item>
     </plurals>
-    <string name="examples_create">Auswahl erstellen (%d)</string>
-    <string name="examples_customize">Beispiel anpassen</string>
+    <string name="examples_add">Zum Entwurf hinzufügen</string>
+    <string name="examples_delete_message">Dieser Eintrag wird aus deinem Entwurf entfernt.</string>
+    <string name="examples_apply">Übernehmen</string>
+    <string name="examples_create">Auswahl speichern\u00a0(%d)</string>
 </resources>

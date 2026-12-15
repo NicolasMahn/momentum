@@ -39,6 +39,7 @@ import de.nicolasmahn.momentum.domain.measurement.starterMeasurement
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -95,7 +96,10 @@ import de.nicolasmahn.momentum.feature.time.words
 import de.nicolasmahn.momentum.feature.time.TimeHistory
 import de.nicolasmahn.momentum.feature.settings.BackupWarning
 import de.nicolasmahn.momentum.feature.settings.ChecklistEditor
+import de.nicolasmahn.momentum.feature.settings.RewardRuleSteppers
+import de.nicolasmahn.momentum.domain.checklist.ChecklistRewards
 import de.nicolasmahn.momentum.feature.settings.HuePicker
+import de.nicolasmahn.momentum.feature.settings.ChecklistExample
 import de.nicolasmahn.momentum.feature.settings.ChecklistSetup
 import de.nicolasmahn.momentum.feature.settings.SetupReminders
 import de.nicolasmahn.momentum.domain.checklist.applyingEdits
@@ -646,7 +650,18 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
         GallerySpecimen("ChecklistEditor, only log misses") { ChecklistEditorSpecimen(DemoOnlyMissesCareChecklist) },
         // Stored before the last item was guarded, so it has none: its page opens on Items.
         GallerySpecimen("ChecklistEditor, no items yet") { ChecklistEditorSpecimen(DemoSecondChecklist.copy(items = emptyList())) },
+        GallerySpecimen("Streak controls on a narrow phone") {
+            val today = requireNotNull(parseDateKey(FixtureTodayKey))
+            var rewards by remember { mutableStateOf(ChecklistRewards(3, 10)) }
+            Column(Modifier.width(256.dp)) {
+                RewardRuleSteppers(rewards, today, "gallery_rewards") { passes, days ->
+                    rewards = ChecklistRewards(passes, days)
+                    true
+                }
+            }
+        },
         GallerySpecimen("ChecklistSetup") { ChecklistSetupSpecimen() },
+        GallerySpecimen("ChecklistSetup, editing an example") { ChecklistSetupSpecimen(DemoSecondChecklist) },
         GallerySpecimen("SubstanceSettingsPage") { SubstanceSettingsPageSpecimen() },
         GallerySpecimen("SubstanceSettingsPage, weekly goals") { SubstanceSettingsPageSpecimen(ChecklistPage.Streak) },
         GallerySpecimen("MadeMeasurementSettingsPage, Weight, Look") { WeightSettingsPageSpecimen() },
@@ -925,7 +940,7 @@ private fun ChecklistEditorSpecimen(checklist: ChecklistConfiguration, message: 
 
 /** The setup from the starter the app would hand it, over an empty state; Create keeps the result on show. */
 @Composable
-private fun ChecklistSetupSpecimen() {
+private fun ChecklistSetupSpecimen(example: ChecklistConfiguration? = null) {
     val today = requireNotNull(parseDateKey(FixtureTodayKey))
     var created by remember { mutableStateOf<ChecklistConfiguration?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -934,6 +949,7 @@ private fun ChecklistSetupSpecimen() {
                 reminders = SpecimenSetupReminders,
                 mood = null,
                 progress = { it.progressOn(today, { DayRecord() }, HolidaySchedule()) },
+                example = example?.let { ChecklistExample(it, apply = { edited -> created = edited; true }, delete = { created = null; true }) },
                 starter = { AppState().starterChecklist("Checklist", today) },
                 today = today,
                 onCreate = { starter, edits -> created = starter.startedOn(today).applyingEdits(edits, today); true },

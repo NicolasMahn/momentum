@@ -114,7 +114,10 @@ internal fun ActivityLogScreen(
     val openDay = selectedRoutineDayId
         ?.let { dayId -> rules.activityOfDay(dayId)?.let { activity -> OpenRoutineDay(activity, requireNotNull(activity.day(dayId))) } }
         ?.takeIf { (activity, day) -> (hasRoutine && activity.id == selectedActivityId && !day.removed) || state.sessionFor(activity, day, selectedDateKey) != null }
-    val logsDuration = rules.logsDuration
+    // A session opened from history can belong to a removed sport. A name under Other can
+    // also resolve to an existing sport, just as it does when the entry is saved.
+    val durationActivity = openDay?.activity ?: selectedActivity ?: rules.activityNamed(nameText)
+    val logsDuration = rules.logsDurationFor(durationActivity)
     // Without the field nothing typed is read: text the form still holds from before the setting
     // was switched off, or from the record it opened, neither blocks a save nor reaches one.
     val typedDuration = if (logsDuration) durationText else ""

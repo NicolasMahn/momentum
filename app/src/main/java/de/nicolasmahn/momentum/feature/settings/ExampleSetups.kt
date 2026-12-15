@@ -1,140 +1,113 @@
 package de.nicolasmahn.momentum.feature.settings
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
-import de.nicolasmahn.momentum.core.ui.MomentumButton
-import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
-import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
-import de.nicolasmahn.momentum.core.ui.ReservedMessage
+import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.LoggedViewKind
+import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
+import de.nicolasmahn.momentum.domain.activity.routine.Routine
+import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
+import de.nicolasmahn.momentum.domain.checklist.ScheduleEveningTime
+import de.nicolasmahn.momentum.domain.checklist.StarterCheckpointTime
+import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.domain.settings.ViewRef
+import de.nicolasmahn.momentum.domain.viewRefOrNull
 import de.nicolasmahn.momentum.feature.mo.FriendPortrait
 import de.nicolasmahn.momentum.feature.mo.MoFriend
 import de.nicolasmahn.momentum.feature.mo.rememberMoClock
 
-/** Only the selection is remembered. The words become editable tracker content on creation. */
-internal data class ExampleSetup(val views: List<ExampleView>)
+/** An editor in an example only changes the draft. The overview owns the final save. */
+internal val LocalExampleDraft = staticCompositionLocalOf { false }
 
-internal sealed class ExampleView(val label: String) {
-    class Checklist(label: String, val items: List<String>) : ExampleView(label)
-    class Measurement(label: String, val unit: String) : ExampleView(label)
-    class Questions(label: String, val prompt: String, val answers: List<String>) : ExampleView(label)
-    class Timer(label: String, val minutes: Int) : ExampleView(label)
+internal class ExamplePreview(
+    val example: Example,
+    val state: AppState,
+    val selectedCount: Int,
+    val onBack: () -> Unit,
+    val onChange: (AppState) -> Boolean,
+    val onConfirm: () -> Boolean,
+)
+
+/** Use the live configuration so an edited unit, goal or item is reflected immediately. */
+@Composable
+internal fun ExamplePreview.detail(ref: TrackerRef): String? = when (val key = ref.viewRefOrNull()) {
+    is ViewRef.Checklist -> state.checklists.find { it.id == key.id }?.items
+        ?.filter { it.until == null }?.joinToString(" · ") { it.label }?.ifBlank { null }
+    is ViewRef.Logged -> when (key.view.kind) {
+        LoggedViewKind.Measurement -> state.measurements.find { it.id == ref.id }?.unit?.takeIf { it.isNotBlank() }
+            ?.let { stringResource(R.string.examples_measurement, it) }
+        LoggedViewKind.Questions -> state.questions.find { it.id == ref.id }?.questions?.firstOrNull()?.text
+        LoggedViewKind.Time -> state.time.find { it.id == ref.id }?.goal?.current
+            ?.let { pluralStringResource(R.plurals.examples_week, it, it) }
+    }
+    else -> null
+}
+
+internal sealed class ExampleView(val label: String, val icon: ViewIcon) {
+    class Checklist(label: String, icon: ViewIcon, val items: List<String>, val at: CheckpointTime = StarterCheckpointTime) :
+        ExampleView(label, icon)
+    class Measurement(label: String, val unit: String) : ExampleView(label, ViewIcon.Scale)
+    class Questions(label: String, icon: ViewIcon, val prompt: String, val answers: List<String>) : ExampleView(label, icon)
+    class Timer(label: String, icon: ViewIcon, val minutes: Int) : ExampleView(label, icon)
+    class Strength(label: String, val sport: String, val routine: (NamedActivityIds) -> Routine) : ExampleView(label, ViewIcon.Dumbbell)
 }
 
 internal enum class Example(val topic: Int, val title: Int, val friend: MoFriend) {
     Jonas(R.string.example_habits, R.string.example_jonas, MoFriend.Jonas),
     Lena(R.string.example_exams, R.string.example_lena, MoFriend.Lena),
-    Mara(R.string.example_piano_practice, R.string.example_mara, MoFriend.Mara),
+    Mara(R.string.example_instrument_practice, R.string.example_mara, MoFriend.Mara),
+    Sam(R.string.example_strength, R.string.example_sam, MoFriend.Sam),
     ;
 
     fun views(text: (Int) -> String): List<ExampleView> = when (this) {
         Jonas -> listOf(
-            ExampleView.Checklist(text(R.string.example_evening), listOf(text(R.string.example_brush), text(R.string.example_floss))),
+            ExampleView.Checklist(
+                text(R.string.example_evening), ViewIcon.Toothbrush,
+                listOf(text(R.string.example_brush), text(R.string.example_floss)),
+                at = ScheduleEveningTime,
+            ),
             ExampleView.Measurement(text(R.string.example_weight), text(R.string.example_kg)),
-            ExampleView.Timer(text(R.string.example_reading), 180),
+            ExampleView.Timer(text(R.string.example_reading), ViewIcon.Book, 180),
         )
         Lena -> listOf(
-            ExampleView.Timer(text(R.string.example_study), 600),
-            ExampleView.Checklist(text(R.string.example_revision), listOf(text(R.string.example_cards), text(R.string.example_quiz))),
-            ExampleView.Questions(text(R.string.example_focus), text(R.string.example_study_day), DefaultAnswerLabels.map(text)),
+            ExampleView.Checklist(text(R.string.example_revision), ViewIcon.Journal, listOf(text(R.string.example_cards), text(R.string.example_quiz))),
+            ExampleView.Questions(text(R.string.example_focus), ViewIcon.Mind, text(R.string.example_study_day), DefaultAnswerLabels.map(text)),
+            ExampleView.Timer(text(R.string.example_study), ViewIcon.Study, 600),
         )
         Mara -> listOf(
-            ExampleView.Checklist(text(R.string.example_practice), listOf(text(R.string.example_scales), text(R.string.example_piece))),
-            ExampleView.Timer(text(R.string.example_piano), 90),
-            ExampleView.Questions(text(R.string.example_progress), text(R.string.example_session), DefaultAnswerLabels.map(text)),
+            ExampleView.Checklist(text(R.string.example_practice), ViewIcon.Calendar, listOf(text(R.string.example_scales), text(R.string.example_piece))),
+            ExampleView.Questions(text(R.string.example_progress), ViewIcon.Star, text(R.string.example_session), DefaultAnswerLabels.map(text)),
+            ExampleView.Timer(text(R.string.example_practice_time), ViewIcon.Music, 90),
+        )
+        Sam -> listOf(
+            ExampleView.Strength(text(R.string.example_strength), text(R.string.builtin_gym)) { ids ->
+                beginnerRoutine(ids, text)
+            },
         )
     }
 }
 
 @Composable
-internal fun ExampleChoices(onChoose: (Example) -> Unit, onRunning: (() -> Unit)?) {
+internal fun ExampleChoices(onChoose: (Example) -> Unit, offerActivity: Boolean) {
     val resources = LocalResources.current
     val clock = rememberMoClock()
     Example.entries.forEach { option ->
+        if (option == Example.Sam && !offerActivity) return@forEach
         SettingsLinkRow(
             leading = { FriendPortrait(option.friend, Modifier.size(64.dp), clock) },
             title = stringResource(option.topic),
-            summary = option.views(resources::getString).joinToString(" · ") { it.label },
+            summary = if (option == Example.Sam) stringResource(R.string.example_full_body)
+                else option.views(resources::getString).joinToString(" · ") { it.label },
             onClick = { onChoose(option) },
             testTag = "example_${option.name}",
         )
     }
-    // Activity has its own visibility write. Open its editable draft and use the normal save and retry.
-    if (onRunning != null) SettingsLinkRow(
-        leading = { FriendPortrait(MoFriend.Sam, Modifier.size(64.dp), clock) },
-        title = stringResource(R.string.example_running_topic),
-        summary = stringResource(R.string.example_running),
-        onClick = onRunning,
-        testTag = "example_Sam",
-    )
-}
-
-@Composable
-internal fun ExampleSelection(example: Example, onCreate: (example: ExampleSetup, customize: Boolean) -> Boolean) {
-    val resources = LocalResources.current
-    val views = example.views(resources::getString)
-    var included by rememberSaveable { mutableStateOf(List(views.size) { true }) }
-    var failed by rememberSaveable { mutableStateOf(false) }
-    val customizeLabel = stringResource(R.string.examples_customize)
-    Text(stringResource(R.string.examples_choose, customizeLabel), style = MaterialTheme.typography.bodyMedium)
-    views.forEachIndexed { index, view ->
-        MomentumCheckboxRow(
-            checked = included[index],
-            onCheckedChange = { checked ->
-                included = included.toMutableList().apply { set(index, checked) }
-                failed = false
-            },
-            testTag = "example_view_$index",
-        ) {
-            Column {
-                Text(view.label, style = MaterialTheme.typography.titleMedium)
-                Text(view.detail(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-    val chosen = views.filterIndexed { index, _ -> included[index] }
-    fun create(customize: Boolean) {
-        failed = !onCreate(ExampleSetup(chosen), customize)
-    }
-    MomentumButton(
-        text = stringResource(R.string.examples_create, chosen.size),
-        enabled = chosen.isNotEmpty(),
-        onClick = { create(customize = false) },
-        modifier = Modifier.fillMaxWidth(),
-        testTag = "example_create",
-    )
-    MomentumButton(
-        text = customizeLabel,
-        icon = Icons.Rounded.Edit,
-        variant = MomentumButtonVariant.Quiet,
-        enabled = chosen.isNotEmpty(),
-        onClick = { create(customize = true) },
-        modifier = Modifier.fillMaxWidth(),
-        testTag = "example_customize",
-    )
-    val error = stringResource(R.string.settings_error_view)
-    ReservedMessage(if (failed) error else null, reserving = listOf(error))
-}
-
-@Composable
-private fun ExampleView.detail(): String = when (this) {
-    is ExampleView.Checklist -> items.joinToString(" · ")
-    is ExampleView.Measurement -> stringResource(R.string.examples_measurement, unit)
-    is ExampleView.Questions -> prompt
-    is ExampleView.Timer -> pluralStringResource(R.plurals.examples_week, minutes, minutes)
 }

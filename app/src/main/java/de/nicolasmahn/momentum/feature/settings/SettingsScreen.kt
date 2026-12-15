@@ -59,6 +59,7 @@ import de.nicolasmahn.momentum.feature.tracker.TrackerReminderFlow
 import de.nicolasmahn.momentum.feature.tracker.TrackerReminderEffect
 import de.nicolasmahn.momentum.feature.tracker.TrackerVisibilityFlow
 import de.nicolasmahn.momentum.feature.tracker.TrackerVisibilityEffect
+import de.nicolasmahn.momentum.feature.tracker.homeTracker
 import de.nicolasmahn.momentum.feature.tracker.trackerRef
 import de.nicolasmahn.momentum.feature.about.AboutPage
 import de.nicolasmahn.momentum.feature.about.LegalText
@@ -153,7 +154,8 @@ internal fun SettingsScreen(
     onOpenPage: (SettingsPage) -> Unit = {},
     onClosePage: () -> Unit = {},
     onCreated: (TrackerRef) -> Unit = {},
-    onExampleCreate: (example: ExampleSetup, customize: Boolean) -> Boolean = { _, _ -> false },
+    onChooseExample: (Example) -> Unit = {},
+    examplePreview: ExamplePreview? = null,
     onFinishSetup: (() -> Unit)? = null,
     activityConfiguration: ActivityConfiguration? = null,
     activityReminder: () -> MoReminderSubject.Activity,
@@ -174,11 +176,12 @@ internal fun SettingsScreen(
     val context = LocalContext.current
     val presentation = settingsPresentation()
     val today = rewardsDay ?: java.time.LocalDate.parse(todayKey)
+    val exampleEntry = page?.homeTracker?.takeIf { examplePreview != null }
     val creatingTracker = page?.trackerCreationType != null || page == SettingsPage.NewActivity ||
-        page == SettingsPage.RunningExample || page == SettingsPage.NewSubstances
+        page == SettingsPage.NewSubstances || exampleEntry != null
     var errorRes by remember(page) { mutableStateOf<Int?>(null) }
     var openRestore by remember { mutableStateOf(false) }
-    // Opening a tracker leaves the list branch. Keep the example selection and scroll here.
+    // Opening a tracker leaves the list branch. Keep its scroll position here.
     val listStates = rememberSaveableStateHolder()
     var timePickerTarget by rememberSaveable { mutableStateOf<TimePickerTarget?>(null) }
     var pendingNotificationSettings by rememberSaveable(stateSaver = ReminderSettingsSaver) {
@@ -206,7 +209,7 @@ internal fun SettingsScreen(
     // Activity's page keeps what the person wants of its reminder until Save. It is kept here,
     // not on the page, because its Save may wait for a permission, and the phone's answer comes
     // back to Settings.
-    val featureDraft = (page as? SettingsPage.Feature)?.takeIf { it.feature == DashboardFeature.Activity }?.let { open ->
+    val featureDraft = (page as? SettingsPage.Feature)?.takeIf { it.feature == DashboardFeature.Activity && exampleEntry == null }?.let { open ->
         rememberSaveable(open.key, saver = FeatureSettingsDraft.Saver) { FeatureSettingsDraft() }
     }
     // Configuration and reminder drafts share one save continuation while platform access is requested.
@@ -245,6 +248,11 @@ internal fun SettingsScreen(
     }
 
     fun activate(feature: DashboardFeature, ref: TrackerRef): Boolean {
+        // Editing must leave the example's inclusion switch alone.
+        if (exampleEntry == ref) {
+            onClosePage()
+            return true
+        }
         val stored = onFeatureVisibilityChange(featureVisibility.withVisibility(feature, true, today))
         if (stored) onCreated(ref)
         return stored
@@ -629,7 +637,7 @@ internal fun SettingsScreen(
         },
         onOpen = { onOpenPage(SettingsPage.Tracker(view.ref)) },
         enabled = view.usable,
-        note = view.unavailableNote?.resolve() ?: match,
+        note = view.unavailableNote?.resolve() ?: match ?: examplePreview?.detail(view.ref),
     )
 
     @Composable
@@ -654,7 +662,16 @@ internal fun SettingsScreen(
                 val title = resources.getString(DashboardFeature.Activity.titleRes)
                 val label = activityConfiguration?.label ?: title
                 view(0, label, { listOf(title) + activityConfiguration?.retainedActivities.orEmpty().map { it.label } }) { match ->
-                    FeatureRow(DashboardFeature.Activity, label, activity, match) {
+                    val note = if (examplePreview != null && activityConfiguration != null) {
+                        val locale = currentLocale()
+                        val sports = activityConfiguration.retainedActivities.flatMap { sport ->
+                            val days = sport.routine?.retainedDays.orEmpty()
+                            listOfNotNull(sport.label, days.takeIf { it.isNotEmpty() }?.joinToString(" / ") { it.label })
+                        }
+                        val days = activityConfiguration.week.current.chosen.sorted().joinToString { it.getDisplayName(TextStyle.SHORT, locale) }
+                        (sports + days).joinToString(" · ")
+                    } else match
+                    FeatureRow(DashboardFeature.Activity, label, activity, note) {
                         onOpenPage(SettingsPage.Feature(DashboardFeature.Activity))
                     }
                 }
@@ -663,7 +680,10 @@ internal fun SettingsScreen(
                 val title = resources.getString(DashboardFeature.Substances.titleRes)
                 val label = substanceSettings.label ?: title
                 view(40, label, { listOf(title) + substanceSettings.trackedSubstances.map { it.label().resolve(resources) } }) { match ->
-                    FeatureRow(DashboardFeature.Substances, label, substances, match) {
+                    val note = if (examplePreview != null) {
+                        substanceSettings.trackedSubstances.joinToString(" · ") { it.label().resolve(resources) }.ifBlank { null }
+                    } else match
+                    FeatureRow(DashboardFeature.Substances, label, substances, note) {
                         onOpenPage(SettingsPage.Substances)
                     }
                 }
@@ -674,7 +694,11 @@ internal fun SettingsScreen(
             SetupOverview(
                 hasEntries = ordered.isNotEmpty(),
                 onAdd = { onOpenPage(SettingsPage.NewView) },
-                onHome = onFinishSetup,
+                preview = examplePreview,
+                onHome = {
+                    if (examplePreview == null) onFinishSetup()
+                    else if (!examplePreview.onConfirm()) errorRes = R.string.settings_error_view
+                },
                 modifier = modifier,
             ) {
                 ordered.forEach { it.content() }
@@ -796,6 +820,7 @@ internal fun SettingsScreen(
 
         val remindersAllowed = exactAlarmAllowed && notificationsAllowed
         val trackerHost = TrackerSettingsHost(
+            exampleEntry = exampleEntry,
             today = today,
             bedtime = bedtime,
             daysOff = holidaySchedule,
@@ -813,7 +838,7 @@ internal fun SettingsScreen(
                     checked = row.checkpoint.remind,
                     onCheckedChange = onChange,
                     dependency = reminderDependency(
-                        featureVisible = trackerModules.view(row.target.view)?.visible ?: true,
+                        featureVisible = creatingTracker || trackerModules.view(row.target.view)?.visible != false,
                         exactAlarmAllowed = exactAlarmAllowed,
                         notificationsAllowed = notificationsAllowed,
                     ),
@@ -875,24 +900,33 @@ internal fun SettingsScreen(
         }
 
         val moduleView = page?.trackerRef?.let(trackerModules::view)
-        val moduleCreation = page?.trackerCreationType?.let { trackerModules.creation(it, page.trackerCreationVariant) }
+        val moduleCreation = if (exampleEntry != null && moduleView != null) {
+            trackerModules.creation(exampleEntry.type)
+        } else {
+            page?.trackerCreationType?.let { trackerModules.creation(it, page.trackerCreationVariant) }
+        }
         when {
-            (page == SettingsPage.NewActivity || page == SettingsPage.RunningExample) && activityConfiguration != null -> ActivitySetup(
+            (page == SettingsPage.NewActivity || exampleEntry == ActivityTrackerRef) && activityConfiguration != null -> ActivitySetup(
                 activityConfiguration, onActivitySave, { activate(DashboardFeature.Activity, ActivityTrackerRef) },
                 leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
                 today = today, named = activityNamedIds, modifier = modifier,
                 reminderSettings = settings, remindersAllowed = remindersAllowed,
                 saveReminder = onSettingsChange, reminderRow = workoutReminder,
-                runningExample = page == SettingsPage.RunningExample,
+                onApplyExample = examplePreview?.takeIf { exampleEntry == ActivityTrackerRef }?.let { preview ->
+                    { preview.onChange(preview.state.copy(activity = it)) }
+                },
             )
-            page == SettingsPage.NewSubstances -> SubstanceSetup(
+            page == SettingsPage.NewSubstances || exampleEntry == SubstancesTrackerRef -> SubstanceSetup(
                 substanceSettings, today, onSubstancesSave, { activate(DashboardFeature.Substances, SubstancesTrackerRef) },
                 leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
                 bedtime = bedtime, remindersAllowed = remindersAllowed,
                 reminderRow = substanceReminder, modifier = modifier,
+                onApplyExample = examplePreview?.takeIf { exampleEntry == SubstancesTrackerRef }?.let { preview ->
+                    { preview.onChange(preview.state.copy(substances = it)) }
+                },
             )
+            moduleCreation != null -> key(moduleCreation.typeId.value, moduleCreation.variant, exampleEntry?.id) { moduleCreation.Setup(trackerHost) }
             moduleView != null -> key(moduleView.ref) { moduleView.Settings(trackerHost) }
-            moduleCreation != null -> key(moduleCreation.typeId, moduleCreation.variant) { moduleCreation.Setup(trackerHost) }
             else -> when (page) {
             // The check-in's switch is a feature reminder's row, with the permissions Settings owns;
             // its answer goes to the page's draft, saved with it. A test's tap opens Substances
@@ -922,6 +956,7 @@ internal fun SettingsScreen(
                         save = activityPageSave,
                         settings = settings,
                         named = activityNamedIds,
+                        opensOn = ChecklistPage.Items,
                         onSave = { saveActivityPage(activityPageSave, onActivitySave) },
                         reminder = { edited, onEditTime -> workoutReminder(draft, edited, onEditTime) },
                         leaveRequested = leaveRequested,
@@ -968,8 +1003,8 @@ internal fun SettingsScreen(
                         openRestore = true
                         onOpenPage(SettingsPage.Backups)
                     },
-                    onExampleCreate = onExampleCreate,
-                    onRunning = if (offerActivity) ({ onOpenPage(SettingsPage.RunningExample) }) else null,
+                    onChooseExample = onChooseExample,
+                    offerActivity = offerActivity,
                     onScratch = { onOpenPage(SettingsPage.NewView) },
                     modifier = modifier,
                 )
@@ -1057,7 +1092,7 @@ internal fun SettingsScreen(
 
                     is SettingsPage.License -> LicensePage(page.component)
 
-                    SettingsPage.Views, SettingsPage.RunningExample, SettingsPage.NewActivity, SettingsPage.NewSubstances, is SettingsPage.Tracker, is SettingsPage.NewTracker,
+                    SettingsPage.Views, SettingsPage.NewActivity, SettingsPage.NewSubstances, is SettingsPage.Tracker, is SettingsPage.NewTracker,
                     is SettingsPage.Feature, is SettingsPage.Checklist, is SettingsPage.Measurement, is SettingsPage.Questions, is SettingsPage.Time,
                     SettingsPage.NewChecklist, SettingsPage.NewMeasurement, SettingsPage.NewQuestions, SettingsPage.NewTime, SettingsPage.Substances,
                     -> Unit
@@ -1391,7 +1426,7 @@ private fun FeatureReminder(
             // The schedule is stated whatever stands in its way, so a blocked reminder still says
             // when it would arrive once the way is clear.
             NoteText(text = timing, testTag = timingTestTag, modifier = Modifier.weight(1f))
-            if (!LocalCreatingTracker.current && onSendTest != null) {
+            if (!LocalCreatingTracker.current && !LocalExampleDraft.current && onSendTest != null) {
                 // A hidden feature's reminder leads to a screen that cannot open, so it is not sent either.
                 MomentumButton(
                     text = stringResource(R.string.settings_send_test),

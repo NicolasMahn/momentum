@@ -54,13 +54,15 @@ class WorkoutEditorTest {
     private val hang = RoutineExercise("ex_hang", "Hangboard", 3, 5..8, ExerciseWeight(20.0, 2.5), startReps = 6)
     private val session = RoutineDay("day_s", "Session", listOf(campus, hang))
     private val bouldering = ListedActivity(BoulderingActivityId, "Bouldering", ViewIcon.Bouldering, routine = Routine(listOf(session)))
-    private val configuration = testActivityConfiguration().let { rules -> rules.copy(activities = rules.activities.map { if (it.id == BoulderingActivityId) bouldering else it }) }
 
     private var state by mutableStateOf(AppState())
     private var writes = 0
     private var finishedWith: Int? = null
 
-    private fun show(sessions: List<WorkoutSession> = emptyList()) {
+    private fun show(sessions: List<WorkoutSession> = emptyList(), exercises: List<RoutineExercise> = session.exercises) {
+        val sport = bouldering.copy(routine = Routine(listOf(session.copy(exercises = exercises))))
+        val rules = testActivityConfiguration()
+        val configuration = rules.copy(activities = rules.activities.map { if (it.id == sport.id) sport else it })
         state = AppState(activity = configuration, sessions = sessions)
         compose.setContent {
             WorkoutTrackerTheme {
@@ -68,7 +70,7 @@ class WorkoutEditorTest {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     GymWorkoutEditor(
                         configuration = configuration,
-                        activity = bouldering,
+                        activity = sport,
                         selectedDay = session.id,
                         dateKey = Today,
                         durationMinutes = null,
@@ -96,6 +98,18 @@ class WorkoutEditorTest {
 
     private fun storedSets(exerciseId: String): List<LoggedSet> =
         state.sessionFor(bouldering, session, Today)?.exerciseLogs?.first { it.exerciseId == exerciseId }?.sets.orEmpty()
+
+    @Test
+    fun lastNeedsAWeightForAWeightedExerciseAndZeroIsAWeight() {
+        val blank = hang.copy(weight = ExerciseWeight(null, 2.5))
+        val bodyweight = campus.copy(weight = ExerciseWeight(0.0, 2.5))
+        show(exercises = listOf(blank, bodyweight))
+
+        compose.onNodeWithTag("workout_ex_hang_use_last").assertDoesNotExist()
+        assertEquals("", input("workout_ex_hang_weight_0"))
+        click("workout_ex_campus_use_last")
+        assertEquals(List(3) { LoggedSet(0.0, 6.0) }, storedSets("ex_campus"))
+    }
 
     /** Reps alone, with "Last" and no step; the exercise beside it keeps its field, its steps and the pencil. "Last" writes the starting reps without a weight. */
     @Test

@@ -249,6 +249,8 @@ internal class ActivitySettingsDraft(
 
     fun setActivityIcon(activityId: String, icon: ViewIcon): Boolean = edit(ActivityEdit.SetActivityIcon(activityId, icon))
 
+    fun logDuration(activityId: String, enabled: Boolean): Boolean = edit(ActivityEdit.SetActivityDuration(activityId, enabled))
+
     fun moveActivityUp(activityId: String): Boolean = edit(ActivityEdit.MoveActivityUp(activityId))
 
     /** Removes an activity; whatever its name field and every field under its path held goes with it. */
@@ -398,7 +400,11 @@ internal class ActivitySettingsDraft(
         return when (number) {
             ExerciseNumber.RepsFrom -> wholeNumber(typed)?.takeIf { it in RepsASet && it <= exercise.reps.last }?.let { from -> setNumbers(exerciseId) { it.copy(reps = from..it.reps.last) } }
             ExerciseNumber.RepsTo -> wholeNumber(typed)?.takeIf { it in RepsASet && it >= exercise.reps.first }?.let { to -> setNumbers(exerciseId) { it.copy(reps = it.reps.first..to) } }
-            ExerciseNumber.StartWeight -> kilograms(typed)?.takeIf { it in StartWeightKg }?.let { kg -> setNumbers(exerciseId) { it.copy(weight = it.weight?.copy(startKg = kg)) } }
+            ExerciseNumber.StartWeight -> {
+                val weight = exercise.weight ?: return false
+                val kg = if (typed.isBlank()) null else kilograms(typed)?.takeIf { it in StartWeightKg } ?: return false
+                setNumbers(exerciseId) { it.copy(weight = weight.copy(startKg = kg)) }
+            }
             ExerciseNumber.StartReps -> wholeNumber(typed)?.takeIf { it in RepsASet }?.let { reps -> setNumbers(exerciseId) { it.copy(startReps = reps) } }
         } ?: false
     }

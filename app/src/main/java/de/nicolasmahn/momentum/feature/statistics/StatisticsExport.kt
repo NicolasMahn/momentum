@@ -245,9 +245,16 @@ private class StatisticsExportWriter(
             requireNotNull(listed.routine).retainedDays.forEach { day ->
                 // Resources lose leading spaces, so the nesting is added here.
                 line(SubItem + t(R.string.statistics_export_routine_day, day.label, day.retainedExercises.joinToString("; ") { exercise ->
-                    exercise.weight?.let { weight ->
-                        t(R.string.statistics_export_exercise_weight, exercise.label, exercise.sets, exercise.reps.first, exercise.reps.last, number(weight.startKg), number(weight.stepKg))
-                    } ?: t(R.string.statistics_export_exercise, exercise.label, exercise.sets, exercise.reps.first, exercise.reps.last)
+                    val target = text(pluralText(
+                        R.plurals.statistics_export_exercise, exercise.sets,
+                        exercise.label, exercise.sets, exercise.reps.first, exercise.reps.last,
+                    ))
+                    val weight = exercise.weight
+                    when {
+                        weight == null -> target
+                        weight.startKg == null -> t(R.string.statistics_export_exercise_step, target, number(weight.stepKg))
+                        else -> t(R.string.statistics_export_exercise_weight, target, number(weight.startKg), number(weight.stepKg))
+                    }
                 }))
             }
         }

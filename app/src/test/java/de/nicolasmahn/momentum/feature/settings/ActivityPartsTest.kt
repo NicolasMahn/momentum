@@ -173,7 +173,7 @@ class ActivityPartsTest {
         activities(draft)
 
         compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Gym").assertTextContains("Routine · 3 days")
-        compose.onNodeWithTag("${tag}_activity_bouldering").assertTextEquals("Bouldering", "No routine")
+        compose.onNodeWithTag("${tag}_activity_bouldering").assertTextEquals("Bouldering", "Add a routine")
         compose.onNodeWithTag("${tag}_activity_gym_up").assertIsNotEnabled()
         compose.onNodeWithTag("${tag}_activity_bouldering_up").assertIsEnabled()
         compose.onNodeWithTag("${tag}_activity_gym_name").assertDoesNotExist()
@@ -215,7 +215,7 @@ class ActivityPartsTest {
     }
 
     /**
-     * Every activity's row has a line under its name, "No routine" where it has none, and "Something
+     * Every activity's row has a line under its name, "Add a routine" where it has none, and "Something
      * to fix" takes that line's place while its page holds an error: a name that wraps keeps its
      * row's height either way, so nothing under it moves.
      */
@@ -231,7 +231,7 @@ class ActivityPartsTest {
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNode(hasText(long) and hasAnyAncestor(hasTestTag(row)), useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
         assertTrue("the name wraps", layouts.single().lineCount > 1)
-        compose.onNodeWithTag(row).assertTextContains("No routine")
+        compose.onNodeWithTag(row).assertTextContains("Add a routine")
         compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Routine · 3 days")
         val height = compose.onNodeWithTag(row).fetchSemanticsNode().boundsInRoot.height
         val add = top("${tag}_new_activity")
@@ -297,7 +297,7 @@ class ActivityPartsTest {
         assertNoError("${tag}_exercise_bench_press_start_weight")
         type("${tag}_exercise_bench_press_start_weight", "20")
         assertEquals("20", input("${tag}_exercise_bench_press_start_weight"))
-        assertEquals(20.0, draft.edited.routineExercise("bench_press")!!.weight!!.startKg, 0.0)
+        assertEquals(20.0, draft.edited.routineExercise("bench_press")!!.weight!!.startKg)
     }
 
     /**
@@ -361,10 +361,10 @@ class ActivityPartsTest {
         assertEquals("Swimming", swimming.label)
         assertEquals(ViewIcon.Swimming, swimming.icon)
         // Added, the next step offers what it may come with; up from there is the list.
-        compose.onNodeWithText("Swimming is added. Give it a routine now, or later on its page.").assertExists()
+        compose.onNodeWithText("Swimming added.").assertExists()
         compose.onNodeWithTag("${tag}_activity_${swimming.id}_add_routine").assertExists()
         back()
-        compose.onNodeWithTag("${tag}_activity_${swimming.id}").assertTextEquals("Swimming", "No routine")
+        compose.onNodeWithTag("${tag}_activity_${swimming.id}").assertTextEquals("Swimming", "Add a routine")
         click("${tag}_new_activity")
         assertEquals("", input("${tag}_add_activity"))
         back()
@@ -638,18 +638,13 @@ class ActivityPartsTest {
         compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Routine · 1 day")
     }
 
-    /**
-     * Under the list, "Log how long it took" is off until it is switched on and says what it adds;
-     * it shows what the stored configuration holds, and no activity's page has it, since it is
-     * about every activity alike.
-     */
     @Test
     fun loggingHowLongItTookIsOffUntilSwitchedOnAndShowsWhatIsStored() {
         showScrolling()
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
         activities(draft)
-        compose.onNodeWithTag("${tag}_logs_duration").assertIsOff().assertContentDescriptionEquals("Log how long it took")
-        compose.onNodeWithTag("${tag}_logs_duration_note").assertTextEquals("Adds a field for the minutes when you log an activity.")
+        compose.onNodeWithTag("${tag}_logs_duration").assertIsOff().assertContentDescriptionEquals("Log duration by default")
+        compose.onNodeWithTag("${tag}_logs_duration_note").assertTextEquals("Applies to Other and activities without their own setting.")
         assertTrue(top("${tag}_new_activity") < top("${tag}_logs_duration"))
         assertFalse(draft.canSave)
 
@@ -671,6 +666,12 @@ class ActivityPartsTest {
 
         activities(stored, ActivitiesLevel.Activity("bouldering"))
         compose.onNodeWithTag("${tag}_logs_duration").assertDoesNotExist()
+        val own = "${tag}_activity_bouldering_logs_duration"
+        compose.onNodeWithTag(own).assertIsOff().assertContentDescriptionEquals("Bouldering, Log how long it took")
+        click(own)
+        compose.onNodeWithTag(own).assertIsOn()
+        assertFalse(stored.edited.logsDuration)
+        assertTrue(stored.edited.logsDurationFor(stored.edited.activity("bouldering")))
     }
 
     /**

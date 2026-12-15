@@ -4,19 +4,23 @@ Momentum helps people record what matters to them, notice patterns, and follow t
 
 ## First launch
 
-First launch asks what people want to track. Each card names the activity and shows what the example includes. Opening it introduces the friend and lets people choose what to add. They can also start from scratch or restore a backup. Keep “Start from scratch” within reach below the list. In a collection preview, both actions save only the checked items. “Create selected” goes to Home. “Customize example” opens the saved selection for editing. Show all six kinds with equal weight in the picker.
+First launch asks what people want to track. Each card names a topic and shows what the example includes. Keep “Start from scratch” and “Restore a backup” within reach below the list. Show all six kinds with equal weight in the picker.
 
-Suggest an editable title beside the tracker’s icon. Keep the essential fields in the draft and show the optional settings and their current values under “Set up details”. Each link opens the relevant tab, including answers for questions and the unit for a measurement. “Back to draft” and the Back gesture keep edits. Tracker reminders start off.
+Opening an example goes straight to its editable list. Each row shows the tracker’s color, its name and a detail from the current draft. The switch includes it in the selection. Opening a row shows the same overview as starting from scratch, filled with the example’s title and entries. “Apply changes” updates that row and leaves its switch alone. People can also add trackers or go back to compare examples. Each example keeps its own draft during setup. Only “Save selection” installs the enabled trackers and opens Home.
 
-The button beside an activity’s name opens two rows of symbols, with the current one first. “More icons” shows the rest. Accepting a typed name adds a checked row. Only Create saves the tracker.
+Suggest an editable title beside the tracker’s icon button. The button opens two rows of symbols, with the current one first. “More icons” shows the rest. The same choice appears under Look. Keep the essential fields in the draft and show the optional settings and their current values under “Set up details”. Each link opens the relevant tab, including answers for questions and the unit for a measurement. “Back to draft” and the Back gesture keep edits. Tracker reminders start off.
 
-After the first creation from scratch or the running example, show the saved selection. People can edit any entry, track something else, or go to Home. The switches work exactly as in Settings. A hidden entry stays saved, stops counting toward the streak and sends no reminders while hidden. Each editor returns to the selection. Leaving the overview with Back or relaunching the app goes to Home.
+Accepting a typed activity name adds a checked row. Each selected sport has two rows. The first adds or opens a routine. Tap anywhere on the second to switch duration logging on or off for that sport. The pencil also opens the name and icon. A new routine opens on its first exercise. An existing routine shows its number of days.
+
+Sam’s example uses the beginner tables on page 4 of Jeremy Ethier’s full-body workouts A and B. It starts with the gym on Monday, Wednesday and Friday. The most recent session determines which day comes next. The split squat counts repetitions per leg and the row uses the chest-supported option. Weighted exercises ask for a personal load at the first workout. A blank weight never records a bodyweight set. Routine settings store sets and rep ranges. The source’s rest intervals have no corresponding field. Starting from scratch leaves all sports, including jogging and the gym, without routines.
+
+After the first creation from scratch, show the saved selection. People can edit any entry, track something else, or go to Home. The switches work exactly as in Settings. A hidden entry stays saved, stops counting toward the streak and sends no reminders while hidden. Each editor returns to the selection. Leaving the overview with Back or relaunching the app goes to Home.
 
 Later, creating something from Home or Settings returns to Home. Show the new entry first with its name and an Edit shortcut for this visit. Both Back and Save from there return to Home in its usual order.
 
 New checklists, measurements, questions and timers share eight suggested colors. Prefer a color used by the fewest existing trackers, beginning with orange, green and sky blue. “More colours” reveals the deeper tones. A saved deep color opens the full palette. The order of the picker never determines a saved color.
 
-Mo's friends show what someone could do with Momentum. Each example uses real tracker settings and starts without records. A person can pick parts of a collection or adjust the running example before creating it. Review these examples whenever a feature changes what people can record. See [adding a kind](tracker-modules.md).
+Mo's friends show what someone could do with Momentum. Each example uses real tracker settings and starts without records. Review these examples whenever a feature changes what people can record. See [adding a kind](tracker-modules.md).
 
 ## Marketing promise
 
