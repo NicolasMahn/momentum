@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
 import de.nicolasmahn.momentum.core.ui.PageWidth
@@ -187,6 +188,7 @@ internal fun HomeScreen(
     @Composable
     fun Rows(modifier: Modifier) {
         BoxWithConstraints(modifier.fillMaxWidth()) {
+            val compact = maxWidth < 288.dp
             val roomForNoticeIcons = maxWidth >= 220.dp * LocalDensity.current.fontScale
             Column(
                 modifier = Modifier.fillMaxWidth()
@@ -208,6 +210,7 @@ internal fun HomeScreen(
                         onClick = row.onClick,
                         testTag = row.testTag,
                         selected = pinnedTracker?.let { row.ref == it },
+                        compact = compact,
                     )
                 }
                 backupPrompt()
@@ -228,11 +231,11 @@ internal fun HomeScreen(
             val pinned = pinnedTracker != null
             ViewTheme(appPlaceViewColors()) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    MomentumButton(
-                        text = stringResource(if (pinned) R.string.app_unpin_home else R.string.app_pin_home),
+                    PlaceButton(
+                        label = stringResource(if (pinned) R.string.app_unpin_home else R.string.app_pin_home),
+                        labelStyle = placeLabelStyle(),
                         icon = if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                        variant = MomentumButtonVariant.Secondary,
-                        modifier = Modifier.height(BottomBarHeight),
+                        modifier = Modifier.height(BottomBarHeight).widthIn(min = 132.dp),
                         onClick = {
                             onToggleHomePin()
                             if (!pinned) unsorted[order.first()].onClick()
@@ -313,7 +316,7 @@ internal fun HomeBottomBar(
     onOpenSettings: () -> Unit,
 ) {
     val labels = listOf(AppDestination.Statistics, AppDestination.Settings).map { stringResource(it.label) }
-    val labelStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    val labelStyle = placeLabelStyle()
     val measurer = rememberTextMeasurer()
     ViewTheme(appPlaceViewColors()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -325,19 +328,27 @@ internal fun HomeBottomBar(
                 horizontalArrangement = Arrangement.spacedBy(PlaceGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PlaceButton(AppDestination.Statistics, labels[0], labelStyle, icons, onOpenStatistics, "home_statistics", Modifier.weight(1f))
-                PlaceButton(AppDestination.Settings, labels[1], labelStyle, icons, onOpenSettings, "home_settings", Modifier.weight(1f))
+                PlaceButton(
+                    labels[0], labelStyle, AppDestination.Statistics.viewIdentity().icon.takeIf { icons },
+                    onOpenStatistics, "home_statistics", Modifier.weight(1f),
+                )
+                PlaceButton(
+                    labels[1], labelStyle, AppDestination.Settings.viewIdentity().icon.takeIf { icons },
+                    onOpenSettings, "home_settings", Modifier.weight(1f),
+                )
             }
         }
     }
 }
 
 @Composable
+private fun placeLabelStyle() = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+
+@Composable
 private fun PlaceButton(
-    place: AppDestination,
     label: String,
     labelStyle: TextStyle,
-    icon: Boolean,
+    icon: ImageVector?,
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier,
@@ -347,10 +358,10 @@ private fun PlaceButton(
         modifier = modifier,
         variant = MomentumButtonVariant.Secondary,
         testTag = testTag,
-        contentPadding = PaddingValues(horizontal = PlacePadding),
+        contentPadding = PaddingValues(horizontal = if (icon == null) 6.dp else PlacePadding),
     ) {
-        if (icon) {
-            Icon(place.viewIdentity().icon, contentDescription = null, modifier = Modifier.size(PlaceIconSize))
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(PlaceIconSize))
             Spacer(Modifier.width(PlaceIconGap))
         }
         Text(

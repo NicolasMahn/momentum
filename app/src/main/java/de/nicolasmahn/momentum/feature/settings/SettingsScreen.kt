@@ -102,7 +102,6 @@ import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.LocalCompactActions
 import de.nicolasmahn.momentum.core.ui.LocalDialogPane
 import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
-import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.ui.MomentumDialogDefaults
 import de.nicolasmahn.momentum.core.ui.PositionDialog
 import de.nicolasmahn.momentum.core.ui.SupportingPane
@@ -836,24 +835,14 @@ internal fun SettingsScreen(
             }
             return
         }
-        key(searchQuery) {
-            MomentumPanes(
-                modifier = modifier,
-                spacing = 12.dp,
-                leading = {
-                    if (trackerRows.isEmpty() && appRows.isEmpty()) {
-                        NoteText(stringResource(R.string.settings_no_results), testTag = "settings_no_results")
-                    }
-                    if (!sidebar) {
-                        trackerRows.forEach { it() }
-                        if (split == null && query.isEmpty()) Spacer(Modifier.height(8.dp))
-                    }
-                },
-            ) {
-                appRows.forEach { it() }
-                ReservedMessage(text = errorRes?.let { stringResource(it) }, testTag = "settings_reminder_error")
-            }
+        if (trackerRows.isEmpty() && appRows.isEmpty()) {
+            NoteText(stringResource(R.string.settings_no_results), testTag = "settings_no_results")
         }
+        if (!sidebar) {
+            trackerRows.forEach { it() }
+            if (query.isEmpty()) Spacer(Modifier.height(8.dp))
+        }
+        appRows.forEach { it() }
     }
 
     @Composable
@@ -1069,7 +1058,7 @@ internal fun SettingsScreen(
                 )
             }
             listStates.SaveableStateProvider(page?.key ?: if (searchQuery == null) "" else "search") {
-            if (page == null) {
+            if (page == null && onFinishSetup != null) {
                 SettingsList()
                 return@SaveableStateProvider
             }
@@ -1094,9 +1083,11 @@ internal fun SettingsScreen(
                     .verticalScroll(key(searchQuery) { rememberScrollState() })
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 // Settings is a list of unrelated parts, so spacing alone separates them.
-                verticalArrangement = Arrangement.spacedBy(28.dp),
+                verticalArrangement = Arrangement.spacedBy(if (page == null) 12.dp else 28.dp),
             ) {
                 when (page) {
+                    null -> SettingsList()
+
                     SettingsPage.Backups -> BackupSettings(openRestore = openRestore, onRestoreOpened = { openRestore = false })
 
                     SettingsPage.Holidays -> DaysOffSettings(

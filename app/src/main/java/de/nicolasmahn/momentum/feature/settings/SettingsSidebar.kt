@@ -3,10 +3,10 @@ package de.nicolasmahn.momentum.feature.settings
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,13 +30,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.core.ui.LocalViewColors
-import de.nicolasmahn.momentum.core.ui.MomentumButton
-import de.nicolasmahn.momentum.core.ui.MomentumButtonDefaults
-import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
+import de.nicolasmahn.momentum.core.ui.MomentumCard
+import de.nicolasmahn.momentum.core.ui.MomentumCardColors
+import de.nicolasmahn.momentum.core.ui.MomentumCardDefaults
+import de.nicolasmahn.momentum.core.ui.theme.MomentumTransparent
 
 @Composable
 internal fun SettingsSidebar(
@@ -53,7 +52,7 @@ internal fun SettingsSidebar(
                 .scrollIndicator(scroll, MaterialTheme.colorScheme.onSurfaceVariant)
                 .verticalScroll(scroll)
                 .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) { content() }
     }
 }
@@ -86,20 +85,24 @@ internal fun SettingsSidebarItem(
     note: (@Composable () -> Unit)? = null,
 ) {
     val view = LocalViewColors.current
-    val colors = MomentumButtonDefaults.colors(MomentumButtonVariant.Quiet)
     val item = remember { BringIntoViewRequester() }
     LaunchedEffect(selected) { if (selected) item.bringIntoView() }
-    MomentumButton(
+    // Reserve the same footprint for every row so choosing another never shifts the list.
+    MomentumCard(
         modifier = modifier.fillMaxWidth().bringIntoViewRequester(item),
-        variant = MomentumButtonVariant.Quiet,
-        colors = if (selected) colors.copy(container = view.container, content = view.onContainer) else colors,
         onClick = onClick,
+        selected = selected,
+        colors = MomentumCardColors(
+            container = MomentumTransparent,
+            content = view.label,
+            border = MomentumTransparent,
+            ledge = MomentumTransparent,
+        ),
+        selectedColors = MomentumCardDefaults.selectedColors().copy(content = view.label),
         testTag = testTag,
-        faceModifier = Modifier.semantics { this.selected = selected },
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

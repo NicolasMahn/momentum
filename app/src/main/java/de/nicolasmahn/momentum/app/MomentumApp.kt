@@ -89,6 +89,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -588,6 +589,11 @@ internal fun MomentumApp(
 
     fun go(requested: NavigationTarget) {
         val target = requested.normalized()
+        // Only a completed navigation can change where Back from the creation flow leads.
+        addingFromHome = when (val page = target.pageKey?.let(SettingsPage::fromKey)) {
+            SettingsPage.NewView -> !inSettings || addingFromHome
+            else -> addingFromHome && page?.parentPage == SettingsPage.NewView
+        }
         if (target.screen == AppDestination.Settings && startedOnFirstLaunch) reviewingSetup = true
         if (target.screen != AppDestination.SettingsPage || target.pageKey != createdPageKey) {
             createdPageKey = null
@@ -847,8 +853,9 @@ internal fun MomentumApp(
 
     @Composable
     fun AppContent(innerPadding: PaddingValues) {
-        val canPin = LocalPaneSplit.current?.sideBySide == true
-        val sidebar = settingsLayout && LocalPaneSplit.current != null
+        val split = LocalPaneSplit.current
+        val pinnedPane = split?.takeIf { it.sideBySide && pinHome && dayTracker != null }
+        val sidebar = settingsLayout && split != null
         CompositionLocalProvider(
             LocalDayCovers provides remember(mood.streak, freeDays, additionalViews, todayKey, mood.chosenTrackersToday) {
                 moDayCovers(mood.streak, freeDays, ::recordDateForJudgmentDay, parseDateKey(todayKey), mood.saidTodayCovers())
@@ -869,14 +876,11 @@ internal fun MomentumApp(
                 val createdPage = createdPageKey?.let(SettingsPage::fromKey)
                 HomeScreen(
                     pinnedTracker = pinned,
-                    onToggleHomePin = if (canPin) ({ pinHome = !pinHome }) else null,
+                    onToggleHomePin = if (split?.sideBySide == true) ({ pinHome = pinned == null }) else null,
                     createdTracker = createdPage?.homeTracker,
                     onEditCreated = { createdPage?.let { open(AppDestination.SettingsPage, page = it) } },
                     backupPrompt = { HomeBackupPrompt(state, todayKey) { open(AppDestination.SettingsPage, page = SettingsPage.Backups) } },
-                    onTrackNew = {
-                        addingFromHome = true
-                        open(AppDestination.SettingsPage, page = SettingsPage.NewView)
-                    },
+                    onTrackNew = { open(AppDestination.SettingsPage, page = SettingsPage.NewView) },
                     mood = mood,
                     moIsAngry = steadyPicture.angry,
                     moScene = steadyPicture.scene,
@@ -921,7 +925,7 @@ internal fun MomentumApp(
 
             SupportingPane(
                 modifier = Modifier.fillMaxSize().padding(innerPadding),
-                show = pinHome && canPin && dayTracker != null,
+                show = pinnedPane != null,
                 leading = { Dashboard(dayTracker) },
             ) {
                 val destination = DestinationContent(selectedScreen, setupOverview = selectedScreen == AppDestination.Settings && reviewingSetup)
@@ -933,13 +937,19 @@ internal fun MomentumApp(
                     SettingsPage.NewActivity, SettingsPage.NewSubstances -> true
                     else -> trackerCreation != null && trackerCreation.pageTitle == null
                 }
+                // Keep one editing session when the header moves into or out of the sidebar.
+                val search = remember {
+                    movableContentOf { text: String, inSidebar: Boolean, onChange: (String?) -> Unit ->
+                        NavigationRow(onBack = { onChange(null) }) {
+                            SettingsSearchField(text, onChange = onChange, inSidebar = inSidebar)
+                        }
+                    }
+                }
                 @Composable
                 fun Navigation() {
                     if (query != null) {
                         BackHandler { settingsQuery = null }
-                        NavigationRow(onBack = { settingsQuery = null }) {
-                            SettingsSearchField(query, onChange = { settingsQuery = it })
-                        }
+                        search(query, sidebar) { settingsQuery = it }
                     } else if (selectedScreen != AppDestination.Home && !firstPicker && !draftHeader &&
                         !destination.setupOverview
                     ) {
@@ -977,7 +987,7 @@ internal fun MomentumApp(
                         // both the same way; without a dispatcher, as in a preview, it goes back itself.
                         val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                         TopNavigation(
-                            inSidebar = sidebar,
+                            compact = sidebar || (pinnedPane != null && pinnedPane.trailingSize < 360.dp),
                             screenLabel = shownTracker?.label ?: trackerCreation?.pageTitle?.resolve() ?: shownActivity?.label ?: shownSubstances?.viewLabel()?.resolve() ?: (pageFeature?.titleRes ?: pageTitle ?: selectedScreen.label).let { stringResource(it) },
                             identity = shownTracker?.identity()
                                 ?: trackerCreation?.icon?.let { selectedScreen.viewIdentity().copy(icon = it) }
@@ -1184,10 +1194,7 @@ internal fun MomentumApp(
                                 rewardsDay = parseDateKey(todayKey),
                                 page = settingsPage.takeIf { screen == AppDestination.SettingsPage },
                                 searchQuery = settingsQuery.takeIf { screen == AppDestination.Settings && !setupOverview },
-                                onOpenPage = {
-                                    if (it == SettingsPage.NewView) addingFromHome = false
-                                    open(AppDestination.SettingsPage, page = it)
-                                },
+                                onOpenPage = { open(AppDestination.SettingsPage, page = it) },
                                 onClosePage = { closePage() },
                                 onFinishSetup = if (setupOverview) ({
                                     open(AppDestination.Home)
@@ -1292,16 +1299,16 @@ private fun FeatureVisibilitySettings.canOpen(destination: AppDestination): Bool
 
 @Composable
 private fun TopNavigation(
-    inSidebar: Boolean,
+    compact: Boolean,
     screenLabel: String,
     identity: ViewIdentity,
     trailing: (@Composable () -> Unit)?,
     onBack: () -> Unit,
 ) {
     val actions: (@Composable () -> Unit)? = trailing?.let { { ViewTheme(identity.colors, it) } }
-    NavigationRow(onBack, trailing = actions) {
-        // With search and back on the same row, leave the sidebar title room for larger type.
-        if (!inSidebar || trailing == null) Icon(
+    NavigationRow(onBack, trailing = actions, compact = compact) {
+        // In a narrow pane the title needs the space between Back and the actions.
+        if (!compact || trailing == null) Icon(
             imageVector = identity.icon,
             contentDescription = null,
             modifier = Modifier.size(28.dp),
@@ -1315,7 +1322,7 @@ private fun TopNavigation(
             style = labelStyle,
             color = identity.colors.label,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = if (inSidebar) 14.sp else 16.sp,
+                minFontSize = if (compact) 14.sp else 16.sp,
                 maxFontSize = labelStyle.fontSize,
                 stepSize = 0.5.sp,
             ),

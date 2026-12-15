@@ -23,6 +23,7 @@ import de.nicolasmahn.momentum.R
 internal fun NavigationRow(
     onBack: () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
+    compact: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val split = LocalPaneSplit.current?.takeIf { it.sideBySide }
@@ -32,7 +33,7 @@ internal fun NavigationRow(
     ) {
         Row(
             // An action already has breathing room inside its touch target.
-            modifier = Modifier.weight(1f).padding(start = 12.dp, end = if (trailing == null) 12.dp else 4.dp),
+            modifier = Modifier.weight(1f).padding(start = 12.dp, end = if (compact && trailing != null) 4.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -50,7 +51,7 @@ internal fun NavigationRow(
         // Even without actions, keep long names and the Settings search field clear of the hinge.
         if (split != null || trailing != null) {
             val side = if (split == null) Modifier else Modifier.width(split.trailingSize + split.gap).padding(start = split.gap)
-            Box(side.padding(end = 12.dp), contentAlignment = Alignment.CenterEnd) { trailing?.invoke() }
+            Box(side.padding(end = if (!compact && split == null) 20.dp else 12.dp), contentAlignment = Alignment.CenterEnd) { trailing?.invoke() }
         }
     }
 }

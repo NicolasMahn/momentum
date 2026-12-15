@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -26,6 +27,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumDialog
 import de.nicolasmahn.momentum.core.ui.MomentumDialogAction
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.domain.reminder.ReminderTime
+import kotlinx.coroutines.flow.drop
 
 /** Keep even incomplete edits outside the dialog window, which can change when a fold opens. */
 @Composable
@@ -35,17 +37,19 @@ internal fun CompactTimePicker(
     onConfirm: (ReminderTime) -> Unit,
 ) {
     var hours by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(formatTime(initialTime).substringBefore(':')))
+        val hour = formatTime(initialTime).substringBefore(':')
+        mutableStateOf(TextFieldValue(hour, TextRange(0, hour.length)))
     }
     var minutes by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(formatTime(initialTime).substringAfter(':')))
     }
     var editingMinutes by rememberSaveable { mutableStateOf(false) }
-    // Both Next and a tap should replace the existing pair of digits on the first keystroke.
-    // Keep the selection when only the dialog window changes, e.g. halfway through an edit.
-    LaunchedEffect(editingMinutes) {
-        hours = hours.copy(selection = if (editingMinutes) TextRange.Zero else TextRange(0, hours.text.length))
-        minutes = minutes.copy(selection = if (editingMinutes) TextRange(0, minutes.text.length) else TextRange.Zero)
+    // Select a pair only when moving to the other field. Restoration keeps a partial edit's caret.
+    LaunchedEffect(Unit) {
+        snapshotFlow { editingMinutes }.drop(1).collect { minute ->
+            hours = hours.copy(selection = if (minute) TextRange.Zero else TextRange(0, hours.text.length))
+            minutes = minutes.copy(selection = if (minute) TextRange(0, minutes.text.length) else TextRange.Zero)
+        }
     }
     val hour = hours.timePart(23)
     val minute = minutes.timePart(59)

@@ -44,7 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-/** A form beside a permanent navigation list uses a flat row of ordinary-sized actions. */
+/** Wide forms keep their actions at opposite ends of the bar instead of stretching them. */
 internal val LocalCompactActions = staticCompositionLocalOf { false }
 
 /** A sentence the bar can say, and the tag a test finds it by. */
@@ -124,7 +124,7 @@ internal fun MomentumActionBar(
                 }
                 // MomentumWindow has already consumed the navigation bar insets.
                 .imePadding()
-                .padding(horizontal = 16.dp, vertical = if (compact) 4.dp else 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) { (sayingPart, rowPart), constraints ->
             val row = rowPart.single().measure(constraints.copy(minHeight = 0))
             val saying = sayingPart.singleOrNull()?.measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -154,17 +154,17 @@ internal fun RowScope.MomentumBarAction(
 ) {
     val explain = LocalExplainWaiting.current
     val compact = LocalCompactActions.current
-    val variant = if (compact) MomentumButtonVariant.Quiet else MomentumButtonVariant.Primary
+    val variant = if (compact && !ready) MomentumButtonVariant.Secondary else MomentumButtonVariant.Primary
     val colors = MomentumButtonDefaults.colors(variant)
     MomentumButton(
         onClick = if (ready) onClick else explain,
         variant = variant,
-        modifier = (if (compact) Modifier.widthIn(min = 88.dp) else Modifier.weight(1f)).fillMaxHeight(),
+        modifier = (if (compact) Modifier.widthIn(min = 112.dp) else Modifier.weight(1f)).fillMaxHeight(),
         contentPadding = MomentumActionBarDefaults.buttonPadding,
         colors = if (ready) colors else colors.copy(
             container = colors.disabledContainer,
             content = colors.disabledContent,
-            ledge = if (compact) colors.ledge else MaterialTheme.colorScheme.outlineVariant,
+            ledge = MaterialTheme.colorScheme.outlineVariant,
         ),
         testTag = testTag,
         faceModifier = Modifier.semantics { if (!ready) disabled() },

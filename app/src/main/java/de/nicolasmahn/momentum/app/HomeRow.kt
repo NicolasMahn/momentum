@@ -79,6 +79,7 @@ internal fun HomeRow(
     modifier: Modifier = Modifier,
     style: HomeDayPictureStyle = HomeDayPictureStyle.Bars,
     selected: Boolean? = null,
+    compact: Boolean = false,
 ) {
     // The row is the view, as its Home tile was: its whole face wears the view's tint, and one
     // darker shade is both its outline and its ledge. Kept, it turns over into the view's full
@@ -97,11 +98,11 @@ internal fun HomeRow(
         testTag = testTag,
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = if (compact) 8.dp else 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = face.accent, modifier = Modifier.size(36.dp))
+            Icon(icon, contentDescription = null, tint = face.accent, modifier = Modifier.size(if (compact) 28.dp else 36.dp))
             // Larger than the labels of the bar under the rows: a view is what Home is for. Every
             // row splits its width the same way, so the pictures line up. A larger font grows the
             // name, not the picture, so the name's share grows with it; a name still too long

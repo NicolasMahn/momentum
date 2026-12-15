@@ -3,28 +3,44 @@ package de.nicolasmahn.momentum.gallery
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import de.nicolasmahn.momentum.app.ExampleDraftScreen
 import de.nicolasmahn.momentum.app.MomentumApp
 import de.nicolasmahn.momentum.core.ui.MomentumWindow
 import de.nicolasmahn.momentum.core.ui.WindowFold
@@ -32,8 +48,11 @@ import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.reminder.ReminderTime
 import de.nicolasmahn.momentum.feature.checklist.ChecklistScreen
+import de.nicolasmahn.momentum.feature.questions.QuestionHelpDialog
+import de.nicolasmahn.momentum.feature.settings.Example
 import de.nicolasmahn.momentum.feature.settings.SettingsTimePickerDialog
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.time.TimeScreen
@@ -76,6 +95,27 @@ class AdaptiveLayoutTest {
     @Test fun oneChecklistSurvivesFolding() = editChecklist(DemoSecondChecklist, "status_itm_levo")
 
     @Test fun separateCheckpointsSurviveFolding() = editChecklist(DemoCareChecklist, "morning_toothbrushing")
+
+    @Test
+    fun restoringAChecklistIgnoresADraftForAnItemThatHasGone() {
+        var list = DemoSecondChecklist
+        val tester = show {
+            ChecklistScreen(
+                state = AppState(checklists = listOf(list)),
+                checklist = list,
+                todayKey = "2026-12-10",
+                daysOff = HolidaySchedule(),
+                testTagPrefix = "probe",
+                onStateChange = { error("Restoring a draft must not store it") },
+            )
+        }
+        node("probe_status_itm_levo").performClick().assertIsOn()
+        // The next instance reads the updated configuration from storage.
+        list = list.copy(items = list.items.filterNot { it.id == "itm_levo" })
+        tester.emulateSavedInstanceStateRestore()
+        node("probe_status_itm_levo").assertDoesNotExist()
+        node("probe_status_itm_iron").assertIsOff()
+    }
 
     @Test
     fun checkpointsFitOnTheCoverAndAllFourWeeksStayAboveTheTabletopHinge() {
@@ -162,6 +202,34 @@ class AdaptiveLayoutTest {
     }
 
     @Test
+    @Config(qualifiers = "de-w1192dp-h1350dp-mdpi")
+    fun aNarrowBookKeepsHomeLabelsAndThePinnedTitleReadable() {
+        size = DpSize(580.dp, 742.dp)
+        show(app = true) {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1.3f)) {
+                AdaptiveSpecimen(AdaptiveExample.Book)
+            }
+        }
+        fun checkLabels(text: String, count: Int = 1) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().forEach {
+                it.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+            }
+            assertEquals(text, count, layouts.size)
+            assertTrue(text, layouts.all { !it.hasVisualOverflow && !it.isLineEllipsized(0) })
+        }
+        node("top_back").performClick()
+        checkLabels("Startseite anheften")
+        checkLabels("Einstellungen")
+        checkLabels("Substanzen")
+        checkLabels("Supplements")
+        node("pin_home").performClick()
+        checkLabels("Startseite lösen")
+        node("home_log_activity").performScrollTo().performClick()
+        checkLabels("Activity", count = 2)
+    }
+
+    @Test
     fun pinningAndClosingTheBookKeepTheSameEditorAndGuard() {
         size = DpSize(890.dp, 626.dp)
         val tester = showApp()
@@ -193,16 +261,69 @@ class AdaptiveLayoutTest {
     }
 
     @Test
-    fun sidebarSearchKeepsFocusWhileResultsChange() {
+    fun theExampleDraftFollowsTheFoldWithoutOpeningTheSettingsSidebar() {
+        size = DpSize(890.dp, 626.dp)
+        fold = WindowFold(vertical = true, start = 412, end = 434, separating = true)
+        var saved: AppState? = null
+        show(app = true) {
+            ExampleDraftScreen(
+                windowFold = fold,
+                example = Example.Jonas,
+                initial = AppState(),
+                reminders = ReminderSettings(),
+                onBack = { error("Editing should keep the selected example") },
+                onConfirm = { saved = it.state; true },
+            )
+        }
+        node("settings_sidebar").assertDoesNotExist()
+        assertTrue(bounds("example_create").left > 434)
+        compose.onNodeWithText("Weight").performScrollTo().performClick()
+        node("measurement_setup_unit").performScrollTo().performTextReplacement("lb")
+        fold = null
+        size = DpSize(360.dp, 700.dp)
+        node("measurement_setup_unit").assertTextContains("lb")
+        node("measurement_setup_create").performClick()
+        size = DpSize(890.dp, 626.dp)
+        node("example_create").assertIsDisplayed()
+        assertEquals(null, saved)
+        node("example_create").performClick()
+        assertEquals("lb", saved?.measurements?.single()?.unit)
+    }
+
+    @Test
+    fun choosingNewAgainInTheSidebarKeepsBackPointingToHome() {
+        size = DpSize(890.dp, 626.dp)
+        showApp()
+        node("home_new").performScrollTo().performClick()
+        node("settings_new").assertIsSelected().performClick()
+        node("top_back").performClick()
+        node("home_settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun sidebarSearchKeepsFocusWhileResultsAndWidthChange() {
         size = DpSize(890.dp, 626.dp)
         showApp()
         node("home_settings").performClick()
         node("settings_search").performClick()
         val field = node("settings_query")
-        field.assertIsFocused().performTextInput("rea")
-        field.assertIsFocused().performTextInput("ding")
+        field.assertIsFocused().performTextInput("red")
+        field.performTextInputSelection(TextRange(2))
+        size = DpSize(466.dp, 678.dp)
+        field.assertIsFocused().performTextInput("a")
+        size = DpSize(890.dp, 626.dp)
+        field.assertIsFocused().assertTextContains("read")
+        field.performTextInputSelection(TextRange(4))
+        field.performTextInput("ing")
         node("settings_group_time_${DemoReadingTime.id}").assertIsDisplayed()
         node("settings_group_measurement_${DemoWeightMeasurement.id}").assertDoesNotExist()
+        field.performImeAction()
+        field.assertIsNotFocused()
+        size = DpSize(466.dp, 678.dp)
+        field.assertIsNotFocused()
+        node("settings_group_time_${DemoReadingTime.id}").performClick()
+        node("top_back").performClick()
+        field.assertTextContains("reading").assertIsNotFocused()
         node("top_back").performClick()
         node("settings_group_measurement_${DemoWeightMeasurement.id}").assertIsDisplayed()
     }
@@ -231,7 +352,14 @@ class AdaptiveLayoutTest {
         assertTrue(editor.left in 280f..290f)
         fold = WindowFold(vertical = true, start = 425, end = 445, separating = true)
         assertEquals(editor, bounds("time_settings"))
+        size = DpSize(890.dp, 460.dp)
         val before = bounds("time_settings_name")
+        val rowTop = reading.fetchSemanticsNode().boundsInRoot.top
+        node("settings_sidebar").performMouseInput {
+            moveTo(center)
+            scroll(1f)
+        }
+        assertTrue(reading.fetchSemanticsNode().boundsInRoot.top < rowTop)
         node("settings_open_about").performScrollTo().assertIsDisplayed()
         assertEquals(before, bounds("time_settings_name"))
         size = DpSize(744.dp, 1080.dp)
@@ -245,6 +373,7 @@ class AdaptiveLayoutTest {
 
     @Test
     fun enteredMinutesStayWithTheirDayWhenTheCalendarMovesBesideTheForm() {
+        size = DpSize(320.dp, 678.dp)
         val tester = show {
             TimeScreen(
                 state = AppState(time = listOf(DemoReadingTime)),
@@ -257,18 +386,37 @@ class AdaptiveLayoutTest {
         }
         node("reading_type_minutes").performClick()
         val input = node("reading_minutes_input")
-        input.performTextReplacement("35")
+        input.performClick().performTextInput("35")
+        input.performTextInputSelection(TextRange(1))
+        assertTrue(bounds("reading_minutes_input").bottom <= bounds("reading_log_today").top)
         size = DpSize(890.dp, 626.dp)
+        assertTrue(bounds("reading_minutes_input").right < bounds("reading_log_today").left)
+        input.assertIsFocused().performTextInput("2")
         val previous = node("reading_history_2026-12-11")
         previous.performClick()
         tester.emulateSavedInstanceStateRestore()
         node("reading_discard_stay").performClick()
         node("reading_history_2026-12-12").assertIsSelected()
-        assertEquals("35", input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        assertEquals("325", input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         previous.performClick()
         node("reading_discard_confirm").performClick()
         previous.assertIsSelected()
         assertEquals("", input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test
+    fun longHelpScrollsAboveTheCloseButtonInTabletopMode() {
+        size = DpSize(728.dp, 580.dp)
+        fold = WindowFold(vertical = false, start = 288, end = 300, separating = true)
+        var closed = false
+        show { QuestionHelpDialog("Help with this question.\n".repeat(32), "help") { closed = true } }
+        val close = bounds("help_close")
+        val message = compose.onNode(hasScrollAction())
+        message.performTouchInput { swipeUp() }
+        assertTrue(message.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0)
+        assertEquals(close, bounds("help_close"))
+        node("help_close").assertIsDisplayed().performClick()
+        assertTrue(closed)
     }
 
     @Test
@@ -290,14 +438,12 @@ class AdaptiveLayoutTest {
         node("clock_minute").performClick().performTextInput("60")
         node("clock_minute").assertTextContains("60")
         ok.assertIsNotEnabled()
-        node("clock_minute").performTextReplacement("")
+        node("clock_minute").performTextReplacement("3")
         fold = null
         size = DpSize(1080.dp, 744.dp)
         tester.emulateSavedInstanceStateRestore()
         node("clock_hour").assertTextContains("12")
-        node("clock_minute").assertIsFocused()
-        ok.assertIsNotEnabled()
-        node("clock_minute").performTextReplacement("35")
+        node("clock_minute").assertIsFocused().performTextInput("5")
         ok.performClick()
         assertEquals(ReminderTime(12, 35), saved)
     }

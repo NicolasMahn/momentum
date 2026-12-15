@@ -3,6 +3,7 @@ package de.nicolasmahn.momentum.feature.time
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -245,17 +246,20 @@ private fun TimeDays(
                     val widestLabel = listOf(addLabel, addedLabel).maxOf { measurer.measure(it, labelStyle, maxLines = 1).size.width }
                     val fieldAbove = widestLabel > with(LocalDensity.current) { labelRoom.roundToPx() }
                     val typing = !isToday || typingMinutes
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
+                    // Move the same text field with the buttons so the IME and caret survive a fold.
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth()
                             .heightIn(min = if (fieldAbove) FieldLineHeight + ActionRowMinHeight else 0.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+                        itemVerticalAlignment = Alignment.Bottom,
                     ) {
-                        if (typing && fieldAbove) minutesField(Modifier.fillMaxWidth())
+                        if (typing) minutesField(
+                            if (fieldAbove) Modifier.fillMaxWidth()
+                            else Modifier.width(MinutesFieldWidth).padding(bottom = MomentumButtonDefaults.LedgeHeight),
+                        )
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = ActionRowMinHeight),
+                            modifier = Modifier.weight(1f).heightIn(min = ActionRowMinHeight),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.Bottom,
                         ) {
@@ -274,10 +278,6 @@ private fun TimeDays(
                                     testTag = "${testTagPrefix}_type_minutes",
                                 )
                             } else {
-                                if (!fieldAbove) {
-                                    minutesField(Modifier.width(MinutesFieldWidth).padding(bottom = MomentumButtonDefaults.LedgeHeight))
-                                }
-
                                 key(selectedDateKey) {
                                     MomentaryCompletionButton(
                                         actionLabel = addLabel,

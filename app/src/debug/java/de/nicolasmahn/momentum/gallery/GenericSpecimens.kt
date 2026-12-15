@@ -679,7 +679,6 @@ private fun ActionBarSpecimen() {
         Spacer(Modifier.height(48.dp))
         @Composable
         fun Bar(tag: String) {
-            val variant = if (LocalCompactActions.current) MomentumButtonVariant.Quiet else MomentumButtonVariant.Secondary
             MomentumActionBar(
                 waitingFor = ActionBarLine("Add at least one item to continue", "${tag}_waiting"),
                 leading = {
@@ -687,8 +686,8 @@ private fun ActionBarSpecimen() {
                         onClick = {},
                         modifier = Modifier.fillMaxHeight(),
                         contentPadding = MomentumActionBarDefaults.buttonPadding,
-                        variant = variant,
-                        colors = MomentumButtonDefaults.destructiveColors(variant),
+                        variant = MomentumButtonVariant.Secondary,
+                        colors = MomentumButtonDefaults.destructiveColors(MomentumButtonVariant.Secondary),
                     ) { MomentumButtonLabel("Delete") }
                 },
             ) {

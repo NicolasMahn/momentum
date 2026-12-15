@@ -191,13 +191,12 @@ internal val LocalRecordsExist = staticCompositionLocalOf { true }
 /** Delete is the rare way out, so it stays small and to the side, as Back does in setup. */
 @Composable
 private fun RowScope.DeleteButton(delete: ViewDelete.Offered, testTag: String) {
-    val variant = if (LocalCompactActions.current) MomentumButtonVariant.Quiet else MomentumButtonVariant.Secondary
     MomentumButton(
         onClick = delete.onClick,
         contentPadding = MomentumActionBarDefaults.buttonPadding,
         modifier = Modifier.fillMaxHeight(),
-        variant = variant,
-        colors = MomentumButtonDefaults.destructiveColors(variant),
+        variant = MomentumButtonVariant.Secondary,
+        colors = MomentumButtonDefaults.destructiveColors(MomentumButtonVariant.Secondary),
         testTag = testTag,
     ) {
         MomentumButtonLabel(stringResource(R.string.checklist_editor_delete))

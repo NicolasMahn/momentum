@@ -401,7 +401,7 @@ private fun marksSaver(stored: DayRecord, available: Set<String>) = listSaver<Da
     restore = { (ticks, misses, picked, skipped) ->
         if (ticks.toSet() == stored.ticks && misses.toSet() == stored.misses &&
             available.containsAll(picked) && available.containsAll(skipped)
-        ) DayRecord(picked.toSet(), skipped.toSet()) else null
+        ) DayRecord(picked.toSet(), skipped.toSet()) else stored
     },
 )
 

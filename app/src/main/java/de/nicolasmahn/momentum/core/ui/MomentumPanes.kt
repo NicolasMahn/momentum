@@ -69,7 +69,7 @@ internal fun MomentumPanes(
             val b = second.measure(child)
             val top = verticalPadding.roundToPx()
             val gap = if (a.height == 0 || b.height == 0) 0 else spacing.roundToPx()
-            val height = top * 2 + a.height + gap + b.height + 8.dp.roundToPx()
+            val height = top * 2 + a.height + gap + b.height + (spacing + 8.dp).roundToPx()
             layout(width, constraints.constrainHeight(height)) {
                 a.place(0, top)
                 b.place(0, top + a.height + gap)
