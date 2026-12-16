@@ -8,7 +8,9 @@ Short covers use tighter spacing between checklist items and keep their touch ta
 
 In tabletop posture the history sits above the hinge and the editor below it. The keyboard can take the lower half, so the editor moves up while typing. The running timer keeps Done at the bottom, away from the fold. A book puts Mo on the left and the elapsed minutes on the right. On a large flat tablet they stay together in the centre.
 
-Settings uses a scrolling sidebar from 640 dp of safe width, including in portrait. The sidebar takes 32% of the width, with a minimum of 264 dp and a maximum of 304 dp. The crease does not determine the split. Back and search stay above the list, and each form has its own scrolling area above Save and Delete. Choosing another page still guards unsaved work. The switches that control Home stay on the main Settings screen. The selected row has the same outline and ledge as a selected card. Save takes the tracker’s colour when an edit is ready. A reminder clock that cannot fit on one page uses hour and minute fields. Once those fields appear, they stay until the picker closes.
+Settings uses a scrolling sidebar from 640 dp of safe width, including in portrait. The sidebar takes 32% of the width, with a minimum of 264 dp and a maximum of 304 dp. Its size stays independent of the crease. The header stays above the list, and each form scrolls above Save and Delete. Choosing another page still guards unsaved work. The switches that control Home stay on the main Settings screen. The selected row has the same outline and ledge as a selected card. Save takes the tracker’s colour when an edit is ready.
+
+Dialogs stay on one side of the hinge, including in Settings. A reminder clock that cannot fit on one page uses hour and minute fields. Once those fields appear, they stay until the picker closes.
 
 First start keeps Mo beside the examples on a wide display. The overview, each draft editor and the final selection stay together on the other page. An example keeps its own edits while you compare it to another. Only **Save selection** commits the enabled entries.
 

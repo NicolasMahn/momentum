@@ -150,25 +150,24 @@ private fun ChecklistForm(
     // replaces them, so the screen only follows a new day while no form has changes.
     var unsavedCheckpoints by rememberSaveable(selectedDateKey) { mutableStateOf(emptySet<String>()) }
     val severalCheckpoints = checklist.checkpoints.size > 1
+    val forms = if (severalCheckpoints) checkpointSelections(state, checklist, selectedDateKey, daysOff) else emptyList()
+    // A checkpoint can have ended since Android saved the draft. Only a form still here can lose work.
+    val unsaved = selection.hasChanges || forms.any { it.checkpoint.id in unsavedCheckpoints }
     // A notification's day moves an untouched screen, as the new day at 04:00 does below. A screen
     // holding unsaved ticks stays as it is; the request is answered either way.
     LaunchedEffect(initialDateKey) {
         if (initialDateKey != null) {
-            val untouched = !selection.hasChanges && unsavedCheckpoints.isEmpty()
-            if (isValidDateKey(initialDateKey) && untouched) selectedDateKey = initialDateKey
+            if (isValidDateKey(initialDateKey) && !unsaved) selectedDateKey = initialDateKey
             onInitialDateConsumed()
         }
     }
     FollowTodayEffect(
         todayKey = todayKey,
         canFollow = { previousTodayKey ->
-            !selection.hasChanges &&
-                unsavedCheckpoints.isEmpty() &&
-                selectedDateKey == checklist.openingDayKey(previousTodayKey)
+            !unsaved && selectedDateKey == checklist.openingDayKey(previousTodayKey)
         },
         onFollow = { selectedDateKey = checklist.openingDayKey(it) },
     )
-    val unsaved = selection.hasChanges || unsavedCheckpoints.isNotEmpty()
     // Another day replaces the ticks not saved yet, so a tap on one asks first while there are any.
     var pendingDateKey by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -216,7 +215,6 @@ private fun ChecklistForm(
 
                 // Every item can be out of season or ended on the selected day: then there is
                 // nothing to tick, and a form with a dead button would only ask why.
-                val forms = if (severalCheckpoints) checkpointSelections(state, checklist, selectedDateKey, daysOff) else emptyList()
                 val nothingToTick = if (severalCheckpoints) forms.isEmpty() else selection.recordable.checkpoints.isEmpty()
                 if (nothingToTick) {
                     Row(
@@ -249,7 +247,8 @@ private fun ChecklistForm(
                     // The reserved message already separates the checkpoints on a short page.
                     Column(verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 24.dp)) {
                         forms.forEach { persisted ->
-                            key(persisted.checkpoint.id) {
+                            // An absent form's saved draft may only be claimed on its original day.
+                            key(selectedDateKey, persisted.checkpoint.id) {
                                 CheckpointForm(
                                     persisted = persisted,
                                     compact = compact,

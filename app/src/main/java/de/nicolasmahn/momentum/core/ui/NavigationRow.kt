@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -21,14 +22,14 @@ import de.nicolasmahn.momentum.R
 
 @Composable
 internal fun NavigationRow(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     trailing: (@Composable () -> Unit)? = null,
     compact: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val split = LocalPaneSplit.current?.takeIf { it.sideBySide }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -37,7 +38,7 @@ internal fun NavigationRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            IconButton(
+            if (onBack != null) IconButton(
                 onClick = onBack,
                 modifier = Modifier.testTag("top_back"),
             ) {

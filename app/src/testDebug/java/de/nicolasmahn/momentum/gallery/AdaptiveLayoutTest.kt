@@ -48,18 +48,19 @@ import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.mo.TrackerMoPolicy
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.reminder.ReminderTime
 import de.nicolasmahn.momentum.feature.checklist.ChecklistScreen
 import de.nicolasmahn.momentum.feature.questions.QuestionHelpDialog
 import de.nicolasmahn.momentum.feature.settings.Example
-import de.nicolasmahn.momentum.feature.settings.SettingsTimePickerDialog
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.time.TimeScreen
 import de.nicolasmahn.momentum.feature.time.TimeSessionScreen
 import de.nicolasmahn.momentum.feature.time.sessionAppearance
 import de.nicolasmahn.momentum.feature.time.words
 import de.nicolasmahn.momentum.feature.tracker.CheckpointTokens
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -96,25 +97,43 @@ class AdaptiveLayoutTest {
 
     @Test fun separateCheckpointsSurviveFolding() = editChecklist(DemoCareChecklist, "morning_toothbrushing")
 
+    private fun showChecklist(current: () -> ChecklistConfiguration) = show {
+        val list = current()
+        ChecklistScreen(
+            state = AppState(checklists = listOf(list)),
+            checklist = list,
+            todayKey = "2026-12-10",
+            daysOff = HolidaySchedule(),
+            testTagPrefix = "probe",
+            onStateChange = { error("Resizing or restoring a draft must not store it") },
+        )
+    }
+
     @Test
     fun restoringAChecklistIgnoresADraftForAnItemThatHasGone() {
         var list = DemoSecondChecklist
-        val tester = show {
-            ChecklistScreen(
-                state = AppState(checklists = listOf(list)),
-                checklist = list,
-                todayKey = "2026-12-10",
-                daysOff = HolidaySchedule(),
-                testTagPrefix = "probe",
-                onStateChange = { error("Restoring a draft must not store it") },
-            )
-        }
+        val tester = showChecklist { list }
         node("probe_status_itm_levo").performClick().assertIsOn()
         // The next instance reads the updated configuration from storage.
         list = list.copy(items = list.items.filterNot { it.id == "itm_levo" })
         tester.emulateSavedInstanceStateRestore()
         node("probe_status_itm_levo").assertDoesNotExist()
         node("probe_status_itm_iron").assertIsOff()
+    }
+
+    @Test
+    fun aCheckpointThatEndedWhileAwayNoLongerGuardsTheDay() {
+        var list = DemoCareChecklist
+        val tester = showChecklist { list }
+        val tick = node("probe_morning_toothbrushing")
+        tick.performScrollTo().performClick().assertIsOn()
+        list = list.copy(checkpoints = list.checkpoints.map {
+            if (it.id == "morning") it.copy(until = LocalDate.parse("2026-12-09")) else it
+        })
+        tester.emulateSavedInstanceStateRestore()
+        tick.assertDoesNotExist()
+        node("probe_history_2026-12-09").performScrollTo().performClick().assertIsSelected()
+        tick.assertIsOff()
     }
 
     @Test
@@ -151,17 +170,7 @@ class AdaptiveLayoutTest {
     }
 
     private fun editChecklist(list: ChecklistConfiguration, item: String) {
-        val state = AppState(checklists = listOf(list))
-        val tester = show {
-            ChecklistScreen(
-                state = state,
-                checklist = list,
-                onStateChange = { error("Resizing must never save a day") },
-                todayKey = "2026-12-10",
-                daysOff = HolidaySchedule(),
-                testTagPrefix = "probe",
-            )
-        }
+        val tester = showChecklist { list }
         val day = node("probe_history_2026-12-09")
         val mark = node("probe_$item")
         day.performScrollTo().performClick().assertIsSelected()
@@ -188,12 +197,15 @@ class AdaptiveLayoutTest {
         mark.assertIsOn()
     }
 
-    private fun showApp(): StateRestorationTester {
-        val state = AppState(measurements = listOf(DemoWeightMeasurement), time = listOf(DemoReadingTime))
+    private fun showApp(
+        state: AppState = AppState(measurements = listOf(DemoWeightMeasurement), time = listOf(DemoReadingTime)),
+        onReminderSettingsChange: (ReminderSettings) -> Boolean = { true },
+    ): StateRestorationTester {
         return show(app = true) {
             MomentumApp(
                 windowFold = fold,
                 state = state,
+                onReminderSettingsChange = onReminderSettingsChange,
                 onStateChange = { error("A change of layout must not store the field") },
                 onActivitySave = { ViewWrite.NotStored },
                 timeSessions = remember { galleryTimeSessions() },
@@ -261,6 +273,30 @@ class AdaptiveLayoutTest {
     }
 
     @Test
+    fun stayingWithADraftLeavesThePinnedBackupOfferAvailable() {
+        size = DpSize(890.dp, 626.dp)
+        val tester = showApp(AppState(
+            measurements = listOf(DemoWeightMeasurement.copy(rewards = null, mo = TrackerMoPolicy())),
+            measurementLogs = fixtureRecentStartState.measurementLogs.takeLast(3),
+        ))
+        node("pin_home").performClick()
+        node("home_measurement_${DemoWeightMeasurement.id}").performScrollTo().performClick().assertIsSelected()
+        node("measurement_value").performScrollTo().performTextReplacement("82,4")
+        val setup = node("backup_prompt_setup")
+        setup.performScrollTo().performClick()
+        node("measurement_discard_stay").performClick()
+        node("measurement_value").assertTextContains("82,4")
+        setup.performScrollTo().performClick()
+        tester.emulateSavedInstanceStateRestore()
+        node("measurement_discard_confirm").performClick()
+        node("backup_choose_folder").assertExists()
+        node("top_back").performClick()
+        node("top_back").performClick()
+        node("pin_home").assertExists()
+        setup.assertDoesNotExist()
+    }
+
+    @Test
     fun theExampleDraftFollowsTheFoldWithoutOpeningTheSettingsSidebar() {
         size = DpSize(890.dp, 626.dp)
         fold = WindowFold(vertical = true, start = 412, end = 434, separating = true)
@@ -296,6 +332,12 @@ class AdaptiveLayoutTest {
         showApp()
         node("home_new").performScrollTo().performClick()
         node("settings_new").assertIsSelected().performClick()
+        val sidebar = bounds("settings_sidebar")
+        node("settings_measurement_new").performScrollTo().performClick()
+        node("measurement_setup_unit").assertExists()
+        assertEquals(sidebar, bounds("settings_sidebar"))
+        node("top_back").performClick()
+        node("settings_new").assertIsSelected()
         node("top_back").performClick()
         node("home_settings").assertIsDisplayed()
     }
@@ -421,16 +463,13 @@ class AdaptiveLayoutTest {
 
     @Test
     fun unfoldingWhileTypingTheWakeTimeKeepsTheFieldAndItsValue() {
-        size = DpSize(728.dp, 784.dp)
-        fold = WindowFold(vertical = false, start = 392, end = 392, separating = true)
+        size = DpSize(580.dp, 742.dp)
+        fold = WindowFold(vertical = true, start = 290, end = 290, separating = true)
         var saved: ReminderTime? = null
-        val tester = show {
-            SettingsTimePickerDialog(
-                initialTime = ReminderTime(8, 25),
-                onDismiss = { error("Unfolding must not dismiss the picker") },
-                onConfirm = { saved = it },
-            )
-        }
+        val tester = showApp { saved = it.fallbackAlarmTime; true }
+        node("home_settings").performClick()
+        node("settings_open_sleep").performScrollTo().performClick()
+        node("settings_fallback_alarm_time").performScrollTo().performClick()
         val ok = compose.onNodeWithText("OK")
         node("clock_hour").assertIsFocused().performTextInput("24")
         ok.assertIsNotEnabled()

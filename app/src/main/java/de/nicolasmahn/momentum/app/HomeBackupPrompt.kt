@@ -24,28 +24,22 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.persistence.backup.DurableBackupManager
 
+internal class HomeBackupPrompt(val last: Boolean, val answer: () -> Unit)
+
 @Composable
-internal fun HomeBackupPrompt(state: AppState, todayKey: String, onOpenSettings: () -> Unit) {
-    if (LocalInspectionMode.current) return
+internal fun rememberHomeBackupPrompt(state: AppState, todayKey: String): HomeBackupPrompt? {
+    if (LocalInspectionMode.current) return null
     val context = LocalContext.current
     val manager = remember(context) { DurableBackupManager.get(context) }
     val status by manager.status.collectAsState()
-    if (status.configured || status.error != null) return
+    if (status.configured || status.error != null) return null
 
     var due by remember(manager, state, todayKey) { mutableStateOf(manager.prompts.due(state, todayKey)) }
-    val prompt = due ?: return
-    fun answer() {
+    val prompt = due ?: return null
+    return HomeBackupPrompt(prompt.last) {
         manager.prompts.answer(prompt)
         due = null
     }
-    BackupPromptActions(
-        last = prompt.last,
-        onDismiss = ::answer,
-        onOpen = {
-            answer()
-            onOpenSettings()
-        },
-    )
 }
 
 @Composable

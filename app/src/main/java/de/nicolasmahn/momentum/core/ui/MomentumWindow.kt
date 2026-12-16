@@ -140,7 +140,7 @@ internal fun MomentumWindow(
     ) {
         val density = LocalDensity.current
         val origin = if (fold?.vertical == true) safe.getLeft(density, LocalLayoutDirection.current) else safe.getTop(density)
-        val pages = if (settings) settingsPages(maxWidth) else windowPages(
+        val window = windowPages(
             width = maxWidth,
             height = maxHeight,
             foldVertical = fold?.vertical,
@@ -149,6 +149,8 @@ internal fun MomentumWindow(
             separating = fold?.separating == true,
             keyboardOpen = fold?.vertical == false && WindowInsets.ime.getBottom(density) > safe.getBottom(density),
         )
+        // Settings ignores the crease for its sidebar. A dialog still needs one unbroken page.
+        val pages = if (settings) settingsPages(maxWidth) else window
         val atLeftEdge = maxWidth <= pages.widthLimit
         Box(
             Modifier.padding(pages.margins).consumeWindowInsets(pages.margins)
@@ -171,7 +173,7 @@ internal fun MomentumWindow(
             }
             CompositionLocalProvider(
                 LocalPaneSplit provides pages.split,
-                LocalDialogPane provides pages.dialogPane,
+                LocalDialogPane provides window.dialogPane,
                 content = content,
             )
         }

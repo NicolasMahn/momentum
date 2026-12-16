@@ -579,6 +579,7 @@ internal fun MomentumApp(
     }
     // A pin belongs to this visit. A narrow window hides it until the book opens again.
     var pinHome by rememberSaveable { mutableStateOf(false) }
+    val backupOffer = if (selectedScreen == AppDestination.Home || pinHome) rememberHomeBackupPrompt(state, todayKey) else null
 
     // A settings page or a day screen says whether it holds work that leaving would lose; while it
     // does, any way away from it waits in the guard until the person has answered, and the page asks.
@@ -607,6 +608,10 @@ internal fun MomentumApp(
         selectedTrackerId = target.tracker?.id
         val screen = if (canOpen(target)) target.screen else AppDestination.Home
         selectedScreenName = screen.name
+        // Pinned Home can ask to leave a draft. Keeping the draft also keeps the backup offer.
+        if (screen == AppDestination.SettingsPage && target.pageKey == SettingsPage.Backups.key) {
+            backupOffer?.answer()
+        }
         if (screen != AppDestination.Activity && screen != AppDestination.Tracker && screen != AppDestination.Substances) {
             pinHome = false
         }
@@ -879,7 +884,11 @@ internal fun MomentumApp(
                     onToggleHomePin = if (split?.sideBySide == true) ({ pinHome = pinned == null }) else null,
                     createdTracker = createdPage?.homeTracker,
                     onEditCreated = { createdPage?.let { open(AppDestination.SettingsPage, page = it) } },
-                    backupPrompt = { HomeBackupPrompt(state, todayKey) { open(AppDestination.SettingsPage, page = SettingsPage.Backups) } },
+                    backupPrompt = {
+                        if (backupOffer != null) BackupPromptActions(backupOffer.last, onDismiss = backupOffer.answer) {
+                            open(AppDestination.SettingsPage, page = SettingsPage.Backups)
+                        }
+                    },
                     onTrackNew = { open(AppDestination.SettingsPage, page = SettingsPage.NewView) },
                     mood = mood,
                     moIsAngry = steadyPicture.angry,
@@ -950,6 +959,15 @@ internal fun MomentumApp(
                     if (query != null) {
                         BackHandler { settingsQuery = null }
                         search(query, sidebar) { settingsQuery = it }
+                    } else if (sidebar && draftHeader) {
+                        // The draft has its own Back button. Keep the list at the same height.
+                        TopNavigation(
+                            compact = true,
+                            screenLabel = stringResource(AppDestination.Settings.label),
+                            identity = AppDestination.Settings.viewIdentity(),
+                            trailing = null,
+                            onBack = null,
+                        )
                     } else if (selectedScreen != AppDestination.Home && !firstPicker && !draftHeader &&
                         !destination.setupOverview
                     ) {
@@ -1303,7 +1321,7 @@ private fun TopNavigation(
     screenLabel: String,
     identity: ViewIdentity,
     trailing: (@Composable () -> Unit)?,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     val actions: (@Composable () -> Unit)? = trailing?.let { { ViewTheme(identity.colors, it) } }
     NavigationRow(onBack, trailing = actions, compact = compact) {
