@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -32,6 +33,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumCard
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteBetaPill
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteExample
+import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecordingService
 
 /**
  * In the picker an existing routine opens its editor. In that editor its days are already visible.
@@ -105,6 +107,11 @@ internal fun ActivityOptions(
         }
     }
 }
+
+/** What switches GPS recording for [activityId] in [draft]; null on a phone without GPS, which offers no recording. */
+@Composable
+internal fun routeSwitch(draft: ActivitySettingsDraft, activityId: String): ((Boolean) -> Unit)? =
+    if (RouteRecordingService.phoneHasGps(LocalContext.current)) ({ on -> draft.recordRoute(activityId, on) }) else null
 
 @Composable
 private fun ActivityOptionButton(

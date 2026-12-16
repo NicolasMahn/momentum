@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -51,6 +52,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Real activity on empty storage, including a broadcast that initializes storage before launch. */
@@ -157,6 +159,23 @@ class NewInstallationStartTest {
             val created = requireNotNull(repository.load().activity)
             assertEquals(ViewIcon.Running, created.activities.single().icon)
             assertEquals(expected, created.label)
+        }
+    }
+
+    /** A run can be recorded right after setup: GPS recording is chosen where the activity is, not on a later detour through Settings. */
+    @Test
+    fun gpsRecordingChosenWhileSettingUpIsSavedWithTheActivity() {
+        shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, true)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            click("start_scratch")
+            scrollAndClick("settings_activity_new")
+            compose.onNodeWithTag("new_activity_Running_route").assertDoesNotExist()
+            scrollAndClick("new_activity_Running")
+            compose.onNodeWithTag("new_activity_Running_route").assertIsOff()
+            scrollAndClick("new_activity_Running_route")
+            compose.onNodeWithTag("new_activity_Running_route").assertIsOn()
+            click("new_activity_create")
+            assertTrue(requireNotNull(PreferencesTrackerRepository(context).load().activity).activities.single().recordsRoute)
         }
     }
 

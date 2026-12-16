@@ -362,6 +362,7 @@ private fun ActivityChoice(
                     modifier = Modifier.padding(start = if (compact) 0.dp else 48.dp, bottom = 8.dp),
                     onEdit = onEdit,
                     toFix = toFix,
+                    onRecordRoute = routeSwitch(draft, activity.id),
                 )
             }
         }

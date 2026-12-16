@@ -480,7 +480,7 @@ private fun ActivityTracking(
         onDurationChange = { draft.logDuration(activity.id, it) },
         onAddRoutine = ::addDay,
         testTag = rowTag,
-        onRecordRoute = ({ on: Boolean -> draft.recordRoute(activity.id, on); Unit }).takeIf { RouteRecordingService.phoneHasGps(LocalContext.current) },
+        onRecordRoute = routeSwitch(draft, activity.id),
     )
     if (routine == null || !routine.isOffered) return
     val days = routine.retainedDays
