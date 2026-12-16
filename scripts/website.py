@@ -6,6 +6,9 @@ The privacy policy and the legal notice exist once per language, in
 pages here are built from them, so the two cannot say different things. The front page's words are
 in `docs/store/website/`, and its picture of Mo is the app's own launcher icon.
 
+`docs/store/website/review/` is served as it is, under `/review/`. It holds what Google Play's
+reviewers are sent to: the video the foreground-service declaration in the Play Console links to.
+
     scripts/website.py build <directory>    write the site into a directory, to look at it
     scripts/website.py publish              build it and put it on the web server
 
@@ -23,6 +26,7 @@ import html
 import os
 import posixpath
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -33,6 +37,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ROOT / "app/src/main/res"
 COMPOSE = ROOT / "deploy/website/docker-compose.yml"
 CADDYFILE = ROOT / "deploy/website/Caddyfile"
+REVIEW = ROOT / "docs/store/website/review"
 
 SITE_URL = "https://momentum.nicolas-mahn.de/"
 SERVER = os.environ.get("MOMENTUM_SITE_SERVER", "root@momentum.nicolas-mahn.de")
@@ -260,6 +265,7 @@ def build(directory, texts=TEXTS):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(page(text, language, texts), encoding="utf-8")
     (directory / "icon.svg").write_text(icon_svg(), encoding="utf-8")
+    shutil.copytree(REVIEW, directory / "review")
 
 
 def run(*command):
