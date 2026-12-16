@@ -167,7 +167,7 @@ internal class RouteRecordingService : Service() {
         private const val FixIntervalMillis = 1_000L
         private const val MaxFixAgeMillis = 10_000L
 
-        /** How often a running recording says so: the most time one read back after the app was stopped can lose. */
+        /** How often a running recording says so. While the phone is awake, that is the most time one read back after the app was stopped can lose. */
         private const val StillRunningMillis = 15_000L
 
         private const val UnitExtra = "distanceUnit"
