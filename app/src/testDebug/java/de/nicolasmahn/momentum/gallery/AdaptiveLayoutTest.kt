@@ -332,6 +332,7 @@ class AdaptiveLayoutTest {
         showApp()
         node("home_new").performScrollTo().performClick()
         node("settings_new").assertIsSelected().performClick()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
         val sidebar = bounds("settings_sidebar")
         node("settings_measurement_new").performScrollTo().performClick()
         node("measurement_setup_unit").assertExists()

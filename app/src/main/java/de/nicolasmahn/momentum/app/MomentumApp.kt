@@ -993,6 +993,7 @@ internal fun MomentumApp(
                             SettingsPage.NewView -> when {
                                 firstStartOpen -> R.string.settings_scratch
                                 reviewingSetup -> R.string.setup_more
+                                sidebar -> AppDestination.Settings.label
                                 else -> R.string.settings_new
                             }
                             SettingsPage.About -> R.string.about_title
