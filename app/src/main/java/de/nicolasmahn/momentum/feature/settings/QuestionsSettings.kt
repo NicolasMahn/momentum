@@ -22,12 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
-import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumDisclosure
@@ -287,12 +287,6 @@ internal fun MadeQuestionsSettingsPage(
 /** A questions view's second part holds questions, not items. */
 internal val QuestionsOwnPart = OwnPart(R.string.questions_settings_questions, tagName = "questions")
 
-/**
- * One part of a made questions view's page, the page's and the setup's alike, over [view] as
- * [draft] is changing it. [nameField] is Look's name, which the page and the setup keep
- * differently; [reminderRow], [onSendTest] and [onPickTime] are the Reminders part's. Every tag
- * follows from [testTag].
- */
 @Composable
 internal fun MadeQuestionsPart(
     part: ChecklistPage,
@@ -355,15 +349,7 @@ internal fun QuestionsPart(
     val answerWord = stringResource(R.string.questions_settings_answer)
 
     Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
-        EditorGroup(stringResource(R.string.questions_settings_about)) {
-            AboutEditor(
-                about = view.about.on(today),
-                testTag = testTag,
-                label = { if (it == AboutDay.Today) R.string.questions_settings_about_today else R.string.questions_settings_about_yesterday },
-                note = { if (it == AboutDay.Today) R.string.questions_settings_about_today_note else R.string.questions_settings_about_yesterday_note },
-                onChoose = { draft.setAbout(it) },
-            )
-        }
+        QuestionsAbout(view, draft, today, testTag)
 
         questions.forEachIndexed { index, question ->
             key(question.id) {
@@ -448,8 +434,6 @@ private fun QuestionEditor(
     testTag: String,
     onAddAnswer: () -> Unit,
 ) {
-    var moreOptions by rememberSaveable(question.id) { mutableStateOf(false) }
-    val answersRemovable = question.answers.size > AnswersPerQuestion.first
     Column(modifier = Modifier.testTag(testTag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -477,10 +461,62 @@ private fun QuestionEditor(
             StayNote(stringResource(R.string.questions_settings_last_question), shown = !removable, testTag = "${testTag}_keep")
         }
 
+        AnswerEditor(question, number, draft, testTag, onAddAnswer)
+    }
+}
+
+@Composable
+private fun QuestionsAbout(view: QuestionsConfiguration, draft: QuestionsSettingsDraft, today: LocalDate, testTag: String) {
+    EditorGroup(stringResource(R.string.questions_settings_about)) {
+        AboutEditor(
+            about = view.about.on(today),
+            testTag = testTag,
+            label = { if (it == AboutDay.Today) R.string.questions_settings_about_today else R.string.questions_settings_about_yesterday },
+            note = { if (it == AboutDay.Today) R.string.questions_settings_about_today_note else R.string.questions_settings_about_yesterday_note },
+            onChoose = { draft.setAbout(it) },
+        )
+    }
+}
+
+@Composable
+internal fun SetupAnswers(view: QuestionsConfiguration, state: QuestionsSetupState, today: LocalDate) {
+    val answer = stringResource(R.string.questions_settings_answer)
+    val draft = state.form
+    QuestionsAbout(view, draft, today, "questions_setup")
+    view.shownQuestions(draft).forEachIndexed { index, question ->
+        if (state.shown(index)) key(question.id) {
+            val label = state.texts.getOrNull(index)?.trim().orEmpty().ifEmpty { stringResource(R.string.questions_settings_question) }
+            EditorGroup(label) {
+                AnswerEditor(
+                    question = question,
+                    number = index + 1,
+                    draft = draft,
+                    testTag = "questions_setup_question_$index",
+                    onAddAnswer = { draft.addAnswer(question.id, answer, NamedQuestionIds()) },
+                    setup = true,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnswerEditor(
+    question: ShownQuestion,
+    number: Int,
+    draft: QuestionsSettingsDraft,
+    testTag: String,
+    onAddAnswer: () -> Unit,
+    setup: Boolean = false,
+) {
+    var moreOptions by rememberSaveable(question.id) { mutableStateOf(false) }
+    val answersRemovable = question.answers.size > AnswersPerQuestion.first
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(modifier = Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             question.answers.forEachIndexed { index, answer ->
                 key(answer.id) {
                     val field = QuestionsSettingsDraft.answerField(question.id, answer.id)
+                    val answerTag = "${testTag}_answer_${if (setup) index else answer.id}"
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TypedLineField(
                             text = answer.label,
@@ -491,14 +527,14 @@ private fun QuestionEditor(
                             isValid = ::isValidAnswerLabel,
                             settled = draft.textStored(field),
                             enabled = true,
-                            testTag = "${testTag}_answer_${answer.id}",
+                            testTag = answerTag,
                             onType = { draft.typeAnswer(question.id, answer.id, it) },
                             modifier = Modifier.weight(1f),
                         )
                         MomentumRemoveButton(
                             description = stringResource(R.string.questions_settings_remove_answer, index + 1, number),
                             onRemove = { draft.removeAnswer(question.id, answer.id) },
-                            testTag = "${testTag}_answer_${answer.id}_remove",
+                            testTag = "${answerTag}_remove",
                             variant = MomentumButtonVariant.Quiet,
                             enabled = answersRemovable,
                         )
@@ -506,19 +542,21 @@ private fun QuestionEditor(
                 }
             }
             StayNote(stringResource(R.string.questions_settings_two_answers), shown = !answersRemovable, testTag = "${testTag}_keep_answers")
-            // At five it stays where it is and cannot be pressed, so the fifth answer moves nothing but itself.
+            val limit = AnswersPerQuestion.last
+            val canAdd = question.answers.size < limit
             MomentumButton(
-                text = stringResource(R.string.questions_settings_add_answer),
+                text = if (canAdd) stringResource(R.string.questions_settings_add_answer)
+                    else pluralStringResource(R.plurals.questions_settings_answer_limit, limit, limit),
                 onClick = onAddAnswer,
                 variant = MomentumButtonVariant.Quiet,
-                icon = Icons.Rounded.Add,
-                enabled = question.answers.size < AnswersPerQuestion.last,
+                icon = Icons.Rounded.Add.takeIf { canAdd },
+                enabled = canAdd,
                 testTag = "${testTag}_add_answer",
             )
         }
 
         MomentumDisclosure(
-            label = stringResource(R.string.questions_more_options),
+            label = stringResource(R.string.questions_settings_help),
             expanded = moreOptions,
             onExpandedChange = { moreOptions = it },
             testTag = "${testTag}_more_options",

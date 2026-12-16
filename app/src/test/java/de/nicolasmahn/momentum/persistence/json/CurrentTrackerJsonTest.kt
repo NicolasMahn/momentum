@@ -5,7 +5,6 @@ import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.applyingEdits
-import de.nicolasmahn.momentum.domain.activity.asksDuration
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.domain.checklist.AboutDay
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
@@ -205,21 +204,22 @@ class CurrentTrackerJsonTest {
         assertEquals(state.activity!!.copy(logsDuration = false), AppStateJsonCodec.decodeVersion32(before.toString()).activity)
     }
 
-    /**
-     * What one activity says about its duration is written only once it was said, as a Boolean;
-     * an activity stored without it never said, and is asked what all of them were.
-     */
-    @Test fun whetherOneActivityAsksForADurationIsStoredOnlyOnceItWasSaid() {
-        val rules = testActivityConfiguration().copy(logsDuration = true).applyingEdits(listOf(ActivityEdit.SetActivityLogsDuration("cycling", false)), LocalDate.parse("2026-10-21"))
-        val raw = AppStateJsonCodec.encode(AppState(activity = rules))
-        fun stored(json: JSONObject, id: String): JSONObject =
-            json.getJSONObject("activity").getJSONArray("activities").let { all -> (0 until all.length()).map(all::getJSONObject).single { it.getString("id") == id } }
-        assertEquals(false, stored(JSONObject(raw), "cycling").get("logsDuration"))
-        assertFalse(stored(JSONObject(raw), "bouldering").has("logsDuration"))
-        val read = requireNotNull(AppStateJsonCodec.decodeVersion32(raw).activity)
-        assertEquals(rules, read)
-        assertEquals(listOf("cycling"), read.activities.filterNot(read::asksDuration).map { it.id })
-        listOf<Any>("false", 0, JSONObject.NULL).forEach { value -> assertRefused(JSONObject(raw).also { stored(it, "cycling").put("logsDuration", value) }) }
+    @Test fun olderSportsFollowTheStoredDurationSwitchAndNewOverridesSurvive() {
+        val state = AppState(activity = testActivityConfiguration().copy(logsDuration = true))
+        val raw = AppStateJsonCodec.encode(state)
+        fun first(root: JSONObject) = root.getJSONObject("activity").getJSONArray("activities").getJSONObject(0)
+        val old = JSONObject(raw).also { first(it).remove("durationMode") }
+        val legacy = requireNotNull(AppStateJsonCodec.decodeVersion32(old.toString()).activity)
+        assertEquals(true, legacy.logsDurationFor(legacy.activities.first()))
+        val changed = JSONObject(raw).also { first(it).put("durationMode", "off") }
+        val edited = AppStateJsonCodec.decodeVersion32(changed.toString())
+        val view = requireNotNull(edited.activity)
+        assertEquals(false, view.logsDurationFor(view.activities.first()))
+        assertEquals(true, view.logsDurationFor(view.activities.last()))
+        assertEquals(edited, AppStateJsonCodec.decodeVersion32(AppStateJsonCodec.encode(edited)))
+        listOf("unsupported", true, JSONObject.NULL).forEach { value ->
+            assertRefused(JSONObject(raw).also { first(it).put("durationMode", value) })
+        }
     }
 
     @Test fun aDamagedRecordRefusesTheWholePayloadInsteadOfDroppingOrRepairingIt() {

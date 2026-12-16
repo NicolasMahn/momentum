@@ -1,4 +1,5 @@
-Aktivität: „GPS-Aufzeichnung“ und „Dauer“ gibt es je Aktivität. Eine Aufzeichnung zeigt Strecke, Zeit, km/h und den Weg auf der Karte; Meilen und Pfund sind wählbar. Einträge haben keinen Stift mehr: entfernen und neu eintragen.
-Checklisten gehen wöchentlich (unter „Punkte“).
-Mo ist neu gezeichnet und passt ins Widget. Fehlt es, füge es neu hinzu.
-Reading: vor Sonntag keine Erinnerung an Lesetagen; „Zz“ lässt Mo heute schweigen. Sonntags Haken erst beim Wochenziel, sonst deckt ein Token sie.
+Neu, als Beta: Läufe und Fahrten mit GPS aufzeichnen. Schalte in den Einstellungen bei einer Aktivität „GPS-Aufzeichnung“ ein und tippe auf „Aufzeichnung starten“: Strecke, Zeit, Geschwindigkeit und der Weg auf einer Karte. Meilen und Pfund stehen unter der Aktivitätenliste. Einträge haben keinen Stift mehr: entfernen und neu eintragen.
+
+Beispiele kannst du vor dem Speichern bearbeiten. Jede Sportart hat eine Routine und einen Schalter für die Dauer.
+
+Lege unter „Streak“ Tage ohne Konsum fest.

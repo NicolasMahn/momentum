@@ -2,9 +2,11 @@ package de.nicolasmahn.momentum.feature.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -16,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
+import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -41,6 +44,22 @@ class IconGridTest {
     val compose = createComposeRule()
 
     private val tag = "feature_settings"
+
+    @Test fun theColorGridExpandsOnRequestOrForASavedDeepColor() {
+        compose.setContent {
+            WorkoutTrackerTheme {
+                Column {
+                    HuePicker(ViewHue.Orange, "new") {}
+                    HuePicker(ViewHue.Rust, "saved") {}
+                }
+            }
+        }
+        compose.onNodeWithTag("saved_hue_rust").assertIsSelected()
+        compose.onNodeWithTag("new_hue_orange").assertIsSelected()
+        compose.onNodeWithTag("new_hue_rust").assertDoesNotExist()
+        compose.onNodeWithTag("new_hues_more").performClick()
+        compose.onNodeWithTag("new_hue_rust").assertExists()
+    }
 
     private fun showGrid() {
         val labels = mutableMapOf<ViewIcon, String>()
@@ -77,6 +96,23 @@ class IconGridTest {
     @Test
     @Config(qualifiers = "+de")
     fun everyTileIsOneSizeWithItsLabelReadWholeInGerman() = showGrid()
+
+    @Test
+    fun aNarrowActivityButtonShowsTwoRowsWithTheCurrentIconFirst() {
+        compose.setContent {
+            WorkoutTrackerTheme {
+                Column(Modifier.width(240.dp)) {
+                    ActivityNameRow(ViewIcon.Tennis, tag, expanded = true, onExpandedChange = {}, onSelect = {}) {}
+                }
+            }
+        }
+        compose.onNodeWithTag("${tag}_icon_tennis").assertIsSelected()
+        compose.onNodeWithTag("${tag}_icon_bicycle").assertExists()
+        compose.onNodeWithTag("${tag}_icon_running").assertDoesNotExist()
+        compose.onNodeWithTag("${tag}_icons_more").performClick()
+        compose.onNodeWithTag("${tag}_icon_running").assertExists()
+        compose.onNodeWithTag("${tag}_icon_tennis").assertIsSelected()
+    }
 
     /** Activity's own icon and each activity's list the sport icons first, then meditation, then the rest as the catalogue has them. */
     @Test

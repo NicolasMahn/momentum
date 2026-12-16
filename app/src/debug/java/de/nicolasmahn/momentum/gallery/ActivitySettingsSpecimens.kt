@@ -12,8 +12,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.time.parseDateKey
+import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
@@ -21,6 +24,7 @@ import de.nicolasmahn.momentum.domain.activity.ActivityTokenStep
 import de.nicolasmahn.momentum.domain.activity.ActivityTokenSteps
 import de.nicolasmahn.momentum.domain.activity.BoulderingActivityId
 import de.nicolasmahn.momentum.domain.activity.CyclingActivityId
+import de.nicolasmahn.momentum.domain.activity.DurationLogging
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
 import de.nicolasmahn.momentum.domain.activity.JoggingActivityId
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
@@ -34,6 +38,8 @@ import de.nicolasmahn.momentum.domain.activity.routine.Routine
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
 import de.nicolasmahn.momentum.domain.activity.namedActivityIds
+import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
+import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.feature.checklist.presentation
@@ -41,10 +47,12 @@ import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
 import de.nicolasmahn.momentum.feature.logactivity.lookOf
 import de.nicolasmahn.momentum.feature.settings.ActivitiesLevel
-import de.nicolasmahn.momentum.feature.settings.UnfoldedDay
 import de.nicolasmahn.momentum.feature.settings.ActivitiesPart
+import de.nicolasmahn.momentum.feature.settings.ActivityNameRow
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsPage
+import de.nicolasmahn.momentum.feature.settings.ActivitySetup
+import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.settings.ActivityStreak
 import de.nicolasmahn.momentum.feature.settings.ActivityWeek
 import de.nicolasmahn.momentum.feature.settings.ChecklistPage
@@ -62,24 +70,49 @@ import java.time.DayOfWeek
  * week and with steps; the icon grid's longest labels; and the settings row the list is made of.
  */
 internal val activitySettingsSpecimens = listOf(
+    GallerySpecimen("ActivitySetup, adding a routine and logging duration") {
+        val gym = ListedActivity(GymActivityId, stringResource(R.string.builtin_gym), ViewIcon.Dumbbell)
+        val run = ListedActivity(JoggingActivityId, stringResource(R.string.builtin_jogging), ViewIcon.Running, duration = DurationLogging.On)
+        val activity = newInstallationActivity("Activity").copy(activities = listOf(gym, run))
+        ScreenFrame(height = 720.dp) {
+            ActivitySetup(
+                activity = activity,
+                onSave = { ViewWrite.Stored },
+                onEnable = { true },
+                leaveRequested = false,
+                onLeaveAnswered = {},
+                onUnsavedWorkChange = {},
+                today = requireNotNull(parseDateKey(FixtureTodayKey)),
+                named = fixtureAppState.namedActivityIds,
+                reminderSettings = ReminderSettings(),
+                remindersAllowed = true,
+                saveReminder = { true },
+                reminderRow = { draft, _, _ -> SpecimenReminderRow(draft.enabledIn(ReminderSettings()), draft::remind) },
+                onApplyExample = { true },
+            )
+        }
+    },
     GallerySpecimen("ActivitySettingsPage, Look") { ActivitySettingsPageSpecimen(ChecklistPage.Look) },
     GallerySpecimen("ActivitySettingsPage, Activities") { ActivitySettingsPageSpecimen(ChecklistPage.Items) },
     GallerySpecimen("ActivitySettingsPage, Activities, the gym's page") { ActivitySettingsPageSpecimen(ChecklistPage.Items, ActivitiesLevel.Activity(GymActivityId)) },
+    GallerySpecimen("ActivitySettingsPage, Activities, the gym's Day A") { ActivitySettingsPageSpecimen(ChecklistPage.Items, ActivitiesLevel.Day(GymActivityId, "A")) },
     GallerySpecimen("ActivitySettingsPage, Week") { ActivitySettingsPageSpecimen(ChecklistPage.Reminders) },
     GallerySpecimen("ActivitySettingsPage, Streak") { ActivitySettingsPageSpecimen(ChecklistPage.Streak) },
     GallerySpecimen("ActivitiesPart, a long list") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withLongList()) },
     GallerySpecimen("ActivitiesPart, logging how long it took switched on") { ActivitiesPartSpecimen(fixtureAppState.activityRules.copy(logsDuration = true)) },
     GallerySpecimen("ActivitiesPart, an activity without a routine") { ActivitiesPartSpecimen(fixtureAppState.activityRules, ActivitiesLevel.Activity(BoulderingActivityId)) },
+    GallerySpecimen("ActivitiesPart, an activity recorded with GPS, marked as beta") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withGpsRecording(), ActivitiesLevel.Activity(CyclingActivityId)) },
     GallerySpecimen("ActivitiesPart, a name in use, the list") { ActivitiesPartSpecimen(fixtureAppState.activityRules, refused = true) },
     GallerySpecimen("ActivitiesPart, a name in use, Cycling's page") { ActivitiesPartSpecimen(fixtureAppState.activityRules, ActivitiesLevel.Activity(CyclingActivityId), refused = true) },
-    GallerySpecimen("ActivitiesPart, a refused rep range on Day A") { ActivitiesPartSpecimen(fixtureAppState.activityRules, ActivitiesLevel.Activity(GymActivityId), refused = true) },
-    GallerySpecimen("ActivitiesPart, a long routine's day") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withLongRoutine(), ActivitiesLevel.Activity(GymActivityId), unfolded = UnfoldedDay(GymActivityId, "day_long")) },
-    GallerySpecimen("ActivitiesPart, an exercise done without a weight") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withWeightlessExercise(), ActivitiesLevel.Activity(GymActivityId), unfolded = UnfoldedDay(GymActivityId, "A")) },
+    GallerySpecimen("ActivitiesPart, a refused rep range on Day A") { ActivitiesPartSpecimen(fixtureAppState.activityRules, ActivitiesLevel.Day(GymActivityId, "A"), refused = true) },
+    GallerySpecimen("ActivitiesPart, a long routine's day") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withLongRoutine(), ActivitiesLevel.Day(GymActivityId, "day_long")) },
+    GallerySpecimen("ActivitiesPart, an exercise done without a weight") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withWeightlessExercise(), ActivitiesLevel.Day(GymActivityId, "A")) },
     GallerySpecimen("ActivityWeek, something planned on every day") { ActivityWeekSpecimen(fixtureAppState.activityRules.plannedEveryDay()) },
     GallerySpecimen("ActivityStreak, fewer days offered") { ActivityStreakSpecimen(fixtureAppState.activityRules) },
     GallerySpecimen("ActivityStreak, one day a week") { ActivityStreakSpecimen(fixtureAppState.activityRules, daysAWeek = 1) },
     GallerySpecimen("ActivityStreak, out of the streak since last week") { ActivityStreakSpecimen(fixtureAppState.activityRules, left = true) },
     GallerySpecimen("ActivityStreak, steps at the days and two days more") { ActivityStreakSpecimen(fixtureAppState.activityRules, steps = ActivityTokenSteps(listOf(ActivityTokenStep(0, 1), ActivityTokenStep(1, 2), ActivityTokenStep(2, 1)))) },
+    GallerySpecimen("ActivityNameRow, name beside the open icon picker") { ActivityNameRowSpecimen() },
     GallerySpecimen("IconGrid, the longest labels on one line in English and German, at full width and at 320 dp") { OneLineIconGridSpecimen() },
     GallerySpecimen("SettingsLinkRow, an icon in a color, a line kept at its tallest, and an action") { SettingsLinkRowSpecimen() },
 )
@@ -124,7 +157,7 @@ private fun ActivitySettingsPageSpecimen(part: ChecklistPage, level: ActivitiesL
  * above its "to" of 10, which keeps the exercise's numbers open on Day A.
  */
 @Composable
-private fun ActivitiesPartSpecimen(configuration: ActivityConfiguration, opensAt: ActivitiesLevel = ActivitiesLevel.List, refused: Boolean = false, unfolded: UnfoldedDay? = null) {
+private fun ActivitiesPartSpecimen(configuration: ActivityConfiguration, opensAt: ActivitiesLevel = ActivitiesLevel.List, refused: Boolean = false) {
     val today = requireNotNull(parseDateKey(FixtureTodayKey))
     val named = remember { fixtureAppState.namedActivityIds }
     var level by remember { mutableStateOf(opensAt) }
@@ -138,7 +171,7 @@ private fun ActivitiesPartSpecimen(configuration: ActivityConfiguration, opensAt
         }
     }
     ViewTheme(draft.edited.presentation().colors) {
-        ActivitiesPart(view = draft.edited, draft = draft, named = named, level = level, onLevel = { level = it }, testTag = "gallery_activity", unfolded = unfolded)
+        ActivitiesPart(view = draft.edited, draft = draft, named = named, level = level, onLevel = { level = it }, testTag = "gallery_activity")
     }
 }
 
@@ -172,6 +205,23 @@ private fun ActivityStreakSpecimen(configuration: ActivityConfiguration, daysAWe
     }
     ViewTheme(draft.edited.presentation().colors) {
         ActivityStreak(view = draft.edited, draft = draft, testTag = "gallery_activity")
+    }
+}
+
+@Composable
+private fun ActivityNameRowSpecimen() {
+    var name by remember { mutableStateOf("") }
+    var icon by remember { mutableStateOf(ViewIcon.Tennis) }
+    var expanded by remember { mutableStateOf(true) }
+    ViewTheme(fixtureAppState.activityRules.presentation().colors) {
+        ActivityNameRow(icon, "gallery_activity", expanded, { expanded = it }, { icon = it }) {
+            MomentumTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = stringResource(R.string.activity_name_label),
+                error = null,
+            )
+        }
     }
 }
 
@@ -226,6 +276,10 @@ private fun ActivityConfiguration.withLongList(): ActivityConfiguration {
 private fun ActivityConfiguration.withWeightlessExercise(): ActivityConfiguration =
     applyingEdits(listOf(ActivityEdit.SetExerciseNumbers("bench_press", sets = 3, reps = 8..10, weight = null, startReps = 10)), requireNotNull(parseDateKey(FixtureTodayKey)).minusWeeks(1))
 
+/** Cycling recorded with GPS: its switch on, wearing the beta pill, over the pictures a recording gives. A device without GPS shows neither. */
+private fun ActivityConfiguration.withGpsRecording(): ActivityConfiguration =
+    applyingEdits(listOf(ActivityEdit.SetActivityRecordsRoute(CyclingActivityId, true)), requireNotNull(parseDateKey(FixtureTodayKey)).minusWeeks(1))
+
 /** A week of seven days, each with an activity planned. */
 private fun ActivityConfiguration.plannedEveryDay(): ActivityConfiguration {
     val planned = listOf(GymActivityId, BoulderingActivityId, GymActivityId, CyclingActivityId, GymActivityId, JoggingActivityId, BoulderingActivityId)
@@ -242,12 +296,12 @@ private fun ActivityConfiguration.plannedEveryDay(): ActivityConfiguration {
 @Composable
 private fun SettingsLinkRowSpecimen() {
     val rules = fixtureAppState.activityRules
-    val lines = listOf("Routine · 7 days", "No routine", "Something to fix")
+    val lines = listOf("Routine · 7 days", "Add a routine", "Something to fix")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val gym = rules.lookOf(ActivityMark.Listed(GymActivityId))
         SettingsLinkRow(icon = gym.icon, iconTint = gym.containerColor, title = "Gym", summary = "Routine · 3 days", reserving = lines, onClick = {}, testTag = "gallery_link_summary", action = { SpecimenMoveUp() })
         val cycling = rules.lookOf(ActivityMark.Listed(CyclingActivityId))
-        SettingsLinkRow(icon = cycling.icon, iconTint = cycling.containerColor, title = "Cycling", summary = "No routine", reserving = lines, onClick = {}, testTag = "gallery_link_plain", action = { SpecimenMoveUp() })
+        SettingsLinkRow(icon = cycling.icon, iconTint = cycling.containerColor, title = "Cycling", summary = "Add a routine", reserving = lines, onClick = {}, testTag = "gallery_link_plain", action = { SpecimenMoveUp() })
         SettingsLinkRow(icon = ViewIcon.MartialArts.vector, iconTint = cycling.containerColor, title = "Brazilian jiu-jitsu with the club on Thursdays", summary = "Something to fix", summaryIsWarning = true, reserving = lines, onClick = {}, testTag = "gallery_link_warning", action = { SpecimenMoveUp() })
         SettingsLinkRow(icon = ViewIcon.Bolt.vector, title = "Backups", summary = "Latest saved changes are backed up.", onClick = {}, testTag = "gallery_link_settings")
     }

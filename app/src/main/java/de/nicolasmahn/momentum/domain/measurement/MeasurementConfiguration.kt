@@ -174,6 +174,17 @@ const val MeasurementStepDecimals = 2
 /** The initial step for a numerical tracker. */
 val DefaultMeasurementStep = MeasurementStep("0.1")
 
+/**
+ * The step a measurement in [unit] starts with: whole minutes and beats, half centimetres and
+ * quarter inches, and a tenth of anything else, as a scale or a tape usually reads.
+ */
+fun defaultMeasurementStep(unit: String): MeasurementStep = when (unit) {
+    "min", "bpm" -> MeasurementStep("1")
+    "cm" -> MeasurementStep("0.5")
+    "in" -> MeasurementStep("0.25")
+    else -> DefaultMeasurementStep
+}
+
 /** Entry and estimate rules do not erase historical records, whatever their values. */
 enum class MeasurementValuePolicy {
     Finite,

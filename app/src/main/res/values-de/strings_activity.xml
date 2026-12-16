@@ -132,10 +132,9 @@
         <item quantity="other">Eine Woche mit %1$d aktiven Tagen oder mehr bekommt %2$s.</item>
     </plurals>
     <string name="activity_settings_new_activity">Neue Aktivität</string>
-    <string name="activity_settings_duration">Dauer</string>
-    <string name="activity_settings_add_duration">Dauer hinzufügen</string>
-    <string name="activity_settings_remove_duration">Dauer entfernen</string>
-    <string name="activity_settings_logs_duration_note">Beim Eintragen gibt es ein Feld für die Minuten. Bereits erfasste Minuten bleiben, wenn du sie entfernst.</string>
+    <string name="activity_settings_logs_duration">Dauer erfassen</string>
+    <string name="activity_settings_duration_default">Dauer standardmäßig erfassen</string>
+    <string name="activity_settings_logs_duration_note">Gilt für „Andere“ und für Aktivitäten ohne eigene Einstellung.</string>
     <string name="activity_settings_name_taken">Schon vergeben</string>
     <string name="activity_settings_move_up">%s nach oben</string>
     <string name="activity_settings_routine">Routine</string>
@@ -143,16 +142,14 @@
         <item quantity="one">%d Tag</item>
         <item quantity="other">%d Tage</item>
     </plurals>
-    <string name="activity_settings_no_routine">Keine Routine</string>
     <string name="activity_settings_add_routine">Routine hinzufügen</string>
-    <string name="activity_settings_added">%1$s ist hinzugefügt. Was dazugehört, kannst du jetzt hinzufügen oder später auf der Seite der Aktivität.</string>
+    <string name="activity_settings_added">%1$s hinzugefügt.</string>
     <string name="activity_settings_new_activity_done">Fertig</string>
     <string name="activity_settings_remove_routine">Routine entfernen</string>
     <string name="activity_settings_day_name">Tag</string>
     <string name="activity_settings_exercise_name">Übung</string>
     <string name="activity_settings_day_lettered">Tag %s</string>
-    <string name="activity_settings_reps_range">%1$d–%2$d Wdh.</string>
-    <string name="activity_settings_step_summary">±%1$s %2$s</string>
+    <string name="activity_settings_short_target">%1$d × %2$d–%3$d Wdh.</string>
     <string name="activity_settings_sets">Sätze</string>
     <string name="activity_settings_target">Vorgabe</string>
     <string name="activity_settings_reps_from">Wdh. von</string>
@@ -219,8 +216,8 @@
     <string name="activity_route_channel_description">Erscheint, während Momentum eine Strecke per GPS aufzeichnet.</string>
     <string name="activity_route_notification_title">Deine Strecke wird aufgezeichnet</string>
     <string name="activity_settings_route">GPS-Aufzeichnung</string>
-    <string name="activity_settings_add_route">GPS-Aufzeichnung hinzufügen</string>
-    <string name="activity_settings_remove_route">GPS-Aufzeichnung entfernen</string>
+    <string name="activity_route_beta">Beta</string>
+    <string name="activity_settings_route_beta">GPS-Aufzeichnung, Beta</string>
     <string name="activity_route_example">Beispiel einer Aufzeichnung: der Weg auf einer Karte und die Geschwindigkeit als Balken.</string>
     <string name="activity_settings_units">Einheiten</string>
     <string name="activity_settings_distance_unit">Strecke</string>

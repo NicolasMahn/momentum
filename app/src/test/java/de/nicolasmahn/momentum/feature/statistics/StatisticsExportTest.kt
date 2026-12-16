@@ -7,9 +7,13 @@ import de.nicolasmahn.momentum.domain.ActivityTrackerRef
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
+import de.nicolasmahn.momentum.domain.activity.ActivityEdit
+import de.nicolasmahn.momentum.domain.activity.applyEdit
+import de.nicolasmahn.momentum.domain.activity.routine.ExerciseWeight
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
 import de.nicolasmahn.momentum.domain.activity.withActivity
+import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
@@ -28,6 +32,13 @@ import de.nicolasmahn.momentum.domain.mo.MoDayRecord
 import de.nicolasmahn.momentum.domain.mo.MoEvaluation
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
+import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
+import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
+import de.nicolasmahn.momentum.domain.substance.SubstanceKind
+import de.nicolasmahn.momentum.domain.substance.SubstanceLog
+import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.time.TimeLog
 import de.nicolasmahn.momentum.domain.time.testMadeTime
 import de.nicolasmahn.momentum.domain.trackerRef
@@ -88,6 +99,46 @@ class StatisticsExportTest {
 
     private fun assertLine(export: String, line: String) = assertTrue("Missing:\n$line\nin:\n$export", line in export.lines())
 
+    @Test fun justTrackingDoesNotAdvertiseADailyGoalInTheExport() {
+        val tracking = SubstanceSettings(tracked = setOf(SubstanceKind.COFFEE.id))
+        val coffee = SubstanceLog("coffee", SubstanceKind.COFFEE.id, monday.toString(), 1L)
+        val document = export(
+            state = state.copy(substances = tracking, substanceLogs = listOf(coffee)),
+            views = listOf(SubstancesTrackerRef),
+        )
+        assertTrue(document, "Substances do not count toward the streak." in document)
+        assertLine(document, "| 2026-10-05 | Coffee |  |")
+        assertLine(document, "| 2026-10-06 |  |  |")
+
+        val paused = tracking.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), monday)
+            .applyEdit(SubstanceEdit.SetGoal(null), monday.plusDays(3))
+        val earlier = export(
+            state = state.copy(substances = paused, substanceLogs = listOf(coffee)),
+            views = listOf(SubstancesTrackerRef),
+        )
+        assertLine(earlier, "| 2026-10-05 | Coffee | kept |")
+        assertLine(earlier, "| 2026-10-06 |  | missed |")
+        assertLine(earlier, "| 2026-10-07 |  |  |")
+    }
+
+    @Test fun substancePlanNamesTheWeekdaysAndWhetherAnEntryIsRequired() {
+        val settings = SubstanceSettings.Legacy
+            .applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), monday)
+            .applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.ALCOHOL.id, setOf(java.time.DayOfWeek.SUNDAY)), monday)
+        fun plan(onlyUses: Boolean) = export(
+            state = state.copy(substances = settings.applyEdit(SubstanceEdit.SetExceptionsOnly(onlyUses), monday)),
+            views = listOf(SubstancesTrackerRef),
+        )
+        val optional = plan(true)
+        assertTrue(optional, "Alcohol (Sunday)" in optional)
+        assertTrue(optional, "counts without an entry" in optional)
+        val mixed = settings.applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.ALCOHOL.id, StayAwayPlan(2, setOf(java.time.DayOfWeek.SUNDAY))), monday)
+        val weekly = export(state = state.copy(substances = mixed), views = listOf(SubstancesTrackerRef))
+        assertTrue(weekly, "Alcohol (2 days per week, including Sunday)" in weekly)
+        val required = plan(false)
+        assertTrue(required, "needs an entry" in required)
+    }
+
     @Test fun eachPlanNamesItsGoalAndWhenItChanged() {
         val export = export()
         assertLine(export, "- Goal: 120 minutes a week since 2026-10-05; 60 minutes a week before.")
@@ -109,6 +160,18 @@ class StatisticsExportTest {
         assertLine(export, "| 2026-10-06 |  | rest day |")
         assertLine(export, "| 2026-10-07 |  | rest day |")
         assertLine(export, "| 2026-10-08 |  | missed |")
+    }
+
+    @Test fun anOpenStartingWeightExportsTheStepWithoutInventingALoad() {
+        fun plan(sets: Int): String {
+            val gym = requireNotNull(state.activity).applyEdit(
+                ActivityEdit.SetExerciseNumbers("bench_press", sets, 8..10, ExerciseWeight(null, 2.5), 8),
+                today,
+            )
+            return export(state = state.copy(activity = gym))
+        }
+        assertTrue("Bench Press, 3 sets of 8 to 10 reps, steps of 2.5 kg" in plan(3))
+        assertTrue("Bench Press, 1 set of 8 to 10 reps, steps of 2.5 kg" in plan(1))
     }
 
     /** A walk with no time logged, then a timed gym visit: the minutes stay with the gym. */

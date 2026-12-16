@@ -35,13 +35,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.domain.measurement.asMeasurementLogs
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import de.nicolasmahn.momentum.testing.appString
 import de.nicolasmahn.momentum.testing.assertInputEquals
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.BoulderingActivityId
+import de.nicolasmahn.momentum.domain.activity.DurationLogging
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
+import de.nicolasmahn.momentum.domain.activity.JoggingActivityId
 import de.nicolasmahn.momentum.domain.activity.SeededActivityRules
 import de.nicolasmahn.momentum.domain.activity.SeededGym
 import de.nicolasmahn.momentum.domain.activity.activityRules
@@ -400,8 +403,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         composeRule.onNodeWithTag("settings_workout_reminder").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_group_activity").performClick()
-        composeRule.onNodeWithTag("feature_settings_tab_reminders").performScrollTo().performClick()
-        composeRule.onNodeWithTag("settings_workout_reminder").assertExists()
+        composeRule.onNodeWithTag("settings_workout_reminder").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("top_back").performClick()
 
         composeRule.onNodeWithTag("settings_group_checklist_care").performScrollTo().performClick()
@@ -612,7 +614,7 @@ class LaunchpadNavigationTest {
         var todayKey by mutableStateOf("2026-09-16")
         val unchangedRecords = listOf(TimeLog(ReadingTimeId, "2026-09-16", 100L))
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = unchangedRecords,
                     onAddMinutes = { _, _ -> true },
@@ -808,7 +810,7 @@ class LaunchpadNavigationTest {
         val todayKey = "2026-09-16"
         composeRule.setContent {
             var records by remember { mutableStateOf(listOf(log)) }
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = records,
                     onAddMinutes = { _, _ -> true },
@@ -839,7 +841,7 @@ class LaunchpadNavigationTest {
         val todayKey = "2026-09-16"
         var requestedReadingId: String? = null
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 TimeScreenFixture(
                     records = listOf(log),
                     onAddMinutes = { _, _ -> true },
@@ -1355,8 +1357,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("measurement_settings_reminder").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("settings_group_activity").performScrollTo().performClick()
-        composeRule.onNodeWithTag("feature_settings_tab_reminders").performScrollTo().performClick()
-        composeRule.onNodeWithTag("settings_workout_reminder").assertIsOn()
+        composeRule.onNodeWithTag("settings_workout_reminder").performScrollTo().assertIsDisplayed().assertIsOn()
         // Monday to Friday, the seeded week's days: the reminder comes on the week's days and has none of its own.
         composeRule.onNodeWithTag("settings_workout_timing")
             .performScrollTo()
@@ -1612,18 +1613,21 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("home_log_activity").performClick()
         composeRule.onNodeWithTag("activity_choice_bouldering").performClick()
 
-        // The name field keeps its place under every tile but Gym; under a listed tile it only shows the tile's name.
-        composeRule.onNodeWithTag("activity_name").assertIsNotEnabled().assertTextContains("Bouldering")
+        composeRule.onNodeWithTag("activity_choice_bouldering").assertIsSelected().assertTextContains("Bouldering")
+        composeRule.onNodeWithTag("activity_name").assertDoesNotExist()
         composeRule.onNodeWithTag("activity_save").assertIsDisplayed()
         composeRule.onNodeWithText("Notes", substring = true, ignoreCase = true).assertDoesNotExist()
     }
 
     @Test
     fun fixedChoicesAdaptTheFormWhileCustomChoiceOwnsTheNameField() {
+        val rules = SeededActivityRules.copy(activities = SeededActivityRules.activities.map {
+            if (it.id == JoggingActivityId) it.copy(duration = DurationLogging.On) else it
+        })
         composeRule.setContent {
             WorkoutTrackerTheme {
                 MomentumApp(
-                    state = AppState(),
+                    state = AppState(activity = rules),
                     onStateChange = { true },
                     onActivitySave = ActivitySaveNotExpected,
                 )
@@ -1632,7 +1636,9 @@ class LaunchpadNavigationTest {
 
         composeRule.onNodeWithTag("home_log_activity").performClick()
         composeRule.onNodeWithTag("activity_choice_cycling").performScrollTo().performClick()
-        composeRule.onNodeWithTag("activity_name").assertIsNotEnabled().assertTextContains("Cycling")
+        composeRule.onNodeWithTag("activity_choice_cycling").assertIsSelected().assertTextContains("Cycling")
+        composeRule.onNodeWithTag("activity_name").assertDoesNotExist()
+        composeRule.onNodeWithTag("activity_duration").assertDoesNotExist()
         composeRule.onNodeWithTag("activity_other_jogging").assertDoesNotExist()
         composeRule.onNodeWithTag("activity_choice_bouldering").performScrollTo().performClick()
         composeRule.onNodeWithTag("activity_other_jogging").assertDoesNotExist()
@@ -1643,10 +1649,12 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("activity_other_jogging").assertIsSelected()
         composeRule.onNodeWithTag("activity_choice_custom").assertIsSelected()
         composeRule.onNodeWithTag("activity_name").assertIsEnabled().assertTextContains("Jogging")
+        composeRule.onNodeWithTag("activity_duration").performScrollTo().assertIsDisplayed()
         // Chosen by its tile, Other starts with nothing named.
         composeRule.onNodeWithTag("activity_choice_custom").performScrollTo().performClick()
         composeRule.onNodeWithTag("activity_other_jogging").assertIsNotSelected()
         composeRule.onNodeWithTag("activity_name").assertIsEnabled().assertInputEquals("")
+        composeRule.onNodeWithTag("activity_duration").assertDoesNotExist()
     }
 
     @Test

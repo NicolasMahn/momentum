@@ -30,7 +30,6 @@ import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
-import de.nicolasmahn.momentum.domain.time.DefaultTokenSteps
 import de.nicolasmahn.momentum.domain.time.FurtherStepPercent
 import de.nicolasmahn.momentum.domain.time.StepTokens
 import de.nicolasmahn.momentum.domain.time.TimeConfiguration
@@ -312,12 +311,6 @@ internal fun MadeTimeSettingsPage(
 /** A time view's second part holds its goal, not items. */
 internal val TimeOwnPart = OwnPart(R.string.time_settings_goal_part, tagName = "goal")
 
-/**
- * One part of a time view's page, the page's and the setup's alike, over [view] as [draft] is
- * changing it ([TimePart]), with the one reminder every logged view has: [reminderRow],
- * [onSendTest] and [onPickTime] are its Reminders part's ([LoggedViewReminder]). [nameField] is
- * Look's name, which the page and the setup keep differently. Every tag follows from [testTag].
- */
 @Composable
 internal fun MadeTimePart(
     part: ChecklistPage,
@@ -384,26 +377,23 @@ internal fun TimePart(
  * What a time view asks of a week, on its page and in its setup alike, over [view] as [draft] is
  * changing it: "Minutes a week", typed as a whole number, and under it a line saying what
  * reaching the goal earns and, with more than one step, the most a week can earn, by the goal and
- * the steps as the draft has them; a view with no bank yet is told of the steps it would start
- * with. Text that is no such number stays in the field, which says why in its label's place. Tags
+ * the steps as the draft has them. Only a timer in the streak can earn tokens.
+ * Invalid text stays in the field, which says why in its label's place. Tags
  * follow from [testTag]: the field is `<testTag>_goal` and the line `<testTag>_goal_note`.
  */
 @Composable
-internal fun TimeGoalPart(view: TimeConfiguration, draft: TimeSettingsDraft, today: LocalDate, testTag: String) {
+internal fun TimeGoalPart(
+    view: TimeConfiguration,
+    draft: TimeSettingsDraft,
+    today: LocalDate,
+    testTag: String,
+) {
     val goal = view.goal.on(today)
-    val steps = view.rewards?.tokenSteps?.on(today) ?: DefaultTokenSteps
-    val atTheGoal = steps.steps.first().tokens
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TypedPartField(
-            text = goal.toString(),
-            key = "${view.id}/goal",
-            label = stringResource(R.string.time_settings_goal),
-            error = if (draft.goalRefused) stringResource(R.string.time_settings_goal_invalid, WeeklyGoalMinutes.first, WeeklyGoalMinutes.last) else null,
-            settled = draft.goalStored,
-            testTag = "${testTag}_goal",
-            onType = draft::typeGoal,
-            keyboardType = KeyboardType.Number,
-        )
+        TimeGoalField(goal, view.id, draft, testTag)
+        val bank = view.rewards?.takeIf { it.takesPartOn(today) } ?: return@Column
+        val steps = bank.tokenSteps.on(today)
+        val atTheGoal = steps.steps.first().tokens
         EditorNote(
             text = listOfNotNull(
                 pluralStringResource(R.plurals.time_settings_goal_note, goal, goal, pluralStringResource(R.plurals.settings_tokens, atTheGoal, atTheGoal)),
@@ -455,6 +445,7 @@ private fun TokenCoverStepper(cover: TokenCover, goal: Int, testTag: String, onC
             // a token covering more than the goal only means one token covers the whole week.
             range = TokenCoverMinutes,
             valueText = stringResource(R.string.time_settings_step_minutes, minutes),
+            widestValue = stringResource(R.string.time_settings_step_minutes, TokenCoverMinutes.last),
             testTag = "${testTag}_token_cover",
             onChange = onChange,
             step = TokenCoverStep,
@@ -569,3 +560,17 @@ internal fun stepLeadWidth(): Dp {
 
 /** The little room the percent field keeps after its content, "1000 %" or its label. */
 private val StepLeadRoom = 4.dp
+
+@Composable
+internal fun TimeGoalField(goal: Int, id: String, draft: TimeSettingsDraft, testTag: String) {
+    TypedPartField(
+        text = goal.toString(),
+        key = "$id/goal",
+        label = stringResource(R.string.time_settings_goal),
+        error = if (draft.goalRefused) stringResource(R.string.time_settings_goal_invalid, WeeklyGoalMinutes.first, WeeklyGoalMinutes.last) else null,
+        settled = draft.goalStored,
+        testTag = "${testTag}_goal",
+        onType = draft::typeGoal,
+        keyboardType = KeyboardType.Number,
+    )
+}

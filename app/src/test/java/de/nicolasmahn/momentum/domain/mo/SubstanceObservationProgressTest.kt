@@ -8,11 +8,14 @@ import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
+import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceLog
 import de.nicolasmahn.momentum.domain.substance.SubstanceNoneDay
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.feature.substances.substanceHistoryWindow
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -47,6 +50,32 @@ class SubstanceObservationProgressTest {
     private fun facts(state: AppState) = substanceHistoryWindow(
         state.substanceLogs, today.toString(), state.substances, state.substanceNoneDays,
     ).let { it.days to it.statuses }
+
+    @Test fun anOffDayUseStaysInTheStatsWithoutProgressOrAMoodChange() {
+        for (onlyUses in listOf(true, false)) {
+            val daily = state(SubstanceGoal.StayingAway, onlyUses).copy(substanceLogs = listOf(use))
+            val scheduled = daily.copy(substances = daily.substances.copy(
+                stayAwayTargets = Dated.always(mapOf(kind.id to StayAwayPlan(1, setOf(today.dayOfWeek)))),
+            ))
+            val evaluation = evaluate(scheduled)
+            assertNull(evaluation.todayProgress()[ref])
+            val mood = evaluation.moodWithTrackerChoices(emptySet())
+            assertFalse(ref in mood.missingTrackersToday)
+            assertFalse(ref in mood.keptTrackersToday)
+            assertNull(mood.latestTrackerToday)
+            assertEquals(facts(daily), facts(scheduled))
+        }
+    }
+
+    @Test fun aPausedOrClearedGoalCannotGiveHomeAnAssumedDay() {
+        val planned = SubstanceSettings(tracked = setOf(kind.id)).applyEdit(
+            SubstanceEdit.SetWeeklyGoal(kind.id, StayAwayPlan(2, setOf(asked.dayOfWeek))), dayBefore,
+        )
+        fun progress(choice: SubstanceSettings) = evaluate(AppState(substances = choice)).todayProgress()[ref]
+        assertEquals(DayProgress(1, 1, assumed = true), progress(planned))
+        assertNull(progress(planned.applyEdit(SubstanceEdit.SetGoal(null), asked)))
+        assertNull(progress(planned.applyEdit(SubstanceEdit.SetWeeklyGoal(kind.id, null), today)))
+    }
 
     @Test fun aLoggingUseIsAnActualCompletedPart() {
         val recorded = state(SubstanceGoal.Logging).copy(substanceLogs = listOf(use))

@@ -293,8 +293,9 @@ private fun DrawScope.drawAnyToken() {
 
 /**
  * One bank per task, each in its task's colours: how far the next token is on the left, the tokens
- * held on the right. A timer fills a bar with minutes; a weekly goal shows its week as squares under
- * the days, the way the week above does; the others show one square per day the next token takes.
+ * held on the right. A timer fills a bar with minutes, and a further one for each step past its
+ * goal; a weekly goal shows its week as squares under the days, the way the week above does; the
+ * others show one square per day the next token takes.
  */
 internal data class TrackerBankPresentation(
     val ref: TrackerRef,
@@ -357,6 +358,11 @@ private fun TokenShelf(mood: MoMood, banks: List<TrackerBankPresentation>) {
                 else -> R.plurals.mo_progress_days
             }
             val toNext = progress?.let { pluralStringResource(format, it.goal, it.done, it.goal) }
+            // Once the weekly goal is reached, the minutes stay measured against it, not against the next step.
+            val weekMinutes = progress?.takeIf { bank.inMinutes }
+                ?.let { it.reached.firstOrNull() ?: it.goal }
+                ?.takeIf { goal -> progress.done >= goal }
+                ?.let { goal -> pluralStringResource(format, goal, progress.done, goal) }
             val note = when {
                 reserved -> stringResource(R.string.mo_reserved)
                 resting -> stringResource(R.string.mo_resting)
@@ -366,7 +372,8 @@ private fun TokenShelf(mood: MoMood, banks: List<TrackerBankPresentation>) {
             val spoken = listOfNotNull(
                 pluralStringResource(R.plurals.mo_bank_tokens, held, bank.label, held),
                 if (reserved) stringResource(if (reservation?.thisWeek == true) R.string.mo_reserved_count_week else R.string.mo_reserved_count, reservation?.count ?: 0) else note,
-                toNext?.let { stringResource(R.string.mo_next_token, it) },
+                weekMinutes,
+                toNext?.takeIf { weekMinutes == null || progress.done < progress.goal }?.let { stringResource(R.string.mo_next_token, it) },
                 bank.restDays?.let { pluralStringResource(R.plurals.mo_rest_days_left, it, it) },
             ).joinToString(". ")
             val identity = LocalTrackerIdentity.current(bank.ref)
@@ -387,7 +394,7 @@ private fun TokenShelf(mood: MoMood, banks: List<TrackerBankPresentation>) {
                 ) {
                     when {
                         progress == null -> Unit
-                        bank.inMinutes -> MinutesToNextToken(progress, toNext.orEmpty())
+                        bank.inMinutes -> MinutesToNextToken(progress, weekMinutes ?: toNext.orEmpty())
                         progress.week.isNotEmpty() -> WeekSquares(
                             tracker = bank.ref,
                             week = progress.week.map {
@@ -421,10 +428,23 @@ private fun TokenShelf(mood: MoMood, banks: List<TrackerBankPresentation>) {
     }
 }
 
-/** A timer's weekly minutes toward the next token, as a bar over [caption]. */
+/**
+ * A timer's weekly minutes over [caption]: one bar for the weekly goal, and once it is full, a
+ * further one for each step up to the next token, so a reached goal looks reached.
+ */
 @Composable
 private fun MinutesToNextToken(progress: MoTokenProgress, caption: String) {
-    MomentumProgressBar(progress = progress.done / progress.goal.toFloat(), description = caption)
+    val ends = progress.reached + progress.goal
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ends.forEachIndexed { index, end ->
+            val start = if (index == 0) 0 else ends[index - 1]
+            MomentumProgressBar(
+                progress = (progress.done - start) / (end - start).toFloat(),
+                description = caption,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
     SquareCaption(caption)
 }
 

@@ -1,7 +1,12 @@
 package de.nicolasmahn.momentum.domain.checklist
 
+import de.nicolasmahn.momentum.core.time.HabitDayStart
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
+import de.nicolasmahn.momentum.domain.starterHue
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.Month
 import kotlin.random.Random
 
@@ -137,44 +142,45 @@ fun AppState.deleteChecklist(checklistId: String): AppState {
 
 /**
  * A checklist as a person starts one on [today]: one checkpoint from today, nothing in it yet, out
- * of rewards, in a deep hue no other checklist wears while one is left; the built-in views wear the
- * vivid ones, and red is kept for warnings. It is a one-time copy that
- * remembers nothing of where it came from; everything else is set with [ChecklistEdit]s, so a
- * change on its first day leaves nothing behind.
+ * of rewards, in a color chosen by [starterHue]. Everything else is set with [ChecklistEdit]s,
+ * so a change on its first day leaves nothing behind.
  */
-fun AppState.starterChecklist(label: String, today: LocalDate, random: Random = Random.Default, hidden: Set<String> = emptySet()): ChecklistConfiguration =
+fun AppState.starterChecklist(
+    label: String,
+    today: LocalDate,
+    random: Random = Random.Default,
+    visibility: FeatureVisibilitySettings = NewInstallationVisibility,
+    at: CheckpointTime = StarterCheckpointTime,
+): ChecklistConfiguration =
     ChecklistConfiguration(
-        id = freshId("chk", namedChecklistIds + hidden, random),
+        id = freshId("chk", namedChecklistIds + visibility.namedChecklistIds, random),
         label = label,
         icon = ViewIcon.Checklist,
-        hue = starterHue(worn = checklists.mapTo(HashSet()) { it.hue }),
-        checkpoints = listOf(Checkpoint(freshId("cpt", emptySet(), random), CheckpointTime.Fixed(StarterTime), remind = false, from = today)),
+        hue = starterHue(visibility),
+        checkpoints = listOf(Checkpoint(freshId("cpt", emptySet(), random), at, remind = false, from = today)),
         items = emptyList(),
     )
 
-private val StarterTime = java.time.LocalTime.of(9, 0)
+internal val StarterCheckpointTime = CheckpointTime.Fixed(LocalTime.of(9, 0))
 
-/**
- * A starter checklist as a schedule starts: a clock for its icon and a second checkpoint in the
- * evening, both without a name yet, since a schedule's times are the person's own to name.
- */
-fun ChecklistConfiguration.asSchedule(random: Random = Random.Default): ChecklistConfiguration {
-    val first = checkpoints.single()
-    return copy(
-        icon = ViewIcon.Schedule,
-        checkpoints = checkpoints + first.copy(id = freshId("cpt", setOf(first.id), random), at = CheckpointTime.Fixed(ScheduleEveningTime)),
-    )
+/** Keep the existing ID with its items and reminder. Only the missing time gets a new checkpoint. */
+fun ChecklistConfiguration.asSchedule(
+    random: Random = Random.Default,
+    at: CheckpointTime = checkpoints.single().at,
+): ChecklistConfiguration {
+    val kept = checkpoints.single().copy(at = at)
+    val added = kept.copy(id = freshId("cpt", setOf(kept.id), random), remind = false)
+    val morning = when (at) {
+        is CheckpointTime.AfterWake -> true
+        is CheckpointTime.BeforeSleep -> false
+        is CheckpointTime.Fixed -> at.time in HabitDayStart..LocalTime.NOON
+    }
+    val points = if (morning) listOf(kept, added.copy(at = ScheduleEveningTime))
+    else listOf(added.copy(at = StarterCheckpointTime), kept)
+    return copy(icon = if (icon == ViewIcon.Checklist) ViewIcon.Schedule else icon, checkpoints = points)
 }
 
-private val ScheduleEveningTime = java.time.LocalTime.of(20, 0)
-
-private val StarterHues: List<ViewHue> = ViewHue.entries.filter { it.isDeep } + ViewHue.entries.filterNot { it.isDeep || it == ViewHue.Red }
-
-/**
- * The color a view a person starts wears: the first of the starter colors, the deep ones before the
- * vivid, that is not among [worn], or the first of all once every one is worn.
- */
-fun starterHue(worn: Set<ViewHue>): ViewHue = StarterHues.firstOrNull { it !in worn } ?: StarterHues.first()
+internal val ScheduleEveningTime = CheckpointTime.Fixed(LocalTime.of(20, 0))
 
 /** Configurations and orphan facts both reserve their owner's identity. */
 val AppState.namedChecklistIds: Set<String>

@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.domain.checklist
 
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import java.time.LocalDate
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
@@ -25,7 +26,7 @@ class ChecklistIdentityTest {
         val candidate = AppState().starterChecklist("Weight", today, Random(1))
         val reserved = setOf(candidate.id)
 
-        assertNotEquals(candidate.id, AppState().starterChecklist("Weight", today, Random(1), hidden = reserved).id)
+        assertNotEquals(candidate.id, AppState().starterChecklist("Weight", today, Random(1), visibility = FeatureVisibilitySettings(hiddenChecklists = reserved)).id)
         assertThrows(IllegalArgumentException::class.java) { AppState().addChecklist(candidate, reserved) }
     }
 

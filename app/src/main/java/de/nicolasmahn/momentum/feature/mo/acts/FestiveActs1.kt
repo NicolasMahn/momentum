@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
@@ -65,7 +66,6 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
-import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -156,15 +156,10 @@ private object SorryIAmWarm : MoAct("festive_sorry_i_am_warm", MoOccasion.Festiv
         block(Offset(x + s * 18f, 376f), 10f, 20f, scarf, corner = 5f)
         repeat(2 + v.pick(2, salt = 3)) { index -> drawCircle(MoPropCharcoal, 3.5f, Offset(x, 380f + index * 14f)) }
 
-        drawCircle(MoPropInk, 3.5f, head + Offset(-8f, -5f))
-        drawCircle(MoPropInk, 3.5f, head + Offset(8f, -5f))
-        curve(head + Offset(-8f, 5f), head + Offset(0f, 11f), head + Offset(8f, 5f), MoPropInk, 3.5f)
-        shape(
-            MoPropOrange,
-            (head.x + s * 3f) to (head.y - 4f),
-            (head.x + s * 20f) to (head.y + 1f),
-            (head.x + s * 3f) to (head.y + 5f),
-        )
+        drawCircle(MoPropInk, 3.5f, head + Offset(-8f, -6f))
+        drawCircle(MoPropInk, 3.5f, head + Offset(8f, -6f))
+        curve(head + Offset(-7f, 7f), head + Offset(0f, 13f), head + Offset(7f, 7f), MoPropInk, 3f)
+        carrot(root = head + Offset(s * 1.5f, 0.5f), tip = head + Offset(s * 9.5f, 2f))
 
         // The drop swells on his shoulder, lets go, and lands in the puddle it has been making all day.
         val hang = Offset(x + n * 22f, 372f)
@@ -172,6 +167,25 @@ private object SorryIAmWarm : MoAct("festive_sorry_i_am_warm", MoOccasion.Festiv
             c < 0.6f -> drop(hang, 3f + 3.5f * c / 0.6f, MoPropWater)
             c < 0.85f -> drop(Offset(hang.x, hang.y + ease((c - 0.6f) / 0.25f) * 36f), 6.5f, MoPropWater)
         }
+    }
+
+    /**
+     * Drawn as its own outline, not with `shape`: the stroke that rounds a shape's corners makes
+     * it five units longer and taller, which on a nose this small is most of the nose.
+     */
+    private fun DrawScope.carrot(root: Offset, tip: Offset) {
+        val thick = 2.8f
+        val thin = 0.9f
+        val taper = Path().apply {
+            moveTo(root.x, root.y - thick)
+            lineTo(tip.x, tip.y - thin)
+            lineTo(tip.x, tip.y + thin)
+            lineTo(root.x, root.y + thick)
+            close()
+        }
+        drawCircle(MoPropOrange, thick, root)
+        drawCircle(MoPropOrange, thin, tip)
+        drawPath(taper, MoPropOrange)
     }
 
     override val ownsTheFloor get() = true

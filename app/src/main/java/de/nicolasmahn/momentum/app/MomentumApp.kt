@@ -48,25 +48,21 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -83,10 +79,10 @@ import de.nicolasmahn.momentum.feature.tracker.QuestionsTrackerModule
 import de.nicolasmahn.momentum.feature.tracker.TimeTrackerModule
 import de.nicolasmahn.momentum.feature.tracker.LoggedTrackerActions
 import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.feature.tracker.homeTracker
 import de.nicolasmahn.momentum.feature.tracker.trackerRef
 import de.nicolasmahn.momentum.feature.tracker.trackerCreationType
 import de.nicolasmahn.momentum.feature.tracker.trackerCreationVariant
-import de.nicolasmahn.momentum.feature.tracker.loggedViewRefOrNull
 import de.nicolasmahn.momentum.core.text.resolve
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -118,6 +114,7 @@ import de.nicolasmahn.momentum.core.time.parseDateKey
 import de.nicolasmahn.momentum.core.ui.LocalDaysOff
 import de.nicolasmahn.momentum.core.ui.LocalTrackerIdentity
 import de.nicolasmahn.momentum.core.ui.LocalDayCovers
+import de.nicolasmahn.momentum.core.ui.NavigationRow
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.core.ui.LeaveGuard
 import de.nicolasmahn.momentum.core.ui.ViewTheme
@@ -125,7 +122,6 @@ import de.nicolasmahn.momentum.core.ui.platformAnimationsEnabled
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
-import de.nicolasmahn.momentum.domain.loggedView
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.questions.QuestionsConfiguration
 import de.nicolasmahn.momentum.domain.questions.QuestionsEdit
@@ -205,14 +201,15 @@ import de.nicolasmahn.momentum.feature.time.TimeSessions
 import de.nicolasmahn.momentum.feature.settings.BackupWarning
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.core.text.titleRes
-import de.nicolasmahn.momentum.feature.settings.FirstStartFrame
-import de.nicolasmahn.momentum.feature.settings.FirstStartSteps
-import de.nicolasmahn.momentum.feature.settings.FirstStartWelcome
 import de.nicolasmahn.momentum.feature.settings.LocalRecordsExist
-import de.nicolasmahn.momentum.feature.settings.LocalSettingUp
+import de.nicolasmahn.momentum.feature.settings.LocalExampleDraft
 import de.nicolasmahn.momentum.feature.settings.SettingsPage
+import de.nicolasmahn.momentum.feature.settings.SettingsSearchField
 import de.nicolasmahn.momentum.feature.settings.parentPage
 import de.nicolasmahn.momentum.persistence.hasRecords
+import de.nicolasmahn.momentum.persistence.isUntouched
+import de.nicolasmahn.momentum.feature.settings.Example
+import de.nicolasmahn.momentum.feature.settings.ExamplePreview
 import de.nicolasmahn.momentum.feature.settings.SettingsScreen
 import de.nicolasmahn.momentum.feature.statistics.StatisticsScreen
 import de.nicolasmahn.momentum.feature.substances.SubstanceScreen
@@ -224,8 +221,6 @@ import de.nicolasmahn.momentum.domain.checklist.starterChecklist
 import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit
 import de.nicolasmahn.momentum.domain.visibilityInUse
 import de.nicolasmahn.momentum.feature.checklist.presentation
-import de.nicolasmahn.momentum.feature.checklist.vector
-import de.nicolasmahn.momentum.feature.checklist.ChecklistScreen
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.feature.measurement.MeasurementDayChange
 import de.nicolasmahn.momentum.domain.DayChangeResult
@@ -259,6 +254,7 @@ internal fun MomentumApp(
     onFeatureVisibilityChange: (FeatureVisibilitySettings) -> Boolean = { true },
     reminderSettings: ReminderSettings = ReminderSettings(),
     onReminderSettingsChange: (ReminderSettings) -> Boolean = { true },
+    onReminderAccessGranted: () -> Unit = {},
     /** Stores a checklist's page as saved: the edits made on it, applied on the day they are saved. */
     onChecklistSave: (checklistId: String, edits: List<ChecklistEdit>) -> Boolean = { _, _ -> true },
     /** Stores a new checklist: its starter, and the edits the setup made to it. */
@@ -333,16 +329,19 @@ internal fun MomentumApp(
     onReminderCompletion: (ReminderCompletionNotification) -> Unit = {},
     /** The one timed session of the app, whichever time view it is of. */
     timeSessions: TimeSessions = TimeSessions.of(LocalContext.current.applicationContext),
-    /**
-     * A new installation that has not answered the first start: a welcome, then Settings' own
-     * parts as steps ([FirstStartSteps]), before Home.
-     */
+    onChooseExample: (Example) -> Unit = {},
+    examplePreview: ExamplePreview? = null,
     firstStartOpen: Boolean = false,
     /** The first start was finished, and never comes again. */
     onFirstStartAnswered: () -> Unit = {},
 ) {
-    var welcomed by rememberSaveable { mutableStateOf(false) }
-    var selectedScreenName by rememberSaveable { mutableStateOf(if (firstStartOpen) AppDestination.SettingsPage.name else AppDestination.Home.name) }
+    var selectedScreenName by rememberSaveable {
+        mutableStateOf(when {
+            examplePreview != null -> AppDestination.Settings.name
+            firstStartOpen -> AppDestination.SettingsPage.name
+            else -> AppDestination.Home.name
+        })
+    }
     var selectedChecklistId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedLoggedViewId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTrackerType by rememberSaveable { mutableStateOf<String?>(null) }
@@ -351,7 +350,10 @@ internal fun MomentumApp(
     fun selectedTracker(): TrackerRef? = runCatching {
         selectedTrackerType?.let { type -> selectedTrackerId?.let { id -> TrackerRef(TrackerTypeId(type), id) } }
     }.getOrNull()
-    var selectedSettingsPage by rememberSaveable { mutableStateOf(if (firstStartOpen) FirstStartSteps.first().key else null) }
+    var selectedSettingsPage by rememberSaveable { mutableStateOf(if (firstStartOpen) SettingsPage.Views.key else null) }
+    var addingFromHome by rememberSaveable { mutableStateOf(false) }
+    // Home offers a shortcut to edit the new tracker until the person moves on.
+    var createdPageKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedActivityId by rememberSaveable { mutableStateOf<String?>(null) }
     val recordingPage = remember { RecordingPage() }
     var requestedChecklistDateKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -474,7 +476,7 @@ internal fun MomentumApp(
             onSave = onChecklistSave,
             onCreate = onChecklistCreate,
             onDelete = onChecklistDelete,
-            starter = { label -> state.starterChecklist(label, currentHabitDate(), hidden = featureVisibility.namedChecklistIds) },
+            starter = { label -> state.starterChecklist(label, currentHabitDate(), visibility = featureVisibility) },
             progress = { checklist -> state.progressOf(checklist, checklist.recordDayFor(requireNotNull(parseDateKey(todayKey))).toString(), holidaySchedule) },
             recordedDays = { checklist -> state.checklistDays.count { it.checklistId == checklist.id } },
             recordedDates = { checklist -> state.checklistRecordedDates(checklist.id) },
@@ -485,7 +487,7 @@ internal fun MomentumApp(
             state, featureVisibility,
             onVisibilityChange = { ref, visible -> onFeatureVisibilityChange(featureVisibility.withVisibility(ref, visible, requireNotNull(parseDateKey(todayKey)))) },
             actions = LoggedTrackerActions(onMeasurementSave, onMeasurementCreate, onMeasurementDelete),
-            newMeasurement = { label -> state.starterMeasurement(label, hidden = featureVisibility.namedIds(LoggedViewKind.Measurement)) },
+            newMeasurement = { label -> state.starterMeasurement(label, visibility = featureVisibility) },
             onDayChange = { change -> onMeasurementDayChange(change).also { result ->
                 if (result is DayChangeResult.Stored) onDayLogged(LoggedViewRef(LoggedViewKind.Measurement, change.measurementId), change.dateKey, result.before, result.after)
             } },
@@ -497,7 +499,7 @@ internal fun MomentumApp(
             state, featureVisibility,
             onVisibilityChange = { ref, visible -> onFeatureVisibilityChange(featureVisibility.withVisibility(ref, visible, requireNotNull(parseDateKey(todayKey)))) },
             actions = LoggedTrackerActions(onQuestionsSave, onQuestionsCreate, onQuestionsDelete),
-            newQuestions = { label, question -> state.starterQuestions(label, question, requireNotNull(parseDateKey(todayKey)), hidden = featureVisibility.namedIds(LoggedViewKind.Questions)) },
+            newQuestions = { label, question -> state.starterQuestions(label, question, requireNotNull(parseDateKey(todayKey)), visibility = featureVisibility) },
             onDayChange = { change -> onQuestionsDayChange(change).also { result ->
                 if (result is DayChangeResult.Stored) onDayLogged(LoggedViewRef(LoggedViewKind.Questions, change.viewId), change.dateKey, result.before, result.after)
             } },
@@ -510,7 +512,7 @@ internal fun MomentumApp(
             state, featureVisibility,
             onVisibilityChange = { ref, visible -> onFeatureVisibilityChange(featureVisibility.withVisibility(ref, visible, requireNotNull(parseDateKey(todayKey)))) },
             actions = LoggedTrackerActions(onTimeSave, onTimeCreate, onTimeDelete),
-            newTime = { label -> state.starterTime(label, hidden = featureVisibility.namedIds(LoggedViewKind.Time)) },
+            newTime = { label -> state.starterTime(label, visibility = featureVisibility) },
             onDayChange = ::changeTimeDay,
             loggedDays = { state.loggedDaysOf(it.id) },
             daysOff = holidaySchedule,
@@ -529,8 +531,13 @@ internal fun MomentumApp(
         moFreeDayKeys(moEvaluation.trackerFreeDays(), ::recordDateForJudgmentDay)
     }
     val settingsPage = selectedSettingsPage?.let(SettingsPage::fromKey)
-    fun SettingsPage?.isOpenable(): Boolean = this != null && (trackerRef?.let { modules.view(it) != null }
-        ?: trackerCreationType?.let { modules.creation(it, trackerCreationVariant) != null } ?: true)
+    fun SettingsPage?.isOpenable(): Boolean = when (this) {
+        null -> false
+        SettingsPage.Views -> firstStartOpen
+        SettingsPage.NewActivity -> state.activity != null
+        else -> trackerRef?.let { modules.view(it) != null }
+            ?: trackerCreationType?.let { modules.creation(it, trackerCreationVariant) != null } ?: true
+    }
     fun canOpen(target: NavigationTarget): Boolean = target.normalized().let { current ->
         shownVisibility.canOpen(current.screen) && when (current.screen) {
             AppDestination.Tracker -> current.tracker?.let(modules::view)?.let { it.visible && it.usable } == true
@@ -545,24 +552,30 @@ internal fun MomentumApp(
         pageKey = selectedSettingsPage, tracker = selectedTracker(),
     ).atSavedScreen(selectedScreenName)
     val selectedScreen = storedTarget.screen.takeIf { canOpen(storedTarget) } ?: AppDestination.Home
+    val inSettings = selectedScreen == AppDestination.Settings || selectedScreen == AppDestination.SettingsPage
+    // A built-in can have saved its configuration before the final visibility write.
+    // Keep its first-start origin across recreation while that write is retried.
+    val startedOnFirstLaunch = rememberSaveable(selectedSettingsPage) {
+        firstStartOpen && settingsPage != null && settingsPage != SettingsPage.Backups
+    }
+    var reviewingSetup by rememberSaveable(inSettings) { mutableStateOf(examplePreview != null) }
+    // Keep the search while editing a result. A language change replaces the labels it matched.
+    var settingsQuery by rememberSaveable(inSettings, currentLocale()) { mutableStateOf<String?>(null) }
     val openTracker = storedTarget.tracker?.let(modules::view)
 
     // A settings page or a day screen says whether it holds work that leaving would lose; while it
     // does, any way away from it waits in the guard until the person has answered, and the page asks.
     val guard = rememberSaveable(saver = NavigationGuard.Saver) { NavigationGuard() }
-    // The ways below are read when they are taken, and Back can still hold the ones composed
-    // during the first start after it ended; read through this, they see that it ended.
-    val settingUp by rememberUpdatedState(firstStartOpen)
 
     /** Where the time view [viewId] is looked at. */
     fun timeTarget(viewId: String) = NavigationTarget(AppDestination.Tracker, tracker = TrackerRef(TrackerTypeId("time"), viewId))
 
-    /** Where a step of the first start is shown; null outside the first start. */
-    fun firstStartTarget(step: SettingsPage): NavigationTarget? =
-        NavigationTarget(AppDestination.SettingsPage, pageKey = step.key).takeIf { settingUp }
-
     fun go(requested: NavigationTarget) {
         val target = requested.normalized()
+        if (target.screen == AppDestination.Settings && startedOnFirstLaunch) reviewingSetup = true
+        if (target.screen != AppDestination.SettingsPage || target.pageKey != createdPageKey) {
+            createdPageKey = null
+        }
         // The note about the last session is for the next look at its view, not for later ones.
         if (timeSessions.note?.let { target.isAt(timeTarget(it.viewId)) } != true) timeSessions.dismissNote()
         selectedChecklistId = target.checklistId
@@ -597,32 +610,36 @@ internal fun MomentumApp(
     fun open(screen: AppDestination, checklistId: String? = null, loggedViewId: String? = null, page: SettingsPage? = null) =
         openTarget(NavigationTarget(screen, checklistId = checklistId, loggedViewId = loggedViewId, pageKey = page?.key))
 
+    fun returnFromEdit(): NavigationTarget? =
+        if (createdPageKey != null && createdPageKey == selectedSettingsPage) NavigationTarget(AppDestination.Home) else null
+
     /** The open page closed itself, after saving, creating or deleting, so nothing on it is left to guard. */
     fun closePage() {
         guard.pageClosed()
-        go(firstStartTarget(FirstStartSteps.first()) ?: NavigationTarget(AppDestination.Settings))
+        go(returnFromEdit() ?: NavigationTarget(AppDestination.Settings))
     }
 
     // Once nothing guards the page any more, as when it was discarded or disposed, the way waits no longer.
     LaunchedEffect(guard.unsavedWork, guard.pending) {
-        guard.released()?.let(::go)
+        guard.released()?.let { go(it) }
     }
     val leaveGuard = LeaveGuard(
         leaveRequested = guard.pending != null,
-        onLeaveAnswered = { discard -> guard.answered(discard)?.let(::go) },
+        onLeaveAnswered = { discard -> guard.answered(discard)?.let { go(it) } },
         onUnsavedWorkChange = { guard.unsavedWork = it },
     )
 
-    // A page of Settings belongs to Settings, so going back from it returns there. The stored
-    // name is read when back is pressed: the system back handler keeps an earlier composition's
-    // callback while its enabled state stays the same.
     fun backTarget(): NavigationTarget {
-        // In the first start, back goes a step back, and a page opened from a step returns to the first.
-        if (settingUp) {
-            val step = FirstStartSteps.indexOfFirst { it.key == selectedSettingsPage }
-            return requireNotNull(firstStartTarget(FirstStartSteps.getOrNull(step - 1) ?: FirstStartSteps.first()))
+        if (firstStartOpen || startedOnFirstLaunch) {
+            // After a partial save the configured view already exists. Its switch in the overview
+            // can finish enabling it, but examples must no longer be able to create over it.
+            if (!state.isUntouched(reminderSettings.workout)) return NavigationTarget(AppDestination.Settings)
+            val parent = selectedSettingsPage?.let(SettingsPage::fromKey)?.parentPage ?: SettingsPage.Views
+            return NavigationTarget(AppDestination.SettingsPage, pageKey = parent.key)
         }
         if (selectedScreenName != AppDestination.SettingsPage.name) return NavigationTarget(AppDestination.Home)
+        returnFromEdit()?.let { return it }
+        if (addingFromHome && selectedSettingsPage == SettingsPage.NewView.key) return NavigationTarget(AppDestination.Home)
         val parent = selectedSettingsPage?.let(SettingsPage::fromKey)?.parentPage
         return parent?.let { NavigationTarget(AppDestination.SettingsPage, pageKey = it.key) } ?: NavigationTarget(AppDestination.Settings)
     }
@@ -689,9 +706,8 @@ internal fun MomentumApp(
             }
     }
     fun goBack() {
-        // Back from the first step goes back to the welcome.
-        if (settingUp && selectedSettingsPage == FirstStartSteps.first().key && selectedScreenName == AppDestination.SettingsPage.name) {
-            welcomed = false
+        if (examplePreview != null && selectedScreen == AppDestination.Settings) {
+            examplePreview.onBack()
             return
         }
         openTarget(backTarget())
@@ -797,8 +813,10 @@ internal fun MomentumApp(
         if (timeSession != null && sessionView == null) timeSessions.end(leftApp = false, save = saveTimeSession)
     }
 
-    // Behind the welcome nothing is open yet, so back leaves the app.
-    BackHandler(enabled = selectedScreen != AppDestination.Home && sessionView == null && !(firstStartOpen && !welcomed), onBack = ::goBack)
+    val firstPicker = firstStartOpen && selectedScreen == AppDestination.SettingsPage && settingsPage == SettingsPage.Views
+    // A reference to the local function compares equal across compositions and can keep
+    // the tracker list from before Create. Back needs to see even a partially saved tracker.
+    BackHandler(enabled = selectedScreen != AppDestination.Home && sessionView == null && !firstPicker) { goBack() }
 
     // The first start is Settings' pages; a way out of them, such as a notification's, answers it.
     LaunchedEffect(selectedScreen, firstStartOpen) {
@@ -817,15 +835,6 @@ internal fun MomentumApp(
         return
     }
 
-    if (firstStartOpen && !welcomed) {
-        // Its own ground: it stands before the Scaffold that gives every other screen one.
-        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-            FirstStartWelcome(onStart = { welcomed = true }, modifier = Modifier.safeDrawingPadding())
-        }
-        return
-    }
-    val firstStartStep = settingsPage?.takeIf { firstStartOpen && selectedScreen == AppDestination.SettingsPage && it in FirstStartSteps }
-
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
@@ -834,7 +843,7 @@ internal fun MomentumApp(
                 moDayCovers(mood.streak, freeDays, ::recordDateForJudgmentDay, parseDateKey(todayKey), mood.saidTodayCovers())
             },
             LocalRecordsExist provides state.hasRecords,
-            LocalSettingUp provides firstStartOpen,
+            LocalExampleDraft provides (examplePreview != null),
             LocalDaysOff provides remember(holidaySchedule) { { key -> parseDateKey(key)?.let(holidaySchedule::dayOff) } },
             // Each task of Mo's wears its view's stored look, wherever Mo or a calendar shows it.
             LocalTrackerIdentity provides { ref -> modules.view(ref)?.identity() ?: when (ref) {
@@ -848,7 +857,23 @@ internal fun MomentumApp(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                if (selectedScreen != AppDestination.Home && firstStartStep == null) {
+                val destination = DestinationContent(selectedScreen, setupOverview = selectedScreen == AppDestination.Settings && reviewingSetup)
+                val query = settingsQuery.takeIf { selectedScreen == AppDestination.Settings }
+                val shownPage = settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }
+                val trackerCreation = shownPage?.trackerCreationType?.let { modules.creation(it, shownPage.trackerCreationVariant) }
+                val editingExample = examplePreview != null && shownPage?.homeTracker != null
+                val draftHeader = editingExample || when (shownPage) {
+                    SettingsPage.NewActivity, SettingsPage.NewSubstances -> true
+                    else -> trackerCreation != null && trackerCreation.pageTitle == null
+                }
+                if (query != null) {
+                    BackHandler { settingsQuery = null }
+                    NavigationRow(onBack = { settingsQuery = null }) {
+                        SettingsSearchField(query, onChange = { settingsQuery = it })
+                    }
+                } else if (selectedScreen != AppDestination.Home && !firstPicker && !draftHeader &&
+                    !destination.setupOverview
+                ) {
                     val shownTracker = if (selectedScreen == AppDestination.Tracker) openTracker
                         else settingsPage?.trackerRef?.takeIf { selectedScreen == AppDestination.SettingsPage }?.let(modules::view)
                     val standingRef = when (selectedScreen) {
@@ -860,21 +885,24 @@ internal fun MomentumApp(
                     // A checklist with several checkpoints shows its tokens on them, not here.
                     val bank = standingRef?.takeUnless(mood::tokensOnCheckpoints)?.let { mood.streak.standings[it] }
                     val restDays = (mood.streak.freeDaysLeftByTracker[ActivityTrackerRef] ?: 0).takeIf { standingRef == ActivityTrackerRef && mood.plannedRestDays() > 0 }
-                    val pageFeature = when (val page = settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }) {
+                    val pageFeature = when (val page = shownPage) {
                         is SettingsPage.Feature -> page.feature
                         SettingsPage.Substances -> DashboardFeature.Substances
                         else -> null
                     }
                     val shownActivity = state.activity.takeIf { selectedScreen == AppDestination.Activity || pageFeature == DashboardFeature.Activity }
                     val shownSubstances = state.substances.takeIf { selectedScreen == AppDestination.Substances || pageFeature == DashboardFeature.Substances }
-                    val trackerCreation = settingsPage?.trackerCreationType?.takeIf { selectedScreen == AppDestination.SettingsPage }?.let { modules.creation(it, settingsPage.trackerCreationVariant) }
-                    val pageTitle = when (settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }) {
+                    val pageTitle = when (shownPage) {
                         SettingsPage.Backups -> R.string.settings_backups_title
                         SettingsPage.Holidays -> R.string.settings_holidays_title
                         SettingsPage.SickDays -> R.string.settings_sick_title
                         SettingsPage.Sleep -> R.string.settings_sleep_title
                         SettingsPage.Reminders -> R.string.settings_reminders_title
-                        SettingsPage.NewView -> R.string.settings_new
+                        SettingsPage.NewView -> when {
+                            firstStartOpen -> R.string.settings_scratch
+                            reviewingSetup -> R.string.setup_more
+                            else -> R.string.settings_new
+                        }
                         SettingsPage.About -> R.string.about_title
                         SettingsPage.Privacy -> R.string.about_privacy_title
                         SettingsPage.LegalNotice -> R.string.about_legal_notice_title
@@ -887,12 +915,16 @@ internal fun MomentumApp(
                     TopNavigation(
                         screenLabel = shownTracker?.label ?: trackerCreation?.pageTitle?.resolve() ?: shownActivity?.label ?: shownSubstances?.viewLabel()?.resolve() ?: (pageFeature?.titleRes ?: pageTitle ?: selectedScreen.label).let { stringResource(it) },
                         identity = shownTracker?.identity()
-                            ?: trackerCreation?.let { selectedScreen.viewIdentity().copy(icon = it.icon) }
+                            ?: trackerCreation?.icon?.let { selectedScreen.viewIdentity().copy(icon = it) }
                             ?: shownActivity?.presentation()
                             ?: shownSubstances?.viewIdentity()
                             ?: pageFeature?.destination?.viewIdentity()
                             ?: selectedScreen.viewIdentity(),
-                        standing = standingRef?.takeIf { bank != null || restDays != null }?.let { ref ->
+                        trailing = if (selectedScreen == AppDestination.Settings) ({
+                            IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.testTag("settings_search")) {
+                                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search))
+                            }
+                        }) else standingRef?.takeIf { bank != null || restDays != null }?.let { ref ->
                             {
                                 val command = reservationCommand(ref)
                                 MoTaskStanding(
@@ -935,8 +967,9 @@ internal fun MomentumApp(
                     }
                 }
 
-                // A new installation has nothing to lose yet, and the first start has a step for backups.
-                if (!LocalInspectionMode.current && !firstStartOpen) {
+                val createdPage = createdPageKey?.let(SettingsPage::fromKey)
+
+                if (!LocalInspectionMode.current && !firstStartOpen && examplePreview == null) {
                     val context = LocalContext.current
                     val backupManager = remember(context) { DurableBackupManager.get(context) }
                     val backupStatus by backupManager.status.collectAsState()
@@ -954,14 +987,24 @@ internal fun MomentumApp(
                 }
 
                 AnimatedContent(
-                    targetState = selectedScreen,
+                    targetState = destination,
+                    // Compose restores child drafts by this key. An enum nested in a data class
+                    // hashes by process identity, whereas a direct enum key uses its stable ordinal.
+                    contentKey = { if (it.setupOverview) "setup_overview" else it.screen },
                     transitionSpec = { destinationTransform(motionEnabled) },
                     label = "destination",
-                ) { screen ->
+                ) { (screen, setupOverview) ->
                     when (screen) {
                         AppDestination.Home -> {
                             val context = LocalContext.current
                             HomeScreen(
+                            createdTracker = createdPage?.homeTracker,
+                            onEditCreated = { createdPage?.let { open(AppDestination.SettingsPage, page = it) } },
+                            backupPrompt = { HomeBackupPrompt(state, todayKey) { open(AppDestination.SettingsPage, page = SettingsPage.Backups) } },
+                            onTrackNew = {
+                                addingFromHome = true
+                                open(AppDestination.SettingsPage, page = SettingsPage.NewView)
+                            },
                             mood = mood,
                             moIsAngry = steadyPicture.angry,
                             moScene = steadyPicture.scene,
@@ -1100,7 +1143,6 @@ internal fun MomentumApp(
                         // chosen any more. It shows nothing then, not the list: the screen coming
                         // in is that list, and building it twice made every return slower.
                         AppDestination.Settings, AppDestination.SettingsPage -> if (screen == AppDestination.Settings || settingsPage != null) {
-                            val settingsScreen: @Composable () -> Unit = {
                             SettingsScreen(
                                 trackerModules = modules,
                                 todayKey = todayKey,
@@ -1108,6 +1150,7 @@ internal fun MomentumApp(
                                 onHolidayScheduleChange = onHolidayScheduleChange,
                                 settings = reminderSettings,
                                 onSettingsChange = onReminderSettingsChange,
+                                onReminderAccessGranted = onReminderAccessGranted,
                                 featureVisibility = featureVisibility,
                                 onFeatureVisibilityChange = onFeatureVisibilityChange,
                                 visibilityInUse = shownVisibility,
@@ -1118,37 +1161,43 @@ internal fun MomentumApp(
                                 onActivitySave = onActivitySave,
                                 rewardsDay = parseDateKey(todayKey),
                                 page = settingsPage.takeIf { screen == AppDestination.SettingsPage },
-                                onOpenPage = { open(AppDestination.SettingsPage, page = it) },
-                                onClosePage = ::closePage,
+                                searchQuery = settingsQuery.takeIf { screen == AppDestination.Settings && !setupOverview },
+                                onOpenPage = {
+                                    if (it == SettingsPage.NewView) addingFromHome = false
+                                    open(AppDestination.SettingsPage, page = it)
+                                },
+                                onClosePage = { closePage() },
+                                onFinishSetup = if (setupOverview) ({
+                                    open(AppDestination.Home)
+                                }) else null,
+                                onCreated = created@{ ref ->
+                                    guard.pageClosed()
+                                    if (startedOnFirstLaunch || reviewingSetup) {
+                                        go(NavigationTarget(AppDestination.Settings))
+                                        return@created
+                                    }
+                                    val editor = when (ref) {
+                                        ActivityTrackerRef -> SettingsPage.Feature(DashboardFeature.Activity)
+                                        SubstancesTrackerRef -> SettingsPage.Substances
+                                        else -> SettingsPage.Tracker(ref)
+                                    }
+                                    go(NavigationTarget(AppDestination.Home))
+                                    createdPageKey = editor.key
+                                },
+                                onChooseExample = onChooseExample,
+                                examplePreview = examplePreview,
                                 substanceSettings = state.substances,
-                                recordedSubstances = state.substanceLogs.mapTo(HashSet()) { it.substanceId },
+                                recordedSubstances = remember(state.substanceLogs) {
+                                    state.substanceLogs.mapTo(HashSet()) { it.substanceId }
+                                },
                                 onSubstancesSave = onSubstancesSave,
                                 leaveRequested = guard.pending != null,
-                                onLeaveAnswered = { discard -> guard.answered(discard)?.let(::go) },
+                                onLeaveAnswered = { discard -> guard.answered(discard)?.let { go(it) } },
                                 onUnsavedWorkChange = { guard.unsavedWork = it },
                                 // The Reminders page previews what today's reminder asks about: today's record, or yesterday's.
                                 bedtime = bedtime,
                                 mood = mood,
                             )
-                            }
-                            val step = firstStartStep.takeIf { screen == AppDestination.SettingsPage }
-                            if (step != null) {
-                                FirstStartFrame(
-                                    step = step,
-                                    onStep = { firstStartTarget(it)?.let(::openTarget) },
-                                    onDone = {
-                                        onFirstStartAnswered()
-                                        go(NavigationTarget(AppDestination.Home))
-                                    },
-                                    // Track waits until something is on Home: without it the app has nothing to do.
-                                    canContinue = step != FirstStartSteps.first() ||
-                                        featureVisibility.isVisible(DashboardFeature.Activity) || featureVisibility.isVisible(DashboardFeature.Substances) ||
-                                        modules.views.any { it.visible && it.usable },
-                                    content = settingsScreen,
-                                )
-                            } else {
-                                settingsScreen()
-                            }
                         }
                     }
                 }
@@ -1160,19 +1209,22 @@ internal fun MomentumApp(
 /** What a host without a store or alarms makes of a write, a preview, the gallery or a test: stored or not. */
 private fun viewWrite(stored: Boolean): ViewWrite = if (stored) ViewWrite.Stored else ViewWrite.NotStored
 
+/** The setup list and full Settings can both be on screen if Settings opens while the list is leaving. */
+private data class DestinationContent(val screen: AppDestination, val setupOverview: Boolean)
+
 /**
  * Opening a view pushes it in from just behind the launchpad; going back pulls it away again. The
  * new screen is composed at once, so the motion only covers the work, never waits for it. The size
  * snaps because the transform must never re-lay out the screen under a finger.
  */
-private fun AnimatedContentTransitionScope<AppDestination>.destinationTransform(
+private fun AnimatedContentTransitionScope<DestinationContent>.destinationTransform(
     motionEnabled: Boolean,
 ): ContentTransform {
     val keepSize = SizeTransform(clip = false) { _, _ -> snap() }
     if (!motionEnabled) {
         return (EnterTransition.None togetherWith ExitTransition.None) using keepSize
     }
-    val opening = targetState != AppDestination.Home
+    val opening = targetState.screen != AppDestination.Home
     val entering = if (opening) EnteringScale else LeavingScale
     val leaving = if (opening) LeavingScale else EnteringScale
     val enter = fadeIn(tween(NavigationDurationMillis)) +
@@ -1194,25 +1246,10 @@ private fun FeatureVisibilitySettings.canOpen(destination: AppDestination): Bool
 private fun TopNavigation(
     screenLabel: String,
     identity: ViewIdentity,
-    standing: (@Composable () -> Unit)?,
+    trailing: (@Composable () -> Unit)?,
     onBack: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.testTag("top_back"),
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(R.string.app_back),
-            )
-        }
+    NavigationRow(onBack) {
         Icon(
             imageVector = identity.icon,
             contentDescription = null,
@@ -1230,8 +1267,8 @@ private fun TopNavigation(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (standing != null) {
-            Box(Modifier.padding(end = 8.dp)) { ViewTheme(identity.colors, standing) }
+        if (trailing != null) {
+            Box(Modifier.padding(end = 8.dp)) { ViewTheme(identity.colors, trailing) }
         }
     }
 }

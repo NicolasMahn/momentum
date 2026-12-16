@@ -67,7 +67,6 @@ internal enum class ExerciseNumber(val field: String, val tag: String) {
     RepsTo("repsTo", "reps_to"),
     StartWeight("startWeight", "start_weight"),
     StartReps("startReps", "start_reps"),
-    Step("step", "step"),
 }
 
 /**
@@ -189,8 +188,8 @@ internal class ActivitySettingsDraft(
 
     override fun setHue(hue: ViewHue): Boolean = edit(ActivityEdit.SetHue(hue))
 
-    /** Logging [activityId] asks how long it took, or does not. */
-    fun logDuration(activityId: String, logsDuration: Boolean): Boolean = edit(ActivityEdit.SetActivityLogsDuration(activityId, logsDuration))
+    /** Logging an activity asks how long it took, or does not. */
+    fun logDuration(logsDuration: Boolean): Boolean = edit(ActivityEdit.SetLogsDuration(logsDuration))
 
     /** Routes are measured in [unit]. */
     fun measureIn(unit: DistanceUnit): Boolean = edit(ActivityEdit.SetDistanceUnit(unit))
@@ -260,6 +259,8 @@ internal class ActivitySettingsDraft(
 
     /** The activity is recorded with GPS from today's log on, or no longer. */
     fun recordRoute(activityId: String, recordsRoute: Boolean): Boolean = edit(ActivityEdit.SetActivityRecordsRoute(activityId, recordsRoute))
+
+    fun logDuration(activityId: String, enabled: Boolean): Boolean = edit(ActivityEdit.SetActivityDuration(activityId, enabled))
 
     fun moveActivityUp(activityId: String): Boolean = edit(ActivityEdit.MoveActivityUp(activityId))
 
@@ -343,14 +344,14 @@ internal class ActivitySettingsDraft(
 
     /**
      * The exercise [exerciseId] is done with a weight, or without one. Without, its start weight
-     * and its step leave the page, and whatever their fields held goes with them; with one again,
+     * leaves the page, and whatever its field held goes with it; with one again,
      * it starts from the weight stored for it, or from a new exercise's.
      */
     fun setWeighted(exerciseId: String, weighted: Boolean): Boolean {
         val weight = if (weighted) stored.routineExercise(exerciseId)?.weight ?: NewExerciseWeight else null
         val taken = setNumbers(exerciseId) { it.copy(weight = weight) }
         if (taken && !weighted) {
-            val gone = listOf(ExerciseNumber.StartWeight, ExerciseNumber.Step).mapNotNull { numberKeyOf(exerciseId, it) }
+            val gone = listOfNotNull(numberKeyOf(exerciseId, ExerciseNumber.StartWeight))
             forget { it in gone }
         }
         return taken
@@ -410,9 +411,12 @@ internal class ActivitySettingsDraft(
         return when (number) {
             ExerciseNumber.RepsFrom -> wholeNumber(typed)?.takeIf { it in RepsASet && it <= exercise.reps.last }?.let { from -> setNumbers(exerciseId) { it.copy(reps = from..it.reps.last) } }
             ExerciseNumber.RepsTo -> wholeNumber(typed)?.takeIf { it in RepsASet && it >= exercise.reps.first }?.let { to -> setNumbers(exerciseId) { it.copy(reps = it.reps.first..to) } }
-            ExerciseNumber.StartWeight -> kilograms(typed)?.takeIf { it in StartWeightKg }?.let { kg -> setNumbers(exerciseId) { it.copy(weight = it.weight?.copy(startKg = kg)) } }
+            ExerciseNumber.StartWeight -> {
+                val weight = exercise.weight ?: return false
+                val kg = if (typed.isBlank()) null else kilograms(typed)?.takeIf { it in StartWeightKg } ?: return false
+                setNumbers(exerciseId) { it.copy(weight = weight.copy(startKg = kg)) }
+            }
             ExerciseNumber.StartReps -> wholeNumber(typed)?.takeIf { it in RepsASet }?.let { reps -> setNumbers(exerciseId) { it.copy(startReps = reps) } }
-            ExerciseNumber.Step -> typedStepKg(typed)?.let { step -> setNumbers(exerciseId) { it.copy(weight = it.weight?.copy(stepKg = step)) } }
         } ?: false
     }
 
@@ -480,8 +484,11 @@ internal class ActivitySettingsDraft(
         /** Only digits are a count here: a sign or a decimal separator is not. */
         private fun wholeNumber(typed: String): Int? = typed.trim().takeIf { text -> text.isNotEmpty() && text.all(Char::isDigit) }?.toIntOrNull()
 
-        /** Kilograms as typed, with either decimal separator and at most two places, as a measurement's step is written. */
-        /** An exercise's step as typed, or null where it is none the routine takes ([StepKg]). */
+        /**
+         * An exercise's step as typed, or null where it is none the routine takes ([StepKg]). The
+         * step is changed only in the workout, where its − and + are; a new exercise starts at
+         * 2.5 kg, the smallest pair of plates most gyms have.
+         */
         fun typedStepKg(typed: String): Double? = kilograms(typed)?.takeIf { it in StepKg }
 
         private fun kilograms(typed: String): Double? = typedDecimal(typed).takeIf(Kilograms::matches)?.toDoubleOrNull()
@@ -561,8 +568,6 @@ internal fun ActivitySettingsPage(
     message: String? = null,
     opensOn: ChecklistPage = LoggedViewParts.first(),
     opensAt: ActivitiesLevel = ActivitiesLevel.List,
-    /** Saving switches Activity on, so Save is offered even with nothing edited ([BuiltInViewSettingsPage]). */
-    switchesOn: Boolean = false,
 ) {
     val draft = save.configuration
     var pickingTime by rememberSaveable { mutableStateOf(false) }
@@ -585,19 +590,15 @@ internal fun ActivitySettingsPage(
         partLabel = { ActivityOwnPart.nameOf(it) },
         partTagName = ActivityOwnPart::tagNameOf,
         scrollKey = level,
-        switchesOn = switchesOn,
-        // Under the list, the bar holds the step a person is on: Next while an activity is being
-        // made, and Done on an activity's page and on what a new one comes with, which goes back
-        // up to the list. Save stands under the list alone, so it never takes a person out of
-        // Settings from the middle of an activity.
+        // Making an activity is a setup of its own inside the part: its steps hold the bar.
         barButton = { shown ->
             val at = ActivitiesLevel.of(level)
             when {
-                shown != ChecklistPage.Items || at == ActivitiesLevel.List -> null
+                shown != ChecklistPage.Items || !at.makesAnActivity -> null
                 at == ActivitiesLevel.New -> BarButton(next, draft.canAddNewActivity, "feature_settings_new_activity_next") {
                     draft.addNewActivity(named)?.let { level = ActivitiesLevel.Extras(it).path }
                 }
-                else -> BarButton(done, enabled = true, testTag = "feature_settings_activity_done") { level = ActivitiesLevel.List.path }
+                else -> BarButton(done, enabled = true, testTag = "feature_settings_new_activity_done") { level = ActivitiesLevel.List.path }
             }
         },
         dialogs = {
@@ -754,11 +755,20 @@ private fun stepsTotal(days: Int, tokens: Int): String =
  * and names what is planned.
  */
 @Composable
-internal fun ActivityWeek(view: ActivityConfiguration, draft: ActivitySettingsDraft, testTag: String, reminder: @Composable () -> Unit) {
+internal fun ActivityWeek(
+    view: ActivityConfiguration,
+    draft: ActivitySettingsDraft,
+    testTag: String,
+    planned: @Composable () -> Unit = {
+        PlannedDays(view, view.week.on(draft.today), testTag) { day, activityId -> draft.planOn(day, activityId) }
+    },
+    reminder: @Composable () -> Unit,
+) {
     val week = view.week.on(draft.today)
     Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
-        WeekDaysEditor(chosen = week.chosen, steps = view.rewards.tokenSteps.on(draft.today), testTag = testTag) { draft.setWeekDays(it) }
-        PlannedDays(view = view, week = week, testTag = testTag) { day, activityId -> draft.planOn(day, activityId) }
+        val steps = view.rewards.tokenSteps.on(draft.today).takeIf { view.rewards.takesPartOn(draft.today) }
+        WeekDaysEditor(week.chosen, steps, testTag, draft::setWeekDays)
+        planned()
         reminder()
     }
 }
@@ -770,7 +780,7 @@ internal fun ActivityWeek(view: ActivityConfiguration, draft: ActivitySettingsDr
  * `<testTag>_week_plan_<1..7>` by its weekday and an option `…_<activity ID>`, or `…_any`.
  */
 @Composable
-private fun PlannedDays(view: ActivityConfiguration, week: WeekPlan, testTag: String, onPlan: (DayOfWeek, String?) -> Boolean) {
+internal fun PlannedDays(view: ActivityConfiguration, week: WeekPlan, testTag: String, onPlan: (DayOfWeek, String?) -> Boolean) {
     val locale = currentLocale()
     val anyActivity = stringResource(R.string.activity_settings_any_activity)
     val options: List<String?> = listOf(null) + view.retainedActivities.map { it.id }
@@ -799,14 +809,14 @@ private fun PlannedDays(view: ActivityConfiguration, week: WeekPlan, testTag: St
  * tagged `<testTag>_week_day_<1..7>`, the line `<testTag>_week_note`.
  */
 @Composable
-private fun WeekDaysEditor(chosen: Set<DayOfWeek>, steps: ActivityTokenSteps, testTag: String, onChange: (Set<DayOfWeek>) -> Boolean) {
+private fun WeekDaysEditor(chosen: Set<DayOfWeek>, steps: ActivityTokenSteps?, testTag: String, onChange: (Set<DayOfWeek>) -> Boolean) {
     EditorGroup(stringResource(R.string.activity_settings_days_a_week)) {
         WeekdayToggles(
             chosen = chosen,
             testTag = { "${testTag}_week_day_${it.value}" },
             onChange = onChange,
         )
-        ReservedMessage(
+        if (steps != null) ReservedMessage(
             text = daysNote(chosen.size, steps.steps.first().tokens, steps.total.takeIf { steps.steps.size > 1 }),
             testTag = "${testTag}_week_note",
             color = MaterialTheme.colorScheme.onSurfaceVariant,

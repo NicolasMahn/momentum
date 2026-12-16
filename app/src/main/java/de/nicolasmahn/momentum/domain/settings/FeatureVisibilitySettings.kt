@@ -2,7 +2,11 @@ package de.nicolasmahn.momentum.domain.settings
 
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
+import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
+import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
 import de.nicolasmahn.momentum.domain.checklist.Dated
+import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
+import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import java.time.LocalDate
 
 /**
@@ -151,3 +155,14 @@ private val NeverHidden: Dated<Boolean> = Dated.always(false)
 
 /** What a new installation starts with: nothing on Home until a person chooses it. */
 val NewInstallationVisibility = FeatureVisibilitySettings(disabledFeatures = setOf(DashboardFeature.Activity, DashboardFeature.Substances, DashboardFeature.Statistics))
+
+/** A configured view keeps its look while hidden. Older states can also show a tile without a configuration. */
+internal fun FeatureVisibilitySettings.hasActivityLook(activity: ActivityConfiguration?): Boolean =
+    if (activity == null) isVisible(DashboardFeature.Activity)
+    else hidden[ViewRef.Feature(DashboardFeature.Activity)] != HiddenFromTheBeginning || activity != newInstallationActivity(activity.label)
+
+internal fun FeatureVisibilitySettings.canCreateActivity(activity: ActivityConfiguration?, workout: WorkoutReminderSettings): Boolean =
+    activity != null && !hasActivityLook(activity) && workout == WorkoutReminderSettings()
+
+internal fun FeatureVisibilitySettings.canCreateSubstances(substances: SubstanceSettings): Boolean =
+    hidden[ViewRef.Feature(DashboardFeature.Substances)] == HiddenFromTheBeginning && substances == SubstanceSettings()

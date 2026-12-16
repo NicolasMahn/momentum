@@ -44,12 +44,15 @@ internal object AddedAfterBaseline {
         AddedField(StoredPayload.TrackerState, SubstancesOwner, SubstancesLabelField, WhenAbsent.NotRecorded),
         AddedField(StoredPayload.TrackerState, SubstancesOwner, SubstancesIconField, WhenAbsent.Fallback(SubstancesIconWhenAbsent)),
         AddedField(StoredPayload.TrackerState, SubstancesOwner, SubstancesHueField, WhenAbsent.Fallback(SubstancesHueWhenAbsent)),
+        AddedField(StoredPayload.TrackerState, SubstancesOwner, StayAwayWeekdaysField, WhenAbsent.NoRecords),
+        AddedField(StoredPayload.TrackerState, "$SubstancesOwner.$StayAwayWeekdaysField[]", WeeklyCountsField, WhenAbsent.NoRecords),
         AddedField(StoredPayload.TrackerState, ActivityOwner, LogsDurationField, WhenAbsent.Fallback(LogsDurationWhenAbsent)),
         AddedField(StoredPayload.TrackerState, ActivityOwner, DistanceUnitField, WhenAbsent.Fallback(DistanceUnitWhenAbsent.storageId)),
         AddedField(StoredPayload.TrackerState, ActivityOwner, WeightUnitField, WhenAbsent.Fallback(WeightUnitWhenAbsent.storageId)),
         AddedField(StoredPayload.TrackerState, ListedActivitiesOwner, RecordsRouteField, WhenAbsent.Fallback(RecordsRouteWhenAbsent)),
-        AddedField(StoredPayload.TrackerState, ListedActivitiesOwner, ActivityLogsDurationField, WhenAbsent.NotRecorded),
         AddedField(StoredPayload.TrackerState, ActivityEntriesOwner, RouteField, WhenAbsent.NotRecorded),
+        AddedField(StoredPayload.TrackerState, ListedActivitiesOwner, DurationModeField, WhenAbsent.Fallback(DurationModeWhenAbsent)),
+        AddedField(StoredPayload.TrackerState, "activity.activities[].routine.days[].exercises[].start", AskForWeightField, WhenAbsent.Fallback(AskForWeightWhenAbsent)),
         AddedField(StoredPayload.PassChoices, "", CheckpointChoicesField, WhenAbsent.NoRecords),
         AddedField(StoredPayload.PassChoices, "", WeekChoicesField, WhenAbsent.NoRecords),
     )
@@ -110,6 +113,8 @@ internal const val QuarterOfGoalCover = "quarterOfGoal"
 
 /** Where Substances' settings stand in the tracker state. */
 internal const val SubstancesOwner = "substances"
+internal const val WeeklyCountsField = "weeklyCounts"
+internal const val StayAwayWeekdaysField = "stayAwayWeekdays"
 
 /** The name a person gave Substances. Where it is missing they gave none, and the view is called by the app's own word. */
 internal const val SubstancesLabelField = "label"
@@ -157,18 +162,19 @@ internal const val RecordsRouteField = "recordsRoute"
 /** An activity stored without [RecordsRouteField] was never recorded with GPS, which no build before it could. Never changes. */
 internal const val RecordsRouteWhenAbsent = false
 
-/**
- * Whether logging one activity asks how long it took. Where it is missing, the activity was never
- * asked, and does what [LogsDurationField] says for all of them, as it did before the question
- * moved to the activity.
- */
-internal const val ActivityLogsDurationField = "logsDuration"
-
 /** Where Activity's entries stand in the tracker state. */
 internal const val ActivityEntriesOwner = "activityEntries[]"
 
 /** The route an entry recorded with GPS went. Where it is missing, none was recorded. */
 internal const val RouteField = "route"
+
+/** No individual choice in an older backup means the tracker-wide setting still applies. */
+internal const val DurationModeField = "durationMode"
+internal const val DurationModeWhenAbsent = "default"
+
+/** Only an explicit choice may leave a weighted exercise without a starting load. */
+internal const val AskForWeightField = "askForWeight"
+internal const val AskForWeightWhenAbsent = false
 
 /** The checkpoints a token is set aside for on the choices' day, each with its checklist. No choice was made where it is missing. */
 internal const val CheckpointChoicesField = "checkpointChoices"

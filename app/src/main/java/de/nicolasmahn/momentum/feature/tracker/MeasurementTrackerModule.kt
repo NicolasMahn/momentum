@@ -5,22 +5,21 @@ import androidx.compose.ui.platform.LocalContext
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.domain.AppState
-import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.DayChangeResult
 import de.nicolasmahn.momentum.domain.LoggedViewRef
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.feature.checklist.vector
+import de.nicolasmahn.momentum.feature.measurement.MeasurementDayChange
+import de.nicolasmahn.momentum.feature.measurement.MeasurementScreen
 import de.nicolasmahn.momentum.feature.settings.MadeMeasurementSettingsPage
 import de.nicolasmahn.momentum.feature.settings.MeasurementSetup
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
-import de.nicolasmahn.momentum.feature.measurement.MeasurementDayChange
-import de.nicolasmahn.momentum.feature.measurement.MeasurementScreen
-import de.nicolasmahn.momentum.reminder.sendTestReminder
 
 /** The measurement kind owns its screens, setup, settings and typed store connections. */
 internal class MeasurementTrackerModule(
@@ -96,7 +95,6 @@ internal class MeasurementTrackerModule(
     override val creation: TrackerCreation = object : TrackerCreation {
         override val typeId = this@MeasurementTrackerModule.typeId
         override val title = uiText(R.string.measurement_destination)
-        override val pageTitle = uiText(R.string.measurement_settings_new)
         override val description = uiText(R.string.settings_new_measurement_description)
         override val icon = ViewIcon.Ruler.vector
         override val testTag = "settings_measurement_new"
@@ -107,12 +105,10 @@ internal class MeasurementTrackerModule(
             MeasurementSetup(
                 starter = { newMeasurement(context.getString(R.string.measurement_new_label)) },
                 today = host.today,
-                bedtime = host.bedtime,
-                daysOff = host.daysOff,
                 onCreate = actions.create,
-                onClose = host.onClose,
-                reminderRow = { edited, tag, onChange -> host.LoggedReminderRow(typeId, edited, tag, onChange) },
-                onSendTest = { test -> host.sendTest { context.sendTestReminder(test) } },
+                example = actions.example(host.exampleEntry, state.measurements),
+                reminders = host.setupReminders(typeId),
+                onClose = { host.onCreated(TrackerRef(typeId, it)) },
                 leaveRequested = host.leaveRequested,
                 onLeaveAnswered = host.onLeaveAnswered,
                 onUnsavedWorkChange = host.onUnsavedWorkChange,

@@ -45,7 +45,7 @@ private class SampleRow(
 
 private val sampleRows = listOf(
     SampleRow("Tagesplan", Icons.Rounded.Schedule, MomentumHues.Yellow, HomeDayPicture.Segments(listOf(1f, 0.5f, 0f), grouped = true), TrackerHomeStatus.Open(1, 3)),
-    SampleRow("Morgens", Icons.Rounded.Checklist, MomentumHues.Orange, HomeDayPicture.Segments(listOf(1f, 1f, 1f, 0f)), TrackerHomeStatus.Open(0, 1)),
+    SampleRow("Abendroutine", Icons.Rounded.Checklist, MomentumHues.Orange, HomeDayPicture.Segments(listOf(1f, 1f, 1f, 0f)), TrackerHomeStatus.Open(0, 1)),
     SampleRow("Lesen", Icons.AutoMirrored.Rounded.MenuBook, MomentumHues.Teal, HomeDayPicture.Segments(listOf(0.55f)), TrackerHomeStatus.Open(0, 1)),
     SampleRow("Aktivität", Icons.Rounded.Hiking, MomentumHues.Green, sampleWeek(WeekDay.Recorded, WeekDay.Empty, WeekDay.Recorded, WeekDay.Today), TrackerHomeStatus.None),
     SampleRow("Substanzen", Icons.Rounded.Science, MomentumHues.Pink, sampleWeek(WeekDay.Recorded, WeekDay.Recorded, WeekDay.Recorded, WeekDay.Recorded), TrackerHomeStatus.Kept),

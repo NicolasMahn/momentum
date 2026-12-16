@@ -243,7 +243,7 @@ private fun AppState.withDemoGymSessions(clock: DemoDayClock, days: IntProgressi
 }
 
 private fun RoutineExercise.workingWeightKg(block: Int): Double =
-    requireNotNull(weight).let { it.startKg + block * it.stepKg }
+    requireNotNull(weight).let { requireNotNull(it.startKg) + block * it.stepKg }
 
 // ---------------------------------------------------------------- other activities
 

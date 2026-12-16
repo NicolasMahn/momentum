@@ -290,7 +290,7 @@ internal fun <K> rewardWalk(
         val key = participant.key
         val target = participant.target
         val progress = when (val earn = participant.rules.earn) {
-            is Earn.EveryKeptDays -> MoTokenProgress(counted(key, earnCounts.getValue(key)), earn.days)
+            is Earn.EveryKeptDays -> MoTokenProgress(counted(key, earnCounts.getValue(key)).coerceAtMost(earn.days), earn.days)
             is Earn.KeptDaysInWeek -> {
                 if (participant.pausedIn(thisMonday)) return@mapNotNull null
                 val kept: (LocalDate) -> Boolean
@@ -311,17 +311,19 @@ internal fun <K> rewardWalk(
                 }
                 // The next pass is the next step's days, until the week's last one is reached.
                 val keptSoFar = counted(key, weekKept.getValue(key))
-                MoTokenProgress(keptSoFar, earn.nextDaysAfter(keptSoFar), thisWeek(key, kept, rested))
+                val next = earn.nextDaysAfter(keptSoFar)
+                MoTokenProgress(keptSoFar.coerceAtMost(next), next, thisWeek(key, kept, rested))
             }
             // The next pass is the next step's amount, until the week's last one is reached.
             is Earn.AmountStepsInWeek -> {
                 target as RewardTarget.WeekAmount
                 if (participant.pausedIn(thisMonday) || !target.earnsIn(thisMonday)) return@mapNotNull null
                 val amount = target.amountIn(thisMonday)
-                MoTokenProgress(amount, earn.nextAmountAfter(amount))
+                val next = earn.nextAmountAfter(amount)
+                MoTokenProgress(amount, next, reached = earn.amountsBelow(next))
             }
         }
-        key to progress.copy(done = progress.done.coerceAtMost(progress.goal))
+        key to progress
     }.toMap()
     val todayMark = when {
         daysOff.isSick(today) -> MoDayMark.Sick

@@ -42,10 +42,7 @@ import de.nicolasmahn.momentum.R
  * The toggle reads as a setting: its [label] on the left, and on the right [summary], what the
  * folded section is set to, so a hidden value can never be saved unnoticed. Callers pass
  * `expanded = true` while the section holds a validation error, so an error cannot hide behind
- * the fold.
- *
- * Unfolded, it pops out of the page as a box ([MomentumPopOut]): nothing in the app unfolds bare.
- * A fold wrapped with its owner in a pop-out of their own shares that box instead.
+ * the fold. Wrapped with its owner in a [MomentumPopOut], the open fold pops out.
  *
  * Tags: the toggle is [testTag], the revealed content is `${testTag}_content`.
  */
@@ -59,28 +56,8 @@ internal fun MomentumDisclosure(
     summary: String? = null,
     enabled: Boolean = true,
     motionEnabled: Boolean = platformAnimationsEnabled(),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    if (LocalInPopOut.current) {
-        Fold(label, expanded, onExpandedChange, testTag, modifier, summary, enabled, motionEnabled, content)
-    } else {
-        MomentumPopOut(open = expanded, onClose = { onExpandedChange(false) }, modifier = modifier, motionEnabled = motionEnabled) {
-            Fold(label, expanded, onExpandedChange, testTag, Modifier, summary, enabled, motionEnabled, content)
-        }
-    }
-}
-
-/** The toggle and what it reveals, in whichever box holds them. */
-@Composable
-private fun Fold(
-    label: String,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    testTag: String,
-    modifier: Modifier,
-    summary: String?,
-    enabled: Boolean,
-    motionEnabled: Boolean,
+    /** A custom row for settings whose name and value need more than a single line. */
+    heading: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -101,26 +78,30 @@ private fun Fold(
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Name on the left, what it is set to on the right: the row reads as a setting, not an action.
-            Text(
-                text = label,
-                modifier = Modifier.padding(end = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            if (summary != null) {
-                Text(
-                    text = summary,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            if (heading != null) {
+                Column(Modifier.weight(1f)) { heading() }
             } else {
-                Spacer(Modifier.weight(1f))
+                // Name on the left, what it is set to on the right: the row reads as a setting, not an action.
+                Text(
+                    text = label,
+                    modifier = Modifier.padding(end = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                if (summary != null) {
+                    Text(
+                        text = summary,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
             }
             Spacer(Modifier.width(8.dp))
             Icon(

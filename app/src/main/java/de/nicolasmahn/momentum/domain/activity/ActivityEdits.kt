@@ -42,8 +42,8 @@ sealed interface ActivityEdit {
 
     data class SetHue(val hue: ViewHue) : ActivityEdit
 
-    /** Whether logging [activityId] asks how long it took. Turning it off removes the field and no recorded duration. */
-    data class SetActivityLogsDuration(val activityId: String, val logsDuration: Boolean) : ActivityEdit
+    /** Whether logging an activity asks how long it took. Turning it off removes the field and no recorded duration. */
+    data class SetLogsDuration(val logsDuration: Boolean) : ActivityEdit
 
     /** The unit routes are measured in. Routes are stored as points, so every one of them reads in it at once. */
     data class SetDistanceUnit(val unit: DistanceUnit) : ActivityEdit
@@ -88,6 +88,7 @@ sealed interface ActivityEdit {
 
     /** The activity is recorded with GPS, or no longer; routes already recorded stay with their entries. */
     data class SetActivityRecordsRoute(val activityId: String, val recordsRoute: Boolean) : ActivityEdit
+    data class SetActivityDuration(val activityId: String, val enabled: Boolean) : ActivityEdit
 
     /** One place up among the activities still offered; the first cannot move. */
     data class MoveActivityUp(val activityId: String) : ActivityEdit
@@ -146,7 +147,7 @@ fun ActivityConfiguration.applyEdit(edit: ActivityEdit, today: LocalDate, firstR
     is ActivityEdit.Rename -> copy(label = edit.label)
     is ActivityEdit.SetIcon -> copy(icon = edit.icon)
     is ActivityEdit.SetHue -> copy(hue = edit.hue)
-    is ActivityEdit.SetActivityLogsDuration -> withActivity(edit.activityId) { it.copy(logsDuration = edit.logsDuration) }
+    is ActivityEdit.SetLogsDuration -> copy(logsDuration = edit.logsDuration)
     is ActivityEdit.SetDistanceUnit -> copy(distanceUnit = edit.unit)
     is ActivityEdit.SetWeightUnit -> copy(weightUnit = edit.unit)
     is ActivityEdit.SetWeek -> edit.plan.size.let { days ->
@@ -173,6 +174,14 @@ fun ActivityConfiguration.applyEdit(edit: ActivityEdit, today: LocalDate, firstR
     is ActivityEdit.RenameActivity -> withActivity(edit.activityId) { it.copy(label = edit.label) }
     is ActivityEdit.SetActivityIcon -> withActivity(edit.activityId) { it.copy(icon = edit.icon) }
     is ActivityEdit.SetActivityRecordsRoute -> withActivity(edit.activityId) { it.copy(recordsRoute = edit.recordsRoute) }
+    is ActivityEdit.SetActivityDuration -> withActivity(edit.activityId) {
+        val duration = when {
+            edit.enabled == logsDuration -> DurationLogging.Default
+            edit.enabled -> DurationLogging.On
+            else -> DurationLogging.Off
+        }
+        it.copy(duration = duration)
+    }
     is ActivityEdit.MoveActivityUp -> copy(activities = activities.movedUp(edit.activityId, { it.id }, { it.removed }))
     is ActivityEdit.RemoveActivity -> withActivity(edit.activityId) {
         require(!it.removed) { "Activity ${edit.activityId} is removed already." }

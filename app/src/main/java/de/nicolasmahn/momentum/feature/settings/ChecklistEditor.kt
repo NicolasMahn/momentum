@@ -104,6 +104,7 @@ import de.nicolasmahn.momentum.domain.checklist.isSchedule
 import de.nicolasmahn.momentum.domain.checklist.checkpointIds
 import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.checklist.emptyCheckpoints
+import de.nicolasmahn.momentum.domain.checklist.isAt
 import de.nicolasmahn.momentum.domain.checklist.isInUse
 import de.nicolasmahn.momentum.domain.checklist.itemIds
 import de.nicolasmahn.momentum.domain.checklist.liveCheckpoints
@@ -131,9 +132,9 @@ import java.util.Locale
 /**
  * The parts a view's settings page can have, in the one order every page shows them in: what the
  * view is called and how it looks, what is on it, when it reminds, and how it counts. A view shows
- * the parts it has; a checklist has all four, and its setup walks them as its steps.
+ * the parts it has. A checklist has all four.
  */
-internal enum class ChecklistPage(@StringRes val label: Int) {
+internal enum class ChecklistPage(@param:StringRes val label: Int) {
     Look(R.string.checklist_editor_tab_look),
     Items(R.string.checklist_editor_items),
     Reminders(R.string.checklist_editor_tab_reminders),
@@ -281,7 +282,8 @@ internal fun ChecklistEditor(
         state.edit(change, today, recordedDates).also { error = if (it) null else R.string.checklist_error_save_failed }
 
     // A checklist without an item is of no use until it has one, so its page opens where that is added.
-    var page by rememberSaveable(checklist.id) { mutableStateOf(if (checklist.isInUse(today)) ChecklistPage.Look else ChecklistPage.Items) }
+    val initialPart = if (!checklist.isInUse(today)) ChecklistPage.Items else ChecklistPage.Look
+    var page by rememberSaveable(checklist.id) { mutableStateOf(initialPart) }
     var confirmingDelete by rememberSaveable(checklist.id) { mutableStateOf(false) }
     val typedText = stringResource(R.string.settings_typed_text_pending)
     // A part added here starts empty, and a time of the day with nothing to tick must not be saved.
@@ -333,8 +335,9 @@ internal fun ChecklistEditor(
         },
         dialogs = {
             if (confirmingDelete) {
-                DeleteDialog(
-                    checklist = checklist,
+                TrackerDeleteDialog(
+                    testTag = "checklist_editor",
+                    label = checklist.label,
                     recordedDays = recordedDays,
                     onDismiss = { confirmingDelete = false },
                     onConfirm = {
@@ -374,10 +377,8 @@ internal fun ChecklistEditor(
 }
 
 /**
- * One part of a checklist's page, the editor's and the setup's alike, over the [checklist] as it is
- * being changed. Its fields tell [form] what they hold that is not in the checklist yet. [nameField] is
- * the Look page's name, which the editor and the setup keep differently. [onSendTest] sends a
- * checkpoint's reminder now, as the Reminders page previews it; null while none can be sent.
+ * The editor's fields tell [form] what they hold that is not in the checklist yet.
+ * [onSendTest] sends a checkpoint's reminder now, as the Reminders page previews it.
  */
 @Composable
 internal fun ChecklistPageContent(
@@ -426,7 +427,7 @@ internal fun ChecklistPageContent(
             }
 
             ChecklistPage.Items -> {
-                if (!checklist.isSchedule(today)) RhythmEditor(checklist.target) { onEdit(ChecklistEdit.SetTarget(it)) }
+                if (!checklist.isSchedule(today) || (LocalCreatingTracker.current && checklist.target != ChecklistTarget.PerDay)) RhythmEditor(checklist.target) { onEdit(ChecklistEdit.SetTarget(it)) }
                 AboutEditor(checklist.about.on(today), testTag = "checklist_editor", label = { it.labelRes }, note = { it.noteRes }) { onEdit(ChecklistEdit.SetAbout(it)) }
                 val items = checklist.liveItems(today)
                 @Composable
@@ -443,7 +444,11 @@ internal fun ChecklistPageContent(
                         onEdit = onEdit,
                     )
                 }
-                if (!checklist.isSchedule(today)) {
+                if (LocalCreatingTracker.current) {
+                    // Names, membership and removal stay with the growing fields in the draft.
+                    if (items.isEmpty()) EditorNote(stringResource(R.string.checklist_setup_items_needed))
+                    ItemsOf(items)
+                } else if (!checklist.isSchedule(today)) {
                     // A checklist is ticked once a day: its items, and nothing about times.
                     ItemsOf(items)
                     AddField(
@@ -555,7 +560,7 @@ internal fun ChecklistPageContent(
 }
 
 /** A new checkpoint checks at noon until its time is set. */
-private val NewCheckpointTime = CheckpointTime.Fixed(LocalTime.NOON)
+internal val NewCheckpointTime = CheckpointTime.Fixed(LocalTime.NOON)
 
 /** The fields something new is named in, by which the draft knows text not yet added. */
 internal const val AddItemField = "checklist_editor_add_item"
@@ -563,12 +568,14 @@ internal const val AddCheckpointButton = "checklist_editor_add_checkpoint"
 
 /** Names the checklist and what goes with it, so the one irreversible edit here is taken knowingly. */
 @Composable
-private fun DeleteDialog(checklist: ChecklistConfiguration, recordedDays: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun TrackerDeleteDialog(testTag: String, label: String, recordedDays: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     MomentumDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.testTag("checklist_editor_delete_dialog"),
-        title = stringResource(R.string.checklist_editor_delete_title, checklist.label),
-        message = if (recordedDays == 0) {
+        modifier = Modifier.testTag("${testTag}_delete_dialog"),
+        title = stringResource(R.string.checklist_editor_delete_title, label),
+        message = if (LocalExampleDraft.current) {
+            stringResource(R.string.examples_delete_message)
+        } else if (recordedDays == 0) {
             stringResource(R.string.checklist_editor_delete_message_none)
         } else {
             pluralStringResource(R.plurals.checklist_editor_delete_message, recordedDays, recordedDays)
@@ -577,12 +584,12 @@ private fun DeleteDialog(checklist: ChecklistConfiguration, recordedDays: Int, o
             text = stringResource(R.string.checklist_editor_delete_confirm),
             onClick = onConfirm,
             destructive = true,
-            testTag = "checklist_editor_delete_confirm",
+            testTag = "${testTag}_delete_confirm",
         ),
         dismiss = MomentumDialogAction(
             text = stringResource(R.string.settings_cancel),
             onClick = onDismiss,
-            testTag = "checklist_editor_delete_cancel",
+            testTag = "${testTag}_delete_cancel",
         ),
     )
 }
@@ -690,6 +697,7 @@ private fun CheckpointEditor(
             onPickTime = onPickTime,
         )
         reminderRow()
+        if (LocalCreatingTracker.current && checklist.items.none { it.isAt(checkpoint) }) return@Column
         val test = checklistTestReminder(checklist, checkpoint, progress, today)
         ReminderPreview(
             message = test?.words(mood),
@@ -750,7 +758,7 @@ internal fun ReminderPreview(message: MoReminderMessage?, sent: Boolean, onSendT
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             reserving = listOf(nothingDue, nothingOwed, off),
         )
-        MomentumButton(
+        if (!LocalCreatingTracker.current && !LocalExampleDraft.current) MomentumButton(
             text = stringResource(R.string.settings_send_test),
             onClick = { onSendTest?.invoke() },
             modifier = Modifier.align(Alignment.End),
@@ -774,18 +782,21 @@ internal fun TimeEditor(
     onPickTime: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MomentumChoiceTileRow {
-            listOf(
-                Triple(at is CheckpointTime.Fixed, R.string.checklist_editor_time_fixed, "fixed") to { onChange(NewCheckpointTime) },
-                Triple(at is CheckpointTime.AfterWake, R.string.checklist_editor_time_after_wake, "after_wake") to { onChange(CheckpointTime.AfterWake(DefaultOffset)) },
-                Triple(at is CheckpointTime.BeforeSleep, R.string.checklist_editor_time_before_sleep, "before_sleep") to { onChange(CheckpointTime.BeforeSleep(DefaultOffset)) },
-            ).forEach { (option, choose) ->
+        val options = listOf(
+            Triple(at is CheckpointTime.Fixed, R.string.checklist_editor_time_fixed, "fixed") to { onChange(NewCheckpointTime) },
+            Triple(at is CheckpointTime.AfterWake, R.string.checklist_editor_time_after_wake, "after_wake") to { onChange(CheckpointTime.AfterWake(DefaultOffset)) },
+            Triple(at is CheckpointTime.BeforeSleep, R.string.checklist_editor_time_before_sleep, "before_sleep") to { onChange(CheckpointTime.BeforeSleep(DefaultOffset)) },
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // The two relative times only differ in the words a narrow tile cuts off.
+            val columns = if (maxWidth >= 312.dp * LocalDensity.current.fontScale) 3 else 1
+            MomentumTileGrid(options, columns) { (option, choose), tile ->
                 val (selected, label, tag) = option
                 MomentumChoiceTile(
                     label = stringResource(label),
                     selected = selected,
                     onClick = { if (!selected) choose() },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    modifier = tile,
                     testTag = "${testTag}_time_$tag",
                 )
             }
@@ -809,6 +820,7 @@ internal fun TimeEditor(
                 range = OffsetRange,
                 step = OffsetStep,
                 valueText = pluralStringResource(R.plurals.checklist_editor_minutes, at.minutes, at.minutes),
+                widestValue = pluralStringResource(R.plurals.checklist_editor_minutes, OffsetRange.last, OffsetRange.last),
                 testTag = "${testTag}_offset",
                 onChange = { onChange(CheckpointTime.AfterWake(it)) },
             )
@@ -818,6 +830,7 @@ internal fun TimeEditor(
                 range = OffsetRange,
                 step = OffsetStep,
                 valueText = pluralStringResource(R.plurals.checklist_editor_minutes, at.minutes, at.minutes),
+                widestValue = pluralStringResource(R.plurals.checklist_editor_minutes, OffsetRange.last, OffsetRange.last),
                 testTag = "${testTag}_offset",
                 onChange = { onChange(CheckpointTime.BeforeSleep(it)) },
             )
@@ -863,28 +876,33 @@ private fun ItemEditor(
             modifier = Modifier.testTag("checklist_editor_item_${item.id}"),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NameField(
-                    name = item.label,
-                    key = item.id,
-                    label = stringResource(R.string.checklist_editor_item_name),
-                    testTag = "checklist_editor_item_${item.id}_name",
-                    onName = { name ->
-                        form.named(item.id, name)
-                        name?.let { onEdit(ChecklistEdit.RenameItem(item.id, it)) }
-                    },
-                    modifier = Modifier.weight(1f),
-                    settled = form.nameStored(item.id),
-                )
-                MomentumRemoveButton(
-                    description = stringResource(R.string.checklist_editor_remove, item.label),
-                    onRemove = { onEdit(ChecklistEdit.RemoveItem(item.id)) },
-                    testTag = "checklist_editor_item_${item.id}_remove",
-                    variant = MomentumButtonVariant.Quiet,
-                    enabled = removable,
-                )
+            if (LocalCreatingTracker.current) {
+                val point = checkpoints.singleOrNull { it.id in item.checkpoints.orEmpty() }
+                GroupTitle(listOfNotNull(point?.label, item.label).joinToString(" · "))
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NameField(
+                        name = item.label,
+                        key = item.id,
+                        label = stringResource(R.string.checklist_editor_item_name),
+                        testTag = "checklist_editor_item_${item.id}_name",
+                        onName = { name ->
+                            form.named(item.id, name)
+                            name?.let { onEdit(ChecklistEdit.RenameItem(item.id, it)) }
+                        },
+                        modifier = Modifier.weight(1f),
+                        settled = form.nameStored(item.id),
+                    )
+                    MomentumRemoveButton(
+                        description = stringResource(R.string.checklist_editor_remove, item.label),
+                        onRemove = { onEdit(ChecklistEdit.RemoveItem(item.id)) },
+                        testTag = "checklist_editor_item_${item.id}_remove",
+                        variant = MomentumButtonVariant.Quiet,
+                        enabled = removable,
+                    )
+                }
+                if (!removable) EditorNote(stringResource(if (checkpoints.size > 1) R.string.checklist_schedule_last_item else R.string.checklist_editor_last_item), testTag = "checklist_editor_item_${item.id}_keep")
             }
-            if (!removable) EditorNote(stringResource(if (checkpoints.size > 1) R.string.checklist_schedule_last_item else R.string.checklist_editor_last_item), testTag = "checklist_editor_item_${item.id}_keep")
             // When it is due, said in full even where it is the usual, so a folded item never hides
             // it; one that follows the checklist says so, as the checklist's rhythm stands above.
             val summary = listOfNotNull(
@@ -1359,8 +1377,10 @@ internal fun CountRow(
     onChoose: (Int) -> Boolean,
     enabled: Boolean = true,
     shown: (Int) -> Boolean = { true },
+    canChoose: (Int) -> Boolean = { true },
+    wrapOnNarrowScreens: Boolean = false,
 ) {
-    FingertipRow(counts) { count, tileModifier ->
+    FingertipRow(counts, wrapOnNarrowScreens) { count, tileModifier ->
         val visible = shown(count)
         MomentumChoiceTile(
             label = count.toString(),
@@ -1369,7 +1389,7 @@ internal fun CountRow(
             modifier = tileModifier
                 .graphicsLayer { alpha = if (visible) 1f else 0f }
                 .then(if (visible) Modifier else Modifier.clearAndSetSemantics {}),
-            enabled = enabled && visible,
+            enabled = enabled && visible && canChoose(count),
             testTag = testTag(count),
             spoken = spoken(count),
         )
@@ -1510,6 +1530,7 @@ internal fun RewardRuleSteppers(
         value = everyKeptDays,
         range = 1..MaxKeptDaysPerPass,
         valueText = pluralStringResource(R.plurals.checklist_editor_days, everyKeptDays, everyKeptDays),
+        widestValue = pluralStringResource(R.plurals.checklist_editor_days, MaxKeptDaysPerPass, MaxKeptDaysPerPass),
         testTag = "${testTag}_every_kept_days",
         onChange = { onChange(maxPasses, it) },
     )
@@ -1550,31 +1571,53 @@ internal fun NumberStepper(
     onChange: (Int) -> Boolean,
     step: Int = 1,
     compact: Boolean = false,
+    widestValue: String = valueText,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (!compact) Text(text = label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        SmallIconButton(
-            description = stringResource(R.string.checklist_editor_decrease, label),
-            icon = Icons.Rounded.Remove,
-            enabled = value > range.first,
-            testTag = "${testTag}_less",
-            onClick = { onChange((value - step).coerceAtLeast(range.first)) },
-        )
-        Text(
-            text = valueText,
-            modifier = Modifier
-                .widthIn(min = if (compact) CompactStepperValueWidth else 88.dp)
-                .testTag("${testTag}_value"),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        SmallIconButton(
-            description = stringResource(R.string.checklist_editor_increase, label),
-            icon = Icons.Rounded.Add,
-            enabled = value < range.last,
-            testTag = "${testTag}_more",
-            onClick = { onChange((value + step).coerceAtMost(range.last)) },
-        )
+    val minValueWidth = if (compact) CompactStepperValueWidth else 88.dp
+    val controls: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SmallIconButton(
+                description = stringResource(R.string.checklist_editor_decrease, label),
+                icon = Icons.Rounded.Remove,
+                enabled = value > range.first,
+                testTag = "${testTag}_less",
+                onClick = { onChange((value - step).coerceAtLeast(range.first)) },
+            )
+            Text(
+                text = valueText,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .widthIn(min = minValueWidth)
+                    .testTag("${testTag}_value"),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            SmallIconButton(
+                description = stringResource(R.string.checklist_editor_increase, label),
+                icon = Icons.Rounded.Add,
+                enabled = value < range.last,
+                testTag = "${testTag}_more",
+                onClick = { onChange((value + step).coerceAtMost(range.last)) },
+            )
+        }
+    }
+    if (compact) return controls()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Keep the buttons on the same line for the whole range, including the jump from 9 to 10.
+        val style = MaterialTheme.typography.bodyLarge
+        val labelWidth = widestTextWidth(listOf(label), style)
+        val valueWidth = maxOf(minValueWidth, widestTextWidth(listOf(widestValue), MaterialTheme.typography.titleMedium))
+        if (maxWidth < labelWidth + StepButtonWidth * 2 + valueWidth) {
+            Column {
+                Text(label, style = style)
+                controls()
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, modifier = Modifier.weight(1f), style = style)
+                controls()
+            }
+        }
     }
 }
 
@@ -1666,23 +1709,28 @@ internal fun NameField(
     missingShown: Boolean = true,
     error: String? = null,
     onText: (String) -> Unit = {},
+    imeAction: ImeAction = ImeAction.Done,
+    maxLines: Int = 1,
 ) {
     val field = rememberSaveable(key, saver = NameFieldText.Saver) { NameFieldText(name.orEmpty()) }
     field.follow(name, settled)
     val text = field.text
     val missing = text.isBlank() && !optional && missingShown
+    fun type(typed: String) {
+        field.type(typed)
+        onText(typed)
+        onName(typed.trim().ifEmpty { null })
+    }
+    val shownError = if (missing) stringResource(R.string.checklist_editor_name_missing) else error
     MomentumTextField(
         value = text,
-        onValueChange = { typed ->
-            field.type(typed)
-            onText(typed)
-            onName(typed.trim().ifEmpty { null })
-        },
+        onValueChange = ::type,
         label = label,
-        error = if (missing) stringResource(R.string.checklist_editor_name_missing) else error,
+        error = shownError,
         modifier = modifier.fillMaxWidth(),
         testTag = testTag,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        maxLines = maxLines,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
     )
 }
 
@@ -1755,7 +1803,7 @@ internal fun AddField(
  */
 @Composable
 internal fun IconPicker(selected: ViewIcon, testTag: String, icons: List<ViewIcon> = ViewIcon.entries, onSelect: (ViewIcon) -> Unit) {
-    EditorGroup(stringResource(R.string.checklist_editor_icon)) { IconGrid(selected, testTag, icons, onSelect) }
+    EditorGroup(stringResource(R.string.checklist_editor_icon)) { IconGrid(selected, testTag, icons, onSelect = onSelect) }
 }
 
 /**
@@ -1764,14 +1812,22 @@ internal fun IconPicker(selected: ViewIcon, testTag: String, icons: List<ViewIco
  * taller than the others.
  */
 @Composable
-internal fun IconGrid(selected: ViewIcon?, testTag: String, icons: List<ViewIcon> = ViewIcon.entries, onSelect: (ViewIcon) -> Unit) {
-    // Two rows of the icons that suit the kind, and the whole catalogue behind More: scrolling past
-    // fifty icons to reach a name or a color is too far. One chosen further down opens it.
-    val first = icons.take(PickerColumns * IconPreviewRows)
-    var all by rememberSaveable(testTag) { mutableStateOf(selected != null && selected !in first) }
+internal fun IconGrid(
+    selected: ViewIcon?,
+    testTag: String,
+    icons: List<ViewIcon> = ViewIcon.entries,
+    compact: Boolean = false,
+    onSelect: (ViewIcon) -> Unit,
+) = WithPickerColumns { columns ->
+    // A compact picker closes on selection. Pin that icon so reopening always starts at two
+    // rows. A persistent picker keeps its order and opens far enough to show the current choice.
+    val choices = if (compact && selected != null) listOf(selected) + (icons - selected) else icons
+    val first = choices.take((if (compact) columns else PickerColumns) * IconPreviewRows)
+    var all by if (compact) remember(testTag) { mutableStateOf(false) }
+    else rememberSaveable(testTag) { mutableStateOf(selected != null && selected !in first) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconTiles(if (all) icons else first, selected, testTag, onSelect)
-        if (icons.size > first.size) {
+        IconTiles(if (all) choices else first, columns, selected, testTag, onSelect)
+        if (choices.size > first.size) {
             MomentumButton(
                 text = stringResource(if (all) R.string.checklist_editor_icons_fewer else R.string.checklist_editor_icons_more),
                 onClick = { all = !all },
@@ -1788,8 +1844,8 @@ internal fun IconGrid(selected: ViewIcon?, testTag: String, icons: List<ViewIcon
 private const val IconPreviewRows = 2
 
 @Composable
-private fun IconTiles(icons: List<ViewIcon>, selected: ViewIcon?, testTag: String, onSelect: (ViewIcon) -> Unit) {
-    MomentumTileGrid(icons, columns = PickerColumns) { icon, tileModifier ->
+private fun IconTiles(icons: List<ViewIcon>, columns: Int, selected: ViewIcon?, testTag: String, onSelect: (ViewIcon) -> Unit) {
+    MomentumTileGrid(icons, columns) { icon, tileModifier ->
         MomentumChoiceTile(
             label = stringResource(icon.labelRes),
             selected = icon == selected,
@@ -1805,19 +1861,31 @@ private fun IconTiles(icons: List<ViewIcon>, selected: ViewIcon?, testTag: Strin
 /** The colors a view can wear ([PickerHues]), each tile showing its own; a tile is tagged `<testTag>_hue_<id>`. */
 @Composable
 internal fun HuePicker(selected: ViewHue, testTag: String, onSelect: (ViewHue) -> Unit) {
+    var all by rememberSaveable(testTag) { mutableStateOf(selected.isDeep) }
     EditorGroup(stringResource(R.string.checklist_editor_hue)) {
-        MomentumTileGrid(PickerHues, columns = PickerColumns) { hue, tileModifier ->
-            val accent = hue.momentumHue.viewColors().accent
-            MomentumChoiceTile(
-                label = stringResource(hue.labelRes),
-                selected = hue == selected,
-                onClick = { onSelect(hue) },
-                modifier = tileModifier,
-                accent = accent,
-                swatch = accent,
-                testTag = "${testTag}_hue_${hue.storageId}",
-            )
+        WithPickerColumns { columns ->
+            MomentumTileGrid(if (all) PickerHues else ViewHue.starters, columns) { hue, tileModifier ->
+                val accent = hue.momentumHue.viewColors().accent
+                MomentumChoiceTile(
+                    label = stringResource(hue.labelRes),
+                    selected = hue == selected,
+                    onClick = { onSelect(hue) },
+                    modifier = tileModifier,
+                    accent = accent,
+                    swatch = accent,
+                    oneLine = true,
+                    testTag = "${testTag}_hue_${hue.storageId}",
+                )
+            }
         }
+        MomentumButton(
+            text = stringResource(if (all) R.string.checklist_editor_hues_fewer else R.string.checklist_editor_hues_more),
+            onClick = { all = !all },
+            modifier = Modifier.fillMaxWidth(),
+            variant = MomentumButtonVariant.Quiet,
+            icon = if (all) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            testTag = "${testTag}_hues_more",
+        )
     }
 }
 
@@ -1865,12 +1933,15 @@ internal fun WeekdayToggles(
     chosen: Set<DayOfWeek>,
     testTag: (DayOfWeek) -> String,
     onChange: (Set<DayOfWeek>) -> Boolean,
+    allowEmpty: Boolean = false,
+    wrapOnNarrowScreens: Boolean = false,
 ) {
     val locale = currentLocale()
     val days = DayOfWeek.entries
-    FingertipRow(days) { day, tileModifier ->
+    FingertipRow(days, wrapOnNarrowScreens) { day, tileModifier ->
         ToggleTile(
             option = day,
+            allowEmpty = allowEmpty,
             options = days,
             chosen = chosen,
             label = stringResource(calendarWeekdayShortLabel(day)),
@@ -1883,13 +1954,21 @@ internal fun WeekdayToggles(
 }
 
 /**
- * A short set as one full row of equal tiles. Where fingertip-wide tiles do not fit, the row
- * scrolls rather than shrink them, so no option is ever harder to hit than its neighbours.
+ * Keep a fingertip of width for each tile. Paired selectors can wrap together so a saved
+ * choice at the end of one row stays visible while the person edits the other.
  */
 @Composable
-private fun <T> FingertipRow(options: List<T>, tile: @Composable RowScope.(T, Modifier) -> Unit) {
+private fun <T> FingertipRow(
+    options: List<T>,
+    wrapOnNarrowScreens: Boolean,
+    tile: @Composable RowScope.(T, Modifier) -> Unit,
+) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val fits = (maxWidth - TileGap * (options.size - 1)) / options.size >= MinimumTileWidth
+        if (!fits && wrapOnNarrowScreens) {
+            MomentumTileGrid(options, columns = (options.size + 1) / 2, tile = tile)
+            return@BoxWithConstraints
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1912,6 +1991,7 @@ private fun <T> ToggleTile(
     onChange: (Set<T>) -> Boolean,
     modifier: Modifier,
     spoken: String? = null,
+    allowEmpty: Boolean = false,
 ) {
     val on = option in chosen
     MomentumChoiceTile(
@@ -1919,7 +1999,7 @@ private fun <T> ToggleTile(
         selected = on,
         onClick = {
             val updated = if (on) chosen - option else chosen + option
-            if (updated.isNotEmpty()) onChange(options.filter { it in updated }.toSet())
+            if (allowEmpty || updated.isNotEmpty()) onChange(options.filter { it in updated }.toSet())
         },
         modifier = modifier,
         role = Role.Checkbox,
@@ -1990,8 +2070,16 @@ internal val ViewIcon.labelRes: Int
         ViewIcon.Sweets -> R.string.checklist_icon_sweets
     }
 
-/** How many icons or colors sit in a row. Each catalogue is a multiple of it, so a picker's last row is never short. */
+/** Halve the row for large text on narrow phones. Both catalogues still fill their last row. */
 internal const val PickerColumns = 4
+
+@Composable
+private fun WithPickerColumns(content: @Composable (Int) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth / PickerColumns >= 72.dp * LocalDensity.current.fontScale) PickerColumns else PickerColumns / 2
+        content(columns)
+    }
+}
 
 /**
  * "Mo's flavor", on the Look part of every view that has one: Plain, and under it the [motifs] the
@@ -2038,13 +2126,8 @@ internal fun MoFlavorPicker(selected: MoMotif?, motifs: List<MoMotif>, testTag: 
 /** Mo's six motifs are two full rows of three; Plain, which is no motif, has its own row above. */
 internal const val MotifColumns = 3
 
-/**
- * Each vivid hue beside its deep tone, so a family reads as one pair. Red is kept for warnings and
- * not offered; a checklist that already wears it keeps it.
- */
-internal val PickerHues: List<ViewHue> = ViewHue.entries.filterNot { it.isDeep || it == ViewHue.Red }
-    .zip(ViewHue.entries.filter { it.isDeep })
-    .flatMap { (vivid, deep) -> listOf(vivid, deep) }
+/** Red is reserved for warnings. Older trackers that use it keep their stored hue. */
+internal val PickerHues: List<ViewHue> = ViewHue.starters + ViewHue.entries.filter { it.isDeep }
 
 @get:StringRes
 private val ViewHue.labelRes: Int

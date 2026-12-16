@@ -171,6 +171,7 @@ class TimerPresetSettingsPageTest {
 
         click("time_settings_icons_more")
         click("time_settings_icon_heart")
+        click("time_settings_hues_more")
         click("time_settings_hue_plum")
         // Its flavor stands on Reading, Mo with his book, and Plain is the other choice.
         compose.onNodeWithTag("time_settings_motif_reading").assertIsSelected()
@@ -208,6 +209,7 @@ class TimerPresetSettingsPageTest {
     fun aGoalThatIsNoGoalHoldsSaveBackAndTheReminderFollowsTheGoalAsTyped() {
         compose.setContent { App() }
         openPage()
+        click("time_settings_hues_more")
         click("time_settings_hue_plum")
         click("time_settings_tab_goal")
 
@@ -307,6 +309,7 @@ class TimerPresetSettingsPageTest {
     fun oneSaveStoresTheLookAndTheReminder() {
         compose.setContent { App() }
         openPage()
+        click("time_settings_hues_more")
         click("time_settings_hue_plum")
         click("time_settings_tab_reminders")
         click("time_settings_reminder")

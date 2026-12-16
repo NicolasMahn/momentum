@@ -1,4 +1,5 @@
-Activity: add “GPS recording” or “Duration” to an activity. A recording gives distance, time, speed and your route on a map; miles and pounds are in the settings. Entries have no pencil any more: remove one and log it again.
-Checklists can be weekly (under Items).
-Mo is redrawn and fits the widget. If the widget is gone, add it again.
-Reading: before Sunday, no reminder on a day you read, and “Zz” quiets Mo for the day. On Sunday it is ticked only at the goal; a token covers a short week.
+New, in beta: record a run or ride with GPS. In Settings, switch on “GPS recording” for an activity, then press “Start recording”: distance, time, speed and your route on a map. Miles and pounds are under the list of activities. Entries have no pencil: remove one and log it again.
+
+Edit examples before you save them; “Save selection” adds only the trackers you’ve switched on. Each sport has a routine button and a duration switch.
+
+Under Streak, set a weekly goal for days without each substance.

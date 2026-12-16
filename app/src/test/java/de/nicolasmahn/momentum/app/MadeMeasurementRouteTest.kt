@@ -137,7 +137,7 @@ class MadeMeasurementRouteTest {
         click("home_settings")
         click("settings_group_measurement_${mood.id}")
         click("measurement_settings_tab_unit")
-        compose.onNodeWithTag("measurement_settings_step").performTextReplacement("0.01")
+        compose.onNodeWithTag("measurement_settings_unit").performTextReplacement("pts")
         click("measurement_settings_tab_look")
         click("top_back")
         compose.onNodeWithTag("measurement_settings_discard_dialog").assertExists()

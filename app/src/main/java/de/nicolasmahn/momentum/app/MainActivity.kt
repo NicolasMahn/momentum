@@ -14,6 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import de.nicolasmahn.momentum.R
@@ -23,6 +25,7 @@ import de.nicolasmahn.momentum.core.ui.theme.enableDarkEdgeToEdge
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
+import de.nicolasmahn.momentum.feature.settings.Example
 import de.nicolasmahn.momentum.persistence.FirstStartLocal
 import de.nicolasmahn.momentum.persistence.PreferencesHolidayRepository
 import de.nicolasmahn.momentum.persistence.PreferencesHabitRuleStartRepository
@@ -157,11 +160,18 @@ class MainActivity : AppCompatActivity() {
         val substanceCheckIn = substanceCheckInCoordinator()
         substanceCheckIn.reconcile()
         val firstStart = FirstStartLocal(applicationContext)
-        val firstStartWaits = firstStart.waitsFor(initialState, initialFeatureVisibility)
+        val firstStartWaits = firstStart.waitsFor(initialState, initialFeatureVisibility, initialReminderSettings.workout)
 
         setContent {
             WorkoutTrackerTheme {
                 var firstStartOpen by remember { mutableStateOf(firstStartWaits) }
+                var example by rememberSaveable { mutableStateOf<Example?>(null) }
+
+                fun finishFirstStart() {
+                    firstStart.answer()
+                    firstStartOpen = false
+                    example = null
+                }
                 var reminderSettings by remember { mutableStateOf(initialReminderSettings) }
                 var holidaySchedule by remember { mutableStateOf(initialHolidaySchedule) }
                 var passChoices by remember { mutableStateOf(initialPassChoices) }
@@ -187,6 +197,37 @@ class MainActivity : AppCompatActivity() {
                     // only misses is settled, so it leaves the notification or takes it down.
                     checklistReminders.refreshPosted()
                     return features && checklists && substances
+                }
+
+                if (firstStartOpen) {
+                    // Comparing examples should keep each one's changes without installing any of them.
+                    val drafts = rememberSaveableStateHolder()
+                    val chosen = example
+                    if (chosen != null) {
+                        drafts.SaveableStateProvider(chosen.name) {
+                            ExampleDraftScreen(
+                                example = chosen,
+                                initial = trackerState,
+                                reminders = reminderSettings,
+                                onBack = { example = null },
+                                onConfirm = { selection ->
+                                    val saved = trackerRepository.commitExample(
+                                        selection, featureVisibility, reminderSettings,
+                                        show = featureVisibilityUpdater::apply,
+                                        remind = reminderSettingsUpdater::apply,
+                                        reconcile = { state ->
+                                            featureVisibility = featureVisibilityRepository.load()
+                                            configurationsChanged(state)
+                                        },
+                                        exactAlarmsAllowed = { canScheduleExactReminders(applicationContext) },
+                                    )
+                                    if (saved) finishFirstStart()
+                                    saved
+                                },
+                            )
+                        }
+                        return@WorkoutTrackerTheme
+                    }
                 }
 
                 val checklistCommands = remember {
@@ -320,6 +361,7 @@ class MainActivity : AppCompatActivity() {
                         saved
                     },
                     reminderSettings = reminderSettings,
+                    onReminderAccessGranted = { configurationsChanged(trackerState) },
                     onReminderSettingsChange = { updated ->
                         val current = reminderSettings
                         var saved = reminderSettingsUpdater.apply(current = current, updated = updated)
@@ -380,11 +422,9 @@ class MainActivity : AppCompatActivity() {
                     requestedNavigation = requestedNavigation,
                     onDestinationConsumed = ::consumeDestinationRequest,
                     onReminderCompletion = notificationCanceller::cancel,
+                    onChooseExample = { example = it },
                     firstStartOpen = firstStartOpen,
-                    onFirstStartAnswered = {
-                        firstStart.answer()
-                        firstStartOpen = false
-                    },
+                    onFirstStartAnswered = ::finishFirstStart,
                 )
             }
         }

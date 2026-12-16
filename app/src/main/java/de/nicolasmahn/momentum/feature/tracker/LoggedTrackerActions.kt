@@ -11,6 +11,7 @@ import de.nicolasmahn.momentum.domain.ref
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.shows
 import de.nicolasmahn.momentum.feature.checklist.presentation
+import de.nicolasmahn.momentum.feature.settings.LoggedExample
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.reminder.TestReminder
 import de.nicolasmahn.momentum.reminder.sendTestReminder
@@ -20,7 +21,15 @@ internal class LoggedTrackerActions<C : LoggedView, E>(
     val save: (String, List<E>) -> ViewWrite,
     val create: (C, List<E>) -> ViewWrite,
     val delete: (String) -> Boolean,
-)
+) {
+    fun example(entry: TrackerRef?, views: List<C>): LoggedExample<C, E>? = entry?.let { ref ->
+        LoggedExample(
+            original = views.single { it.id == ref.id },
+            apply = { save(ref.id, it) },
+            delete = { delete(ref.id) },
+        )
+    }
+}
 
 /** Common page behavior, with each module retaining its own configuration and edit types. */
 internal abstract class LoggedTrackerView<C : LoggedView, E>(

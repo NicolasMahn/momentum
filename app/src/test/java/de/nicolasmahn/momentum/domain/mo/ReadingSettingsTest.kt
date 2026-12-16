@@ -112,10 +112,10 @@ class ReadingSettingsTest {
         assertEquals(1, afterThree.standings.getValue(readingRef).passes)
         assertEquals(0, afterThree.freezes)
 
-        // A week on the way to its second token says so, and a week past it stays at two goals.
+        // A week on the way to its second token says so, and a week past it keeps its real minutes.
         assertEquals(MoTokenProgress(0, 60), habitStreak(read(0 to 60), onlyReading, on(7)).standings.getValue(readingRef).nextToken!!)
-        assertEquals(MoTokenProgress(75, 120), habitStreak(read(0 to 75), onlyReading, on(3)).standings.getValue(readingRef).nextToken!!)
-        assertEquals(MoTokenProgress(120, 120), habitStreak(read(0 to 200), onlyReading, on(3)).standings.getValue(readingRef).nextToken!!)
+        assertEquals(MoTokenProgress(75, 120, reached = listOf(60)), habitStreak(read(0 to 75), onlyReading, on(3)).standings.getValue(readingRef).nextToken!!)
+        assertEquals(MoTokenProgress(200, 120, reached = listOf(60)), habitStreak(read(0 to 200), onlyReading, on(3)).standings.getValue(readingRef).nextToken!!)
 
         // Mo's mood says the same week: what is left of sixty, and the gap a token covers.
         val wednesday = moMood(state, onlyReading, on(9))
@@ -160,7 +160,7 @@ class ReadingSettingsTest {
         (0..6).forEach { day -> assertEquals("day $day", moMood(records, onlyReading, on(day)), moMood(changed, onlyReading, on(day))) }
         // On the day it is saved the bank is what it was, and the token page shows the new goal.
         assertEquals(2, habitStreak(changed, onlyReading, on(9)).standings.getValue(readingRef).passes)
-        assertEquals(MoTokenProgress(60, 120), habitStreak(records, onlyReading, on(9)).standings.getValue(readingRef).nextToken!!)
+        assertEquals(MoTokenProgress(60, 120, reached = listOf(60)), habitStreak(records, onlyReading, on(9)).standings.getValue(readingRef).nextToken!!)
         assertEquals(MoTokenProgress(60, 90), habitStreak(changed, onlyReading, on(9)).standings.getValue(readingRef).nextToken!!)
 
         val before = habitStreak(records, onlyReading, on(14))

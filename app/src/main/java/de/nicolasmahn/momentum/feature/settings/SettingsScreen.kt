@@ -8,11 +8,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import de.nicolasmahn.momentum.persistence.backup.DurableBackupManager
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
+import de.nicolasmahn.momentum.domain.ActivityTrackerRef
+import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
+import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.core.ui.MomentumCard
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +59,7 @@ import de.nicolasmahn.momentum.feature.tracker.TrackerReminderFlow
 import de.nicolasmahn.momentum.feature.tracker.TrackerReminderEffect
 import de.nicolasmahn.momentum.feature.tracker.TrackerVisibilityFlow
 import de.nicolasmahn.momentum.feature.tracker.TrackerVisibilityEffect
+import de.nicolasmahn.momentum.feature.tracker.homeTracker
 import de.nicolasmahn.momentum.feature.tracker.trackerRef
 import de.nicolasmahn.momentum.feature.about.AboutPage
 import de.nicolasmahn.momentum.feature.about.LegalText
@@ -74,6 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -96,16 +102,16 @@ import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
 import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.reminder.MoCheckInSettings
-import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.feature.checklist.tagName
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
-import de.nicolasmahn.momentum.domain.checklist.isInUse
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.reminder.usualNight
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.domain.reminder.ReminderTime
 import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
+import de.nicolasmahn.momentum.domain.settings.canCreateActivity
+import de.nicolasmahn.momentum.domain.settings.canCreateSubstances
 import de.nicolasmahn.momentum.persistence.FeatureVisibilitySettingsCodec
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.substance.SubstanceCheckIn
@@ -118,6 +124,7 @@ import de.nicolasmahn.momentum.domain.activity.SeededActivityRules
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
 import de.nicolasmahn.momentum.feature.logactivity.logActivityPresentation
+import de.nicolasmahn.momentum.feature.substances.label
 import de.nicolasmahn.momentum.feature.substances.viewIdentity
 import de.nicolasmahn.momentum.feature.substances.viewLabel
 import de.nicolasmahn.momentum.reminder.MoReminderSubject
@@ -135,6 +142,7 @@ import java.util.Locale
 internal fun SettingsScreen(
     settings: ReminderSettings,
     onSettingsChange: (ReminderSettings) -> Boolean,
+    onReminderAccessGranted: () -> Unit,
     todayKey: String,
     trackerModules: TrackerModules,
     onActivitySave: (edits: List<ActivityEdit>) -> ViewWrite,
@@ -142,8 +150,13 @@ internal fun SettingsScreen(
     onFeatureVisibilityChange: (FeatureVisibilitySettings) -> Boolean = { true },
     visibilityInUse: FeatureVisibilitySettings = featureVisibility,
     page: SettingsPage? = null,
+    searchQuery: String? = null,
     onOpenPage: (SettingsPage) -> Unit = {},
     onClosePage: () -> Unit = {},
+    onCreated: (TrackerRef) -> Unit = {},
+    onChooseExample: (Example) -> Unit = {},
+    examplePreview: ExamplePreview? = null,
+    onFinishSetup: (() -> Unit)? = null,
     activityConfiguration: ActivityConfiguration? = null,
     activityReminder: () -> MoReminderSubject.Activity,
     activityNamedIds: NamedActivityIds = NamedActivityIds(),
@@ -163,7 +176,13 @@ internal fun SettingsScreen(
     val context = LocalContext.current
     val presentation = settingsPresentation()
     val today = rewardsDay ?: java.time.LocalDate.parse(todayKey)
-    var errorRes by remember { mutableStateOf<Int?>(null) }
+    val exampleEntry = page?.homeTracker?.takeIf { examplePreview != null }
+    val creatingTracker = page?.trackerCreationType != null || page == SettingsPage.NewActivity ||
+        page == SettingsPage.NewSubstances || exampleEntry != null
+    var errorRes by remember(page) { mutableStateOf<Int?>(null) }
+    var openRestore by remember { mutableStateOf(false) }
+    // Opening a tracker leaves the list branch. Keep its scroll position here.
+    val listStates = rememberSaveableStateHolder()
     var timePickerTarget by rememberSaveable { mutableStateOf<TimePickerTarget?>(null) }
     var pendingNotificationSettings by rememberSaveable(stateSaver = ReminderSettingsSaver) {
         mutableStateOf<ReminderSettings?>(null)
@@ -190,24 +209,26 @@ internal fun SettingsScreen(
     // Activity's page keeps what the person wants of its reminder until Save. It is kept here,
     // not on the page, because its Save may wait for a permission, and the phone's answer comes
     // back to Settings.
-    val featureDraft = (page as? SettingsPage.Feature)?.takeIf { it.feature == DashboardFeature.Activity }?.let { open ->
+    val featureDraft = (page as? SettingsPage.Feature)?.takeIf { it.feature == DashboardFeature.Activity && exampleEntry == null }?.let { open ->
         rememberSaveable(open.key, saver = FeatureSettingsDraft.Saver) { FeatureSettingsDraft() }
     }
     // Configuration and reminder drafts share one save continuation while platform access is requested.
-    val settingUp = LocalSettingUp.current
 
     val activityPageSave: ActivityPageSave? = featureDraft?.let { reminderDraft ->
         activityConfiguration?.let { stored -> rememberBuiltInViewSave(stored, today, reminderDraft, ActivitySettingsDraft.Saver) { activity, day -> ActivitySettingsDraft(activity, day) } }
     }
 
     fun refreshAccess() {
+        val hadAccess = notificationsAllowed && exactAlarmAllowed
         notificationsAllowed = notificationsEnabled(context)
         exactAlarmAllowed = canScheduleExactReminders(context)
+        // Gaining access can wake existing alarms. A draft has no settings change to save.
+        if (creatingTracker && !hadAccess && notificationsAllowed && exactAlarmAllowed) onReminderAccessGranted()
     }
 
     // Both permissions can be changed in system settings while this screen is only stopped, so the
     // rows are re-read on the way back in rather than left stale until the screen is rebuilt.
-    LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(creatingTracker) {
         refreshAccess()
         onPauseOrDispose {}
     }
@@ -226,14 +247,15 @@ internal fun SettingsScreen(
         }
     }
 
-    /**
-     * A built-in view's page saved and left. Setting a view up in the first start means wanting it,
-     * so saving its page there switches it on, as creating a view does; elsewhere a page leaves the
-     * Home switch as it was. Its reminder was saved with the access it needs, so nothing is asked.
-     */
-    fun closeSaved(feature: DashboardFeature) {
-        if (settingUp && !featureVisibility.isVisible(feature)) persistVisibility(featureVisibility.withVisibility(feature, true, today))
-        onClosePage()
+    fun activate(feature: DashboardFeature, ref: TrackerRef): Boolean {
+        // Editing must leave the example's inclusion switch alone.
+        if (exampleEntry == ref) {
+            onClosePage()
+            return true
+        }
+        val stored = onFeatureVisibilityChange(featureVisibility.withVisibility(feature, true, today))
+        if (stored) onCreated(ref)
+        return stored
     }
 
     fun deliverTest(send: () -> Boolean) {
@@ -311,7 +333,7 @@ internal fun SettingsScreen(
         // refusal ends it like any waiting change, below. Stored, the page returns to the list.
         val closes = activityPageSave?.let { it.notificationsAnswered(granted, settings, ::persist) == BuiltInViewSaveStep.Close }
             ?: (featureDraft?.notificationsAnswered(granted, settings, ::persist) == FeatureSaveStep.Stored)
-        if (closes) closeSaved(DashboardFeature.Activity)
+        if (closes) onClosePage()
         when (reminderAccessAfterNotifications(granted)) {
             ReminderAccessRequirement.Ready -> {
                 pendingSettings?.let(::persist)
@@ -327,7 +349,7 @@ internal fun SettingsScreen(
                 NotificationAccessAction.OpenSystemSettings -> openNotificationSettings()
                 else -> {
                     pendingTest = null
-                    errorRes = R.string.settings_error_notifications_off
+                    if (!creatingTracker) errorRes = R.string.settings_error_notifications_off
                 }
             }
         }
@@ -349,7 +371,7 @@ internal fun SettingsScreen(
         val pendingVisibility = pendingExactAlarmVisibility
         pendingExactAlarmSettings = null
         pendingExactAlarmVisibility = null
-        if (pendingSettings != null || pendingVisibility != null) {
+        if (creatingTracker || pendingSettings != null || pendingVisibility != null) {
             when (
                 reminderAccessAfterExactAlarm(
                     granted = canScheduleExactReminders(context),
@@ -365,7 +387,7 @@ internal fun SettingsScreen(
                     pendingNotificationVisibility = pendingVisibility
                     permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                ReminderAccessRequirement.Stop -> errorRes = R.string.settings_error_precise_timing_off
+                ReminderAccessRequirement.Stop -> if (!creatingTracker) errorRes = R.string.settings_error_precise_timing_off
                 else -> error("Unexpected exact alarm permission step")
             }
         }
@@ -373,7 +395,7 @@ internal fun SettingsScreen(
             when (activityPageSave.exactAlarmAnswered(canScheduleExactReminders(context), notificationsEnabled(context), settings, ::persist)) {
                 BuiltInViewSaveStep.AskNotifications -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 BuiltInViewSaveStep.ReminderRefused -> errorRes = R.string.settings_error_precise_timing_off
-                BuiltInViewSaveStep.Close -> closeSaved(DashboardFeature.Activity)
+                BuiltInViewSaveStep.Close -> onClosePage()
                 else -> Unit
             }
             return@rememberLauncherForActivityResult
@@ -388,7 +410,7 @@ internal fun SettingsScreen(
         ) {
             FeatureSaveStep.AskNotifications -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             FeatureSaveStep.Refused -> errorRes = R.string.settings_error_precise_timing_off
-            FeatureSaveStep.Stored -> closeSaved(DashboardFeature.Activity)
+            FeatureSaveStep.Stored -> onClosePage()
             // Not stored, storing said so itself; and no Save may have waited at all.
             else -> Unit
         }
@@ -414,7 +436,7 @@ internal fun SettingsScreen(
                 // Carrying the current settings makes the grant reschedule whatever is already on.
                 // Without precise timing nothing can be scheduled yet, and its own row says so:
                 // allowing that reschedules instead.
-                pendingNotificationSettings = settings.takeIf { canScheduleExactReminders(context) }
+                pendingNotificationSettings = settings.takeIf { !creatingTracker && canScheduleExactReminders(context) }
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             NotificationAccessAction.OpenSystemSettings -> openNotificationSettings()
@@ -444,7 +466,7 @@ internal fun SettingsScreen(
     fun sendTest(test: TestReminder) = sendTestCommand { context.sendTestReminder(test) }
 
     fun requestExactAlarmAccess() {
-        pendingExactAlarmSettings = settings
+        pendingExactAlarmSettings = settings.takeUnless { creatingTracker }
         val launched = runCatching {
             exactAlarmAccessLauncher.launch(exactAlarmAccessIntent(context))
         }.isSuccess
@@ -509,7 +531,7 @@ internal fun SettingsScreen(
                     errorRes = R.string.settings_error_open_precise_timing
                 }
             }
-            FeatureSaveStep.Stored -> closeSaved(DashboardFeature.Activity)
+            FeatureSaveStep.Stored -> onClosePage()
             FeatureSaveStep.Failed, FeatureSaveStep.Refused -> Unit
         }
     }
@@ -542,7 +564,7 @@ internal fun SettingsScreen(
                     errorRes = R.string.settings_error_open_precise_timing
                 }
             }
-            BuiltInViewSaveStep.Close -> closeSaved(DashboardFeature.Activity)
+            BuiltInViewSaveStep.Close -> onClosePage()
             // What went wrong is on the bar already, said by whichever store failed.
             BuiltInViewSaveStep.ConfigurationFailed, BuiltInViewSaveStep.ReminderFailed, BuiltInViewSaveStep.ReminderRefused, BuiltInViewSaveStep.Stay -> Unit
         }
@@ -582,10 +604,8 @@ internal fun SettingsScreen(
         applySettings(settings.copy(moCheckIn = settings.moCheckIn.copy(enabled = enabled)))
     }
 
-    // In the first start a view's page is where it is set up, and saving it switches it on, so
-    // its reminder can be chosen there before the view is on.
     fun dependencyOf(feature: DashboardFeature): ReminderDependency = reminderDependency(
-        featureVisible = featureVisibility.isVisible(feature) || settingUp,
+        featureVisible = creatingTracker || featureVisibility.isVisible(feature),
         exactAlarmAllowed = exactAlarmAllowed,
         notificationsAllowed = notificationsAllowed,
     )
@@ -595,20 +615,20 @@ internal fun SettingsScreen(
 
     /** The row of Activity or Substances: its Home switch, and its page. */
     @Composable
-    fun FeatureRow(feature: DashboardFeature, label: String?, identity: ViewIdentity, note: String? = null, onOpen: (() -> Unit)?) = ViewRow(
+    fun FeatureRow(feature: DashboardFeature, label: String, identity: ViewIdentity, note: String?, onOpen: () -> Unit) = ViewRow(
         note = note,
-        label = label ?: stringResource(feature.titleRes),
+        label = label,
         tagName = feature.name.lowercase(Locale.ROOT),
         identity = identity,
         visible = featureVisibility.isVisible(feature),
-        onVisibleChange = { applyFeatureVisibility(feature, it) },
+        onVisibleChange = { visible -> applyFeatureVisibility(feature, visible) },
         onOpen = onOpen,
     )
 
     @Composable
-    fun TrackerRow(view: TrackerView, tagName: String = view.tagName) = ViewRow(
+    fun TrackerRow(view: TrackerView, match: String?) = ViewRow(
         label = view.label,
-        tagName = tagName,
+        tagName = view.tagName,
         identity = view.identity(),
         visible = view.visible && view.usable,
         onVisibleChange = { visible ->
@@ -617,8 +637,164 @@ internal fun SettingsScreen(
         },
         onOpen = { onOpenPage(SettingsPage.Tracker(view.ref)) },
         enabled = view.usable,
-        note = view.unavailableNote?.resolve(),
+        note = view.unavailableNote?.resolve() ?: match ?: examplePreview?.detail(view.ref),
     )
+
+    @Composable
+    fun SettingsList(offerActivity: Boolean, offerSubstances: Boolean) {
+        val query = searchQuery.orEmpty().trim()
+        val resources = LocalResources.current
+        fun matches(name: String) = name.contains(query, ignoreCase = true)
+
+        val views = buildList {
+            // When the match is inside a tracker, show the matching name under its title.
+            fun view(order: Int, label: String, otherNames: () -> List<String>, row: @Composable (String?) -> Unit) {
+                val match = if (matches(label)) null else otherNames().firstOrNull(::matches) ?: return
+                add(SettingsListEntry(order) { row(match) })
+            }
+
+            trackerModules.views.forEach { tracker ->
+                view(tracker.settingsOrder, tracker.label, {
+                    listOfNotNull(trackerModules.creation(tracker.ref.type)?.title?.resolve(resources))
+                }) { match -> key(tracker.ref) { TrackerRow(tracker, match) } }
+            }
+            if (!offerActivity) {
+                val title = resources.getString(DashboardFeature.Activity.titleRes)
+                val label = activityConfiguration?.label ?: title
+                view(0, label, { listOf(title) + activityConfiguration?.retainedActivities.orEmpty().map { it.label } }) { match ->
+                    val note = if (examplePreview != null && activityConfiguration != null) {
+                        val locale = currentLocale()
+                        val sports = activityConfiguration.retainedActivities.flatMap { sport ->
+                            val days = sport.routine?.retainedDays.orEmpty()
+                            listOfNotNull(sport.label, days.takeIf { it.isNotEmpty() }?.joinToString(" / ") { it.label })
+                        }
+                        val days = activityConfiguration.week.current.chosen.sorted().joinToString { it.getDisplayName(TextStyle.SHORT, locale) }
+                        (sports + days).joinToString(" · ")
+                    } else match
+                    FeatureRow(DashboardFeature.Activity, label, activity, note) {
+                        onOpenPage(SettingsPage.Feature(DashboardFeature.Activity))
+                    }
+                }
+            }
+            if (!offerSubstances) {
+                val title = resources.getString(DashboardFeature.Substances.titleRes)
+                val label = substanceSettings.label ?: title
+                view(40, label, { listOf(title) + substanceSettings.trackedSubstances.map { it.label().resolve(resources) } }) { match ->
+                    val note = if (examplePreview != null) {
+                        substanceSettings.trackedSubstances.joinToString(" · ") { it.label().resolve(resources) }.ifBlank { null }
+                    } else match
+                    FeatureRow(DashboardFeature.Substances, label, substances, note) {
+                        onOpenPage(SettingsPage.Substances)
+                    }
+                }
+            }
+        }
+        val ordered = views.sortedBy { it.order }
+        if (onFinishSetup != null) {
+            SetupOverview(
+                hasEntries = ordered.isNotEmpty(),
+                onAdd = { onOpenPage(SettingsPage.NewView) },
+                preview = examplePreview,
+                onHome = {
+                    if (examplePreview == null) onFinishSetup()
+                    else if (!examplePreview.onConfirm()) errorRes = R.string.settings_error_view
+                },
+                modifier = modifier,
+            ) {
+                ordered.forEach { it.content() }
+                ReservedMessage(text = errorRes?.let { stringResource(it) }, testTag = "settings_reminder_error")
+            }
+            return
+        }
+        val results = buildList<@Composable () -> Unit> {
+            // Render the same labels we searched so changing a title or language also updates search.
+            fun entry(title: Int, row: @Composable (String) -> Unit) {
+                val label = resources.getString(title)
+                if (matches(label)) add { key(title) { row(label) } }
+            }
+
+            entry(R.string.settings_new) { title ->
+                MomentumButton(
+                    text = title,
+                    onClick = { onOpenPage(SettingsPage.NewView) },
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Add,
+                    testTag = "settings_new",
+                )
+            }
+            ordered.forEach { add(it.content) }
+            if (query.isEmpty()) add { Spacer(Modifier.height(8.dp)) }
+            entry(R.string.settings_reminders_title) { title ->
+                val enabled = remindersOn(settings, featureVisibility, substanceSettings.checkIn.remind) +
+                    trackerModules.views.filter { it.visible && it.usable }.sumOf { view -> view.reminders.count { it.enabled } }
+                // Mo's default check-in can lack access before anyone has asked for a reminder.
+                val trackerReminders = enabled - if (settings.moCheckIn.enabled) 1 else 0
+                SettingsLinkRow(
+                    icon = Icons.Rounded.Notifications,
+                    title = title,
+                    summary = when {
+                        enabled == 0 -> remindersOnSummary(0)
+                        !notificationsAllowed -> stringResource(R.string.settings_needs_notifications)
+                        !exactAlarmAllowed -> stringResource(R.string.settings_needs_precise_timing)
+                        else -> remindersOnSummary(enabled)
+                    },
+                    summaryIsWarning = trackerReminders > 0 && (!notificationsAllowed || !exactAlarmAllowed),
+                    onClick = { onOpenPage(SettingsPage.Reminders) },
+                    testTag = "settings_open_reminders",
+                )
+            }
+            entry(R.string.settings_sleep_title) { title ->
+                SettingsLinkRow(
+                    icon = Icons.Rounded.Bedtime,
+                    title = title,
+                    summary = sleepSummary(settings),
+                    onClick = { onOpenPage(SettingsPage.Sleep) },
+                    testTag = "settings_open_sleep",
+                )
+            }
+            entry(R.string.settings_holidays_title) { title ->
+                SettingsLinkRow(
+                    icon = Icons.Rounded.Luggage,
+                    title = title,
+                    summary = thisYearsDays(DayOff.Away, holidaySchedule, todayKey),
+                    onClick = { onOpenPage(SettingsPage.Holidays) },
+                    testTag = "settings_open_holidays",
+                )
+            }
+            entry(R.string.settings_sick_title) { title ->
+                SettingsLinkRow(
+                    icon = Icons.Rounded.Sick,
+                    title = title,
+                    summary = thisYearsDays(DayOff.Sick, holidaySchedule, todayKey),
+                    onClick = { onOpenPage(SettingsPage.SickDays) },
+                    testTag = "settings_open_sick_days",
+                )
+            }
+            entry(R.string.settings_backups_title) { title ->
+                BackupLinkRow(title, onClick = { onOpenPage(SettingsPage.Backups) })
+            }
+            if (query.isEmpty()) add { Spacer(Modifier.height(8.dp)) }
+            entry(R.string.settings_language_title) { LanguageSettings() }
+            entry(R.string.about_title) { title ->
+                MomentumButton(
+                    text = title,
+                    onClick = { onOpenPage(SettingsPage.About) },
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = MomentumButtonVariant.Quiet,
+                    testTag = "settings_open_about",
+                )
+            }
+        }
+        if (results.isEmpty()) {
+            Text(
+                text = stringResource(R.string.settings_no_results),
+                modifier = Modifier.testTag("settings_no_results"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            results.forEach { it() }
+        }
+    }
 
     ViewTheme(presentation.colors) {
         timePickerTarget?.let { target ->
@@ -642,7 +818,9 @@ internal fun SettingsScreen(
             )
         }
 
+        val remindersAllowed = exactAlarmAllowed && notificationsAllowed
         val trackerHost = TrackerSettingsHost(
+            exampleEntry = exampleEntry,
             today = today,
             bedtime = bedtime,
             daysOff = holidaySchedule,
@@ -650,15 +828,17 @@ internal fun SettingsScreen(
             onLeaveAnswered = onLeaveAnswered,
             onUnsavedWorkChange = onUnsavedWorkChange,
             onClose = onClosePage,
+            onCreated = onCreated,
             message = errorRes?.let { stringResource(it) },
             modifier = modifier.fillMaxSize(),
+            remindersAllowed = remindersAllowed,
             reminderRow = { row, onChange ->
                 FeatureReminder(
                     label = stringResource(R.string.checklist_settings_reminder),
                     checked = row.checkpoint.remind,
                     onCheckedChange = onChange,
                     dependency = reminderDependency(
-                        featureVisible = trackerModules.view(row.target.view)?.visible ?: true,
+                        featureVisible = creatingTracker || trackerModules.view(row.target.view)?.visible != false,
                         exactAlarmAllowed = exactAlarmAllowed,
                         notificationsAllowed = notificationsAllowed,
                     ),
@@ -703,11 +883,50 @@ internal fun SettingsScreen(
             )
         }
 
+        val substanceReminder: @Composable (SubstanceCheckIn, (Boolean) -> Unit) -> Unit = { checkIn, onRemindChange ->
+            FeatureReminder(
+                label = stringResource(R.string.substance_settings_check_in),
+                checked = checkIn.remind,
+                onCheckedChange = onRemindChange,
+                dependency = dependencyOf(DashboardFeature.Substances),
+                featureLabel = substanceSettings.viewLabel().resolve(),
+                timing = checkpointTimingText(checkIn.at, settings).resolve(),
+                onRequestAccess = ::requestAccessFor,
+                test = TestReminder.Substances(substanceAskedDay(today).toString(), opens = visibilityInUse.isVisible(DashboardFeature.Substances)),
+                onSendTest = ::sendTest,
+                testTag = "substance_settings_reminder",
+                timingTestTag = "substance_settings_reminder_timing",
+            )
+        }
+
         val moduleView = page?.trackerRef?.let(trackerModules::view)
-        val moduleCreation = page?.trackerCreationType?.let { trackerModules.creation(it, page.trackerCreationVariant) }
+        val moduleCreation = if (exampleEntry != null && moduleView != null) {
+            trackerModules.creation(exampleEntry.type)
+        } else {
+            page?.trackerCreationType?.let { trackerModules.creation(it, page.trackerCreationVariant) }
+        }
         when {
+            (page == SettingsPage.NewActivity || exampleEntry == ActivityTrackerRef) && activityConfiguration != null -> ActivitySetup(
+                activityConfiguration, onActivitySave, { activate(DashboardFeature.Activity, ActivityTrackerRef) },
+                leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
+                today = today, named = activityNamedIds, modifier = modifier,
+                reminderSettings = settings, remindersAllowed = remindersAllowed,
+                saveReminder = onSettingsChange, reminderRow = workoutReminder,
+                onApplyExample = examplePreview?.takeIf { exampleEntry == ActivityTrackerRef }?.let { preview ->
+                    { preview.onChange(preview.state.copy(activity = it)) }
+                },
+            )
+            page == SettingsPage.NewSubstances || exampleEntry == SubstancesTrackerRef -> SubstanceSetup(
+                substanceSettings, today, onSubstancesSave, { activate(DashboardFeature.Substances, SubstancesTrackerRef) },
+                leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
+                bedtime = bedtime, remindersAllowed = remindersAllowed,
+                reminderRow = substanceReminder, modifier = modifier,
+                onApplyExample = examplePreview?.takeIf { exampleEntry == SubstancesTrackerRef }?.let { preview ->
+                    { preview.onChange(preview.state.copy(substances = it)) }
+                },
+            )
+            moduleCreation != null -> key(moduleCreation.typeId.value, moduleCreation.variant, exampleEntry?.id) { moduleCreation.Setup(trackerHost) }
             moduleView != null -> key(moduleView.ref) { moduleView.Settings(trackerHost) }
-            moduleCreation != null -> key(moduleCreation.typeId, moduleCreation.variant) { moduleCreation.Setup(trackerHost) }
             else -> when (page) {
             // The check-in's switch is a feature reminder's row, with the permissions Settings owns;
             // its answer goes to the page's draft, saved with it. A test's tap opens Substances
@@ -718,26 +937,9 @@ internal fun SettingsScreen(
                 today = today,
                 bedtime = bedtime,
                 onSave = onSubstancesSave,
-                reminderRow = { checkIn: SubstanceCheckIn, onRemindChange: (Boolean) -> Unit ->
-                    FeatureReminder(
-                        label = stringResource(R.string.substance_settings_check_in),
-                        checked = checkIn.remind,
-                        onCheckedChange = onRemindChange,
-                        dependency = dependencyOf(DashboardFeature.Substances),
-                        featureLabel = substanceSettings.viewLabel().resolve(),
-                        timing = checkpointTimingText(checkIn.at, settings).resolve(),
-                        onRequestAccess = ::requestAccessFor,
-                        test = TestReminder.Substances(substanceAskedDay(today).toString(), opens = visibilityInUse.isVisible(DashboardFeature.Substances)),
-                        onSendTest = ::sendTest,
-                        testTag = "substance_settings_reminder",
-                        timingTestTag = "substance_settings_reminder_timing",
-                    )
-                },
-                onClose = { closeSaved(DashboardFeature.Substances) },
-                switchesOn = settingUp && !featureVisibility.isVisible(DashboardFeature.Substances),
-                // With nothing tracked the page is opened to choose, from the screen's own button
-                // too, so it opens on the substances; a first start walks every part from Look.
-                opensOn = if (substanceSettings.tracked.isEmpty() && !settingUp) ChecklistPage.Items else ChecklistPage.Look,
+                reminderRow = substanceReminder,
+                onClose = { onClosePage() },
+                opensOn = if (substanceSettings.tracked.isEmpty()) ChecklistPage.Items else ChecklistPage.Look,
                 leaveRequested = leaveRequested,
                 onLeaveAnswered = onLeaveAnswered,
                 onUnsavedWorkChange = onUnsavedWorkChange,
@@ -754,6 +956,7 @@ internal fun SettingsScreen(
                         save = activityPageSave,
                         settings = settings,
                         named = activityNamedIds,
+                        opensOn = ChecklistPage.Items,
                         onSave = { saveActivityPage(activityPageSave, onActivitySave) },
                         reminder = { edited, onEditTime -> workoutReminder(draft, edited, onEditTime) },
                         leaveRequested = leaveRequested,
@@ -761,7 +964,6 @@ internal fun SettingsScreen(
                         onUnsavedWorkChange = onUnsavedWorkChange,
                         message = errorRes?.let { stringResource(it) },
                         modifier = modifier.fillMaxSize(),
-                        switchesOn = settingUp && !featureVisibility.isVisible(DashboardFeature.Activity),
                     )
                 } else {
                     FeatureSettingsPage(
@@ -780,111 +982,47 @@ internal fun SettingsScreen(
             }
 
             else -> {
-            // Every view, each with its switch and page, and the one way in for whatever is
-            // added, however many kinds there are: the page behind it asks which.
-            val viewList: @Composable (firstStart: Boolean) -> Unit = { firstStart ->
-                val viewRows = trackerModules.views.map { view -> SettingsListEntry(view.settingsOrder) { TrackerRow(view) } }
-                val places = listOfNotNull(
-                    SettingsListEntry(0) {
-                        FeatureRow(DashboardFeature.Activity, activityConfiguration?.label, activity, note = if (firstStart) stringResource(R.string.settings_activity_description) else null) {
-                            onOpenPage(SettingsPage.Feature(DashboardFeature.Activity))
-                        }
-                    },
-                    SettingsListEntry(40) {
-                        FeatureRow(DashboardFeature.Substances, substanceSettings.label, substances, note = if (firstStart) stringResource(R.string.settings_substances_description) else null) {
-                            onOpenPage(SettingsPage.Substances)
-                        }
-                    },
+            val offerActivity = featureVisibility.canCreateActivity(activityConfiguration, settings.workout)
+            val offerSubstances = featureVisibility.canCreateSubstances(substanceSettings)
+            val picker: @Composable () -> Unit = {
+                NewViewPage(
+                    onChoose = onOpenPage,
+                    creations = trackerModules.creations,
+                    activity = activity.takeIf { offerActivity },
+                    substances = substances.takeIf { offerSubstances },
                 )
-                (viewRows + places).sortedBy { it.order }.forEach { it.content() }
-                if (!firstStart) {
-                    MomentumButton(
-                        text = stringResource(R.string.settings_new),
-                        onClick = { onOpenPage(SettingsPage.NewView) },
-                        modifier = Modifier.fillMaxWidth(),
-                        variant = MomentumButtonVariant.Secondary,
-                        icon = Icons.Rounded.Add,
-                        testTag = "settings_new",
-                    )
-                }
             }
-            // A page opened from another, as a license is from About, starts at its own top, and
-            // Back finds the first where it was left: each page keeps its own scroll position.
-            rememberSaveableStateHolder().SaveableStateProvider(page?.key.orEmpty()) {
+            listStates.SaveableStateProvider(page?.key ?: if (searchQuery == null) "" else "search") {
+            if (page == null && onFinishSetup != null) {
+                SettingsList(offerActivity, offerSubstances)
+                return@SaveableStateProvider
+            }
+            if (page == SettingsPage.Views) {
+                FirstStart(
+                    onRestore = {
+                        openRestore = true
+                        onOpenPage(SettingsPage.Backups)
+                    },
+                    onChooseExample = onChooseExample,
+                    offerActivity = offerActivity,
+                    onScratch = { onOpenPage(SettingsPage.NewView) },
+                    modifier = modifier,
+                )
+                return@SaveableStateProvider
+            }
             Column(
                 modifier = modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .then(if (searchQuery != null) Modifier.imePadding() else Modifier)
+                    .verticalScroll(key(searchQuery) { rememberScrollState() })
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 // Settings is a list of unrelated parts, so spacing alone separates them.
-                verticalArrangement = Arrangement.spacedBy(if (page == null || page == SettingsPage.Views) 12.dp else 28.dp),
+                verticalArrangement = Arrangement.spacedBy(if (page == null) 12.dp else 28.dp),
             ) {
                 when (page) {
-                    null -> {
-                        BackupLinkRow(onClick = { onOpenPage(SettingsPage.Backups) })
-                        SettingsLinkRow(
-                            icon = Icons.Rounded.Luggage,
-                            title = stringResource(R.string.settings_holidays_title),
-                            summary = thisYearsDays(DayOff.Away, holidaySchedule, todayKey),
-                            onClick = { onOpenPage(SettingsPage.Holidays) },
-                            testTag = "settings_open_holidays",
-                        )
-                        SettingsLinkRow(
-                            icon = Icons.Rounded.Sick,
-                            title = stringResource(R.string.settings_sick_title),
-                            summary = thisYearsDays(DayOff.Sick, holidaySchedule, todayKey),
-                            onClick = { onOpenPage(SettingsPage.SickDays) },
-                            testTag = "settings_open_sick_days",
-                        )
-                        SettingsLinkRow(
-                            icon = Icons.Rounded.Bedtime,
-                            title = stringResource(R.string.settings_sleep_title),
-                            summary = sleepSummary(settings),
-                            onClick = { onOpenPage(SettingsPage.Sleep) },
-                            testTag = "settings_open_sleep",
-                        )
-                        SettingsLinkRow(
-                            icon = Icons.Rounded.Notifications,
-                            title = stringResource(R.string.settings_reminders_title),
-                            summary = when {
-                                !notificationsAllowed -> stringResource(R.string.settings_needs_notifications)
-                                !exactAlarmAllowed -> stringResource(R.string.settings_needs_precise_timing)
-                                else -> remindersOnSummary(
-                                    remindersOn(settings, featureVisibility, substanceSettings.checkIn.remind) + trackerModules.views.filter { it.visible && it.usable }.sumOf { view -> view.reminders.count { it.enabled } },
-                                )
-                            },
-                            summaryIsWarning = !notificationsAllowed || !exactAlarmAllowed,
-                            onClick = { onOpenPage(SettingsPage.Reminders) },
-                            testTag = "settings_open_reminders",
-                        )
+                    null -> SettingsList(offerActivity, offerSubstances)
 
-                        Spacer(Modifier.height(8.dp))
-                        viewList(false)
-
-                        Spacer(Modifier.height(8.dp))
-                        LanguageSettings()
-
-                        // Rarely needed, so it is the list's last and quietest entry.
-                        MomentumButton(
-                            text = stringResource(R.string.about_title),
-                            onClick = { onOpenPage(SettingsPage.About) },
-                            modifier = Modifier.fillMaxWidth(),
-                            variant = MomentumButtonVariant.Quiet,
-                            testTag = "settings_open_about",
-                        )
-                    }
-
-                    // Every kind to make is in sight, not behind "Track something new", and
-                    // Statistics is no view a person tracks, so it is left out.
-                    SettingsPage.Views -> {
-                        NewViewPage(onChoose = onOpenPage, creations = trackerModules.creations)
-                        Spacer(Modifier.height(8.dp))
-                        viewList(true)
-                    }
-
-                    // Losing every record to an uninstall is the worst thing that can happen here, so
-                    // the backup row leads the list whatever state it is in, and its page is all backups.
-                    SettingsPage.Backups -> BackupSettings()
+                    SettingsPage.Backups -> BackupSettings(openRestore = openRestore, onRestoreOpened = { openRestore = false })
 
                     SettingsPage.Holidays -> DaysOffSettings(
                         kind = DayOff.Away,
@@ -940,7 +1078,7 @@ internal fun SettingsScreen(
                         )
                     }
 
-                    SettingsPage.NewView -> NewViewPage(onChoose = onOpenPage, creations = trackerModules.creations)
+                    SettingsPage.NewView -> picker()
 
                     SettingsPage.About -> AboutPage(
                         onOpenPrivacy = { onOpenPage(SettingsPage.Privacy) },
@@ -954,7 +1092,7 @@ internal fun SettingsScreen(
 
                     is SettingsPage.License -> LicensePage(page.component)
 
-                    is SettingsPage.Tracker, is SettingsPage.NewTracker,
+                    SettingsPage.Views, SettingsPage.NewActivity, SettingsPage.NewSubstances, is SettingsPage.Tracker, is SettingsPage.NewTracker,
                     is SettingsPage.Feature, is SettingsPage.Checklist, is SettingsPage.Measurement, is SettingsPage.Questions, is SettingsPage.Time,
                     SettingsPage.NewChecklist, SettingsPage.NewMeasurement, SettingsPage.NewQuestions, SettingsPage.NewTime, SettingsPage.Substances,
                     -> Unit
@@ -984,7 +1122,7 @@ private class PendingTest(val send: () -> Boolean, val dayKey: String)
  */
 @Composable
 internal fun SettingsLinkRow(
-    icon: ImageVector,
+    icon: ImageVector? = null,
     title: String,
     summary: String,
     onClick: () -> Unit,
@@ -993,6 +1131,7 @@ internal fun SettingsLinkRow(
     fillsHeight: Boolean = false,
     iconTint: Color? = null,
     reserving: List<String> = emptyList(),
+    leading: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
     MomentumCard(onClick = onClick, modifier = Modifier.fillMaxWidth(), testTag = testTag) {
@@ -1004,7 +1143,9 @@ internal fun SettingsLinkRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = iconTint ?: LocalContentColor.current)
+            if (leading != null) leading() else if (icon != null) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = iconTint ?: LocalContentColor.current)
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(text = title, style = MaterialTheme.typography.titleMedium)
                 val color = if (summaryIsWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
@@ -1078,7 +1219,7 @@ private fun ViewRow(
 
 /** Where backups stand, in a word; it is a warning while they protect nothing. */
 @Composable
-private fun BackupLinkRow(onClick: () -> Unit) {
+private fun BackupLinkRow(title: String, onClick: () -> Unit) {
     val presentation = if (LocalInspectionMode.current) {
         BackupPresentation.NeedsSetup
     } else {
@@ -1089,7 +1230,7 @@ private fun BackupLinkRow(onClick: () -> Unit) {
     }
     SettingsLinkRow(
         icon = Icons.Rounded.CloudUpload,
-        title = stringResource(R.string.settings_backups_title),
+        title = title,
         summary = stringResource(
             when (presentation) {
                 BackupPresentation.NeedsSetup -> R.string.settings_backups_summary_setup
@@ -1285,7 +1426,7 @@ private fun FeatureReminder(
             // The schedule is stated whatever stands in its way, so a blocked reminder still says
             // when it would arrive once the way is clear.
             NoteText(text = timing, testTag = timingTestTag, modifier = Modifier.weight(1f))
-            if (onSendTest != null) {
+            if (!LocalCreatingTracker.current && !LocalExampleDraft.current && onSendTest != null) {
                 // A hidden feature's reminder leads to a screen that cannot open, so it is not sent either.
                 MomentumButton(
                     text = stringResource(R.string.settings_send_test),
@@ -1296,7 +1437,9 @@ private fun FeatureReminder(
                 )
             }
         }
-        if (dependency != ReminderDependency.Ready && !(accessAskedAbove && dependency != ReminderDependency.Hidden)) {
+        val showDependency = dependency == ReminderDependency.Hidden ||
+            (!accessAskedAbove && (!LocalCreatingTracker.current || checked) && dependency != ReminderDependency.Ready)
+        if (showDependency) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

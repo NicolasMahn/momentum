@@ -3,10 +3,6 @@ package de.nicolasmahn.momentum.persistence.json
 import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
-import de.nicolasmahn.momentum.domain.activity.ListedActivity
-import de.nicolasmahn.momentum.domain.activity.routine.ExerciseWeight
-import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
-import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
@@ -28,7 +24,7 @@ private fun ActivityEdit.encode(): JSONObject = when (this) {
     is ActivityEdit.Rename -> edit("rename").put("label", label)
     is ActivityEdit.SetIcon -> edit("icon").put("icon", icon.storageId)
     is ActivityEdit.SetHue -> edit("hue").put("hue", hue.storageId)
-    is ActivityEdit.SetActivityLogsDuration -> edit("activityLogsDuration").put("activity", activityId).put("logsDuration", logsDuration)
+    is ActivityEdit.SetLogsDuration -> edit("logsDuration").put("logsDuration", logsDuration)
     is ActivityEdit.SetDistanceUnit -> edit("distanceUnit").put("unit", unit.storageId)
     is ActivityEdit.SetWeightUnit -> edit("weightUnit").put("unit", unit.storageId)
     is ActivityEdit.SetWeek -> edit("week").put("week", plan.encode())
@@ -38,18 +34,19 @@ private fun ActivityEdit.encode(): JSONObject = when (this) {
     is ActivityEdit.SetBankSize -> edit("bankSize").put("maxPasses", maxPasses)
     ActivityEdit.JoinRewards -> edit("joinRewards")
     ActivityEdit.LeaveRewards -> edit("leaveRewards")
-    is ActivityEdit.AddActivity -> edit("addActivity").put("activity", activity.encodeForEdit())
+    is ActivityEdit.AddActivity -> edit("addActivity").put("activity", activity.encode())
     is ActivityEdit.RenameActivity -> edit("renameActivity").put("activity", activityId).put("label", label)
     is ActivityEdit.SetActivityIcon -> edit("activityIcon").put("activity", activityId).put("icon", icon.storageId)
     is ActivityEdit.SetActivityRecordsRoute -> edit("activityRecordsRoute").put("activity", activityId).put("recordsRoute", recordsRoute)
+    is ActivityEdit.SetActivityDuration -> edit("activityDuration").put("activity", activityId).put("enabled", enabled)
     is ActivityEdit.MoveActivityUp -> edit("moveActivityUp").put("activity", activityId)
     is ActivityEdit.RemoveActivity -> edit("removeActivity").put("activity", activityId)
-    is ActivityEdit.AddRoutineDay -> edit("addDay").put("activity", activityId).put("day", day.encodeForEdit())
+    is ActivityEdit.AddRoutineDay -> edit("addDay").put("activity", activityId).put("day", day.encode())
     is ActivityEdit.RenameRoutineDay -> edit("renameDay").put("day", dayId).put("label", label)
     is ActivityEdit.MoveRoutineDayUp -> edit("moveDayUp").put("day", dayId)
     is ActivityEdit.RemoveRoutineDay -> edit("removeDay").put("day", dayId)
     is ActivityEdit.RemoveRoutine -> edit("removeRoutine").put("activity", activityId)
-    is ActivityEdit.AddExercise -> edit("addExercise").put("day", dayId).put("exercise", exercise.encodeForEdit())
+    is ActivityEdit.AddExercise -> edit("addExercise").put("day", dayId).put("exercise", exercise.encode())
     is ActivityEdit.RenameExercise -> edit("renameExercise").put("exercise", exerciseId).put("label", label)
     is ActivityEdit.MoveExerciseUp -> edit("moveExerciseUp").put("exercise", exerciseId)
     is ActivityEdit.RemoveExercise -> edit("removeExercise").put("exercise", exerciseId)
@@ -57,15 +54,14 @@ private fun ActivityEdit.encode(): JSONObject = when (this) {
         .put("exercise", exerciseId)
         .put("sets", sets)
         .put("reps", JSONObject().put("from", reps.first).put("to", reps.last))
-        .put("start", JSONObject().putOptional("weightKg", weight?.startKg).put("reps", startReps))
-        .putOptional("stepKg", weight?.stepKg)
+        .putExerciseStart(weight, startReps)
 }
 
 private fun JSONObject.decodeActivityEdit(): ActivityEdit = when (val kind = text("edit")) {
     "rename" -> ActivityEdit.Rename(text("label"))
     "icon" -> ActivityEdit.SetIcon(icon())
     "hue" -> ActivityEdit.SetHue(ViewHue.fromStorageId(text("hue")) ?: error("Unknown hue"))
-    "activityLogsDuration" -> ActivityEdit.SetActivityLogsDuration(text("activity"), get("logsDuration") as? Boolean ?: error("logsDuration must be a Boolean"))
+    "logsDuration" -> ActivityEdit.SetLogsDuration(get("logsDuration") as? Boolean ?: error("logsDuration must be a Boolean"))
     "distanceUnit" -> ActivityEdit.SetDistanceUnit(DistanceUnit.fromStorageId(text("unit")) ?: error("Unknown distance unit"))
     "weightUnit" -> ActivityEdit.SetWeightUnit(WeightUnit.fromStorageId(text("unit")) ?: error("Unknown weight unit"))
     "week" -> ActivityEdit.SetWeek(getJSONObject("week").decodeWeekPlan())
@@ -75,18 +71,19 @@ private fun JSONObject.decodeActivityEdit(): ActivityEdit = when (val kind = tex
     "bankSize" -> ActivityEdit.SetBankSize(wholeNumber(get("maxPasses")))
     "joinRewards" -> ActivityEdit.JoinRewards
     "leaveRewards" -> ActivityEdit.LeaveRewards
-    "addActivity" -> ActivityEdit.AddActivity(getJSONObject("activity").decodeListedActivityForEdit())
+    "addActivity" -> ActivityEdit.AddActivity(getJSONObject("activity").decodeListedActivity())
     "renameActivity" -> ActivityEdit.RenameActivity(text("activity"), text("label"))
     "activityIcon" -> ActivityEdit.SetActivityIcon(text("activity"), icon())
     "activityRecordsRoute" -> ActivityEdit.SetActivityRecordsRoute(text("activity"), get("recordsRoute") as? Boolean ?: error("recordsRoute must be a Boolean"))
+    "activityDuration" -> ActivityEdit.SetActivityDuration(text("activity"), get("enabled") as? Boolean ?: error("Expected a duration choice"))
     "moveActivityUp" -> ActivityEdit.MoveActivityUp(text("activity"))
     "removeActivity" -> ActivityEdit.RemoveActivity(text("activity"))
-    "addDay" -> ActivityEdit.AddRoutineDay(text("activity"), getJSONObject("day").decodeRoutineDayForEdit())
+    "addDay" -> ActivityEdit.AddRoutineDay(text("activity"), getJSONObject("day").decodeRoutineDay())
     "renameDay" -> ActivityEdit.RenameRoutineDay(text("day"), text("label"))
     "moveDayUp" -> ActivityEdit.MoveRoutineDayUp(text("day"))
     "removeDay" -> ActivityEdit.RemoveRoutineDay(text("day"))
     "removeRoutine" -> ActivityEdit.RemoveRoutine(text("activity"))
-    "addExercise" -> ActivityEdit.AddExercise(text("day"), getJSONObject("exercise").decodeRoutineExerciseForEdit())
+    "addExercise" -> ActivityEdit.AddExercise(text("day"), getJSONObject("exercise").decodeRoutineExercise())
     "renameExercise" -> ActivityEdit.RenameExercise(text("exercise"), text("label"))
     "moveExerciseUp" -> ActivityEdit.MoveExerciseUp(text("exercise"))
     "removeExercise" -> ActivityEdit.RemoveExercise(text("exercise"))
@@ -95,7 +92,7 @@ private fun JSONObject.decodeActivityEdit(): ActivityEdit = when (val kind = tex
             exerciseId = text("exercise"),
             sets = wholeNumber(get("sets")),
             reps = getJSONObject("reps").let { wholeNumber(it.get("from"))..wholeNumber(it.get("to")) },
-            weight = exerciseWeightForEdit(start),
+            weight = decodeExerciseWeight(start),
             startReps = wholeNumber(start.get("reps")),
         )
     }
@@ -103,40 +100,3 @@ private fun JSONObject.decodeActivityEdit(): ActivityEdit = when (val kind = tex
 }
 
 private fun JSONObject.icon(): ViewIcon = ViewIcon.fromStorageId(text("icon")) ?: error("Unknown icon")
-
-private fun ListedActivity.encodeForEdit(): JSONObject = JSONObject().put("id", id).put("label", label).put("icon", icon.storageId)
-
-private fun JSONObject.decodeListedActivityForEdit(): ListedActivity = ListedActivity(id = text("id"), label = text("label"), icon = icon())
-
-private fun RoutineDay.encodeForEdit(): JSONObject = JSONObject()
-    .put("id", id)
-    .put("label", label)
-    .put("exercises", JSONArray().apply { exercises.forEach { put(it.encodeForEdit()) } })
-
-private fun JSONObject.decodeRoutineDayForEdit(): RoutineDay =
-    RoutineDay(id = text("id"), label = text("label"), exercises = array("exercises").objects().map { it.decodeRoutineExerciseForEdit() })
-
-private fun RoutineExercise.encodeForEdit(): JSONObject = JSONObject()
-    .put("id", id)
-    .put("label", label)
-    .put("sets", sets)
-    .put("reps", JSONObject().put("from", reps.first).put("to", reps.last))
-    .put("start", JSONObject().putOptional("weightKg", weight?.startKg).put("reps", startReps))
-    .putOptional("stepKg", weight?.stepKg)
-
-private fun JSONObject.decodeRoutineExerciseForEdit(): RoutineExercise = getJSONObject("start").let { start ->
-    RoutineExercise(
-        id = text("id"),
-        label = text("label"),
-        sets = wholeNumber(get("sets")),
-        reps = getJSONObject("reps").let { wholeNumber(it.get("from"))..wholeNumber(it.get("to")) },
-        weight = exerciseWeightForEdit(start),
-        startReps = wholeNumber(start.get("reps")),
-    )
-}
-
-/** An exercise's weight as the configuration writes it: its start's `weightKg` with `stepKg` beside it, both or neither. */
-private fun JSONObject.exerciseWeightForEdit(start: JSONObject): ExerciseWeight? {
-    require(start.has("weightKg") == has("stepKg")) { "An exercise has a starting weight and a step, or neither" }
-    return if (has("stepKg")) ExerciseWeight(decimalNumber(start.get("weightKg")), decimalNumber(get("stepKg"))) else null
-}

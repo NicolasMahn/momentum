@@ -25,11 +25,11 @@ import de.nicolasmahn.momentum.TestWeightMeasurement
 import de.nicolasmahn.momentum.core.format.formatMetricNumber
 import de.nicolasmahn.momentum.core.locale.locale
 import de.nicolasmahn.momentum.core.time.nowMillis
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.changingDay
 import de.nicolasmahn.momentum.domain.measurement.MeasurementLog
 import de.nicolasmahn.momentum.testfixtures.WeightMeasurementId
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import de.nicolasmahn.momentum.testing.tapChartDay
 import de.nicolasmahn.momentum.domain.measurement.asMeasurementLogs
 import de.nicolasmahn.momentum.domain.measurement.MeasurementRecord
@@ -237,7 +237,7 @@ class WeightHistoricalDateTest {
     /** Shows Weight over [initialState] given Weight's configuration, which every write asks for. */
     private fun showWeight(initialState: AppState, save: (AppState) -> Boolean) {
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 var state by remember { mutableStateOf(initialState.copy(measurements = listOf(TestWeightMeasurement))) }
                 MeasurementScreen(
                     state = state,

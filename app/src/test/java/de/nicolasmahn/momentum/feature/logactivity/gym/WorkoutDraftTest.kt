@@ -64,7 +64,7 @@ class WorkoutDraftTest {
         assertEquals(listOf(SetDraft("80", "12", recorded = LoggedSet(80.0, 12.0))), draft.setsByExercise.getValue("ex_gone"))
         // The other exercises of the day start from their starting weight, with nothing recorded.
         val squat = day.exercises.first { it.id == "back_squat" }
-        assertEquals(List(squat.sets) { SetDraft(formatted(squat.weight!!.startKg), "") }, draft.setsByExercise.getValue("back_squat"))
+        assertEquals(List(squat.sets) { SetDraft(formatted(requireNotNull(squat.weight?.startKg)), "") }, draft.setsByExercise.getValue("back_squat"))
         assertEquals(bench.sets, 3)
     }
 

@@ -259,12 +259,12 @@ ActivityBank = {
 }
 ListedActivity = {
   id, label, icon, removed?:true, routine?:{days:[RoutineDay]}, recordsRoute?:Boolean,
-  logsDuration?:Boolean
+  durationMode?:"default"|"on"|"off"
 }
 RoutineDay = {id, label, removed?:true, exercises:[RoutineExercise]}
 RoutineExercise = {
   id, label, removed?:true, sets:Int, reps:{from:Int,to:Int},
-  start:{reps:Int,weightKg?:Number}, stepKg?:Number
+  start:{reps:Int,weightKg?:Number,askForWeight?:Boolean}, stepKg?:Number
 }
 ActivityEntry = {id, activity, name, dateKey, timestampMillis, durationMinutes?:Int, notes?:String}
 WorkoutSession = {
@@ -274,27 +274,28 @@ WorkoutSession = {
 ```
 
 Weekdays are unique and ordered Monday through Sunday. Planned activities resolve against the
-configuration. A routine exercise either has both `start.weightKg` and `stepKg`, or neither.
+configuration. Exercises without weights have neither `start.weightKg` nor `stepKg`. A weighted
+exercise requires a step and either a starting weight or an explicit `start.askForWeight: true`.
+The flag defaults to false. A missing number alone still fails validation. Zero is a real
+bodyweight choice. An open starting weight leaves the first workout’s weight fields blank.
 `removed` is written only as true. Optional durations are positive. Records retain their stable
 activity, routine-day and exercise references, recorded names and set values even when the
 configuration no longer lists them. Missing set weight never becomes an estimated weight.
 
-`logsDuration` is whether logging an activity asks how long it took. It decides what the screen
-offers and judges nothing; a duration an entry or a session holds stays whatever it says. Each
-listed activity says it for itself, once a person added or dropped the field on its settings page;
-one that never said has no `logsDuration` and is asked what the configuration's own `logsDuration`
-says, as is a name typed under Other. That one was a single switch for every activity and nothing
-sets it any more: it stays as the answer of activities that never said, so nobody's field went
-when the question moved to the activity. It is a setting added later: absent, it is `false`. That
-is deliberately not what the app did before it existed, when the field always stood on the
-screen: the owner, the only user, asked for the field to be gone and switches it on himself.
+`logsDuration` is the default for showing an optional minutes field. When absent it reads as
+`false`. Each listed sport can override it with `durationMode`. A missing mode reads as
+`default`, so old installations keep their choice. The field also follows the sport when a
+person opens a recorded session. Turning it off leaves recorded minutes intact. Minutes never
+affect the streak.
 
 ## Substances
 
 ```text
 SubstanceSettings = {
   mo:Mo, tracked:[substance-ID], own:[{id,label,unit:amount-unit-ID}],
-  stayingAway:[{ids:[substance-ID],from?:Date}], checkIn:{remind:Boolean,at:checkpoint-time},
+  stayingAway:[{ids:[substance-ID],from?:Date}],
+  stayAwayWeekdays:[{days:{substance-ID:[weekday]},weeklyCounts?:[{id,count}],from?:Date}],
+  checkIn:{remind:Boolean,at:checkpoint-time},
   rewards:DailyBank|null, whenAway:Dated<WhenAway>,
   goal:Dated<"logging"|"stayingAway">, exceptionsOnly:Dated<Boolean>,
   label?:String, icon:ViewIcon.storageId, hue:ViewHue.storageId
@@ -314,6 +315,25 @@ view and is written only once they did: without it the view is called by the app
 the app's language. `icon` and `hue` are written on every save; settings stored without them wear
 `science` and `pink`, the look Substances had while it was fixed. Its `mo.motif` is any motif but
 `pills`.
+
+Each `stayAwayWeekdays` revision stores required weekdays in `days`. A `weeklyCounts`
+entry sets the total for a substance when at least one day is flexible. Required days
+are included in that total. Without a count, only the listed days are required.
+Without either, a substance in the stance applies every day. Older backups keep
+their exact weekdays or their daily default.
+
+A week runs Monday through Sunday by record date. Sunday is checked on Monday.
+For a target of two days including Sunday, the first day without use from Monday
+through Saturday counts. Five days of use are free. A sixth is a miss. Sunday
+is always required, even if all six earlier days were kept. Each substance has
+its own allowance. A day with several misses costs at most one token. A day
+with nothing due keeps the bank visible and earns nothing.
+
+Tracking alone has no daily requirement. Daily logging can be turned on explicitly.
+The first weekly goal starts counting days without. Further edits respect a paused streak.
+Clearing the last weekly goal returns to tracking alone. Existing daily logging streaks
+keep their rule until the person changes it or sets a weekly goal.
+Every use still contributes to statistics regardless of schedule.
 
 Logging and staying-away goals have explicit dated policies. Exception-only staying-away may
 keep an unrecorded day for rewards. It does not assert no use or create a factual none-day.

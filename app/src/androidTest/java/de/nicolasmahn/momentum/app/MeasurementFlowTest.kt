@@ -91,13 +91,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * A measurement a person makes, through the app as a person meets it: made in Settings step by
- * step, with a name, a unit, a look, a reminder and a place in the streak, logged on its own
- * screen beside Weight, renamed and recolored, hidden and shown again, deleted with its records,
- * and on Home among the checklists. The stored state is the proof, and Weight's records are read
- * before and after.
- */
 class MeasurementFlowTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -181,7 +174,7 @@ class MeasurementFlowTest {
         return tile
     }
 
-    /** From the Settings list, which Create, Save and Delete return to. */
+    /** Open the editor from Settings. */
     private fun openPage(measurement: MeasurementConfiguration) {
         composeRule.onNodeWithTag("settings_group_measurement_${measurement.id}").performScrollTo().performClick()
         composeRule.onNodeWithTag("measurement_settings").assertIsDisplayed()
@@ -199,21 +192,14 @@ class MeasurementFlowTest {
         composeRule.onNode(hasContentDescription(description) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).assertExists()
     }
 
-    /** A part of a page or a step of a setup, which sits in the page's scroll; the bar's buttons are pinned and pressed directly. */
+    /** A tab scrolls with the editor. The action bar stays pinned. */
     private fun openPart(tag: String) {
         composeRule.onNodeWithTag(tag).performScrollTo().performClick()
         composeRule.onNodeWithTag(tag).assertIsSelected()
     }
 
-    /**
-     * "Track something new" asks what kind, and Measurement opens its setup on Look, with Next and
-     * no Delete. Next waits for a name there, and on Unit, the second step, for a unit that can be
-     * stored and a step that is one. Create, on the last step, stores the measurement and nothing
-     * else; its row is in the Settings list with its switch on, and its tile on Home opens its
-     * screen.
-     */
     @Test
-    fun aMeasurementIsMadeWithANameAUnitAndALookAndHasItsRowAndItsTile() {
+    fun aMeasurementIsMadeWithANameAndAUnitAndHasItsRowAndItsTile() {
         setApp()
         tile("home_settings").performClick()
 
@@ -227,64 +213,47 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("settings_measurement_new").performClick()
         composeRule.onNodeWithTag("measurement_setup").assertIsDisplayed()
 
-        // The first step is Look: Next waits for a name, and Create comes on the last step.
         composeRule.onNodeWithTag("measurement_setup_delete").assertDoesNotExist()
-        composeRule.onNodeWithTag("measurement_setup_create").assertDoesNotExist()
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
-        // The name field is not told it is missing before anyone typed.
-        composeRule.onNodeWithTag("measurement_setup_name").performScrollTo().assert(!refused)
+        composeRule.onNodeWithTag("measurement_setup_create").assertIsEnabled()
+        composeRule.onNodeWithTag("measurement_setup_name").assertIsDisplayed().assert(!refused)
         composeRule.onNodeWithTag("measurement_setup_name").performTextReplacement("Waist")
-        composeRule.onNodeWithTag("measurement_setup_icon_heart").performScrollTo().performClick()
-        composeRule.onNodeWithTag("measurement_setup_hue_teal").performScrollTo().performClick()
-        Espresso.closeSoftKeyboard()
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsEnabled().performClick()
-
-        // The second step is Unit. A unit that cannot be stored stays in its field, which says so, and holds Next back.
-        composeRule.onNodeWithTag("measurement_setup_tab_unit").assertIsSelected()
         composeRule.onNodeWithTag("measurement_setup_unit").performScrollTo().performTextReplacement("centimetres!!")
         composeRule.onNodeWithTag("measurement_setup_unit").assertInputEquals("centimetres!!").assert(refused)
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
+        composeRule.onNodeWithTag("measurement_setup_create").assertIsNotEnabled()
         composeRule.onNodeWithTag("measurement_setup_unit").performTextReplacement("cm")
         composeRule.onNodeWithTag("measurement_setup_unit").assert(!refused)
 
-        // The step is typed: it starts at 0.1, and text that is no step stays, says so and holds Next back.
-        composeRule.onNodeWithTag("measurement_setup_step").performScrollTo().assertInputEquals(number(0.1))
-        composeRule.onNodeWithTag("measurement_setup_step").performTextReplacement("0")
-        composeRule.onNodeWithTag("measurement_setup_step").assertInputEquals("0").assert(refused)
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
-        composeRule.onNodeWithTag("measurement_setup_step").performTextReplacement("1")
-        composeRule.onNodeWithTag("measurement_setup_step").assert(!refused)
-        composeRule.onNodeWithText(appString(R.string.measurement_settings_unit_note)).performScrollTo().assertIsDisplayed()
+        // The step is changed on the measurement's screen, not here.
+        composeRule.onNodeWithTag("measurement_setup_step").assertDoesNotExist()
         composeRule.runOnIdle { assertTrue(state.madeMeasurements.isEmpty()) }
-
-        // The two steps after Unit ask for nothing, and the last one creates.
         Espresso.closeSoftKeyboard()
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsEnabled().performClick()
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsEnabled().performClick()
         composeRule.onNodeWithTag("measurement_setup_create").assertIsEnabled().performClick()
         val made = composeRule.runOnIdle { state.madeMeasurements.single() }
         composeRule.runOnIdle {
             assertTrue(made.id, made.id.matches(Regex("msr_[a-z2-9]{4}")))
-            assertEquals(madeMeasurement(made.id, "Waist", ViewIcon.Heart, ViewHue.Teal, unit = "cm", step = "1"), made)
+            assertEquals(madeMeasurement(made.id, "Waist", ViewIcon.Ruler, made.hue, unit = "cm", step = "0.5"), made.copy(rewards = null))
             assertEquals(AppState(measurements = listOf(TestWeightMeasurement, made)), state)
         }
 
-        // Created, the setup returned to the list, where its row opens its page and its switch is on.
+        tile("home_measurement_${made.id}").performClick()
+        composeRule.onNodeWithTag("measurement_value").assertExists()
+        composeRule.onNodeWithTag("top_back").performClick()
+        tile("home_settings").performClick()
         composeRule.onNodeWithTag("measurement_setup").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_new").performScrollTo().assertIsDisplayed()
         tileNamed("settings_group_measurement_${made.id}", "Waist").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_feature_measurement_${made.id}").performScrollTo().assertIsOn()
 
-        // Its tile wears its name and no status, and opens its screen, whose buttons step by one.
+        // The measurement screen steps by half a centimetre.
         composeRule.onNodeWithTag("top_back").performClick()
-        tile("home_measurement_${made.id}").assert(!status)
+        assertTileStatus("home_measurement_${made.id}", appString(R.string.app_home_task_open))
         tileNamed("home_measurement_${made.id}", "Waist").assertIsDisplayed()
         tile("home_measurement_${made.id}").performClick()
         composeRule.onNodeWithText("Waist").assertIsDisplayed()
         composeRule.onNodeWithText(appString(R.string.measurement_field_label_with_unit, "Waist", isolated("cm"))).assertExists()
         composeRule.onNodeWithTag("measurement_value").performScrollTo().performTextReplacement("92")
         composeRule.onNodeWithTag("measurement_increment").performScrollTo().performClick()
-        composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(93.0))
+        composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(92.5))
     }
 
     /**
@@ -384,18 +353,13 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("measurement_settings_save").assertIsNotEnabled()
         composeRule.onNodeWithTag("measurement_settings_name").performTextReplacement("Hips")
 
-        // Unit, the second part, holds the unit and the step over the same draft and the same Save.
+        // Unit, the second part, holds the unit over the same draft and the same Save; the step is not on it.
         Espresso.closeSoftKeyboard()
         openPart("measurement_settings_tab_unit")
         composeRule.onNodeWithTag("measurement_settings_unit").performScrollTo().assertInputEquals("cm")
-        composeRule.onNodeWithTag("measurement_settings_step").performScrollTo().assertInputEquals(number(0.1))
+        composeRule.onNodeWithTag("measurement_settings_step").assertDoesNotExist()
         composeRule.onNodeWithText(appString(R.string.measurement_settings_unit_note)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("measurement_settings_unit").performTextReplacement("in")
-        composeRule.onNodeWithTag("measurement_settings_step").performTextReplacement("0.125")
-        composeRule.onNodeWithTag("measurement_settings_step").assertInputEquals("0.125").assert(refused)
-        composeRule.onNodeWithTag("measurement_settings_save").assertIsNotEnabled()
-        composeRule.onNodeWithTag("measurement_settings_step").performTextReplacement("0.01")
-        composeRule.onNodeWithTag("measurement_settings_step").assert(!refused)
         composeRule.onNodeWithTag("measurement_settings_save").assertIsEnabled()
         composeRule.runOnIdle { assertEquals(listOf(waist), state.madeMeasurements) }
 
@@ -404,16 +368,16 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("measurement_settings_discard_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("measurement_settings_discard_dialog_stay").performClick()
-        composeRule.onNodeWithTag("measurement_settings_step").performScrollTo().assertInputEquals("0.01")
+        composeRule.onNodeWithTag("measurement_settings_unit").performScrollTo().assertInputEquals("in")
         openPart("measurement_settings_tab_look")
         composeRule.onNodeWithTag("measurement_settings_name").performScrollTo().assertInputEquals("Hips")
 
         Espresso.closeSoftKeyboard()
         composeRule.onNodeWithTag("measurement_settings_save").performClick()
-        val hips = waist.copy(label = "Hips", icon = ViewIcon.Heart, hue = ViewHue.Pink, unit = "in", step = MeasurementStep("0.01"))
+        val hips = waist.copy(label = "Hips", icon = ViewIcon.Heart, hue = ViewHue.Pink, unit = "in")
         composeRule.runOnIdle {
             assertEquals(listOf(hips), state.madeMeasurements)
-            // The unit and the step are labels: no stored number was converted.
+            // The unit is a label: no stored number was converted.
             assertEquals(records, state.measurementLogs)
         }
 
@@ -429,7 +393,8 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(92.0))
         composeRule.onNode(hasContentDescription(said(92.0, "in"))).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("measurement_increment").performScrollTo().performClick()
-        composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(92.01))
+        // Its step was chosen, not cm's own, so the new unit kept it.
+        composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(92.1))
     }
 
     /**
@@ -488,80 +453,30 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("measurement_value").assertInputEquals(number(81.4))
     }
 
-    /**
-     * A measurement is made step by step: Look, then Reminders with its reminder switched on at
-     * its fixed time, then Streak with "Counts toward the streak", each step numbered and the ones
-     * ahead held back until their turn. Created, it is stored with all of it, and its page shows
-     * the three parts with what was chosen.
-     */
     @Test
-    fun itIsMadeStepByStepWithAReminderAndTheStreakAndItsPageShowsWhatWasChosen() {
+    fun aNewMeasurementCountsByDefaultAndItsReminderCanBeSetLater() {
         setApp()
         tile("home_settings").performClick()
         composeRule.onNodeWithTag("settings_new").performScrollTo().performClick()
         composeRule.onNodeWithTag("settings_measurement_new").performClick()
-
-        // Four numbered steps; the three ahead are shown and cannot be opened before Look has a name.
-        fun step(number: Int, part: Int) = appString(R.string.checklist_setup_step, number, appString(part))
-        composeRule.onNodeWithTag("measurement_setup_tab_look").performScrollTo().assertIsSelected().assertTextEquals(step(1, R.string.checklist_editor_tab_look))
-        composeRule.onNodeWithTag("measurement_setup_tab_unit").assertIsNotEnabled().assertTextEquals(step(2, R.string.measurement_settings_unit_part))
-        composeRule.onNodeWithTag("measurement_setup_tab_reminders").assertIsNotEnabled().assertTextEquals(step(3, R.string.checklist_editor_tab_reminders))
-        composeRule.onNodeWithTag("measurement_setup_tab_streak").assertIsNotEnabled().assertTextEquals(step(4, R.string.checklist_editor_rewards))
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsNotEnabled()
-        composeRule.onNodeWithTag("measurement_setup_name").performScrollTo().performTextReplacement("Waist")
-        Espresso.closeSoftKeyboard()
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsEnabled().performClick()
-
-        // Step 2: the unit and the step, typed.
-        composeRule.onNodeWithTag("measurement_setup_tab_unit").performScrollTo().assertIsSelected()
-        // The next step's tab opens exactly when Next does, and a new unit's step starts complete.
-        composeRule.onNodeWithTag("measurement_setup_tab_reminders").assertIsEnabled()
+        composeRule.onNodeWithTag("measurement_setup_name").assertIsDisplayed().performTextReplacement("Waist")
         composeRule.onNodeWithTag("measurement_setup_unit").performScrollTo().performTextReplacement("cm")
-        composeRule.onNodeWithTag("measurement_setup_step").performScrollTo().performTextReplacement("0.5")
         Espresso.closeSoftKeyboard()
-        composeRule.onNodeWithTag("measurement_setup_next").assertIsEnabled().performClick()
-
-        // Step 3: off at 09:00 to start with, previewed under the name just typed.
-        composeRule.onNodeWithTag("measurement_setup_tab_reminders").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag("measurement_setup_tab_streak").assertIsEnabled()
-        composeRule.onNodeWithTag("measurement_setup_reminder_time_fixed").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag("measurement_setup_reminder_time").performScrollTo().assertTextEquals("09:00")
-        // Switched on, a reminder asks for notifications at once; granted, nothing comes between.
-        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
-            InstrumentationRegistry.getInstrumentation().targetContext.packageName,
-            Manifest.permission.POST_NOTIFICATIONS,
-        )
-        composeRule.onNodeWithTag("measurement_setup_reminder").performScrollTo().assertIsOff().performClick()
-        composeRule.onNodeWithTag("measurement_setup_reminder").assertIsOn()
-        composeRule.onNodeWithTag("measurement_setup_reminder_preview_title").performScrollTo().assertTextEquals("Waist")
-        composeRule.onNodeWithTag("measurement_setup_reminder_preview_text").assertTextEquals(appString(R.string.measurement_reminder_open))
-        composeRule.onNodeWithTag("measurement_setup_next").performClick()
-
-        // Step 4 is the last: Create takes Next's place.
-        composeRule.onNodeWithTag("measurement_setup_tab_streak").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag("measurement_setup_next").assertDoesNotExist()
-        composeRule.onNodeWithTag("measurement_setup_rewards").performScrollTo().assertIsOff().performClick()
-        composeRule.onNodeWithTag("measurement_setup_rewards").assertIsOn()
-
-        // Back keeps what each step holds, and nothing is stored before Create.
-        composeRule.onNodeWithTag("top_back").performClick()
-        composeRule.onNodeWithTag("measurement_setup_reminder").performScrollTo().assertIsOn()
-        composeRule.onNodeWithTag("measurement_setup_next").performClick()
-        composeRule.onNodeWithTag("measurement_setup_rewards").performScrollTo().assertIsOn()
-        composeRule.runOnIdle { assertTrue(state.madeMeasurements.isEmpty()) }
         composeRule.onNodeWithTag("measurement_setup_create").assertIsEnabled().performClick()
 
         val made = composeRule.runOnIdle { state.madeMeasurements.single() }
         composeRule.runOnIdle {
             assertEquals("Waist" to "cm", made.label to made.unit)
             assertEquals(MeasurementStep("0.5"), made.step)
-            assertEquals(Checkpoint("day", CheckpointTime.Fixed(LocalTime.of(9, 0)), remind = true), made.checkpoint)
+            assertEquals(Checkpoint("day", CheckpointTime.Fixed(LocalTime.of(9, 0)), remind = false), made.checkpoint)
             assertEquals(ChecklistRewards(maxPasses = 3, everyKeptDays = 7, periods = listOf(RewardPeriod(LocalDate.parse(today)))), made.standardRewards)
             assertEquals(MadeMeasurementWhenAway, made.whenAway)
         }
 
         // Its page has the four parts, each with what was chosen, and nothing to save.
         composeRule.onNodeWithTag("measurement_setup").assertDoesNotExist()
+        tile("home_measurement_${made.id}").assertExists()
+        tile("home_settings").performClick()
         openPage(made)
         composeRule.onNodeWithTag("measurement_settings_tab_look").performScrollTo().assertIsSelected()
         composeRule.onNodeWithTag("measurement_settings_tab_items").assertDoesNotExist()
@@ -569,9 +484,8 @@ class MeasurementFlowTest {
         composeRule.onNodeWithTag("measurement_settings_tab_unit").assertTextEquals(appString(R.string.measurement_settings_unit_part))
         openPart("measurement_settings_tab_unit")
         composeRule.onNodeWithTag("measurement_settings_unit").performScrollTo().assertInputEquals("cm")
-        composeRule.onNodeWithTag("measurement_settings_step").performScrollTo().assertInputEquals(number(0.5))
         openPart("measurement_settings_tab_reminders")
-        composeRule.onNodeWithTag("measurement_settings_reminder").performScrollTo().assertIsOn()
+        composeRule.onNodeWithTag("measurement_settings_reminder").performScrollTo().assertIsOff()
         composeRule.onNodeWithTag("measurement_settings_reminder_time_fixed").performScrollTo().assertIsSelected()
         composeRule.onNodeWithTag("measurement_settings_reminder_time").performScrollTo().assertTextEquals("09:00")
         openPart("measurement_settings_tab_streak")

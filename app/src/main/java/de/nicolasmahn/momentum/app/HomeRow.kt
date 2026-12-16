@@ -106,7 +106,7 @@ internal fun HomeRow(
                 text = title,
                 modifier = Modifier.weight(TitleShare * LocalDensity.current.fontScale),
                 color = face.label,
-                autoSize = TextAutoSize.StepBased(minFontSize = TitleMinSize, maxFontSize = titleStyle.fontSize, stepSize = 0.5.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = HomeRowDefaults.minLabelSize, maxFontSize = titleStyle.fontSize, stepSize = 0.5.sp),
                 style = titleStyle,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -132,11 +132,14 @@ private fun ViewColors.keptFace(): ViewColors = copy(
 internal object HomeRowDefaults {
     val Height = 64.dp
     val Gap = 12.dp
+
+    // Only the minimum is bounded. Short labels can still use the full system font scale.
+    val minLabelSize
+        @Composable get() = with(LocalDensity.current) { 12.sp.toDp().coerceAtMost(16.dp).toSp() }
 }
 
 private const val TitleShare = 3f
 private const val PictureShare = 2f
-private val TitleMinSize = 12.sp
 
 /**
  * What the row's end says: a check once the day is kept, the token that settled it on a rest day

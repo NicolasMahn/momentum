@@ -8,6 +8,7 @@ import de.nicolasmahn.momentum.domain.activity.ActivityRewards
 import de.nicolasmahn.momentum.domain.activity.ActivityTokenStep
 import de.nicolasmahn.momentum.domain.activity.ActivityTokenSteps
 import de.nicolasmahn.momentum.domain.activity.ActivityViewId
+import de.nicolasmahn.momentum.domain.activity.DurationLogging
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.PlannedDay
 import de.nicolasmahn.momentum.domain.activity.WeekPlan
@@ -64,32 +65,39 @@ internal fun JSONObject.decodeActivityTokenSteps(): ActivityTokenSteps {
     )
 }
 
-private fun ListedActivity.encode(): JSONObject = JSONObject()
+internal fun ListedActivity.encode(): JSONObject = JSONObject()
     .put("id", id)
     .put("label", label)
     .put("icon", icon.storageId)
     .putOptional(RemovedField, removed.takeIf { it })
     .putOptional(RoutineField, routine?.encode())
     .put(RecordsRouteField, recordsRoute)
-    .putOptional(ActivityLogsDurationField, logsDuration)
+    .put(DurationModeField, duration.storageId)
 
 private fun Routine.encode(): JSONObject = JSONObject()
     .put("days", JSONArray().apply { days.forEach { put(it.encode()) } })
 
-private fun RoutineDay.encode(): JSONObject = JSONObject()
+internal fun RoutineDay.encode(): JSONObject = JSONObject()
     .put("id", id)
     .put("label", label)
     .putOptional(RemovedField, removed.takeIf { it })
     .put("exercises", JSONArray().apply { exercises.forEach { put(it.encode()) } })
 
-private fun RoutineExercise.encode(): JSONObject = JSONObject()
+internal fun RoutineExercise.encode(): JSONObject = JSONObject()
     .put("id", id)
     .put("label", label)
     .putOptional(RemovedField, removed.takeIf { it })
     .put("sets", sets)
     .put("reps", JSONObject().put("from", reps.first).put("to", reps.last))
-    .put("start", JSONObject().putOptional("weightKg", weight?.startKg).put("reps", startReps))
-    .putOptional("stepKg", weight?.stepKg)
+    .putExerciseStart(weight, startReps)
+
+internal fun JSONObject.putExerciseStart(weight: ExerciseWeight?, reps: Int): JSONObject {
+    val start = JSONObject()
+        .put("reps", reps)
+        .putOptional("weightKg", weight?.startKg)
+        .put(AskForWeightField, weight != null && weight.startKg == null)
+    return put("start", start).putOptional("stepKg", weight?.stepKg)
+}
 
 private const val ActivityView = "activity"
 private const val RemovedField = "removed"
@@ -121,16 +129,17 @@ internal fun JSONObject.decodeActivityConfiguration(): ActivityConfiguration {
     )
 }
 
-private fun JSONObject.decodeListedActivity(): ListedActivity {
-    requireFields(required = setOf("id", "label", "icon"), optional = setOf(RemovedField, RoutineField, RecordsRouteField, ActivityLogsDurationField))
+internal fun JSONObject.decodeListedActivity(): ListedActivity {
+    requireFields(required = setOf("id", "label", "icon"), optional = setOf(RemovedField, RoutineField, RecordsRouteField, DurationModeField))
+    val duration = setting(DurationModeField, DurationModeWhenAbsent) { it as? String ?: error("Expected a duration mode") }
     return ListedActivity(
         id = text("id"),
         label = text("label"),
         icon = decodeIcon(),
         removed = removed(),
+        duration = DurationLogging.entries.single { it.storageId == duration },
         routine = if (has(RoutineField)) (get(RoutineField) as? JSONObject ?: error("A routine must be an object")).decodeRoutine() else null,
         recordsRoute = setting(RecordsRouteField, RecordsRouteWhenAbsent) { it as? Boolean ?: error("$RecordsRouteField must be a Boolean") },
-        logsDuration = optionalFact(ActivityLogsDurationField) { it as? Boolean ?: error("$ActivityLogsDurationField must be a Boolean") },
     )
 }
 
@@ -139,23 +148,32 @@ private fun JSONObject.decodeRoutine(): Routine {
     return Routine(array("days").objects().map { it.decodeRoutineDay() })
 }
 
-private fun JSONObject.decodeRoutineDay(): RoutineDay {
+internal fun JSONObject.decodeRoutineDay(): RoutineDay {
     requireFields(required = setOf("id", "label", "exercises"), optional = setOf(RemovedField))
     return RoutineDay(id = text("id"), label = text("label"), exercises = array("exercises").objects().map { it.decodeRoutineExercise() }, removed = removed())
 }
 
-/** An exercise's weight is its start's `weightKg` with `stepKg` beside it, both numbers or both absent; one without the other, or either as null or text, is refused. */
-private fun JSONObject.decodeRoutineExercise(): RoutineExercise {
+/** A missing weight on its own still means a damaged pair, even when the exercise has a step. */
+internal fun JSONObject.decodeExerciseWeight(start: JSONObject): ExerciseWeight? {
+    start.requireFields(required = setOf("reps"), optional = setOf("weightKg", AskForWeightField))
+    val ask = start.setting(AskForWeightField, AskForWeightWhenAbsent) { it as? Boolean ?: error("Expected a weight choice") }
+    val hasWeight = start.has("weightKg")
+    require(!ask || !hasWeight) { "A starting weight cannot be both supplied and left blank" }
+    require(has("stepKg") == (hasWeight || ask)) { "A weighted exercise needs a step and a starting weight choice" }
+    if (!has("stepKg")) return null
+    return ExerciseWeight(if (ask) null else decimalNumber(start.get("weightKg")), decimalNumber(get("stepKg")))
+}
+
+internal fun JSONObject.decodeRoutineExercise(): RoutineExercise {
     requireFields(required = setOf("id", "label", "sets", "reps", "start"), optional = setOf(RemovedField, "stepKg"))
     val reps = getJSONObject("reps").apply { requireFields(required = setOf("from", "to")) }
-    val start = getJSONObject("start").apply { requireFields(required = setOf("reps"), optional = setOf("weightKg")) }
-    require(start.has("weightKg") == has("stepKg")) { "An exercise has a starting weight and a step, or neither" }
+    val start = getJSONObject("start")
     return RoutineExercise(
         id = text("id"),
         label = text("label"),
         sets = wholeNumber(get("sets")),
         reps = wholeNumber(reps.get("from"))..wholeNumber(reps.get("to")),
-        weight = if (has("stepKg")) ExerciseWeight(startKg = decimalNumber(start.get("weightKg")), stepKg = decimalNumber(get("stepKg"))) else null,
+        weight = decodeExerciseWeight(start),
         startReps = wholeNumber(start.get("reps")),
         removed = removed(),
     )

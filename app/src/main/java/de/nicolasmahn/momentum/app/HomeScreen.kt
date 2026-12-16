@@ -1,5 +1,12 @@
 package de.nicolasmahn.momentum.app
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
@@ -19,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
+import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.core.ui.appPlaceViewColors
 import de.nicolasmahn.momentum.core.ui.momentumScrollFades
@@ -96,6 +104,10 @@ internal fun HomeScreen(
     nowMinute: Int = 0,
     onOpenStatistics: () -> Unit,
     onOpenSettings: () -> Unit,
+    onTrackNew: () -> Unit = {},
+    createdTracker: TrackerRef? = null,
+    onEditCreated: () -> Unit = {},
+    backupPrompt: @Composable () -> Unit = {},
     /** Shares the streak as a picture, with Mo as [look] shows him. */
     onShareStreak: (MoLook) -> Unit = {},
     /** Hands the statistics export to the share sheet, for an agent to reason about. */
@@ -134,11 +146,15 @@ internal fun HomeScreen(
         shown++
         onStopOrDispose {}
     }
-    val order = remember(unsorted.map { it.testTag }, shown) {
-        unsorted.sortedWith(compareBy { row -> homeRowRank(row.status, row.ref?.let(dueMinutes).orEmpty(), nowMinute).let { (group, minute) -> group.ordinal * MinutesInADay + minute } })
-            .map { it.testTag }
+    val order = remember(unsorted.map { it.ref }, shown, createdTracker) {
+        unsorted.indices.sortedBy { index ->
+            val row = unsorted[index]
+            // Keep the new entry next to its Edit action on this visit, even on a long Home.
+            if (row.ref == createdTracker) return@sortedBy -1
+            val (group, minute) = homeRowRank(row.status, dueMinutes(row.ref), nowMinute)
+            group.ordinal * MinutesInADay + minute
+        }
     }
-    val rows = unsorted.sortedBy { row -> order.indexOf(row.testTag).let { if (it < 0) Int.MAX_VALUE else it } }
 
     Box(modifier.fillMaxSize()) {
         BoxWithConstraints(
@@ -148,6 +164,7 @@ internal fun HomeScreen(
         ) {
             // Mo keeps the same share of the screen however many views there are; the rows scroll under him.
             val moHeight = (maxHeight * MoShare - ScoreBarHeight).coerceAtLeast(MinimumMoHeight)
+            val roomForNoticeIcons = maxWidth >= 220.dp * LocalDensity.current.fontScale
 
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -177,10 +194,13 @@ internal fun HomeScreen(
                         .verticalScroll(rowsScroll),
                     verticalArrangement = Arrangement.spacedBy(HomeRowDefaults.Gap),
                 ) {
-                    rows.forEach { row ->
+                    order.forEach { index ->
+                        val row = unsorted[index]
                         val identity = row.identity()
+                        val title = row.title()
+                        if (row.ref == createdTracker) CreatedNotice(title, roomForNoticeIcons, onEditCreated)
                         HomeRow(
-                            title = row.title(),
+                            title = title,
                             icon = identity.icon,
                             colors = identity.colors,
                             picture = pictures[row.ref] ?: HomeDayPicture.Empty,
@@ -189,6 +209,15 @@ internal fun HomeScreen(
                             testTag = row.testTag,
                         )
                     }
+                    // Keep the first record in reach even on small screens.
+                    backupPrompt()
+                    MomentumButton(
+                        text = stringResource(R.string.settings_new),
+                        onClick = onTrackNew,
+                        variant = MomentumButtonVariant.Quiet,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "home_new",
+                    )
                 }
                 HomeBottomBar(onOpenStatistics = onOpenStatistics, onOpenSettings = onOpenSettings)
             }
@@ -271,7 +300,7 @@ private fun PlaceButton(
         Text(
             text = label,
             style = labelStyle,
-            autoSize = TextAutoSize.StepBased(minFontSize = PlaceLabelMinSize, maxFontSize = labelStyle.fontSize, stepSize = 0.5.sp),
+            autoSize = TextAutoSize.StepBased(minFontSize = HomeRowDefaults.minLabelSize, maxFontSize = labelStyle.fontSize, stepSize = 0.5.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -282,7 +311,6 @@ private val PlaceGap = 12.dp
 private val PlacePadding = 12.dp
 private val PlaceIconSize = 22.dp
 private val PlaceIconGap = 8.dp
-private val PlaceLabelMinSize = 12.sp
 
 private const val MinutesInADay = 24 * 60
 
@@ -304,7 +332,39 @@ private class Launcher(
     val onClick: () -> Unit,
     val title: @Composable () -> String,
     val identity: @Composable () -> ViewIdentity,
-    val status: TrackerHomeStatus = TrackerHomeStatus.None,
-    val order: Int = 1000,
-    val ref: TrackerRef? = null,
+    val status: TrackerHomeStatus,
+    val order: Int,
+    val ref: TrackerRef,
 )
+
+@Composable
+private fun CreatedNotice(title: String, showIcons: Boolean, onEdit: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (showIcons) Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+        BoxWithConstraints(Modifier.weight(1f)) {
+            // The tile below already names the entry. Keep the confirmation legible at large font sizes.
+            val message = stringResource(R.string.setup_created, title)
+            val style = MaterialTheme.typography.titleMedium
+            val fits = rememberTextMeasurer().measure(message, style, maxLines = 1).size.width <= constraints.maxWidth
+            Text(
+                text = if (fits) message else stringResource(R.string.setup_created_short),
+                style = style,
+                modifier = Modifier.semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    if (!fits) contentDescription = message
+                },
+            )
+        }
+        MomentumButton(
+            text = stringResource(R.string.setup_edit),
+            icon = if (showIcons) Icons.Rounded.Edit else null,
+            variant = MomentumButtonVariant.Quiet,
+            onClick = onEdit,
+            testTag = "created_edit",
+        )
+    }
+}

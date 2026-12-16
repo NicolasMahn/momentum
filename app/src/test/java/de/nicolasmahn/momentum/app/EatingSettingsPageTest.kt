@@ -185,6 +185,7 @@ class EatingSettingsPageTest {
         openPage()
 
         click("questions_settings_icon_heart")
+        click("questions_settings_hues_more")
         click("questions_settings_hue_plum")
         compose.onNodeWithTag("questions_settings_save").assertIsEnabled()
         type("questions_settings_name", "")
@@ -279,6 +280,7 @@ class EatingSettingsPageTest {
     fun oneSaveStoresTheLookAndTheReminder() {
         compose.setContent { App() }
         openPage()
+        click("questions_settings_hues_more")
         click("questions_settings_hue_plum")
         click("questions_settings_tab_reminders")
         click("questions_settings_reminder")

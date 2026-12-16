@@ -1,6 +1,12 @@
 package de.nicolasmahn.momentum.gallery
 
+import de.nicolasmahn.momentum.core.ui.MomentumActionBarDefaults
+import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
 import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.feature.settings.ViewIconButton
+import de.nicolasmahn.momentum.feature.settings.IconGrid
+import de.nicolasmahn.momentum.feature.settings.MeasurementIcons
+import de.nicolasmahn.momentum.feature.settings.SetupTitle
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +28,7 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -53,6 +60,7 @@ import de.nicolasmahn.momentum.core.ui.CompletionButtonColors
 import de.nicolasmahn.momentum.core.ui.DayCover
 import de.nicolasmahn.momentum.core.ui.DayCoverMark
 import de.nicolasmahn.momentum.core.ui.DayCoverSeal
+import de.nicolasmahn.momentum.core.ui.NavigationRow
 import de.nicolasmahn.momentum.core.ui.sealInk
 import de.nicolasmahn.momentum.core.ui.blankDayStyle
 import de.nicolasmahn.momentum.core.ui.MomentumBlockingDialog
@@ -89,7 +97,6 @@ import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.SelectedDayLine
 import androidx.compose.foundation.layout.Spacer
 import de.nicolasmahn.momentum.core.ui.MomentumButtonDefaults
-import androidx.compose.foundation.layout.widthIn
 import de.nicolasmahn.momentum.core.ui.MomentumActionBar
 import de.nicolasmahn.momentum.core.ui.MomentumBarAction
 import de.nicolasmahn.momentum.core.ui.ActionBarLine
@@ -107,6 +114,14 @@ internal val genericSpecimens: List<GallerySpecimen> = homeRowSpecimens + listOf
     GallerySpecimen("MomentumButton, disabled") { ButtonVariantsSpecimen(enabled = false) },
     GallerySpecimen("MomentumButton with icon") {
         MomentumButton(text = "Remind me", onClick = {}, icon = Icons.Rounded.Alarm)
+    },
+    GallerySpecimen("MomentumButton, wrapped label") {
+        MomentumButton(
+            text = "Restore a backup",
+            onClick = {},
+            variant = MomentumButtonVariant.Quiet,
+            modifier = Modifier.width(128.dp),
+        )
     },
     GallerySpecimen("MomentumCard") { CardsSpecimen() },
     GallerySpecimen("MomentumOpenTaskBadge") {
@@ -664,12 +679,12 @@ private fun ActionBarSpecimen() {
             waitingFor = ActionBarLine("Add at least one item to continue", "gallery_action_bar_waiting"),
             leading = {
                 MomentumButton(
-                    text = "Delete",
                     onClick = {},
                     modifier = Modifier.fillMaxHeight(),
+                    contentPadding = MomentumActionBarDefaults.buttonPadding,
                     variant = MomentumButtonVariant.Secondary,
                     colors = MomentumButtonDefaults.destructiveColors(MomentumButtonVariant.Secondary),
-                )
+                ) { MomentumButtonLabel("Delete") }
             },
         ) {
             MomentumBarAction(text = "Next", onClick = {}, ready = ready, testTag = "gallery_action_bar_next")
@@ -735,6 +750,18 @@ private fun DateFieldSpecimen() {
             suffix = "g",
             testTag = "gallery_text_field",
         )
+        // An empty field that means something, as a measurement without a unit: the placeholder
+        // stays greyed under a small label whether or not the field is focused.
+        MomentumTextField(
+            value = "",
+            onValueChange = {},
+            label = "Unit (optional)",
+            error = null,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = "No unit",
+            trailingIcon = { Icon(Icons.Rounded.ExpandMore, contentDescription = null) },
+            testTag = "gallery_text_field_placeholder",
+        )
         // A narrow number against its sign, as a token step's percent of the goal: the number is
         // set at the end, so "200 %" reads as one value.
         MomentumTextField(
@@ -747,6 +774,37 @@ private fun DateFieldSpecimen() {
             textAlign = TextAlign.End,
             testTag = "gallery_text_field_number",
         )
+        var question by remember { mutableStateOf("How well could you concentrate during your study session today?") }
+        MomentumTextField(
+            value = question,
+            onValueChange = { question = it },
+            label = "Question",
+            error = null,
+            modifier = Modifier.width(240.dp),
+            maxLines = 4,
+            testTag = "gallery_wrapped_prompt",
+        )
+        var title by remember { mutableStateOf<String?>("Measurement") }
+        var suggested by remember { mutableStateOf(true) }
+        var icon by remember { mutableStateOf(DemoWeightMeasurement.icon) }
+        var expanded by remember { mutableStateOf(false) }
+        NavigationRow(onBack = {}) {
+            ViewIconButton(icon, "gallery_title_icon", expanded, size = 56.dp) { expanded = !expanded }
+            SetupTitle(
+                title = title,
+                suggested = suggested,
+                label = "Measurement title",
+                testTag = "gallery_text_field_suggested",
+                onChange = {
+                    title = it
+                    suggested = false
+                },
+            )
+        }
+        if (expanded) IconGrid(icon, "gallery_title", MeasurementIcons, compact = true) {
+            icon = it
+            expanded = false
+        }
         // A field that only shows what cannot be changed here, as a built-in question's text: it
         // wraps, since nothing can scroll its line.
         MomentumTextField(

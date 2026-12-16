@@ -147,11 +147,10 @@
     </plurals>
     <!-- The field that names an activity to add, beside Add. -->
     <string name="activity_settings_new_activity">New activity</string>
-    <!-- The switch under the list of activities, off at first, and the line under it. -->
-    <string name="activity_settings_duration">Duration</string>
-    <string name="activity_settings_add_duration">Add duration</string>
-    <string name="activity_settings_remove_duration">Remove duration</string>
-    <string name="activity_settings_logs_duration_note">Logging it has a field for the minutes it took. Minutes already recorded stay when you remove it.</string>
+    <!-- The individual switch, followed by the default under the list of activities. -->
+    <string name="activity_settings_logs_duration">Log how long it took</string>
+    <string name="activity_settings_duration_default">Log duration by default</string>
+    <string name="activity_settings_logs_duration_note">Applies to Other and activities without their own setting.</string>
     <!-- Shown in a name field's label line while another activity, a removed one included, has the name typed. -->
     <string name="activity_settings_name_taken">Already in use</string>
     <!-- Spoken by the button that moves an activity, a day or an exercise one place up. %s: its name. -->
@@ -163,9 +162,8 @@
         <item quantity="other">%d days</item>
     </plurals>
     <!-- The line under an activity's name on the Activities list while it has no routine, beside "Routine · 3 days" for one that has. -->
-    <string name="activity_settings_no_routine">No routine</string>
     <string name="activity_settings_add_routine">Add a routine</string>
-    <string name="activity_settings_added">%1$s is added. Add what goes with it now, or later on its page.</string>
+    <string name="activity_settings_added">%1$s added.</string>
     <string name="activity_settings_new_activity_done">Done</string>
     <string name="activity_settings_remove_routine">Remove routine</string>
     <!-- The name fields of a routine day and of an exercise. -->
@@ -173,10 +171,8 @@
     <string name="activity_settings_exercise_name">Exercise</string>
     <!-- What a day added to the plan is called until it is renamed. %s: its letter, D after the seeded A, B and C. -->
     <string name="activity_settings_day_lettered">Day %s</string>
-    <!-- The fold of an exercise's numbers reads them out, for example "3 sets · 8–10 reps · ±2.5 kg". Inside it: %1$d and %2$d, the rep range's ends. -->
-    <string name="activity_settings_reps_range">%1$d–%2$d reps</string>
-    <!-- Inside that summary: what the − and + buttons add and take. %s: the step in kilograms, for example "2.5". -->
-    <string name="activity_settings_step_summary">±%1$s %2$s</string>
+    <!-- The sets and rep range when space is tight, for example "3 × 8–10 reps". -->
+    <string name="activity_settings_short_target">%1$d × %2$d–%3$d reps</string>
     <!-- The exercise's numbers: a stepper and typed fields, each labelled, with the rule in the label's place while a field holds no number it may. -->
     <string name="activity_settings_sets">Sets</string>
     <string name="activity_settings_target">Target</string>
@@ -266,9 +262,10 @@
     <string name="activity_route_notification_title">Recording your route</string>
     <!-- On an activity's settings page. -->
     <string name="activity_settings_route">GPS recording</string>
-    <string name="activity_settings_add_route">Add GPS recording</string>
-    <string name="activity_settings_remove_route">Remove GPS recording</string>
-    <!-- What TalkBack says of the two pictures in the GPS recording box. -->
+    <!-- The pill beside GPS recording while it is still being tried out, and what TalkBack says of the switch that wears it. -->
+    <string name="activity_route_beta">Beta</string>
+    <string name="activity_settings_route_beta">GPS recording, beta</string>
+    <!-- What TalkBack says of the two pictures under the GPS recording switch. -->
     <string name="activity_route_example">Example of a recording: the route on a map and the speed as bars.</string>
     <!-- Under the list of activities: the units Activity speaks in, about every activity alike. -->
     <string name="activity_settings_units">Units</string>

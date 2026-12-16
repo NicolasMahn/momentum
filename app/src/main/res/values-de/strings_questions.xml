@@ -30,15 +30,11 @@
     <string name="questions_action_select">Datum wählen</string>
     <string name="questions_action_open">Antworten öffnen</string>
     <!-- Settings: making a questions view, and the page of one a person made. This is the title of its setup. -->
-    <string name="questions_settings_new">Neue Fragen</string>
     <string name="questions_setup_create">Fragen erstellen</string>
     <!-- Leaving the setup before the view is created. -->
     <string name="questions_setup_discard_title">Neue Fragen verwerfen?</string>
     <string name="questions_setup_discard_message">Nichts wird gespeichert, bis du sie erstellst.</string>
-    <!-- On the bar while the setup's Questions step, or the page's Save, waits for a question or an answer without its text. -->
-    <string name="questions_setup_text_needed">Gib jeder Frage und jeder Antwort einen Text, um weiterzugehen</string>
     <string name="questions_settings_text_needed">Gib jeder Frage und jeder Antwort einen Text, um zu speichern</string>
-    <!-- The part of the page and the step of the setup that holds the questions, where a checklist has its items. -->
     <string name="questions_settings_questions">Fragen</string>
     <!-- Over the choice of the day each day's answers are about. -->
     <string name="questions_settings_about">Diese Fragen gelten für</string>
@@ -56,6 +52,10 @@
     <string name="questions_settings_answer_missing">Gib eine Antwort ein</string>
     <!-- Takes the field's label while what was typed cannot be stored. %d: the most characters the text may have. -->
     <string name="questions_settings_text_invalid">Höchstens %d Zeichen, ohne Zeilenumbruch</string>
+    <plurals name="questions_settings_answer_limit">
+        <item quantity="one">Maximal %d Antwort</item>
+        <item quantity="other">Maximal %d Antworten</item>
+    </plurals>
     <string name="questions_settings_add_answer">Antwort hinzufügen</string>
     <string name="questions_settings_add_question">Frage hinzufügen</string>
     <!-- The remove buttons, spoken. %1$d: the question's place, from 1. -->

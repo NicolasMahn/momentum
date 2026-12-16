@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -138,6 +139,7 @@ internal fun MomentumMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(MomentumCardDefaults.CornerRadius),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -145,7 +147,7 @@ internal fun MomentumMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        shape = RoundedCornerShape(MomentumCardDefaults.CornerRadius),
+        shape = shape,
         containerColor = scheme.surfaceContainerHigh,
         border = BorderStroke(MomentumCardDefaults.BorderWidth, scheme.outlineVariant),
         content = content,

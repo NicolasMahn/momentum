@@ -1,6 +1,24 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.ui.MomentumButton
+import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.feature.checklist.vector
 
 /*
  * The order each kind's icon picker offers the catalogue in: the icons that suit the kind first,
@@ -54,3 +72,42 @@ internal val SubstanceIcons = suitedFirst(
 )
 
 private fun suitedFirst(vararg suited: ViewIcon): List<ViewIcon> = suited.toList() + (ViewIcon.entries - suited.toSet())
+
+/** The button stays beside the name. The grid belongs in the scrolling part of its editor. */
+@Composable
+internal fun ViewIconButton(
+    icon: ViewIcon,
+    testTag: String,
+    expanded: Boolean,
+    label: String = stringResource(R.string.setup_home_icons),
+    size: Dp = 64.dp,
+    onClick: () -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    val current = stringResource(icon.labelRes)
+    MomentumButton(
+        onClick = {
+            focus.clearFocus()
+            onClick()
+        },
+        variant = MomentumButtonVariant.Secondary,
+        modifier = Modifier.size(size),
+        contentPadding = PaddingValues(0.dp),
+        faceModifier = Modifier.semantics { stateDescription = current },
+        testTag = testTag,
+    ) {
+        Icon(
+            imageVector = icon.vector,
+            contentDescription = stringResource(
+                if (expanded) R.string.core_disclosure_hide else R.string.core_disclosure_show,
+                label,
+            ),
+            modifier = Modifier.size(if (size < 64.dp) 26.dp else 30.dp),
+        )
+        Icon(
+            if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}

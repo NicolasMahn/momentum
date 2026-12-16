@@ -117,11 +117,11 @@ data class RoutineExercise(
 /**
  * How an exercise done with a weight starts and steps: the weight a session starts from until one
  * was recorded, and what the − and + buttons add and take. A negative starting weight is help, as
- * the pull-up machine gives.
+ * the pull-up machine gives. A null start leaves the first weight blank. Zero means bodyweight.
  */
-data class ExerciseWeight(val startKg: Double, val stepKg: Double) {
+data class ExerciseWeight(val startKg: Double?, val stepKg: Double) {
     init {
-        require(startKg in StartWeightKg) { "An exercise starts at ${StartWeightKg.start} to ${StartWeightKg.endInclusive} kg." }
+        require(startKg == null || startKg in StartWeightKg) { "An exercise starts at ${StartWeightKg.start} to ${StartWeightKg.endInclusive} kg." }
         require(stepKg in StepKg) { "An exercise steps by ${StepKg.start} to ${StepKg.endInclusive} kg." }
     }
 }

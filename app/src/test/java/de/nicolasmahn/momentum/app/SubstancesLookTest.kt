@@ -172,6 +172,7 @@ class SubstancesLookTest {
 
         compose.onNodeWithTag("substance_settings_name").performTextReplacement("Evenings")
         click("substance_settings_icon_${ViewIcon.Drink.storageId}")
+        click("substance_settings_hues_more")
         click("substance_settings_hue_${ViewHue.Berry.storageId}")
         click("substance_settings_motif_${MoMotif.Food.storageId}")
         click("substance_settings_save")
@@ -221,6 +222,7 @@ class SubstancesLookTest {
         compose.onNodeWithTag("substance_settings_motif_unwatched").assertDoesNotExist()
         // The rule itself stands under "Counts toward the streak".
         click("substance_settings_tab_streak")
+        click("substance_settings_reward_options")
         compose.onNodeWithTag("substance_settings_mo_watches").assertExists()
     }
 }

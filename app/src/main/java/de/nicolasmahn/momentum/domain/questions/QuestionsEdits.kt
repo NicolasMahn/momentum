@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.domain.questions
 
 
 import de.nicolasmahn.momentum.domain.judgmentDayFor
+import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.AboutDay
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
@@ -15,7 +16,9 @@ import de.nicolasmahn.momentum.domain.checklist.freshId
 import de.nicolasmahn.momentum.domain.checklist.joining
 import de.nicolasmahn.momentum.domain.checklist.judgedBefore
 import de.nicolasmahn.momentum.domain.checklist.leaving
-import de.nicolasmahn.momentum.domain.checklist.starterHue
+import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
+import de.nicolasmahn.momentum.domain.starterHue
 import de.nicolasmahn.momentum.domain.checklist.withRules
 import java.time.LocalDate
 import kotlin.random.Random
@@ -179,23 +182,21 @@ fun AppState.addQuestions(view: QuestionsConfiguration, hidden: Set<String> = em
 
 /**
  * A questions view as a person starts one on [today]: the journal, about today, outside the
- * streak, still due on holiday, its reminder off at 09:00, in the first starter color no
- * checklist, no measurement and no questions view wears ([starterHue]), asking [question] alone
- * ([starterQuestion]). Its ID is one nothing names yet ([freshQuestionsId]). It is a one-time
- * copy; everything else is set with [QuestionsEdit]s, and the store writes the day it is created
- * over [today].
+ * streak, still due on holiday, its reminder off at 09:00, in a color chosen by [starterHue],
+ * asking [question] alone ([starterQuestion]). Its ID is one nothing names yet ([freshQuestionsId]).
+ * Everything else is set with [QuestionsEdit]s. The store writes the day it is created over [today].
  */
 fun AppState.starterQuestions(
     label: String,
     question: Question,
     today: LocalDate,
-    hidden: Set<String> = emptySet(),
+    visibility: FeatureVisibilitySettings = NewInstallationVisibility,
     random: Random = Random.Default,
 ): QuestionsConfiguration = QuestionsConfiguration(
-    id = freshQuestionsId(hidden, random),
+    id = freshQuestionsId(visibility.namedIds(LoggedViewKind.Questions), random),
     label = label,
     icon = ViewIcon.Journal,
-    hue = starterHue(worn = checklists.mapTo(HashSet()) { it.hue } + measurements.map { it.hue } + questions.map { it.hue }),
+    hue = starterHue(visibility),
     questions = listOf(question),
     about = Dated.always(AboutDay.Today),
     rewards = null,

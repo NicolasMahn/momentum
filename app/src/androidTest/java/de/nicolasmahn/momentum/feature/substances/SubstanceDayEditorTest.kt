@@ -14,8 +14,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import de.nicolasmahn.momentum.testing.assertInputEquals
-import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceLog
@@ -41,7 +41,7 @@ class SubstanceDayEditorTest {
     fun failedDaySaveKeepsTheFullMultiKindDraftRetryable() {
         var saveCalls = 0
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 SubstanceScreen(
                     onOpenSettings = {},
                     todayKey = Today,
@@ -81,7 +81,7 @@ class SubstanceDayEditorTest {
         var persistedState = AppState(substances = SubstanceSettings.Legacy)
         composeRule.setContent {
             var state by remember { mutableStateOf(AppState(substances = SubstanceSettings.Legacy)) }
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 SubstanceScreen(
                     onOpenSettings = {},
                     todayKey = Today,
@@ -148,7 +148,7 @@ class SubstanceDayEditorTest {
             var state by remember {
                 mutableStateOf(AppState(substances = SubstanceSettings.Legacy, substanceLogs = listOf(asked, alsoAsked, other)))
             }
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 SubstanceScreen(
                     onOpenSettings = {},
                     todayKey = Today,
@@ -180,7 +180,7 @@ class SubstanceDayEditorTest {
     @Test
     fun dirtyDateChangeRequiresAnExplicitStayOrDiscardDecision() {
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 SubstanceScreen(state = AppState(substances = SubstanceSettings.Legacy), onStateChange = { true }, todayKey = Today, onOpenSettings = {})
             }
         }
@@ -209,7 +209,7 @@ class SubstanceDayEditorTest {
     fun anUnsavedDraftSurvivesTheDayChangingAndStaysOnItsOwnDate() {
         var todayKey by mutableStateOf(Asked)
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 SubstanceScreen(state = AppState(substances = SubstanceSettings.Legacy), onStateChange = { true }, todayKey = todayKey, onOpenSettings = {})
             }
         }
@@ -229,7 +229,7 @@ class SubstanceDayEditorTest {
     fun anUntouchedScreenFollowsTheNewDay() {
         var todayKey by mutableStateOf(Asked)
         composeRule.setContent {
-            WorkoutTrackerTheme {
+            MomentumTestSurface {
                 SubstanceScreen(state = AppState(substances = SubstanceSettings.Legacy), onStateChange = { true }, todayKey = todayKey, onOpenSettings = {})
             }
         }

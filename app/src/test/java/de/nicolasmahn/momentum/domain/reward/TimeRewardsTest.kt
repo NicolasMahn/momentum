@@ -142,7 +142,8 @@ class TimeRewardsTest {
      * A week earns the tokens of every step it reaches, added up, judged against each step's
      * minutes on its Sunday: nothing below the goal, the first step's at the goal, the same
      * between two steps, the next step's more at the next, and all of them past the last. The
-     * token page counts toward the next step's minutes, and at the last step toward its own.
+     * token page counts toward the next step's minutes, names the steps already reached, and goes on
+     * counting past the last.
      */
     @Test fun aWeekEarnsTheTokensOfEveryStepItReaches() {
         // Sixty, ninety, 120 and 240 minutes adding one, one, two and one, into a bank that could hold every token beside the one it starts with.
@@ -156,24 +157,24 @@ class TimeRewardsTest {
         assertEquals(0, passesAfter(59))
         assertEquals(MoTokenProgress(59, 60), nextToken(59))
         assertEquals(2, passesAfter(60))
-        assertEquals(MoTokenProgress(60, 90), nextToken(60))
+        assertEquals(MoTokenProgress(60, 90, reached = listOf(60)), nextToken(60))
         assertEquals(2, passesAfter(89))
-        assertEquals(MoTokenProgress(89, 90), nextToken(89))
+        assertEquals(MoTokenProgress(89, 90, reached = listOf(60)), nextToken(89))
         assertEquals(3, passesAfter(90))
-        assertEquals(MoTokenProgress(90, 120), nextToken(90))
+        assertEquals(MoTokenProgress(90, 120, reached = listOf(60, 90)), nextToken(90))
         assertEquals(3, passesAfter(119))
         assertEquals(5, passesAfter(120))
-        assertEquals(MoTokenProgress(120, 240), nextToken(120))
+        assertEquals(MoTokenProgress(120, 240, reached = listOf(60, 90, 120)), nextToken(120))
         assertEquals(5, passesAfter(239))
         assertEquals(6, passesAfter(240))
-        assertEquals(MoTokenProgress(240, 240), nextToken(240))
+        assertEquals(MoTokenProgress(240, 240, reached = listOf(60, 90, 120)), nextToken(240))
         assertEquals(6, passesAfter(500))
-        assertEquals(MoTokenProgress(240, 240), nextToken(500))
+        assertEquals(MoTokenProgress(500, 240, reached = listOf(60, 90, 120)), nextToken(500))
 
         // One step alone: the goal earns its tokens, twice the goal earns nothing more, and the token page has no further token to count toward.
         val once = history(2L to 120).joined().edited(TimeEdit.SetTokenSteps(steps(100 to 1)), day = 0)
         assertEquals(2, streak(once, 7).piano()?.passes)
-        assertEquals(MoTokenProgress(60, 60), streak(once, 3).piano()?.nextToken)
+        assertEquals(MoTokenProgress(120, 60), streak(once, 3).piano()?.nextToken)
         assertEquals(MoTokenProgress(45, 60), streak(history(2L to 45).joined().edited(TimeEdit.SetTokenSteps(steps(100 to 1)), day = 0), 3).piano()?.nextToken)
         assertEquals(4, streak(history(2L to 60).joined().edited(TimeEdit.SetBankSize(9), TimeEdit.SetTokenSteps(steps(100 to 3)), day = 0), 7).piano()?.passes)
         // A bank that holds them covers every gap: nothing of sixty is four gaps, four of its six tokens.
@@ -188,8 +189,8 @@ class TimeRewardsTest {
         fun week(minutes: Int) = history(2L to minutes, view = fortyFive).joined().edited(TimeEdit.SetTokenSteps(steps(100 to 1, 150 to 2)), day = 0)
         assertEquals(2, streak(week(67), 7).piano()?.passes)
         assertEquals(3, streak(week(68), 7).piano()?.passes)
-        assertEquals(MoTokenProgress(67, 68), streak(week(67), 3).piano()?.nextToken)
-        assertEquals(MoTokenProgress(68, 68), streak(week(68), 3).piano()?.nextToken)
+        assertEquals(MoTokenProgress(67, 68, reached = listOf(45)), streak(week(67), 3).piano()?.nextToken)
+        assertEquals(MoTokenProgress(68, 68, reached = listOf(45)), streak(week(68), 3).piano()?.nextToken)
     }
 
     /**
@@ -212,8 +213,8 @@ class TimeRewardsTest {
         assertEquals(6, streak(lowered, 21).piano()?.passes)
         assertEquals(7, streak(lowered, 28).piano()?.passes)
         // On the Thursday after, the token page counts toward the week's last step as its Sunday will have it.
-        assertEquals(MoTokenProgress(120, 120), streak(twoGoalsAWeek, 17).piano()?.nextToken)
-        assertEquals(MoTokenProgress(60, 60), streak(lowered, 17).piano()?.nextToken)
+        assertEquals(MoTokenProgress(120, 120, reached = listOf(60)), streak(twoGoalsAWeek, 17).piano()?.nextToken)
+        assertEquals(MoTokenProgress(120, 60), streak(lowered, 17).piano()?.nextToken)
         // Seen from the end, every day is judged as it was: only the bank differs.
         assertEquals(streak(twoGoalsAWeek, 28).history, streak(lowered, 28).history)
         // Saved on a Monday, the week before still earns by the steps its Sunday had.
@@ -247,8 +248,8 @@ class TimeRewardsTest {
         // Five at the goal, one at 200 %, five at 300 %: a week short of the goal spends the one it started with, then 6, 7 and 12.
         val falling = steps(100 to 5, 200 to 1, 300 to 5)
         assertEquals(listOf(0, 6, 6, 7, 7, 12, 12), listOf(59, 60, 119, 120, 179, 180, 1000).map { passes(falling, it) })
-        assertEquals(MoTokenProgress(150, 180), nextToken(falling, 150))
-        assertEquals(MoTokenProgress(180, 180), nextToken(falling, 180))
+        assertEquals(MoTokenProgress(150, 180, reached = listOf(60, 120)), nextToken(falling, 150))
+        assertEquals(MoTokenProgress(180, 180, reached = listOf(60, 120)), nextToken(falling, 180))
         // Twenty-five is the most a week can earn, and a bank holds no more than its size.
         val most = steps(100 to 5, 200 to 5, 300 to 5, 400 to 5, 500 to 5)
         assertEquals(26, passes(most, 300))
@@ -258,8 +259,8 @@ class TimeRewardsTest {
         val close = steps(100 to 1, 101 to 2, 102 to 3)
         assertEquals(1 + 1, passes(close, 1, view = oneMinute))
         assertEquals(1 + 1 + 2 + 3, passes(close, 2, view = oneMinute))
-        assertEquals(MoTokenProgress(1, 2), nextToken(close, 1, view = oneMinute))
-        assertEquals(MoTokenProgress(2, 2), nextToken(close, 2, view = oneMinute))
+        assertEquals(MoTokenProgress(1, 2, reached = listOf(1)), nextToken(close, 1, view = oneMinute))
+        assertEquals(MoTokenProgress(2, 2, reached = listOf(1)), nextToken(close, 2, view = oneMinute))
         // The default steps, and each number of tokens a week a bank once stored, earn what they earned.
         assertEquals(listOf(0, 2, 2, 3, 3), listOf(59, 60, 119, 120, 300).map { passes(DefaultTokenSteps, it) })
         (1..5).forEach { number ->
@@ -418,7 +419,7 @@ class TimeRewardsTest {
         assertEquals(MoStreakStanding(passes = 2, passCapacity = 3, nextToken = MoTokenProgress(55, 60), openToday = true, keptToday = true), streak(someToday, 13).piano())
         // The goal reached, nothing is open and the next token is the week's second.
         val reached = history(2L to 60, 9L to 45, 13L to 15).joined()
-        assertEquals(MoStreakStanding(passes = 2, passCapacity = 3, nextToken = MoTokenProgress(60, 120), openToday = false, keptToday = true), streak(reached, 13).piano())
+        assertEquals(MoStreakStanding(passes = 2, passCapacity = 3, nextToken = MoTokenProgress(60, 120, reached = listOf(60)), openToday = false, keptToday = true), streak(reached, 13).piano())
         // A measurement of the same ID is another view with another bank.
         val waist = testMadeMeasurement(id = piano.id)
         assertEquals(streak(joined, 13).piano(), streak(joined.copy(measurements = joined.measurements + waist), 13).piano())

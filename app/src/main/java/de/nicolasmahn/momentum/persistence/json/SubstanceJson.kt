@@ -7,6 +7,7 @@ import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.parseCheckpointTime
 import de.nicolasmahn.momentum.domain.substance.OwnSubstance
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceCheckIn
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
@@ -19,7 +20,7 @@ import org.json.JSONObject
 internal fun JSONObject.decodeSubstanceSettings(): SubstanceSettings {
     requireFields(
         required = setOf("mo", "tracked", "own", "stayingAway", "checkIn", "rewards", "whenAway", "goal", "exceptionsOnly"),
-        optional = setOf(SubstancesLabelField, SubstancesIconField, SubstancesHueField),
+        optional = setOf(SubstancesLabelField, SubstancesIconField, SubstancesHueField, StayAwayWeekdaysField),
     )
     val checkIn = getJSONObject("checkIn").apply { requireFields(required = setOf("remind", "at")) }
     return SubstanceSettings(
@@ -27,6 +28,7 @@ internal fun JSONObject.decodeSubstanceSettings(): SubstanceSettings {
         tracked = array("tracked").ids("A substance is tracked once"),
         own = array("own").objects().map { it.decodeOwnSubstance() },
         stayingAway = decodeStance("stayingAway"),
+        stayAwayTargets = addedCollection(StayAwayWeekdaysField).decodeSchedules(),
         checkIn = SubstanceCheckIn(
             remind = checkIn.get("remind") as? Boolean ?: error("remind must be a Boolean"),
             at = parseCheckpointTime(checkIn.text("at")) ?: error("Unknown check-in time"),
@@ -72,6 +74,43 @@ private fun Dated<Set<String>>.encodeStance(order: (Set<String>) -> List<String>
     }
 }
 
+/** No revisions means every stance applies daily, including in backups from before weekday selection. */
+private fun JSONArray.decodeSchedules(): Dated<Map<String, StayAwayPlan>> {
+    if (length() == 0) return Dated.always(emptyMap())
+    return Dated(objects().map { revision ->
+        revision.requireFields(required = setOf("days"), optional = setOf(WeeklyCountsField, "from"))
+        val days = revision.getJSONObject("days")
+        val schedules = buildMap<String, StayAwayPlan> {
+            days.keys().forEach { id ->
+                val fixed = days.array(id).decodeWeekdays()
+                put(id, StayAwayPlan(fixed.size, fixed))
+            }
+            revision.addedCollection(WeeklyCountsField).objects().forEach { entry ->
+                entry.requireFields(required = setOf("id", "count"))
+                val id = entry.text("id")
+                val existing = get(id)
+                require(existing == null || existing.flexible == 0) { "Duplicate weekly count" }
+                val plan = StayAwayPlan(wholeNumber(entry.get("count")), existing?.fixed.orEmpty())
+                require(plan.flexible > 0) { "A weekly count adds at least one flexible day" }
+                put(id, plan)
+            }
+        }
+        Dated.Revision(schedules, revision.date("from"))
+    }).also { require(it.isDated || it.current.isNotEmpty()) }
+}
+
+private fun Dated<Map<String, StayAwayPlan>>.encodeSchedules(): JSONArray = JSONArray().apply {
+    if (isDated || current.isNotEmpty()) revisions.forEach { revision ->
+        val days = JSONObject()
+        val weekly = JSONArray()
+        revision.value.toSortedMap().forEach { (id, plan) ->
+            if (plan.fixed.isNotEmpty()) days.put(id, plan.fixed.encodeWeekdays())
+            if (plan.flexible > 0) weekly.put(JSONObject().put("id", id).put("count", plan.daysPerWeek))
+        }
+        put(JSONObject().putOptional("from", revision.from?.toString()).put("days", days).put(WeeklyCountsField, weekly))
+    }
+}
+
 private fun JSONObject.decodeOwnSubstance(): OwnSubstance {
     requireFields(required = setOf("id", "label", "unit"))
     return OwnSubstance(
@@ -99,6 +138,7 @@ internal fun encodeSubstanceSettings(settings: SubstanceSettings): JSONObject = 
         },
     )
     .put("stayingAway", settings.stayingAway.encodeStance { stance -> settings.all.map { it.id }.filter { it in stance } })
+    .put(StayAwayWeekdaysField, settings.stayAwayTargets.encodeSchedules())
     .put("checkIn", JSONObject().put("remind", settings.checkIn.remind).put("at", settings.checkIn.at.toString()))
     .put("rewards", settings.rewards?.encode() ?: JSONObject.NULL)
     .put("whenAway", settings.whenAway.encode { it.storageId })

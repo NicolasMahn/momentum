@@ -119,7 +119,7 @@ class MadeQuestionsTest {
         assertEquals(today, starter.madeOn)
         assertTrue(starter.id.matches(Regex("qst_[a-z2-9]{4}")))
         // A hidden entry names an ID too: it is never drawn.
-        assertEquals("qst_bbbb", AppState().withEating().starterQuestions("Questions", question, today, hidden = setOf("qst_aaaa"), random = Repeating(0, 1)).id)
+        assertEquals("qst_bbbb", AppState().withEating().starterQuestions("Questions", question, today, visibility = FeatureVisibilitySettings(hiddenQuestions = setOf("qst_aaaa")), random = Repeating(0, 1)).id)
     }
 
     /** The color is the first starter color nothing wears, over checklists, measurements and questions views together. */

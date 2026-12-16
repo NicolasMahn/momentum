@@ -60,7 +60,6 @@ import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.activityRules
-import de.nicolasmahn.momentum.domain.activity.asksDuration
 import de.nicolasmahn.momentum.domain.activity.nextRoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.mo.MoWeekProgress
@@ -70,6 +69,7 @@ import de.nicolasmahn.momentum.feature.logactivity.gym.GymWorkoutEditor
 import de.nicolasmahn.momentum.feature.logactivity.gym.sessionFor
 import de.nicolasmahn.momentum.feature.logactivity.gym.unfoldingFrom
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordingPage
+import de.nicolasmahn.momentum.feature.logactivity.route.RouteBetaPill
 import de.nicolasmahn.momentum.feature.logactivity.route.RoutePanel
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecordingService
@@ -132,8 +132,10 @@ internal fun ActivityLogScreen(
     val openDay = selectedRoutineDayId
         ?.let { dayId -> rules.activityOfDay(dayId)?.let { activity -> OpenRoutineDay(activity, requireNotNull(activity.day(dayId))) } }
         ?.takeIf { (activity, day) -> (hasRoutine && activity.id == selectedActivityId && !day.removed) || state.sessionFor(activity, day, selectedDateKey) != null }
-    // Each activity says whether its log asks how long it took.
-    val logsDuration = rules.asksDuration(openDay?.activity ?: selectedActivity)
+    // A session opened from history can belong to a removed sport. A name under Other can
+    // also resolve to an existing sport, just as it does when the entry is saved.
+    val durationActivity = openDay?.activity ?: selectedActivity ?: rules.activityNamed(nameText)
+    val logsDuration = rules.logsDurationFor(durationActivity)
     // Without the field nothing typed is read: text the form still holds from before the setting
     // was switched off, or from the session it opened, neither blocks a save nor reaches one.
     val typedDuration = if (logsDuration) durationText else ""
@@ -514,6 +516,7 @@ internal fun ActivityLogScreen(
                                 badgeContentColor = look.contentColor,
                                 onClick = { startRecording(activity) },
                                 testTag = "activity_route_start",
+                                pill = { RouteBetaPill(Modifier.testTag("activity_route_beta")) },
                             ) { Icon(imageVector = Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(28.dp)) }
                         } else {
                             LogStartCard(

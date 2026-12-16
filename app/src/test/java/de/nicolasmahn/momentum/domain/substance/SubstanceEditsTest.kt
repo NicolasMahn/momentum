@@ -6,6 +6,7 @@ import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
+import java.time.DayOfWeek
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +33,74 @@ class SubstanceEditsTest {
         SubstanceEdit.SetExceptionsOnly(false),
         SubstanceEdit.SetRewardRules(5, 7),
     )
+
+    @Test
+    fun weeklyGoalsAreOptInAndDoNotRestartAPausedStreak() {
+        val tracked = SubstanceSettings(tracked = setOf(cannabis, alcohol))
+        val sunday = StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))
+        val first = tracked.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, sunday), today)
+        assertEquals(SubstanceGoal.StayingAway, first.activeGoalOn(today))
+        assertEquals(sunday, first.stayAwayTarget(cannabis))
+        assertEquals(tracked, first.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, null), today))
+
+        val paused = first.applyEdit(SubstanceEdit.SetGoal(null), today)
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan(3)), today)
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(alcohol, StayAwayPlan.Daily), today)
+        assertNull(paused.activeGoalOn(today))
+        assertEquals(StayAwayPlan(3), paused.stayAwayTarget(cannabis))
+        assertEquals(StayAwayPlan.Daily, paused.stayAwayTarget(alcohol))
+    }
+
+    @Test
+    fun settingAWeeklyGoalEndsDailyLoggingWithoutChangingEarlierDays() {
+        val logging = SubstanceSettings(tracked = setOf(cannabis)).joiningStreak(today.minusWeeks(1))
+        val planned = logging.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan(2)), today)
+        assertEquals(SubstanceGoal.Logging, planned.activeGoalOn(yesterday))
+        assertEquals(SubstanceGoal.StayingAway, planned.activeGoalOn(today))
+        val cleared = planned.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, null), today.plusWeeks(1))
+        assertEquals(SubstanceGoal.StayingAway, cleared.activeGoalOn(today))
+        assertNull(cleared.activeGoalOn(today.plusWeeks(1)))
+        assertTrue(cleared.isTracked(cannabis))
+    }
+
+    @Test
+    fun untrackingTheLastWeeklyGoalClosesTheStreakAndKeepsEarlierRules() {
+        val settings = SubstanceSettings(tracked = setOf(cannabis))
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan(3)), today.minusWeeks(1))
+        val empty = settings.applyEdit(SubstanceEdit.Track(cannabis, false), today)
+        assertNull(empty.goalOn(today))
+        assertEquals(SubstanceGoal.StayingAway, empty.activeGoalOn(yesterday))
+        assertEquals(settings.stayAwayTargets.on(yesterday), empty.stayAwayTargets.on(yesterday))
+    }
+
+    @Test
+    fun reselectingOrReplacingTheOnlySubstanceKeepsDailyLogging() {
+        val logging = SubstanceSettings(tracked = setOf(coffee)).joiningStreak(today.minusWeeks(1))
+        for (id in listOf(coffee, alcohol)) {
+            val edits = listOf(SubstanceEdit.Track(coffee, false), SubstanceEdit.Track(id, true))
+            val expected = logging.copy(tracked = setOf(id))
+            assertEquals(expected, logging.applyingEdits(edits, today))
+            assertEquals(expected, AppState(substances = logging).applyingSubstanceEdits(edits, today).substances)
+        }
+    }
+
+    @Test
+    fun weekdaysChangeFromSaveDayAndEndWithTheStance() {
+        val sundays = judged.applyEdit(SubstanceEdit.SetStayAwayDays(alcohol, setOf(DayOfWeek.SUNDAY)), today)
+        assertTrue(alcohol in sundays.stayingAwayOn(yesterday))
+        assertFalse(alcohol in sundays.stayingAwayOn(today))
+        assertTrue(alcohol in sundays.stayingAwayOn(today.plusDays(5)))
+        assertTrue(sundays.hasGoalOn(today)) // Logging still asks every day.
+        assertEquals(judged, sundays.applyEdit(SubstanceEdit.SetStayAwayDays(alcohol, DayOfWeek.entries.toSet()), today))
+        assertThrows(IllegalArgumentException::class.java) { sundays.applyEdit(SubstanceEdit.SetStayAwayDays(alcohol, emptySet()), today) }
+
+        val later = today.plusWeeks(1)
+        val untracked = sundays.applyEdit(SubstanceEdit.Track(alcohol, false), later)
+        assertFalse(alcohol in untracked.stayingAwayOn(today))
+        assertTrue(alcohol in untracked.stayingAwayOn(today.plusDays(5)))
+        assertTrue(untracked.stayAwayTargets.current.isEmpty())
+        assertTrue(sundays.applyEdit(SubstanceEdit.StayAway(alcohol, false), later).stayAwayTargets.current.isEmpty())
+    }
 
     /** The look judges no day: it applies at once, dates nothing, and a name taken back leaves the app's own word. */
     @Test
@@ -146,10 +215,10 @@ class SubstanceEditsTest {
             listOf(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway)) + SubstanceSettings.Legacy.tracked.map { SubstanceEdit.StayAway(it, false) },
             today.minusDays(10),
         )
-        assertFalse(nothing.asksOn(today))
-        assertTrue(nothing.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today).asksOn(today))
+        assertFalse(nothing.hasGoalOn(today))
+        assertTrue(nothing.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today).hasGoalOn(today))
         val chosen = nothing.applyEdit(SubstanceEdit.StayAway(cannabis, true), today)
-        assertFalse(chosen.asksOn(yesterday))
-        assertTrue(chosen.asksOn(today))
+        assertFalse(chosen.hasGoalOn(yesterday))
+        assertTrue(chosen.hasGoalOn(today))
     }
 }

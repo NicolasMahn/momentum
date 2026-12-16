@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.app
 
+import android.Manifest
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,13 +17,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.time.currentDateKey
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
+import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.testing.appString
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -29,11 +34,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * The check-in is switched on and Logging chosen in Settings, "None yesterday" logs the day, and the
- * Substances tile wears the badge a joined checklist's does. The stored state is the proof: the
- * choices change only when Save says so, and the day is kept by being logged, not by what it holds.
- */
+/** Daily logging can be turned on explicitly and survives changes to the reminder. */
 class SubstanceCheckInFlowTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -53,12 +54,35 @@ class SubstanceCheckInFlowTest {
     }
 
     @Test
-    fun theCheckInAndTheStreakAreSwitchedOnAndNoneTodayEarnsTheBadge() {
+    fun withNoGoalsTheSwitchOptsIntoDailyLogging() {
+        state = AppState(substances = SubstanceSettings(tracked = SubstanceSettings.Legacy.tracked))
         setApp()
-        val today = LocalDate.parse(currentDateKey())
+        composeRule.onNodeWithTag("home_settings").performClick()
+        composeRule.onNodeWithTag("settings_group_substances").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_tab_streak").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOff().performClick()
+        composeRule.onNodeWithTag("substance_settings_only_uses").assertDoesNotExist()
+        composeRule.onNodeWithTag("substance_settings_save").performClick()
+        composeRule.runOnIdle {
+            assertEquals(SubstanceGoal.Logging, state.substances.activeGoalOn(LocalDate.parse(currentDateKey())))
+            assertTrue(state.substances.stayingAway.current.isEmpty())
+        }
+    }
 
-        // Until the switches are on, the tile is plainly outside the streak.
-        assertNoTileStatus("home_substances")
+    @Test
+    fun changingRemindersPreservesAnExistingLoggingStreak() {
+        // This flow edits a reminder. A clean install would open the system permission dialog over the streak tab.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val today = LocalDate.parse(currentDateKey())
+        val logging = SubstanceSettings.Legacy.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today)
+        state = AppState(substances = logging)
+        setApp()
+
+        // An existing logging streak keeps its rule when only reminder and holiday settings change.
+        assertTileStatus("home_substances", appString(R.string.app_home_task_open))
         composeRule.onNodeWithTag("home_settings").performClick()
         composeRule.onNodeWithTag("settings_group_substances").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings").assertIsDisplayed()
@@ -67,11 +91,13 @@ class SubstanceCheckInFlowTest {
         composeRule.onNodeWithTag("substance_settings_tab_reminders").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_reminder").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_tab_streak").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_goal_logging").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_goal_logging").assertIsSelected()
+        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOn().performClick()
+        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOff().performClick()
+        composeRule.onNodeWithTag("substance_settings_count_goals").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("substance_settings_reward_options").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_away_excused").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_away_excused").assertIsSelected()
-        composeRule.runOnIdle { assertEquals(SubstanceSettings.Legacy, state.substances) }
+        composeRule.runOnIdle { assertEquals(logging, state.substances) }
         composeRule.onNodeWithTag("substance_settings_save").performClick()
         composeRule.runOnIdle {
             assertTrue(state.substances.checkIn.remind)
@@ -81,7 +107,7 @@ class SubstanceCheckInFlowTest {
 
         // Before the first logging record, reminder and reward settings create no completion.
         Espresso.pressBack()
-        assertNoTileStatus("home_substances")
+        assertTileStatus("home_substances", appString(R.string.app_home_task_open))
 
         // The screen opens on yesterday, and "None yesterday" logs it; the day logged is the coin: kept,
         // as Substances' day is never "done".
@@ -116,14 +142,5 @@ class SubstanceCheckInFlowTest {
             hasContentDescription(description) and hasAnyAncestor(hasTestTag(tag)),
             useUnmergedTree = true,
         ).assertExists()
-    }
-
-    private fun assertNoTileStatus(tag: String) {
-        listOf(R.string.app_home_task_open, R.string.app_home_task_kept).forEach { status ->
-            composeRule.onNode(
-                hasContentDescription(appString(status)) and hasAnyAncestor(hasTestTag(tag)),
-                useUnmergedTree = true,
-            ).assertDoesNotExist()
-        }
     }
 }

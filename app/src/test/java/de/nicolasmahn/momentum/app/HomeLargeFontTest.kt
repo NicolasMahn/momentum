@@ -79,6 +79,14 @@ class HomeLargeFontTest {
 
     @Test
     @Config(qualifiers = "de-w320dp-h700dp-xxhdpi")
+    fun theHabitsExampleAndSettingsReadWholeAtDoubleFontSize() {
+        val titles = listOf("Abendroutine", "Gewicht", "Lesen")
+        showHome(titles, fontScale = 2f)
+        (titles + "Einstellungen").forEach(::assertWhole)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w320dp-h700dp-xxhdpi")
     fun namesAndButtonsReadWholeOnANarrowPhoneWithALargeFont() {
         showHome(listOf("Supplements", "Substanzen"), fontScale = 1.3f)
         listOf("Supplements", "Substanzen", "Statistik", "Einstellungen").forEach(::assertWhole)

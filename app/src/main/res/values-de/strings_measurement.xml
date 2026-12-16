@@ -70,7 +70,6 @@
     <string name="measurement_statistics_caption_nothing">%s · noch nichts erfasst</string>
 
     <!-- Settings: making a measurement, and the page of one a person made. This is the title of its setup. -->
-    <string name="measurement_settings_new">Neuer Messwert</string>
     <!-- The name a new measurement starts with until one is typed. -->
     <string name="measurement_new_label">Messwert</string>
     <string name="measurement_setup_create">Messwert erstellen</string>
@@ -79,16 +78,18 @@
     <string name="measurement_setup_discard_message">Nichts wird gespeichert, bis du ihn erstellst.</string>
     <!-- The field for what is shown after the number, such as cm or %. It may stay empty. -->
     <string name="measurement_settings_unit">Einheit (optional)</string>
+    <string name="measurement_settings_no_unit">Keine Einheit</string>
+    <string name="measurement_settings_choose_unit">Einheit wählen</string>
     <!-- Takes the unit field's label while what was typed cannot be a unit. %d: the most characters a unit may have. -->
     <string name="measurement_settings_unit_invalid">Höchstens %d Zeichen, ohne Zeilenumbruch</string>
     <!-- The field for what the − and + buttons on the measurement's screen add and take, a number such as 0.5. -->
     <string name="measurement_settings_step">Schrittweite von − und +</string>
     <!-- Takes the step field's label while what was typed is no step. %1$d: the largest step; %2$d: the most decimal places it may have. -->
     <string name="measurement_settings_step_invalid">Über 0, bis %1$d, höchstens %2$d Nachkommastellen</string>
-    <!-- The part of a measurement's settings page and the step of its setup that hold its unit and its step, between Look and Reminders. -->
+    <!-- The part of a measurement's settings page and the step of its setup that hold its unit and its trend line, between Look and Reminders. -->
     <string name="measurement_settings_unit_part">Einheit</string>
     <string name="measurement_settings_still_by_week">Diese Tage zählen noch innerhalb einer Woche, Montag bis Sonntag. Ändere eine Zahl und speichere, dann zählen sie ab heute über Wochen hinweg.</string>
-    <!-- Under the unit and the step: what changing the unit does not do. -->
+    <!-- Under the unit: what changing it does not do. -->
     <string name="measurement_settings_unit_note">Die Einheit zu ändern rechnet nichts um: Die Zahlen bleiben, wie sie erfasst wurden.</string>
     <!-- Above the choice of how many days a measurement's trend line follows. -->
     <string name="measurement_settings_trend">Trendlinie</string>

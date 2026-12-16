@@ -71,10 +71,9 @@ internal fun rememberBackupPresentation(status: BackupStatus): BackupPresentatio
 internal fun BackupWarning(status: BackupStatus, onOpenSettings: () -> Unit) {
     val presentation = rememberBackupPresentation(status)
     val message = when (presentation) {
-        BackupPresentation.NeedsSetup -> R.string.settings_backup_warning_setup
         BackupPresentation.Delayed -> R.string.settings_backup_warning_delayed
         BackupPresentation.Failed -> R.string.settings_backup_warning_failed
-        BackupPresentation.BackingUp, BackupPresentation.Verified -> return
+        BackupPresentation.NeedsSetup, BackupPresentation.BackingUp, BackupPresentation.Verified -> return
     }
     val failure = presentation == BackupPresentation.Failed
     Surface(

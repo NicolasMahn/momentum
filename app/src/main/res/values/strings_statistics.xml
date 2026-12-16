@@ -154,9 +154,13 @@
     <string name="statistics_export_activity_routine">- %s routine, days taken in turn:</string>
     <!-- %1$s: the routine day; %2$s: its exercises. -->
     <string name="statistics_export_routine_day">- %1$s: %2$s</string>
-    <!-- %1$s: exercise; %2$d: sets; %3$d to %4$d: reps; %5$s: starting weight; %6$s: step. -->
-    <string name="statistics_export_exercise_weight">%1$s, %2$d sets of %3$d to %4$d reps, started at %5$s %7$s, steps of %6$s %7$s</string>
-    <string name="statistics_export_exercise">%1$s, %2$d sets of %3$d to %4$d reps</string>
+    <plurals name="statistics_export_exercise">
+        <item quantity="one">%1$s, %2$d set of %3$d to %4$d reps</item>
+        <item quantity="other">%1$s, %2$d sets of %3$d to %4$d reps</item>
+    </plurals>
+    <!-- %1$s: the exercise and its target; then the weights; last: their unit. -->
+    <string name="statistics_export_exercise_step">%1$s, steps of %2$s %3$s</string>
+    <string name="statistics_export_exercise_weight">%1$s, started at %2$s %4$s, steps of %3$s %4$s</string>
     <string name="statistics_export_activity_header">| Date | Activity | Result |</string>
     <!-- %1$s: the activity; %2$s: the routine day. -->
     <string name="statistics_export_session">%1$s, %2$s</string>
@@ -214,8 +218,11 @@
     <string name="statistics_export_question">- %1$s: %2$s.</string>
     <string name="statistics_export_questions_title">- Questions:</string>
     <!-- Substances. -->
+    <string name="statistics_export_substances_off">Substances do not count toward the streak.</string>
     <string name="statistics_export_substances_logging">each day logged the morning after, with its uses or \"none\". Any record keeps the day.</string>
-    <string name="statistics_export_substances_staying_away">each day logged the morning after, with its uses or \"none\". A day with a use of a substance stayed away from is missed.</string>
+    <string name="statistics_export_substances_staying_away">Checked the next day. A day without use counts without an entry. Required weekdays count toward the Monday–Sunday total.</string>
+    <string name="statistics_export_substances_check_in">Checked the next day. A day without use needs an entry to count. Required weekdays count toward the Monday–Sunday total.</string>
+    <string name="statistics_export_substance_days">%1$s (%2$s)</string>
     <string name="statistics_export_staying_away">- Staying away from: %s.</string>
     <string name="statistics_export_just_tracking">- Just tracking: %s.</string>
     <string name="statistics_export_check_in">- Check-in: %s.</string>

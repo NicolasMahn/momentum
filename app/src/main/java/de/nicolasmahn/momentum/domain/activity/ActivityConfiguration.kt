@@ -65,11 +65,9 @@ data class ActivityConfiguration(
     val activities: List<ListedActivity>,
     val mo: TrackerMoPolicy = TrackerMoPolicy(enabled = true),
     /**
-     * Whether logging asks how long it took, for an activity that says nothing of its own
-     * ([ListedActivity.logsDuration]): the answer one switch gave for all of them, before each
-     * could be asked, and still the answer for a name typed under Other, which is no activity
-     * with settings. Nothing sets it any more; it stays so that no activity lost its field when
-     * the question moved to the activity. Read [asksDuration], never this.
+     * The default for an activity without its own choice. It decides what the screen offers and
+     * nothing else: a duration an entry or a session already holds stays with it either way, and
+     * no day, week or token is judged by one.
      */
     val logsDuration: Boolean = false,
     /** The unit routes are measured in, on every screen that shows one. */
@@ -96,6 +94,8 @@ data class ActivityConfiguration(
         val exerciseIds = activities.flatMap { activity -> activity.routine?.days.orEmpty().flatMap { day -> day.exercises.map { it.id } } }
         require(exerciseIds.distinct().size == exerciseIds.size) { "Two exercises share an ID." }
     }
+
+    fun logsDurationFor(activity: ListedActivity?): Boolean = activity?.duration?.enabled ?: logsDuration
 
     /** The one ID Activity is stored under ([ActivityViewId]); there is no second configuration of its kind. */
     override val id: String get() = ActivityViewId
@@ -296,13 +296,6 @@ data class ActivityTokenSteps(val steps: List<ActivityTokenStep>) {
 }
 
 /**
- * Whether logging [activity] asks how long it took: what it says itself, or, where it says
- * nothing, what all activities did before each could be asked. A name typed under Other is no
- * listed activity (null) and is asked that same older answer.
- */
-fun ActivityConfiguration.asksDuration(activity: ListedActivity?): Boolean = activity?.logsDuration ?: logsDuration
-
-/**
  * One activity a person lists: what it is called, the icon it wears, which decides its color
  * through Activity's presentation, and its routine if it has one ([routine]), the days and
  * exercises a session of it is recorded by. A later part of an activity, a timer, a map or notes,
@@ -318,13 +311,7 @@ data class ListedActivity(
     val routine: Routine? = null,
     /** Whether the activity is recorded with GPS: today's log of it starts a recording of the route, as running or cycling does. */
     val recordsRoute: Boolean = false,
-    /**
-     * Whether logging the activity asks how long it took; null while it was never said for this
-     * activity, which then does what all of them did ([ActivityConfiguration.asksDuration]). It
-     * decides what the screen offers and nothing else: a duration an entry or a session already
-     * holds stays with it either way, and no day, week or token is judged by one.
-     */
-    val logsDuration: Boolean? = null,
+    val duration: DurationLogging = DurationLogging.Default,
 ) {
     init {
         requireId(id)
@@ -337,6 +324,13 @@ data class ListedActivity(
     fun day(dayId: String): RoutineDay? = routine?.day(dayId)
 
     fun exercise(exerciseId: String): RoutineExercise? = routine?.exercise(exerciseId)
+}
+
+/** Existing activities follow the tracker setting until a person chooses otherwise. */
+enum class DurationLogging(val storageId: String, val enabled: Boolean?) {
+    Default("default", null),
+    On("on", true),
+    Off("off", false),
 }
 
 /** The routine day next in turn for this activity, by its own sessions among [sessions]; null while it offers no routine. */
@@ -395,6 +389,8 @@ const val DefaultActivityAwayDays = 2
 
 const val DefaultActivityBankSize = 3
 
+val DefaultActivityHue = ViewHue.Green
+
 /** The IDs of the seeded activities: the gym, which the first tile always was, and the three activities beside it. */
 const val GymActivityId = "gym"
 const val BoulderingActivityId = "bouldering"
@@ -419,7 +415,7 @@ data class ActivityLabels(
 fun newInstallationActivity(label: String) = ActivityConfiguration(
     label = label,
     icon = ViewIcon.Hiking,
-    hue = ViewHue.Green,
+    hue = DefaultActivityHue,
     week = Dated.always(WeekPlan(listOf(PlannedDay(DayOfWeek.MONDAY), PlannedDay(DayOfWeek.WEDNESDAY), PlannedDay(DayOfWeek.FRIDAY)))),
     whenAway = Dated.always(WhenAway.LowerTarget),
     awayDays = Dated.always(DefaultActivityAwayDays),
@@ -436,7 +432,7 @@ fun newInstallationActivity(label: String) = ActivityConfiguration(
 fun defaultActivityConfiguration(labels: ActivityLabels) = ActivityConfiguration(
     label = labels.activity,
     icon = ViewIcon.Hiking,
-    hue = ViewHue.Green,
+    hue = DefaultActivityHue,
     week = Dated.always(DefaultActivityWeek),
     whenAway = Dated.always(WhenAway.LowerTarget),
     awayDays = Dated.always(DefaultActivityAwayDays),
