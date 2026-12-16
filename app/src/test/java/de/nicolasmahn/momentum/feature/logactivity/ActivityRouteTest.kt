@@ -4,9 +4,11 @@ import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import android.content.pm.PackageManager
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -14,6 +16,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.Density
+import de.nicolasmahn.momentum.core.ui.MomentumWindow
+import de.nicolasmahn.momentum.core.ui.WindowFold
+import de.nicolasmahn.momentum.core.ui.assertWordsFit
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
@@ -37,6 +43,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h1600dp-xhdpi")
@@ -179,6 +186,41 @@ class ActivityRouteTest {
             click("activity_route_back")
             compose.onNodeWithTag("activity_route_panel").assertIsDisplayed()
             assertEquals(true, page.open)
+        } finally {
+            recorder.clear()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w580dp-h742dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun germanRecordingActionsFitOnOneBookPage() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, true)
+        val recorder = RouteRecorder.of(app)
+        recorder.clear()
+        try {
+            compose.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1.3f)) {
+                    WorkoutTrackerTheme {
+                        MomentumWindow(WindowFold(vertical = true, start = 290, end = 290, separating = true)) {
+                            ActivityLogScreen(
+                                state = AppState(activity = configuration),
+                                onStateChange = { true },
+                                onWorkoutFinished = {},
+                                todayKey = today,
+                            )
+                        }
+                    }
+                }
+            }
+            click("activity_choice_$CyclingActivityId")
+            compose.assertWordsFit("Aufzeichnung starten")
+            compose.runOnIdle { recorder.start(CyclingActivityId, System.currentTimeMillis()) }
+            compose.onNodeWithTag("activity_route_cancel").assertIsDisplayed()
+            compose.onNodeWithTag("activity_route_start_now").assertIsDisplayed()
+            compose.assertWordsFit("Abbrechen")
+            compose.assertWordsFit("Jetzt starten")
         } finally {
             recorder.clear()
         }

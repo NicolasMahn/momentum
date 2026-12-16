@@ -11,18 +11,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import de.nicolasmahn.momentum.core.ui.assertWordsFit
 import de.nicolasmahn.momentum.core.ui.theme.MomentumHues
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.core.ui.viewColors
 import de.nicolasmahn.momentum.feature.tracker.TrackerHomeStatus
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,17 +62,6 @@ class HomeLargeFontTest {
         compose.waitForIdle()
     }
 
-    private fun assertWhole(text: String) {
-        val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
-            .config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
-        val layout = layouts.single()
-        assertFalse("\"$text\" is cut", layout.hasVisualOverflow || layout.isLineEllipsized(0))
-        for (line in 1 until layout.lineCount) {
-            assertTrue("\"$text\" breaks inside a word", text[layout.getLineStart(line) - 1].isWhitespace())
-        }
-    }
-
     @Test
     @Config(qualifiers = "de-w411dp-h742dp-mdpi")
     fun theSmallestBookPageKeepsBothDestinationsReadableBesideThePin() {
@@ -89,8 +74,8 @@ class HomeLargeFontTest {
                 }
             }
         }
-        assertWhole("Statistik")
-        assertWhole("Einstellungen")
+        compose.assertWordsFit("Statistik")
+        compose.assertWordsFit("Einstellungen")
     }
 
     @Test
@@ -106,16 +91,16 @@ class HomeLargeFontTest {
                 }
             }
         }
-        assertWhole("Sicherungen einrichten")
+        compose.assertWordsFit("Sicherungen einrichten")
         width.value = 320.dp
-        assertWhole("Sicherungen einrichten")
+        compose.assertWordsFit("Sicherungen einrichten")
     }
 
     @Test
     @Config(qualifiers = "de-w411dp-h900dp-xxhdpi")
     fun theLongestDefaultNameReadsWholeAtTheUsualSize() {
         showHome(listOf("Nahrungsergänzung", "Substanzen"), fontScale = 1f)
-        listOf("Nahrungsergänzung", "Substanzen", "Statistik", "Einstellungen").forEach(::assertWhole)
+        listOf("Nahrungsergänzung", "Substanzen", "Statistik", "Einstellungen").forEach(compose::assertWordsFit)
     }
 
     @Test
@@ -123,13 +108,13 @@ class HomeLargeFontTest {
     fun theHabitsExampleAndSettingsReadWholeAtDoubleFontSize() {
         val titles = listOf("Abendroutine", "Gewicht", "Lesen")
         showHome(titles, fontScale = 2f)
-        (titles + "Einstellungen").forEach(::assertWhole)
+        (titles + "Einstellungen").forEach(compose::assertWordsFit)
     }
 
     @Test
     @Config(qualifiers = "de-w320dp-h700dp-xxhdpi")
     fun namesAndButtonsReadWholeOnANarrowPhoneWithALargeFont() {
         showHome(listOf("Supplements", "Substanzen"), fontScale = 1.3f)
-        listOf("Supplements", "Substanzen", "Statistik", "Einstellungen").forEach(::assertWhole)
+        listOf("Supplements", "Substanzen", "Statistik", "Einstellungen").forEach(compose::assertWordsFit)
     }
 }

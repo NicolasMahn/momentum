@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.drawable.toBitmap
@@ -93,6 +95,7 @@ internal fun RouteMap(route: Route, finished: Boolean, modifier: Modifier = Modi
     }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    var mapSize by remember { mutableStateOf(IntSize.Zero) }
 
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -130,12 +133,16 @@ internal fun RouteMap(route: Route, finished: Boolean, modifier: Modifier = Modi
         }
     }
 
-    LaunchedEffect(map, style, route, finished) {
-        val loadedMap = map ?: return@LaunchedEffect
+    LaunchedEffect(style, route, finished) {
         val loadedStyle = style ?: return@LaunchedEffect
         loadedStyle.getSourceAs<GeoJsonSource>(RouteSource)?.setGeoJson(route.feature())
         loadedStyle.getSourceAs<GeoJsonSource>(MarksSource)?.setGeoJson(route.marks(finished))
-        frame(loadedMap, route, context)
+    }
+
+    // Paused and saved routes get no new points to refit the camera after a fold.
+    LaunchedEffect(map, style, route, mapSize) {
+        val loadedMap = map ?: return@LaunchedEffect
+        if (style != null && mapSize != IntSize.Zero) frame(loadedMap, route, context)
     }
 
     Box(modifier.clip(RoundedCornerShape(12.dp))) {
@@ -144,6 +151,7 @@ internal fun RouteMap(route: Route, finished: Boolean, modifier: Modifier = Modi
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
+                .onSizeChanged { mapSize = it }
                 .testTag(testTag),
         )
         if (route.isEmpty) {

@@ -6,6 +6,11 @@ import de.nicolasmahn.momentum.domain.measurement.MeasurementRecord
 import de.nicolasmahn.momentum.core.time.currentDateKey
 import de.nicolasmahn.momentum.core.time.parseDateKey
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.activity.ActivityEntry
+import de.nicolasmahn.momentum.domain.activity.CyclingActivityId
+import de.nicolasmahn.momentum.domain.activity.activityRules
+import de.nicolasmahn.momentum.domain.activity.route.Route
+import de.nicolasmahn.momentum.domain.activity.route.RoutePoint
 import de.nicolasmahn.momentum.domain.mo.MoDayMark
 import de.nicolasmahn.momentum.domain.mo.MoDayRecord
 import de.nicolasmahn.momentum.domain.ActivityTrackerRef
@@ -62,7 +67,27 @@ internal val fixtureActivityGrid by lazy {
     activityHistoryGrid(fixtureAppState, FixtureTodayKey)
 }
 internal val fixtureActivityTimeline by lazy {
-    activityTimelineForDate(fixtureAppState, FixtureTimelineDateKey)
+    // Expand the ride to check the map, both markers and the speed bars without starting GPS.
+    val ride = ActivityEntry(
+        id = "gallery-ride",
+        activityId = CyclingActivityId,
+        name = requireNotNull(fixtureAppState.activityRules.activity(CyclingActivityId)).label,
+        dateKey = FixtureTimelineDateKey,
+        timestampMillis = DemoDayClock(FixtureTimelineDateKey).millis(daysAgo = 0, hour = 17),
+        durationMinutes = 3,
+        route = Route(
+            stretches = listOf(
+                listOf(
+                    RoutePoint.of(48.7758, 9.1829, 0),
+                    RoutePoint.of(48.7765, 9.1864, 70),
+                    RoutePoint.of(48.7782, 9.1856, 110),
+                    RoutePoint.of(48.7791, 9.1905, 180),
+                ),
+            ),
+            seconds = 180,
+        ),
+    )
+    activityTimelineForDate(fixtureAppState.copy(activityEntries = fixtureAppState.activityEntries + ride), FixtureTimelineDateKey)
 }
 internal val fixtureEatingWindow by lazy {
     questionsHistoryWindow(fixtureAppState.questionEntries.filter { it.viewId == DemoEatingId }, FixtureTodayKey)

@@ -7,14 +7,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material3.Icon
@@ -389,32 +385,24 @@ internal fun ActivityLogScreen(
         }
         val current = recording
         if (current != null && recordingPage.open) {
-            Column(
-                modifier = modifier
-                    .fillMaxSize()
-                    .imePadding()
-                    .verticalScroll(screenScrollState)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                RoutePanel(
-                    recording = current,
-                    activityLabel = rules.activity(current.activityId)?.label.orEmpty(),
-                    unit = rules.distanceUnit,
-                    lastFixMillis = lastFixMillis,
-                    // What the person must do comes first; a recording kept only in memory is said otherwise.
-                    message = (routeMessage ?: R.string.activity_route_unsaved.takeIf { unsavedOnPhone })?.let { stringResource(it) },
-                    reservedMessages = RouteMessages.map { stringResource(it) },
-                    onStartNow = { recorder.startNow() },
-                    onPause = recorder::pause,
-                    onResume = ::resumeRecording,
-                    onFinish = ::finishRecording,
-                    onDiscard = {
-                        recorder.clear()
-                        routeMessage = null
-                    },
-                )
-            }
+            RoutePanel(
+                modifier = modifier,
+                recording = current,
+                activityLabel = rules.activity(current.activityId)?.label.orEmpty(),
+                unit = rules.distanceUnit,
+                lastFixMillis = lastFixMillis,
+                // What the person must do comes first; a recording kept only in memory is said otherwise.
+                message = (routeMessage ?: R.string.activity_route_unsaved.takeIf { unsavedOnPhone })?.let { stringResource(it) },
+                reservedMessages = RouteMessages.map { stringResource(it) },
+                onStartNow = { recorder.startNow() },
+                onPause = recorder::pause,
+                onResume = ::resumeRecording,
+                onFinish = ::finishRecording,
+                onDiscard = {
+                    recorder.clear()
+                    routeMessage = null
+                },
+            )
             return@ViewTheme
         }
         MomentumPanes(

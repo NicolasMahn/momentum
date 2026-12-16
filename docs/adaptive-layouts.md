@@ -6,6 +6,8 @@ On a day screen, the calendar or chart sits on the left and the entry on the rig
 
 Short covers use tighter spacing between checklist items and keep their touch targets. Switching days with unsaved minutes asks before discarding them, just like an unsaved checklist.
 
+During GPS recording, the map and live numbers sit to the left of the controls or above the hinge. The map refits the route when the window changes size, even if the recording is paused or finished.
+
 In tabletop posture the history sits above the hinge and the editor below it. The keyboard can take the lower half, so the editor moves up while typing. The running timer keeps Done at the bottom, away from the fold. A book puts Mo on the left and the elapsed minutes on the right. On a large flat tablet they stay together in the centre.
 
 Settings uses a scrolling sidebar from 640 dp of safe width, including in portrait. The sidebar takes 32% of the width, with a minimum of 264 dp and a maximum of 304 dp. Its size stays independent of the crease. The header stays above the list, and each form scrolls above the actions. Choosing another page still guards unsaved work. The switches that control Home stay on the main Settings screen. The selected row has the same outline and ledge as a selected card. Save fills the row beside the trash can and takes the tracker’s colour when an edit is ready. Tapping the trash can asks before deleting the tracker.

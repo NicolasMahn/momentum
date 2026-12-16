@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.feature.logactivity.route
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -38,9 +40,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.locale.currentLocale
+import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
 import de.nicolasmahn.momentum.core.ui.LocalViewColors
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
+import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.ViewColors
@@ -97,24 +101,49 @@ internal fun RoutePanel(
     val starting = !recording.paused && !recording.hasStarted(now)
     val colors = LocalViewColors.current
 
-    Column(modifier = modifier.fillMaxWidth().testTag("activity_route_panel"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = when {
-                recording.paused -> stringResource(R.string.activity_route_paused, activityLabel)
-                searching -> stringResource(R.string.activity_route_searching, activityLabel)
-                starting -> stringResource(R.string.activity_route_ready, activityLabel)
-                else -> stringResource(R.string.activity_route_recording, activityLabel)
-            },
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.label,
-            modifier = Modifier.testTag("activity_route_state"),
-        )
-        RouteNumbers(route = route, seconds = recording.runSeconds(now), nowSecondsIn = recording.secondsIn(now), unit = unit)
-        if (starting) {
-            RouteCountdown(seconds = recording.secondsToStart(now), onStartNow = onStartNow, onCancel = onDiscard)
-        } else {
-            RouteMap(route = route, finished = false)
-        }
+    MomentumPanes(
+        modifier = modifier.testTag("activity_route_panel"),
+        spacing = 12.dp,
+        verticalPadding = 12.dp,
+        leading = {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // On a shallow tabletop, the numbers and the map can share the space above the hinge.
+                val beside = LocalPaneSplit.current?.sideBySide == false && maxWidth >= 248.dp * 2 + 12.dp
+                val mapWidth = if (beside) (maxWidth - 12.dp) / 2 else maxWidth
+                FlowRow(
+                    maxItemsInEachRow = if (beside) 2 else 1,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = when {
+                                recording.paused -> stringResource(R.string.activity_route_paused, activityLabel)
+                                searching -> stringResource(R.string.activity_route_searching, activityLabel)
+                                starting -> stringResource(R.string.activity_route_ready, activityLabel)
+                                else -> stringResource(R.string.activity_route_recording, activityLabel)
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.label,
+                            modifier = Modifier.testTag("activity_route_state"),
+                        )
+                        RouteNumbers(route = route, seconds = recording.runSeconds(now), nowSecondsIn = recording.secondsIn(now), unit = unit)
+                    }
+                    if (starting) {
+                        RouteCountdown(
+                            seconds = recording.secondsToStart(now),
+                            onStartNow = onStartNow,
+                            onCancel = onDiscard,
+                            stackActions = mapWidth < 340.dp * LocalDensity.current.fontScale,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        RouteMap(route = route, finished = false, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        },
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             MomentumButton(
                 text = stringResource(if (recording.paused) R.string.activity_route_resume else R.string.activity_route_pause),
@@ -153,28 +182,49 @@ internal fun RoutePanel(
  * left, and the two ways out of waiting, Start now and Cancel, which lets go of the recording.
  */
 @Composable
-private fun RouteCountdown(seconds: Long, onStartNow: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier, height: Dp = 220.dp) {
+private fun RouteCountdown(
+    seconds: Long,
+    onStartNow: () -> Unit,
+    onCancel: () -> Unit,
+    stackActions: Boolean,
+    modifier: Modifier = Modifier,
+    height: Dp = 220.dp,
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(16.dp)
+            .padding(horizontal = 16.dp, vertical = if (stackActions) 10.dp else 16.dp)
             .testTag("activity_route_countdown"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         // One element for TalkBack: "Starts in 8".
-        Column(modifier = Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+        FlowRow(
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+            maxItemsInEachRow = if (stackActions) 2 else 1,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = stringResource(R.string.activity_route_starts_in),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(text = seconds.toString(), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+            Text(
+                text = seconds.toString(),
+                style = if (stackActions) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Bold,
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            maxItemsInEachRow = if (stackActions) 1 else 2,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             MomentumButton(
                 text = stringResource(R.string.activity_route_cancel),
                 onClick = onCancel,
@@ -202,14 +252,14 @@ private fun RouteCountdown(seconds: Long, onStartNow: () -> Unit, onCancel: () -
 internal fun RouteSpeedBars(bars: SpeedBars, unit: DistanceUnit, modifier: Modifier = Modifier, slots: Int = bars.kilometersPerHour.size) {
     val top = bars.top
     Column(modifier = modifier.fillMaxWidth().testTag("activity_route_bars"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = if (bars.sliceSeconds < 60) {
                     stringResource(R.string.activity_route_bars_seconds, bars.sliceSeconds.toInt())
                 } else {
                     stringResource(R.string.activity_route_bars_minutes, (bars.sliceSeconds / 60).toInt())
                 },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.padding(end = 12.dp),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

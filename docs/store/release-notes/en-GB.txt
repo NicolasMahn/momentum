@@ -1,5 +1,5 @@
-Tablets and foldables show the calendar beside your entry. Pin Home or use the Settings sidebar.
+On tablets and foldables, the calendar sits beside your entry. You can pin Home. Settings has a sidebar.
 
-GPS recording (beta) for runs and rides shows distance, time, speed and a map. Enable it in Settings. Miles and pounds are below the activity list. To fix an entry, remove it and log it again.
+In Settings, turn on “GPS recording” (beta) for runs or rides. “Start recording” shows distance, time, speed and a map. Miles and pounds are below the activity list. To correct an entry, remove it and log it again.
 
-Edit examples before saving. Only enabled trackers go to Home. Each sport has a routine and optional duration. Set weekly goals for days without each substance.
+Edit examples before saving. Only enabled trackers go to Home. Each sport has a routine and optional duration. Under Streak, set weekly goals for days without each substance.
