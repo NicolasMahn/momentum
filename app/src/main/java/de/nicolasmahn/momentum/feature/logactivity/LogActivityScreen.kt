@@ -243,17 +243,6 @@ internal fun ActivityLogScreen(
         onActivityRequestConsumed()
     }
 
-    /** A calendar tap chooses the day the form works on; nothing opens on top of the screen. */
-    fun selectDay(day: ActivityHistoryDay) {
-        // The tap lets go of a session open in the editor, with the minutes it brought: left in the
-        // form, they would be saved with the next record as if they had been typed for it.
-        if (openDay != null) durationText = ""
-        selectedDateKey = day.dateKey
-        selectedRoutineDayId = null
-        expandedTimelineItemId = null
-        message = null
-    }
-
     fun removeTimelineItem(item: ActivityTimelineItem): Boolean {
         val result = when (val source = item.source) {
             is ActivityTimelineSource.Logged -> deleteActivity(state, source.entry.id)
@@ -439,7 +428,14 @@ internal fun ActivityLogScreen(
                     configuration = rules,
                     selectedDateKey = selectedDateKey,
                     todayKey = todayKey,
-                    onDayClick = ::selectDay,
+                    onDayClick = { day ->
+                        // Minutes from an open session belong to its own day.
+                        if (openDay != null) durationText = ""
+                        selectedDateKey = day.dateKey
+                        selectedRoutineDayId = null
+                        expandedTimelineItemId = null
+                        message = null
+                    },
                 )
 
                 ActivityTimeline(
