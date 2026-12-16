@@ -84,7 +84,8 @@ internal fun RoutePanel(
     modifier: Modifier = Modifier,
 ) {
     // The clock moves every second while the recording runs; the route itself changes only when a point is kept.
-    val now by produceState(System.currentTimeMillis(), recording.paused) {
+    // A start moved to now ("Start now") is read at once, not at the next whole second.
+    val now by produceState(System.currentTimeMillis(), recording.paused, recording.startedAtMillis) {
         while (!recording.paused) {
             value = System.currentTimeMillis()
             delay(1_000L - value % 1_000L)

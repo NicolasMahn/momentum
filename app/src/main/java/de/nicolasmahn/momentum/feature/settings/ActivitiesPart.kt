@@ -246,7 +246,10 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
     val addRoutine = stringResource(R.string.activity_settings_add_routine)
     val gpsRecording = stringResource(R.string.activity_settings_route)
     val phoneHasGps = RouteRecordingService.phoneHasGps(LocalContext.current)
-    val lines = listOf(routineSummary(RoutineDays.last) + " · " + gpsRecording, addRoutine, toFixLine)
+    // The longest line is a routine with GPS recording, and too long for a narrow phone: room
+    // for it is kept only where an activity says it, so every other list stays one line a row.
+    val saysGps = phoneHasGps && view.retainedActivities.any { it.recordsRoute }
+    val lines = listOf(routineSummary(RoutineDays.last) + if (saysGps) " · $gpsRecording" else "", addRoutine, toFixLine)
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             view.retainedActivities.forEachIndexed { index, activity ->

@@ -232,8 +232,10 @@ internal fun ActivityLogScreen(
         // screen as it is; a session already open on the requested activity is not disturbed.
         val activity = rules.activity(requested)?.takeUnless { it.removed }
         if (activity != null && (selectedActivityId != activity.id || openDay == null)) {
-            // The reminder asks for today's log of the activity it named.
+            // The reminder asks for today's log of the activity it named: minutes typed before it
+            // came were typed for another day or activity, and are let go.
             chooseActivity(activity)
+            durationText = ""
             selectedDateKey = todayKey
             coroutineScope.launch { screenScrollState.animateScrollTo(0) }
         }

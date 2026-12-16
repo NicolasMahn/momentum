@@ -8,10 +8,12 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.BoulderingActivityId
+import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.withActivity
 import de.nicolasmahn.momentum.feature.weight.selectedHistoryDay
 import de.nicolasmahn.momentum.feature.weight.transcript
@@ -109,6 +111,21 @@ class ActivitySelectedDayTest {
         assertEquals("2026-10-21", selectedDay())
         compose.onNodeWithTag("activity_selected_day").assertDoesNotExist()
         assertEquals(null, requested)
+    }
+
+    /** Minutes typed before a reminder came were typed for another day: today's entry of the reminded activity does not take them. */
+    @Test
+    fun aRemindersTapLetsGoOfMinutesTypedBefore() {
+        state = state.withActivity(testActivityConfiguration().copy(logsDuration = true))
+        show()
+        click("activity_history_2026-10-15")
+        click("activity_choice_cycling")
+        compose.onNodeWithTag("activity_duration").performTextReplacement("45")
+        requested = BoulderingActivityId
+        compose.waitForIdle()
+        click("activity_save")
+        assertEquals(BoulderingActivityId, newEntry().activityId)
+        assertEquals(null, newEntry().durationMinutes)
     }
 
     /** An untouched screen follows today and stays unnamed; a picked day stays, named. */

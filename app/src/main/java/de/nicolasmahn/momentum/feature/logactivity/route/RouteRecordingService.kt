@@ -90,6 +90,12 @@ internal class RouteRecordingService : Service() {
                     if (current == null || current.paused) stopSelf() else show(current)
                 }
             }
+            scope.launch {
+                while (true) {
+                    delay(StillRunningMillis)
+                    recorder.stillRunning()
+                }
+            }
         }
         return START_NOT_STICKY
     }
@@ -160,6 +166,9 @@ internal class RouteRecordingService : Service() {
         private const val NotificationId = 4_210
         private const val FixIntervalMillis = 1_000L
         private const val MaxFixAgeMillis = 10_000L
+
+        /** How often a running recording says so: the most time one read back after the app was stopped can lose. */
+        private const val StillRunningMillis = 15_000L
 
         private const val UnitExtra = "distanceUnit"
 

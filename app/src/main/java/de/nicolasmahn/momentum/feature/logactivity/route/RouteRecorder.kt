@@ -20,8 +20,10 @@ import kotlinx.coroutines.flow.asStateFlow
  * outlives the app being stopped by the system. A recording read back from that file is paused,
  * since the moment the file was last written: nothing was measuring while the app was gone, and
  * only the person can say whether to go on.
+ *
+ * The app has one, from [of]. A test makes its own on a file, to read a recording back.
  */
-internal class RouteRecorder private constructor(private val journal: File) {
+internal class RouteRecorder(private val journal: File) {
     /** Where the next version of [journal] is written before it takes the file's place. */
     private val nextJournal = File(journal.path + ".new")
 
@@ -72,6 +74,16 @@ internal class RouteRecorder private constructor(private val journal: File) {
             lastFix.value = null
             update(it.resuming(nowMillis))
         }
+    }
+
+    /**
+     * Says the recording still ran at [nowMillis]. A recording read back after the app was stopped
+     * is paused since its file was last touched, and the file is written only when a point is
+     * kept: without this, the time someone stood, or ran without GPS, before the stop would be lost.
+     */
+    @Synchronized
+    fun stillRunning(nowMillis: Long = System.currentTimeMillis()) {
+        if (current.value?.paused == false) journal.setLastModified(nowMillis)
     }
 
     /** Lets go of the recording: after it was saved as an entry, or when the person discards it. */

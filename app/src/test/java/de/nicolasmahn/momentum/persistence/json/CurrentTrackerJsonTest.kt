@@ -2,9 +2,7 @@ package de.nicolasmahn.momentum.persistence.json
 
 import de.nicolasmahn.momentum.persistence.storedDocument
 import de.nicolasmahn.momentum.domain.AppState
-import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
-import de.nicolasmahn.momentum.domain.activity.applyingEdits
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.domain.checklist.AboutDay
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
