@@ -742,6 +742,9 @@ def shot(name, run):
 
 def film(name, seconds, run):
     """Films the screen for [seconds], for what a picture cannot show: run it beside the commands that use the app."""
+    # screenrecord takes 0 as "no limit" from Android 14 on, and a film without an end is never fetched.
+    if seconds < 1:
+        raise SystemExit("A film lasts at least one second.")
     folder = run_folder(run, current_hold())
     path = folder / f"{name}.mp4"
     counter = 2
@@ -962,7 +965,7 @@ def main():
     recording = commands.add_parser(
         "record", help="film the screen into the run's folder; hold the device first, or the run's other commands wait for the film to end")
     recording.add_argument("name")
-    recording.add_argument("--seconds", type=int, default=30, help="at most 180, where Android's screenrecord stops by itself")
+    recording.add_argument("--seconds", type=int, default=30, help="default 30; Android 13 and older film 180 at most")
     reversing = commands.add_parser("reverse", help="let the app reach a port on this PC, such as scripts/maps.py serve")
     reversing.add_argument("port", type=int)
     geo = commands.add_parser("geo", help="move the device's GPS position")
