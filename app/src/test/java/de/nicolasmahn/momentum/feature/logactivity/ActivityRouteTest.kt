@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,6 +28,7 @@ import de.nicolasmahn.momentum.domain.activity.CyclingActivityId
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
 import de.nicolasmahn.momentum.domain.activity.activityDaysForWeek
 import de.nicolasmahn.momentum.domain.activity.applyingEdits
+import de.nicolasmahn.momentum.domain.activity.route.LocationFix
 import de.nicolasmahn.momentum.domain.activity.route.Route
 import de.nicolasmahn.momentum.domain.activity.route.RoutePoint
 import de.nicolasmahn.momentum.domain.activity.route.RouteRecording
@@ -36,6 +38,7 @@ import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -225,11 +228,41 @@ class ActivityRouteTest {
             for (font in listOf(2f, 1.3f)) {
                 scale = font
                 compose.onNodeWithTag("activity_route_cancel").assertIsDisplayed()
-                compose.onNodeWithTag("activity_route_start_now").assertIsDisplayed()
+                val start = bounds("activity_route_start_now")
+                val countdown = bounds("activity_route_countdown")
+                assertTrue("Start now $start must fit inside $countdown", start.bottom <= countdown.bottom)
                 compose.assertWordsFit("Abbrechen")
                 compose.assertWordsFit("Jetzt starten")
                 compose.assertWordsFit("Pausieren")
             }
+        } finally {
+            recorder.clear()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w282dp-h1100dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun whenTheCountdownEndsALateTapOnStartNowCannotPauseTheRide() {
+        val recorder = RouteRecorder.of(RuntimeEnvironment.getApplication())
+        recorder.clear()
+        try {
+            val now = System.currentTimeMillis()
+            recorder.start(CyclingActivityId, now, delayMillis = 60_000L)
+            recorder.take(LocationFix(48.7758, 9.1829, 3f, now))
+            compose.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+                    WorkoutTrackerTheme {
+                        ActivityLogScreen(state = AppState(activity = configuration), onStateChange = { true }, onWorkoutFinished = {}, todayKey = today)
+                    }
+                }
+            }
+
+            // On a pinned book page “Cycling · GPS found” wraps where “Recording Cycling” fits.
+            val start = bounds("activity_route_start_now")
+            compose.runOnIdle { recorder.startNow() }
+            val pause = bounds("activity_route_pause")
+            assertTrue("Start now $start must stay clear of Pause $pause", start.bottom <= pause.top)
         } finally {
             recorder.clear()
         }
@@ -259,6 +292,8 @@ class ActivityRouteTest {
         }
         compose.onNodeWithText("1.24 mi · 8:00", substring = true).assertIsDisplayed()
     }
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
 
     private fun click(tag: String) {
         compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)

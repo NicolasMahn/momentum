@@ -119,16 +119,23 @@ internal fun RoutePanel(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
+                        // A shorter status must not move Pause under a tap as the countdown ends.
+                        val paused = stringResource(R.string.activity_route_paused, activityLabel)
+                        val looking = stringResource(R.string.activity_route_searching, activityLabel)
+                        val ready = stringResource(R.string.activity_route_ready, activityLabel)
+                        val running = stringResource(R.string.activity_route_recording, activityLabel)
+                        ReservedMessage(
                             text = when {
-                                recording.paused -> stringResource(R.string.activity_route_paused, activityLabel)
-                                searching -> stringResource(R.string.activity_route_searching, activityLabel)
-                                starting -> stringResource(R.string.activity_route_ready, activityLabel)
-                                else -> stringResource(R.string.activity_route_recording, activityLabel)
+                                recording.paused -> paused
+                                searching -> looking
+                                starting -> ready
+                                else -> running
                             },
+                            reserving = listOf(paused, looking, ready, running),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.label,
-                            modifier = Modifier.testTag("activity_route_state"),
+                            testTag = "activity_route_state",
+                            announced = false,
                         )
                         RouteNumbers(route = route, seconds = recording.runSeconds(now), nowSecondsIn = recording.secondsIn(now), unit = unit)
                     }
