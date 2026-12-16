@@ -5,13 +5,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -28,12 +29,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
@@ -152,28 +155,21 @@ internal fun <T> RecentDayCalendar(
     decoration: @Composable BoxScope.(T, Color) -> Unit = { _, _ -> },
     footer: @Composable ColumnScope.() -> Unit = {},
 ) {
-    // The cells are already bounded objects, so the grid reads as one group on the bare
-    // background; a container around it would only box a box.
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag(testTagPrefix),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        CalendarWeekdayHeader()
+    CalendarGrid(modifier.testTag(testTagPrefix)) { cell, numberStyle ->
         days.chunked(7).forEach { week ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(CalendarGap),
             ) {
                 week.forEach { day ->
                     val key = dateKey(day)
                     if (isFutureDateKey(key, todayKey)) {
-                        NotYetDayCell(dateKey = key, modifier = Modifier.weight(1f))
+                        NotYetDayCell(key, numberStyle, cell.weight(1f))
                         return@forEach
                     }
                     RecentDayCalendarCell(
                         dateKey = key,
+                        numberStyle = numberStyle,
                         isSelected = key == selectedDateKey,
                         isToday = key == todayKey,
                         style = dayStyle(day),
@@ -181,7 +177,7 @@ internal fun <T> RecentDayCalendar(
                         statusDescription = { statusDescription(day) },
                         actionDescription = { actionDescription(day) },
                         onClick = { onDayClick(day) },
-                        modifier = Modifier.weight(1f),
+                        modifier = cell.weight(1f),
                         testTag = "${testTagPrefix}_$key",
                         background = { background(day) },
                         decoration = { contentColor -> decoration(day, contentColor) },
@@ -196,6 +192,27 @@ internal fun <T> RecentDayCalendar(
     }
 }
 
+/** Leave room for the marks above and below each date, even on a narrow book page. */
+@Composable
+private fun CalendarGrid(
+    modifier: Modifier,
+    content: @Composable ColumnScope.(Modifier, TextStyle) -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val width = (maxWidth - CalendarGap * 6) / 7
+        val cell = Modifier.height(width.coerceAtLeast(48.dp))
+        // All dates use the same size, including single digits and days still to come.
+        val limit = (width / 2).coerceAtLeast(12.dp)
+        val density = LocalDensity.current
+        fun TextStyle.fittedSize() = with(density) { fontSize.toDp().coerceAtMost(limit).toSp() }
+        val number = MaterialTheme.typography.titleSmall
+        Column(verticalArrangement = Arrangement.spacedBy(CalendarGap)) {
+            CalendarWeekdayHeader(fontSize = MaterialTheme.typography.labelSmall.fittedSize())
+            content(cell, number.copy(fontSize = number.fittedSize(), fontWeight = FontWeight.SemiBold))
+        }
+    }
+}
+
 /** Faint enough to recede behind every real day, present enough to show where the week goes on. */
 private const val NotYetDayAlpha = 0.28f
 
@@ -207,11 +224,11 @@ private const val NotYetDayAlpha = 0.28f
 @Composable
 private fun NotYetDayCell(
     dateKey: String,
-    modifier: Modifier = Modifier,
+    numberStyle: TextStyle,
+    modifier: Modifier,
 ) {
     Box(
         modifier = modifier
-            .aspectRatio(1f)
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outline.copy(alpha = NotYetDayAlpha),
@@ -222,8 +239,7 @@ private fun NotYetDayCell(
     ) {
         Text(
             text = dayOfMonthLabel(dateKey),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = numberStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = NotYetDayAlpha),
         )
     }
@@ -234,6 +250,7 @@ private fun dayOfMonthLabel(dateKey: String): String = dateKey.takeLast(2).trimS
 @Composable
 private fun RecentDayCalendarCell(
     dateKey: String,
+    numberStyle: TextStyle,
     isSelected: Boolean,
     isToday: Boolean,
     style: RecentDayCalendarStyle,
@@ -262,7 +279,6 @@ private fun RecentDayCalendarCell(
     Surface(
         onClick = onClick,
         modifier = modifier
-            .aspectRatio(1f)
             .testTag(testTag)
             .clearAndSetSemantics {
                 val action = actionDescription()
@@ -289,14 +305,13 @@ private fun RecentDayCalendarCell(
         Box(modifier = Modifier.fillMaxSize()) {
             if (seal != null) DayCoverSeal(seal)
             background()
+            Text(
+                text = dayOfMonthLabel(dateKey),
+                modifier = Modifier.align(Alignment.Center),
+                style = numberStyle,
+                color = ink,
+            )
             Box(modifier = Modifier.fillMaxSize().padding(5.dp)) {
-                Text(
-                    text = dayOfMonthLabel(dateKey),
-                    modifier = Modifier.align(Alignment.Center),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = ink,
-                )
                 decoration(ink)
                 if (cover != null && seal == null) DayCoverMark(cover, style.contentColor)
                 if (dayOff != null) {

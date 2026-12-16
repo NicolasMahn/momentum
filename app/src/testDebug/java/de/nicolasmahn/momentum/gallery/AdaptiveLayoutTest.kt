@@ -26,6 +26,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -215,6 +216,49 @@ class AdaptiveLayoutTest {
         }
     }
 
+    private fun checkLabels(text: String, count: Int = 1) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().forEach {
+            it.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+        }
+        assertEquals(text, count, layouts.size)
+        layouts.forEach { layout ->
+            // The semantics paragraph can span the entire cell. Measure the drawn line itself.
+            val lineWidth = layout.getLineRight(0) - layout.getLineLeft(0)
+            assertEquals(text, 1, layout.lineCount)
+            assertEquals(text, text.length, layout.getLineEnd(0, visibleEnd = true))
+            assertTrue(text, lineWidth <= layout.size.width + 1 && !layout.didOverflowHeight && !layout.isLineEllipsized(0))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w1192dp-h1350dp-mdpi")
+    fun aNarrowPageKeepsDatesAndSavedLabelsWholeAtDoubleTextSize() {
+        size = DpSize(576.dp, 742.dp)
+        fold = WindowFold(vertical = true, start = 288, end = 288, separating = true)
+        val today = "2026-12-16"
+        val state = demoHistory(today)
+        show {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+                ChecklistScreen(
+                    state = state,
+                    checklist = DemoCareChecklist,
+                    todayKey = today,
+                    daysOff = HolidaySchedule(),
+                    testTagPrefix = "probe",
+                    onStateChange = { error("Reading a calendar must not change the record") },
+                )
+            }
+        }
+        checkLabels("23")
+        checkLabels("16")
+        checkLabels("20")
+        checkLabels("Gespeichert", count = 2)
+        fun weekdayHeight(name: String) = compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot.height
+        assertEquals(weekdayHeight("Freitag"), weekdayHeight("Montag"), 1f)
+        assertTrue(bounds("probe_history_2026-12-16").height >= 48)
+    }
+
     @Test
     @Config(qualifiers = "de-w1192dp-h1350dp-mdpi")
     fun aNarrowBookKeepsHomeLabelsAndThePinnedTitleReadable() {
@@ -223,14 +267,6 @@ class AdaptiveLayoutTest {
             CompositionLocalProvider(LocalDensity provides Density(1f, 1.3f)) {
                 AdaptiveSpecimen(AdaptiveExample.Book)
             }
-        }
-        fun checkLabels(text: String, count: Int = 1) {
-            val layouts = mutableListOf<TextLayoutResult>()
-            compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().forEach {
-                it.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
-            }
-            assertEquals(text, count, layouts.size)
-            assertTrue(text, layouts.all { !it.hasVisualOverflow && !it.isLineEllipsized(0) })
         }
         node("top_back").performClick()
         val pin = bounds("pin_home")

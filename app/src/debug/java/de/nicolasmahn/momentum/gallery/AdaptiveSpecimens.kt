@@ -63,6 +63,7 @@ internal fun AdaptiveSpecimen(example: AdaptiveExample, onDone: () -> Unit = {})
 }
 
 @Preview(widthDp = 784, heightDp = 728)
+@Preview(widthDp = 576, heightDp = 742, locale = "de", fontScale = 2f)
 @Composable
 private fun BookPreview() = WorkoutTrackerTheme { AdaptiveSpecimen(AdaptiveExample.Book) }
 

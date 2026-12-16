@@ -156,6 +156,7 @@ internal fun CompletionButton(
     MomentumButton(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
+        contentPadding = MomentumActionBarDefaults.buttonPadding,
         colors = MomentumButtonColors(
             container = colors.actionContainer,
             content = colors.actionContent,

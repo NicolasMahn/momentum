@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -40,7 +41,7 @@ import de.nicolasmahn.momentum.feature.mo.MoAspectRatio
 
 @Composable
 internal fun SetupCompanion() {
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
         val width = minOf(maxWidth * 0.7f, maxHeight * MoAspectRatio)
         Mo(look = MoLook(state = MoState.Blazing), modifier = Modifier.size(width, width / MoAspectRatio))
     }

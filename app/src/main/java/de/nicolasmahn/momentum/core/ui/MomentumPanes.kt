@@ -85,8 +85,8 @@ internal fun MomentumPanes(
             val firstHeight = if (across) height else (bottom - gap).coerceAtLeast(0)
             val start = if (detailFirst) second else first
             val end = if (detailFirst) first else second
-            // A calendar has seven columns of square days. On a short half-screen keep all
-            // four weeks above the hinge, until shrinking further would cost touch area.
+            // On a short half-screen keep all four weeks above the hinge until shrinking
+            // the seven columns further would cost touch area.
             val limit = if (detailFirst) {
                 (firstHeight * 3 / 2).coerceIn(420.dp.roundToPx(), PageWidth.roundToPx())
             } else PageWidth.roundToPx()
