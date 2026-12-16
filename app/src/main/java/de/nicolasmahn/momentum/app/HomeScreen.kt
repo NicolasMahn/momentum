@@ -11,6 +11,7 @@ import de.nicolasmahn.momentum.core.ui.PageWidth
 import de.nicolasmahn.momentum.core.ui.firstPane
 import de.nicolasmahn.momentum.core.ui.lastPane
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +42,7 @@ import de.nicolasmahn.momentum.core.ui.appPlaceViewColors
 import de.nicolasmahn.momentum.core.ui.momentumScrollFades
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumButton
+import de.nicolasmahn.momentum.core.ui.MomentumCard
 import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
 import de.nicolasmahn.momentum.domain.ActivityTrackerRef
 import de.nicolasmahn.momentum.domain.TrackerRef
@@ -227,25 +229,16 @@ internal fun HomeScreen(
 
     @Composable
     fun Places() {
-        if (onToggleHomePin != null && order.isNotEmpty()) {
-            val pinned = pinnedTracker != null
-            ViewTheme(appPlaceViewColors()) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    PlaceButton(
-                        label = stringResource(if (pinned) R.string.app_unpin_home else R.string.app_pin_home),
-                        labelStyle = placeLabelStyle(),
-                        icon = if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                        modifier = Modifier.height(BottomBarHeight).widthIn(min = 132.dp),
-                        onClick = {
-                            onToggleHomePin()
-                            if (!pinned) unsorted[order.first()].onClick()
-                        },
-                        testTag = "pin_home",
-                    )
-                }
-            }
-        }
-        HomeBottomBar(onOpenStatistics, onOpenSettings)
+        val pinned = pinnedTracker != null
+        HomeBottomBar(
+            onOpenStatistics = onOpenStatistics,
+            onOpenSettings = onOpenSettings,
+            pinned = pinned,
+            onToggleHomePin = if (onToggleHomePin != null && order.isNotEmpty()) ({
+                onToggleHomePin()
+                if (!pinned) unsorted[order.first()].onClick()
+            }) else null,
+        )
     }
 
     Box(modifier.fillMaxSize()) {
@@ -270,10 +263,9 @@ internal fun HomeScreen(
                     maxWidth >= 560.dp -> 0.36f
                     else -> MoShare
                 }
-                val pinSpace = if (onToggleHomePin != null && order.isNotEmpty()) BottomBarHeight + HomeGap else 0.dp
                 val moHeight = (maxHeight * share - ScoreBarHeight)
                     .coerceAtLeast(if (pinnedTracker == null) MinimumMoHeight else 64.dp)
-                    .coerceAtMost(maxHeight - ScoreBarHeight - BottomBarHeight - pinSpace - HomeRowDefaults.Height - HomeGap * 2)
+                    .coerceAtMost(maxHeight - ScoreBarHeight - BottomBarHeight - HomeRowDefaults.Height - HomeGap * 2)
                 Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(HomeGap)) {
                     Header(moHeight, minOf(MoLift, moHeight.coerceAtLeast(0.dp) / 4))
                     Rows(Modifier.weight(1f).padding(top = RowsClearance))
@@ -304,45 +296,62 @@ internal fun HomeScreen(
 }
 
 /**
- * Statistics and Settings are places of the app, not views of a day, so they sit apart from the
- * rows, side by side, as buttons in the places' own neutral colors. Half the width is narrow for
- * "Einstellungen" at a large font or on a small phone: the icons give their room to the labels
- * first, and only then do the labels shrink. The two always stand side by side, so the rows above
- * keep their room.
+ * The pin stays on Home as the tracker beside it changes. When space is tight the destination
+ * icons give way to the labels, and the longer label gets a larger share of a narrow book page.
  */
 @Composable
 internal fun HomeBottomBar(
     onOpenStatistics: () -> Unit,
     onOpenSettings: () -> Unit,
+    pinned: Boolean = false,
+    onToggleHomePin: (() -> Unit)? = null,
 ) {
     val labels = listOf(AppDestination.Statistics, AppDestination.Settings).map { stringResource(it.label) }
-    val labelStyle = placeLabelStyle()
+    val labelStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
     val measurer = rememberTextMeasurer()
     ViewTheme(appPlaceViewColors()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val labelRoom = (maxWidth - PlaceGap) / 2 - PlacePadding * 2 - PlaceIconSize - PlaceIconGap
-            val widestLabel = labels.maxOf { measurer.measure(it, labelStyle, maxLines = 1).size.width }
-            val icons = widestLabel <= with(LocalDensity.current) { labelRoom.roundToPx() }
+            val gap = if (onToggleHomePin == null) PlaceGap else 6.dp
+            val pinSpace = if (onToggleHomePin == null) 0.dp else PinWidth + gap
+            val labelRoom = (maxWidth - gap - pinSpace) / 2 - PlacePadding * 2 - PlaceIconSize - PlaceIconGap
+            val widths = labels.map { measurer.measure(it, labelStyle, maxLines = 1).size.width }
+            val icons = widths.max() <= with(LocalDensity.current) { labelRoom.roundToPx() }
+            val compact = onToggleHomePin != null && !icons
+            fun share(index: Int) = if (compact) widths[index].toFloat() else 1f
             Row(
                 modifier = Modifier.fillMaxWidth().height(BottomBarHeight),
-                horizontalArrangement = Arrangement.spacedBy(PlaceGap),
+                horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PlaceButton(
                     labels[0], labelStyle, AppDestination.Statistics.viewIdentity().icon.takeIf { icons },
-                    onOpenStatistics, "home_statistics", Modifier.weight(1f),
+                    onOpenStatistics, "home_statistics", Modifier.weight(share(0)), compact,
                 )
                 PlaceButton(
                     labels[1], labelStyle, AppDestination.Settings.viewIdentity().icon.takeIf { icons },
-                    onOpenSettings, "home_settings", Modifier.weight(1f),
+                    onOpenSettings, "home_settings", Modifier.weight(share(1)), compact,
                 )
+                if (onToggleHomePin != null) {
+                    MomentumCard(
+                        onClick = onToggleHomePin,
+                        modifier = Modifier.size(PinWidth, BottomBarHeight),
+                        selected = pinned,
+                        role = Role.Switch,
+                        testTag = "pin_home",
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = stringResource(if (pinned) R.string.app_unpin_home else R.string.app_pin_home),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
-
-@Composable
-private fun placeLabelStyle() = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
 
 @Composable
 private fun PlaceButton(
@@ -352,13 +361,19 @@ private fun PlaceButton(
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier,
+    compact: Boolean,
 ) {
+    val padding = when {
+        icon != null -> PlacePadding
+        compact -> 4.dp
+        else -> 6.dp
+    }
     MomentumButton(
         onClick = onClick,
         modifier = modifier,
         variant = MomentumButtonVariant.Secondary,
         testTag = testTag,
-        contentPadding = PaddingValues(horizontal = if (icon == null) 6.dp else PlacePadding),
+        contentPadding = PaddingValues(horizontal = padding),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(PlaceIconSize))
@@ -367,7 +382,11 @@ private fun PlaceButton(
         Text(
             text = label,
             style = labelStyle,
-            autoSize = TextAutoSize.StepBased(minFontSize = HomeRowDefaults.minLabelSize, maxFontSize = labelStyle.fontSize, stepSize = 0.5.sp),
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = HomeRowDefaults.minLabelSize(if (compact) 14.dp else 16.dp),
+                maxFontSize = labelStyle.fontSize,
+                stepSize = 0.5.sp,
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -375,6 +394,7 @@ private fun PlaceButton(
 }
 
 private val PlaceGap = 12.dp
+private val PinWidth = 48.dp
 private val PlacePadding = 12.dp
 private val PlaceIconSize = 22.dp
 private val PlaceIconGap = 8.dp

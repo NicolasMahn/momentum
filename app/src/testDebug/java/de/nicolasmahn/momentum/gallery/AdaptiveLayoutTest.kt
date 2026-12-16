@@ -12,10 +12,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -231,12 +233,17 @@ class AdaptiveLayoutTest {
             assertTrue(text, layouts.all { !it.hasVisualOverflow && !it.isLineEllipsized(0) })
         }
         node("top_back").performClick()
-        checkLabels("Startseite anheften")
+        val pin = bounds("pin_home")
+        assertEquals(bounds("home_settings").center.y, pin.center.y, 1f)
+        assertEquals(bounds("home_statistics").center.y, pin.center.y, 1f)
+        assertTrue(pin.width >= 48 && pin.height >= 48)
+        checkLabels("Statistik")
         checkLabels("Einstellungen")
         checkLabels("Substanzen")
         checkLabels("Supplements")
-        node("pin_home").performClick()
-        checkLabels("Startseite lösen")
+        node("pin_home").assertContentDescriptionEquals("Startseite anheften").performClick()
+        node("pin_home").assertContentDescriptionEquals("Startseite lösen")
+        assertEquals(pin, bounds("pin_home"))
         node("home_log_activity").performScrollTo().performClick()
         checkLabels("Activity", count = 2)
     }
@@ -251,9 +258,11 @@ class AdaptiveLayoutTest {
         weight.performScrollTo().performClick()
         node("pin_home").assertDoesNotExist()
         node("top_back").performClick()
-        node("pin_home").assertTextContains("Pin Home").performClick()
+        val pin = node("pin_home").assertContentDescriptionEquals("Pin Home").assertIsNotSelected()
+        assertTrue(SemanticsProperties.Text !in pin.fetchSemanticsNode().config)
+        pin.performClick()
         weight.performScrollTo().performClick().assertIsSelected()
-        node("pin_home").assertTextContains("Unpin Home")
+        pin.assertContentDescriptionEquals("Unpin Home").assertIsSelected()
         field.performScrollTo().performTextReplacement("82,4")
         checkValue()
         size = DpSize(466.dp, 678.dp)
@@ -383,10 +392,16 @@ class AdaptiveLayoutTest {
         reading.assertIsSelected()
         homeSwitch.assertDoesNotExist()
         assertTrue(bounds("time_settings").top < bounds("top_back").bottom)
-        assertTrue(bounds("time_settings_save").width < 160)
-        assertTrue(bounds("time_settings_save").height >= 48)
+        val save = bounds("time_settings_save")
+        val trash = bounds("time_settings_delete")
+        assertTrue(trash.width in 48f..64f && save.height >= 48)
+        assertEquals(trash.right + 12, save.left, 1f)
+        assertEquals(bounds("time_settings").right - 16, save.right, 1f)
+        node("time_settings_delete").assertContentDescriptionEquals("Delete").performClick()
+        node("time_settings_delete_cancel").performClick()
         val name = node("time_settings_name")
         name.performScrollTo().performTextReplacement("Evening reading")
+        assertEquals(save, bounds("time_settings_save"))
         size = DpSize(466.dp, 678.dp)
         reading.assertDoesNotExist()
         size = DpSize(890.dp, 626.dp)

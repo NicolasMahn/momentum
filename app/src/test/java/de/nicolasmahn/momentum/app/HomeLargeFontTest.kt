@@ -71,10 +71,26 @@ class HomeLargeFontTest {
         compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
         val layout = layouts.single()
-        assertFalse("\"$text\" is cut", layout.hasVisualOverflow)
+        assertFalse("\"$text\" is cut", layout.hasVisualOverflow || layout.isLineEllipsized(0))
         for (line in 1 until layout.lineCount) {
             assertTrue("\"$text\" breaks inside a word", text[layout.getLineStart(line) - 1].isWhitespace())
         }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h742dp-mdpi")
+    fun theSmallestBookPageKeepsBothDestinationsReadableBesideThePin() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+                WorkoutTrackerTheme {
+                    Column(Modifier.width(280.dp).padding(horizontal = 16.dp)) {
+                        HomeBottomBar(onOpenStatistics = {}, onOpenSettings = {}, onToggleHomePin = {})
+                    }
+                }
+            }
+        }
+        assertWhole("Statistik")
+        assertWhole("Einstellungen")
     }
 
     @Test

@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-/** Wide forms keep their actions at opposite ends of the bar instead of stretching them. */
+/** Beside the Settings sidebar the bar uses an icon for Delete and a quieter idle Save. */
 internal val LocalCompactActions = staticCompositionLocalOf { false }
 
 /** A sentence the bar can say, and the tag a test finds it by. */
@@ -96,7 +94,6 @@ internal fun MomentumActionBar(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         leading()
-                        if (compact) Spacer(Modifier.weight(1f))
                         actions()
                     }
                 },
@@ -159,7 +156,7 @@ internal fun RowScope.MomentumBarAction(
     MomentumButton(
         onClick = if (ready) onClick else explain,
         variant = variant,
-        modifier = (if (compact) Modifier.widthIn(min = 112.dp) else Modifier.weight(1f)).fillMaxHeight(),
+        modifier = Modifier.weight(1f).fillMaxHeight(),
         contentPadding = MomentumActionBarDefaults.buttonPadding,
         colors = if (ready) colors else colors.copy(
             container = colors.disabledContainer,

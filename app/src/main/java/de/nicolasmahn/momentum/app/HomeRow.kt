@@ -112,7 +112,7 @@ internal fun HomeRow(
                 text = title,
                 modifier = Modifier.weight(TitleShare * LocalDensity.current.fontScale),
                 color = face.label,
-                autoSize = TextAutoSize.StepBased(minFontSize = HomeRowDefaults.minLabelSize, maxFontSize = titleStyle.fontSize, stepSize = 0.5.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = HomeRowDefaults.minLabelSize(), maxFontSize = titleStyle.fontSize, stepSize = 0.5.sp),
                 style = titleStyle,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -140,8 +140,8 @@ internal object HomeRowDefaults {
     val Gap = 12.dp
 
     // Only the minimum is bounded. Short labels can still use the full system font scale.
-    val minLabelSize
-        @Composable get() = with(LocalDensity.current) { 12.sp.toDp().coerceAtMost(16.dp).toSp() }
+    @Composable
+    fun minLabelSize(cap: Dp = 16.dp) = with(LocalDensity.current) { 12.sp.toDp().coerceAtMost(cap).toSp() }
 }
 
 private const val TitleShare = 3f
