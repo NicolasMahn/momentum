@@ -7,14 +7,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material3.Icon
@@ -53,6 +49,7 @@ import de.nicolasmahn.momentum.core.ui.LeaveGuard
 import de.nicolasmahn.momentum.core.ui.MomentaryCompletionButton
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
+import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.SelectedDayLine
@@ -242,17 +239,6 @@ internal fun ActivityLogScreen(
         onActivityRequestConsumed()
     }
 
-    /** A calendar tap chooses the day the form works on; nothing opens on top of the screen. */
-    fun selectDay(day: ActivityHistoryDay) {
-        // The tap lets go of a session open in the editor, with the minutes it brought: left in the
-        // form, they would be saved with the next record as if they had been typed for it.
-        if (openDay != null) durationText = ""
-        selectedDateKey = day.dateKey
-        selectedRoutineDayId = null
-        expandedTimelineItemId = null
-        message = null
-    }
-
     fun removeTimelineItem(item: ActivityTimelineItem): Boolean {
         val result = when (val source = item.source) {
             is ActivityTimelineSource.Logged -> deleteActivity(state, source.entry.id)
@@ -397,36 +383,61 @@ internal fun ActivityLogScreen(
                 onKeep = { closeDayAsked = false },
             )
         }
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(screenScrollState)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            val current = recording
-            if (current != null && recordingPage.open) {
-                RoutePanel(
-                    recording = current,
-                    activityLabel = rules.activity(current.activityId)?.label.orEmpty(),
-                    unit = rules.distanceUnit,
-                    lastFixMillis = lastFixMillis,
-                    // What the person must do comes first; a recording kept only in memory is said otherwise.
-                    message = (routeMessage ?: R.string.activity_route_unsaved.takeIf { unsavedOnPhone })?.let { stringResource(it) },
-                    reservedMessages = RouteMessages.map { stringResource(it) },
-                    onStartNow = { recorder.startNow() },
-                    onPause = recorder::pause,
-                    onResume = ::resumeRecording,
-                    onFinish = ::finishRecording,
-                    onDiscard = {
-                        recorder.clear()
-                        routeMessage = null
+        val current = recording
+        if (current != null && recordingPage.open) {
+            RoutePanel(
+                modifier = modifier,
+                recording = current,
+                activityLabel = rules.activity(current.activityId)?.label.orEmpty(),
+                unit = rules.distanceUnit,
+                lastFixMillis = lastFixMillis,
+                // What the person must do comes first; a recording kept only in memory is said otherwise.
+                message = (routeMessage ?: R.string.activity_route_unsaved.takeIf { unsavedOnPhone })?.let { stringResource(it) },
+                reservedMessages = RouteMessages.map { stringResource(it) },
+                onStartNow = { recorder.startNow() },
+                onPause = recorder::pause,
+                onResume = ::resumeRecording,
+                onFinish = ::finishRecording,
+                onDiscard = {
+                    recorder.clear()
+                    routeMessage = null
+                },
+            )
+            return@ViewTheme
+        }
+        MomentumPanes(
+            modifier = modifier,
+            scroll = screenScrollState,
+            verticalPadding = 12.dp,
+            detailFirst = true,
+            leading = {
+                ActivityHistory(
+                    grid = history,
+                    configuration = rules,
+                    selectedDateKey = selectedDateKey,
+                    todayKey = todayKey,
+                    onDayClick = { day ->
+                        // Minutes from an open session belong to its own day.
+                        if (openDay != null) durationText = ""
+                        selectedDateKey = day.dateKey
+                        selectedRoutineDayId = null
+                        expandedTimelineItemId = null
+                        message = null
                     },
                 )
-                return@Column
-            }
 
+                ActivityTimeline(
+                    items = timeline,
+                    configuration = rules,
+                    dayLabel = parseDateKey(selectedDateKey)
+                        ?.let { formatDate(it, DateStyle.WeekdayDayMonth, locale) }
+                        .orEmpty(),
+                    expandedItemId = expandedTimelineItemId,
+                    onExpandedItemChange = { expandedTimelineItemId = it },
+                    onRemove = ::removeTimelineItem,
+                )
+            },
+        ) {
             SelectedDayLine(
                 selectedDateKey = selectedDateKey,
                 openingDateKey = todayKey,
@@ -625,25 +636,6 @@ internal fun ActivityLogScreen(
                     }
                 }
             }
-
-            ActivityHistory(
-                grid = history,
-                configuration = rules,
-                selectedDateKey = selectedDateKey,
-                todayKey = todayKey,
-                onDayClick = ::selectDay,
-            )
-
-            ActivityTimeline(
-                items = timeline,
-                configuration = rules,
-                dayLabel = parseDateKey(selectedDateKey)
-                    ?.let { formatDate(it, DateStyle.WeekdayDayMonth, locale) }
-                    .orEmpty(),
-                expandedItemId = expandedTimelineItemId,
-                onExpandedItemChange = { expandedTimelineItemId = it },
-                onRemove = ::removeTimelineItem,
-            )
         }
     }
 }

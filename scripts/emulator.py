@@ -17,9 +17,11 @@ it, pass `--run RUN` to every command; anyone else waits until you `release`.
     emulator.py hold first-look                         take the emulator for a run
     emulator.py --run first-look save start             keep the data and the installed build
     emulator.py --run first-look look --locale de-DE    switch language, font or width
+    emulator.py --run first-look look --size 890x626    open a wide book window, in dp
     emulator.py --run first-look launch                 start the app cold
     emulator.py --run first-look gallery                open the debug gallery of specimens
     emulator.py --run first-look screen                 list what is on screen
+    emulator.py --run first-look scroll down --pane right   scroll one side of a book
     emulator.py --run first-look tap Settings           tap an element by its label
     emulator.py --run first-look shot settings          screenshot into the run's folder
     emulator.py --run first-look geo walk 48.7758,9.1829 --kmh 11 --seconds 300
@@ -540,15 +542,27 @@ def launch(activity=LAUNCHER):
     time.sleep(2)
 
 
+def turned_sideways():
+    return re.search(r"displayId=0,.*?orientation=([13])\b", shell("dumpsys", "input")) is not None
+
+
 def screen_size():
     # The last size is the override, when a session left one. `wm size` is always the upright
     # size, so a phone lying on its side swaps it, or every swipe lands off the screen.
     width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm", "size"))[-1])
-    turned = re.search(r"displayId=0,.*?orientation=([13])\b", shell("dumpsys", "input"))
-    return (height, width) if turned else (width, height)
+    return (height, width) if turned_sideways() else (width, height)
 
 
-def look(locale, font, width, reset):
+def window_dimensions(value):
+    pair = re.fullmatch(r"(\d+)x(\d+)", value)
+    if not pair or not all(240 <= int(side) <= 1600 for side in pair.groups()):
+        raise argparse.ArgumentTypeError("Use WIDTHxHEIGHT in dp, each from 240 to 1600.")
+    return tuple(map(int, pair.groups()))
+
+
+def look(locale, font, width, reset, size=None):
+    if size and SERIAL in TEST_PHONES:
+        raise SystemExit("Changing both screen dimensions is only supported on the emulator.")
     if reset:
         locale, font = "system", 1.0
     if locale:
@@ -556,14 +570,22 @@ def look(locale, font, width, reset):
     if font:
         shell("settings", "put", "system", "font_scale", str(font))
     if reset:
-        shell("wm", "size", "reset")
+        if SERIAL not in TEST_PHONES:
+            shell("wm", "size", "reset")
         shell("wm", "density", "reset")
+    elif size:
+        # A fixed density keeps the text crisp and the same size as the window changes shape.
+        density = 240
+        x, y = reversed(size) if turned_sideways() else size
+        shell("wm", "size", f"{round(x * density / 160)}x{round(y * density / 160)}")
+        shell("wm", "density", str(density))
     elif width:
         shell("wm", "density", str(round(screen_size()[0] * 160 / width)))
     language = re.search(r"\[(.*)\]", shell("cmd", "locale", "get-app-locales", PACKAGE)).group(1) or "the phone's"
     scale = shell("settings", "get", "system", "font_scale").strip()
     density = int(re.findall(r"density: (\d+)", shell("wm", "density"))[-1])
-    print(f"language {language}, font {scale}, width {round(screen_size()[0] * 160 / density)} dp")
+    x, y = screen_size()
+    print(f"language {language}, font {scale}, width {round(x * 160 / density)} dp, height {round(y * 160 / density)} dp")
 
 
 def ui_nodes():
@@ -661,13 +683,17 @@ def find(wanted, tag, contains, index, scrolling):
     raise SystemExit(f"Not on screen{'' if contains else ' (--contains matches part of a label)'}. What is: {shown}")
 
 
-def scroll(direction):
-    """Show what is further down, or further up, by a third of the screen."""
+def scroll(direction, pane=None):
+    """Drag inside the chosen pane. A swipe at the centre of an open book lands on the hinge."""
     width, height = screen_size()
-    low, high = str(height * 2 // 3), str(height // 3)
+    x = str({"left": width // 4, "right": width * 3 // 4}.get(pane, width // 2))
+    top = height // 2 if pane == "bottom" else 0
+    if pane in ("top", "bottom"):
+        height //= 2
+    low, high = str(top + height * 2 // 3), str(top + height // 3)
     start_y, end_y = (low, high) if direction == "down" else (high, low)
     # Slow enough to drag without a fling, so the page moves by the distance dragged.
-    shell("input", "swipe", str(width // 2), start_y, str(width // 2), end_y, "1200")
+    shell("input", "swipe", x, start_y, x, end_y, "1200")
     time.sleep(0.6)
 
 
@@ -879,11 +905,13 @@ def main():
     commands.add_parser("store-crashes", help="the store build's crashes since its last launch")
     commands.add_parser("store-alarms", help="the store build's pending alarms")
     commands.add_parser("store-remove", help="uninstall the store build, the one package it may remove")
-    looking = commands.add_parser("look", help="switch language, font size or width; prints the result")
+    looking = commands.add_parser("look", help="switch language, font scale or screen size; prints the result")
     looking.add_argument("--locale", help="a language tag such as de-DE, or `system`")
     looking.add_argument("--font", type=float, help="font scale, 1.0 is normal")
-    looking.add_argument("--width", type=int, help="screen width in dp; the emulator's own is 411")
-    looking.add_argument("--reset", action="store_true", help="the phone's language, normal font and width")
+    dimensions = looking.add_mutually_exclusive_group()
+    dimensions.add_argument("--width", type=int, help="screen width in dp; the emulator's own is 411")
+    dimensions.add_argument("--size", type=window_dimensions, help="WIDTHxHEIGHT in dp, emulator only")
+    dimensions.add_argument("--reset", action="store_true", help="the phone's language, normal font and size")
     commands.add_parser("screen", help="list what is on screen, with centers and what can be tapped")
     for name, text in (("tap", "tap an element"), ("find", "print where an element is")):
         command = commands.add_parser(name, help=text)
@@ -899,6 +927,7 @@ def main():
     pressing.add_argument("name")
     scrolling = commands.add_parser("scroll", help="show what is further down or up")
     scrolling.add_argument("direction", choices=["down", "up"])
+    scrolling.add_argument("--pane", choices=["left", "right", "top", "bottom"], help="swipe inside one half of the display")
     pulling = commands.add_parser("shade", help="open or close the notification shade")
     pulling.add_argument("state", choices=["open", "close"])
     shooting = commands.add_parser("shot", help="screenshot into the run's folder")
@@ -952,7 +981,7 @@ def dispatch(args):
         case "store-crashes": store_crashes()
         case "store-alarms": alarms(STORE_PACKAGE)
         case "store-remove": store_remove()
-        case "look": look(args.locale, args.font, args.width, args.reset)
+        case "look": look(args.locale, args.font, args.width, args.reset, args.size)
         case "screen": screen()
         case "tap": tap_center(find(args.label, args.tag, args.contains, args.index, args.scroll))
         case "find":
@@ -960,7 +989,7 @@ def dispatch(args):
             print(f"({(x1 + x2) // 2},{(y1 + y2) // 2})")
         case "type": type_text(args.value, args.into)
         case "key": key(args.name)
-        case "scroll": scroll(args.direction)
+        case "scroll": scroll(args.direction, args.pane)
         case "shade": shade(args.state)
         case "shot": shot(args.name, args.run)
         case "reverse": reverse(args.port)

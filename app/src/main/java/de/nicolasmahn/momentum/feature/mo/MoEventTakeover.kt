@@ -70,18 +70,22 @@ internal fun MoEventTakeover(
         state = MoState.Blazing,
         scene = MoActBook.firstOrNull { it.id == event.actId() }?.let { MoScene(it, MoVariant(moHash(event.hashCode().toLong()))) },
     )
-    MomentStage(warm = true, testTag = "home_mo_event", modifier = modifier) {
-        MomentKicker(event.kicker(), MoCoin)
-        // Mo takes the height the words and the button leave, so nothing below him is ever squeezed out.
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
-            Canvas(Modifier.fillMaxSize()) { drawRays(progress.value) }
-            Mo(look = look, modifier = Modifier.fillMaxHeight(StageFigureHeight).leaping { progress.value }, lift = { leapLift(progress.value) })
-            event.prize()?.let { prize ->
-                Canvas(
-                    Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).size(PrizeSize).landing { progress.value },
-                ) { prize() }
+    MomentStage(
+        warm = true, testTag = "home_mo_event", modifier = modifier,
+        figure = {
+            MomentKicker(event.kicker(), MoCoin)
+            // Mo takes the height the words and the button leave, so nothing below him is ever squeezed out.
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
+                Canvas(Modifier.fillMaxSize()) { drawRays(progress.value) }
+                Mo(look = look, modifier = Modifier.fillMaxHeight(StageFigureHeight).leaping { progress.value }, lift = { leapLift(progress.value) })
+                event.prize()?.let { prize ->
+                    Canvas(
+                        Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).size(PrizeSize).landing { progress.value },
+                    ) { prize() }
+                }
             }
-        }
+        },
+    ) {
         Text(
             text = words.headline.resolve(),
             style = MaterialTheme.typography.displayMedium,

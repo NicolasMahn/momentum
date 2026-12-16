@@ -1,7 +1,7 @@
 package de.nicolasmahn.momentum.gallery
 
-import de.nicolasmahn.momentum.core.ui.MomentumActionBarDefaults
-import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
+import de.nicolasmahn.momentum.core.ui.LocalCompactActions
+import de.nicolasmahn.momentum.feature.settings.ViewDeleteButton
 import de.nicolasmahn.momentum.domain.trackerRef
 import de.nicolasmahn.momentum.feature.settings.ViewIconButton
 import de.nicolasmahn.momentum.feature.settings.IconGrid
@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontWeight
 import de.nicolasmahn.momentum.core.ui.LocalViewColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -96,7 +97,6 @@ import de.nicolasmahn.momentum.core.ui.RecentDayCalendarStyle
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.SelectedDayLine
 import androidx.compose.foundation.layout.Spacer
-import de.nicolasmahn.momentum.core.ui.MomentumButtonDefaults
 import de.nicolasmahn.momentum.core.ui.MomentumActionBar
 import de.nicolasmahn.momentum.core.ui.MomentumBarAction
 import de.nicolasmahn.momentum.core.ui.ActionBarLine
@@ -675,20 +675,17 @@ private fun ActionBarSpecimen() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Content the bar sits on", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(48.dp))
-        MomentumActionBar(
-            waitingFor = ActionBarLine("Add at least one item to continue", "gallery_action_bar_waiting"),
-            leading = {
-                MomentumButton(
-                    onClick = {},
-                    modifier = Modifier.fillMaxHeight(),
-                    contentPadding = MomentumActionBarDefaults.buttonPadding,
-                    variant = MomentumButtonVariant.Secondary,
-                    colors = MomentumButtonDefaults.destructiveColors(MomentumButtonVariant.Secondary),
-                ) { MomentumButtonLabel("Delete") }
-            },
-        ) {
-            MomentumBarAction(text = "Next", onClick = {}, ready = ready, testTag = "gallery_action_bar_next")
+        @Composable
+        fun Bar(tag: String) {
+            MomentumActionBar(
+                waitingFor = ActionBarLine("Add at least one item to continue", "${tag}_waiting"),
+                leading = { ViewDeleteButton(onClick = {}, testTag = "${tag}_delete") },
+            ) {
+                MomentumBarAction(text = "Next", onClick = {}, ready = ready, testTag = "${tag}_next")
+            }
         }
+        Bar("gallery_action_bar")
+        CompositionLocalProvider(LocalCompactActions provides true) { Bar("gallery_compact_action_bar") }
         MomentumButton(
             text = if (ready) "Undo" else "Complete the step",
             onClick = { ready = !ready },

@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +41,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+
+/** Beside the Settings sidebar the bar uses an icon for Delete and a quieter idle Save. */
+internal val LocalCompactActions = staticCompositionLocalOf { false }
 
 /** A sentence the bar can say, and the tag a test finds it by. */
 internal class ActionBarLine(val text: String, val testTag: String)
@@ -77,6 +78,7 @@ internal fun MomentumActionBar(
         delay(MomentumActionBarDefaults.ExplainMillis)
         explaining = false
     }
+    val compact = LocalCompactActions.current
     val said = error ?: waitingFor?.takeIf { explaining }
     val surface = MaterialTheme.colorScheme.surfaceContainer
     val edge = MaterialTheme.colorScheme.outlineVariant
@@ -99,6 +101,10 @@ internal fun MomentumActionBar(
             modifier = modifier
                 .fillMaxWidth()
                 .drawBehind {
+                    if (compact) {
+                        drawRect(color = edge, size = Size(size.width, 1.dp.toPx()))
+                        return@drawBehind
+                    }
                     val fall = MomentumActionBarDefaults.ShadowHeight.toPx()
                     drawRect(
                         brush = Brush.verticalGradient(
@@ -113,8 +119,8 @@ internal fun MomentumActionBar(
                     drawRect(color = surface, size = Size(size.width, size.height + below))
                     drawRect(color = edge, size = Size(size.width, 1.dp.toPx()))
                 }
-                // The page already stands above the navigation bar, so only the keyboard's rise beyond it counts.
-                .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
+                // MomentumWindow has already consumed the navigation bar insets.
+                .imePadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) { (sayingPart, rowPart), constraints ->
             val row = rowPart.single().measure(constraints.copy(minHeight = 0))
@@ -144,9 +150,12 @@ internal fun RowScope.MomentumBarAction(
     testTag: String,
 ) {
     val explain = LocalExplainWaiting.current
-    val colors = MomentumButtonDefaults.colors(MomentumButtonVariant.Primary)
+    val compact = LocalCompactActions.current
+    val variant = if (compact && !ready) MomentumButtonVariant.Secondary else MomentumButtonVariant.Primary
+    val colors = MomentumButtonDefaults.colors(variant)
     MomentumButton(
         onClick = if (ready) onClick else explain,
+        variant = variant,
         modifier = Modifier.weight(1f).fillMaxHeight(),
         contentPadding = MomentumActionBarDefaults.buttonPadding,
         colors = if (ready) colors else colors.copy(

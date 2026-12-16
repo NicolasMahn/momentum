@@ -2,12 +2,18 @@ package de.nicolasmahn.momentum.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.ui.LocalCompactActions
 import de.nicolasmahn.momentum.core.ui.MomentumActionBar
 import de.nicolasmahn.momentum.core.ui.MomentumActionBarDefaults
 import de.nicolasmahn.momentum.core.ui.MomentumPopOutGroup
@@ -113,6 +120,7 @@ internal fun ViewSettingsFrame(
     header: @Composable () -> Unit = {},
     part: @Composable (ChecklistPage) -> Unit,
 ) {
+    val compact = LocalCompactActions.current
     val scroll = rememberScrollState()
     val shownParts = ChecklistPage.entries.filter { it in parts }
     val shownPart by rememberUpdatedState(selected)
@@ -142,8 +150,8 @@ internal fun ViewSettingsFrame(
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(scroll)
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                        .padding(horizontal = 16.dp, vertical = if (compact) 12.dp else 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 20.dp),
                 ) {
                     if (note != null) NoteText(text = note, testTag = "${testTag}_note")
 
@@ -162,7 +170,7 @@ internal fun ViewSettingsFrame(
                     error = error,
                     // What Save waits for is beside the point while the bar holds a level's own action.
                     waitingFor = hint.takeIf { barButton == null },
-                    leading = { if (delete is ViewDelete.Offered) DeleteButton(delete, testTag = "${testTag}_delete") },
+                    leading = { if (delete is ViewDelete.Offered) ViewDeleteButton(delete.onClick, testTag = "${testTag}_delete") },
                 ) {
                     if (barButton != null) {
                         MomentumBarAction(
@@ -186,18 +194,24 @@ internal fun ViewSettingsFrame(
  */
 internal val LocalRecordsExist = staticCompositionLocalOf { true }
 
-/** Delete is the rare way out, so it stays small and to the side, as Back does in setup. */
+/** The view owns the confirmation for deleting a tracker and its records. */
 @Composable
-private fun RowScope.DeleteButton(delete: ViewDelete.Offered, testTag: String) {
+internal fun RowScope.ViewDeleteButton(onClick: () -> Unit, testTag: String) {
+    val compact = LocalCompactActions.current
+    val label = stringResource(R.string.checklist_editor_delete)
     MomentumButton(
-        onClick = delete.onClick,
-        contentPadding = MomentumActionBarDefaults.buttonPadding,
-        modifier = Modifier.fillMaxHeight(),
+        onClick = onClick,
+        contentPadding = if (compact) PaddingValues(0.dp) else MomentumActionBarDefaults.buttonPadding,
+        modifier = Modifier.fillMaxHeight().then(if (compact) Modifier.width(MomentumButtonDefaults.MinHeight) else Modifier),
         variant = MomentumButtonVariant.Secondary,
         colors = MomentumButtonDefaults.destructiveColors(MomentumButtonVariant.Secondary),
         testTag = testTag,
     ) {
-        MomentumButtonLabel(stringResource(R.string.checklist_editor_delete))
+        if (compact) {
+            Icon(Icons.Rounded.DeleteOutline, contentDescription = label, modifier = Modifier.size(24.dp))
+        } else {
+            MomentumButtonLabel(label)
+        }
     }
 }
 

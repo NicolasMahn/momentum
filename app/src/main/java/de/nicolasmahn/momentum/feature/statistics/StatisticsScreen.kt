@@ -19,13 +19,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.format.DateStyle
 import de.nicolasmahn.momentum.core.format.dateText
 import de.nicolasmahn.momentum.core.text.resolve
@@ -117,25 +114,23 @@ internal fun StatisticsScreen(
     }
 
     ViewTheme(statisticsPresentation().colors) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .testTag("statistics_screen"),
-            verticalArrangement = Arrangement.spacedBy(BlockSpacing),
-        ) {
-            RangeChoice(range = range, onRangeChange = { range = it })
+        MomentumPanes(
+            modifier = Modifier.testTag("statistics_screen"),
+            spacing = BlockSpacing,
+            leading = {
+                RangeChoice(range = range, onRangeChange = { range = it })
 
-            summary.streak?.let { streakCalendar ->
-                StreakBlock(calendar = streakCalendar, range = range, reveal = { reveal.value })
-            }
-            summary.activity?.let { activity ->
-                ActivityBlock(activity = activity, range = range, reveal = { reveal.value }, configuration = state.activityRules)
-            }
-            if (summary.consistency.isNotEmpty()) {
-                ConsistencyBlock(rows = summary.consistency, range = summary.range, startDateKey = summary.startDateKey, reveal = { reveal.value })
-            }
+                summary.streak?.let { streakCalendar ->
+                    StreakBlock(calendar = streakCalendar, range = range, reveal = { reveal.value })
+                }
+                summary.activity?.let { activity ->
+                    ActivityBlock(activity = activity, range = range, reveal = { reveal.value }, configuration = state.activityRules)
+                }
+                if (summary.consistency.isNotEmpty()) {
+                    ConsistencyBlock(rows = summary.consistency, range = summary.range, startDateKey = summary.startDateKey, reveal = { reveal.value })
+                }
+            },
+        ) {
             summary.measurements.forEach { measurement ->
                 MeasurementBlock(measurement = measurement, motionEnabled = motionEnabled)
             }
@@ -164,7 +159,6 @@ internal fun StatisticsScreen(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }

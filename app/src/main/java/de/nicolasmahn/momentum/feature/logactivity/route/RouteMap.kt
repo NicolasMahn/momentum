@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -23,7 +25,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
@@ -32,6 +36,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.drawable.toBitmap
@@ -76,7 +81,20 @@ import org.maplibre.geojson.Point
  * the route still draws, on an empty ground.
  */
 @Composable
-internal fun RouteMap(route: Route, finished: Boolean, modifier: Modifier = Modifier, height: Dp = 220.dp, testTag: String = "activity_route_map") {
+internal fun RouteMap(
+    route: Route,
+    finished: Boolean,
+    modifier: Modifier = Modifier,
+    height: Dp = 220.dp,
+    testTag: String = "activity_route_map",
+) {
+    // MapLibre fixes its pixel ratio when the native view is created. Replace the view and its
+    // style together if the cover and inner display have different densities.
+    key(LocalDensity.current.density) { RouteMapContent(route, finished, modifier, height, testTag) }
+}
+
+@Composable
+private fun RouteMapContent(route: Route, finished: Boolean, modifier: Modifier, height: Dp, testTag: String) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val colors = MapColors(
@@ -93,6 +111,8 @@ internal fun RouteMap(route: Route, finished: Boolean, modifier: Modifier = Modi
     }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    var mapSize by remember { mutableStateOf(IntSize.Zero) }
+    var creditHeight by remember { mutableIntStateOf(0) }
 
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -130,12 +150,16 @@ internal fun RouteMap(route: Route, finished: Boolean, modifier: Modifier = Modi
         }
     }
 
-    LaunchedEffect(map, style, route, finished) {
-        val loadedMap = map ?: return@LaunchedEffect
+    LaunchedEffect(style, route, finished) {
         val loadedStyle = style ?: return@LaunchedEffect
         loadedStyle.getSourceAs<GeoJsonSource>(RouteSource)?.setGeoJson(route.feature())
         loadedStyle.getSourceAs<GeoJsonSource>(MarksSource)?.setGeoJson(route.marks(finished))
-        frame(loadedMap, route, context)
+    }
+
+    // Paused and saved routes get no new points to refit the camera after a fold.
+    LaunchedEffect(map, style, route, mapSize, creditHeight) {
+        val loadedMap = map ?: return@LaunchedEffect
+        if (style != null && mapSize != IntSize.Zero) frame(loadedMap, route, context, creditHeight)
     }
 
     Box(modifier.clip(RoundedCornerShape(12.dp))) {
@@ -144,6 +168,7 @@ internal fun RouteMap(route: Route, finished: Boolean, modifier: Modifier = Modi
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
+                .onSizeChanged { mapSize = it }
                 .testTag(testTag),
         )
         if (route.isEmpty) {
@@ -151,7 +176,7 @@ internal fun RouteMap(route: Route, finished: Boolean, modifier: Modifier = Modi
             // a plain ground stands in its place until the phone knows where it is.
             Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerHigh))
         } else {
-            MapCredit(Modifier.align(Alignment.BottomEnd))
+            MapCredit(Modifier.align(Alignment.BottomEnd).onSizeChanged { creditHeight = it.height })
         }
     }
 }
@@ -257,14 +282,18 @@ private fun RoutePoint.marked(mark: String): Feature =
     Feature.fromGeometry(Point.fromLngLat(longitude, latitude)).apply { addStringProperty(MarkProperty, mark) }
 
 /** All of the route in view; a route of one point, or none yet, is shown close up around where it is. */
-private fun frame(map: MapLibreMap, route: Route, context: Context) {
+private fun frame(map: MapLibreMap, route: Route, context: Context, creditHeight: Int) {
     val points = route.points.map { LatLng(it.latitude, it.longitude) }
-    val padding = (FramePaddingDp * context.resources.displayMetrics.density).toInt()
+    val density = context.resources.displayMetrics.density
+    val padding = (FramePaddingDp * density).toInt()
+    // The attribution can wrap to several lines. Leave the dot and its outline above it.
+    val bottom = maxOf(padding, creditHeight + (MarkerClearanceDp * density).toInt())
     when {
         points.isEmpty() -> Unit
         points.distinct().size == 1 -> map.moveCamera(CameraUpdateFactory.newLatLngZoom(points.first(), CloseZoom))
         else -> {
-            map.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(points).build(), padding))
+            val bounds = LatLngBounds.Builder().includes(points).build()
+            map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding, padding, padding, bottom))
             // A short route framed edge to edge would show a single block; streets around it say more.
             if (map.cameraPosition.zoom > CloseZoom) map.moveCamera(CameraUpdateFactory.zoomTo(CloseZoom))
         }
@@ -287,4 +316,5 @@ private const val CreditGroundAlpha = 0.72f
 private const val TilesPlaceholder = "{tiles}"
 /** Room around the route for its marks: the flag stands taller than the line is wide. */
 private const val FramePaddingDp = 36
+private const val MarkerClearanceDp = 10
 private const val CloseZoom = 16.0

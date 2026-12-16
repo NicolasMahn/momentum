@@ -1,7 +1,17 @@
 package de.nicolasmahn.momentum.app
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
+import de.nicolasmahn.momentum.core.ui.PageWidth
+import de.nicolasmahn.momentum.core.ui.firstPane
+import de.nicolasmahn.momentum.core.ui.lastPane
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +42,7 @@ import de.nicolasmahn.momentum.core.ui.appPlaceViewColors
 import de.nicolasmahn.momentum.core.ui.momentumScrollFades
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumButton
+import de.nicolasmahn.momentum.core.ui.MomentumCard
 import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
 import de.nicolasmahn.momentum.domain.ActivityTrackerRef
 import de.nicolasmahn.momentum.domain.TrackerRef
@@ -114,6 +125,8 @@ internal fun HomeScreen(
     onTalkToAgent: () -> Unit = {},
     /** The views whose miss broke a lost streak, offered to be filled in. */
     lossBackfills: List<MoBackfill> = emptyList(),
+    pinnedTracker: TrackerRef? = null,
+    onToggleHomePin: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val activityCards = if (featureVisibility.isVisible(DashboardFeature.Activity)) listOf(
@@ -156,70 +169,108 @@ internal fun HomeScreen(
         }
     }
 
-    Box(modifier.fillMaxSize()) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = HomePadding, vertical = 12.dp),
-        ) {
-            // Mo keeps the same share of the screen however many views there are; the rows scroll under him.
-            val moHeight = (maxHeight * MoShare - ScoreBarHeight).coerceAtLeast(MinimumMoHeight)
-            val roomForNoticeIcons = maxWidth >= 220.dp * LocalDensity.current.fontScale
+    val split = LocalPaneSplit.current
+    val rowsScroll = rememberScrollState()
 
+    @Composable
+    fun Header(height: Dp, lift: Dp = 0.dp) {
+        MoHeader(
+            mood,
+            moHeight = height.coerceAtLeast(0.dp),
+            angry = moIsAngry,
+            scene = moScene,
+            celebrate = celebrateMo,
+            saveTurn = moSaveTurn,
+            onCelebrated = onMoCelebrated,
+            onOpenStreak = onOpenStreak,
+            lift = lift,
+        )
+    }
+
+    @Composable
+    fun Rows(modifier: Modifier) {
+        BoxWithConstraints(modifier.fillMaxWidth()) {
+            val compact = maxWidth < 288.dp
+            val roomForNoticeIcons = maxWidth >= 220.dp * LocalDensity.current.fontScale
             Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(HomeGap),
+                modifier = Modifier.fillMaxWidth()
+                    .momentumScrollFades(rowsScroll, bleed = HomePadding)
+                    .verticalScroll(rowsScroll),
+                verticalArrangement = Arrangement.spacedBy(HomeRowDefaults.Gap, Alignment.CenterVertically),
             ) {
-                MoHeader(
-                    mood,
-                    moHeight,
-                    angry = moIsAngry,
-                    scene = moScene,
-                    celebrate = celebrateMo,
-                    saveTurn = moSaveTurn,
-                    onCelebrated = onMoCelebrated,
-                    onOpenStreak = onOpenStreak,
-                    lift = MoLift,
-                )
-                // The rows scroll on their own, so Mo and the bar stay where they are, and they fade
-                // out at an edge with more beyond it, across the whole screen.
-                val rowsScroll = rememberScrollState()
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        // Mo stands lifted, so his floor reaches down to here; the rows keep clear of it.
-                        .padding(top = RowsClearance)
-                        .momentumScrollFades(rowsScroll, bleed = HomePadding)
-                        .verticalScroll(rowsScroll),
-                    verticalArrangement = Arrangement.spacedBy(HomeRowDefaults.Gap),
-                ) {
-                    order.forEach { index ->
-                        val row = unsorted[index]
-                        val identity = row.identity()
-                        val title = row.title()
-                        if (row.ref == createdTracker) CreatedNotice(title, roomForNoticeIcons, onEditCreated)
-                        HomeRow(
-                            title = title,
-                            icon = identity.icon,
-                            colors = identity.colors,
-                            picture = pictures[row.ref] ?: HomeDayPicture.Empty,
-                            status = row.status,
-                            onClick = row.onClick,
-                            testTag = row.testTag,
-                        )
-                    }
-                    // Keep the first record in reach even on small screens.
-                    backupPrompt()
-                    MomentumButton(
-                        text = stringResource(R.string.settings_new),
-                        onClick = onTrackNew,
-                        variant = MomentumButtonVariant.Quiet,
-                        modifier = Modifier.fillMaxWidth(),
-                        testTag = "home_new",
+                order.forEach { index ->
+                    val row = unsorted[index]
+                    val identity = row.identity()
+                    val title = row.title()
+                    if (row.ref == createdTracker) CreatedNotice(title, roomForNoticeIcons, onEditCreated)
+                    HomeRow(
+                        title = title,
+                        icon = identity.icon,
+                        colors = identity.colors,
+                        picture = pictures[row.ref] ?: HomeDayPicture.Empty,
+                        status = row.status,
+                        onClick = row.onClick,
+                        testTag = row.testTag,
+                        selected = pinnedTracker?.let { row.ref == it },
+                        compact = compact,
                     )
                 }
-                HomeBottomBar(onOpenStatistics = onOpenStatistics, onOpenSettings = onOpenSettings)
+                backupPrompt()
+                MomentumButton(
+                    text = stringResource(R.string.settings_new),
+                    onClick = onTrackNew,
+                    variant = MomentumButtonVariant.Quiet,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "home_new",
+                )
+            }
+        }
+    }
+
+    @Composable
+    fun Places() {
+        val pinned = pinnedTracker != null
+        HomeBottomBar(
+            onOpenStatistics = onOpenStatistics,
+            onOpenSettings = onOpenSettings,
+            pinned = pinned,
+            onToggleHomePin = if (onToggleHomePin != null && order.isNotEmpty()) ({
+                onToggleHomePin()
+                if (!pinned) unsorted[order.first()].onClick()
+            }) else null,
+        )
+    }
+
+    Box(modifier.fillMaxSize()) {
+        val page = Modifier.widthIn(max = PageWidth).fillMaxSize().padding(horizontal = HomePadding, vertical = 12.dp)
+        if (split != null) {
+            Box(Modifier.firstPane(split).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Column(page, verticalArrangement = Arrangement.spacedBy(HomeGap)) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { Header(maxHeight - ScoreBarHeight) }
+                    if (split.sideBySide) Places()
+                }
+            }
+            Box(lastPane(split).fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(page, verticalArrangement = Arrangement.spacedBy(HomeGap, Alignment.CenterVertically)) {
+                    Rows(Modifier.weight(1f, fill = false))
+                    if (!split.sideBySide) HomeBottomBar(onOpenStatistics, onOpenSettings)
+                }
+            }
+        } else {
+            BoxWithConstraints(page) {
+                val share = when {
+                    pinnedTracker != null -> 0.28f
+                    maxWidth >= 560.dp -> 0.36f
+                    else -> MoShare
+                }
+                val moHeight = (maxHeight * share - ScoreBarHeight)
+                    .coerceAtLeast(if (pinnedTracker == null) MinimumMoHeight else 64.dp)
+                    .coerceAtMost(maxHeight - ScoreBarHeight - BottomBarHeight - HomeRowDefaults.Height - HomeGap * 2)
+                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(HomeGap)) {
+                    Header(moHeight, minOf(MoLift, moHeight.coerceAtLeast(0.dp) / 4))
+                    Rows(Modifier.weight(1f).padding(top = RowsClearance))
+                    Places()
+                }
             }
         }
         // Drawn over all of Home, its padding included, and laid out by nothing, so Home itself never moves for it.
@@ -245,32 +296,58 @@ internal fun HomeScreen(
 }
 
 /**
- * Statistics and Settings are places of the app, not views of a day, so they sit apart from the
- * rows, side by side, as buttons in the places' own neutral colors. Half the width is narrow for
- * "Einstellungen" at a large font or on a small phone: the icons give their room to the labels
- * first, and only then do the labels shrink. The two always stand side by side, so the rows above
- * keep their room.
+ * The pin stays on Home as the tracker beside it changes. When space is tight the destination
+ * icons give way to the labels, and the longer label gets a larger share of a narrow book page.
  */
 @Composable
 internal fun HomeBottomBar(
     onOpenStatistics: () -> Unit,
     onOpenSettings: () -> Unit,
+    pinned: Boolean = false,
+    onToggleHomePin: (() -> Unit)? = null,
 ) {
     val labels = listOf(AppDestination.Statistics, AppDestination.Settings).map { stringResource(it.label) }
     val labelStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
     val measurer = rememberTextMeasurer()
     ViewTheme(appPlaceViewColors()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val labelRoom = (maxWidth - PlaceGap) / 2 - PlacePadding * 2 - PlaceIconSize - PlaceIconGap
-            val widestLabel = labels.maxOf { measurer.measure(it, labelStyle, maxLines = 1).size.width }
-            val icons = widestLabel <= with(LocalDensity.current) { labelRoom.roundToPx() }
+            val gap = if (onToggleHomePin == null) PlaceGap else 6.dp
+            val pinSpace = if (onToggleHomePin == null) 0.dp else PinWidth + gap
+            val labelRoom = (maxWidth - gap - pinSpace) / 2 - PlacePadding * 2 - PlaceIconSize - PlaceIconGap
+            val widths = labels.map { measurer.measure(it, labelStyle, maxLines = 1).size.width }
+            val icons = widths.max() <= with(LocalDensity.current) { labelRoom.roundToPx() }
+            val compact = onToggleHomePin != null && !icons
+            fun share(index: Int) = if (compact) widths[index].toFloat() else 1f
             Row(
                 modifier = Modifier.fillMaxWidth().height(BottomBarHeight),
-                horizontalArrangement = Arrangement.spacedBy(PlaceGap),
+                horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PlaceButton(AppDestination.Statistics, labels[0], labelStyle, icons, onOpenStatistics, "home_statistics", Modifier.weight(1f))
-                PlaceButton(AppDestination.Settings, labels[1], labelStyle, icons, onOpenSettings, "home_settings", Modifier.weight(1f))
+                PlaceButton(
+                    labels[0], labelStyle, AppDestination.Statistics.viewIdentity().icon.takeIf { icons },
+                    onOpenStatistics, "home_statistics", Modifier.weight(share(0)), compact,
+                )
+                PlaceButton(
+                    labels[1], labelStyle, AppDestination.Settings.viewIdentity().icon.takeIf { icons },
+                    onOpenSettings, "home_settings", Modifier.weight(share(1)), compact,
+                )
+                if (onToggleHomePin != null) {
+                    MomentumCard(
+                        onClick = onToggleHomePin,
+                        modifier = Modifier.size(PinWidth, BottomBarHeight),
+                        selected = pinned,
+                        role = Role.Switch,
+                        testTag = "pin_home",
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = stringResource(if (pinned) R.string.app_unpin_home else R.string.app_pin_home),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -278,29 +355,38 @@ internal fun HomeBottomBar(
 
 @Composable
 private fun PlaceButton(
-    place: AppDestination,
     label: String,
     labelStyle: TextStyle,
-    icon: Boolean,
+    icon: ImageVector?,
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier,
+    compact: Boolean,
 ) {
+    val padding = when {
+        icon != null -> PlacePadding
+        compact -> 4.dp
+        else -> 6.dp
+    }
     MomentumButton(
         onClick = onClick,
         modifier = modifier,
         variant = MomentumButtonVariant.Secondary,
         testTag = testTag,
-        contentPadding = PaddingValues(horizontal = PlacePadding),
+        contentPadding = PaddingValues(horizontal = padding),
     ) {
-        if (icon) {
-            Icon(place.viewIdentity().icon, contentDescription = null, modifier = Modifier.size(PlaceIconSize))
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(PlaceIconSize))
             Spacer(Modifier.width(PlaceIconGap))
         }
         Text(
             text = label,
             style = labelStyle,
-            autoSize = TextAutoSize.StepBased(minFontSize = HomeRowDefaults.minLabelSize, maxFontSize = labelStyle.fontSize, stepSize = 0.5.sp),
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = HomeRowDefaults.minLabelSize(if (compact) 14.dp else 16.dp),
+                maxFontSize = labelStyle.fontSize,
+                stepSize = 0.5.sp,
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -308,6 +394,7 @@ private fun PlaceButton(
 }
 
 private val PlaceGap = 12.dp
+private val PinWidth = 48.dp
 private val PlacePadding = 12.dp
 private val PlaceIconSize = 22.dp
 private val PlaceIconGap = 8.dp

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Sick
@@ -48,8 +49,10 @@ import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.TimePickerDialogDefaults
 import androidx.compose.material3.TimePickerDisplayMode
+import androidx.compose.material3.TimePickerLayoutType
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import de.nicolasmahn.momentum.feature.tracker.TrackerModules
@@ -80,12 +83,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.locale.currentLocale
@@ -94,6 +99,13 @@ import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.text.titleRes
 import de.nicolasmahn.momentum.core.text.uiText
+import de.nicolasmahn.momentum.core.ui.LocalCompactActions
+import de.nicolasmahn.momentum.core.ui.LocalDialogPane
+import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
+import de.nicolasmahn.momentum.core.ui.MomentumDialogDefaults
+import de.nicolasmahn.momentum.core.ui.PositionDialog
+import de.nicolasmahn.momentum.core.ui.SupportingPane
+import de.nicolasmahn.momentum.core.ui.fitDialog
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
@@ -151,12 +163,14 @@ internal fun SettingsScreen(
     visibilityInUse: FeatureVisibilitySettings = featureVisibility,
     page: SettingsPage? = null,
     searchQuery: String? = null,
+    sidebarHeader: (@Composable () -> Unit)? = null,
     onOpenPage: (SettingsPage) -> Unit = {},
     onClosePage: () -> Unit = {},
     onCreated: (TrackerRef) -> Unit = {},
     onChooseExample: (Example) -> Unit = {},
     examplePreview: ExamplePreview? = null,
     onFinishSetup: (() -> Unit)? = null,
+    setup: Boolean = false,
     activityConfiguration: ActivityConfiguration? = null,
     activityReminder: () -> MoReminderSubject.Activity,
     activityNamedIds: NamedActivityIds = NamedActivityIds(),
@@ -610,19 +624,29 @@ internal fun SettingsScreen(
         notificationsAllowed = notificationsAllowed,
     )
 
+    val offerActivity = featureVisibility.canCreateActivity(activityConfiguration, settings.workout)
+    val offerSubstances = featureVisibility.canCreateSubstances(substanceSettings)
     val activity = activityConfiguration?.presentation() ?: logActivityPresentation()
     val substances = substanceSettings.viewIdentity()
 
-    /** The row of Activity or Substances: its Home switch, and its page. */
+    val split = LocalPaneSplit.current
+    val inSetup = setup || onFinishSetup != null || page == SettingsPage.Views
+    val sidebar = sidebarHeader != null && !inSetup
+
+    // The full index has Home switches. Beside an editor it only navigates and marks the open page.
+    fun showing(target: SettingsPage) = page?.let { it == target }
+
     @Composable
-    fun FeatureRow(feature: DashboardFeature, label: String, identity: ViewIdentity, note: String?, onOpen: () -> Unit) = ViewRow(
+    fun FeatureRow(feature: DashboardFeature, label: String, identity: ViewIdentity, note: String?, target: SettingsPage) = ViewRow(
         note = note,
         label = label,
         tagName = feature.name.lowercase(Locale.ROOT),
         identity = identity,
         visible = featureVisibility.isVisible(feature),
+        sidebar = sidebar,
+        selected = showing(target),
         onVisibleChange = { visible -> applyFeatureVisibility(feature, visible) },
-        onOpen = onOpen,
+        onOpen = { onOpenPage(target) },
     )
 
     @Composable
@@ -631,6 +655,8 @@ internal fun SettingsScreen(
         tagName = view.tagName,
         identity = view.identity(),
         visible = view.visible && view.usable,
+        sidebar = sidebar,
+        selected = page?.let { it.trackerRef == view.ref },
         onVisibleChange = { visible ->
             trackerReminderFlow.cancel()
             applyTrackerVisibilityEffect(trackerVisibilityFlow.change(view, visible, canScheduleExactReminders(context), notificationsEnabled(context)))
@@ -641,7 +667,7 @@ internal fun SettingsScreen(
     )
 
     @Composable
-    fun SettingsList(offerActivity: Boolean, offerSubstances: Boolean) {
+    fun SettingsList(inSidebar: Boolean = false) {
         val query = searchQuery.orEmpty().trim()
         val resources = LocalResources.current
         fun matches(name: String) = name.contains(query, ignoreCase = true)
@@ -671,9 +697,7 @@ internal fun SettingsScreen(
                         val days = activityConfiguration.week.current.chosen.sorted().joinToString { it.getDisplayName(TextStyle.SHORT, locale) }
                         (sports + days).joinToString(" · ")
                     } else match
-                    FeatureRow(DashboardFeature.Activity, label, activity, note) {
-                        onOpenPage(SettingsPage.Feature(DashboardFeature.Activity))
-                    }
+                    FeatureRow(DashboardFeature.Activity, label, activity, note, SettingsPage.Feature(DashboardFeature.Activity))
                 }
             }
             if (!offerSubstances) {
@@ -683,9 +707,7 @@ internal fun SettingsScreen(
                     val note = if (examplePreview != null) {
                         substanceSettings.trackedSubstances.joinToString(" · ") { it.label().resolve(resources) }.ifBlank { null }
                     } else match
-                    FeatureRow(DashboardFeature.Substances, label, substances, note) {
-                        onOpenPage(SettingsPage.Substances)
-                    }
+                    FeatureRow(DashboardFeature.Substances, label, substances, note, SettingsPage.Substances)
                 }
             }
         }
@@ -706,15 +728,21 @@ internal fun SettingsScreen(
             }
             return
         }
-        val results = buildList<@Composable () -> Unit> {
-            // Render the same labels we searched so changing a title or language also updates search.
-            fun entry(title: Int, row: @Composable (String) -> Unit) {
-                val label = resources.getString(title)
-                if (matches(label)) add { key(title) { row(label) } }
-            }
+        // Render the same labels we searched so changing a title or language also updates search.
+        fun MutableList<@Composable () -> Unit>.entry(title: Int, row: @Composable (String) -> Unit) {
+            val label = resources.getString(title)
+            if (matches(label)) add { key(title) { row(label) } }
+        }
 
+        val trackerRows = buildList<@Composable () -> Unit> {
             entry(R.string.settings_new) { title ->
-                MomentumButton(
+                if (inSidebar) SettingsSidebarItem(
+                    title = title,
+                    icon = Icons.Rounded.Add,
+                    selected = page == SettingsPage.NewView || creatingTracker,
+                    onClick = { onOpenPage(SettingsPage.NewView) },
+                    testTag = "settings_new",
+                ) else MomentumButton(
                     text = title,
                     onClick = { onOpenPage(SettingsPage.NewView) },
                     modifier = Modifier.fillMaxWidth(),
@@ -723,7 +751,8 @@ internal fun SettingsScreen(
                 )
             }
             ordered.forEach { add(it.content) }
-            if (query.isEmpty()) add { Spacer(Modifier.height(8.dp)) }
+        }
+        val appRows = buildList<@Composable () -> Unit> {
             entry(R.string.settings_reminders_title) { title ->
                 val enabled = remindersOn(settings, featureVisibility, substanceSettings.checkIn.remind) +
                     trackerModules.views.filter { it.visible && it.usable }.sumOf { view -> view.reminders.count { it.enabled } }
@@ -740,6 +769,7 @@ internal fun SettingsScreen(
                     },
                     summaryIsWarning = trackerReminders > 0 && (!notificationsAllowed || !exactAlarmAllowed),
                     onClick = { onOpenPage(SettingsPage.Reminders) },
+                    selected = showing(SettingsPage.Reminders),
                     testTag = "settings_open_reminders",
                 )
             }
@@ -749,6 +779,7 @@ internal fun SettingsScreen(
                     title = title,
                     summary = sleepSummary(settings),
                     onClick = { onOpenPage(SettingsPage.Sleep) },
+                    selected = showing(SettingsPage.Sleep),
                     testTag = "settings_open_sleep",
                 )
             }
@@ -758,6 +789,7 @@ internal fun SettingsScreen(
                     title = title,
                     summary = thisYearsDays(DayOff.Away, holidaySchedule, todayKey),
                     onClick = { onOpenPage(SettingsPage.Holidays) },
+                    selected = showing(SettingsPage.Holidays),
                     testTag = "settings_open_holidays",
                 )
             }
@@ -767,16 +799,26 @@ internal fun SettingsScreen(
                     title = title,
                     summary = thisYearsDays(DayOff.Sick, holidaySchedule, todayKey),
                     onClick = { onOpenPage(SettingsPage.SickDays) },
+                    selected = showing(SettingsPage.SickDays),
                     testTag = "settings_open_sick_days",
                 )
             }
             entry(R.string.settings_backups_title) { title ->
-                BackupLinkRow(title, onClick = { onOpenPage(SettingsPage.Backups) })
+                BackupLinkRow(title, selected = showing(SettingsPage.Backups), onClick = { onOpenPage(SettingsPage.Backups) })
             }
-            if (query.isEmpty()) add { Spacer(Modifier.height(8.dp)) }
-            entry(R.string.settings_language_title) { LanguageSettings() }
+            if (!inSidebar) {
+                if (query.isEmpty()) add { Spacer(Modifier.height(8.dp)) }
+                entry(R.string.settings_language_title) { LanguageSettings() }
+            }
             entry(R.string.about_title) { title ->
-                MomentumButton(
+                if (inSidebar) SettingsSidebarItem(
+                    title = title,
+                    icon = Icons.Rounded.Info,
+                    selected = page == SettingsPage.About || page == SettingsPage.Privacy ||
+                        page == SettingsPage.LegalNotice || page is SettingsPage.License,
+                    onClick = { onOpenPage(SettingsPage.About) },
+                    testTag = "settings_open_about",
+                ) else MomentumButton(
                     text = title,
                     onClick = { onOpenPage(SettingsPage.About) },
                     modifier = Modifier.fillMaxWidth(),
@@ -785,18 +827,43 @@ internal fun SettingsScreen(
                 )
             }
         }
-        if (results.isEmpty()) {
-            Text(
-                text = stringResource(R.string.settings_no_results),
-                modifier = Modifier.testTag("settings_no_results"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            results.forEach { it() }
+        if (inSidebar) {
+            trackerRows.forEach { it() }
+            if (page != null) {
+                Spacer(Modifier.height(8.dp))
+                appRows.forEach { it() }
+            }
+            return
+        }
+        if (trackerRows.isEmpty() && appRows.isEmpty()) {
+            NoteText(stringResource(R.string.settings_no_results), testTag = "settings_no_results")
+        }
+        if (!sidebar) {
+            trackerRows.forEach { it() }
+            if (query.isEmpty()) Spacer(Modifier.height(8.dp))
+        }
+        appRows.forEach { it() }
+    }
+
+    @Composable
+    fun SettingsFrame(content: @Composable () -> Unit) {
+        ViewTheme(presentation.colors) {
+            SupportingPane(
+                show = sidebar || inSetup,
+                leading = {
+                    if (inSetup) {
+                        SetupCompanion()
+                    } else if (sidebarHeader != null) {
+                        SettingsSidebar(query = searchQuery, header = sidebarHeader) { SettingsList(inSidebar = true) }
+                    }
+                },
+            ) {
+                CompositionLocalProvider(LocalCompactActions provides sidebar, content = content)
+            }
         }
     }
 
-    ViewTheme(presentation.colors) {
+    SettingsFrame {
         timePickerTarget?.let { target ->
             val initialTime = when (target) {
                 TimePickerTarget.FallbackAlarm -> settings.fallbackAlarmTime
@@ -982,8 +1049,6 @@ internal fun SettingsScreen(
             }
 
             else -> {
-            val offerActivity = featureVisibility.canCreateActivity(activityConfiguration, settings.workout)
-            val offerSubstances = featureVisibility.canCreateSubstances(substanceSettings)
             val picker: @Composable () -> Unit = {
                 NewViewPage(
                     onChoose = onOpenPage,
@@ -994,11 +1059,12 @@ internal fun SettingsScreen(
             }
             listStates.SaveableStateProvider(page?.key ?: if (searchQuery == null) "" else "search") {
             if (page == null && onFinishSetup != null) {
-                SettingsList(offerActivity, offerSubstances)
+                SettingsList()
                 return@SaveableStateProvider
             }
             if (page == SettingsPage.Views) {
                 FirstStart(
+                    showMo = split == null,
                     onRestore = {
                         openRestore = true
                         onOpenPage(SettingsPage.Backups)
@@ -1020,7 +1086,7 @@ internal fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(if (page == null) 12.dp else 28.dp),
             ) {
                 when (page) {
-                    null -> SettingsList(offerActivity, offerSubstances)
+                    null -> SettingsList()
 
                     SettingsPage.Backups -> BackupSettings(openRestore = openRestore, onRestoreOpened = { openRestore = false })
 
@@ -1131,9 +1197,14 @@ internal fun SettingsLinkRow(
     fillsHeight: Boolean = false,
     iconTint: Color? = null,
     reserving: List<String> = emptyList(),
+    selected: Boolean? = null,
     leading: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
+    if (selected != null && icon != null) {
+        SettingsSidebarItem(title, icon, selected, onClick, testTag)
+        return
+    }
     MomentumCard(onClick = onClick, modifier = Modifier.fillMaxWidth(), testTag = testTag) {
         Row(
             modifier = Modifier
@@ -1179,6 +1250,8 @@ private fun ViewRow(
     tagName: String,
     identity: ViewIdentity,
     visible: Boolean,
+    sidebar: Boolean,
+    selected: Boolean?,
     onVisibleChange: (Boolean) -> Unit,
     onOpen: (() -> Unit)?,
     enabled: Boolean = true,
@@ -1186,6 +1259,32 @@ private fun ViewRow(
 ) {
     val showOnHome = stringResource(R.string.settings_show_feature_on_home, label)
     ViewTheme(identity.colors) {
+        @Composable
+        fun HomeSwitch() {
+            if (selected == null) Switch(
+                checked = visible,
+                onCheckedChange = onVisibleChange,
+                enabled = enabled,
+                modifier = Modifier
+                    .testTag("settings_feature_$tagName")
+                    .semantics { contentDescription = showOnHome },
+            )
+        }
+        if (sidebar && onOpen != null) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SettingsSidebarItem(
+                    title = label,
+                    icon = identity.icon,
+                    selected = selected == true,
+                    onClick = onOpen,
+                    testTag = "settings_group_$tagName",
+                    modifier = Modifier.weight(1f),
+                    note = note?.let { { NoteText(text = it, testTag = "settings_feature_${tagName}_note") } },
+                )
+                HomeSwitch()
+            }
+            return@ViewTheme
+        }
         val row = @Composable {
             Row(
                 modifier = Modifier
@@ -1199,18 +1298,11 @@ private fun ViewRow(
                     Text(text = label, style = MaterialTheme.typography.titleMedium, color = identity.colors.label)
                     if (note != null) NoteText(text = note, testTag = "settings_feature_${tagName}_note")
                 }
-                Switch(
-                    checked = visible,
-                    onCheckedChange = onVisibleChange,
-                    enabled = enabled,
-                    modifier = Modifier
-                        .testTag("settings_feature_$tagName")
-                        .semantics { contentDescription = showOnHome },
-                )
+                HomeSwitch()
             }
         }
         if (onOpen != null) {
-            MomentumCard(onClick = onOpen, modifier = Modifier.fillMaxWidth(), testTag = "settings_group_$tagName") { row() }
+            MomentumCard(onClick = onOpen, selected = selected, modifier = Modifier.fillMaxWidth(), testTag = "settings_group_$tagName") { row() }
         } else {
             Box(modifier = Modifier.fillMaxWidth().testTag("settings_group_$tagName")) { row() }
         }
@@ -1219,7 +1311,7 @@ private fun ViewRow(
 
 /** Where backups stand, in a word; it is a warning while they protect nothing. */
 @Composable
-private fun BackupLinkRow(title: String, onClick: () -> Unit) {
+private fun BackupLinkRow(title: String, selected: Boolean?, onClick: () -> Unit) {
     val presentation = if (LocalInspectionMode.current) {
         BackupPresentation.NeedsSetup
     } else {
@@ -1243,6 +1335,7 @@ private fun BackupLinkRow(title: String, onClick: () -> Unit) {
         summaryIsWarning = presentation == BackupPresentation.NeedsSetup || presentation == BackupPresentation.Failed,
         onClick = onClick,
         testTag = "settings_open_backups",
+        selected = selected,
     )
 }
 
@@ -1541,9 +1634,28 @@ internal fun SettingsTimePickerDialog(
         initialMinute = initialTime.minute,
         is24Hour = true,
     )
+    // The dial normally turns sideways in landscape, which would put it across a book's
+    // hinge. Keep it upright on a tall page and use number fields on a short one.
+    val pane = LocalDialogPane.current
+    val height = LocalWindowInfo.current.containerDpSize.height
+    val needsInput = when {
+        pane == null -> height < MomentumDialogDefaults.ShortWindowHeight
+        !pane.sideBySide -> true
+        else -> pane.extent < 336.dp || height < 600.dp
+    }
+    // Keep an active field, its selection and the keyboard when the window grows again.
+    var typing by rememberSaveable { mutableStateOf(false) }
+    if (needsInput || typing) {
+        LaunchedEffect(Unit) { typing = true }
+        CompactTimePicker(ReminderTime(state.hour, state.minute), onDismiss, onConfirm)
+        return
+    }
     TimePickerDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.fitDialog(pane),
+        properties = DialogProperties(usePlatformDefaultWidth = pane != null),
         title = {
+            PositionDialog(pane)
             TimePickerDialogDefaults.Title(displayMode = TimePickerDisplayMode.Picker)
         },
         confirmButton = {
@@ -1563,10 +1675,11 @@ internal fun SettingsTimePickerDialog(
         modeToggleButton = {},
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-        TimePicker(
-            state = state,
-            colors = timePickerColors(),
-        )
+        if (pane != null) {
+            TimePicker(state, colors = timePickerColors(), layoutType = TimePickerLayoutType.Vertical)
+        } else {
+            TimePicker(state, colors = timePickerColors())
+        }
     }
 }
 

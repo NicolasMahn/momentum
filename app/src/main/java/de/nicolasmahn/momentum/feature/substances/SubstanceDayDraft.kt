@@ -28,7 +28,7 @@ internal data class SubstanceDayDraft(
     val rows: List<SubstanceDayRow>,
     val none: Boolean = false,
     val deletedIds: Set<String> = emptySet(),
-    private val originalRows: List<SubstanceDayRow> = rows,
+    internal val originalRows: List<SubstanceDayRow> = rows,
     private val originalNone: Boolean = none,
     private val originalLogs: Map<String, SubstanceLog> = emptyMap(),
     /** Where each substance sits in the list the screen shows, so the rows keep that order. */

@@ -5,15 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.Icon
@@ -42,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.format.dateText
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.time.isValidDateKey
@@ -162,7 +159,7 @@ private fun QuestionsDays(
     }
 
     // Another day replaces what was picked and not saved, so a tap on one asks first while there is any.
-    var pendingDateKey by remember { mutableStateOf<String?>(null) }
+    var pendingDateKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun openDay(dateKey: String) {
         show(state.questionsForm(view, dateKey))
@@ -254,13 +251,22 @@ private fun QuestionsDays(
             question.help?.dialog?.invoke(helpTag(testTagPrefix, question)) { helpFor = null }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        MomentumPanes(
+            scroll = scrollState,
+            detailFirst = true,
+            leading = {
+                QuestionsHistory(
+                    window = historyWindow,
+                    asked = asked,
+                    hue = view.hue,
+                    words = words,
+                    selectedDateKey = form.dateKey,
+                    todayKey = todayKey,
+                    testTagPrefix = testTagPrefix,
+                    onDayClick = ::requestDay,
+                    covers = covers,
+                )
+            },
         ) {
             Column(
                 modifier = Modifier
@@ -350,19 +356,6 @@ private fun QuestionsDays(
                     )
                 }
             }
-
-            QuestionsHistory(
-                window = historyWindow,
-                asked = asked,
-                hue = view.hue,
-                words = words,
-                selectedDateKey = form.dateKey,
-                todayKey = todayKey,
-                testTagPrefix = testTagPrefix,
-                onDayClick = ::requestDay,
-                covers = covers,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }

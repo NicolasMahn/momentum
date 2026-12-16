@@ -17,6 +17,7 @@ import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.reminder.ReminderTime
+import de.nicolasmahn.momentum.feature.settings.SettingsTimePickerDialog
 import de.nicolasmahn.momentum.feature.settings.SleepSettings
 import de.nicolasmahn.momentum.feature.settings.settingsPresentation
 
@@ -27,20 +28,32 @@ internal val sleepSettingsSpecimens = listOf(
     },
 )
 
-/**
- * The real page on settings held here. Choosing a bedtime applies at once; the times themselves are
- * picked in Settings' time picker, which the gallery leaves out.
- */
+private enum class SleepTime { Wake, Bedtime }
+
 @Composable
 internal fun SleepSettingsSpecimen(initial: ReminderSettings) {
     var settings by remember { mutableStateOf(initial) }
+    var editing by remember { mutableStateOf<SleepTime?>(null) }
     ViewTheme(settingsPresentation().colors) {
         SleepSettings(
             settings = settings,
-            onEditWake = {},
+            onEditWake = { editing = SleepTime.Wake },
             onFixedBedtimeChange = { settings = settings.copy(fixedBedtime = it) },
-            onEditBedtime = {},
+            onEditBedtime = { editing = SleepTime.Bedtime },
         )
+        editing?.let { field ->
+            SettingsTimePickerDialog(
+                initialTime = if (field == SleepTime.Wake) settings.fallbackAlarmTime else requireNotNull(settings.fixedBedtime),
+                onDismiss = { editing = null },
+                onConfirm = { time ->
+                    settings = when (field) {
+                        SleepTime.Wake -> settings.copy(fallbackAlarmTime = time)
+                        SleepTime.Bedtime -> settings.copy(fixedBedtime = time)
+                    }
+                    editing = null
+                },
+            )
+        }
     }
 }
 

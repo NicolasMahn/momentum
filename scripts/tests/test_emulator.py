@@ -74,6 +74,25 @@ if kind == "exec-in" and argv == ["run-as", PKG, "tar", "-xf", "-"]:
             files.update({item.name: tar.extractfile(item).read().decode() for item in tar if item.isfile()})
     done()
 if kind == "shell":
+    if argv == ["dumpsys", "input"]:
+        done("displayId=0, orientation=" + os.environ.get("FAKE_ROTATION", "0"))
+    if argv[:2] in (["wm", "size"], ["wm", "density"]):
+        key = argv[1]
+        if len(argv) == 3:
+            if argv[2] == "reset":
+                state.pop(key, None)
+            else:
+                state[key] = argv[2]
+        done(f"Physical {key}: " + state.get(key, "1080x2340" if key == "size" else "420"))
+    if argv[:2] == ["cmd", "locale"]:
+        done("Locales: []")
+    if argv == ["settings", "get", "system", "font_scale"]:
+        done("1.0")
+    if argv == ["settings", "put", "system", "font_scale", "1.0"]:
+        done()
+    if argv[:2] == ["input", "swipe"]:
+        state["swipe"] = list(map(int, argv[2:6]))
+        done()
     if argv == ["pm", "list", "packages", PKG]:
         if os.environ.get("FAKE_PM_FAILS"):
             sys.stderr.write("Failure calling service package\n")
@@ -187,6 +206,27 @@ class EmulatorTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("not an emulator", result.stderr)
         self.assertEqual(len(self.commands()), 1)
+
+    def test_book_and_tablet_dimensions_follow_rotation_and_reset_together(self):
+        for rotation in ("0", "1"):
+            result = self.run_script("look", "--size", "890x626", FAKE_ROTATION=rotation)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("width 890 dp, height 626 dp", result.stdout)
+            self.assertEqual(self.device()["size"], "1335x939" if rotation == "0" else "939x1335")
+        self.assertEqual(self.run_script("look", "--reset").returncode, 0)
+        self.assertNotIn("density", self.device())
+        self.assertNotIn("size", self.device())
+
+    def test_invalid_emulator_dimensions_do_not_change_the_display(self):
+        for value in ("890", "0x720", "9000x620", "890x626;exit"):
+            self.assertNotEqual(self.run_script("look", "--size", value).returncode, 0)
+        self.assertEqual(self.commands(), [])
+
+    def test_scrolling_stays_on_the_chosen_side_of_the_hinge(self):
+        for pane, expected in (("right", [810, 1560, 810, 780]), ("bottom", [540, 1950, 540, 1560])):
+            result = self.run_script("scroll", "down", "--pane", pane)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(self.device()["swipe"], expected)
 
     def test_clearing_the_app_keeps_its_data_and_build_first_and_reaches_only_the_debug_package(self):
         result = self.run_script("fresh")

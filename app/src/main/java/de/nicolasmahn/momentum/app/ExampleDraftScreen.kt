@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
 import de.nicolasmahn.momentum.core.time.currentHabitDate
+import de.nicolasmahn.momentum.core.ui.WindowFold
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.applyingActivityEdits
 import de.nicolasmahn.momentum.domain.checklist.addChecklist
@@ -42,6 +43,7 @@ private val DraftSaver = listSaver<ExampleDraft, String>(
 /** A separate navigation scope keeps all editor writes, including reminder settings, in this draft. */
 @Composable
 internal fun ExampleDraftScreen(
+    windowFold: WindowFold?,
     example: Example,
     initial: AppState,
     reminders: ReminderSettings,
@@ -60,6 +62,7 @@ internal fun ExampleDraftScreen(
 
     val selection = draft.selection(initial, reminders)
     MomentumApp(
+        windowFold = windowFold,
         state = draft.state,
         featureVisibility = draft.visibility,
         reminderSettings = draft.reminders,

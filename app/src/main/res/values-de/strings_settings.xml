@@ -34,6 +34,10 @@
     <string name="settings_precise_timing_note">Braucht genaue Zeitplanung. Erinnerungen kommen sonst verspätet oder gar nicht.</string>
     <!-- Spoken for a time button. %1$s: what the time belongs to, e.g. "Workout reminder"; %2$s: a time of day, e.g. "19:30" -->
     <string name="settings_time_at">%1$s um %2$s</string>
+    <string name="settings_time_hour">Stunde</string>
+    <string name="settings_time_minute">Minute</string>
+    <string name="settings_time_hour_range">0–23</string>
+    <string name="settings_time_minute_range">0–59</string>
     <!-- %1$s: feature name, e.g. "Reading" -->
     <string name="settings_show_feature_on_home">%1$s auf der Startseite zeigen</string>
     <!-- %1$s: feature name, e.g. "Reading" -->

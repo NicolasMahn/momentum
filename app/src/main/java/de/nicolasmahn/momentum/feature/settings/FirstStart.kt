@@ -2,9 +2,11 @@ package de.nicolasmahn.momentum.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +37,15 @@ import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.feature.mo.FriendPortrait
 import de.nicolasmahn.momentum.feature.mo.Mo
 import de.nicolasmahn.momentum.feature.mo.MoLook
+import de.nicolasmahn.momentum.feature.mo.MoAspectRatio
+
+@Composable
+internal fun SetupCompanion() {
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
+        val width = minOf(maxWidth * 0.7f, maxHeight * MoAspectRatio)
+        Mo(look = MoLook(state = MoState.Blazing), modifier = Modifier.size(width, width / MoAspectRatio))
+    }
+}
 
 @Composable
 internal fun FirstStart(
@@ -43,6 +54,7 @@ internal fun FirstStart(
     offerActivity: Boolean,
     onScratch: () -> Unit,
     modifier: Modifier = Modifier,
+    showMo: Boolean = true,
 ) {
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp)) {
         // Keep both exits within reach when the examples need to scroll.
@@ -51,7 +63,7 @@ internal fun FirstStart(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Mo(
+            if (showMo) Mo(
                 look = MoLook(state = MoState.Blazing),
                 modifier = Modifier.padding(top = 8.dp, bottom = 18.dp).size(112.dp),
             )

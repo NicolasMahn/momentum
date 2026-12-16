@@ -78,6 +78,8 @@ internal fun HomeRow(
     testTag: String,
     modifier: Modifier = Modifier,
     style: HomeDayPictureStyle = HomeDayPictureStyle.Bars,
+    selected: Boolean? = null,
+    compact: Boolean = false,
 ) {
     // The row is the view, as its Home tile was: its whole face wears the view's tint, and one
     // darker shade is both its outline and its ledge. Kept, it turns over into the view's full
@@ -85,18 +87,22 @@ internal fun HomeRow(
     // rest day, a day a token covers and a day Mo was asked not to ask turn over too: they are
     // settled for today.
     val face = if (status is TrackerHomeStatus.Open || status == TrackerHomeStatus.None) colors else colors.keptFace()
+    val card = MomentumCardColors(container = face.container, content = face.onContainer, border = face.ledge, ledge = face.ledge)
     MomentumCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(HomeRowDefaults.Height),
-        colors = MomentumCardColors(container = face.container, content = face.onContainer, border = face.ledge, ledge = face.ledge),
+        colors = card,
+        selected = selected,
+        // The face still reports today's progress when this tracker is open beside Home.
+        selectedColors = card.copy(border = colors.label, ledge = colors.label),
         testTag = testTag,
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = if (compact) 8.dp else 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = face.accent, modifier = Modifier.size(36.dp))
+            Icon(icon, contentDescription = null, tint = face.accent, modifier = Modifier.size(if (compact) 28.dp else 36.dp))
             // Larger than the labels of the bar under the rows: a view is what Home is for. Every
             // row splits its width the same way, so the pictures line up. A larger font grows the
             // name, not the picture, so the name's share grows with it; a name still too long
@@ -106,7 +112,7 @@ internal fun HomeRow(
                 text = title,
                 modifier = Modifier.weight(TitleShare * LocalDensity.current.fontScale),
                 color = face.label,
-                autoSize = TextAutoSize.StepBased(minFontSize = HomeRowDefaults.minLabelSize, maxFontSize = titleStyle.fontSize, stepSize = 0.5.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = HomeRowDefaults.minLabelSize(), maxFontSize = titleStyle.fontSize, stepSize = 0.5.sp),
                 style = titleStyle,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -134,8 +140,8 @@ internal object HomeRowDefaults {
     val Gap = 12.dp
 
     // Only the minimum is bounded. Short labels can still use the full system font scale.
-    val minLabelSize
-        @Composable get() = with(LocalDensity.current) { 12.sp.toDp().coerceAtMost(16.dp).toSp() }
+    @Composable
+    fun minLabelSize(cap: Dp = 16.dp) = with(LocalDensity.current) { 12.sp.toDp().coerceAtMost(cap).toSp() }
 }
 
 private const val TitleShare = 3f

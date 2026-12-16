@@ -2,7 +2,7 @@ package de.nicolasmahn.momentum.app
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,44 +24,38 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.persistence.backup.DurableBackupManager
 
+internal class HomeBackupPrompt(val last: Boolean, val answer: () -> Unit)
+
 @Composable
-internal fun HomeBackupPrompt(state: AppState, todayKey: String, onOpenSettings: () -> Unit) {
-    if (LocalInspectionMode.current) return
+internal fun rememberHomeBackupPrompt(state: AppState, todayKey: String): HomeBackupPrompt? {
+    if (LocalInspectionMode.current) return null
     val context = LocalContext.current
     val manager = remember(context) { DurableBackupManager.get(context) }
     val status by manager.status.collectAsState()
-    if (status.configured || status.error != null) return
+    if (status.configured || status.error != null) return null
 
     var due by remember(manager, state, todayKey) { mutableStateOf(manager.prompts.due(state, todayKey)) }
-    val prompt = due ?: return
-    fun answer() {
+    val prompt = due ?: return null
+    return HomeBackupPrompt(prompt.last) {
         manager.prompts.answer(prompt)
         due = null
     }
-    BackupPromptActions(
-        last = prompt.last,
-        onDismiss = ::answer,
-        onOpen = {
-            answer()
-            onOpenSettings()
-        },
-    )
 }
 
 @Composable
 internal fun BackupPromptActions(last: Boolean, onDismiss: () -> Unit, onOpen: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.settings_backup_warning_setup), style = MaterialTheme.typography.bodyMedium)
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             MomentumButton(
                 text = stringResource(if (last) R.string.backup_prompt_stop else R.string.backup_prompt_later),
                 onClick = onDismiss,
                 variant = MomentumButtonVariant.Quiet,
-                modifier = Modifier.weight(1f),
                 testTag = "backup_prompt_dismiss",
             )
             MomentumButton(
