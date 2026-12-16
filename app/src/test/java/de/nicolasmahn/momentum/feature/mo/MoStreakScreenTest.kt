@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -177,6 +178,10 @@ class MoStreakScreenTest {
 
         assertRow(40, "next token: 40/60 min this week")
         assertRow(66, "66/60 min this week. next token: 66/90 min this week")
+        val (goal, further) = compose
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.size.width }
+        assertEquals("60 minutes are twice as long as 30", 2f, goal / further.toFloat(), 0.05f)
         assertRow(100, ". 100/60 min this week")
     }
 

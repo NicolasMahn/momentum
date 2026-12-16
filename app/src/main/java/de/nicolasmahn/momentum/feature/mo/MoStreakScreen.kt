@@ -430,7 +430,8 @@ private fun TokenShelf(mood: MoMood, banks: List<TrackerBankPresentation>) {
 
 /**
  * A timer's weekly minutes over [caption]: one bar for the weekly goal, and once it is full, a
- * further one for each step up to the next token, so a reached goal looks reached.
+ * further one for each step up to the next token, so a reached goal looks reached. Each is as long
+ * as its minutes, so a minute is the same length in every bar.
  */
 @Composable
 private fun MinutesToNextToken(progress: MoTokenProgress, caption: String) {
@@ -438,10 +439,11 @@ private fun MinutesToNextToken(progress: MoTokenProgress, caption: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         ends.forEachIndexed { index, end ->
             val start = if (index == 0) 0 else ends[index - 1]
+            val minutes = (end - start).toFloat()
             MomentumProgressBar(
-                progress = (progress.done - start) / (end - start).toFloat(),
+                progress = (progress.done - start) / minutes,
                 description = caption,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(minutes),
             )
         }
     }
