@@ -163,6 +163,9 @@ import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.applyingSubstanceEdits
 import de.nicolasmahn.momentum.feature.questions.QuestionsDayChange
 import de.nicolasmahn.momentum.feature.logactivity.ActivityLogScreen
+import de.nicolasmahn.momentum.feature.logactivity.route.RecordingBanner
+import de.nicolasmahn.momentum.feature.logactivity.route.RecordingPage
+import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
 import de.nicolasmahn.momentum.feature.mo.moPicture
 import de.nicolasmahn.momentum.feature.mo.MoNewsSeen
 import de.nicolasmahn.momentum.feature.mo.TrackerBankPresentation
@@ -352,6 +355,7 @@ internal fun MomentumApp(
     // Home offers a shortcut to edit the new tracker until the person moves on.
     var createdPageKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedActivityId by rememberSaveable { mutableStateOf<String?>(null) }
+    val recordingPage = remember { RecordingPage() }
     var requestedChecklistDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedSubstanceDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedLoggedDateKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -945,6 +949,24 @@ internal fun MomentumApp(
                     )
                 }
 
+                // A recording under way is said on every screen but its own page, so one left
+                // running is not forgotten; the banner opens that page.
+                if (!LocalInspectionMode.current) {
+                    val context = LocalContext.current
+                    val recording by remember(context) { RouteRecorder.of(context) }.recording.collectAsState()
+                    recording?.takeUnless { selectedScreen == AppDestination.Activity && recordingPage.open }?.let { under ->
+                        RecordingBanner(
+                            recording = under,
+                            activityLabel = state.activity?.activity(under.activityId)?.label.orEmpty(),
+                            colors = (state.activity?.presentation() ?: AppDestination.Activity.viewIdentity()).colors,
+                            onOpen = {
+                                recordingPage.open = true
+                                open(AppDestination.Activity)
+                            },
+                        )
+                    }
+                }
+
                 val createdPage = createdPageKey?.let(SettingsPage::fromKey)
 
                 if (!LocalInspectionMode.current && !firstStartOpen && examplePreview == null) {
@@ -1039,6 +1061,7 @@ internal fun MomentumApp(
                             week = mood.trackerWeekProgress[ActivityTrackerRef],
                             requestedActivityId = requestedActivityId,
                             onActivityRequestConsumed = { requestedActivityId = null },
+                            recordingPage = recordingPage,
                             onWorkoutFinished = { savedSetCount ->
                                 coroutineScope.launch {
                                     snackbarHostState.showSnackbar(

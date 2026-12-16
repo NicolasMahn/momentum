@@ -252,18 +252,24 @@ Activity = {
   view:"activity", id:"activity", label, icon, hue, mo:Mo,
   week:Dated<{days:[{day:weekday-ID,activity?:activity-ID}]}>,
   whenAway:Dated<WhenAway>, awayDays:Dated<Int>, rewards:ActivityBank,
-  activities:[ListedActivity], logsDuration?:Boolean
+  activities:[ListedActivity], logsDuration?:Boolean, distanceUnit?:"km"|"mi", weightUnit?:"kg"|"lb"
 }
 ActivityBank = {
   maxPasses:Dated<Int>, tokenSteps:Dated<{steps:[{daysMore:Int,tokens:Int}]}>, periods?:[Period]
 }
-ListedActivity = {id, label, icon, removed?:true, routine?:{days:[RoutineDay]}, durationMode?:"default"|"on"|"off"}
+ListedActivity = {
+  id, label, icon, removed?:true, routine?:{days:[RoutineDay]}, recordsRoute?:Boolean,
+  durationMode?:"default"|"on"|"off"
+}
 RoutineDay = {id, label, removed?:true, exercises:[RoutineExercise]}
 RoutineExercise = {
   id, label, removed?:true, sets:Int, reps:{from:Int,to:Int},
   start:{reps:Int,weightKg?:Number,askForWeight?:Boolean}, stepKg?:Number
 }
-ActivityEntry = {id, activity, name, dateKey, timestampMillis, durationMinutes?:Int, notes?:String}
+ActivityEntry = {
+  id, activity, name, dateKey, timestampMillis, durationMinutes?:Int, notes?:String,
+  route?:{stretches:[String], seconds:Int}
+}
 WorkoutSession = {
   id, activity, day, dateKey, timestampMillis, durationMinutes?:Int,
   exerciseLogs:[{exerciseId,exerciseName,sets:[{reps:Number,weightKg?:Number}]}]
@@ -284,6 +290,12 @@ configuration no longer lists them. Missing set weight never becomes an estimate
 `default`, so old installations keep their choice. The field also follows the sport when a
 person opens a recorded session. Turning it off leaves recorded minutes intact. Minutes never
 affect the streak.
+
+`recordsRoute` offers GPS recording for a listed sport; absent, it reads as `false`. A recorded
+`route` stays inside its entry: the seconds its recording ran, and each stretch between two
+pauses as one text of points (`persistence/json/RouteJson.kt`). `distanceUnit` is what every
+route is shown in and `weightUnit` the word beside a routine's weights. Absent, they read as
+`km` and `kg`; neither converts a stored number.
 
 ## Substances
 

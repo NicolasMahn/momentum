@@ -158,13 +158,14 @@
         <item quantity="one">%1$s, %2$d set of %3$d to %4$d reps</item>
         <item quantity="other">%1$s, %2$d sets of %3$d to %4$d reps</item>
     </plurals>
-    <string name="statistics_export_exercise_step">%1$s, steps of %2$s kg</string>
-    <string name="statistics_export_exercise_weight">%1$s, started at %2$s kg, steps of %3$s kg</string>
+    <!-- %1$s: the exercise and its target; then the weights; last: their unit. -->
+    <string name="statistics_export_exercise_step">%1$s, steps of %2$s %3$s</string>
+    <string name="statistics_export_exercise_weight">%1$s, started at %2$s %4$s, steps of %3$s %4$s</string>
     <string name="statistics_export_activity_header">| Date | Activity | Result |</string>
     <!-- %1$s: the activity; %2$s: the routine day. -->
     <string name="statistics_export_session">%1$s, %2$s</string>
     <!-- One set or a run of equal sets. %1$d: how many; %2$s: reps; %3$s: weight. -->
-    <string name="statistics_export_sets_weight">%1$d × %2$s at %3$s kg</string>
+    <string name="statistics_export_sets_weight">%1$d × %2$s at %3$s %4$s</string>
     <string name="statistics_export_sets">%1$d × %2$s</string>
     <!-- %1$s: the exercise; %2$s: its sets. -->
     <string name="statistics_export_exercise_done">%1$s %2$s</string>

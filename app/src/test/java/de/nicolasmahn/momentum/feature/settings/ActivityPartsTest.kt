@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -41,9 +42,11 @@ import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.ActivityTokenStep
 import de.nicolasmahn.momentum.domain.activity.ActivityTokenSteps
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.WeekPlan
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import de.nicolasmahn.momentum.domain.activity.applyingEdits
 import de.nicolasmahn.momentum.domain.activity.routine.Routine
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
@@ -60,6 +63,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -268,8 +273,8 @@ class ActivityPartsTest {
         assertEquals(12..15, draft.edited.routineExercise("bench_press")!!.reps)
         type("${tag}_exercise_bench_press_start_weight", "22,5")
         assertNoError("${tag}_exercise_bench_press_start_weight")
-        type("${tag}_exercise_bench_press_start_weight", "1000")
-        assertError("${tag}_exercise_bench_press_start_weight", "−200 to 500 kg")
+        type("${tag}_exercise_bench_press_start_weight", "2000")
+        assertError("${tag}_exercise_bench_press_start_weight", "−450 to 1100 kg")
 
         // Up a level, the day's row says something on its page waits to be fixed.
         back()
@@ -287,11 +292,11 @@ class ActivityPartsTest {
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
         activities(draft, ActivitiesLevel.Day("gym", "A"))
         click("${tag}_exercise_bench_press_plan")
-        type("${tag}_exercise_bench_press_start_weight", "1000")
-        assertError("${tag}_exercise_bench_press_start_weight", "−200 to 500 kg")
+        type("${tag}_exercise_bench_press_start_weight", "2000")
+        assertError("${tag}_exercise_bench_press_start_weight", "−450 to 1100 kg")
         back()
         click("${tag}_activity_gym_day_A")
-        assertEquals("1000", input("${tag}_exercise_bench_press_start_weight"))
+        assertEquals("2000", input("${tag}_exercise_bench_press_start_weight"))
 
         type("${tag}_exercise_bench_press_start_weight", "2")
         assertNoError("${tag}_exercise_bench_press_start_weight")
@@ -372,6 +377,72 @@ class ActivityPartsTest {
         type("${tag}_activity_cycling_name", "Bike")
         assertNoError("${tag}_activity_cycling_name")
         assertFalse(draft.heldBack)
+    }
+
+    /** Under the list stand the units Activity speaks in: kilometres and kilograms until a person chooses miles or pounds. */
+    @Test
+    fun theUnitsAreChosenUnderTheListAndAnExerciseSaysItsWeightsInThem() {
+        showScrolling()
+        val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
+        activities(draft)
+        compose.onNodeWithTag("${tag}_distance_km").assertIsSelected()
+        compose.onNodeWithTag("${tag}_weight_kg").assertIsSelected()
+
+        click("${tag}_distance_mi")
+        click("${tag}_weight_lb")
+        assertEquals(DistanceUnit.Miles, draft.edited.distanceUnit)
+        assertEquals(WeightUnit.Pounds, draft.edited.weightUnit)
+        compose.onNodeWithTag("${tag}_distance_mi").assertIsSelected()
+        // The numbers stay; the word beside them is the new one.
+        assertEquals(testActivityConfiguration().routineExercise("bench_press"), draft.edited.routineExercise("bench_press"))
+        click("${tag}_activity_gym")
+        click("${tag}_activity_gym_day_A")
+        click("${tag}_exercise_bench_press_plan")
+        type("${tag}_exercise_bench_press_start_weight", "2000")
+        assertError("${tag}_exercise_bench_press_start_weight", "−450 to 1100 lb")
+    }
+
+    /**
+     * GPS recording is an activity's own switch beside its routine and its duration, marked as
+     * beta. On, the pictures a recording gives stand under it and the list's row says so; it goes
+     * with a routine or without one, which is the person's to judge. A phone without GPS offers
+     * none.
+     */
+    @Test
+    fun gpsRecordingIsSwitchedOnBesideARoutineAndShowsItsPictures() {
+        val packages = shadowOf(RuntimeEnvironment.getApplication().packageManager)
+        packages.setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, true)
+        showScrolling()
+        val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
+        activities(draft, ActivitiesLevel.Activity("cycling"))
+        val cycling = "${tag}_activity_cycling"
+        compose.onNodeWithTag("${cycling}_route").assertIsOff().assertContentDescriptionEquals("Cycling, GPS recording, beta")
+        compose.onNodeWithTag("${cycling}_route_example").assertDoesNotExist()
+
+        click("${cycling}_route")
+        assertEquals(listOf(ActivityEdit.SetActivityRecordsRoute("cycling", true)), draft.edits)
+        compose.onNodeWithTag("${cycling}_route").assertIsOn()
+        // Two pictures and no number; TalkBack is told what they show.
+        compose.onNodeWithTag("${cycling}_route_example").assertContentDescriptionEquals("Example of a recording: the route on a map and the speed as bars.")
+        compose.onNodeWithTag("${cycling}_add_routine").assertExists()
+        back()
+        compose.onNodeWithTag(cycling).assertTextEquals("Cycling", "GPS recording")
+
+        click("${tag}_activity_gym")
+        click("${tag}_activity_gym_route")
+        assertTrue(draft.edited.activity("gym")!!.let { it.hasRoutine && it.recordsRoute })
+        back()
+        compose.onNodeWithTag("${tag}_activity_gym").assertTextContains("Routine · 3 days · GPS recording")
+
+        click(cycling)
+        click("${cycling}_route")
+        assertFalse(draft.edited.activity("cycling")!!.recordsRoute)
+        compose.onNodeWithTag("${cycling}_route_example").assertDoesNotExist()
+
+        packages.setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, false)
+        activities(ActivitySettingsDraft(draft.edited, today), ActivitiesLevel.Activity("gym"))
+        compose.onNodeWithTag("${tag}_activity_gym_route").assertDoesNotExist()
+        compose.onNodeWithTag("${tag}_activity_gym_route_example").assertDoesNotExist()
     }
 
     /** A routine given while an activity is made stays a step of making it: up from its day is that step, across process death too. */

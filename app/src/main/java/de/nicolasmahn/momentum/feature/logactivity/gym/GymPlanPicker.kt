@@ -4,20 +4,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -34,13 +28,13 @@ import de.nicolasmahn.momentum.core.text.joinedBy
 import de.nicolasmahn.momentum.core.text.pluralText
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.text.uiText
-import de.nicolasmahn.momentum.core.ui.MomentumCard
-import de.nicolasmahn.momentum.core.ui.MomentumCardDefaults
 import de.nicolasmahn.momentum.core.ui.platformAnimationsEnabled
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
+import de.nicolasmahn.momentum.feature.logactivity.LogStartCard
+import de.nicolasmahn.momentum.feature.logactivity.LogStartCardSpacing
 import de.nicolasmahn.momentum.feature.logactivity.lookOf
 import java.util.Locale
 
@@ -64,7 +58,7 @@ internal fun GymPlanPicker(
     Column(
         modifier = modifier
             .fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(LogStartCardSpacing),
     ) {
         activity.routine?.retainedDays.orEmpty().forEach { day ->
             GymPlanCard(
@@ -127,77 +121,41 @@ private fun GymPlanCard(
         if (remainingExercises > 0) add(uiText(R.string.activity_gym_plan_more, remainingExercises))
     }.joinedBy(" · ").resolve()
 
-    MomentumCard(
+    LogStartCard(
+        title = day.label,
+        line = listOf(
+            pluralText(R.plurals.activity_gym_plan_exercises, exercises.size),
+            pluralText(R.plurals.activity_gym_plan_target_sets, day.totalSets),
+        ).joinedBy(" · ").resolve(),
+        detail = previewText,
+        badgeColor = look.containerColor,
+        badgeContentColor = look.contentColor,
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        selected = selected,
-        // One day at a time, in the day's own color.
-        selectedColors = MomentumCardDefaults.selectedColors(accent = look.containerColor),
-        role = Role.RadioButton,
         testTag = "gym_plan_${day.id.lowercase(Locale.ROOT)}",
+        modifier = modifier,
+        // One day at a time, in the day's own color.
+        selected = selected,
+        role = Role.RadioButton,
+        // The day next in turn says so beside its name, in its own color.
+        pill = if (next) {
+            {
+                GymInfoPill(
+                    text = stringResource(R.string.activity_gym_plan_next),
+                    containerColor = look.containerColor,
+                    contentColor = look.contentColor,
+                    modifier = Modifier.testTag("gym_plan_${day.id.lowercase(Locale.ROOT)}_next"),
+                )
+            }
+        } else {
+            null
+        },
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                modifier = Modifier.size(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = look.containerColor,
-                contentColor = look.contentColor,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    // The badge is the day's place in the routine as a letter, A, B, C and on.
-                    Text(
-                        text = badgeLetter(activity.routine?.placeOf(day.id) ?: 0),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = day.label,
-                        modifier = Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    // The day next in turn says so beside its name, in its own color.
-                    if (next) {
-                        GymInfoPill(
-                            text = stringResource(R.string.activity_gym_plan_next),
-                            containerColor = look.containerColor,
-                            contentColor = look.contentColor,
-                            modifier = Modifier.testTag("gym_plan_${day.id.lowercase(Locale.ROOT)}_next"),
-                        )
-                    }
-                }
-                Text(
-                    text = listOf(
-                        pluralText(R.plurals.activity_gym_plan_exercises, exercises.size),
-                        pluralText(R.plurals.activity_gym_plan_target_sets, day.totalSets),
-                    ).joinedBy(" · ").resolve(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = previewText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        // The badge is the day's place in the routine as a letter, A, B, C and on.
+        Text(
+            text = badgeLetter(activity.routine?.placeOf(day.id) ?: 0),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

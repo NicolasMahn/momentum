@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.logactivity.gym
 
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.text.pluralText
@@ -162,7 +163,7 @@ class WorkoutQueriesTest {
 
         val summary = latestWorkoutSummaries(trained, listOf(weighted)).getValue("ex_campus")
         assertEquals(ExerciseWorkoutSummary(averageWeightKg = null, averageReps = 8.0, setCount = 3, fromHistory = true), summary)
-        assertEquals(pluralText(R.plurals.activity_gym_reps, 8, UiText.Number(8.0)), formatAverageWorkoutSummary(requireNotNull(summary)))
+        assertEquals(pluralText(R.plurals.activity_gym_reps, 8, UiText.Number(8.0)), formatAverageWorkoutSummary(requireNotNull(summary), WeightUnit.Kilograms))
         assertFalse(shouldIncreaseWeight(summary, weighted))
 
         // With a weight recorded at the top of the range the increase is offered, as ever.

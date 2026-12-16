@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -51,12 +53,16 @@ import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
+import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
+import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
 import de.nicolasmahn.momentum.core.ui.MomentumDisclosure
 import de.nicolasmahn.momentum.core.ui.MomentumPopOut
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import de.nicolasmahn.momentum.domain.activity.routine.ExercisesADay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDays
@@ -68,7 +74,9 @@ import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.exerciseKey
 import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft.Companion.numberKey
 import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
+import de.nicolasmahn.momentum.feature.logactivity.gym.symbol
 import de.nicolasmahn.momentum.feature.logactivity.lookOf
+import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecordingService
 
 /**
  * Where Activities stands: its list; a new activity being made, first its name and icon, then
@@ -223,19 +231,25 @@ internal fun ActivitiesPart(
 /**
  * The activities a person lists, one pressable row each in the list's order ([SettingsLinkRow]):
  * the activity's icon in its color, its name and a line under it, how many days its routine has
- * or the option to add one. The line says instead that a field has something to fix while
- * one does; a quiet button that moves it up, which the first cannot press; and the row opens its
- * page through [onOpen]. The line keeps the height of the longest it may say, so no row grows
- * when it changes and every row stands alike. Under the rows "New activity" opens the page that
- * makes one ([onNew]), followed by the default for activities without a duration choice. A row
- * is tagged `<testTag>_activity_<id>`, its button `…_up`, and "New activity"
+ * and that it is recorded with GPS, or the option to add a routine. The line says instead that a
+ * field has something to fix while one does; a quiet button that moves it up, which the first
+ * cannot press; and the row opens its page through [onOpen]. The line keeps the height of the
+ * longest it may say, so no row grows when it changes and every row stands alike. Under the rows
+ * "New activity" opens the page that makes one ([onNew]), followed by the default for activities
+ * without a duration choice and the units every activity speaks in ([UnitChoices]). A row is
+ * tagged `<testTag>_activity_<id>`, its button `…_up`, and "New activity"
  * `<testTag>_new_activity`.
  */
 @Composable
 private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDraft, testTag: String, onNew: () -> Unit, onOpen: (String) -> Unit) {
     val toFixLine = stringResource(R.string.activity_settings_to_fix)
     val addRoutine = stringResource(R.string.activity_settings_add_routine)
-    val lines = listOf(routineSummary(RoutineDays.last), addRoutine, toFixLine)
+    val gpsRecording = stringResource(R.string.activity_settings_route)
+    val phoneHasGps = RouteRecordingService.phoneHasGps(LocalContext.current)
+    // The longest line is a routine with GPS recording, and too long for a narrow phone: room
+    // for it is kept only where an activity says it, so every other list stays one line a row.
+    val saysGps = phoneHasGps && view.retainedActivities.any { it.recordsRoute }
+    val lines = listOf(routineSummary(RoutineDays.last) + if (saysGps) " · $gpsRecording" else "", addRoutine, toFixLine)
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             view.retainedActivities.forEachIndexed { index, activity ->
@@ -247,7 +261,10 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
                         icon = look.icon,
                         iconTint = look.containerColor,
                         title = activity.label,
-                        summary = if (toFix) toFixLine else activity.routine?.takeIf { it.isOffered }?.let { routineSummary(it.retainedDays.size) } ?: addRoutine,
+                        summary = if (toFix) toFixLine else listOfNotNull(
+                            activity.routine?.takeIf { it.isOffered }?.let { routineSummary(it.retainedDays.size) },
+                            gpsRecording.takeIf { activity.recordsRoute && phoneHasGps },
+                        ).joinToString(" · ").ifEmpty { addRoutine },
                         summaryIsWarning = toFix,
                         reserving = lines,
                         onClick = { onOpen(activity.id) },
@@ -274,6 +291,65 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
             )
             EditorNote(stringResource(R.string.activity_settings_logs_duration_note), testTag = "${testTag}_logs_duration_note")
         }
+        UnitChoices(view = view, draft = draft, testTag = testTag)
+    }
+}
+
+/**
+ * The units Activity speaks in. They are about every activity alike, so they stand under the list
+ * and on no activity's page: what a route's distance and speed are measured in, which changes how
+ * every route reads, and the word beside a routine's weights, which changes no number. A choice
+ * is tagged `<testTag>_distance_<unit>` or `<testTag>_weight_<unit>`.
+ */
+@Composable
+private fun UnitChoices(view: ActivityConfiguration, draft: ActivitySettingsDraft, testTag: String) {
+    EditorGroup(stringResource(R.string.activity_settings_units)) {
+        UnitChoice(
+            label = stringResource(R.string.activity_settings_distance_unit),
+            note = stringResource(R.string.activity_settings_distance_unit_note),
+            options = DistanceUnit.entries,
+            chosen = view.distanceUnit,
+            name = { stringResource(if (it == DistanceUnit.Kilometers) R.string.activity_settings_distance_km else R.string.activity_settings_distance_mi) },
+            tag = { "${testTag}_distance_${it.storageId}" },
+            onChoose = { draft.measureIn(it) },
+        )
+        UnitChoice(
+            label = stringResource(R.string.activity_settings_weight_unit),
+            note = stringResource(R.string.activity_settings_weight_unit_note),
+            options = WeightUnit.entries,
+            chosen = view.weightUnit,
+            name = { stringResource(if (it == WeightUnit.Kilograms) R.string.activity_settings_weight_kg else R.string.activity_settings_weight_lb) },
+            tag = { "${testTag}_weight_${it.storageId}" },
+            onChoose = { draft.weighIn(it) },
+        )
+    }
+}
+
+/** One unit to choose: what it is the unit of, the units side by side, and what choosing does. */
+@Composable
+private fun <T> UnitChoice(
+    label: String,
+    note: String,
+    options: List<T>,
+    chosen: T,
+    name: @Composable (T) -> String,
+    tag: (T) -> String,
+    onChoose: (T) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+        MomentumChoiceTileRow {
+            options.forEach { option ->
+                MomentumChoiceTile(
+                    label = name(option),
+                    selected = option == chosen,
+                    onClick = { onChoose(option) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    testTag = tag(option),
+                )
+            }
+        }
+        EditorNote(note)
     }
 }
 
@@ -377,8 +453,9 @@ private fun ActivityPage(
 }
 
 /**
- * The duration option and routine on a sport’s page. “Add a routine” opens its first
- * day. An existing routine has one row per retained day with its name and what it asks,
+ * The routine, the duration option and GPS recording on a sport’s page. “Add a routine” opens its
+ * first day. A phone without GPS offers no recording, and so shows none an activity has from
+ * another phone. An existing routine has one row per retained day with its name and what it asks,
  * "5 exercises · 14 sets", which says instead that a field on its page has something to fix while
  * one does, keeping the height of the longest it may say, with a quiet button that moves it up;
  * the row opens the day's page ([onOpenDay]). Under them "Add a day", which
@@ -406,6 +483,7 @@ private fun ActivityTracking(
         onDurationChange = { draft.logDuration(activity.id, it) },
         onAddRoutine = ::addDay,
         testTag = rowTag,
+        onRecordRoute = routeSwitch(draft, activity.id),
     )
     if (routine == null || !routine.isOffered) return
     val days = routine.retainedDays
@@ -546,7 +624,8 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
     var open by rememberSaveable(exercise.id) { mutableStateOf(false) }
     // One just added waits for its name without calling it missing until something was typed.
     var typedIn by rememberSaveable(exercise.id) { mutableStateOf(draft.textOf(key) != "") }
-    val kg = stringResource(R.string.activity_gym_weight_field)
+    // The unit is a word beside the numbers, the one Activity's units say.
+    val kg = stringResource(draft.edited.weightUnit.symbol)
     val refused = ExerciseNumber.entries.any { draft.numberRefused(exercise.id, it) }
     MomentumPopOut(open = open || refused, onClose = { if (!refused) open = false }) {
         Column(modifier = Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -676,7 +755,7 @@ private fun ExerciseNumberField(
         error = when {
             !refused -> null
             bound != null -> stringResource(if (number == ExerciseNumber.RepsFrom) R.string.activity_settings_reps_at_most else R.string.activity_settings_reps_at_least, bound)
-            number == ExerciseNumber.StartWeight -> stringResource(R.string.activity_settings_weight_invalid)
+            number == ExerciseNumber.StartWeight -> stringResource(R.string.activity_settings_weight_invalid, stringResource(draft.edited.weightUnit.symbol))
             else -> stringResource(R.string.activity_settings_reps_invalid)
         },
         // The draft keeps what was typed, so the field only ever mirrors it.

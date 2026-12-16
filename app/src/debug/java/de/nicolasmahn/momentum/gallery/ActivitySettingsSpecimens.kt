@@ -101,6 +101,7 @@ internal val activitySettingsSpecimens = listOf(
     GallerySpecimen("ActivitiesPart, a long list") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withLongList()) },
     GallerySpecimen("ActivitiesPart, logging how long it took switched on") { ActivitiesPartSpecimen(fixtureAppState.activityRules.copy(logsDuration = true)) },
     GallerySpecimen("ActivitiesPart, an activity without a routine") { ActivitiesPartSpecimen(fixtureAppState.activityRules, ActivitiesLevel.Activity(BoulderingActivityId)) },
+    GallerySpecimen("ActivitiesPart, an activity recorded with GPS, marked as beta") { ActivitiesPartSpecimen(fixtureAppState.activityRules.withGpsRecording(), ActivitiesLevel.Activity(CyclingActivityId)) },
     GallerySpecimen("ActivitiesPart, a name in use, the list") { ActivitiesPartSpecimen(fixtureAppState.activityRules, refused = true) },
     GallerySpecimen("ActivitiesPart, a name in use, Cycling's page") { ActivitiesPartSpecimen(fixtureAppState.activityRules, ActivitiesLevel.Activity(CyclingActivityId), refused = true) },
     GallerySpecimen("ActivitiesPart, a refused rep range on Day A") { ActivitiesPartSpecimen(fixtureAppState.activityRules, ActivitiesLevel.Day(GymActivityId, "A"), refused = true) },
@@ -274,6 +275,10 @@ private fun ActivityConfiguration.withLongList(): ActivityConfiguration {
 /** The gym's Day A with its bench press done without a weight, its fold reading the sets and reps alone. */
 private fun ActivityConfiguration.withWeightlessExercise(): ActivityConfiguration =
     applyingEdits(listOf(ActivityEdit.SetExerciseNumbers("bench_press", sets = 3, reps = 8..10, weight = null, startReps = 10)), requireNotNull(parseDateKey(FixtureTodayKey)).minusWeeks(1))
+
+/** Cycling recorded with GPS: its switch on, wearing the beta pill, over the pictures a recording gives. A device without GPS shows neither. */
+private fun ActivityConfiguration.withGpsRecording(): ActivityConfiguration =
+    applyingEdits(listOf(ActivityEdit.SetActivityRecordsRoute(CyclingActivityId, true)), requireNotNull(parseDateKey(FixtureTodayKey)).minusWeeks(1))
 
 /** A week of seven days, each with an activity planned. */
 private fun ActivityConfiguration.plannedEveryDay(): ActivityConfiguration {

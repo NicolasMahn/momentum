@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.logactivity.gym
 
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -182,6 +183,7 @@ internal fun GymWorkoutEditor(
                 val lastWorkoutSummary = lastSummaries[exercise.id]
                 ExerciseEntryCard(
                     exercise = exercise,
+                    unit = configuration.weightUnit,
                     lastWorkoutSummary = lastWorkoutSummary,
                     drafts = draft.setsByExercise[exercise.id].orEmpty(),
                     onSetChange = { index, updated ->
@@ -256,6 +258,8 @@ private fun ExerciseEntryCard(
     onCommitSet: (Int) -> Boolean,
     onAdjustWeight: (Double) -> Boolean,
     stepKg: Double?,
+    /** The unit the weights are said in, as Activity's settings say. */
+    unit: WeightUnit,
     onSaveStep: (String) -> StepRefusal?,
     shouldCommitOnBlur: () -> Boolean,
     onFieldFocused: () -> Unit,
@@ -263,6 +267,7 @@ private fun ExerciseEntryCard(
     progressContentColor: Color,
 ) {
     val filledSets = drafts.count { it.toLoggedSetOrNull(exercise.weighted) != null }
+    val weightUnit = stringResource(unit.symbol)
     val focusManager = LocalFocusManager.current
     val coroutineScope = rememberCoroutineScope()
     val repFocusRequesters = remember(drafts.size) { List(drafts.size) { FocusRequester() } }
@@ -343,7 +348,7 @@ private fun ExerciseEntryCard(
                 Text(
                     text = stringResource(
                         if (lastWorkoutSummary.fromHistory) R.string.activity_gym_last_average else R.string.activity_gym_start_set,
-                        formatAverageWorkoutSummary(lastWorkoutSummary).resolve(),
+                        formatAverageWorkoutSummary(lastWorkoutSummary, unit).resolve(),
                     ),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
@@ -372,15 +377,15 @@ private fun ExerciseEntryCard(
         ) + if (step != null && quickStep != null) {
             listOf(
                 Preset(
-                    label = stringResource(R.string.unit_kg, quickStep),
+                    label = stringResource(R.string.activity_gym_weight, quickStep, weightUnit),
                     icon = Icons.Rounded.Remove,
-                    iconDescription = stringResource(R.string.activity_gym_weight_down, quickStep),
+                    iconDescription = stringResource(R.string.activity_gym_weight_down, quickStep, weightUnit),
                     testTag = "workout_${exercise.id}_weight_down",
                 ) { runPreset({ onAdjustWeight(-step) }, R.string.activity_gym_weight_change_failed) },
                 Preset(
-                    label = stringResource(R.string.unit_kg, quickStep),
+                    label = stringResource(R.string.activity_gym_weight, quickStep, weightUnit),
                     icon = Icons.Rounded.Add,
-                    iconDescription = stringResource(R.string.activity_gym_weight_up, quickStep),
+                    iconDescription = stringResource(R.string.activity_gym_weight_up, quickStep, weightUnit),
                     testTag = "workout_${exercise.id}_weight_up",
                 ) { runPreset({ onAdjustWeight(step) }, R.string.activity_gym_weight_change_failed) },
                 Preset(
@@ -399,9 +404,9 @@ private fun ExerciseEntryCard(
                 open = stepOpen,
                 onClose = { stepOpen = false },
                 step = quickStep,
-                unit = stringResource(R.string.activity_gym_weight_field),
+                unit = weightUnit,
                 label = stringResource(R.string.measurement_settings_step),
-                invalidMessage = stringResource(R.string.activity_settings_step_invalid),
+                invalidMessage = stringResource(R.string.activity_settings_step_invalid, weightUnit),
                 onSave = onSaveStep,
                 testTag = "workout_${exercise.id}_step",
             ) { PresetRows(presets) }
@@ -431,7 +436,7 @@ private fun ExerciseEntryCard(
                     OutlinedTextField(
                         value = draft.weightText,
                         onValueChange = { onSetChange(index, draft.copy(weightText = it)) },
-                        label = { Text(stringResource(R.string.activity_gym_weight_field)) },
+                        label = { Text(weightUnit) },
                         singleLine = true,
                         textStyle = NumberEntryStyle(),
                         keyboardOptions = KeyboardOptions(

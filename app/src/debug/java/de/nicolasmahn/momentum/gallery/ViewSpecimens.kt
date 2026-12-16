@@ -1110,7 +1110,6 @@ private fun ActivityTimelineSpecimen() {
         dayLabel = dateText(FixtureTimelineDateKey).resolve(),
         expandedItemId = expandedItemId,
         onExpandedItemChange = { expandedItemId = it },
-        onEdit = {},
         onRemove = { true },
     )
 }

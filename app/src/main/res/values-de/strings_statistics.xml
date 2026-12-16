@@ -148,11 +148,11 @@
         <item quantity="one">%1$s, %2$d Satz mit %3$d bis %4$d Wiederholungen</item>
         <item quantity="other">%1$s, %2$d Sätze mit %3$d bis %4$d Wiederholungen</item>
     </plurals>
-    <string name="statistics_export_exercise_step">%1$s, in Schritten von %2$s kg</string>
-    <string name="statistics_export_exercise_weight">%1$s, begonnen mit %2$s kg, in Schritten von %3$s kg</string>
+    <string name="statistics_export_exercise_step">%1$s, in Schritten von %2$s %3$s</string>
+    <string name="statistics_export_exercise_weight">%1$s, begonnen mit %2$s %4$s, in Schritten von %3$s %4$s</string>
     <string name="statistics_export_activity_header">| Datum | Aktivität | Ergebnis |</string>
     <string name="statistics_export_session">%1$s, %2$s</string>
-    <string name="statistics_export_sets_weight">%1$d × %2$s mit %3$s kg</string>
+    <string name="statistics_export_sets_weight">%1$d × %2$s mit %3$s %4$s</string>
     <string name="statistics_export_sets">%1$d × %2$s</string>
     <string name="statistics_export_exercise_done">%1$s %2$s</string>
     <string name="statistics_export_minutes">%d Min.</string>

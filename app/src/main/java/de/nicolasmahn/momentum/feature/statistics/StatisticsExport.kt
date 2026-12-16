@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.feature.statistics
 
+import de.nicolasmahn.momentum.domain.activity.activityRules
+import de.nicolasmahn.momentum.feature.logactivity.gym.symbol
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.text.pluralText
@@ -252,8 +254,8 @@ private class StatisticsExportWriter(
                     val weight = exercise.weight
                     when {
                         weight == null -> target
-                        weight.startKg == null -> t(R.string.statistics_export_exercise_step, target, number(weight.stepKg))
-                        else -> t(R.string.statistics_export_exercise_weight, target, number(weight.startKg), number(weight.stepKg))
+                        weight.startKg == null -> t(R.string.statistics_export_exercise_step, target, number(weight.stepKg), t(activity.weightUnit.symbol))
+                        else -> t(R.string.statistics_export_exercise_weight, target, number(weight.startKg), number(weight.stepKg), t(activity.weightUnit.symbol))
                     }
                 }))
             }
@@ -293,7 +295,7 @@ private class StatisticsExportWriter(
     private fun sessionDetail(session: WorkoutSession): String = session.exerciseLogs.filter { it.sets.isNotEmpty() }.joinToString("; ") { log ->
         t(R.string.statistics_export_exercise_done, log.exerciseName, runs(log.sets).joinToString(", ") { (set, count) ->
             val reps = number(set.reps)
-            set.weightKg?.let { t(R.string.statistics_export_sets_weight, count, reps, number(it)) } ?: t(R.string.statistics_export_sets, count, reps)
+            set.weightKg?.let { t(R.string.statistics_export_sets_weight, count, reps, number(it), t(state.activityRules.weightUnit.symbol)) } ?: t(R.string.statistics_export_sets, count, reps)
         })
     }
 

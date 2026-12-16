@@ -339,10 +339,10 @@ class ActivityConfigurationTest {
             { seeded.applyEdit(ActivityEdit.SetExerciseNumbers("row", 3, 8..101, ExerciseWeight(40.0, 1.0), 8), monday) },
             { seeded.applyEdit(ActivityEdit.SetExerciseNumbers("row", 3, 8..10, ExerciseWeight(40.0, 1.0), 0), monday) },
             // A weight that no exercise may have is refused before it can be an edit at all.
-            { ExerciseWeight(-200.5, 1.0) },
-            { ExerciseWeight(500.5, 1.0) },
+            { ExerciseWeight(-450.5, 1.0) },
+            { ExerciseWeight(1100.5, 1.0) },
             { ExerciseWeight(40.0, 0.2) },
-            { ExerciseWeight(40.0, 20.5) },
+            { ExerciseWeight(40.0, 45.5) },
         ).forEachIndexed { index, refused -> assertThrows("refusal $index", IllegalArgumentException::class.java) { refused() } }
         assertThrows(IllegalArgumentException::class.java) { Routine(emptyList()) }
         assertThrows(IllegalArgumentException::class.java) { Routine(List(8) { RoutineDay("day_$it", "Day", listOf(ex("ex_$it"))) }) }

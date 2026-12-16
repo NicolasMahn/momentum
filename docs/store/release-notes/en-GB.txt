@@ -1,6 +1,5 @@
-Edit examples, add trackers or go back to compare them. “Save selection” adds only the trackers you’ve switched on. Tap the icon beside a title to change it.
+New, in beta: record a run or ride with GPS. In Settings, switch on “GPS recording” for an activity, then press “Start recording”: distance, time, speed and your route on a map. Miles and pounds are under the list of activities. Entries have no pencil: remove one and log it again.
 
-Mara’s practice plan works for any instrument. Sam’s full-body routine alternates between days A and B. Change exercises, sets and reps. Each sport has a routine button and a switch to log duration.
+Edit examples before you save them; “Save selection” adds only the trackers you’ve switched on. Each sport has a routine button and a duration switch.
 
 Under Streak, set a weekly goal for days without each substance.
-The streak page shows when you reach your weekly goal in minutes.

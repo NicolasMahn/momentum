@@ -9,9 +9,10 @@ import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.OtherActivityIcon
-import de.nicolasmahn.momentum.domain.activity.activityNameKey
 import de.nicolasmahn.momentum.domain.activity.activityRules
 import de.nicolasmahn.momentum.domain.activity.freshActivityId
+import de.nicolasmahn.momentum.domain.activity.route.Route
+import de.nicolasmahn.momentum.domain.activity.route.RouteRecording
 import java.util.UUID
 
 sealed interface RecordActivityResult {
@@ -81,6 +82,33 @@ fun recordActivityOf(
     return state.recording(state.activityRules, activity, dateKey, durationMinutes, notes, newEntryId, timestampMillis)
 }
 
+/**
+ * A [recording] finished at [finishedAtMillis] as an entry of its activity on [dateKey], the habit
+ * day it started on, at the moment it started: with its route, and the time it ran as the entry's
+ * minutes. A recording that never kept a point, because the phone found no GPS, is still the
+ * activity done for that long, and is saved as a plain entry without a route. An activity removed
+ * while it was recorded keeps the run, as it keeps every entry it had, without coming back to the
+ * list.
+ *
+ * The entry's ID is the recording's own ([routeEntryId]), so finishing the same recording twice,
+ * as after the app was stopped between saving it and letting it go, replaces the first save.
+ */
+fun recordRoute(
+    state: AppState,
+    recording: RouteRecording,
+    dateKey: String,
+    finishedAtMillis: Long = nowMillis(),
+): RecordActivityResult {
+    val activity = state.activityRules.activity(recording.activityId) ?: return RecordActivityResult.Invalid(ActivityProblem.NotFound)
+    val route = recording.finished(finishedAtMillis)
+    val minutes = ((route.seconds + 30) / 60).toInt().takeIf { it >= 1 }
+    problemWith(dateKey, minutes)?.let { return RecordActivityResult.Invalid(it) }
+    return state.recording(state.activityRules, activity, dateKey, minutes, notes = null, recording.routeEntryId, recording.startedAtMillis, route.takeUnless { it.isEmpty })
+}
+
+/** The ID a recording's entry is saved under: one per recording, as each starts at its own moment. */
+val RouteRecording.routeEntryId: String get() = "route-$activityId-$startedAtMillis"
+
 /** What makes a day or a duration unfit for any entry, or null when both can be stored. */
 private fun problemWith(dateKey: String, durationMinutes: Int?): ActivityProblem? = when {
     !isValidDateKey(dateKey) -> ActivityProblem.InvalidDate
@@ -115,6 +143,7 @@ private fun AppState.recording(
     notes: String?,
     newEntryId: String,
     timestampMillis: Long,
+    route: Route? = null,
 ): RecordActivityResult {
     val entry = ActivityEntry(
         id = newEntryId.trim(),
@@ -124,65 +153,10 @@ private fun AppState.recording(
         timestampMillis = timestampMillis,
         durationMinutes = durationMinutes,
         notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+        route = route,
     )
     return RecordActivityResult.Success(replacing(entry, configuration), entry)
 }
-
-/**
- * The entry [entryId] on [dateKey] with [durationMinutes], under the activity named [rawName] as
- * [recordActivity] finds or adds one. The name the entry already shows, its activity's label or
- * the name it keeps for one the configuration never knew, is no choice of another activity: then
- * the entry keeps its activity and the name it was logged under, and a removed activity is not
- * brought back. Its notes stay as they are either way.
- */
-fun updateActivity(
-    state: AppState,
-    entryId: String,
-    rawName: String,
-    dateKey: String,
-    durationMinutes: Int?,
-    newActivityId: String? = null,
-): RecordActivityResult {
-    val existing = state.entry(entryId) ?: return RecordActivityResult.Invalid(ActivityProblem.NotFound)
-    val name = rawName.trim()
-    if (name.isEmpty()) return RecordActivityResult.Invalid(ActivityProblem.MissingName)
-    problemWith(dateKey, durationMinutes)?.let { return RecordActivityResult.Invalid(it) }
-
-    val rules = state.activityRules
-    if (activityNameKey(name) == activityNameKey(rules.activityLabel(existing.activityId, existing.name))) {
-        return state.updating(existing.copy(dateKey = dateKey, durationMinutes = durationMinutes), rules)
-    }
-    val (configuration, activity) = rules.taking(name) { newActivityId ?: state.freshActivityId() }
-    return state.updating(existing.copy(activityId = activity.id, name = activity.label, dateKey = dateKey, durationMinutes = durationMinutes), configuration)
-}
-
-/**
- * [updateActivity], for an entry under the activity [activityId]: its own, which it keeps as it
- * is whether the configuration still offers it, or another listed one it moves to, whose label
- * becomes its name.
- */
-fun updateActivityOf(
-    state: AppState,
-    entryId: String,
-    activityId: String,
-    dateKey: String,
-    durationMinutes: Int?,
-): RecordActivityResult {
-    val existing = state.entry(entryId) ?: return RecordActivityResult.Invalid(ActivityProblem.NotFound)
-    val rules = state.activityRules
-    val moveTo = when (activityId) {
-        existing.activityId -> null
-        else -> rules.offered(activityId) ?: return RecordActivityResult.Invalid(ActivityProblem.NotFound)
-    }
-    problemWith(dateKey, durationMinutes)?.let { return RecordActivityResult.Invalid(it) }
-    val updated = existing.copy(activityId = moveTo?.id ?: existing.activityId, name = moveTo?.label ?: existing.name, dateKey = dateKey, durationMinutes = durationMinutes)
-    return state.updating(updated, rules)
-}
-
-private fun AppState.entry(entryId: String): ActivityEntry? = activityEntries.singleOrNull { it.id == entryId }
-
-private fun AppState.updating(entry: ActivityEntry, configuration: ActivityConfiguration): RecordActivityResult =
-    RecordActivityResult.Success(replacing(entry, configuration), entry)
 
 /** This state with [entry] in place of any entry of its ID, under [configuration] where that is not its own. */
 private fun AppState.replacing(entry: ActivityEntry, configuration: ActivityConfiguration): AppState = copy(

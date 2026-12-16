@@ -138,7 +138,7 @@ val SetsAnExercise = 1..10
 val RepsASet = 1..100
 
 /** The starting weight; below zero is help. */
-val StartWeightKg = -200.0..500.0
+val StartWeightKg = -450.0..1100.0
 
 /** What the − and + buttons add and take. */
-val StepKg = 0.25..20.0
+val StepKg = 0.25..45.0

@@ -103,21 +103,6 @@ class ActivitySelectedDayTest {
     }
 
     @Test
-    fun anEntryOfAnotherDayIsEditedOnItsDay() {
-        // The entry opens with its minutes in the field, which stands there once Settings asks for it.
-        state = state.withActivity(testActivityConfiguration().copy(logsDuration = true))
-        show()
-        click("activity_history_2026-10-19")
-        click("activity_entry_edit_activity:entry-b")
-        assertEquals("[activity_selected_day] text=\"Mon, Oct 19\"", dayLine())
-        assertEquals("[activity_duration] field=\"90\"", compose.transcript().single { it.startsWith("[activity_duration]") })
-
-        compose.onNodeWithTag("activity_duration").performTextReplacement("60")
-        click("activity_save")
-        assertEquals(listOf(bouldering.copy(durationMinutes = 60)), state.activityEntries)
-    }
-
-    @Test
     fun aRemindersTapComesBackToToday() {
         show()
         click("activity_history_2026-10-15")
@@ -126,6 +111,21 @@ class ActivitySelectedDayTest {
         assertEquals("2026-10-21", selectedDay())
         compose.onNodeWithTag("activity_selected_day").assertDoesNotExist()
         assertEquals(null, requested)
+    }
+
+    /** Minutes typed before a reminder came were typed for another day: today's entry of the reminded activity does not take them. */
+    @Test
+    fun aRemindersTapLetsGoOfMinutesTypedBefore() {
+        state = state.withActivity(testActivityConfiguration().copy(logsDuration = true))
+        show()
+        click("activity_history_2026-10-15")
+        click("activity_choice_cycling")
+        compose.onNodeWithTag("activity_duration").performTextReplacement("45")
+        requested = BoulderingActivityId
+        compose.waitForIdle()
+        click("activity_save")
+        assertEquals(BoulderingActivityId, newEntry().activityId)
+        assertEquals(null, newEntry().durationMinutes)
     }
 
     /** An untouched screen follows today and stays unnamed; a picked day stays, named. */

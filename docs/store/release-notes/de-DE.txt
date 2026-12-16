@@ -1,6 +1,5 @@
-Vergleiche, bearbeite und ergänze Beispiele. „Auswahl speichern“ übernimmt nur eingeschaltete Einträge. Ändere das Symbol neben dem Titel.
+Neu, als Beta: Läufe und Fahrten mit GPS aufzeichnen. Schalte in den Einstellungen bei einer Aktivität „GPS-Aufzeichnung“ ein und tippe auf „Aufzeichnung starten“: Strecke, Zeit, Geschwindigkeit und der Weg auf einer Karte. Meilen und Pfund stehen unter der Aktivitätenliste. Einträge haben keinen Stift mehr: entfernen und neu eintragen.
 
-Maras Übungsplan passt zu jedem Instrument. Sams Ganzkörpertraining wechselt zwischen Tag A und B. Passe Übungen, Sätze und Wiederholungen an. Pro Sportart kannst du eine Routine anlegen und die Dauer erfassen.
+Beispiele kannst du vor dem Speichern bearbeiten. Jede Sportart hat eine Routine und einen Schalter für die Dauer.
 
-Lege bei den Substanzen unter „Streak“ Tage ohne Konsum fest.
-Die Streak-Seite zeigt, ob du dein Wochenziel in Minuten erreicht hast.
+Lege unter „Streak“ Tage ohne Konsum fest.

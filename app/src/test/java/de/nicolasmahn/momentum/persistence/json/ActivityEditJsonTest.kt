@@ -3,8 +3,10 @@ package de.nicolasmahn.momentum.persistence.json
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.ActivityTokenStep
 import de.nicolasmahn.momentum.domain.activity.ActivityTokenSteps
+import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.WeekPlan
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import de.nicolasmahn.momentum.domain.activity.routine.ExerciseWeight
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
@@ -28,6 +30,8 @@ class ActivityEditJsonTest {
             ActivityEdit.SetHue(ViewHue.Teal),
             ActivityEdit.SetLogsDuration(true),
             ActivityEdit.SetLogsDuration(false),
+            ActivityEdit.SetDistanceUnit(DistanceUnit.Miles),
+            ActivityEdit.SetWeightUnit(WeightUnit.Pounds),
             ActivityEdit.SetWeek(WeekPlan.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.SATURDAY).planning(DayOfWeek.MONDAY, "gym")),
             ActivityEdit.SetTokenSteps(ActivityTokenSteps(listOf(ActivityTokenStep(0, 1), ActivityTokenStep(1, 2)))),
             ActivityEdit.SetWhenAway(WhenAway.Excused),
@@ -38,6 +42,7 @@ class ActivityEditJsonTest {
             ActivityEdit.AddActivity(ListedActivity("act_yoga", "Yoga", ViewIcon.Bolt)),
             ActivityEdit.RenameActivity("act_yoga", "Hot yoga"),
             ActivityEdit.SetActivityIcon("act_yoga", ViewIcon.Swimming),
+            ActivityEdit.SetActivityRecordsRoute("act_yoga", true),
             ActivityEdit.SetActivityDuration("act_yoga", true),
             ActivityEdit.MoveActivityUp("act_yoga"),
             ActivityEdit.RemoveActivity("act_yoga"),

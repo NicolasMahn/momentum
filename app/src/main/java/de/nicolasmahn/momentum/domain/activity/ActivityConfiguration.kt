@@ -70,6 +70,10 @@ data class ActivityConfiguration(
      * no day, week or token is judged by one.
      */
     val logsDuration: Boolean = false,
+    /** The unit routes are measured in, on every screen that shows one. */
+    val distanceUnit: DistanceUnit = DistanceUnit.Kilometers,
+    /** The unit a routine's weights are said in: a word beside the numbers, which it does not convert. */
+    val weightUnit: WeightUnit = WeightUnit.Kilograms,
 ) : ViewLook {
     init {
         requireLabel(label)
@@ -291,7 +295,6 @@ data class ActivityTokenSteps(val steps: List<ActivityTokenStep>) {
     }
 }
 
-
 /**
  * One activity a person lists: what it is called, the icon it wears, which decides its color
  * through Activity's presentation, and its routine if it has one ([routine]), the days and
@@ -306,6 +309,8 @@ data class ListedActivity(
     val removed: Boolean = false,
     /** Null for an activity that never had a routine; one whose routine was removed keeps it with every day marked removed. */
     val routine: Routine? = null,
+    /** Whether the activity is recorded with GPS: today's log of it starts a recording of the route, as running or cycling does. */
+    val recordsRoute: Boolean = false,
     val duration: DurationLogging = DurationLogging.Default,
 ) {
     init {

@@ -18,7 +18,6 @@ import androidx.compose.ui.geometry.Offset
 import de.nicolasmahn.momentum.core.time.currentDateKey
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
-import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.activityRules
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
@@ -118,38 +117,28 @@ class ActivityOtherTest {
     fun overflowChoicesOnlyAppearUnderOtherAt320dpInGerman() = overflowChoicesOnlyAppearUnderOther()
 
     /**
-     * An entry logged under an activity the configuration never knew shows its name, which a
-     * listed activity happens to share. Saved untouched, it keeps its own activity: the name it
-     * shows is no choice. Tapped under Other, the listed activity is the choice, by its ID, and the
-     * entry moves to it. A name typed by hand is a choice by name again.
+     * An activity tapped under Other is the choice, by its ID, and the entry is logged under it. A
+     * name typed by hand is a choice by name again, and adds the activity where none has it.
      */
     @Test
-    fun anActivityTappedUnderOtherIsTheOneAnEditedEntryMovesTo() {
+    fun anActivityTappedUnderOtherIsLoggedAsItselfAndATypedNameAsItsOwn() {
         val yoga = ListedActivity("act_yoga", "Yoga", ViewIcon.Bolt)
         val configuration = testActivityConfiguration().let { it.copy(activities = it.activities + yoga) }
-        show(AppState(activity = configuration, activityEntries = listOf(ActivityEntry("entry-1", "act_gone", "Yoga", todayKey, 100L))))
+        show(AppState(activity = configuration))
         tap("home_log_activity")
 
-        click("activity_entry_edit_activity:entry-1")
-        click("activity_save")
-        assertEquals("act_gone", entry.activityId)
-        assertEquals("Yoga", entry.name)
-
-        click("activity_entry_edit_activity:entry-1")
+        click("activity_choice_custom")
         click("activity_other_act_yoga")
         click("activity_save")
         assertEquals("act_yoga", entry.activityId)
         assertEquals("Yoga", entry.name)
         assertEquals(configuration, state.activityRules)
 
-        click("activity_entry_edit_activity:entry-1")
-        click("activity_other_act_yoga")
         compose.onNodeWithTag("activity_name").performScrollTo().performTextReplacement("Pilates")
         compose.waitForIdle()
         click("activity_save")
         val pilates = state.activityRules.activityNamed("Pilates")
         assertNotNull(pilates)
-        assertEquals(pilates?.id, entry.activityId)
-        assertEquals("Pilates", entry.name)
+        assertEquals(setOf("act_yoga", pilates?.id), state.activityEntries.map { it.activityId }.toSet())
     }
 }
