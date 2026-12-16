@@ -82,8 +82,6 @@ RUNS = HOME / "runs"
 DATA_DIRS = ("shared_prefs", "files", "no_backup", "databases")
 DUMP = "/sdcard/momentum-ui.xml"
 RECORDING = "/sdcard/momentum-record.mp4"
-# Android's screenrecord stops by itself after three minutes.
-LONGEST_RECORDING = 180
 
 
 # Choosing the device
@@ -752,7 +750,7 @@ def film(name, seconds, run):
         counter += 1
     try:
         shell("screenrecord", "--time-limit", str(seconds), RECORDING, timeout=seconds + 30)
-        path.write_bytes(remote("exec-out", "cat", RECORDING, timeout=120))
+        adb("pull", RECORDING, str(path), timeout=120)
     finally:
         shell("rm", "-f", RECORDING, check=False)
     print(path)
@@ -961,9 +959,10 @@ def main():
     pulling.add_argument("state", choices=["open", "close"])
     shooting = commands.add_parser("shot", help="screenshot into the run's folder")
     shooting.add_argument("name")
-    recording = commands.add_parser("record", help="film the screen into the run's folder, while other commands use the app")
+    recording = commands.add_parser(
+        "record", help="film the screen into the run's folder; hold the device first, or the run's other commands wait for the film to end")
     recording.add_argument("name")
-    recording.add_argument("--seconds", type=int, default=30, choices=range(1, LONGEST_RECORDING + 1), metavar=f"1..{LONGEST_RECORDING}")
+    recording.add_argument("--seconds", type=int, default=30, help="at most 180, where Android's screenrecord stops by itself")
     reversing = commands.add_parser("reverse", help="let the app reach a port on this PC, such as scripts/maps.py serve")
     reversing.add_argument("port", type=int)
     geo = commands.add_parser("geo", help="move the device's GPS position")

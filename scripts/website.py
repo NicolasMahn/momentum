@@ -265,7 +265,7 @@ def build(directory, texts=TEXTS):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(page(text, language, texts), encoding="utf-8")
     (directory / "icon.svg").write_text(icon_svg(), encoding="utf-8")
-    shutil.copytree(REVIEW, directory / "review")
+    shutil.copytree(REVIEW, directory / "review", dirs_exist_ok=True)
 
 
 def run(*command):

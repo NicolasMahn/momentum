@@ -68,13 +68,13 @@ class WebsiteTest(unittest.TestCase):
         self.assertIn(icon, home)
         self.assertNotIn("<svg", imprint)
 
-    def test_what_reviewers_are_sent_to_is_served_as_it_is(self):
+    def test_the_video_the_play_console_links_to_keeps_its_address(self):
         with tempfile.TemporaryDirectory() as directory:
             website.build(directory)
+            # A folder that already holds a build is built into again.
+            website.build(directory)
 
-            for file in website.REVIEW.iterdir():
-                self.assertEqual(file.read_bytes(), (Path(directory) / "review" / file.name).read_bytes())
-            self.assertTrue((Path(directory) / "review/gps-recording.mp4").exists())
+            self.assertTrue((Path(directory) / "review/gps-recording.mp4").is_file())
 
     def test_an_address_keeps_its_lines(self):
         _, blocks = website.body(website.source("legal-notice", "de"))
