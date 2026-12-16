@@ -52,8 +52,8 @@ internal fun FirstStart(
     onChooseExample: (Example) -> Unit,
     offerActivity: Boolean,
     onScratch: () -> Unit,
-    showMo: Boolean = true,
     modifier: Modifier = Modifier,
+    showMo: Boolean = true,
 ) {
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp)) {
         // Keep both exits within reach when the examples need to scroll.

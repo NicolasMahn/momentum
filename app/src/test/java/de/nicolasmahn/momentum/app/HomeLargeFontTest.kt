@@ -3,10 +3,12 @@ package de.nicolasmahn.momentum.app
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -20,6 +22,7 @@ import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.core.ui.viewColors
 import de.nicolasmahn.momentum.feature.tracker.TrackerHomeStatus
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,7 +70,29 @@ class HomeLargeFontTest {
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
-        assertFalse("\"$text\" is cut", layouts.single().hasVisualOverflow)
+        val layout = layouts.single()
+        assertFalse("\"$text\" is cut", layout.hasVisualOverflow)
+        for (line in 1 until layout.lineCount) {
+            assertTrue("\"$text\" breaks inside a word", text[layout.getLineStart(line) - 1].isWhitespace())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h742dp-mdpi")
+    fun theBackupChoiceKeepsWordsTogetherOnANarrowBookPageAndCover() {
+        val width = mutableStateOf(282.dp)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1.3f)) {
+                WorkoutTrackerTheme {
+                    Column(Modifier.width(width.value).padding(horizontal = 16.dp)) {
+                        BackupPromptActions(last = false, onDismiss = {}, onOpen = {})
+                    }
+                }
+            }
+        }
+        assertWhole("Sicherungen einrichten")
+        width.value = 320.dp
+        assertWhole("Sicherungen einrichten")
     }
 
     @Test

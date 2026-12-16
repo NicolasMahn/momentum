@@ -2,7 +2,7 @@ package de.nicolasmahn.momentum.app
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,16 +52,16 @@ internal fun HomeBackupPrompt(state: AppState, todayKey: String, onOpenSettings:
 internal fun BackupPromptActions(last: Boolean, onDismiss: () -> Unit, onOpen: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.settings_backup_warning_setup), style = MaterialTheme.typography.bodyMedium)
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             MomentumButton(
                 text = stringResource(if (last) R.string.backup_prompt_stop else R.string.backup_prompt_later),
                 onClick = onDismiss,
                 variant = MomentumButtonVariant.Quiet,
-                modifier = Modifier.weight(1f),
                 testTag = "backup_prompt_dismiss",
             )
             MomentumButton(
