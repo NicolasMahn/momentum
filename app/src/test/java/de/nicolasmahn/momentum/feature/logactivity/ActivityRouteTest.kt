@@ -198,10 +198,11 @@ class ActivityRouteTest {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, true)
         val recorder = RouteRecorder.of(app)
+        var scale by mutableStateOf(1.3f)
         recorder.clear()
         try {
             compose.setContent {
-                CompositionLocalProvider(LocalDensity provides Density(1f, 1.3f)) {
+                CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
                     WorkoutTrackerTheme {
                         MomentumWindow(WindowFold(vertical = true, start = 290, end = 290, separating = true)) {
                             ActivityLogScreen(
@@ -215,12 +216,20 @@ class ActivityRouteTest {
                 }
             }
             click("activity_choice_$CyclingActivityId")
-            compose.assertWordsFit("Aufzeichnung starten")
+            for (font in listOf(1.3f, 2f)) {
+                scale = font
+                compose.assertWordsFit("Aufzeichnung starten")
+                compose.assertWordsFit("Strecke, Zeit, Geschwindigkeit und der Weg auf einer Karte")
+            }
             compose.runOnIdle { recorder.start(CyclingActivityId, System.currentTimeMillis()) }
-            compose.onNodeWithTag("activity_route_cancel").assertIsDisplayed()
-            compose.onNodeWithTag("activity_route_start_now").assertIsDisplayed()
-            compose.assertWordsFit("Abbrechen")
-            compose.assertWordsFit("Jetzt starten")
+            for (font in listOf(2f, 1.3f)) {
+                scale = font
+                compose.onNodeWithTag("activity_route_cancel").assertIsDisplayed()
+                compose.onNodeWithTag("activity_route_start_now").assertIsDisplayed()
+                compose.assertWordsFit("Abbrechen")
+                compose.assertWordsFit("Jetzt starten")
+                compose.assertWordsFit("Pausieren")
+            }
         } finally {
             recorder.clear()
         }

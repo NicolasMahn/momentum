@@ -82,6 +82,14 @@ class RecordingBannerTest {
         fun bounds(tag: String) = compose.onNodeWithTag("activity_route_$tag").fetchSemanticsNode().boundsInRoot
         val banner = bounds("banner")
         assertTrue("Recording link crosses the fold at 425 dp: $banner", banner.right <= 425)
+        click("home_settings")
+        val settingsBanner = bounds("banner")
+        assertTrue("Settings link crosses the fold at 425 dp: $settingsBanner", settingsBanner.right <= 425)
+        val savedFold = fold
+        fold = WindowFold(vertical = true, start = 230, end = 250, separating = true)
+        val narrow = bounds("banner")
+        assertTrue("Only the right page fits the link: $narrow", narrow.left >= 250 && narrow.width >= 280)
+        fold = savedFold
         click("activity_route_banner")
         compose.onNodeWithTag("activity_standard_choices").assertDoesNotExist()
         val bookMap = bounds("map")

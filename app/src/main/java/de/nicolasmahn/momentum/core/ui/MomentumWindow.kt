@@ -50,6 +50,9 @@ internal data class PaneSplit(
 
 internal val LocalPaneSplit = compositionLocalOf<PaneSplit?> { null }
 
+/** Global notices follow the physical book fold even when Settings chooses its own sidebar width. */
+internal val LocalNoticePadding = compositionLocalOf { PaddingValues(0.dp) }
+
 /** A dialog owns a separate Android window. Its anchor survives pinning Home beside the editor. */
 internal data class DialogPane(val sideBySide: Boolean, val extent: Dp, val offset: Dp)
 
@@ -149,9 +152,15 @@ internal fun MomentumWindow(
             separating = fold?.separating == true,
             keyboardOpen = fold?.vertical == false && WindowInsets.ime.getBottom(density) > safe.getBottom(density),
         )
-        // Settings ignores the crease for its sidebar. A dialog still needs one unbroken page.
         val pages = if (settings) settingsPages(maxWidth) else window
-        val atLeftEdge = maxWidth <= pages.widthLimit
+        val inset = (maxWidth - pages.widthLimit).coerceAtLeast(0.dp) / 2
+        val book = window.split?.takeIf { it.atFold && it.sideBySide }
+        val noticePadding = when {
+            book != null -> PaddingValues.Absolute(right = (book.trailingSize + book.gap - inset).coerceAtLeast(0.dp))
+            // Ordinary screens already apply these margins when just one page is usable.
+            settings && fold?.vertical == true -> window.margins
+            else -> PaddingValues(0.dp)
+        }
         Box(
             Modifier.padding(pages.margins).consumeWindowInsets(pages.margins)
                 .widthIn(max = pages.widthLimit).fillMaxSize(),
@@ -161,7 +170,7 @@ internal fun MomentumWindow(
                 val sidebar = MaterialTheme.colorScheme.surfaceContainerLowest
                 Spacer(
                     Modifier.matchParentSize().firstPane(pages.split).drawBehind {
-                        val left = if (atLeftEdge) safe.getLeft(this, layoutDirection).toFloat() else 0f
+                        val left = if (inset == 0.dp) safe.getLeft(this, layoutDirection).toFloat() else 0f
                         val top = safe.getTop(this).toFloat()
                         drawRect(
                             color = sidebar,
@@ -173,6 +182,7 @@ internal fun MomentumWindow(
             }
             CompositionLocalProvider(
                 LocalPaneSplit provides pages.split,
+                LocalNoticePadding provides noticePadding,
                 LocalDialogPane provides window.dialogPane,
                 content = content,
             )

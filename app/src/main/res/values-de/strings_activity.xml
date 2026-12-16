@@ -209,7 +209,7 @@
     <string name="activity_route_location_needed">Erlaube Momentum den genauen Standort, um die Strecke aufzuzeichnen. Fragt Android nicht mehr, erlaube ihn in den Einstellungen des Handys.</string>
     <string name="activity_route_location_off">Schalte den Standort ein, um die Strecke aufzuzeichnen.</string>
     <string name="activity_route_unsaved">Diese Aufzeichnung lässt sich gerade nicht auf dem Handy festhalten. Beende sie, um sie zu speichern.</string>
-    <string name="activity_route_map_attribution">© OpenStreetMap-Mitwirkende</string>
+    <string name="activity_route_map_attribution">©\u00a0OpenStreetMap-\u200bMitwirkende</string>
     <string name="activity_entry_show_route">Strecke von %s einblenden</string>
     <string name="activity_entry_hide_route">Strecke von %s ausblenden</string>
     <string name="activity_route_channel_name">Streckenaufzeichnung</string>

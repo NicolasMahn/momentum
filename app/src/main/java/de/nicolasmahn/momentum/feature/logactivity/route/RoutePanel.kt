@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
@@ -43,6 +45,7 @@ import de.nicolasmahn.momentum.core.locale.currentLocale
 import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
 import de.nicolasmahn.momentum.core.ui.LocalViewColors
 import de.nicolasmahn.momentum.core.ui.MomentumButton
+import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
@@ -134,7 +137,7 @@ internal fun RoutePanel(
                             seconds = recording.secondsToStart(now),
                             onStartNow = onStartNow,
                             onCancel = onDiscard,
-                            stackActions = mapWidth < 340.dp * LocalDensity.current.fontScale,
+                            width = mapWidth,
                             modifier = Modifier.weight(1f),
                         )
                     } else {
@@ -146,13 +149,15 @@ internal fun RoutePanel(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             MomentumButton(
-                text = stringResource(if (recording.paused) R.string.activity_route_resume else R.string.activity_route_pause),
                 onClick = if (recording.paused) onResume else onPause,
                 variant = MomentumButtonVariant.Secondary,
                 modifier = Modifier.weight(1f),
                 enabled = !starting,
                 testTag = "activity_route_pause",
-            )
+                contentPadding = RecordingActionPadding,
+            ) {
+                MomentumButtonLabel(stringResource(if (recording.paused) R.string.activity_route_resume else R.string.activity_route_pause))
+            }
             MomentumRemoveButton(
                 description = stringResource(R.string.activity_route_discard),
                 onRemove = onDiscard,
@@ -186,17 +191,29 @@ private fun RouteCountdown(
     seconds: Long,
     onStartNow: () -> Unit,
     onCancel: () -> Unit,
-    stackActions: Boolean,
+    width: Dp,
     modifier: Modifier = Modifier,
     height: Dp = 220.dp,
 ) {
+    val cancel = stringResource(R.string.activity_route_cancel)
+    val startNow = stringResource(R.string.activity_route_start_now)
+    val measurer = rememberTextMeasurer()
+    val label = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    val density = LocalDensity.current
+    val widest = with(density) {
+        maxOf(measurer.measure(cancel, label).size.width, measurer.measure(startNow, label).size.width).toDp()
+    }
+    val edge = 12.dp
+    val gap = 12.dp
+    val stackActions = (width - edge * 2 - gap) / 2 < widest + RecordingActionInset * 2
+    val compact = stackActions || density.fontScale > 1.5f
     Column(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 16.dp, vertical = if (stackActions) 10.dp else 16.dp)
+            .padding(horizontal = edge, vertical = if (compact) 6.dp else 16.dp)
             .testTag("activity_route_countdown"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
@@ -204,7 +221,7 @@ private fun RouteCountdown(
         // One element for TalkBack: "Starts in 8".
         FlowRow(
             modifier = Modifier.semantics(mergeDescendants = true) {},
-            maxItemsInEachRow = if (stackActions) 2 else 1,
+            maxItemsInEachRow = if (compact) 2 else 1,
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
@@ -215,32 +232,35 @@ private fun RouteCountdown(
             )
             Text(
                 text = seconds.toString(),
-                style = if (stackActions) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displayMedium,
+                style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displayMedium,
                 fontWeight = FontWeight.Bold,
             )
         }
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             maxItemsInEachRow = if (stackActions) 1 else 2,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MomentumButton(
-                text = stringResource(R.string.activity_route_cancel),
                 onClick = onCancel,
                 variant = MomentumButtonVariant.Secondary,
                 modifier = Modifier.weight(1f),
                 testTag = "activity_route_cancel",
-            )
+                contentPadding = RecordingActionPadding,
+            ) { MomentumButtonLabel(cancel) }
             MomentumButton(
-                text = stringResource(R.string.activity_route_start_now),
                 onClick = onStartNow,
                 modifier = Modifier.weight(1f),
                 testTag = "activity_route_start_now",
-            )
+                contentPadding = RecordingActionPadding,
+            ) { MomentumButtonLabel(startNow) }
         }
     }
 }
+
+private val RecordingActionInset = 8.dp
+private val RecordingActionPadding = PaddingValues(horizontal = RecordingActionInset)
 
 /**
  * A route's speed over its time as bars, under a line that says how long one bar stands for and,

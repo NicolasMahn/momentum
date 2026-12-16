@@ -252,7 +252,7 @@
     <!-- The phone could not keep the recording in its file; it lives only while the app does. -->
     <string name="activity_route_unsaved">This recording cannot be kept on the phone right now. Finish it to save it.</string>
     <!-- In a corner of every route map: the map data's licence asks for it. -->
-    <string name="activity_route_map_attribution">© OpenStreetMap contributors</string>
+    <string name="activity_route_map_attribution">©\u00a0OpenStreetMap contributors</string>
     <!-- The quiet button that opens a recorded entry's map and speed. %s: the activity's name. -->
     <string name="activity_entry_show_route">Show the route of %s</string>
     <string name="activity_entry_hide_route">Hide the route of %s</string>

@@ -114,9 +114,9 @@ import de.nicolasmahn.momentum.core.time.nowMillis
 import de.nicolasmahn.momentum.core.time.parseDateKey
 import de.nicolasmahn.momentum.core.ui.MomentumWindow
 import de.nicolasmahn.momentum.core.ui.WindowFold
+import de.nicolasmahn.momentum.core.ui.LocalNoticePadding
 import de.nicolasmahn.momentum.core.ui.LocalPaneSplit
 import de.nicolasmahn.momentum.core.ui.SupportingPane
-import de.nicolasmahn.momentum.core.ui.firstPane
 import de.nicolasmahn.momentum.core.ui.lastPane
 import de.nicolasmahn.momentum.core.ui.LocalDaysOff
 import de.nicolasmahn.momentum.core.ui.LocalTrackerIdentity
@@ -1045,8 +1045,7 @@ internal fun MomentumApp(
                 }
                 if (!sidebar) Navigation()
 
-                val book = LocalPaneSplit.current?.takeIf { it.atFold && it.sideBySide }
-                val notice = if (book == null) Modifier else Modifier.firstPane(book)
+                val notice = if (pinnedPane == null) Modifier.padding(LocalNoticePadding.current) else Modifier
                 // A recording under way is said on every screen but its own page, so one left
                 // running is not forgotten; the banner opens that page.
                 if (!LocalInspectionMode.current) {
@@ -1272,7 +1271,7 @@ internal fun MomentumApp(
             snackbarHost = {
                 val book = LocalPaneSplit.current?.takeIf { it.atFold && it.sideBySide }
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                    SnackbarHost(snackbarHostState, modifier = if (book == null) Modifier else lastPane(book))
+                    SnackbarHost(snackbarHostState, modifier = if (book == null) Modifier.padding(LocalNoticePadding.current) else lastPane(book))
                 }
             },
             content = { AppContent(it) },
