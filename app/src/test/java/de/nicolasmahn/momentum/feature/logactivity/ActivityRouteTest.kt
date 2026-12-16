@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -261,7 +262,10 @@ class ActivityRouteTest {
             // On a pinned book page “Cycling · GPS found” wraps where “Recording Cycling” fits.
             val start = bounds("activity_route_start_now")
             compose.runOnIdle { recorder.startNow() }
-            val pause = bounds("activity_route_pause")
+            val pause = compose.onNodeWithTag("activity_route_pause")
+                .assertIsEnabled()
+                .assertIsDisplayed()
+                .getUnclippedBoundsInRoot()
             assertTrue("Start now $start must stay clear of Pause $pause", start.bottom <= pause.top)
         } finally {
             recorder.clear()
