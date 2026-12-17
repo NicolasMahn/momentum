@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.gallery
 
 import de.nicolasmahn.momentum.feature.mo.plannedRestDays
+import de.nicolasmahn.momentum.feature.mo.restDaysLeft
 
 import de.nicolasmahn.momentum.feature.mo.bankReservation
 import de.nicolasmahn.momentum.feature.tracker.CheckpointTokens
@@ -1546,7 +1547,7 @@ private fun GalleryStreakScreen(
             view.ref, view.label, view.bankTagName, view.tokenProgressInMinutes, reservation(view.ref),
         )
     } + listOf(
-        0 to de.nicolasmahn.momentum.feature.mo.TrackerBankPresentation(activityRef, state.activity?.label ?: stringResource(R.string.feature_activity), "streak_token_activity", reservation = reservation(activityRef), restDays = (mood.streak.freeDaysLeftByTracker[activityRef] ?: 0).takeIf { mood.plannedRestDays() > 0 }),
+        0 to de.nicolasmahn.momentum.feature.mo.TrackerBankPresentation(activityRef, state.activity?.label ?: stringResource(R.string.feature_activity), "streak_token_activity", reservation = reservation(activityRef), restDays = mood.restDaysLeft(activityRef).takeIf { mood.plannedRestDays() > 0 }),
         200 to de.nicolasmahn.momentum.feature.mo.TrackerBankPresentation(substanceRef, stringResource(R.string.feature_substances), "streak_substances", reservation = reservation(substanceRef)),
     )
     CompositionLocalProvider(de.nicolasmahn.momentum.core.ui.LocalTrackerIdentity provides { ref ->

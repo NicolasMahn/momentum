@@ -20,6 +20,7 @@ import de.nicolasmahn.momentum.domain.substance.joiningStreak
 import de.nicolasmahn.momentum.feature.mo.bankReservation
 import de.nicolasmahn.momentum.feature.mo.canChooseRest
 import de.nicolasmahn.momentum.feature.mo.canSetAside
+import de.nicolasmahn.momentum.feature.mo.restDaysLeft
 import de.nicolasmahn.momentum.feature.mo.saidTodayCovers
 import de.nicolasmahn.momentum.core.ui.DayCover
 import de.nicolasmahn.momentum.feature.mo.tokensOnCheckpoints
@@ -112,6 +113,8 @@ class SaidAheadTest {
         assertEquals(0, resting.tokensSetAside(ActivityTrackerRef))
         assertEquals(asked.tokensLeft(ActivityTrackerRef), resting.tokensLeft(ActivityTrackerRef))
         assertTrue(resting.chosenTrackersToday.isEmpty())
+        // The rest day is spent the moment it is chosen, so the week plans one fewer ahead.
+        assertEquals(asked.restDaysLeft(ActivityTrackerRef) - 1, resting.restDaysLeft(ActivityTrackerRef))
         assertOnlyTheAskingChanged(asked, resting)
     }
 
