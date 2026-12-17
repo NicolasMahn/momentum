@@ -24,6 +24,8 @@ it, pass `--run RUN` to every command; anyone else waits until you `release`.
     emulator.py --run first-look scroll down --pane right   scroll one side of a book
     emulator.py --run first-look tap Settings           tap an element by its label
     emulator.py --run first-look shot settings          screenshot into the run's folder
+    emulator.py --run first-look record start --seconds 40 &
+                                                        film the screen while other commands use the app
     emulator.py --run first-look geo walk 48.7758,9.1829 --kmh 11 --seconds 300
                                                         move the device's GPS, for a route recording
     emulator.py --run first-look restore start          put build and data back, checked
@@ -79,6 +81,7 @@ RUNS = HOME / "runs"
 # Everything the app stores; caches are rebuilt.
 DATA_DIRS = ("shared_prefs", "files", "no_backup", "databases")
 DUMP = "/sdcard/momentum-ui.xml"
+RECORDING = "/sdcard/momentum-record.mp4"
 
 
 # Choosing the device
@@ -515,9 +518,11 @@ def store_install(apk):
     print(adb("install", "-r", str(apk), timeout=300).decode().strip().splitlines()[-1])
 
 
-def store_launch():
-    shell("am", "force-stop", STORE_PACKAGE)
-    shell("logcat", "-b", "crash", "-c", check=False)
+def store_launch(running):
+    """Starts the store build cold; with [running] it comes to the front as it is, as a tap on its icon does."""
+    if not running:
+        shell("am", "force-stop", STORE_PACKAGE)
+        shell("logcat", "-b", "crash", "-c", check=False)
     shell("monkey", "-p", STORE_PACKAGE, "-c", "android.intent.category.LAUNCHER", "1")
     time.sleep(4)
 
@@ -654,10 +659,13 @@ def fits(node, wanted, tag, contains):
     return any(wanted in value if contains else wanted == value for value in values)
 
 
-def tap_center(node):
+def tap_center(node, twice=False):
     x1, y1, x2, y2 = bounds(node)
-    shell("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
-    time.sleep(0.8)
+    # A remove button arms on the first tap and lets go after three seconds, which is sooner
+    # than a second `tap` can find it again.
+    for _ in range(2 if twice else 1):
+        shell("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+        time.sleep(0.8)
 
 
 def find(wanted, tag, contains, index, scrolling):
@@ -729,6 +737,25 @@ def shot(name, run):
         path = folder / f"{name}-{counter}.png"
         counter += 1
     path.write_bytes(remote("exec-out", "screencap", "-p"))
+    print(path)
+
+
+def film(name, seconds, run):
+    """Films the screen for [seconds], for what a picture cannot show: run it beside the commands that use the app."""
+    # screenrecord takes 0 as "no limit" from Android 14 on, and a film without an end is never fetched.
+    if seconds < 1:
+        raise SystemExit("A film lasts at least one second.")
+    folder = run_folder(run, current_hold())
+    path = folder / f"{name}.mp4"
+    counter = 2
+    while path.exists():
+        path = folder / f"{name}-{counter}.mp4"
+        counter += 1
+    try:
+        shell("screenrecord", "--time-limit", str(seconds), RECORDING, timeout=seconds + 30)
+        adb("pull", RECORDING, str(path), timeout=120)
+    finally:
+        shell("rm", "-f", RECORDING, check=False)
     print(path)
 
 
@@ -901,7 +928,8 @@ def main():
     commands.add_parser("gallery", help="open the debug gallery of specimens, cold")
     store_installing = commands.add_parser("store-install", help="install the signed store build beside the debug app")
     store_installing.add_argument("apk")
-    commands.add_parser("store-launch", help="start the store build cold")
+    store_launching = commands.add_parser("store-launch", help="start the store build cold")
+    store_launching.add_argument("--running", action="store_true", help="bring it to the front without stopping it, to return to a recording")
     commands.add_parser("store-crashes", help="the store build's crashes since its last launch")
     commands.add_parser("store-alarms", help="the store build's pending alarms")
     commands.add_parser("store-remove", help="uninstall the store build, the one package it may remove")
@@ -920,6 +948,8 @@ def main():
         command.add_argument("--contains", action="store_true", help="match part of the label")
         command.add_argument("--index", type=int, default=0)
         command.add_argument("--scroll", action="store_true", help="scroll down until it shows")
+        if name == "tap":
+            command.add_argument("--twice", action="store_true", help="tap it again right away, as a remove button asks")
     typing = commands.add_parser("type", help="type ASCII text into the focused field, or into the one --into names; Android reads %%s as a space")
     typing.add_argument("value")
     typing.add_argument("--into", help="replace the content of the field with this label or text")
@@ -932,6 +962,10 @@ def main():
     pulling.add_argument("state", choices=["open", "close"])
     shooting = commands.add_parser("shot", help="screenshot into the run's folder")
     shooting.add_argument("name")
+    recording = commands.add_parser(
+        "record", help="film the screen into the run's folder; hold the device first, or the run's other commands wait for the film to end")
+    recording.add_argument("name")
+    recording.add_argument("--seconds", type=int, default=30, help="default 30; Android 13 and older film 180 at most")
     reversing = commands.add_parser("reverse", help="let the app reach a port on this PC, such as scripts/maps.py serve")
     reversing.add_argument("port", type=int)
     geo = commands.add_parser("geo", help="move the device's GPS position")
@@ -977,13 +1011,13 @@ def dispatch(args):
         case "launch": launch()
         case "gallery": launch(GALLERY)
         case "store-install": store_install(args.apk)
-        case "store-launch": store_launch()
+        case "store-launch": store_launch(args.running)
         case "store-crashes": store_crashes()
         case "store-alarms": alarms(STORE_PACKAGE)
         case "store-remove": store_remove()
         case "look": look(args.locale, args.font, args.width, args.reset, args.size)
         case "screen": screen()
-        case "tap": tap_center(find(args.label, args.tag, args.contains, args.index, args.scroll))
+        case "tap": tap_center(find(args.label, args.tag, args.contains, args.index, args.scroll), args.twice)
         case "find":
             x1, y1, x2, y2 = bounds(find(args.label, args.tag, args.contains, args.index, args.scroll))
             print(f"({(x1 + x2) // 2},{(y1 + y2) // 2})")
@@ -992,6 +1026,7 @@ def dispatch(args):
         case "scroll": scroll(args.direction, args.pane)
         case "shade": shade(args.state)
         case "shot": shot(args.name, args.run)
+        case "record": film(args.name, args.seconds, args.run)
         case "reverse": reverse(args.port)
         case "geo" if args.geo == "fixes": geo_fixes(args.samples, args.seconds)
         case "geo": geo_walk(args.start, args.heading, args.kmh, args.seconds, args.pause_at, args.pause_seconds)
