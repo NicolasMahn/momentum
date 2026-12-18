@@ -62,7 +62,7 @@ internal fun testTrackerBankPresentations(
             allowed = mood.canSetAside(ref),
             onChange = { selected -> onReservationChange(ref, selected) },
         ),
-        restDays = if (need == MoNeed.Activity) mood.plannedRestDays() else null,
+        restDays = if (need == MoNeed.Activity) mood.restDaysLeft(ref).takeIf { mood.plannedRestDays() > 0 } else null,
     )
 }
 
