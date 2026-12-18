@@ -54,6 +54,13 @@ internal fun MoMood.canSetAside(ref: TrackerRef): Boolean = ref in chosenTracker
  */
 internal fun MoMood.tokensOnCheckpoints(ref: TrackerRef): Boolean = streak.standings[ref] != null && choosesByCheckpoint(ref)
 
+/**
+ * The rest days [ref] has left this week as a person sees them: one chosen for today is already
+ * spent, as a reserved token is, though the walk only takes it at the close.
+ */
+internal fun MoMood.restDaysLeft(ref: TrackerRef): Int =
+    ((streak.freeDaysLeftByTracker[ref] ?: 0) - if (ref in restChosenTrackers) 1 else 0).coerceAtLeast(0)
+
 /** Whether [ref] can be told to rest today, or told so already and free to take it back. */
 internal fun MoMood.canChooseRest(ref: TrackerRef): Boolean = ref in restChosenTrackers || canRest(ref)
 

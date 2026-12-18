@@ -194,6 +194,7 @@ import de.nicolasmahn.momentum.domain.mo.checkpointsToSetAside
 import de.nicolasmahn.momentum.feature.mo.tokensLeft
 import de.nicolasmahn.momentum.feature.mo.tokensOnCheckpoints
 import de.nicolasmahn.momentum.feature.mo.plannedRestDays
+import de.nicolasmahn.momentum.feature.mo.restDaysLeft
 import de.nicolasmahn.momentum.feature.mo.moDayCovers
 import de.nicolasmahn.momentum.feature.mo.saidTodayCovers
 import de.nicolasmahn.momentum.feature.mo.isNews
@@ -976,7 +977,7 @@ internal fun MomentumApp(
                         val standingRef = dayTracker
                         // A checklist with several checkpoints shows its tokens on them, not here.
                         val bank = standingRef?.takeUnless(mood::tokensOnCheckpoints)?.let { mood.streak.standings[it] }
-                        val restDays = (mood.streak.freeDaysLeftByTracker[ActivityTrackerRef] ?: 0).takeIf { standingRef == ActivityTrackerRef && mood.plannedRestDays() > 0 }
+                        val restDays = mood.restDaysLeft(ActivityTrackerRef).takeIf { standingRef == ActivityTrackerRef && mood.plannedRestDays() > 0 }
                         val pageFeature = when (val page = shownPage) {
                             is SettingsPage.Feature -> page.feature
                             SettingsPage.Substances -> DashboardFeature.Substances
@@ -1157,7 +1158,7 @@ internal fun MomentumApp(
                             val banks = modules.views.filter { it.visible && it.usable }.sortedBy { it.bankOrder }.map { view ->
                                 view.bankOrder to TrackerBankPresentation(view.ref, view.label, view.bankTagName, view.tokenProgressInMinutes, reservation(view.ref))
                             } + listOf(
-                                0 to TrackerBankPresentation(ActivityTrackerRef, state.activity?.label ?: stringResource(R.string.feature_activity), "streak_token_activity", reservation = reservation(ActivityTrackerRef), restDays = (mood.streak.freeDaysLeftByTracker[ActivityTrackerRef] ?: 0).takeIf { mood.plannedRestDays() > 0 }),
+                                0 to TrackerBankPresentation(ActivityTrackerRef, state.activity?.label ?: stringResource(R.string.feature_activity), "streak_token_activity", reservation = reservation(ActivityTrackerRef), restDays = mood.restDaysLeft(ActivityTrackerRef).takeIf { mood.plannedRestDays() > 0 }),
                                 200 to TrackerBankPresentation(SubstancesTrackerRef, state.substances.viewLabel().resolve(), "streak_substances", reservation = reservation(SubstancesTrackerRef)),
                             )
                             val context = LocalContext.current
