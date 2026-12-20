@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.domain.mo
 
+import de.nicolasmahn.momentum.app.homeStatuses
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.CheckpointPart
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
@@ -21,6 +22,7 @@ import de.nicolasmahn.momentum.domain.trackerRef
 import de.nicolasmahn.momentum.feature.mo.todayIsSetAside
 import de.nicolasmahn.momentum.feature.statistics.StatisticsRange
 import de.nicolasmahn.momentum.feature.statistics.statisticsSummary
+import de.nicolasmahn.momentum.feature.tracker.TrackerHomeStatus
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
@@ -160,9 +162,11 @@ class ChecklistTokenTest {
         assertEquals(setOf("morning"), mood.checkpointsSetAside[ref])
         assertTrue(mood.todayIsSetAside)
         assertFalse(ref in mood.settledByChoice)
+        assertTrue(mood.homeStatuses(setOf(ref))[ref] is TrackerHomeStatus.Open)
         assertEquals(listOf(CheckpointPart("evening")), mood.trackerObligations(ReminderSettings())[ref]?.map { it.part })
         val whole = moMood(state, visible, saturday, chosenTrackers = setOf(ref))
         assertTrue(ref in whole.settledByChoice)
+        assertEquals(TrackerHomeStatus.Covered, whole.homeStatuses(setOf(ref))[ref])
         assertTrue(whole.trackerObligations(ReminderSettings())[ref].isNullOrEmpty())
     }
 }
