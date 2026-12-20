@@ -82,13 +82,12 @@ class WeekItemsTest {
         assertTrue(sunday.weekItems.single().isGap)
     }
 
-    /** Each checkpoint with a missing daily item is one gap; a week item past its free days is one more, once. */
-    @Test fun aWeekGapCountsOnceBesideTheCheckpointGaps() {
+    @Test fun aWeekGapSharesAnyEligibleCheckpointThatAlreadyNeedsAToken() {
         val nothing = tickRecords { emptySet() }
         val sunday = care.progressOn(day(6), nothing, HolidaySchedule())
-        assertEquals(3, sunday.gaps)
+        assertEquals(2, sunday.gaps)
         val both = care.copy(items = listOf(ChecklistItem("brush", "Brush teeth"), floss.copy(checkpoints = null)))
-        assertEquals(3, both.progressOn(day(6), nothing, HolidaySchedule()).gaps)
+        assertEquals(2, both.progressOn(day(6), nothing, HolidaySchedule()).gaps)
         assertEquals(1, practice.progressOn(day(6), nothing, HolidaySchedule()).gaps)
     }
 

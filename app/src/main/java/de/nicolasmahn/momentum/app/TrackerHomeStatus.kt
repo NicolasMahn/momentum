@@ -4,6 +4,7 @@ import de.nicolasmahn.momentum.domain.DayProgress
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.mo.restingTrackersToday
+import de.nicolasmahn.momentum.domain.mo.settledByToken
 import de.nicolasmahn.momentum.feature.tracker.TrackerHomeStatus
 
 internal fun trackerHomeStatus(progress: DayProgress?): TrackerHomeStatus = when {
@@ -15,8 +16,8 @@ internal fun trackerHomeStatus(progress: DayProgress?): TrackerHomeStatus = when
 /**
  * Each task's standing today as its Home row shows it. A task a free day covers rests when
  * nothing is asked of it, as Activity on a rest day, and is open and optional while Mo still asks,
- * as a planned workout. A task with a token set aside for today is covered. [started] are the tasks with a first record: before it nothing is asked of
- * one yet.
+ * as a planned workout. A reservation settles the row only once Mo has nothing left to ask.
+ * [started] are the tasks with a first record. Before it nothing is asked of one yet.
  *
  * A week's amount quieted for the day reads as quiet while its week is still short.
  *
@@ -38,6 +39,5 @@ internal fun MoMood.homeStatuses(started: Set<TrackerRef>): Map<TrackerRef, Trac
         if (remainder == 0) TrackerHomeStatus.Kept else TrackerHomeStatus.Open(0, 1)
     }
     val quiet = quietTrackersToday.filter { statuses[it] is TrackerHomeStatus.Open }.associateWith { TrackerHomeStatus.Quiet }
-    // A token set aside settles the task whatever of it is recorded, so it stands last.
-    return statuses + quiet + chosenTrackersToday.associateWith { TrackerHomeStatus.Covered }
+    return statuses + quiet + settledByToken.associateWith { TrackerHomeStatus.Covered }
 }

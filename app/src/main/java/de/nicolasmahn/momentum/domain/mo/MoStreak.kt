@@ -62,6 +62,7 @@ data class MoStreakStanding(
     val nextToken: MoTokenProgress?,
     val openToday: Boolean,
     val keptToday: Boolean,
+    val openCheckpoints: Set<String>? = null,
 )
 
 /** Whether today is declared sick, so nothing at all is asked of it. */

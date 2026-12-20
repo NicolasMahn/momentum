@@ -186,7 +186,8 @@ private fun StreakAndFreezes(streak: MoStreak) {
 internal val MoMood.todayIsSetAside: Boolean
     get() {
         val open = streak.standings.filterValues { it.openToday }.keys
-        return missingTrackersToday.isEmpty() && open.any { it in chosenTrackersToday } &&
+        // A weekly reminder can still be due after the streak has all the tokens it needs.
+        return open.any { it in chosenTrackersToday } &&
             open.all { it in chosenTrackersToday || (streak.freeDaysLeftByTracker[it] ?: 0) > 0 }
     }
 

@@ -172,17 +172,17 @@ internal class MoEvaluation(
      * A task rests while a free day covers it and its plan still asks. A token covers a task
      * while its bank covers all it leaves open. A checklist with several checkpoints takes its
      * tokens one checkpoint at a time, in their order while the bank lasts, and a choice of the
-     * whole checklist stands for all it still owes. Such a checklist is covered once every
-     * checkpoint it owes has a token.
+     * whole checklist stands for all it still owes. The checklist is protected once each
+     * checkpoint the close would charge has a token.
      */
     fun moodWith(choices: MoChoices): MoMood {
         if (choices.isEmpty) return unchosen
         val resting = choices.tasks.filterTo(LinkedHashSet()) { unchosen.canRest(it) }
         val quiet = choices.tasks.filterTo(LinkedHashSet()) { it in unchosen.quietOfferedTrackers }
         val checkpoints = unchosen.missingTrackersToday.filter { unchosen.choosesByCheckpoint(it) }.mapNotNull { ref ->
-            val owed = unchosen.trackerStillOwed(ref).filterIsInstance<CheckpointPart>().map { it.checkpointId }
+            val owed = unchosen.owedTokenCheckpoints(ref)
             val budget = unchosen.checkpointTokensLeft(ref)
-            val whole = ref in choices.tasks && owed.size <= budget
+            val whole = ref in choices.tasks && unchosen.tokensCover(ref)
             val setAside = if (whole) owed else owed.filter { it in choices.checkpoints[ref].orEmpty() }.take(budget)
             Triple(ref, setAside.toSet(), whole || (setAside.isNotEmpty() && setAside.size == owed.size)).takeIf { (_, _, covered) -> covered || setAside.isNotEmpty() }
         }
@@ -192,15 +192,19 @@ internal class MoEvaluation(
         // What a choice settles is no longer asked for: it joins the parts Mo does not ask today.
         val unasked = resting.associateWith { unchosen.trackerStillOpen(it) } +
             checkpoints.associate { (ref, setAside) -> ref to unchosen.trackerMissedParts[ref].orEmpty() + setAside.map(::CheckpointPart) }
+        // A checkpoint choice can cover the streak while another checkpoint still owes a reminder.
+        val settled = covered.filter { ref ->
+            ref in choices.tasks || unasked[ref].orEmpty().containsAll(unchosen.trackerStillOwed(ref))
+        }
         return unchosen.copy(
-            missingTrackersToday = unchosen.missingTrackersToday - covered,
+            missingTrackersToday = unchosen.missingTrackersToday - settled,
             selectedTrackerChoices = covered,
             restChosenTrackers = resting,
             quietTrackersToday = quiet,
             checkpointsSetAside = checkpoints.associate { (ref, setAside) -> ref to setAside },
             trackerMissedParts = unchosen.trackerMissedParts + unasked,
             trackerWeeklyNudges = unchosen.trackerWeeklyNudges - covered - quiet,
-            trackerProgress = unchosen.trackerProgress.filterNot { (ref, progress) -> ref in covered && !progress.isStarted },
+            trackerProgress = unchosen.trackerProgress.filterNot { (ref, progress) -> ref in settled && !progress.isStarted },
         )
     }
 
@@ -259,7 +263,8 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
     val requirements = ledger.catalogue.participants.associate { participant ->
         val key = participant.key
         // A bank Mo has no observation for has no parts here: its open day costs what its target counts.
-        val open = openParts[key]?.size
+        val open = streak.standings[key]?.openCheckpoints?.size
+            ?: openParts[key]?.size
             ?: (participant.target as? RewardTarget.Daily)?.takeIf { streak.standings[key]?.openToday == true }?.openOn(today)
             ?: 1
         key to maxOf(weekGaps[key] ?: 0, open)
@@ -299,7 +304,7 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
         trackerWeeklyRemainders = weeklyRemainders,
         trackerWeeklyNudges = weeklyRemainders.filterValues { it > 0 }.takeIf { today.dayOfWeek.value >= DayOfWeek.FRIDAY.value }.orEmpty(),
         trackerTokenRequirements = requirements,
-        tokenOpenTrackers = todaySoFar.missedTrackers.toSet() + openWithoutMo + coverableWeeks,
+        tokenOpenTrackers = todaySoFar.missedTrackers.filterTo(mutableSetOf()) { requirements[it] != 0 } + openWithoutMo + coverableWeeks,
         quietOfferedTrackers = quietOffered,
         weekJudgedTrackers = weekGaps.keys,
         trackerOrder = ledger.trackers.toList(),

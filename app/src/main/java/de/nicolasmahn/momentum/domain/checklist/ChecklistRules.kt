@@ -206,14 +206,24 @@ data class ChecklistProgress(
      */
     val asksNothing: Boolean get() = checkpoints.isEmpty()
 
-    /**
-     * Each checkpoint with an unmet daily item is one gap, however many are owed or missed there,
-     * and each week item past its free days one more, at however many checkpoints it is open.
-     */
-    val gaps: Int
+    /** One token per checkpoint. A week item can be answered at any one of its checkpoints. */
+    val gaps: Int get() = tokenCheckpoints.size
+
+    internal val tokenCheckpoints: Set<String>
         get() {
-            val weekGaps = weekItems.filter { it.isGap }.mapTo(HashSet()) { it.item.id }
-            return checkpoints.count { checkpoint -> checkpoint.unmet.any { it.id !in weekGaps } } + weekGaps.size
+            val shared = weekItems.filter { week ->
+                week.isGap && checkpoints.count { week.item in it.open } > 1
+            }.mapTo(mutableSetOf()) { it.item }
+            val required = checkpoints.filter { point -> point.unmet.any { it !in shared } }
+            val result = required.mapTo(linkedSetOf()) { it.checkpoint.id }
+            required.forEach { shared.removeAll(it.open) }
+            // Prefer a checkpoint that answers several outstanding items together.
+            while (shared.isNotEmpty()) {
+                val point = checkpoints.maxBy { it.open.count { item -> item in shared } }
+                result += point.checkpoint.id
+                shared.removeAll(point.open)
+            }
+            return result
         }
 
     /** Each `checkpointId/itemId` still owed: what a tick would answer, never a miss. */
@@ -300,10 +310,19 @@ data class WeekItemProgress(
  * week's away days lower what it asks, and for a daily or some-days item they alone are dealt as a
  * week. A week item is dealt by its ticks alone: a miss recorded for it judges nothing.
  */
-fun ChecklistConfiguration.progressOn(date: LocalDate, records: ChecklistRecords, daysOff: HolidaySchedule): ChecklistProgress {
+fun ChecklistConfiguration.progressOn(date: LocalDate, records: ChecklistRecords, daysOff: HolidaySchedule): ChecklistProgress =
+    progressOn(date, records, daysOff, emptyMap())
+
+/** Only the reward walk supplies paid checkpoints. This answer must never enter the record cache. */
+internal fun ChecklistConfiguration.progressOn(
+    date: LocalDate,
+    records: ChecklistRecords,
+    daysOff: HolidaySchedule,
+    paid: Map<LocalDate, Set<String>>,
+): ChecklistProgress {
     val rules = dueOn(date, daysOff)
     val today = records.on(date)
-    val weekItems = rules.weekItems.map { it to weekProgress(it, date, records, daysOff) }
+    val weekItems = rules.weekItems.map { it to weekProgress(it, date, records, daysOff, paid) }
     val checkpoints = checkpointsOn(date).mapNotNull { checkpoint ->
         val daily = rules.checkpoints.firstOrNull { it.checkpoint.id == checkpoint.id }?.items.orEmpty()
         val week = weekItems.filter { (week, progress) -> progress.countsToday && checkpoint in week.checkpoints }
@@ -327,7 +346,13 @@ fun ChecklistConfiguration.progressOn(date: LocalDate, records: ChecklistRecords
  * what the lowered week asks beyond the ordinary days: ⌈N − (N − M) · A / N⌉ − (N − A). Either way
  * the week's away days are counted whatever each day's rule is, as Block 14 counts them.
  */
-private fun ChecklistConfiguration.weekProgress(week: WeekItemRules, date: LocalDate, records: ChecklistRecords, daysOff: HolidaySchedule): WeekItemProgress {
+private fun ChecklistConfiguration.weekProgress(
+    week: WeekItemRules,
+    date: LocalDate,
+    records: ChecklistRecords,
+    daysOff: HolidaySchedule,
+    paid: Map<LocalDate, Set<String>>,
+): WeekItemProgress {
     val monday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val days = (0L until DaysPerWeek).map(monday::plusDays)
     val item = week.item
@@ -339,7 +364,7 @@ private fun ChecklistConfiguration.weekProgress(week: WeekItemRules, date: Local
             // Block 14's reading: the week keeps up to what it asks whatever its days, and shows its
             // target less the days that are not its.
             dealt(
-                week, date, days, records, dayOf, asksOn,
+                week, date, days, records, paid, dayOf, asksOn,
                 keepsOn = asksOn,
                 size = DaysPerWeek,
                 asked = (days.count { dayOf(it) != null } - (DaysPerWeek - asksOn(date))).coerceAtLeast(0),
@@ -355,7 +380,7 @@ private fun ChecklistConfiguration.weekProgress(week: WeekItemRules, date: Local
             // its: sick, or the item's as a daily item by that day's rule. No later day or later
             // edit reaches an earlier day, and a sick week's ticks beyond what it asks keep nothing.
             val keepsOn = { day: LocalDate -> (asks - days.count { it <= day && isAwayDay(it) && dayOf(it) == null }).coerceAtLeast(0) }
-            dealt(week, date, days, records, dayOf, asksOn = { asks }, keepsOn = keepsOn, size = awayDays, asked = keepsOn(date))
+            dealt(week, date, days, records, paid, dayOf, asksOn = { asks }, keepsOn = keepsOn, size = awayDays, asked = keepsOn(date))
         }
     }
 }
@@ -378,7 +403,8 @@ internal class WeekAllowance {
  * ticked at, and null for a day that is not the week's: it uses no free day and makes no gap, and a
  * tick on it counts for nothing, as nothing was asked, and the week asks one less for it. Of the
  * days ticked, the first as many as are kept are the ones asked; every tick after them is recorded
- * and asks nothing.
+ * and asks nothing. Only the streak supplies [paid]. An unticked day with a token spent at
+ * an eligible checkpoint keeps its free day available for later in the week.
  *
  * Each day is judged by the item's away rule of its own day ([asksOn]), as every dated setting is:
  * a day already judged keeps the free day it was dealt, and from a change on the week's free days
@@ -394,6 +420,7 @@ private fun dealt(
     date: LocalDate,
     days: List<LocalDate>,
     records: ChecklistRecords,
+    paid: Map<LocalDate, Set<String>>,
     dayOf: (LocalDate) -> List<Checkpoint>?,
     asksOn: (LocalDate) -> Int,
     keepsOn: (LocalDate) -> Int,
@@ -406,8 +433,11 @@ private fun dealt(
     days.forEach { day ->
         val checkpoints = dayOf(day) ?: return@forEach
         if (day > date) return@forEach
+        val completed = checkpoints.any { tickOf(it.id, week.item.id) in records.on(day).ticks }
+        // A paid opportunity needs no free day. A tick anywhere already answered that day.
+        if (!completed && day < date && checkpoints.any { it.id in paid[day].orEmpty() }) return@forEach
         val today = allowance.take(
-            completed = checkpoints.any { tickOf(it.id, week.item.id) in records.on(day).ticks },
+            completed = completed,
             target = asksOn(day),
             size = size,
             keepLimit = keepsOn(day),

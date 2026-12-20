@@ -57,6 +57,13 @@ fun MoMood.checkpointTokensLeft(ref: TrackerRef): Int {
     return (tokensHeld(ref) - settled - setAside.size).coerceAtLeast(0)
 }
 
+/** A factual reminder can still be owed even when an earlier pass already covers the weekly goal. */
+internal fun MoMood.owedTokenCheckpoints(ref: TrackerRef): List<String> {
+    val chargeable = streak.standings[ref]?.openCheckpoints
+    return trackerStillOwed(ref).filterIsInstance<CheckpointPart>().map { it.checkpointId }
+        .filter { chargeable == null || it in chargeable }
+}
+
 /**
  * The checkpoints of [ref] a token can be set aside for now, or taken back from: those with a
  * token, and those still owed while the bank has one left.
@@ -64,15 +71,17 @@ fun MoMood.checkpointTokensLeft(ref: TrackerRef): Int {
 fun MoMood.checkpointsToSetAside(ref: TrackerRef): Set<String> {
     val setAside = checkpointsSetAside[ref].orEmpty()
     if (!choosesByCheckpoint(ref) || (setAside.isEmpty() && ref !in missingTrackersToday)) return setAside
-    val owed = trackerStillOwed(ref).filterIsInstance<CheckpointPart>().map { it.checkpointId }
+    val owed = owedTokenCheckpoints(ref)
     return if (checkpointTokensLeft(ref) > 0) setAside + owed else setAside
 }
 
-/**
- * The tasks whose asking a choice stopped today: a token covers them, they rest by choice, or a
- * week's amount is quieted for the day. Their reminders stay silent, as Mo does.
- */
-val MoMood.settledByChoice: Set<TrackerRef> get() = chosenTrackersToday + restChosenTrackers + quietTrackersToday
+/** A token can protect the streak while another checkpoint still needs a reminder. */
+internal val MoMood.settledByToken: Set<TrackerRef>
+    get() = chosenTrackersToday - missingTrackersToday
+
+/** Tasks a person has quieted for today by reserving tokens, choosing rest or quieting a weekly goal. */
+val MoMood.settledByChoice: Set<TrackerRef>
+    get() = settledByToken + restChosenTrackers + quietTrackersToday
 
 /** Whether [ref], a week's amount, can be quieted today, or was and can be asked again. */
 fun MoMood.canQuiet(ref: TrackerRef): Boolean = ref in quietTrackersToday || ref in quietOfferedTrackers

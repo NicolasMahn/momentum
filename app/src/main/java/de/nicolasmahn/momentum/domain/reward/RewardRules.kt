@@ -91,6 +91,8 @@ sealed interface RewardTarget {
     class Daily(
         val openOn: (LocalDate) -> Int,
         val excusedOn: (LocalDate) -> Boolean = { false },
+        /** When passes can also cover a weekly opportunity, resolve the gaps against earlier payments. */
+        val checkpointsOn: ((LocalDate, Map<LocalDate, Set<String>>) -> CheckpointDay)? = null,
     ) : RewardTarget
 
     /**
@@ -124,6 +126,9 @@ sealed interface RewardTarget {
         val earnsIn: (monday: LocalDate) -> Boolean = { true },
     ) : RewardTarget
 }
+
+/** Checkpoints paid together, keyed by the date the task is about even when judged the next day. */
+class CheckpointDay(val date: LocalDate, val gaps: Set<String>, val asksNothing: Boolean)
 
 /**
  * One view in the walk. [key] names it in the result; [began] is the first day it was due, and on

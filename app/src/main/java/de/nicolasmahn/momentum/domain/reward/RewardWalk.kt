@@ -40,10 +40,13 @@ internal class RewardWalkResult<K>(
     val openToday: List<K>,
     /** The views due today that are already kept; a weekly amount is never kept before Sunday closes. */
     val keptToday: Set<K>,
+    /** The same checkpoints a close today would charge, for setting tokens aside. */
+    val openCheckpoints: Map<K, Set<String>>,
 )
 
-/** Kept on a day it is due: nothing open, on a day it is not excused on. */
-private fun RewardTarget.Daily.keptOn(day: LocalDate): Boolean = !excusedOn(day) && openOn(day) == 0
+/** A checklist prices its checkpoints together. Other daily targets already count their gaps. */
+private fun RewardTarget.Daily.gapsOn(day: LocalDate, checkpoints: CheckpointDay?): Int =
+    checkpoints?.gaps?.size ?: openOn(day)
 
 /** A week of every day kept by the daily views earns no pass, but four of them earn a freeze. */
 internal const val RoutineDaysPerFreeze = 28
@@ -84,7 +87,18 @@ internal fun <K> rewardWalk(
     daysOff: HolidaySchedule,
 ): RewardWalkResult<K> {
     val byKey = participants.associateBy { it.key }
-    fun RewardParticipant<K>.dueOn(day: LocalDate) = isDueOn(day, daysOff)
+    val paid = mutableMapOf<K, MutableMap<LocalDate, Set<String>>>()
+    fun dueOn(day: LocalDate): Pair<List<RewardParticipant<K>>, Map<K, CheckpointDay>> {
+        val checkpoints = mutableMapOf<K, CheckpointDay>()
+        val due = participants.filter { participant ->
+            if (!participant.isDueOn(day, daysOff)) return@filter false
+            val resolve = (participant.target as? RewardTarget.Daily)?.checkpointsOn ?: return@filter true
+            val plan = resolve(day, paid[participant.key].orEmpty())
+            checkpoints[participant.key] = plan
+            !plan.asksNothing
+        }
+        return due to checkpoints
+    }
     fun RewardParticipant<K>.pausedIn(monday: LocalDate) = (0L until 7L).any { hiddenByAChangeOn(monday.plusDays(it)) }
 
     val banks = participants.associateTo(LinkedHashMap()) { it.key to 1 }
@@ -141,14 +155,14 @@ internal fun <K> rewardWalk(
         val sunday = day.dayOfWeek == DayOfWeek.SUNDAY
         // A smaller bank holds no more than it allows from its first day; earned passes are not lost before.
         participants.forEach { banks[it.key] = banks.getValue(it.key).coerceAtMost(it.rulesOn(day).maxPasses) }
-        val due = participants.filter { it.dueOn(day) }
+        val (due, checkpoints) = dueOn(day)
         val kept = mutableSetOf<K>()
         val rested = mutableSetOf<K>()
         val gaps = LinkedHashMap<K, Int>()
         due.forEach { participant ->
             when (val target = participant.target) {
                 is RewardTarget.Daily -> if (!target.excusedOn(day)) {
-                    val open = target.openOn(day)
+                    val open = target.gapsOn(day, checkpoints[participant.key])
                     if (open == 0) kept += participant.key else gaps[participant.key] = open
                 }
                 is RewardTarget.WeekTimes -> when {
@@ -180,7 +194,10 @@ internal fun <K> rewardWalk(
         }
         when (mark) {
             MoDayMark.Perfect -> days++
-            MoDayMark.Protected -> gaps.forEach { (key, count) -> banks[key] = banks.getValue(key) - count }
+            MoDayMark.Protected -> gaps.forEach { (key, count) ->
+                banks[key] = banks.getValue(key) - count
+                checkpoints[key]?.let { paid.getOrPut(key, ::mutableMapOf)[it.date] = it.gaps }
+            }
             MoDayMark.Frozen -> freezes--
             MoDayMark.Missed -> days = 0
             else -> Unit
@@ -244,14 +261,14 @@ internal fun <K> rewardWalk(
     val todaySunday = today.dayOfWeek == DayOfWeek.SUNDAY
     // What is left for today and the rest of its span, before today itself is dealt a free day.
     val freeDaysLeft = freeDaysUsed.keys.associateWith { key -> byKey.getValue(key).freeDaysLeftOn(today).coerceAtLeast(0) }
-    val todayNeeds = participants.filter { it.dueOn(today) }
+    val (todayNeeds, todayCheckpoints) = dueOn(today)
     val todayDue = todayNeeds.any { it.target !is RewardTarget.WeekAmount || todaySunday }
     // Only views due today are asked about, so a hidden view's records are never read. A day the
     // view is excused on is not kept by a record made anyway, today as on a finished day: the
     // close counts it for nothing, so nothing shows it as counted before.
     val keptToday = todayNeeds.filterTo(mutableSetOf()) { participant ->
         when (val target = participant.target) {
-            is RewardTarget.Daily -> target.keptOn(today)
+            is RewardTarget.Daily -> !target.excusedOn(today) && target.gapsOn(today, todayCheckpoints[participant.key]) == 0
             is RewardTarget.WeekTimes -> target.keptOn(today)
             is RewardTarget.WeekAmount -> false
         }
@@ -297,7 +314,7 @@ internal fun <K> rewardWalk(
                 val rested: (LocalDate) -> Boolean
                 when (target) {
                     is RewardTarget.Daily -> {
-                        kept = target::keptOn
+                        kept = { !target.excusedOn(it) && target.openOn(it) == 0 }
                         rested = target.excusedOn
                     }
                     is RewardTarget.WeekTimes -> {
@@ -347,5 +364,6 @@ internal fun <K> rewardWalk(
         nextToken = nextToken,
         openToday = openToday,
         keptToday = keptToday,
+        openCheckpoints = todayCheckpoints.mapValues { it.value.gaps },
     )
 }
