@@ -172,8 +172,8 @@ internal class MoEvaluation(
      * A task rests while a free day covers it and its plan still asks. A token covers a task
      * while its bank covers all it leaves open. A checklist with several checkpoints takes its
      * tokens one checkpoint at a time, in their order while the bank lasts, and a choice of the
-     * whole checklist stands for all it still owes. Such a checklist is covered once every
-     * checkpoint it owes has a token.
+     * whole checklist stands for all it still owes. The checklist is protected once each
+     * checkpoint the close would charge has a token.
      */
     fun moodWith(choices: MoChoices): MoMood {
         if (choices.isEmpty) return unchosen
@@ -192,15 +192,19 @@ internal class MoEvaluation(
         // What a choice settles is no longer asked for: it joins the parts Mo does not ask today.
         val unasked = resting.associateWith { unchosen.trackerStillOpen(it) } +
             checkpoints.associate { (ref, setAside) -> ref to unchosen.trackerMissedParts[ref].orEmpty() + setAside.map(::CheckpointPart) }
+        // A checkpoint choice can cover the streak while another checkpoint still owes a reminder.
+        val settled = covered.filter { ref ->
+            ref in choices.tasks || unasked[ref].orEmpty().containsAll(unchosen.trackerStillOwed(ref))
+        }
         return unchosen.copy(
-            missingTrackersToday = unchosen.missingTrackersToday - covered,
+            missingTrackersToday = unchosen.missingTrackersToday - settled,
             selectedTrackerChoices = covered,
             restChosenTrackers = resting,
             quietTrackersToday = quiet,
             checkpointsSetAside = checkpoints.associate { (ref, setAside) -> ref to setAside },
             trackerMissedParts = unchosen.trackerMissedParts + unasked,
             trackerWeeklyNudges = unchosen.trackerWeeklyNudges - covered - quiet,
-            trackerProgress = unchosen.trackerProgress.filterNot { (ref, progress) -> ref in covered && !progress.isStarted },
+            trackerProgress = unchosen.trackerProgress.filterNot { (ref, progress) -> ref in settled && !progress.isStarted },
         )
     }
 

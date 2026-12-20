@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.domain.mo
 
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.CheckpointPart
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ChecklistDay
 import de.nicolasmahn.momentum.domain.checklist.ChecklistItem
@@ -13,9 +14,11 @@ import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.progressOf
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.settings.ViewRef
 import de.nicolasmahn.momentum.domain.settings.showingOnly
 import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.feature.mo.todayIsSetAside
 import de.nicolasmahn.momentum.feature.statistics.StatisticsRange
 import de.nicolasmahn.momentum.feature.statistics.statisticsSummary
 import java.time.LocalDate
@@ -46,6 +49,7 @@ class ChecklistTokenTest {
         items = listOf(brush, floss),
         rewards = ChecklistRewards(maxPasses = 3, everyKeptDays = 2, periods = listOf(RewardPeriod(monday))),
     )
+    private val oneToken = care.copy(rewards = ChecklistRewards(1, 2, listOf(RewardPeriod(monday))))
     private val ref = ViewRef.Checklist(care.id).trackerRef
 
     private fun week(
@@ -95,8 +99,7 @@ class ChecklistTokenTest {
     }
 
     @Test fun oneTokenReservedForADueEveningPaysForAllOfItWithoutUsingAFreeze() {
-        val one = care.copy(rewards = ChecklistRewards(1, 2, listOf(RewardPeriod(monday))))
-        val state = week(skipEvening = saturday, list = one)
+        val state = week(skipEvening = saturday, list = oneToken)
         val mood = moMood(state, visible, saturday, chosenCheckpoints = mapOf(ref to setOf("evening")))
         assertEquals(setOf("evening"), mood.checkpointsSetAside[ref])
         assertEquals(1, mood.trackerTokenRequirements[ref])
@@ -131,9 +134,35 @@ class ChecklistTokenTest {
     }
 
     @Test fun aFreezeSpendsNoTokenAndLeavesNoPaidCheckpoint() {
-        val one = care.copy(rewards = ChecklistRewards(1, 2, listOf(RewardPeriod(monday))))
-        val state = week(skipMorning = friday, list = one)
+        val state = week(skipMorning = friday, list = oneToken)
         assertEquals(MoDayMark.Frozen, state.mark(friday))
         assertEquals(MoDayMark.Protected, state.mark(saturday))
+    }
+
+    @Test fun anAlreadyCoveredWeekItemDoesNotBlockAnotherTrackersReservation() {
+        val other = care.copy(
+            id = "chk_other",
+            checkpoints = care.checkpoints.take(1),
+            items = listOf(brush),
+            rewards = ChecklistRewards(1, 2, listOf(RewardPeriod(saturday))),
+        )
+        val otherRef = ViewRef.Checklist(other.id).trackerRef
+        val state = week().copy(checklists = listOf(care, other))
+        val mood = moMood(state, visible, saturday, chosenTrackers = setOf(otherRef))
+        assertEquals(setOf(otherRef), mood.chosenTrackersToday)
+        assertEquals(setOf(otherRef), state.close(saturday).protectedTrackersYesterday.toSet())
+        assertTrue(mood.todayIsSetAside)
+    }
+
+    @Test fun reservingAMorningDoesNotSilenceAnEveningThatNeedsNoToken() {
+        val state = week(skipMorning = saturday)
+        val mood = moMood(state, visible, saturday, chosenCheckpoints = mapOf(ref to setOf("morning")))
+        assertEquals(setOf("morning"), mood.checkpointsSetAside[ref])
+        assertTrue(mood.todayIsSetAside)
+        assertFalse(ref in mood.settledByChoice)
+        assertEquals(listOf(CheckpointPart("evening")), mood.trackerObligations(ReminderSettings())[ref]?.map { it.part })
+        val whole = moMood(state, visible, saturday, chosenTrackers = setOf(ref))
+        assertTrue(ref in whole.settledByChoice)
+        assertTrue(whole.trackerObligations(ReminderSettings())[ref].isNullOrEmpty())
     }
 }

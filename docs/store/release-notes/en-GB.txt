@@ -2,6 +2,6 @@ One token covers a whole checklist checkpoint, including weekly items you could 
 
 Tablets and foldables show calendar and entry side by side. Pin Home. Settings has a sidebar.
 
-Enable GPS recording (beta) in Settings for runs or rides. See distance, time, pace and map. Miles and pounds below the list. To correct, delete and log again.
+Enable GPS recording (beta) in Settings for runs or rides. See distance, time, speed and map. Miles and pounds below the list. To correct, delete and log again.
 
 Edit examples before saving. Set routines and duration per sport. Under Streak, set goals for days without each substance.

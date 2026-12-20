@@ -1,7 +1,7 @@
-Ein Token deckt alle Aufgaben eines Zeitpunkts ab, auch die mit flexiblem Wochenziel. Deine Einträge bleiben unverändert.
+Ein Token deckt alle Punkte eines Zeitpunkts ab, auch die mit Wochenziel. Deine Einträge bleiben unverändert.
 
 Tablets und Faltgeräte zeigen Kalender und Eintrag nebeneinander. Startseite anheftbar, Einstellungen mit Seitenleiste.
 
-GPS-Aufzeichnung (Beta) für Läufe und Fahrten mit Strecke, Zeit, Tempo und Karte. Meilen und Pfund unter der Liste. Zum Korrigieren löschen und neu erfassen.
+GPS-Aufzeichnung (Beta) für Läufe und Fahrten mit Strecke, Zeit, Geschwindigkeit und Karte. Meilen und Pfund unter der Liste. Zum Korrigieren löschen und neu erfassen.
 
 Beispiele bearbeiten. Routinen und Dauer je Sportart. Unter „Streak“ Tage ohne Konsum festlegen.

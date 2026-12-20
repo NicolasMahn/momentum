@@ -403,7 +403,8 @@ internal class WeekAllowance {
  * ticked at, and null for a day that is not the week's: it uses no free day and makes no gap, and a
  * tick on it counts for nothing, as nothing was asked, and the week asks one less for it. Of the
  * days ticked, the first as many as are kept are the ones asked; every tick after them is recorded
- * and asks nothing.
+ * and asks nothing. Only the streak supplies [paid]. An unticked day with a token spent at
+ * an eligible checkpoint keeps its free day available for later in the week.
  *
  * Each day is judged by the item's away rule of its own day ([asksOn]), as every dated setting is:
  * a day already judged keeps the free day it was dealt, and from a change on the week's free days

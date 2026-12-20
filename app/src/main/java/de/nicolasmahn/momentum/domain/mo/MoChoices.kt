@@ -79,7 +79,8 @@ fun MoMood.checkpointsToSetAside(ref: TrackerRef): Set<String> {
  * The tasks whose asking a choice stopped today: a token covers them, they rest by choice, or a
  * week's amount is quieted for the day. Their reminders stay silent, as Mo does.
  */
-val MoMood.settledByChoice: Set<TrackerRef> get() = chosenTrackersToday + restChosenTrackers + quietTrackersToday
+val MoMood.settledByChoice: Set<TrackerRef>
+    get() = (chosenTrackersToday - missingTrackersToday.toSet()) + restChosenTrackers + quietTrackersToday
 
 /** Whether [ref], a week's amount, can be quieted today, or was and can be asked again. */
 fun MoMood.canQuiet(ref: TrackerRef): Boolean = ref in quietTrackersToday || ref in quietOfferedTrackers
