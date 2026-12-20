@@ -83,8 +83,17 @@ internal class MoRecordIndex(val state: AppState, private val daysOff: HolidaySc
     /** The progress of any checklist on [day], its week's records included. */
     fun progress(checklist: ChecklistConfiguration, day: LocalDate): ChecklistProgress =
         progressByChecklist.getOrPut(checklist, ::HashMap).getOrPut(day) {
-            checklist.progressOn(day, ChecklistRecords { recordsByChecklist[checklist.id]?.get(it.toString()) ?: DayRecord() }, daysOff)
+            checklist.progressOn(day, recordsOf(checklist), daysOff)
         }
+
+    private fun recordsOf(checklist: ChecklistConfiguration) =
+        ChecklistRecords { recordsByChecklist[checklist.id]?.get(it.toString()) ?: DayRecord() }
+
+    fun rewardProgress(checklist: ChecklistConfiguration, day: LocalDate, paid: Map<LocalDate, Set<String>>): ChecklistProgress {
+        val facts = progress(checklist, day)
+        if (paid.isEmpty() || facts.weekItems.none { it.isGap }) return facts
+        return checklist.progressOn(day, recordsOf(checklist), daysOff, paid)
+    }
 
     /** Entries for one configured questions tracker and record day. */
     fun questionsOn(viewId: String, day: LocalDate): List<QuestionEntry> =

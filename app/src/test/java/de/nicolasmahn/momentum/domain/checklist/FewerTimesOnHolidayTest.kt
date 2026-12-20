@@ -79,8 +79,8 @@ class FewerTimesOnHolidayTest {
         assertEquals(listOf("monstera", "cactus"), saturday.checkpoints.single().due.map { it.id })
         assertEquals(listOf("monstera", "cactus"), saturday.obligations(timing).single().open.map { it.id })
         assertFalse(saturday.isComplete)
-        // The cactus's checkpoint is one gap and the Monstera's away day another; with the cactus done, the Monstera's is the one.
-        assertEquals(2, saturday.gaps)
+        // Both plants share a checkpoint, so the same token covers either or both.
+        assertEquals(1, saturday.gaps)
         assertEquals(1, plants.progressOn(day(5), ticked("cactus", day(5)), away).gaps)
     }
 

@@ -16,6 +16,7 @@ import de.nicolasmahn.momentum.domain.mo.TrackerObservation
 import de.nicolasmahn.momentum.domain.mo.TrackerProgressPolicy
 import de.nicolasmahn.momentum.domain.mo.datedActions
 import de.nicolasmahn.momentum.domain.mo.rulesOn
+import de.nicolasmahn.momentum.domain.reward.CheckpointDay
 import de.nicolasmahn.momentum.domain.reward.TrackerReward
 import de.nicolasmahn.momentum.domain.reward.dailyTrackerReward
 import java.time.LocalDate
@@ -80,6 +81,10 @@ private fun ChecklistConfiguration.trackerReward(
         began = if (bank.periods == null) firstJudgmentDay(recordedDates) else bank.periods.firstOrNull()?.from,
         visibility = visibility,
         openOn = { day -> recordJudgedOn(day)?.let { records.progress(this, it).gaps } ?: 0 },
+        checkpointsOn = { day, paid ->
+            val progress = records.rewardProgress(this, checkNotNull(recordJudgedOn(day)), paid)
+            CheckpointDay(progress.date, progress.tokenCheckpoints, progress.asksNothing)
+        },
         takesPartOn = { day -> bank.takesPartOn(day) && recordJudgedOn(day)?.let { !holidays.isSick(it) && !records.progress(this, it).asksNothing } == true },
         bankShownOn = { day -> visibility.on(day) && bank.takesPartOn(day) && isInUse(day) },
     )

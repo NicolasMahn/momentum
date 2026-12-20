@@ -180,9 +180,9 @@ internal class MoEvaluation(
         val resting = choices.tasks.filterTo(LinkedHashSet()) { unchosen.canRest(it) }
         val quiet = choices.tasks.filterTo(LinkedHashSet()) { it in unchosen.quietOfferedTrackers }
         val checkpoints = unchosen.missingTrackersToday.filter { unchosen.choosesByCheckpoint(it) }.mapNotNull { ref ->
-            val owed = unchosen.trackerStillOwed(ref).filterIsInstance<CheckpointPart>().map { it.checkpointId }
+            val owed = unchosen.owedTokenCheckpoints(ref)
             val budget = unchosen.checkpointTokensLeft(ref)
-            val whole = ref in choices.tasks && owed.size <= budget
+            val whole = ref in choices.tasks && unchosen.tokensCover(ref)
             val setAside = if (whole) owed else owed.filter { it in choices.checkpoints[ref].orEmpty() }.take(budget)
             Triple(ref, setAside.toSet(), whole || (setAside.isNotEmpty() && setAside.size == owed.size)).takeIf { (_, _, covered) -> covered || setAside.isNotEmpty() }
         }
@@ -259,7 +259,8 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
     val requirements = ledger.catalogue.participants.associate { participant ->
         val key = participant.key
         // A bank Mo has no observation for has no parts here: its open day costs what its target counts.
-        val open = openParts[key]?.size
+        val open = streak.standings[key]?.openCheckpoints?.size
+            ?: openParts[key]?.size
             ?: (participant.target as? RewardTarget.Daily)?.takeIf { streak.standings[key]?.openToday == true }?.openOn(today)
             ?: 1
         key to maxOf(weekGaps[key] ?: 0, open)
@@ -299,7 +300,7 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
         trackerWeeklyRemainders = weeklyRemainders,
         trackerWeeklyNudges = weeklyRemainders.filterValues { it > 0 }.takeIf { today.dayOfWeek.value >= DayOfWeek.FRIDAY.value }.orEmpty(),
         trackerTokenRequirements = requirements,
-        tokenOpenTrackers = todaySoFar.missedTrackers.toSet() + openWithoutMo + coverableWeeks,
+        tokenOpenTrackers = todaySoFar.missedTrackers.filterTo(mutableSetOf()) { requirements[it] != 0 } + openWithoutMo + coverableWeeks,
         quietOfferedTrackers = quietOffered,
         weekJudgedTrackers = weekGaps.keys,
         trackerOrder = ledger.trackers.toList(),

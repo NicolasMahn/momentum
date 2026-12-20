@@ -1,5 +1,7 @@
-On tablets and foldables, the calendar sits beside your entry. You can pin Home. Settings has a sidebar.
+One token covers a whole checklist checkpoint, including weekly items you could do then. Your records stay unchanged.
 
-In Settings, turn on “GPS recording” (beta) for runs or rides. “Start recording” shows distance, time, speed and a map. Miles and pounds are below the activity list. To correct an entry, remove it and log it again.
+Tablets and foldables show calendar and entry side by side. Pin Home. Settings has a sidebar.
 
-Edit examples before saving. Only enabled trackers go to Home. Each sport has a routine and optional duration. Under Streak, set weekly goals for days without each substance.
+Enable GPS recording (beta) in Settings for runs or rides. See distance, time, pace and map. Miles and pounds below the list. To correct, delete and log again.
+
+Edit examples before saving. Set routines and duration per sport. Under Streak, set goals for days without each substance.

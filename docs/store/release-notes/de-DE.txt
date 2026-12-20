@@ -1,5 +1,7 @@
-Tablets und Faltgeräte zeigen Kalender und Eintrag nebeneinander. Du kannst die Startseite anheften. Die Einstellungen haben eine Seitenleiste.
+Ein Token deckt alle Aufgaben eines Zeitpunkts ab, auch die mit flexiblem Wochenziel. Deine Einträge bleiben unverändert.
 
-Aktiviere „GPS-Aufzeichnung“ (Beta) für Läufe und Fahrten. „Aufzeichnung starten“ zeigt Strecke, Zeit, Tempo und Karte. Meilen und Pfund stehen unter der Aktivitätenliste. Einträge zum Korrigieren löschen und neu erfassen.
+Tablets und Faltgeräte zeigen Kalender und Eintrag nebeneinander. Startseite anheftbar, Einstellungen mit Seitenleiste.
 
-Bearbeite Beispiele vor dem Speichern. Routine und optionale Dauer je Sportart. Lege unter „Streak“ Tage ohne Konsum fest.
+GPS-Aufzeichnung (Beta) für Läufe und Fahrten mit Strecke, Zeit, Tempo und Karte. Meilen und Pfund unter der Liste. Zum Korrigieren löschen und neu erfassen.
+
+Beispiele bearbeiten. Routinen und Dauer je Sportart. Unter „Streak“ Tage ohne Konsum festlegen.
