@@ -28,8 +28,8 @@ class SubstanceEditsTest {
     private val judged = SubstanceSettings.Legacy.joiningStreak(today.minusDays(10))
 
     private val changes = listOf(
-        SubstanceEdit.SetGoal(SubstanceGoal.StayingAway),
-        SubstanceEdit.StayAway(cannabis, false),
+        SubstanceEdit.SetWeeklyGoal(alcohol, StayAwayPlan.Daily),
+        SubstanceEdit.SetWeeklyGoal(tobacco, StayAwayPlan.Daily),
         SubstanceEdit.SetExceptionsOnly(false),
         SubstanceEdit.SetRewardRules(5, 7),
     )
@@ -39,27 +39,53 @@ class SubstanceEditsTest {
         val tracked = SubstanceSettings(tracked = setOf(cannabis, alcohol))
         val sunday = StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))
         val first = tracked.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, sunday), today)
-        assertEquals(SubstanceGoal.StayingAway, first.activeGoalOn(today))
+        assertEquals(SubstanceGoal.StayingAway, first.goalOn(today))
         assertEquals(sunday, first.stayAwayTarget(cannabis))
         assertEquals(tracked, first.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, null), today))
 
-        val paused = first.applyEdit(SubstanceEdit.SetGoal(null), today)
+        val paused = first.applyEdit(SubstanceEdit.SetStreak(false), today)
             .applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan(3)), today)
             .applyEdit(SubstanceEdit.SetWeeklyGoal(alcohol, StayAwayPlan.Daily), today)
-        assertNull(paused.activeGoalOn(today))
+        assertNull(paused.goalOn(today))
         assertEquals(StayAwayPlan(3), paused.stayAwayTarget(cannabis))
         assertEquals(StayAwayPlan.Daily, paused.stayAwayTarget(alcohol))
+    }
+
+    @Test
+    fun legacyCountersCannotBecomeSevenDayGoalsByEditingOrResumingASchedule() {
+        val old = judged.copy(stayAwayTargets = judged.stayAwayTargets.changedFrom(yesterday, mapOf(cannabis to StayAwayPlan(1, setOf(DayOfWeek.SUNDAY)))))
+        assertEquals(SubstanceGoal.Logging, old.goalOn(yesterday.minusDays(1)))
+        assertEquals(SubstanceGoal.StayingAway, old.goalOn(yesterday))
+        assertEquals(setOf(cannabis), old.weeklyGoalIds)
+        assertNull(old.stayAwayTarget(alcohol))
+        assertTrue(old.isStayingAway(alcohol))
+        val paused = old.applyEdit(SubstanceEdit.SetStreak(false), today)
+        assertEquals(old, paused.applyEdit(SubstanceEdit.SetStreak(true), today))
+        for (edit in listOf(SubstanceEdit.SetWeeklyGoal(cannabis, null), SubstanceEdit.Track(cannabis, false))) {
+            val cleared = old.applyEdit(edit, today)
+            assertNull(cleared.goalOn(today))
+            assertTrue(cleared.weeklyGoalIds.isEmpty())
+            assertEquals(SubstanceGoal.StayingAway, cleared.goalOn(yesterday))
+        }
+
+        val daily = paused.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan.Daily), today)
+        assertNull(daily.goalOn(today))
+        assertEquals(StayAwayPlan.Daily, daily.stayAwayTarget(cannabis))
+        val resumed = daily.applyEdit(SubstanceEdit.SetStreak(true), today.plusDays(1))
+        assertEquals(setOf(cannabis), resumed.weeklyGoalIds)
+        assertEquals(SubstanceGoal.StayingAway, resumed.goalOn(today.plusDays(1)))
+        assertTrue(resumed.stayAwayTargets.current.isEmpty())
     }
 
     @Test
     fun settingAWeeklyGoalEndsDailyLoggingWithoutChangingEarlierDays() {
         val logging = SubstanceSettings(tracked = setOf(cannabis)).joiningStreak(today.minusWeeks(1))
         val planned = logging.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan(2)), today)
-        assertEquals(SubstanceGoal.Logging, planned.activeGoalOn(yesterday))
-        assertEquals(SubstanceGoal.StayingAway, planned.activeGoalOn(today))
+        assertEquals(SubstanceGoal.Logging, planned.goalOn(yesterday))
+        assertEquals(SubstanceGoal.StayingAway, planned.goalOn(today))
         val cleared = planned.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, null), today.plusWeeks(1))
-        assertEquals(SubstanceGoal.StayingAway, cleared.activeGoalOn(today))
-        assertNull(cleared.activeGoalOn(today.plusWeeks(1)))
+        assertEquals(SubstanceGoal.StayingAway, cleared.goalOn(today))
+        assertNull(cleared.goalOn(today.plusWeeks(1)))
         assertTrue(cleared.isTracked(cannabis))
     }
 
@@ -69,7 +95,7 @@ class SubstanceEditsTest {
             .applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan(3)), today.minusWeeks(1))
         val empty = settings.applyEdit(SubstanceEdit.Track(cannabis, false), today)
         assertNull(empty.goalOn(today))
-        assertEquals(SubstanceGoal.StayingAway, empty.activeGoalOn(yesterday))
+        assertEquals(SubstanceGoal.StayingAway, empty.goalOn(yesterday))
         assertEquals(settings.stayAwayTargets.on(yesterday), empty.stayAwayTargets.on(yesterday))
     }
 
@@ -86,20 +112,21 @@ class SubstanceEditsTest {
 
     @Test
     fun weekdaysChangeFromSaveDayAndEndWithTheStance() {
-        val sundays = judged.applyEdit(SubstanceEdit.SetStayAwayDays(alcohol, setOf(DayOfWeek.SUNDAY)), today)
+        val daily = SubstanceSettings.Legacy.applyEdit(SubstanceEdit.SetStreak(true), yesterday)
+        val sundays = daily.applyEdit(SubstanceEdit.SetWeeklyGoal(alcohol, StayAwayPlan(1, setOf(DayOfWeek.SUNDAY))), today)
         assertTrue(alcohol in sundays.stayingAwayOn(yesterday))
         assertFalse(alcohol in sundays.stayingAwayOn(today))
         assertTrue(alcohol in sundays.stayingAwayOn(today.plusDays(5)))
-        assertTrue(sundays.hasGoalOn(today)) // Logging still asks every day.
-        assertEquals(judged, sundays.applyEdit(SubstanceEdit.SetStayAwayDays(alcohol, DayOfWeek.entries.toSet()), today))
-        assertThrows(IllegalArgumentException::class.java) { sundays.applyEdit(SubstanceEdit.SetStayAwayDays(alcohol, emptySet()), today) }
+        assertEquals(SubstanceGoal.StayingAway, sundays.goalOn(today))
+        assertEquals(daily, sundays.applyEdit(SubstanceEdit.SetWeeklyGoal(alcohol, StayAwayPlan.Daily), today))
+        assertThrows(IllegalArgumentException::class.java) { StayAwayPlan(0) }
 
         val later = today.plusWeeks(1)
         val untracked = sundays.applyEdit(SubstanceEdit.Track(alcohol, false), later)
         assertFalse(alcohol in untracked.stayingAwayOn(today))
         assertTrue(alcohol in untracked.stayingAwayOn(today.plusDays(5)))
         assertTrue(untracked.stayAwayTargets.current.isEmpty())
-        assertTrue(sundays.applyEdit(SubstanceEdit.StayAway(alcohol, false), later).stayAwayTargets.current.isEmpty())
+        assertTrue(sundays.applyEdit(SubstanceEdit.SetWeeklyGoal(alcohol, null), later).stayAwayTargets.current.isEmpty())
     }
 
     /** The look judges no day: it applies at once, dates nothing, and a name taken back leaves the app's own word. */
@@ -121,7 +148,7 @@ class SubstanceEditsTest {
 
     @Test
     fun aChangeIsDatedOnlyOnceAnEarlierDayWasJudged() {
-        val fresh = SubstanceSettings.Legacy.applyingEdits(changes, today)
+        val fresh = SubstanceSettings(tracked = judged.tracked).applyingEdits(changes, today)
         assertEquals(Dated.always(SubstanceGoal.StayingAway), fresh.goal)
         assertEquals(Dated.always(setOf(alcohol, tobacco)), fresh.stayingAway)
         assertEquals(Dated.always(false), fresh.exceptionsOnly)
@@ -153,8 +180,7 @@ class SubstanceEditsTest {
     @Test
     fun aChangeMadeAndTakenBackTheSameDayLeavesNoRevision() {
         val back = judged
-            .applyEdit(SubstanceEdit.StayAway(cannabis, false), today).applyEdit(SubstanceEdit.StayAway(cannabis, true), today)
-            .applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), today).applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today)
+            .applyEdit(SubstanceEdit.SetStreak(false), today).applyEdit(SubstanceEdit.SetStreak(true), today)
             .applyEdit(SubstanceEdit.SetExceptionsOnly(false), today).applyEdit(SubstanceEdit.SetExceptionsOnly(true), today)
             .applyEdit(SubstanceEdit.SetRewardRules(5, 7), today).applyEdit(SubstanceEdit.SetRewardRules(3, 7), today)
         assertEquals(judged, back)
@@ -163,27 +189,27 @@ class SubstanceEditsTest {
     /** Off leaves after yesterday, keeping the days judged; a bank that never held a day is not kept at all. */
     @Test
     fun offLeavesAfterYesterdayAndABankThatNeverHeldADayIsNotKept() {
-        val left = judged.applyEdit(SubstanceEdit.SetGoal(null), today)
+        val left = judged.applyEdit(SubstanceEdit.SetStreak(false), today)
         assertEquals(listOf(RewardPeriod(today.minusDays(10), yesterday)), left.rewards?.periods)
         assertNull(left.goalOn(today))
         assertEquals(SubstanceGoal.Logging, left.goalOn(yesterday))
 
-        val joinedToday = SubstanceSettings.Legacy.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today)
-        assertNull(joinedToday.applyEdit(SubstanceEdit.SetGoal(null), today).rewards)
-        assertNull(joinedToday.applyEdit(SubstanceEdit.SetRewardRules(5, 7), today).applyEdit(SubstanceEdit.SetGoal(null), today).rewards)
+        val joinedToday = SubstanceSettings.Legacy.applyEdit(SubstanceEdit.SetStreak(true), today)
+        assertNull(joinedToday.applyEdit(SubstanceEdit.SetStreak(false), today).rewards)
+        assertNull(joinedToday.applyEdit(SubstanceEdit.SetRewardRules(5, 7), today).applyEdit(SubstanceEdit.SetStreak(false), today).rewards)
     }
 
     /** What the settings cannot take is refused, and the edits applied over them leave such an edit out and keep the rest. */
     @Test
     fun aRefusedEditIsLeftOutOfAppliedEdits() {
-        assertThrows(IllegalArgumentException::class.java) { SubstanceSettings.Legacy.applyEdit(SubstanceEdit.StayAway(coffee, true), today) }
+        assertThrows(IllegalArgumentException::class.java) { SubstanceSettings.Legacy.applyEdit(SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan.Daily), today) }
         assertThrows(IllegalArgumentException::class.java) { SubstanceSettings.Legacy.applyEdit(SubstanceEdit.SetRewardRules(5, 7), today) }
         assertThrows(IllegalArgumentException::class.java) { SubstanceSettings.Legacy.applyEdit(SubstanceEdit.Track("sub_zzzz", true), today) }
         assertThrows(IllegalArgumentException::class.java) { SubstanceSettings.Legacy.applyEdit(SubstanceEdit.RenameOwn("sub_zzzz", "Kratom"), today) }
         assertThrows(IllegalArgumentException::class.java) { SubstanceSettings.Legacy.applyEdit(SubstanceEdit.AddOwn(coffee, "Coffee", SubstanceAmountUnit.CUPS), today) }
 
         val applied = SubstanceSettings.Legacy.applyingEdits(
-            listOf(SubstanceEdit.StayAway(coffee, true), SubstanceEdit.Track(coffee, true), SubstanceEdit.StayAway(coffee, true)),
+            listOf(SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan.Daily), SubstanceEdit.Track(coffee, true), SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan.Daily)),
             today,
         )
         assertEquals(SubstanceSettings.Legacy.tracked + coffee, applied.stayingAway.current)
@@ -208,17 +234,14 @@ class SubstanceEditsTest {
         assertEquals(listOf(own), applied.substances.own)
     }
 
-    /** A day asks something while the goal is logging, or while the stance of that day names a substance. */
     @Test
-    fun aDayWithNothingToStayAwayFromAsksNothing() {
-        val nothing = SubstanceSettings.Legacy.applyingEdits(
-            listOf(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway)) + SubstanceSettings.Legacy.tracked.map { SubstanceEdit.StayAway(it, false) },
-            today.minusDays(10),
-        )
-        assertFalse(nothing.hasGoalOn(today))
-        assertTrue(nothing.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today).hasGoalOn(today))
-        val chosen = nothing.applyEdit(SubstanceEdit.StayAway(cannabis, true), today)
-        assertFalse(chosen.hasGoalOn(yesterday))
-        assertTrue(chosen.hasGoalOn(today))
+    fun afterTheLastGoalIsClearedLoggingRequiresOptIn() {
+        val daily = SubstanceSettings(tracked = setOf(cannabis))
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan.Daily), yesterday)
+        val cleared = daily.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, null), today)
+        assertNull(cleared.goalOn(today))
+        val logging = cleared.applyEdit(SubstanceEdit.SetStreak(true), today)
+        assertEquals(SubstanceGoal.Logging, logging.goalOn(today))
+        assertEquals(SubstanceGoal.StayingAway, logging.goalOn(yesterday))
     }
 }

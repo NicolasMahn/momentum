@@ -42,6 +42,8 @@ internal class RewardWalkResult<K>(
     val keptToday: Set<K>,
     /** The same checkpoints a close today would charge, for setting tokens aside. */
     val openCheckpoints: Map<K, Set<String>>,
+    /** Only due, unexcused tasks can ask today for an answer about yesterday. */
+    val awaitingCheckIns: Map<K, LocalDate>,
 )
 
 /** A checklist prices its checkpoints together. Other daily targets already count their gaps. */
@@ -137,6 +139,7 @@ internal fun <K> rewardWalk(
     var protectedYesterday = emptyList<K>()
     val weekMarks = mutableListOf<MoDayMark>()
     val history = mutableListOf<RewardDay<K>>()
+    val awaitingCheckIns = mutableMapOf<K, LocalDate>()
 
     // From the Monday of the first week anything was due, so every week of the walk is a whole one.
     var day = (participants.filter { it.everShown }.mapNotNull { it.began }.minOrNull() ?: today)
@@ -162,6 +165,10 @@ internal fun <K> rewardWalk(
         due.forEach { participant ->
             when (val target = participant.target) {
                 is RewardTarget.Daily -> if (!target.excusedOn(day)) {
+                    if (target.awaitingCheckIn == day) {
+                        awaitingCheckIns[participant.key] = day
+                        return@forEach
+                    }
                     val open = target.gapsOn(day, checkpoints[participant.key])
                     if (open == 0) kept += participant.key else gaps[participant.key] = open
                 }
@@ -187,6 +194,7 @@ internal fun <K> rewardWalk(
         val mark = when {
             daysOff.isSick(day) -> MoDayMark.Sick
             !hasDue -> MoDayMark.NothingDue
+            gaps.isEmpty() && day in awaitingCheckIns.values -> MoDayMark.Open
             gaps.isEmpty() -> MoDayMark.Perfect
             canPass -> MoDayMark.Protected
             freezes > 0 -> MoDayMark.Frozen
@@ -365,5 +373,6 @@ internal fun <K> rewardWalk(
         openToday = openToday,
         keptToday = keptToday,
         openCheckpoints = todayCheckpoints.mapValues { it.value.gaps },
+        awaitingCheckIns = awaitingCheckIns,
     )
 }

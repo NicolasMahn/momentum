@@ -6,6 +6,7 @@ import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.substance.OwnSubstance
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceCheckIn
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
@@ -70,7 +71,7 @@ class SubstanceCommandsTest {
         assertEquals(remindingAt21, noAccess.stored)
 
         val switchedOff = Fixture(AppState(substances = remindingAt21), alarmsSet = false)
-        assertTrue(switchedOff.commands.save(listOf(SubstanceEdit.Remind(false), SubstanceEdit.StayAway(SubstanceKind.CANNABIS.id, false))))
+        assertTrue(switchedOff.commands.save(listOf(SubstanceEdit.Remind(false), SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, null))))
         val off = remindingAt21.copy(
             checkIn = remindingAt21.checkIn.copy(remind = false),
             stayingAway = Dated.always(SubstanceSettings.Legacy.tracked - SubstanceKind.CANNABIS.id),
@@ -84,8 +85,7 @@ class SubstanceCommandsTest {
         val joined = SubstanceSettings.Legacy.joiningStreak(today.minusDays(10))
         val fixture = Fixture(AppState(substances = joined), day = tomorrow)
         val edits = listOf(
-            SubstanceEdit.SetGoal(SubstanceGoal.StayingAway),
-            SubstanceEdit.StayAway(SubstanceKind.CANNABIS.id, false),
+            SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, StayAwayPlan.Daily),
             SubstanceEdit.SetExceptionsOnly(false),
             SubstanceEdit.SetRewardRules(5, 7),
         )

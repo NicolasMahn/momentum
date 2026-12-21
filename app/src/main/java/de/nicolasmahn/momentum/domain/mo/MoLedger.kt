@@ -21,6 +21,11 @@ internal class MoDay(private val statuses: Map<TrackerRef, MoStatus>) {
     val heldShare: Double? get() = shareOf(dueCount - missedTrackers.size)
     val isPerfect: Boolean get() = dueCount > 0 && missedTrackers.isEmpty()
     val isComplete: Boolean get() = dueCount > 0 && keptTrackers.size == dueCount
+
+    /** Pending answers are tasks for today. They leave the recorded history and heat alone. */
+    fun withCheckIns(refs: Set<TrackerRef>): MoDay =
+        if (refs.isEmpty()) this else MoDay(statuses + refs.associateWith { MoStatus.Missed })
+
     private fun trackers(status: MoStatus): List<TrackerRef> = statuses.filterValues { it == status }.keys.toList()
     private fun shareOf(count: Int): Double? = if (dueCount == 0) null else count.toDouble() / dueCount
 }

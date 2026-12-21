@@ -2,7 +2,9 @@ package de.nicolasmahn.momentum.domain.mo
 
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
+import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
+import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceLog
 import de.nicolasmahn.momentum.domain.substance.SubstanceNoneDay
@@ -10,8 +12,8 @@ import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.substance.joiningStreak
 import de.nicolasmahn.momentum.domain.substance.canSayNoSubstanceOn
 import de.nicolasmahn.momentum.domain.substance.substanceAskedDay
-import de.nicolasmahn.momentum.domain.substance.substanceJudgmentDayFor
-import de.nicolasmahn.momentum.domain.substance.substanceRecordJudgedOn
+import de.nicolasmahn.momentum.domain.substance.streakDayForRecord
+import de.nicolasmahn.momentum.domain.substance.recordDayForStreak
 import de.nicolasmahn.momentum.domain.settings.showingOnly
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -19,7 +21,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Substances is always about yesterday: each day judges the record of the day before, and only that. */
+/** A logging-only goal and the check-in both ask about yesterday. */
 class SubstancesAboutYesterdayTest {
     private val today = LocalDate.of(2026, 11, 18)
     private val monday = today.minusDays(today.dayOfWeek.value - 1L)
@@ -30,10 +32,10 @@ class SubstancesAboutYesterdayTest {
     private fun use(day: LocalDate) = SubstanceLog("use-$day", SubstanceKind.CANNABIS.id, day.toString(), 1L)
     private fun weekOf(state: AppState, today: LocalDate) = habitStreak(state, substancesOnly, today).week
 
-    @Test fun eachRecordIsJudgedOnceByTheDayAfterIt() {
+    @Test fun loggingCountsEachRecordOnceOnTheDayAfterIt() {
         (-3L..3L).map { today.plusDays(it) }.forEach { recorded ->
-            assertEquals(recorded.plusDays(1), substanceJudgmentDayFor(recorded))
-            assertEquals(recorded, substanceRecordJudgedOn(substanceJudgmentDayFor(recorded)))
+            assertEquals(recorded.plusDays(1), joined.streakDayForRecord(recorded))
+            assertEquals(recorded, joined.recordDayForStreak(recorded.plusDays(1)))
         }
     }
 
@@ -47,15 +49,16 @@ class SubstancesAboutYesterdayTest {
         assertTrue(requireNotNull(yesterdayLogged.standings[SubstancesTrackerRef]).keptToday)
     }
 
-    /** A use of a substance stayed away from is a gap on the day after it, the day that judges it. */
-    @Test fun aStayedAwayUseIsAGapOnTheDayAfterIt() {
-        val stayingAway = joined.copy(goal = de.nicolasmahn.momentum.domain.checklist.Dated.always(de.nicolasmahn.momentum.domain.substance.SubstanceGoal.StayingAway))
+    @Test fun aWeeklyGoalJudgesTheUseOnTheDayItHappened() {
+        val stayingAway = joined.copy(goal = Dated.always(SubstanceGoal.StayingAway))
         val used = monday.plusDays(1)
         val week = weekOf(AppState(substances = stayingAway, substanceLogs = listOf(use(used))), today)
         val i = used.dayOfWeek.value - 1
 
-        assertEquals(MoDayMark.Perfect, week[i])
-        assertTrue(week[i + 1] != MoDayMark.Perfect)
+        assertEquals(used, stayingAway.streakDayForRecord(used))
+        assertEquals(used, stayingAway.recordDayForStreak(used))
+        assertEquals(MoDayMark.Protected, week[i])
+        assertEquals(MoDayMark.Perfect, week[i + 1])
     }
 
     /** The day asked is the day that is over, and only such a day may be "none". */

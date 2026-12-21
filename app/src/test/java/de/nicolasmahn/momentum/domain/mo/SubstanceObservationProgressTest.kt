@@ -27,7 +27,7 @@ import org.junit.Test
 class SubstanceObservationProgressTest {
     private val today = LocalDate.parse("2026-10-25")
 
-    /** Substances is about yesterday: today judges this day's record. */
+    /** A logging-only check-in asks about yesterday. */
     private val asked = today.minusDays(1)
     private val dayBefore = asked.minusDays(1)
     private val ref = SubstancesTrackerRef
@@ -39,6 +39,7 @@ class SubstanceObservationProgressTest {
         mo = TrackerMoPolicy(true),
     )
     private val use = SubstanceLog("use", kind.id, asked.toString(), 2, 1.5, kind.unit)
+    private val useToday = use.copy(dateKey = today.toString())
     private val none = SubstanceNoneDay(asked.toString(), 2)
 
     private fun state(goal: SubstanceGoal, exceptionsOnly: Boolean = true) = AppState(
@@ -53,9 +54,9 @@ class SubstanceObservationProgressTest {
 
     @Test fun anOffDayUseStaysInTheStatsWithoutProgressOrAMoodChange() {
         for (onlyUses in listOf(true, false)) {
-            val daily = state(SubstanceGoal.StayingAway, onlyUses).copy(substanceLogs = listOf(use))
+            val daily = state(SubstanceGoal.StayingAway, onlyUses).copy(substanceLogs = listOf(useToday))
             val scheduled = daily.copy(substances = daily.substances.copy(
-                stayAwayTargets = Dated.always(mapOf(kind.id to StayAwayPlan(1, setOf(today.dayOfWeek)))),
+                stayAwayTargets = Dated.always(mapOf(kind.id to StayAwayPlan(1, setOf(dayBefore.dayOfWeek)))),
             ))
             val evaluation = evaluate(scheduled)
             assertNull(evaluation.todayProgress()[ref])
@@ -69,11 +70,11 @@ class SubstanceObservationProgressTest {
 
     @Test fun aPausedOrClearedGoalCannotGiveHomeAnAssumedDay() {
         val planned = SubstanceSettings(tracked = setOf(kind.id)).applyEdit(
-            SubstanceEdit.SetWeeklyGoal(kind.id, StayAwayPlan(2, setOf(asked.dayOfWeek))), dayBefore,
+            SubstanceEdit.SetWeeklyGoal(kind.id, StayAwayPlan(1, setOf(today.dayOfWeek))), dayBefore,
         )
         fun progress(choice: SubstanceSettings) = evaluate(AppState(substances = choice)).todayProgress()[ref]
         assertEquals(DayProgress(1, 1, assumed = true), progress(planned))
-        assertNull(progress(planned.applyEdit(SubstanceEdit.SetGoal(null), asked)))
+        assertNull(progress(planned.applyEdit(SubstanceEdit.SetStreak(false), asked)))
         assertNull(progress(planned.applyEdit(SubstanceEdit.SetWeeklyGoal(kind.id, null), today)))
     }
 
@@ -98,7 +99,7 @@ class SubstanceObservationProgressTest {
     }
 
     @Test fun aForbiddenUseIsRecordedButNeverACompletedOrKeptPart() {
-        val recorded = state(SubstanceGoal.StayingAway).copy(substanceLogs = listOf(use))
+        val recorded = state(SubstanceGoal.StayingAway).copy(substanceLogs = listOf(useToday))
         val before = facts(recorded)
         val evaluation = evaluate(recorded)
         val mood = evaluation.moodWithTrackerChoices(emptySet())
@@ -110,8 +111,8 @@ class SubstanceObservationProgressTest {
         assertFalse(target.keptOn(today))
         assertEquals(MoStatus.Missed, MoLedger.of(recorded, visibility, today, HolidaySchedule()).history(ref)[today])
         assertEquals(before, facts(recorded))
-        assertEquals(listOf(use), facts(recorded).first.single { it.dateKey == asked.toString() }.logs)
-        assertTrue(recorded.substanceNoneDays.none { it.dateKey == asked.toString() })
+        assertEquals(listOf(useToday), facts(recorded).first.single { it.dateKey == today.toString() }.logs)
+        assertTrue(recorded.substanceNoneDays.none { it.dateKey == today.toString() })
     }
 
     @Test fun anExceptionOnlyDayWithNoRecordIsKeptByAssumptionAndInventsNoNoneRecord() {
@@ -124,7 +125,7 @@ class SubstanceObservationProgressTest {
         assertNull(evaluation.moodWithTrackerChoices(emptySet()).latestTrackerToday)
         assertTrue(emptyToday.substanceLogs.isEmpty())
         assertEquals(listOf(SubstanceNoneDay(dayBefore.toString(), 1)), emptyToday.substanceNoneDays)
-        val actual = facts(emptyToday).first.single { it.dateKey == asked.toString() }
+        val actual = facts(emptyToday).first.single { it.dateKey == today.toString() }
         assertTrue(actual.logs.isEmpty())
         assertFalse(actual.none)
         assertEquals(before, facts(emptyToday))
@@ -134,8 +135,9 @@ class SubstanceObservationProgressTest {
         val recorded = state(SubstanceGoal.StayingAway).let { it.copy(substanceNoneDays = it.substanceNoneDays + none) }
         val before = facts(recorded)
         val evaluation = evaluate(recorded)
-        assertEquals(DayProgress(1, 1, assumed = false), evaluation.todayProgress().getValue(ref))
-        assertTrue(ref in evaluation.moodWithTrackerChoices(emptySet()).keptTrackersToday)
+        assertEquals(MoStatus.Kept, MoLedger.of(recorded, visibility, today).history(ref)[asked])
+        assertFalse(evaluation.observations.single { it.ref == ref }.assumedOn(asked))
+        assertEquals(DayProgress(1, 1, assumed = true), evaluation.todayProgress().getValue(ref))
         assertTrue(facts(recorded).first.single { it.dateKey == asked.toString() }.none)
         assertEquals(before, facts(recorded))
         assertEquals(none, recorded.substanceNoneDays.last())
@@ -164,7 +166,7 @@ class SubstanceObservationProgressTest {
     }
 
     @Test fun goalsAndProtectionNeverChangeTheFactualStatisticsOfARecordedUse() {
-        val away = state(SubstanceGoal.StayingAway).copy(substanceLogs = listOf(use))
+        val away = state(SubstanceGoal.StayingAway).copy(substanceLogs = listOf(useToday))
         val logging = away.copy(substances = away.substances.copy(goal = Dated.always(SubstanceGoal.Logging)))
         val before = facts(away)
         assertEquals(before, facts(logging))
@@ -174,7 +176,7 @@ class SubstanceObservationProgressTest {
         assertEquals(before, facts(away))
         assertEquals(away.substanceLogs, logging.substanceLogs)
         assertEquals(away.substanceNoneDays, logging.substanceNoneDays)
-        assertEquals(listOf(use), away.substanceLogs)
-        assertTrue(away.substanceNoneDays.none { it.dateKey == asked.toString() })
+        assertEquals(listOf(useToday), away.substanceLogs)
+        assertTrue(away.substanceNoneDays.none { it.dateKey == today.toString() })
     }
 }

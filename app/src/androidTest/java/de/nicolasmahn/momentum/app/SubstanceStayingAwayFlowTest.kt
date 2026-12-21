@@ -34,6 +34,7 @@ import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.substance.applyingEdits
+import de.nicolasmahn.momentum.domain.substance.joiningStreak
 import de.nicolasmahn.momentum.feature.settings.SubstanceSetup
 import de.nicolasmahn.momentum.testing.MomentumTestSurface
 import de.nicolasmahn.momentum.testing.appString
@@ -132,7 +133,7 @@ class SubstanceStayingAwayFlowTest {
         composeRule.onNodeWithTag("substance_settings_save").performClick()
         composeRule.runOnIdle {
             assertEquals(StayAwayPlan(2, setOf(DayOfWeek.SUNDAY)), state.substances.stayAwayTarget(SubstanceKind.CANNABIS.id))
-            assertEquals(SubstanceGoal.StayingAway, state.substances.activeGoalOn(LocalDate.parse(currentDateKey())))
+            assertEquals(SubstanceGoal.StayingAway, state.substances.goalOn(LocalDate.parse(currentDateKey())))
         }
         tap("settings_group_substances")
         tap("substance_settings_tab_streak")
@@ -168,6 +169,38 @@ class SubstanceStayingAwayFlowTest {
             assertNull(state.substances.stayAwayTarget(SubstanceKind.CANNABIS.id))
             assertNull(state.substances.goalOn(LocalDate.parse(currentDateKey())))
         }
+    }
+
+    @Test
+    fun anExistingWeekdayCountsWithoutChangingAnySettings() {
+        val today = LocalDate.parse(currentDateKey())
+        val yesterday = today.minusDays(1)
+        val cannabis = SubstanceKind.CANNABIS.id
+        val logging = state.substances.joiningStreak(yesterday)
+        state = state.copy(substances = logging.copy(
+            stayingAway = logging.stayingAway.changedFrom(yesterday, setOf(cannabis)),
+            stayAwayTargets = logging.stayAwayTargets.changedFrom(yesterday, mapOf(cannabis to StayAwayPlan(1, setOf(yesterday.dayOfWeek)))),
+        ))
+        setApp()
+        fun tap(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().performClick()
+        composeRule.onNodeWithTag("home_substances").performClick()
+        tap("substance_choice_cannabis")
+        tap("substance_save")
+        val token = hasContentDescription(appString(R.string.mo_cover_token), substring = true)
+        composeRule.onNodeWithTag("substance_history_$yesterday").assert(token)
+        composeRule.onNodeWithTag("substance_history_$today").assert(!token)
+        composeRule.onNodeWithTag("top_back").performClick()
+
+        composeRule.onNodeWithTag("home_settings").performClick()
+        tap("settings_group_substances")
+        tap("substance_settings_tab_streak")
+        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOn()
+            .assert(hasContentDescription(appString(R.string.substance_count_goals)))
+        composeRule.onNodeWithTag("substance_settings_only_uses").performScrollTo().assertIsOn()
+        tap("substance_settings_rewards")
+        composeRule.onNodeWithTag("substance_settings_only_uses").assertDoesNotExist()
+        tap("substance_settings_rewards")
+        composeRule.onNodeWithTag("substance_settings_only_uses").performScrollTo().assertIsOn()
     }
 
     @Test
@@ -207,10 +240,16 @@ class SubstanceStayingAwayFlowTest {
         composeRule.onNodeWithTag("substance_save").performScrollTo().performClick()
         composeRule.runOnIdle {
             assertEquals(listOf(SubstanceKind.CANNABIS.id), state.substanceLogs.map { it.substanceId })
-            // The screen opens on yesterday, the day today judges.
+            // The check-in still opens on yesterday. This goal only began today.
             assertEquals(listOf(today.minusDays(1).toString()), state.substanceLogs.map { it.dateKey })
             assertTrue(state.substanceNoneDays.isEmpty())
         }
+        composeRule.onNodeWithTag("top_back").performClick()
+        assertTileStatus("home_substances", appString(R.string.app_home_task_kept))
+        composeRule.onNodeWithTag("home_substances").performClick()
+        composeRule.onNodeWithTag("substance_history_$today").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_choice_cannabis").performScrollTo().performClick()
+        composeRule.onNodeWithTag("substance_save").performScrollTo().performClick()
         composeRule.onNodeWithTag("top_back").performClick()
         assertTileStatus("home_substances", appString(R.string.app_home_task_open))
         composeRule.onNode(

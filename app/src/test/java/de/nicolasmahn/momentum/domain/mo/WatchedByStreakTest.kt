@@ -16,7 +16,6 @@ import de.nicolasmahn.momentum.domain.ref
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
-import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceNoneDay
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
@@ -49,9 +48,9 @@ class WatchedByStreakTest {
         .applyEdit(SubstanceEdit.CheckInAt(CheckpointTime.Fixed(nine)), on(0))
 
     /** Logging counts toward the streak from Wednesday. */
-    private val counting = tracking.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), on(2))
+    private val counting = tracking.applyEdit(SubstanceEdit.SetStreak(true), on(2))
 
-    /** "None" recorded for each of [days]; Substances is about yesterday, so the day after judges it. */
+    /** In logging mode, each "None" answers the next day's check-in. */
     private fun substances(settings: SubstanceSettings, vararg days: Int) =
         AppState(substances = settings, substanceNoneDays = days.map { SubstanceNoneDay(on(it).toString(), 1L) })
 
@@ -100,7 +99,7 @@ class WatchedByStreakTest {
     }
 
     @Test fun substancesStopsBeingWatchedWhenItLeavesTheStreak() {
-        val left = counting.applyEdit(SubstanceEdit.SetGoal(null), on(4))
+        val left = counting.applyEdit(SubstanceEdit.SetStreak(false), on(4))
         val friday = mood(substances(left, 0, 1, 2), day = 4)
 
         assertFalse(SubstancesTrackerRef in friday.trackerOrder)

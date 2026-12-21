@@ -124,15 +124,15 @@ internal class SubstanceSettingsDraft(
 
     /** A new bank disappears on pause. Its choices still belong to this draft until Save. */
     fun beforePause(): SubstanceSettings? {
-        val index = edits.indexOfLast { it is SubstanceEdit.SetGoal }
-        if (index < 0 || edits[index] != SubstanceEdit.SetGoal(null)) return null
+        val index = edits.indexOfLast { it is SubstanceEdit.SetStreak }
+        if (index < 0 || edits[index] != SubstanceEdit.SetStreak(false)) return null
         return stored.applyingEdits(edits.take(index), today)
     }
 
     fun edit(edit: SubstanceEdit): Boolean {
         val current = edited
-        val resume = if (edit is SubstanceEdit.SetGoal && edit.goal != null && current.activeGoalOn(today) == null) {
-            beforePause()?.takeIf { it.activeGoalOn(today) == edit.goal }
+        val resume = if (edit is SubstanceEdit.SetStreak && edit.enabled && current.goalOn(today) == null) {
+            beforePause()?.takeIf { it.goalOn(today) == current.goalWhenEnabled }
         } else null
         if (!keep(edit) { current.applyEdit(edit, today) }) return false
         if (resume != null) restoreRules(resume)
@@ -146,21 +146,6 @@ internal class SubstanceSettingsDraft(
             edit(SubstanceEdit.SetExceptionsOnly(from.exceptionsOnly.current))
         }
         if (current.rewards != bank) edit(SubstanceEdit.SetRewardRules(bank.maxPasses.current, bank.everyKeptDays.current))
-    }
-
-    /** A logging streak may have saved weekdays too. Only choosing a goal changes the rule. */
-    fun goalToResume(settings: SubstanceSettings): SubstanceGoal {
-        if (settings.stayingAway.current.isEmpty()) return SubstanceGoal.Logging
-        val last = stored.rewards?.periods?.lastOrNull()?.until ?: today
-        val unchanged = stored.stayingAway.on(last) == stored.stayingAway.current &&
-            stored.stayAwayTargets.on(last) == stored.stayAwayTargets.current
-        return edits.asReversed().firstNotNullOfOrNull {
-            when (it) {
-                is SubstanceEdit.SetGoal -> it.goal
-                is SubstanceEdit.SetWeeklyGoal -> it.plan?.let { SubstanceGoal.StayingAway }
-                else -> null
-            }
-        } ?: stored.goalOn(last)?.takeIf { unchanged } ?: SubstanceGoal.StayingAway
     }
 
     /** Every day needs no stored weekdays, but the draft can still restore them if the count goes back down. */
@@ -257,7 +242,7 @@ internal fun SubstanceLook(
                 // A flavor stored from before the choice was limited stays on show, so the page says what is stored.
                 motifs = (SubstanceMotifs + listOfNotNull(draft.stored.mo.motif)).distinct(),
                 testTag = testTag,
-                watched = edited.mo.enabled || edited.activeGoalOn(today) != null,
+                watched = edited.mo.enabled || edited.goalOn(today) != null,
             ) { draft.setMotif(it) }
         },
     ) { nameField() }
@@ -649,12 +634,11 @@ internal fun CheckInEditor(
 internal fun SubstanceStreak(settings: SubstanceSettings, draft: SubstanceSettingsDraft) {
     val today = draft.today
     val onEdit = draft::edit
-    val goal = settings.activeGoalOn(today)
+    val goal = settings.goalOn(today)
     if (settings.tracked.isEmpty() && goal == null) {
         EditorNote(stringResource(if (LocalCreatingTracker.current) R.string.setup_choose_for_days else R.string.substance_choose_for_goal))
         return
     }
-    val resume = goal ?: draft.goalToResume(settings)
     Column(
         modifier = Modifier.testTag("substance_settings_streak"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -670,25 +654,13 @@ internal fun SubstanceStreak(settings: SubstanceSettings, draft: SubstanceSettin
             }
         }
         EditorSwitch(
-            label = stringResource(if (resume == SubstanceGoal.Logging) R.string.substance_count_logging else R.string.checklist_settings_rewards),
+            label = stringResource(if (settings.goalWhenEnabled == SubstanceGoal.Logging) R.string.substance_count_logging else R.string.substance_count_goals),
             checked = goal != null,
             testTag = "substance_settings_rewards",
-            onCheckedChange = { enabled -> onEdit(SubstanceEdit.SetGoal(resume.takeIf { enabled })) },
+            onCheckedChange = { enabled -> onEdit(SubstanceEdit.SetStreak(enabled)) },
         )
         when (goal) {
-            SubstanceGoal.Logging -> {
-                if (settings.stayingAway.current.isEmpty()) {
-                    EditorNote(stringResource(R.string.substance_daily_entry), testTag = "substance_settings_streak_note")
-                } else {
-                    EditorNote(stringResource(R.string.substance_settings_streak_note), testTag = "substance_settings_streak_note")
-                    MomentumButton(
-                        text = stringResource(R.string.substance_count_goals),
-                        variant = MomentumButtonVariant.Quiet,
-                        testTag = "substance_settings_count_goals",
-                        onClick = { onEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway)) },
-                    )
-                }
-            }
+            SubstanceGoal.Logging -> EditorNote(stringResource(R.string.substance_daily_entry), testTag = "substance_settings_streak_note")
             SubstanceGoal.StayingAway -> {
                 val exceptionsOnly = settings.exceptionsOnly.on(today)
                 MomentumCheckboxRow(

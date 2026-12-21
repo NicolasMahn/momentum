@@ -139,9 +139,12 @@ internal fun moDayCovers(
             recordDateForJudgmentDay(ref, record.date)?.let { covers[ref]?.remove(it.toString()) }
         }
     }
-    // Today is not closed yet, so the walk has not dealt it; what was said for it shows at once,
-    // as a record does.
-    if (today != null) saidToday.forEach { (ref, kind) -> cover(ref, today, kind) }
+    // A reservation covers the same dates that will be charged at the close.
+    if (today != null) saidToday.forEach { (ref, kind) ->
+        val standing = streak.standings[ref]
+        standing?.awaitingCheckIn?.let { cover(ref, it, kind) }
+        if (standing?.awaitingCheckIn == null || standing.openToday) cover(ref, today, kind)
+    }
     return covers
 }
 

@@ -100,10 +100,10 @@ internal fun SubstanceSetup(
             })
         },
         details = SetupDetails(
-            streak = when (settings.activeGoalOn(today)) {
-                null -> stringResource(if (settings.stayingAway.current.isEmpty()) R.string.setup_substance_streak else R.string.setup_off)
+            streak = when (settings.goalOn(today)) {
+                null -> stringResource(if (settings.weeklyGoalIds.isEmpty()) R.string.setup_substance_streak else R.string.setup_off)
                 SubstanceGoal.Logging -> stringResource(R.string.setup_substance_logging)
-                SubstanceGoal.StayingAway -> settings.trackedSubstances.filter { settings.isStayingAway(it.id) }
+                SubstanceGoal.StayingAway -> settings.trackedSubstances.filter { it.id in settings.weeklyGoalIds }
                     .map { it.label().resolve() }.joinToString()
             },
             appearance = R.string.setup_appearance_mo,
@@ -176,23 +176,22 @@ private fun SubstanceSettingsDraft.rebuildSetupGoals(selection: SubstanceSetting
     val previous = edited
 
     // Setup starts with a blank view. Rebuild the remaining goals first, then apply the shared choices.
-    val goals = previous.stayingAway.current.intersect(selection.tracked).map { id ->
+    val goals = previous.weeklyGoalIds.intersect(selection.tracked).map { id ->
         SubstanceEdit.SetWeeklyGoal(id, planInEditor(previous, id))
     }
-    val goal = previous.activeGoalOn(today)
+    val goal = previous.goalOn(today)
     val rules = if (goal == null) beforePause() else previous
     val otherEdits = edits.filterNot {
-        it is SubstanceEdit.SetWeeklyGoal || it is SubstanceEdit.StayAway || it is SubstanceEdit.SetStayAwayDays ||
-            it is SubstanceEdit.SetGoal || it is SubstanceEdit.SetExceptionsOnly || it is SubstanceEdit.SetRewardRules
+        it is SubstanceEdit.SetWeeklyGoal || it is SubstanceEdit.SetStreak || it is SubstanceEdit.SetExceptionsOnly || it is SubstanceEdit.SetRewardRules
     }
     follow(selection, today)
     saved()
     otherEdits.forEach(::edit)
     goals.forEach(::edit)
-    if (rules?.activeGoalOn(today) == SubstanceGoal.Logging) edit(SubstanceEdit.SetGoal(SubstanceGoal.Logging))
+    if (goals.isEmpty() && rules?.goalOn(today) == SubstanceGoal.Logging) edit(SubstanceEdit.SetStreak(true))
     if (edited.goalOn(today) == null) return
     rules?.let(::restoreRules)
-    if (goal == null) edit(SubstanceEdit.SetGoal(null))
+    if (goal == null) edit(SubstanceEdit.SetStreak(false))
 }
 
 internal fun newSubstanceEdits(

@@ -33,7 +33,6 @@ import de.nicolasmahn.momentum.domain.mo.moMood
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
-import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceMotifs
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.substance.applyEdit
@@ -97,7 +96,7 @@ class SubstancesLookTest {
     /** Home, the header of its screen and of its page, its row in Settings and its bank on the streak view call it what it is called. */
     @Test
     fun aRenamedSubstancesIsCalledByItsNameWhereverItShows() {
-        val joined = evenings.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), LocalDate.parse("2026-10-01"))
+        val joined = evenings.applyEdit(SubstanceEdit.SetStreak(true), LocalDate.parse("2026-10-01"))
         compose.setContent {
             WorkoutTrackerTheme {
                 MomentumApp(state = AppState(substances = joined), onStateChange = { true }, onActivitySave = ActivitySaveNotExpected, featureVisibility = FeatureVisibilitySettings(disabledFeatures = emptySet()))
@@ -126,7 +125,7 @@ class SubstancesLookTest {
     @Test
     fun moNamesItByItsStoredNameOrTheAppsWord() {
         fun label(settings: SubstanceSettings): UiText {
-            val joined = settings.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today.minusDays(3))
+            val joined = settings.applyEdit(SubstanceEdit.SetStreak(true), today.minusDays(3))
             return moMood(AppState(substances = joined), FeatureVisibilitySettings(), today).label(SubstancesTrackerRef)
         }
 
@@ -217,7 +216,7 @@ class SubstancesLookTest {
         showPage({ stored }, onSave = {})
 
         compose.onNodeWithTag("substance_settings_motif_unwatched").assertExists()
-        compose.runOnIdle { stored = stored.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today) }
+        compose.runOnIdle { stored = stored.applyEdit(SubstanceEdit.SetStreak(true), today) }
         compose.waitForIdle()
         compose.onNodeWithTag("substance_settings_motif_unwatched").assertDoesNotExist()
         // The rule itself stands under "Counts toward the streak".

@@ -99,7 +99,7 @@ internal fun SubstanceScreen(
     val locale = currentLocale()
     val substances = state.substances
     fun draftOf(state: AppState, dateKey: String) = substanceDayDraft(state.substanceLogs, dateKey, locale, substances, state.substanceNoneDays)
-    // It opens on the day the check-in asks about, the one the streak judges now; see substanceAskedDay.
+    // The check-in opens on the last finished habit day, including for weekly goals.
     fun askedKey(todayKey: String) = substanceAskedDay(LocalDate.parse(todayKey)).toString()
     var draft by rememberSaveable(stateSaver = substanceDraftSaver(substances)) {
         mutableStateOf(draftOf(state, askedKey(todayKey)))

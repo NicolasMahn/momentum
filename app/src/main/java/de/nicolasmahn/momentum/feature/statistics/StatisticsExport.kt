@@ -39,7 +39,7 @@ import de.nicolasmahn.momentum.domain.mo.statuses
 import de.nicolasmahn.momentum.domain.questions.QuestionsConfiguration
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
-import de.nicolasmahn.momentum.domain.substance.substanceJudgmentDayFor
+import de.nicolasmahn.momentum.domain.substance.streakDayForRecord
 import de.nicolasmahn.momentum.domain.time.TimeConfiguration
 import de.nicolasmahn.momentum.domain.trackerRef
 import de.nicolasmahn.momentum.feature.settings.checkpointTimingText
@@ -459,9 +459,9 @@ private class StatisticsExportWriter(
     private fun substances() {
         val settings = state.substances
         heading(text(settings.viewLabel()))
-        val stayingAway = settings.trackedSubstances.filter { settings.isStayingAway(it.id) }
-        val tracking = settings.trackedSubstances.filterNot { settings.isStayingAway(it.id) }
-        val goal = when (settings.activeGoalOn(today)) {
+        val (stayingAway, tracking) = settings.trackedSubstances.partition { it.id in settings.weeklyGoalIds }
+        val countsOn = input.observations.firstOrNull { it.ref == SubstancesTrackerRef }?.countsOn
+        val goal = when (settings.goalOn(today)) {
             null -> R.string.statistics_export_substances_off
             SubstanceGoal.Logging -> R.string.statistics_export_substances_logging
             SubstanceGoal.StayingAway -> if (settings.exceptionsOnly.on(today)) {
@@ -498,9 +498,11 @@ private class StatisticsExportWriter(
             }
             val none = state.substanceNoneDays.any { it.dateKey == key }
             val logged = if (uses.isEmpty() && none) t(R.string.statistics_export_none) else uses.joinToString(", ")
-            // Outside the streak, tracking is optional. The stored logging default is no daily goal.
-            val due = substanceJudgmentDayFor(day)
-            val outcome = if (settings.countsTowardStreakOn(due)) result(SubstancesTrackerRef, due, recorded = day) else ""
+            // An unscheduled day has no streak result, even during a holiday.
+            val due = settings.streakDayForRecord(day)
+            val outcome = if (due != null && settings.goalOn(due) != null && countsOn?.invoke(due) == true) {
+                result(SubstancesTrackerRef, due, recorded = day)
+            } else ""
             line("| $key | ${cell(logged)} | $outcome |")
         }
         line()

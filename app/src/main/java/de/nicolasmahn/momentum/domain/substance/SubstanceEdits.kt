@@ -8,7 +8,6 @@ import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.withRules
-import java.time.DayOfWeek
 import java.time.LocalDate
 
 /**
@@ -40,13 +39,6 @@ sealed interface SubstanceEdit {
     /** Tracks or untracks [id]; a newly tracked substance is just tracked, and an untracked one leaves the stance. */
     data class Track(val id: String, val tracked: Boolean) : SubstanceEdit
 
-    /** Whether the person stays away from the tracked substance [id], from today on. */
-    data class StayAway(val id: String, val stayingAway: Boolean) : SubstanceEdit
-
-    data class SetStayAwayDays(val id: String, val target: StayAwayPlan) : SubstanceEdit {
-        constructor(id: String, days: Set<DayOfWeek>) : this(id, StayAwayPlan(days.size, days))
-    }
-
     /** A single edit so a dropped setup row cannot leave a streak behind. Null returns to tracking. */
     data class SetWeeklyGoal(val id: String, val plan: StayAwayPlan?) : SubstanceEdit
 
@@ -62,8 +54,8 @@ sealed interface SubstanceEdit {
 
     data class CheckInAt(val at: CheckpointTime) : SubstanceEdit
 
-    /** Counts toward the streak from today with [goal]; null leaves the streak after yesterday. */
-    data class SetGoal(val goal: SubstanceGoal?) : SubstanceEdit
+    /** The weekly rows determine the rule. The switch can only enable or pause it. */
+    data class SetStreak(val enabled: Boolean) : SubstanceEdit
 
     /** Under staying away, whether a day with nothing logged is kept, from today on. */
     data class SetExceptionsOnly(val exceptionsOnly: Boolean) : SubstanceEdit
@@ -86,29 +78,20 @@ fun SubstanceSettings.applyEdit(edit: SubstanceEdit, today: LocalDate): Substanc
     } else {
         untracking(edit.id, today)
     }
-    is SubstanceEdit.StayAway -> {
-        require(edit.id in tracked) { "Only a tracked substance can be one to stay away from." }
-        if (edit.stayingAway) copy(stayingAway = stayingAway.changedFrom(today, stayingAway.current + edit.id, judgedBefore(today)))
-        else withoutStance(edit.id, today)
-    }
-    is SubstanceEdit.SetStayAwayDays -> {
-        require(isStayingAway(edit.id))
-        val target = edit.target
-        val schedules = if (target.isDaily) stayAwayTargets.current - edit.id else stayAwayTargets.current + (edit.id to target)
-        copy(stayAwayTargets = stayAwayTargets.changedFrom(today, schedules, judgedBefore(today)))
-    }
     is SubstanceEdit.SetWeeklyGoal -> {
         require(isTracked(edit.id))
-        val active = activeGoalOn(today)
         if (edit.plan == null) {
-            withoutStance(edit.id, today).stopIfEmpty(today)
+            withoutStance(edit.id, today)
         } else {
-            val planned = applyEdit(SubstanceEdit.StayAway(edit.id, true), today)
-                .applyEdit(SubstanceEdit.SetStayAwayDays(edit.id, edit.plan), today)
-            // A first goal starts counting. Editing an existing paused plan respects the switch.
-            if (stayingAway.current.isEmpty() || active == SubstanceGoal.Logging) {
-                planned.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), today)
-            } else planned
+            val dated = judgedBefore(today)
+            val targets = if (edit.plan.isDaily) stayAwayTargets.current - edit.id else stayAwayTargets.current + (edit.id to edit.plan)
+            // Start the first goal, respect a paused plan and never promote old statistics to goals.
+            val planned = if (weeklyGoalIds.isEmpty()) joiningStreak(today) else this
+            planned.copy(
+                stayingAway = stayingAway.changedFrom(today, weeklyGoalIds + edit.id, dated),
+                stayAwayTargets = stayAwayTargets.changedFrom(today, targets, dated),
+                goal = if (planned.rewards == null) goal else goal.changedFrom(today, SubstanceGoal.StayingAway, dated),
+            )
         }
     }
     is SubstanceEdit.AddOwn -> {
@@ -127,27 +110,7 @@ fun SubstanceSettings.applyEdit(edit: SubstanceEdit, today: LocalDate): Substanc
     }
     is SubstanceEdit.Remind -> copy(checkIn = checkIn.copy(remind = edit.remind))
     is SubstanceEdit.CheckInAt -> copy(checkIn = checkIn.copy(at = edit.at))
-    is SubstanceEdit.SetGoal -> when (val goal = edit.goal) {
-        // A bank that never held a day is not kept, nor a goal or rule no day was judged by:
-        // switched on and off before Save, nothing is left.
-        // Out from today, no day reads a goal or rule that starts today, so they go back to
-        // yesterday's: a goal chosen and taken back before Save leaves nothing.
-        null -> leavingStreak(today).let { left ->
-            if (left.rewards?.periods.isNullOrEmpty()) {
-                left.copy(rewards = null, goal = Dated.always(SubstanceGoal.Logging), exceptionsOnly = Dated.always(true))
-            } else {
-                val yesterday = today.minusDays(1)
-                left.copy(
-                    goal = left.goal.changedFrom(today, left.goal.on(yesterday)),
-                    exceptionsOnly = left.exceptionsOnly.changedFrom(today, left.exceptionsOnly.on(yesterday)),
-                )
-            }
-        }
-        else -> {
-            val dated = judgedBefore(today)
-            joiningStreak(today).let { joined -> joined.copy(goal = joined.goal.changedFrom(today, goal, dated)) }
-        }
-    }
+    is SubstanceEdit.SetStreak -> if (edit.enabled) enableStreak(today) else pauseStreak(today)
     is SubstanceEdit.SetExceptionsOnly -> copy(exceptionsOnly = exceptionsOnly.changedFrom(today, edit.exceptionsOnly, judgedBefore(today)))
     is SubstanceEdit.SetRewardRules -> {
         val rewards = requireNotNull(rewards) { "Substances takes no part in the streak." }
@@ -173,13 +136,36 @@ fun AppState.applyingSubstanceEdits(edits: List<SubstanceEdit>, today: LocalDate
     edits.fold(this) { state, edit -> runCatching { saveSubstanceSettings(state, state.substances.applyEdit(edit, today)) }.getOrDefault(state) }
 
 private fun SubstanceSettings.untracking(id: String, today: LocalDate): SubstanceSettings =
-    withoutStance(id, today).copy(tracked = tracked - id).stopIfEmpty(today)
+    withoutStance(id, today).copy(tracked = tracked - id)
 
-/** Removing the final goal must never silently turn daily logging on. */
-private fun SubstanceSettings.stopIfEmpty(today: LocalDate): SubstanceSettings =
-    if (countsTowardStreakOn(today) && !hasGoalOn(today)) applyEdit(SubstanceEdit.SetGoal(null), today) else this
+private fun SubstanceSettings.withoutStance(id: String, today: LocalDate): SubstanceSettings {
+    val remaining = copy(
+        stayingAway = stayingAway.changedFrom(today, stayingAway.current - id, judgedBefore(today)),
+        stayAwayTargets = stayAwayTargets.changedFrom(today, stayAwayTargets.current - id, judgedBefore(today)),
+    )
+    // Check the previous rule too. Removing the last explicit weekday can reveal a stored logging choice.
+    return if (goalOn(today) == SubstanceGoal.StayingAway && remaining.weeklyGoalIds.isEmpty()) {
+        remaining.pauseStreak(today)
+    } else remaining
+}
 
-private fun SubstanceSettings.withoutStance(id: String, today: LocalDate): SubstanceSettings = copy(
-    stayingAway = stayingAway.changedFrom(today, stayingAway.current - id, judgedBefore(today)),
-    stayAwayTargets = stayAwayTargets.changedFrom(today, stayAwayTargets.current - id, judgedBefore(today)),
-)
+private fun SubstanceSettings.enableStreak(today: LocalDate): SubstanceSettings {
+    val joined = joiningStreak(today)
+    // Resuming an unchanged plan must also preserve any older statistics-only counters.
+    if (rewards != null && ruleOn(today) == goalWhenEnabled) return joined
+    return joined.copy(goal = goal.changedFrom(today, goalWhenEnabled, judgedBefore(today)))
+}
+
+private fun SubstanceSettings.pauseStreak(today: LocalDate): SubstanceSettings {
+    val left = leavingStreak(today)
+    // An on/off round trip before the first close leaves no bank or dated settings behind.
+    if (left.rewards?.periods.isNullOrEmpty()) {
+        return left.copy(rewards = null, goal = Dated.always(SubstanceGoal.Logging), exceptionsOnly = Dated.always(true))
+    }
+    val yesterday = today.minusDays(1)
+    return left.copy(
+        // A paused seven-day goal has no weekday entry of its own.
+        goal = if (left.weeklyGoalIds.isNotEmpty()) left.goal else left.goal.changedFrom(today, left.goal.on(yesterday)),
+        exceptionsOnly = left.exceptionsOnly.changedFrom(today, left.exceptionsOnly.on(yesterday)),
+    )
+}

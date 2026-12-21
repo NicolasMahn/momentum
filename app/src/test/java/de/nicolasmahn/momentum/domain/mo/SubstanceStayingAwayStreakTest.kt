@@ -23,7 +23,6 @@ import de.nicolasmahn.momentum.domain.measurement.asMeasurementLogs
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
-import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceLog
 import de.nicolasmahn.momentum.domain.substance.SubstanceNoneDay
@@ -53,16 +52,14 @@ class SubstanceStayingAwayStreakTest {
 
     /** Staying away from cannabis and alcohol since Monday; tobacco is just tracked. */
     private val stayingAway = SubstanceSettings.Legacy
-        .applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), monday)
-        .applyEdit(SubstanceEdit.StayAway(SubstanceKind.TOBACCO.id, false), monday)
+        .applyEdit(SubstanceEdit.SetStreak(true), monday)
+        .applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.TOBACCO.id, null), monday)
     private val checkInRule = stayingAway.applyEdit(SubstanceEdit.SetExceptionsOnly(false), monday)
 
-    // Substances is about yesterday: each helper takes the day that judges a record and dates the
-    // record the day before, the day it is about.
     private fun use(day: LocalDate, substance: SubstanceKind, amount: Double? = null) =
-        SubstanceLog("use-$day-${substance.id}", substance.id, day.minusDays(1).toString(), 1L, amount, amount?.let { substance.unit })
+        SubstanceLog("use-$day-${substance.id}", substance.id, day.toString(), 1L, amount, amount?.let { substance.unit })
 
-    private fun none(day: LocalDate) = SubstanceNoneDay(day.minusDays(1).toString(), 1L)
+    private fun none(day: LocalDate) = SubstanceNoneDay(day.toString(), 1L)
 
     /**
      * Under exceptions only, what a day holds beyond a staying-away use never matters: generated
@@ -108,31 +105,31 @@ class SubstanceStayingAwayStreakTest {
 
     @Test fun sundayIsRequiredAndOnlyOneOtherDayIsNeeded() {
         val settings = stayingAway
-            .applyEdit(SubstanceEdit.StayAway(SubstanceKind.ALCOHOL.id, false), monday)
-            .applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.CANNABIS.id, StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))), monday)
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.ALCOHOL.id, null), monday)
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))), monday)
         val nextMonday = monday.plusWeeks(1)
-        val week = (1L..7L).map(monday::plusDays)
+        val week = (0L..6L).map(monday::plusDays)
         fun history(uses: List<LocalDate>) = MoLedger.of(
             AppState(substances = settings, substanceLogs = uses.map { use(it, SubstanceKind.CANNABIS) }),
             substancesOnly, nextMonday,
         ).history(SubstancesTrackerRef).filterKeys { it in week }
-        // The helper dates each use the day before its check-in.
-        assertEquals(mapOf(week[5] to MoStatus.Kept, nextMonday to MoStatus.Kept), history(week.take(5)))
-        assertEquals(mapOf(week[0] to MoStatus.Kept, nextMonday to MoStatus.Missed), history(listOf(nextMonday)))
-        assertEquals(mapOf(week[5] to MoStatus.Missed, nextMonday to MoStatus.Kept), history(week.take(6)))
+        val sunday = week.last()
+        assertEquals(mapOf(week[5] to MoStatus.Kept, sunday to MoStatus.Kept), history(week.take(5)))
+        assertEquals(mapOf(week[0] to MoStatus.Kept, sunday to MoStatus.Missed), history(listOf(sunday)))
+        assertEquals(mapOf(week[5] to MoStatus.Missed, sunday to MoStatus.Kept), history(week.take(6)))
     }
 
     @Test fun flexibleTargetsCountDaysOnceAndResetOnTheRecordedMonday() {
         val settings = stayingAway
-            .applyEdit(SubstanceEdit.StayAway(SubstanceKind.ALCOHOL.id, false), monday)
-            .applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.CANNABIS.id, StayAwayPlan(5)), monday)
-        val week = (1L..8L).map(monday::plusDays)
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.ALCOHOL.id, null), monday)
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, StayAwayPlan(5)), monday)
+        val week = (0L..7L).map(monday::plusDays)
         val logs = listOf(0, 1, 2, 7).map { use(week[it], SubstanceKind.CANNABIS) }
         val state = AppState(substances = settings, substanceLogs = logs + logs.first().copy(id = "again"))
         val history = MoLedger.of(state, substancesOnly, week.last()).history(SubstancesTrackerRef)
         assertEquals(listOf(null, null, MoStatus.Missed) + List(4) { MoStatus.Kept } + null, week.map(history::get))
         val explicit = state.copy(substances = settings.applyEdit(SubstanceEdit.SetExceptionsOnly(false), monday))
-        val needsEntry = MoLedger.of(explicit, substancesOnly, week.last()).history(SubstancesTrackerRef)
+        val needsEntry = MoLedger.of(explicit, substancesOnly, week.last().plusDays(1)).history(SubstancesTrackerRef)
         assertEquals(listOf(null, null) + List(5) { MoStatus.Missed } + null, week.map(needsEntry::get))
     }
 
@@ -140,7 +137,7 @@ class SubstanceStayingAwayStreakTest {
         val kind = SubstanceKind.CANNABIS
         val plan = SubstanceSettings(tracked = setOf(kind.id))
             .applyEdit(SubstanceEdit.SetWeeklyGoal(kind.id, StayAwayPlan(6)), monday)
-        val due = (1L..3L).map(monday::plusDays)
+        val due = (0L..2L).map(monday::plusDays)
         val uses = due.map { use(it, kind) }
         fun outcomes(settings: SubstanceSettings, daysOff: HolidaySchedule = HolidaySchedule()): List<MoStatus?> {
             val state = AppState(substances = settings, substanceLogs = uses)
@@ -149,19 +146,18 @@ class SubstanceStayingAwayStreakTest {
         }
 
         assertEquals(listOf(null, MoStatus.Missed, MoStatus.Missed), outcomes(plan))
-        // Monday's use is judged on Tuesday. Excused holidays follow the record, pauses and sickness the check-in.
         val expected = listOf(null, null, MoStatus.Missed)
         val away = plan.applyEdit(SubstanceEdit.SetWhenAway(WhenAway.Excused), monday)
         assertEquals(expected, outcomes(away, HolidaySchedule().withHoliday(DayRange(monday, monday))))
         assertEquals(expected, outcomes(plan, HolidaySchedule().withSickDays(DayRange(due.first(), due.first()))))
-        val paused = plan.applyEdit(SubstanceEdit.SetGoal(null), due.first())
-            .applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), due[1])
+        val paused = plan.applyEdit(SubstanceEdit.SetStreak(false), due.first())
+            .applyEdit(SubstanceEdit.SetStreak(true), due[1])
         assertEquals(expected, outcomes(paused))
     }
 
     @Test fun eachSubstanceHasItsOwnFreeDaysAndTwoMissesCostOneToken() {
         val settings = listOf(SubstanceKind.ALCOHOL, SubstanceKind.CANNABIS).fold(stayingAway) { current, kind ->
-            current.applyEdit(SubstanceEdit.SetStayAwayDays(kind.id, StayAwayPlan(6)), monday)
+            current.applyEdit(SubstanceEdit.SetWeeklyGoal(kind.id, StayAwayPlan(6)), monday)
         }
         val state = AppState(substances = settings, substanceLogs = listOf(
             use(monday.plusDays(1), SubstanceKind.CANNABIS),
@@ -175,10 +171,10 @@ class SubstanceStayingAwayStreakTest {
         assertTrue(state.substanceNoneDays.isEmpty())
     }
 
-    @Test fun onlyTheSubstancesScheduledForTheRecordDayCanCostTheFollowingDay() {
+    @Test fun onlyTheSubstancesScheduledForTheRecordDayCanCostAToken() {
         val settings = stayingAway
-            .applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.ALCOHOL.id, setOf(DayOfWeek.SUNDAY)), monday)
-            .applyEdit(SubstanceEdit.SetStayAwayDays(SubstanceKind.CANNABIS.id, setOf(DayOfWeek.MONDAY)), monday)
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.ALCOHOL.id, StayAwayPlan(1, setOf(DayOfWeek.MONDAY))), monday)
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, StayAwayPlan(1, setOf(DayOfWeek.TUESDAY))), monday)
         val tuesday = monday.plusDays(1)
         val state = AppState(substances = settings, substanceLogs = listOf(
             use(monday, SubstanceKind.ALCOHOL),
@@ -236,12 +232,15 @@ class SubstanceStayingAwayStreakTest {
         )
 
         val streak = habitStreak(state, substancesOnly, friday)
-        assertEquals(listOf(MoDayMark.Perfect, MoDayMark.Perfect, MoDayMark.Protected, MoDayMark.Frozen, MoDayMark.Open, MoDayMark.Upcoming, MoDayMark.Upcoming), streak.week)
-        assertEquals(0, streak.freezes)
-        assertEquals(MoStreakStanding(passes = 0, passCapacity = 3, nextToken = MoTokenProgress(2, 7), openToday = true, keptToday = false), streak.standings[SubstancesTrackerRef])
-        assertEquals(DayProgress(done = 0, parts = 1), substanceProgressOn(streak))
-        // One more empty day, and the streak restarts.
-        assertEquals(0, habitStreak(state, substancesOnly, friday.plusDays(1)).days)
+        assertEquals(listOf(MoDayMark.Perfect, MoDayMark.Perfect, MoDayMark.Protected, MoDayMark.Open, MoDayMark.NothingDue, MoDayMark.Upcoming, MoDayMark.Upcoming), streak.week)
+        assertEquals(1, streak.freezes)
+        val thursday = friday.minusDays(1)
+        assertEquals(MoStreakStanding(passes = 0, passCapacity = 3, nextToken = MoTokenProgress(2, 7), openToday = false, keptToday = false, awaitingCheckIn = thursday), streak.standings[SubstancesTrackerRef])
+        assertEquals(DayProgress(0, 1), MoEvaluation(state, substancesOnly, friday).todayProgress()[SubstancesTrackerRef])
+        val saturday = habitStreak(state, substancesOnly, friday.plusDays(1))
+        assertEquals(MoDayMark.Frozen, saturday.week[3])
+        assertEquals(0, saturday.freezes)
+        assertEquals(0, habitStreak(state, substancesOnly, friday.plusDays(2)).days)
 
         // Under exceptions only the same records keep Thursday and today.
         val assumed = habitStreak(state.copy(substances = stayingAway), substancesOnly, friday)
@@ -255,8 +254,8 @@ class SubstanceStayingAwayStreakTest {
      * off. Once a substance is chosen, the days from then on are judged and the earlier use is not.
      */
     @Test fun aDayWithNothingStayedAwayFromTakesNoPart() {
-        val nothing = SubstanceSettings.Legacy.tracked.fold(SubstanceSettings.Legacy.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), monday)) { settings, id ->
-            settings.applyEdit(SubstanceEdit.StayAway(id, false), monday)
+        val nothing = SubstanceSettings.Legacy.tracked.fold(SubstanceSettings.Legacy.applyEdit(SubstanceEdit.SetStreak(true), monday)) { settings, id ->
+            settings.applyEdit(SubstanceEdit.SetWeeklyGoal(id, null), monday)
         }
         val state = AppState(substances = nothing, substanceLogs = listOf(use(monday, SubstanceKind.CANNABIS)), substanceNoneDays = listOf(none(monday.plusDays(1))))
 
@@ -272,10 +271,9 @@ class SubstanceStayingAwayStreakTest {
         assertEquals(habitStreak(state.copy(measurementLogs = weights.asMeasurementLogs("weight"), substances = SubstanceSettings.Legacy).withInheritedTrackerConfigurations(), both, friday), habitStreak(state.copy(measurementLogs = weights.asMeasurementLogs("weight")).withInheritedTrackerConfigurations(), both, friday))
 
         val wednesday = monday.plusDays(2)
-        val chosen = habitStreak(state.copy(substances = nothing.applyEdit(SubstanceEdit.StayAway(SubstanceKind.CANNABIS.id, true), wednesday)), substancesOnly, friday)
-        // The stance chosen from Wednesday is about Wednesday on, which Thursday judges first.
-        assertEquals(listOf(MoDayMark.NothingDue, MoDayMark.NothingDue, MoDayMark.NothingDue, MoDayMark.Perfect, MoDayMark.Perfect, MoDayMark.Upcoming, MoDayMark.Upcoming), chosen.week)
-        assertEquals(MoStreakStanding(passes = 1, passCapacity = 3, nextToken = MoTokenProgress(2, 7), openToday = false, keptToday = true), chosen.standings[SubstancesTrackerRef])
+        val chosen = habitStreak(state.copy(substances = nothing.applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, StayAwayPlan.Daily), wednesday)), substancesOnly, friday)
+        assertEquals(List(2) { MoDayMark.NothingDue } + List(3) { MoDayMark.Perfect } + List(2) { MoDayMark.Upcoming }, chosen.week)
+        assertEquals(MoStreakStanding(passes = 1, passCapacity = 3, nextToken = MoTokenProgress(3, 7), openToday = false, keptToday = true), chosen.standings[SubstancesTrackerRef])
     }
 
     /**
@@ -294,13 +292,13 @@ class SubstanceStayingAwayStreakTest {
         assertTrue(settled.any { it.mark == MoDayMark.Protected || it.mark == MoDayMark.Frozen || it.mark == MoDayMark.Missed })
 
         listOf(
-            stayingAway.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), change),
-            stayingAway.applyEdit(SubstanceEdit.StayAway(SubstanceKind.CANNABIS.id, false), change),
-            stayingAway.applyEdit(SubstanceEdit.StayAway(SubstanceKind.TOBACCO.id, true), change),
+            stayingAway.applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, StayAwayPlan(3)), change),
+            stayingAway.applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, null), change),
+            stayingAway.applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.TOBACCO.id, StayAwayPlan.Daily), change),
             stayingAway.applyEdit(SubstanceEdit.Track(SubstanceKind.ALCOHOL.id, false), change),
             stayingAway.applyEdit(SubstanceEdit.SetExceptionsOnly(false), change),
-            stayingAway.applyEdit(SubstanceEdit.SetGoal(null), change),
-            stayingAway.applyEdit(SubstanceEdit.StayAway(SubstanceKind.CANNABIS.id, false), change).applyEdit(SubstanceEdit.StayAway(SubstanceKind.ALCOHOL.id, false), change),
+            stayingAway.applyEdit(SubstanceEdit.SetStreak(false), change),
+            stayingAway.applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, null), change).applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.ALCOHOL.id, null), change),
         ).forEach { changed ->
             val after = habitStreak(before.copy(substances = changed), substancesOnly, change.plusDays(7))
             assertEquals("$changed", settled, after.history.filter { it.date < change })

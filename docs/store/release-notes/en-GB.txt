@@ -1,9 +1,11 @@
-Search Settings for “color” or “colour” to open any tracker’s colour picker. Search also finds individual settings and handles typos.
+Weekly substance goals count on the recorded day. Log Sunday’s use on Monday and any token spent shows on Sunday.
 
-One token covers a whole checkpoint, including weekly items due then. Records stay unchanged.
+Search Settings for “colour” to open a tracker’s colour picker. Search also handles typos.
+
+One token covers a whole checkpoint, including weekly items.
 
 On tablets and foldables, pin Home or use the Settings sidebar.
 
 GPS (beta) for runs and rides. To fix a route, delete and re-log it. ⓘ explains miles and pounds in Activity settings.
 
-Edit examples, set routines per sport and set goals for days without each substance.
+Edit examples and set routines per sport.

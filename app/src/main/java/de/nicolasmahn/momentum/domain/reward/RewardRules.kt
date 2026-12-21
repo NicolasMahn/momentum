@@ -93,6 +93,8 @@ sealed interface RewardTarget {
         val excusedOn: (LocalDate) -> Boolean = { false },
         /** When passes can also cover a weekly opportunity, resolve the gaps against earlier payments. */
         val checkpointsOn: ((LocalDate, Map<LocalDate, Set<String>>) -> CheckpointDay)? = null,
+        /** A finished day whose answer can first be given today. It neither earns nor spends yet. */
+        val awaitingCheckIn: LocalDate? = null,
     ) : RewardTarget
 
     /**

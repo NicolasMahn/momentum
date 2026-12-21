@@ -1,9 +1,11 @@
-„Farbe“ führt in den Einstellungen direkt zur Farbauswahl. Die Suche findet auch einzelne Optionen und erkennt Tippfehler.
+Bei Wochenzielen für Substanzen gilt der Konsumtag. Trägst du den Sonntag am Montag nach, zählt der Token für Sonntag.
 
-Ein Token deckt alle Punkte eines Zeitpunkts ab, auch die mit Wochenziel. Einträge bleiben unverändert.
+„Farbe“ führt direkt zur Farbauswahl. Die Suche erkennt Tippfehler.
 
-Tablets und Faltgeräte bieten zwei Bereiche und eine Seitenleiste.
+Ein Token deckt alle Punkte eines Zeitpunkts ab, auch die mit Wochenziel.
+
+Tablets und Faltgeräte haben eine Seitenleiste.
 
 GPS (Beta) für Läufe und Fahrten. Zum Ändern löschen und neu erfassen. ⓘ zu Meilen und Pfund unter Einstellungen › Aktivität.
 
-Beispiele bearbeiten, Routinen je Sportart und Tage ohne Konsum festlegen.
+Beispiele bearbeiten und Routinen je Sportart festlegen.

@@ -12,7 +12,6 @@ import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
-import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.substance.applyingEdits
@@ -81,13 +80,13 @@ class BuiltInSetupTest {
         draft.edit(SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan(2)))
         draft.edit(SubstanceEdit.SetExceptionsOnly(false))
         draft.edit(SubstanceEdit.SetRewardRules(1, 3))
-        draft.edit(SubstanceEdit.SetGoal(null))
+        draft.edit(SubstanceEdit.SetStreak(false))
         draft.edit(SubstanceEdit.SetWeeklyGoal(alcohol, StayAwayPlan(4)))
         draft.followSetup(both.copy(tracked = setOf(alcohol)), today)
         assertEquals(StayAwayPlan(4), draft.edited.stayAwayTarget(alcohol))
         assertNull(draft.edited.rewards)
 
-        draft.edit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway))
+        draft.edit(SubstanceEdit.SetStreak(true))
         assertFalse(draft.edited.exceptionsOnly.current)
         assertEquals(1, draft.edited.rewards?.maxPasses?.current)
         draft.followSetup(both.copy(tracked = setOf(coffee)), today)

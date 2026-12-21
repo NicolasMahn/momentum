@@ -3,6 +3,7 @@ package de.nicolasmahn.momentum.domain.substance
 import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
 import de.nicolasmahn.momentum.domain.TrackerEvaluationContext
 import de.nicolasmahn.momentum.domain.TrackerRuntimeProvider
+import de.nicolasmahn.momentum.domain.WholeDay
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.DaysPerWeek
 import de.nicolasmahn.momentum.domain.checklist.WeekAllowance
@@ -30,41 +31,24 @@ internal object SubstanceRuntime : TrackerRuntimeProvider {
 
     override fun observations(context: TrackerEvaluationContext): List<TrackerObservation> = with(context) {
         buildList {
-            // Each due day reads the record it judges, through the substances' own rule of days; an
-            // action counts on the due day that judges its record.
             val substances = state.substances
             val visible = shown(SubstancesTrackerRef)
-            val plan = SubstancePlan(substances, records, daysOff, visible)
-            val substanceActions = (state.substanceLogs.map { it.dateKey to it.timestampMillis } + state.substanceNoneDays.map { it.dateKey to it.timestampMillis })
-                .groupBy({ it.first }, { it.second }).mapValues { (_, times) -> times.max() }.datedActions(::substanceJudgmentDayFor)
-            // Under "only log uses" a day is kept with or without a record, so a record there is
-            // nothing Mo acts out: whether one was made must never change what he does.
-            val asked = substanceActions.filterKeys { day ->
-                val recorded = substanceRecordJudgedOn(day)
-                plan.counts(recorded) && !(substances.goal.on(recorded) == SubstanceGoal.StayingAway && substances.exceptionsOnly.on(recorded))
-            }
+            val plan = SubstancePlan(substances, records, daysOff, visible, today)
+            val actions = (state.substanceLogs.map { it.dateKey to it.timestampMillis } + state.substanceNoneDays.map { it.dateKey to it.timestampMillis })
+                .groupBy({ it.first }, { it.second }).mapValues { (_, times) -> times.max() }.datedActions(substances::streakDayForRecord)
+            // Recording an exception is never a completion to celebrate.
+            val asked = actions.filterKeys { day -> !plan.assumesWithoutEntry(day) && plan.kept(day) }
             add(TrackerObservation(
-                SubstancesTrackerRef, substanceActions.keys.minOrNull(), asked,
-                ObservationTarget.Daily(
-                    { day -> plan.kept(substanceRecordJudgedOn(day)) },
-                    excusedOn = { day -> substanceRecordJudgedOn(day).let { daysOff.isHoliday(it) && substances.whenAway.on(it) == WhenAway.Excused } },
-                ),
+                SubstancesTrackerRef, actions.keys.minOrNull(), asked,
+                ObservationTarget.Daily(plan::kept, excusedOn = plan::excused),
                 visibleOn = visible,
-                countsOn = { day -> visible(day) && plan.counts(substanceRecordJudgedOn(day)) },
+                countsOn = { day -> visible(day) && plan.counts(day) && !plan.awaitingCheckIn(day) },
                 participatesInMood = substances.mo.enabled,
                 progressPolicy = TrackerProgressPolicy.RecordedParts,
                 // Outside the streak Home can show a real check-in, but never an assumed one.
-                partKeptOn = { _, day ->
-                    val recorded = substanceRecordJudgedOn(day)
-                    (substances.countsTowardStreakOn(day) || records.isSubstancesLogged(recorded)) && plan.kept(recorded)
-                },
-                assumedOn = { day ->
-                    substanceRecordJudgedOn(day).let { recorded ->
-                        substances.goal.on(recorded) == SubstanceGoal.StayingAway &&
-                            substances.exceptionsOnly.on(recorded) && plan.kept(recorded) &&
-                            !records.isSubstancesLogged(recorded)
-                    }
-                },
+                partKeptOn = { _, day -> (substances.countsTowardStreakOn(day) || plan.logged(day)) && plan.kept(day) },
+                owedPartsOn = { day -> if (plan.logged(day)) emptyList() else listOf(WholeDay) },
+                assumedOn = { day -> plan.assumesWithoutEntry(day) && plan.kept(day) && !plan.logged(day) },
                 checkpoint = de.nicolasmahn.momentum.domain.checklist.Checkpoint(
                     id = de.nicolasmahn.momentum.domain.checklist.DayCheckpointId,
                     at = substances.checkIn.at,
@@ -77,11 +61,6 @@ internal object SubstanceRuntime : TrackerRuntimeProvider {
     }
 }
 
-/**
- * Participation, the bank's rules and whether it is shown belong to the due day; whether the day
- * is kept, asks anything or is excused belongs to the record it judges, read by that record's own
- * goal and stance.
- */
 private fun SubstanceSettings.trackerReward(
     records: MoRecordIndex,
     visibility: Dated<Boolean>,
@@ -89,17 +68,15 @@ private fun SubstanceSettings.trackerReward(
     today: LocalDate,
 ): TrackerReward? {
     val bank = rewards ?: return null
-    val plan = SubstancePlan(this, records, holidays, visibility::on)
+    val plan = SubstancePlan(this, records, holidays, visibility::on, today)
     return dailyTrackerReward(
         SubstancesTrackerRef, today, bank::rulesOn, bank.periods?.firstOrNull()?.from, visibility,
-        openOn = { day -> if (plan.kept(substanceRecordJudgedOn(day))) 0 else 1 },
-        takesPartOn = { day -> bank.takesPartOn(day) && plan.counts(substanceRecordJudgedOn(day)) },
+        openOn = { day -> if (plan.kept(day)) 0 else 1 },
+        takesPartOn = { day -> bank.takesPartOn(day) && plan.counts(day) },
         // A scheduled rest day keeps the bank and Mo's history visible, even with nothing due.
-        bankShownOn = { day ->
-            val recorded = substanceRecordJudgedOn(day)
-            visibility.on(day) && bank.takesPartOn(day) && hasGoalOn(recorded)
-        },
-        excusedOn = { day -> substanceRecordJudgedOn(day).let { holidays.isHoliday(it) && whenAway.on(it) == WhenAway.Excused } },
+        bankShownOn = { day -> visibility.on(day) && goalOn(day) != null },
+        excusedOn = plan::excused,
+        awaitingCheckIn = substanceAskedDay(today).takeIf(plan::awaitingCheckIn),
     )
 }
 
@@ -109,18 +86,33 @@ private class SubstancePlan(
     private val records: MoRecordIndex,
     private val holidays: HolidaySchedule,
     private val visible: (LocalDate) -> Boolean,
+    private val today: LocalDate,
 ) {
-    private enum class Result { Idle, Kept, Gap }
+    private enum class Result { Idle, Kept, Gap, AwaitingCheckIn }
 
     private val results = mutableMapOf<LocalDate, Result>()
 
     fun counts(day: LocalDate): Boolean = result(day) != Result.Idle
     fun kept(day: LocalDate): Boolean = result(day) == Result.Kept
+    fun awaitingCheckIn(day: LocalDate): Boolean = result(day) == Result.AwaitingCheckIn
+    fun logged(day: LocalDate): Boolean = settings.recordDayForStreak(day)?.let(records::isSubstancesLogged) == true
+
+    fun excused(day: LocalDate): Boolean = settings.recordDayForStreak(day)?.let {
+        holidays.isHoliday(it) && settings.whenAway.on(it) == WhenAway.Excused
+    } == true
+
+    fun assumesWithoutEntry(day: LocalDate): Boolean =
+        settings.ruleOn(day) == SubstanceGoal.StayingAway && settings.exceptionsOnly.on(day)
 
     private fun result(day: LocalDate): Result = results.getOrPut(day) {
-        if (settings.goal.on(day) == SubstanceGoal.Logging) {
-            return@getOrPut if (records.isSubstancesLogged(day)) Result.Kept else Result.Gap
+        val record = settings.recordDayForStreak(day) ?: return@getOrPut Result.Idle
+        if (record != day) {
+            return@getOrPut if (records.isSubstancesLogged(record)) Result.Kept else Result.Gap
         }
+        // "None" is only possible once the day is over. Leave the following check-in open
+        // until answered or until the next habit day starts, without moving the gap.
+        val needsEntry = !settings.exceptionsOnly.on(day) && !records.isSubstancesLogged(day)
+        if (needsEntry && day >= today) return@getOrPut Result.Idle
         var result = Result.Idle
         for (id in settings.stayingAwayOn(day)) {
             val target = settings.stayAwayTargets.on(day)[id]
@@ -130,7 +122,7 @@ private class SubstancePlan(
                 else -> WeekStanding.Gap
             }
             when (standing) {
-                WeekStanding.Gap -> return@getOrPut Result.Gap
+                WeekStanding.Gap -> return@getOrPut if (needsEntry && day == substanceAskedDay(today)) Result.AwaitingCheckIn else Result.Gap
                 WeekStanding.Done -> result = Result.Kept
                 WeekStanding.Free, WeekStanding.Extra -> Unit
             }
@@ -141,16 +133,15 @@ private class SubstancePlan(
     private fun avoided(id: String, day: LocalDate): Boolean =
         (settings.exceptionsOnly.on(day) || records.isSubstancesLogged(day)) && !records.isSubstanceUsedOn(day, setOf(id))
 
-    /** Walk only the recorded week so far. The Sunday record is still judged in that week on Monday. */
+    /** Fixed days never consume the flexible allowance, even when both goals fall in one week. */
     private fun weeklyStanding(id: String, day: LocalDate): WeekStanding {
         val allowance = WeekAllowance()
         for (offset in day.dayOfWeek.value - 1 downTo 0) {
             val date = day.minusDays(offset.toLong())
             val target = settings.stayAwayTargets.on(date)[id] ?: continue
             if (target.flexible == 0 || date.dayOfWeek in target.fixed) continue
-            val due = substanceJudgmentDayFor(date)
-            if (settings.goal.on(date) != SubstanceGoal.StayingAway || !settings.countsTowardStreakOn(due) || !visible(due)) continue
-            if (holidays.isSick(due) || (holidays.isHoliday(date) && settings.whenAway.on(date) == WhenAway.Excused)) continue
+            if (settings.goalOn(date) != SubstanceGoal.StayingAway || !visible(date)) continue
+            if (holidays.isSick(date) || excused(date)) continue
             val standing = allowance.take(avoided(id, date), target.flexible, size = DaysPerWeek - target.fixed.size)
             if (date == day) return standing
         }

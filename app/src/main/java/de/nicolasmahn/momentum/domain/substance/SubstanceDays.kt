@@ -1,24 +1,24 @@
 package de.nicolasmahn.momentum.domain.substance
 
-import de.nicolasmahn.momentum.domain.checklist.AboutDay
-import de.nicolasmahn.momentum.domain.checklist.Dated
 import java.time.LocalDate
 
-/**
- * Substances is always about yesterday. Staying away is a thing not done, and "nothing" can only
- * honestly be said of a day that is over, so each day judges the record of the day before and the
- * person has no choice to make.
- */
-val SubstancesAbout: Dated<AboutDay> = Dated.always(AboutDay.Yesterday)
+/** The check-in asks about a finished habit day, regardless of which goal is active. */
+fun substanceAskedDay(today: LocalDate): LocalDate = today.minusDays(1)
 
-/** The record due day [dueDay] judges: the day before it. */
-fun substanceRecordJudgedOn(dueDay: LocalDate): LocalDate = dueDay.minusDays(1)
-
-/** The due day that judges the record of [recordedDay]: the day after it. */
-fun substanceJudgmentDayFor(recordedDay: LocalDate): LocalDate = recordedDay.plusDays(1)
-
-/** The day the screen opens on and the check-in asks about: yesterday. */
-fun substanceAskedDay(today: LocalDate): LocalDate = substanceRecordJudgedOn(today)
-
-/** Whether "nothing" may be said of [day]: only once it is over. */
 fun canSayNoSubstanceOn(day: LocalDate, today: LocalDate): Boolean = day < today
+
+/**
+ * A weekly plan owns the day of the behaviour. A logging-only streak owns the next day's
+ * check-in. Switching to logging must not judge the last weekly record a second time.
+ */
+fun SubstanceSettings.recordDayForStreak(day: LocalDate): LocalDate? = when (ruleOn(day)) {
+    SubstanceGoal.StayingAway -> day
+    SubstanceGoal.Logging -> substanceAskedDay(day).takeUnless { goalOn(it) == SubstanceGoal.StayingAway }
+}
+
+/** At a change of rule a record can be outside both goals, but it can never count twice. */
+fun SubstanceSettings.streakDayForRecord(record: LocalDate): LocalDate? {
+    val next = record.plusDays(1)
+    if (recordDayForStreak(next) == record) return next
+    return record.takeIf { recordDayForStreak(it) == it }
+}

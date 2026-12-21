@@ -328,21 +328,30 @@ the app's language. `icon` and `hue` are written on every save; settings stored 
 Each `stayAwayWeekdays` revision stores required weekdays in `days`. A `weeklyCounts`
 entry sets the total for a substance when at least one day is flexible. Required days
 are included in that total. Without a count, only the listed days are required.
-Without either, a substance in the stance applies every day. Older backups keep
-their exact weekdays or their daily default.
+With the staying-away rule, a substance in the stance without either applies every day.
+A saved schedule takes precedence over an older daily logging choice. With that older
+choice only explicit schedules are goals. Other days-without counters remain statistics.
 
-A week runs Monday through Sunday by record date. Sunday is checked on Monday.
+A week runs Monday through Sunday by record date. A use on Sunday affects Sunday's
+streak and token balance even if entered on Monday. Sunday's rules, visibility,
+illness and holiday status apply. Monday starts a fresh allowance.
 For a target of two days including Sunday, the first day without use from Monday
 through Saturday counts. Five days of use are free. A sixth is a miss. Sunday
 is always required, even if all six earlier days were kept. Each substance has
 its own allowance. A day with several misses costs at most one token. A day
 with nothing due keeps the bank visible and earns nothing.
 
-Tracking alone has no daily requirement. Daily logging can be turned on explicitly.
+Tracking alone has no daily requirement. The streak switch enables or pauses the weekly
+goals on the page. Only with no weekly goals can it opt into daily logging, where today's
+task is to record yesterday. A record already judged by a weekly goal is never due twice.
 The first weekly goal starts counting days without. Further edits respect a paused streak.
-Clearing the last weekly goal returns to tracking alone. Existing daily logging streaks
-keep their rule until the person changes it or sets a weekly goal.
-Every use still contributes to statistics regardless of schedule.
+Clearing the last weekly goal returns to tracking alone. Every use still contributes to
+statistics regardless of schedule.
+
+The check-in always asks about yesterday. Where a weekly goal requires confirmation,
+an unanswered day that would cost a token stays open through the next habit day.
+A use or “None” settles it immediately. With no answer, the gap settles on its original
+date once the check-in window closes.
 
 Logging and staying-away goals have explicit dated policies. Exception-only staying-away may
 keep an unrecorded day for rewards. It does not assert no use or create a factual none-day.

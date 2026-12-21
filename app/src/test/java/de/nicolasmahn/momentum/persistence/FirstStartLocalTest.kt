@@ -4,10 +4,10 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
-import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
+import de.nicolasmahn.momentum.domain.checklist.Dated
+import de.nicolasmahn.momentum.domain.substance.joiningStreak
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
-import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.domain.substance.SubstanceNoneDay
@@ -49,7 +49,7 @@ class FirstStartLocalTest {
 
     @Test
     fun aRestoredGoalIsConfigurationEvenWithoutTrackedSubstances() {
-        val goal = SubstanceSettings().applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), today)
+        val goal = SubstanceSettings().joiningStreak(today).copy(goal = Dated.always(SubstanceGoal.StayingAway))
         assertFalse(local.waitsFor(fresh.copy(substances = goal), NewInstallationVisibility, workout))
     }
 
