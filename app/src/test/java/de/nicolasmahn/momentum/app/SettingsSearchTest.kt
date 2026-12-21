@@ -274,6 +274,12 @@ class SettingsSearchTest {
     fun appControlsAndNestedLinksCanBeFoundWithoutPerformingTheAction() {
         val restore = openSearch()
         val query = compose.onNodeWithTag("settings_query")
+        query.performTextReplacement("tidy up")
+        compose.onNodeWithTag("settings_open_backups").assertDoesNotExist()
+        query.performTextReplacement("back up now")
+        compose.onNodeWithTag("settings_open_backups").assertDoesNotExist()
+        query.performTextReplacement("choose backup folder")
+        compose.onNodeWithTag("settings_open_backups").assertTextContains("Choose backup folder")
         query.performTextReplacement("restroe")
         click("settings_open_backups")
         compose.onNodeWithTag("backup_restore").assertExists()

@@ -218,9 +218,11 @@ internal val SleepSettingsSection = SettingsSection(
     null, R.string.settings_sleep_wake, R.string.settings_sleep_bedtime, R.string.settings_sleep_bedtime_automatic,
     R.string.settings_sleep_bedtime_fixed,
 )
-internal val BackupSettingsSection = SettingsSection(
-    null, R.string.settings_backup_choose_folder, R.string.settings_backup_change_folder, R.string.settings_backup_now,
+internal fun backupSection(configured: Boolean) = if (configured) SettingsSection(
+    null, R.string.settings_backup_change_folder, R.string.settings_backup_now,
     R.string.settings_backup_restore, R.string.settings_backup_tidy,
+) else SettingsSection(
+    null, R.string.settings_backup_choose_folder, R.string.settings_backup_restore,
 )
 internal val LanguageSettingsSection = SettingsSection(
     null, R.string.settings_language_system,

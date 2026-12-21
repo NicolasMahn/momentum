@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import de.nicolasmahn.momentum.persistence.backup.BackupStatus
 import de.nicolasmahn.momentum.persistence.backup.DurableBackupManager
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.domain.ActivityTrackerRef
@@ -834,6 +835,9 @@ internal fun SettingsScreen(
         val searchApp = search != null && !inSidebar
         val components = if (searchApp) remember(context) { context.openSourceComponents() } else emptyList()
         val version = if (searchApp) remember(context) { context.appVersion() } else null
+        val backupStatus = if (LocalInspectionMode.current) null else {
+            remember(context) { DurableBackupManager.get(context) }.status.collectAsState().value
+        }
         val appRows = buildList {
             if (search != null && inSidebar) return@buildList
             entry(R.string.settings_reminders_title, SettingsPage.Reminders, reminderSection(notificationsAllowed, exactAlarmAllowed)) { title, detail, openPage ->
@@ -888,8 +892,8 @@ internal fun SettingsScreen(
                     testTag = "settings_open_sick_days",
                 )
             }
-            entry(R.string.settings_backups_title, SettingsPage.Backups, BackupSettingsSection) { title, detail, openPage ->
-                BackupLinkRow(title, detail, selected = showing(SettingsPage.Backups), onClick = openPage)
+            entry(R.string.settings_backups_title, SettingsPage.Backups, backupSection(backupStatus?.configured == true)) { title, detail, openPage ->
+                BackupLinkRow(title, detail, backupStatus, selected = showing(SettingsPage.Backups), onClick = openPage)
             }
             if (!inSidebar) {
                 if (search == null) add(SettingsListEntry { Spacer(Modifier.height(8.dp)) })
@@ -1423,15 +1427,8 @@ private fun ViewRow(
 
 /** Where backups stand, in a word; it is a warning while they protect nothing. */
 @Composable
-private fun BackupLinkRow(title: String, detail: String?, selected: Boolean?, onClick: () -> Unit) {
-    val presentation = if (LocalInspectionMode.current) {
-        BackupPresentation.NeedsSetup
-    } else {
-        val context = LocalContext.current
-        val manager = remember(context) { DurableBackupManager.get(context) }
-        val status by manager.status.collectAsState()
-        rememberBackupPresentation(status)
-    }
+private fun BackupLinkRow(title: String, detail: String?, status: BackupStatus?, selected: Boolean?, onClick: () -> Unit) {
+    val presentation = status?.let { rememberBackupPresentation(it) } ?: BackupPresentation.NeedsSetup
     SettingsLinkRow(
         icon = Icons.Rounded.CloudUpload,
         title = title,

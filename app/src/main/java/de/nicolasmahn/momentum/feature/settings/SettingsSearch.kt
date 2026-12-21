@@ -56,6 +56,9 @@ internal class SettingsSearch(text: String, private val resources: Resources) {
         val label = fields[hit.field]
         val detail = when {
             hit.field == 0 -> null
+            // Only the Backups page reads the folder. Reveal Tidy up if it exists,
+            // but show the backup status here until we know there's something to remove.
+            label is UiText.Resource && label.id == R.string.settings_backup_tidy -> null
             path.isEmpty() -> label
             hit.field < common.size + path.size -> path.joinedBy(" · ")
             else -> (path + label).joinedBy(" · ")
