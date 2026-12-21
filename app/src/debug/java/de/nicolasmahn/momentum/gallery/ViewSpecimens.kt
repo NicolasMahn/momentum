@@ -29,6 +29,7 @@ import de.nicolasmahn.momentum.reminder.TestReminder
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.settings.NewViewPage
 import de.nicolasmahn.momentum.feature.settings.SettingsSearchField
+import de.nicolasmahn.momentum.feature.settings.SettingsSection
 import de.nicolasmahn.momentum.feature.settings.MadeMeasurementSettingsPage
 import de.nicolasmahn.momentum.feature.settings.DailyViewStreak
 import de.nicolasmahn.momentum.feature.settings.MeasurementStreak
@@ -1502,6 +1503,7 @@ private fun homeFixtureViews(
         override val bankTagName = "streak_$tag"
         override val tokenProgressInMinutes = ref.type.value == "time"
         override val homeStatus = status
+        override val settingsSections = emptyList<SettingsSection>()
         override val reminders = emptyList<de.nicolasmahn.momentum.feature.tracker.TrackerReminderCommand>()
         override val opensOnReminderDate = true
         override fun setVisible(visible: Boolean) = false
