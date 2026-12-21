@@ -41,6 +41,7 @@ import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.time.TimeSession
 import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.checklist.viewIdentity
+import de.nicolasmahn.momentum.feature.settings.SettingsSection
 import de.nicolasmahn.momentum.feature.time.DoNotDisturb
 import de.nicolasmahn.momentum.feature.time.FocusChange
 import de.nicolasmahn.momentum.feature.time.TimeSessionNote
@@ -128,6 +129,7 @@ private class CounterTrackerModule : TrackerModule {
 
 private class CounterTrackerView(id: String, override val label: String) : TrackerView {
     override val ref = TrackerRef(CounterType, id)
+    override val settingsSections = emptyList<SettingsSection>()
     override val tagName = "gallery_counter_$id"
     override var visible by mutableStateOf(true)
         private set

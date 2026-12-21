@@ -1,7 +1,9 @@
-Ein Token deckt alle Punkte eines Zeitpunkts ab, auch die mit Wochenziel. Deine Einträge bleiben unverändert.
+„Farbe“ führt in den Einstellungen direkt zur Farbauswahl. Die Suche findet auch einzelne Optionen und erkennt Tippfehler.
 
-Tablets und Faltgeräte zeigen Kalender und Eintrag nebeneinander. Startseite anheftbar, Einstellungen mit Seitenleiste.
+Ein Token deckt alle Punkte eines Zeitpunkts ab, auch die mit Wochenziel. Einträge bleiben unverändert.
 
-GPS-Aufzeichnung (Beta) für Läufe und Fahrten mit Strecke, Zeit, Geschwindigkeit und Karte. Meilen und Pfund unter der Liste. Zum Korrigieren löschen und neu erfassen.
+Tablets und Faltgeräte bieten zwei Bereiche und eine Seitenleiste.
 
-Beispiele bearbeiten. Routinen und Dauer je Sportart. Unter „Streak“ Tage ohne Konsum festlegen.
+GPS-Aufzeichnung (Beta) für Läufe und Fahrten. Meilen und Pfund wählbar. Zum Korrigieren löschen und neu erfassen.
+
+Beispiele bearbeiten, Routinen je Sportart und Tage ohne Konsum festlegen.

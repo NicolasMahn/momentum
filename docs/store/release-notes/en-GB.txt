@@ -1,7 +1,9 @@
-One token covers a whole checklist checkpoint, including weekly items you could do then. Your records stay unchanged.
+Search Settings for “color” or “colour” to open any tracker’s colour picker. Search also finds individual settings and handles typos.
 
-Tablets and foldables show calendar and entry side by side. Pin Home. Settings has a sidebar.
+One token covers a whole checkpoint, including weekly items due then. Records stay unchanged.
 
-Enable GPS recording (beta) in Settings for runs or rides. See distance, time, speed and map. Miles and pounds below the list. To correct, delete and log again.
+On tablets and foldables, pin Home or use the Settings sidebar.
 
-Edit examples before saving. Set routines and duration per sport. Under Streak, set goals for days without each substance.
+GPS recording (beta) for runs and rides. Choose miles or pounds. To correct a route, delete and log it again.
+
+Edit examples, set routines per sport and set goals for days without each substance.

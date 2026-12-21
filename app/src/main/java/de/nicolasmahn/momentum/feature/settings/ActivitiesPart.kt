@@ -170,15 +170,23 @@ internal fun ActivitiesPart(
     creating: Boolean = false,
 ) {
     val shown = level.shownIn(view)
-    BackHandler(enabled = shown != ActivitiesLevel.List) { onLevel(shown.up) }
+    // A search can enter halfway down the hierarchy. Back retraces that jump. The explicit
+    // up button always follows the hierarchy, even on the first page of a search.
+    val fromSearch = LocalSettingToReveal.current != null
+    var entry by rememberSaveable { mutableStateOf(shown.path.takeIf { fromSearch }) }
+    fun up() {
+        if (shown.path == entry) entry = null
+        onLevel(shown.up)
+    }
+    BackHandler(enabled = shown != ActivitiesLevel.List && shown.path != entry) { up() }
     when (shown) {
         ActivitiesLevel.List -> ActivityList(view = view, draft = draft, testTag = testTag, onNew = { onLevel(ActivitiesLevel.New) }) { onLevel(ActivitiesLevel.Activity(it)) }
         ActivitiesLevel.New -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { onLevel(shown.up) }
+            UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { up() }
             NewActivityPage(draft = draft, testTag = testTag)
         }
         is ActivitiesLevel.Extras -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { onLevel(shown.up) }
+            UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { up() }
             val activity = requireNotNull(view.activity(shown.activityId))
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Text(
@@ -198,7 +206,7 @@ internal fun ActivitiesPart(
             }
         }
         is ActivitiesLevel.Activity -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!creating) UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { onLevel(shown.up) }
+            if (!creating) UpButton(to = stringResource(R.string.activity_settings_activities_part), testTag = "${testTag}_up") { up() }
             ActivityPage(
                 view = view,
                 activity = requireNotNull(view.activity(shown.activityId)),
@@ -206,7 +214,7 @@ internal fun ActivitiesPart(
                 named = named,
                 testTag = testTag,
                 onOpenDay = { onLevel(ActivitiesLevel.Day(shown.activityId, it)) },
-                onRemoved = if (creating) null else ({ onLevel(ActivitiesLevel.List) }),
+                onRemoved = if (creating) null else ({ up() }),
             )
         }
         is ActivitiesLevel.Day -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -214,7 +222,7 @@ internal fun ActivitiesPart(
             if (creating) {
                 Text(activity.label, style = MaterialTheme.typography.titleMedium)
             } else {
-                UpButton(to = activity.label, testTag = "${testTag}_up") { onLevel(shown.up) }
+                UpButton(to = activity.label, testTag = "${testTag}_up") { up() }
             }
             RoutineDayPage(
                 activity = activity,
@@ -222,7 +230,7 @@ internal fun ActivitiesPart(
                 draft = draft,
                 named = named,
                 testTag = testTag,
-                onRemoved = { onLevel(shown.up) },
+                onRemoved = { up() },
             )
         }
     }
@@ -303,7 +311,14 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
  */
 @Composable
 private fun UnitChoices(view: ActivityConfiguration, draft: ActivitySettingsDraft, testTag: String) {
-    EditorGroup(stringResource(R.string.activity_settings_units)) {
+    EditorGroup(
+        stringResource(R.string.activity_settings_units),
+        Modifier.revealSetting(
+            R.string.activity_settings_units, R.string.activity_settings_distance_unit, R.string.activity_settings_distance_km,
+            R.string.activity_settings_distance_mi, R.string.activity_settings_weight_unit,
+            R.string.activity_settings_weight_kg, R.string.activity_settings_weight_lb,
+        ),
+    ) {
         UnitChoice(
             label = stringResource(R.string.activity_settings_distance_unit),
             note = stringResource(R.string.activity_settings_distance_unit_note),
@@ -423,7 +438,8 @@ private fun ActivityPage(
 ) {
     val tag = "${testTag}_activity_${activity.id}"
     val key = activityKey(activity.id)
-    var showingIcon by rememberSaveable(activity.id) { mutableStateOf(false) }
+    val showIcon = LocalSettingToReveal.current?.id == R.string.checklist_editor_icon
+    var showingIcon by rememberSaveable(activity.id) { mutableStateOf(showIcon) }
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         ActivityNameRow(
             icon = activity.icon,
@@ -478,6 +494,9 @@ private fun ActivityTracking(
     val resources = LocalResources.current
     fun addDay() = draft.addDay(activity, named, resources, onOpenDay)
     ActivityOptions(
+        modifier = Modifier.revealSetting(
+            R.string.activity_settings_logs_duration, R.string.activity_settings_route, R.string.activity_settings_add_routine,
+        ),
         activity = activity,
         logsDuration = view.logsDurationFor(activity),
         onDurationChange = { draft.logDuration(activity.id, it) },
@@ -489,7 +508,10 @@ private fun ActivityTracking(
     val days = routine.retainedDays
     val toFixLine = stringResource(R.string.activity_settings_to_fix)
     val lines = listOf(daySummary(ExercisesADay.last, ExercisesADay.last * SetsAnExercise.last), toFixLine)
-    EditorGroup(stringResource(R.string.activity_settings_routine)) {
+    EditorGroup(
+        stringResource(R.string.activity_settings_routine),
+        Modifier.revealSetting(R.string.activity_settings_routine, R.string.activity_settings_add_day, R.string.activity_settings_remove_routine),
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             days.forEachIndexed { index, day ->
                 key(day.id) {
@@ -628,7 +650,7 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
     val kg = stringResource(draft.edited.weightUnit.symbol)
     val refused = ExerciseNumber.entries.any { draft.numberRefused(exercise.id, it) }
     MomentumPopOut(open = open || refused, onClose = { if (!refused) open = false }) {
-        Column(modifier = Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier = Modifier.revealNamedSetting(exercise.label).testTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val stackButtons = maxWidth < 320.dp * LocalDensity.current.fontScale
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

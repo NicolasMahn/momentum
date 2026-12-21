@@ -14,6 +14,8 @@ import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
+import de.nicolasmahn.momentum.feature.settings.ChecklistPage
+import de.nicolasmahn.momentum.feature.settings.SettingsSection
 import de.nicolasmahn.momentum.feature.settings.SetupReminders
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import java.time.LocalDate
@@ -49,6 +51,8 @@ internal interface TrackerView {
     val homeStatus: TrackerHomeStatus? get() = null
     val homeOrder: Int get() = 1000
     val settingsOrder: Int get() = homeOrder
+    /** Every tracker declares the controls inside its Settings page, including its own labels. */
+    val settingsSections: List<SettingsSection>
     val bankOrder: Int get() = homeOrder
     val bankTagName: String get() = "streak_$tagName"
     val statistics: TrackerStatistics? get() = null
@@ -137,6 +141,7 @@ internal class TrackerSettingsHost(
     private val saveWithAccess: (TrackerReminderRef, () -> ViewWrite, () -> ViewWrite) -> ViewWrite,
     /** Reopen this unsaved example entry in the same form that made it. */
     val exampleEntry: TrackerRef? = null,
+    val opensOn: ChecklistPage? = null,
 ) {
     fun setupReminders(typeId: TrackerTypeId) = SetupReminders(remindersAllowed, bedtime, daysOff) { id, label, checkpoint, tag, change ->
         val target = TrackerReminderRef(TrackerRef(typeId, id), checkpoint.id)

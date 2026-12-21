@@ -17,9 +17,11 @@ import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.measurement.MeasurementDayChange
 import de.nicolasmahn.momentum.feature.measurement.MeasurementScreen
+import de.nicolasmahn.momentum.feature.settings.ChecklistPage
 import de.nicolasmahn.momentum.feature.settings.MadeMeasurementSettingsPage
 import de.nicolasmahn.momentum.feature.settings.MeasurementSetup
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
+import de.nicolasmahn.momentum.feature.settings.settingsSections
 
 /** The measurement kind owns its screens, setup, settings and typed store connections. */
 internal class MeasurementTrackerModule(
@@ -52,6 +54,7 @@ internal class MeasurementTrackerModule(
                 }
             },
         ) {
+            override val settingsSections get() = configuration.settingsSections()
             override val statistics get() = statisticsIndex.facts(configuration)
             override val opensOnReminderDate = true
 
@@ -72,6 +75,7 @@ internal class MeasurementTrackerModule(
             @Composable
             override fun Settings(host: TrackerSettingsHost) {
                 MadeMeasurementSettingsPage(
+                    opensOn = host.opensOn ?: ChecklistPage.Look,
                     measurement = configuration,
                     today = host.today,
                     recordedDays = recordedDays(configuration),

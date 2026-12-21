@@ -3,6 +3,37 @@
     <string name="settings_search">Einstellungen durchsuchen</string>
     <string name="settings_search_clear">Suche löschen</string>
     <string name="settings_no_results">Keine passenden Einstellungen</string>
+
+    <!-- Search terms only. Results always show the label of the actual control. -->
+    <string name="settings_terms_colour">farben farbton palette color colour</string>
+    <string name="settings_terms_icon">symbole icon icons bild</string>
+    <string name="settings_terms_look">design darstellung anpassen stil</string>
+    <string name="settings_terms_name">umbenennen titel</string>
+    <string name="settings_terms_motif">motiv animation</string>
+    <string name="settings_terms_streak">belohnungen serie</string>
+    <string name="settings_terms_tokens">grenze maximum</string>
+    <string name="settings_terms_schedule">zeitplan häufigkeit wiederholen</string>
+    <string name="settings_terms_visibility">ausblenden einblenden sichtbar verstecken</string>
+    <string name="settings_terms_new">hinzufügen erstellen tracker</string>
+    <string name="settings_terms_reminders">erinnerung erinnerungen benachrichtigungen mitteilungen</string>
+    <string name="settings_terms_time">zeit uhr stunde minute</string>
+    <string name="settings_terms_alarms">exakte alarme berechtigung</string>
+    <string name="settings_terms_wake">wecker aufwachen ersatzzeit</string>
+    <string name="settings_terms_holiday">ferien abwesenheit frei</string>
+    <string name="settings_terms_sick">krankheit krankmeldung</string>
+    <string name="settings_terms_backup">backups datensicherung speichern export aufbewahrung</string>
+    <string name="settings_terms_restore">import importieren zurückspielen</string>
+    <string name="settings_terms_language">englisch deutsch language</string>
+    <string name="settings_terms_gps">strecke standort karte</string>
+    <string name="settings_terms_duration">dauer minuten</string>
+    <string name="settings_terms_km">km</string>
+    <string name="settings_terms_miles">mi</string>
+    <string name="settings_terms_pounds">lb lbs</string>
+    <string name="settings_terms_kilograms">kg</string>
+    <string name="settings_terms_weekly_goal">wochenziel wöchentlich ziel ziele</string>
+    <string name="settings_terms_abstinence">wochenziel verzicht verzichten</string>
+    <string name="settings_terms_trend">diagramm durchschnitt kurve</string>
+
     <string name="settings_language_title">Sprache</string>
     <string name="settings_language_system">Systemsprache</string>
 

@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.about
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,8 @@ import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumCard
 
+internal fun Context.appVersion(): String? = packageManager.getPackageInfo(packageName, 0).versionName
+
 /**
  * What Settings' last entry opens: the version a bug report names, the privacy policy, who offers
  * the app, and every open-source component the app ships with the license it comes under. A component opens its page
@@ -38,7 +41,7 @@ internal fun AboutPage(onOpenPrivacy: () -> Unit, onOpenLegalNotice: () -> Unit,
     val context = LocalContext.current
     // Read where it is shown: the list is a few kilobytes inside the app, opened once for the page.
     val components = remember(context) { context.openSourceComponents() }
-    val version = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+    val version = remember(context) { context.appVersion() }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (version != null) {

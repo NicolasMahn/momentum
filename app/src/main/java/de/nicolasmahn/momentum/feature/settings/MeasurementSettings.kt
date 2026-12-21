@@ -294,7 +294,7 @@ internal fun MeasurementUnitPart(
  * Any other unit is still typed. They are symbols, not words, so they are not string resources;
  * a unit is shown as typed in every language.
  */
-private val SuggestedMeasurementUnits = listOf("cm", "kg", "%", "km", "min", "bpm", "in", "lb")
+internal val SuggestedMeasurementUnits = listOf("cm", "kg", "%", "km", "min", "bpm", "in", "lb")
 
 /**
  * The unit field's list: no unit first, then [SuggestedMeasurementUnits]. Each option is tagged
@@ -331,7 +331,7 @@ private val TrendDayChoices = listOf(7, 14, 21, 28)
  */
 @Composable
 internal fun MeasurementTrendChoice(trendDays: Int, testTag: String, onChoose: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.revealSetting(R.string.measurement_settings_trend), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(R.string.measurement_settings_trend),
             style = MaterialTheme.typography.titleSmall,

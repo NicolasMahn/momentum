@@ -273,6 +273,7 @@ internal fun ChecklistEditor(
     onUnsavedWorkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
+    opensOn: ChecklistPage? = null,
 ) {
     val state = rememberSaveable(checklist.id, saver = ChecklistDraft.Saver) { ChecklistDraft(checklist) }
     state.follow(checklist)
@@ -282,7 +283,7 @@ internal fun ChecklistEditor(
         state.edit(change, today, recordedDates).also { error = if (it) null else R.string.checklist_error_save_failed }
 
     // A checklist without an item is of no use until it has one, so its page opens where that is added.
-    val initialPart = if (!checklist.isInUse(today)) ChecklistPage.Items else ChecklistPage.Look
+    val initialPart = opensOn ?: if (!checklist.isInUse(today)) ChecklistPage.Items else ChecklistPage.Look
     var page by rememberSaveable(checklist.id) { mutableStateOf(initialPart) }
     var confirmingDelete by rememberSaveable(checklist.id) { mutableStateOf(false) }
     val typedText = stringResource(R.string.settings_typed_text_pending)
@@ -618,7 +619,7 @@ private fun CheckpointGroup(
     // it is said missing once it was typed in, and until then Next says what it waits for.
     var typedIn by rememberSaveable(checkpoint.id) { mutableStateOf(checkpoint.label != null) }
     Column(
-        modifier = Modifier.testTag("${tag}_group"),
+        modifier = Modifier.revealNamedSetting(checkpoint.label).testTag("${tag}_group"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -679,7 +680,7 @@ private fun CheckpointEditor(
 ) {
     val tag = "checklist_editor_checkpoint_${checkpoint.id}"
     Column(
-        modifier = Modifier.testTag(tag),
+        modifier = Modifier.revealNamedSetting(checkpoint.label).testTag(tag),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (several) {
@@ -873,7 +874,7 @@ private fun ItemEditor(
     var expanded by rememberSaveable(item.id) { mutableStateOf(false) }
     MomentumPopOut(open = expanded, onClose = { expanded = false }) {
         Column(
-            modifier = Modifier.testTag("checklist_editor_item_${item.id}"),
+            modifier = Modifier.revealNamedSetting(item.label).testTag("checklist_editor_item_${item.id}"),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (LocalCreatingTracker.current) {
@@ -1018,11 +1019,13 @@ private fun ExceptionsOnlyGroup(
     onEdit: (ChecklistEdit) -> Boolean,
 ) {
     if (items.isEmpty()) return
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    val requested = LocalSettingToReveal.current?.id == R.string.checklist_editor_exceptions_only
+    var expanded by rememberSaveable { mutableStateOf(requested) }
     val chosen = items.filter { it.exceptionsOnly.on(today) }
     MomentumPopOut(open = expanded, onClose = { expanded = false }) {
         MomentumDisclosure(
             label = stringResource(R.string.checklist_editor_advanced),
+            modifier = Modifier.revealSetting(R.string.checklist_editor_advanced, R.string.checklist_editor_exceptions_only),
             expanded = expanded,
             onExpandedChange = { expanded = it },
             testTag = "checklist_editor_advanced",
@@ -1803,7 +1806,12 @@ internal fun AddField(
  */
 @Composable
 internal fun IconPicker(selected: ViewIcon, testTag: String, icons: List<ViewIcon> = ViewIcon.entries, onSelect: (ViewIcon) -> Unit) {
-    EditorGroup(stringResource(R.string.checklist_editor_icon)) { IconGrid(selected, testTag, icons, onSelect = onSelect) }
+    EditorGroup(
+        stringResource(R.string.checklist_editor_icon),
+        Modifier.revealSetting(R.string.checklist_editor_icon, R.string.checklist_editor_icons_more, selected.labelRes),
+    ) {
+        IconGrid(selected, testTag, icons, onSelect = onSelect)
+    }
 }
 
 /**
@@ -1823,8 +1831,9 @@ internal fun IconGrid(
     // rows. A persistent picker keeps its order and opens far enough to show the current choice.
     val choices = if (compact && selected != null) listOf(selected) + (icons - selected) else icons
     val first = choices.take((if (compact) columns else PickerColumns) * IconPreviewRows)
+    val showAll = LocalSettingToReveal.current?.id == R.string.checklist_editor_icons_more
     var all by if (compact) remember(testTag) { mutableStateOf(false) }
-    else rememberSaveable(testTag) { mutableStateOf(selected != null && selected !in first) }
+    else rememberSaveable(testTag) { mutableStateOf(showAll || selected != null && selected !in first) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         IconTiles(if (all) choices else first, columns, selected, testTag, onSelect)
         if (choices.size > first.size) {
@@ -1861,8 +1870,13 @@ private fun IconTiles(icons: List<ViewIcon>, columns: Int, selected: ViewIcon?, 
 /** The colors a view can wear ([PickerHues]), each tile showing its own; a tile is tagged `<testTag>_hue_<id>`. */
 @Composable
 internal fun HuePicker(selected: ViewHue, testTag: String, onSelect: (ViewHue) -> Unit) {
-    var all by rememberSaveable(testTag) { mutableStateOf(selected.isDeep) }
-    EditorGroup(stringResource(R.string.checklist_editor_hue)) {
+    val showAll = LocalSettingToReveal.current?.id == R.string.checklist_editor_hues_more
+    var all by rememberSaveable(testTag) { mutableStateOf(selected.isDeep || showAll) }
+    // The full palette can be taller than a phone. Keep its selected swatch above Save.
+    val target = Modifier.revealSetting(
+        R.string.checklist_editor_hue, R.string.checklist_editor_hues_more, selected.labelRes,
+    )
+    EditorGroup(stringResource(R.string.checklist_editor_hue), if (selected.isDeep) Modifier else target) {
         WithPickerColumns { columns ->
             MomentumTileGrid(if (all) PickerHues else ViewHue.starters, columns) { hue, tileModifier ->
                 val accent = hue.momentumHue.viewColors().accent
@@ -1870,7 +1884,7 @@ internal fun HuePicker(selected: ViewHue, testTag: String, onSelect: (ViewHue) -
                     label = stringResource(hue.labelRes),
                     selected = hue == selected,
                     onClick = { onSelect(hue) },
-                    modifier = tileModifier,
+                    modifier = if (hue == selected && selected.isDeep) tileModifier.then(target) else tileModifier,
                     accent = accent,
                     swatch = accent,
                     oneLine = true,
@@ -1891,8 +1905,8 @@ internal fun HuePicker(selected: ViewHue, testTag: String, onSelect: (ViewHue) -
 
 /** One setting under its title, as every page whose look is a setting groups them. */
 @Composable
-internal fun EditorGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+internal fun EditorGroup(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GroupTitle(title)
         content()
     }
@@ -2090,7 +2104,7 @@ private fun WithPickerColumns(content: @Composable (Int) -> Unit) {
  */
 @Composable
 internal fun MoFlavorPicker(selected: MoMotif?, motifs: List<MoMotif>, testTag: String, watched: Boolean = true, onChoose: (MoMotif?) -> Unit) {
-    EditorGroup(stringResource(R.string.checklist_editor_motif)) {
+    EditorGroup(stringResource(R.string.checklist_editor_motif), Modifier.revealSetting(R.string.checklist_editor_motif)) {
         Column(verticalArrangement = Arrangement.spacedBy(MomentumChoiceTileDefaults.Spacing)) {
             // Plain is Mo as he is, not a motif, so it stands alone above the motifs.
             MomentumChoiceTileRow {
@@ -2130,7 +2144,7 @@ internal const val MotifColumns = 3
 internal val PickerHues: List<ViewHue> = ViewHue.starters + ViewHue.entries.filter { it.isDeep }
 
 @get:StringRes
-private val ViewHue.labelRes: Int
+internal val ViewHue.labelRes: Int
     get() = when (this) {
         ViewHue.Orange -> R.string.checklist_hue_orange
         ViewHue.Yellow -> R.string.checklist_hue_yellow

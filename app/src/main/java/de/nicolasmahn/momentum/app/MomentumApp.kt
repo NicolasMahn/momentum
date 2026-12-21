@@ -214,6 +214,7 @@ import de.nicolasmahn.momentum.feature.settings.LocalRecordsExist
 import de.nicolasmahn.momentum.feature.settings.LocalExampleDraft
 import de.nicolasmahn.momentum.feature.settings.SettingsPage
 import de.nicolasmahn.momentum.feature.settings.SettingsSearchField
+import de.nicolasmahn.momentum.feature.settings.SettingsStart
 import de.nicolasmahn.momentum.feature.settings.parentPage
 import de.nicolasmahn.momentum.persistence.hasRecords
 import de.nicolasmahn.momentum.persistence.isUntouched
@@ -571,6 +572,9 @@ internal fun MomentumApp(
     var reviewingSetup by rememberSaveable(inSettings) { mutableStateOf(examplePreview != null) }
     // Keep the search while editing a result. A language change replaces the labels it matched.
     var settingsQuery by rememberSaveable(inSettings, currentLocale()) { mutableStateOf<String?>(null) }
+    // A direct result can skip its parent. The editor saves its own position after opening.
+    var directResultKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var settingsStart by remember { mutableStateOf(SettingsStart()) }
     val openTracker = storedTarget.tracker?.let(modules::view)
     val dayTracker = when (selectedScreen) {
         AppDestination.Activity -> ActivityTrackerRef
@@ -604,6 +608,10 @@ internal fun MomentumApp(
         if (timeSessions.note?.let { target.isAt(timeTarget(it.viewId)) } != true) timeSessions.dismissNote()
         selectedChecklistId = target.checklistId
         selectedLoggedViewId = target.loggedViewId
+        if (selectedSettingsPage != target.pageKey) {
+            directResultKey = null
+            settingsStart = SettingsStart()
+        }
         selectedSettingsPage = target.pageKey
         selectedTrackerType = target.tracker?.type?.value
         selectedTrackerId = target.tracker?.id
@@ -670,6 +678,7 @@ internal fun MomentumApp(
         }
         if (selectedScreenName != AppDestination.SettingsPage.name) return NavigationTarget(AppDestination.Home)
         returnFromEdit()?.let { return it }
+        if (directResultKey != null && selectedSettingsPage == directResultKey) return NavigationTarget(AppDestination.Settings)
         if (addingFromHome && selectedSettingsPage == SettingsPage.NewView.key) return NavigationTarget(AppDestination.Home)
         val parent = selectedSettingsPage?.let(SettingsPage::fromKey)?.parentPage
         return parent?.let { NavigationTarget(AppDestination.SettingsPage, pageKey = it.key) } ?: NavigationTarget(AppDestination.Settings)
@@ -1214,6 +1223,12 @@ internal fun MomentumApp(
                                 page = settingsPage.takeIf { screen == AppDestination.SettingsPage },
                                 searchQuery = settingsQuery.takeIf { screen == AppDestination.Settings && !setupOverview },
                                 onOpenPage = { open(AppDestination.SettingsPage, page = it) },
+                                start = settingsStart,
+                                onOpenResult = { target, position ->
+                                    open(AppDestination.SettingsPage, page = target)
+                                    directResultKey = target.key
+                                    settingsStart = position
+                                },
                                 onClosePage = { closePage() },
                                 onFinishSetup = if (setupOverview) ({
                                     open(AppDestination.Home)
