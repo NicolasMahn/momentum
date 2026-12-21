@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.core.ui.theme.MomentumHues
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
@@ -37,6 +38,7 @@ import de.nicolasmahn.momentum.domain.time.withReading
 import de.nicolasmahn.momentum.domain.activity.withActivity
 import de.nicolasmahn.momentum.feature.checklist.momentumHue
 import de.nicolasmahn.momentum.feature.checklist.vector
+import de.nicolasmahn.momentum.feature.mo.MoNewsSeen
 import de.nicolasmahn.momentum.feature.weight.transcript
 import java.time.DayOfWeek
 import java.time.temporal.TemporalAdjusters
@@ -109,6 +111,8 @@ class TimerPresetLookTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun aRecoloredTimerWearsItsColorOnHomeAndOnTheTokenPage() {
         val today = currentHabitDate()
+        // The token earned last week can cover Home with its announcement on Monday.
+        MoNewsSeen(ApplicationProvider.getApplicationContext()).markSeen(today.toString())
         // An hour read in the week before this one, so its bank holds the token that week earned.
         val lastMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1)
         val read = AppState(timeLogs = listOf(TimeLog(ReadingTimeId, lastMonday.toString(), timestampMillis = 0, minutes = 60))).withWeight().withEating()
