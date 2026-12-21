@@ -13,7 +13,7 @@ import de.nicolasmahn.momentum.core.text.UiText
 internal val LocalSettingToReveal = staticCompositionLocalOf<SettingReveal?> { null }
 
 /** When the user changes tabs and comes back, the editor controls its own scroll position. */
-internal class SettingReveal(val label: UiText) {
+internal class SettingReveal(val label: UiText, val level: ActivitiesLevel) {
     val id = (label as? UiText.Resource)?.id
     private var pending = true
 

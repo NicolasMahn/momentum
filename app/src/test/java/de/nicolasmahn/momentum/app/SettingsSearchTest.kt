@@ -26,6 +26,7 @@ import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.newInstallationActivity
 import de.nicolasmahn.momentum.domain.care.testCareChecklist
+import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.measurement.testMadeMeasurement
 import de.nicolasmahn.momentum.domain.questions.testMadeQuestions
@@ -45,6 +46,7 @@ class SettingsSearchTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private val query get() = compose.onNodeWithTag("settings_query")
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val mood = testMadeMeasurement(label = "Mood", unit = "", step = "1")
     private val care = testCareChecklist()
@@ -87,7 +89,6 @@ class SettingsSearchTest {
     @Test
     fun openingAMatchKeepsTheFilterAndBackClosesItBeforeLeavingSettings() {
         val restoration = openSearch()
-        val query = compose.onNodeWithTag("settings_query")
         query.performTextReplacement("  oOD ")
         compose.onNodeWithTag("settings_group_activity").assertDoesNotExist()
         compose.onNodeWithTag("settings_new").assertDoesNotExist()
@@ -118,7 +119,6 @@ class SettingsSearchTest {
     @Test
     fun matchesShowTheKindOrNameThatWasFoundAndSkipRemovedActivities() {
         openSearch()
-        val query = compose.onNodeWithTag("settings_query")
         query.performTextReplacement("swimming")
         compose.onNodeWithTag("settings_no_results").assertExists()
         query.performTextReplacement("club")
@@ -138,7 +138,6 @@ class SettingsSearchTest {
             app = state.copy(substances = SubstanceSettings(), checklists = listOf(care.copy(items = emptyList()))),
             visibility = FeatureVisibilitySettings(hiddenTime = setOf(piano.id)),
         )
-        val query = compose.onNodeWithTag("settings_query")
         val colour = context.getString(R.string.checklist_editor_hue)
         query.performTextReplacement("color")
         compose.onAllNodesWithText(colour, useUnmergedTree = true).assertCountEquals(6)
@@ -171,9 +170,39 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun moreColorExpandsThePalette() {
+        openSearch()
+        query.performTextReplacement("more color")
+        compose.onNodeWithTag("settings_group_activity").assertTextContains("More colours")
+        click("settings_group_activity")
+        compose.onNodeWithTag("feature_settings_hue_berry").assertExists()
+    }
+
+    @Test
+    fun daysAWeekOpensTheRegularWeekUnlessTheQueryAsksAboutHolidays() {
+        openSearch()
+        query.performTextReplacement("days a week")
+        click("settings_group_activity")
+        compose.onNodeWithTag("feature_settings_tab_week").assertIsSelected()
+        click("top_back")
+        query.performTextReplacement("days a week on holiday")
+        click("settings_group_activity")
+        compose.onNodeWithTag("feature_settings_tab_streak").assertIsSelected()
+    }
+
+    @Test
+    fun weeklyOnlyChecklistsHaveNoOnlyLogMissesControl() {
+        val weekly = care.copy(items = care.items.map { it.copy(target = ChecklistTarget.PerWeek(2)) })
+        openSearch(state.copy(checklists = listOf(weekly)))
+        for (text in listOf("advanced", "only log misses")) {
+            query.performTextReplacement(text)
+            compose.onNodeWithTag("settings_group_checklist_${care.id}").assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun iconsListsTheEditableControlsBeforeTheLibraryLicenceAndBothCanOpen() {
         openSearch()
-        val query = compose.onNodeWithTag("settings_query")
         query.performTextReplacement("icons")
         val icon = context.getString(R.string.checklist_editor_icon)
         val licenses = context.getString(R.string.about_licenses_title)
@@ -189,7 +218,6 @@ class SettingsSearchTest {
     @Test
     fun matchesOpenTheirTabAndRespectTheDraftAndTheRestoredSelection() {
         val restore = openSearch()
-        val query = compose.onNodeWithTag("settings_query")
         query.performTextReplacement("trned mood")
         click("settings_group_measurement_${mood.id}")
         compose.onNodeWithTag("measurement_settings_tab_unit").assertIsSelected()
@@ -216,7 +244,6 @@ class SettingsSearchTest {
     @Test
     fun userEnteredNamesLeadToTheSectionThatOwnsThem() {
         openSearch()
-        val query = compose.onNodeWithTag("settings_query")
         query.performTextReplacement("brush teeth")
         click("settings_group_checklist_${care.id}")
         compose.onNodeWithTag("checklist_editor_tab_items").assertIsSelected()
@@ -235,13 +262,13 @@ class SettingsSearchTest {
     }
 
     @Test
-    fun gpsOpensTheChosenSportAndSkipsRemovedOnes() {
+    fun sportResultsOpenOnlyTheChosenSportAndSkipRemovedOnes() {
         shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, true)
         val activity = requireNotNull(state.activity)
         val restoration = openSearch(state.copy(activity = activity.copy(
             activities = activity.activities + ListedActivity("bike", "Cycling", ViewIcon.Bicycle),
         )))
-        compose.onNodeWithTag("settings_query").performTextReplacement("gps")
+        query.performTextReplacement("gps")
         val gps = context.getString(R.string.activity_settings_route)
         compose.onNodeWithText("Running club · $gps").assertExists()
         compose.onNodeWithText("Swimming · $gps").assertDoesNotExist()
@@ -249,7 +276,14 @@ class SettingsSearchTest {
         compose.onNodeWithTag("feature_settings_activity_bike_route").assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithTag("settings_query").assertTextContains("gps")
+        query.assertTextContains("gps")
+        query.performTextReplacement("cycling icon")
+        click("settings_group_activity")
+        compose.onNodeWithTag("feature_settings_activity_bike_icons_more").assertExists()
+        click("feature_settings_up")
+        click("feature_settings_activity_club")
+        compose.onNodeWithTag("feature_settings_activity_club_name").assertExists()
+        compose.onNodeWithTag("feature_settings_activity_club_icons_more").assertDoesNotExist()
     }
 
     @Test
@@ -259,7 +293,6 @@ class SettingsSearchTest {
             testQuestion(id = "qn_energy", text = "How is your energy?", help = "Think about the afternoon"),
         ))
         openSearch(state.copy(questions = listOf(sleepWithHelp)))
-        val query = compose.onNodeWithTag("settings_query")
         query.performTextReplacement("afternoon")
         click("settings_group_questions_${sleepWithHelp.id}")
         compose.onNodeWithTag("questions_settings_question_qn_energy_help").assertIsDisplayed().assertIsNotFocused()
@@ -273,7 +306,6 @@ class SettingsSearchTest {
     @Test
     fun appControlsAndNestedLinksCanBeFoundWithoutPerformingTheAction() {
         val restore = openSearch()
-        val query = compose.onNodeWithTag("settings_query")
         query.performTextReplacement("tidy up")
         compose.onNodeWithTag("settings_open_backups").assertDoesNotExist()
         query.performTextReplacement("back up now")
@@ -312,11 +344,13 @@ class SettingsSearchTest {
     @Config(qualifiers = "de-rDE")
     fun aGermanTypoFindsTheGermanControlAndKeepsThePersonalTitle() {
         openSearch()
-        val query = compose.onNodeWithTag("settings_query")
         query.performTextReplacement("Frabe Mood")
         compose.onNodeWithTag("settings_group_measurement_${mood.id}").assertTextContains("Mood").assertTextContains("Farbe")
         compose.onNodeWithTag("settings_group_activity").assertDoesNotExist()
         query.performTextReplacement("weckziet")
         compose.onNodeWithTag("settings_open_sleep").assertTextContains("Weckzeit")
+        query.performTextReplacement("Woche")
+        click("settings_group_activity")
+        compose.onNodeWithTag("feature_settings_tab_week").assertIsSelected()
     }
 }

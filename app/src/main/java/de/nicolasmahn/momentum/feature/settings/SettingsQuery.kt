@@ -24,18 +24,20 @@ internal class SettingsQuery(text: String) {
                 val tokens = label.foldForSearch().split(' ')
                 IntArray(words.size) { i -> tokens.maxOf { token -> wordScore(words[i], token) } }
             }
+            var addsWord = false
             var improves = false
             var matches = 0
             hits.forEachIndexed { i, score ->
                 if (score > 0) matches++
                 if (score > best[i]) {
+                    if (best[i] == 0) addsWord = true
                     best[i] = score
                     improves = true
                 }
             }
-            // “Timer colour” needs both labels. “More colours” has one label that fits both
-            // words, even if Colour and More icons each matched a word earlier.
-            if (improves || matches > coverage) {
+            // A new word can point from a tracker to its control. A better match for just
+            // “goal” in “Clear goal” must not displace a label covering “weekly goal”.
+            if (addsWord || matches > coverage || (matches == coverage && improves)) {
                 field = index
                 coverage = matches
             }

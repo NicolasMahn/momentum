@@ -172,8 +172,8 @@ internal fun ActivitiesPart(
     val shown = level.shownIn(view)
     // A search can enter halfway down the hierarchy. Back retraces that jump. The explicit
     // up button always follows the hierarchy, even on the first page of a search.
-    val fromSearch = LocalSettingToReveal.current != null
-    var entry by rememberSaveable { mutableStateOf(shown.path.takeIf { fromSearch }) }
+    val requested = LocalSettingToReveal.current
+    var entry by rememberSaveable { mutableStateOf(requested?.level?.path) }
     fun up() {
         if (shown.path == entry) entry = null
         onLevel(shown.up)
@@ -210,6 +210,7 @@ internal fun ActivitiesPart(
             ActivityPage(
                 view = view,
                 activity = requireNotNull(view.activity(shown.activityId)),
+                openIcon = shown.path == entry && requested?.id == R.string.checklist_editor_icon,
                 draft = draft,
                 named = named,
                 testTag = testTag,
@@ -430,6 +431,7 @@ internal fun ActivityNameRow(
 private fun ActivityPage(
     view: ActivityConfiguration,
     activity: ListedActivity,
+    openIcon: Boolean,
     draft: ActivitySettingsDraft,
     named: NamedActivityIds,
     testTag: String,
@@ -438,8 +440,7 @@ private fun ActivityPage(
 ) {
     val tag = "${testTag}_activity_${activity.id}"
     val key = activityKey(activity.id)
-    val showIcon = LocalSettingToReveal.current?.id == R.string.checklist_editor_icon
-    var showingIcon by rememberSaveable(activity.id) { mutableStateOf(showIcon) }
+    var showingIcon by rememberSaveable(activity.id) { mutableStateOf(openIcon) }
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         ActivityNameRow(
             icon = activity.icon,

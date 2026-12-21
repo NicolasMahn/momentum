@@ -31,6 +31,7 @@ class SettingsQueryTest {
         assertNull(query.match(listOf("Evening reading", "Reminders")))
         assertEquals(0, SettingsQuery("  oOD ").match(listOf("Mood", "Measurement"))?.field)
         assertEquals(3, SettingsQuery("more colors").match(listOf("Reading", "Colour colors", "More icons", "More colours"))?.field)
+        assertEquals(1, SettingsQuery("weekly goal").match(listOf("Substances", "Weekly goals", "Clear goal"))?.field)
     }
 
     @Test

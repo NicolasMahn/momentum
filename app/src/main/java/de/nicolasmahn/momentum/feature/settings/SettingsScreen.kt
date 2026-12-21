@@ -967,7 +967,7 @@ internal fun SettingsScreen(
             ) {
                 CompositionLocalProvider(
                     LocalCompactActions provides sidebar,
-                    LocalSettingToReveal provides remember(page, start) { start.field?.let(::SettingReveal) },
+                    LocalSettingToReveal provides remember(page, start) { start.field?.let { SettingReveal(it, start.level) } },
                     content = content,
                 )
             }

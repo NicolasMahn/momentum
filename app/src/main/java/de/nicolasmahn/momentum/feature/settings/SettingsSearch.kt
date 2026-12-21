@@ -82,8 +82,8 @@ internal class SettingsSearch(text: String, private val resources: Resources) {
 /** Alternative words point at the actual control. They are never used as result captions. */
 @StringRes
 private fun searchTerms(@StringRes label: Int): Int? = when (label) {
-    R.string.checklist_editor_hue -> R.string.settings_terms_colour
-    R.string.checklist_editor_icon -> R.string.settings_terms_icon
+    R.string.checklist_editor_hue, R.string.checklist_editor_hues_more -> R.string.settings_terms_colour
+    R.string.checklist_editor_icon, R.string.checklist_editor_icons_more -> R.string.settings_terms_icon
     R.string.checklist_editor_tab_look -> R.string.settings_terms_look
     R.string.checklist_editor_name -> R.string.settings_terms_name
     R.string.checklist_editor_motif -> R.string.settings_terms_motif

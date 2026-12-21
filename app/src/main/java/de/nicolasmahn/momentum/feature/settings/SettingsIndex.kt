@@ -73,6 +73,9 @@ internal fun ChecklistConfiguration.settingsSections(today: LocalDate): List<Set
     } else {
         listOf(uiText(R.string.checklist_editor_rhythm_daily), uiText(R.string.checklist_editor_rhythm_weekly))
     }
+    val advanced = if (itemsThatCanLogOnlyMisses(today).isEmpty()) emptyList() else listOf(
+        uiText(R.string.checklist_editor_advanced), uiText(R.string.checklist_editor_exceptions_only),
+    )
     return listOf(
         look(icon, hue, motif = true),
         SettingsSection(
@@ -85,8 +88,8 @@ internal fun ChecklistConfiguration.settingsSections(today: LocalDate): List<Set
         ),
         reminders(checkpoints),
         streak(
-            R.string.checklist_editor_every_kept_days, R.string.checklist_editor_advanced, R.string.checklist_editor_exceptions_only,
-            R.string.checklist_editor_away_lower, R.string.checklist_editor_away_times, names = items,
+            R.string.checklist_editor_every_kept_days, R.string.checklist_editor_away_lower,
+            R.string.checklist_editor_away_times, names = advanced + items,
         ),
         Delete,
     )
@@ -170,17 +173,18 @@ internal fun activitySections(activity: ActivityConfiguration?, gps: Boolean): L
                 ))
             }
         }
-        add(streak(
-            R.string.settings_steps, R.string.settings_add_step, R.string.activity_settings_step_days, R.string.activity_settings_step_tokens_at_days,
-            R.string.activity_settings_away_days, R.string.activity_settings_away_lower,
-        ))
     }
+    // On a tie, “Days a week” opens Week before “Days a week on holiday” on Streak.
     add(SettingsSection(
         ChecklistPage.Reminders, R.string.settings_reminder_workout, R.string.settings_send_test,
         names = if (activity == null) emptyList() else listOf(
             uiText(R.string.activity_settings_week_part), uiText(R.string.activity_settings_days_a_week),
             uiText(R.string.activity_settings_planned), uiText(R.string.activity_settings_any_activity),
         ),
+    ))
+    if (activity != null) add(streak(
+        R.string.settings_steps, R.string.settings_add_step, R.string.activity_settings_step_days, R.string.activity_settings_step_tokens_at_days,
+        R.string.activity_settings_away_days, R.string.activity_settings_away_lower,
     ))
 }
 
