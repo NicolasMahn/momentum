@@ -29,17 +29,14 @@ import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
-import de.nicolasmahn.momentum.core.ui.MomentumCard
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteBetaPill
-import de.nicolasmahn.momentum.feature.logactivity.route.RouteExample
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecordingService
 
 /**
  * In the picker an existing routine opens its editor. In that editor its days are already visible.
  * Where [onRecordRoute] is given, the activity can be recorded with GPS: a switch as the duration's
- * is, marked as beta, and while it is on, the pictures a recording gives under it. The switch is
- * tagged `<testTag>_route` and the pictures `<testTag>_route_example`.
+ * is, marked as beta and tagged `<testTag>_route`.
  */
 @Composable
 internal fun ActivityOptions(
@@ -99,10 +96,6 @@ internal fun ActivityOptions(
                 beta = true,
             ) {
                 Switch(checked = activity.recordsRoute, onCheckedChange = null)
-            }
-            // Drawn, on a ground of its own as a chart has: the page asks the map server for nothing.
-            if (activity.recordsRoute) MomentumCard(Modifier.fillMaxWidth()) {
-                RouteExample(modifier = Modifier.padding(12.dp), testTag = "${testTag}_route_example")
             }
         }
     }

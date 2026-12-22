@@ -218,7 +218,6 @@
     <string name="activity_settings_route">GPS-Aufzeichnung</string>
     <string name="activity_route_beta">Beta</string>
     <string name="activity_settings_route_beta">GPS-Aufzeichnung, Beta</string>
-    <string name="activity_route_example">Beispiel einer Aufzeichnung: der Weg auf einer Karte und die Geschwindigkeit als Balken.</string>
     <string name="activity_settings_units">Einheiten</string>
     <string name="activity_settings_distance_unit">Strecke</string>
     <string name="activity_settings_distance_km">Kilometer</string>
