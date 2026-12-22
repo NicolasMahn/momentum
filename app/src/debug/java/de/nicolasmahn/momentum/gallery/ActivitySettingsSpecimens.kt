@@ -276,7 +276,7 @@ private fun ActivityConfiguration.withLongList(): ActivityConfiguration {
 private fun ActivityConfiguration.withWeightlessExercise(): ActivityConfiguration =
     applyingEdits(listOf(ActivityEdit.SetExerciseNumbers("bench_press", sets = 3, reps = 8..10, weight = null, startReps = 10)), requireNotNull(parseDateKey(FixtureTodayKey)).minusWeeks(1))
 
-/** Cycling recorded with GPS: its switch on, wearing the beta pill, over the pictures a recording gives. A device without GPS shows neither. */
+/** Cycling recorded with GPS: its switch on, wearing the beta pill. A device without GPS shows no switch. */
 private fun ActivityConfiguration.withGpsRecording(): ActivityConfiguration =
     applyingEdits(listOf(ActivityEdit.SetActivityRecordsRoute(CyclingActivityId, true)), requireNotNull(parseDateKey(FixtureTodayKey)).minusWeeks(1))
 

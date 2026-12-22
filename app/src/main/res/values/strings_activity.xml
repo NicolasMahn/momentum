@@ -265,8 +265,6 @@
     <!-- The pill beside GPS recording while it is still being tried out, and what TalkBack says of the switch that wears it. -->
     <string name="activity_route_beta">Beta</string>
     <string name="activity_settings_route_beta">GPS recording, beta</string>
-    <!-- What TalkBack says of the two pictures under the GPS recording switch. -->
-    <string name="activity_route_example">Example of a recording: the route on a map and the speed as bars.</string>
     <!-- Under the list of activities: the units Activity speaks in, about every activity alike. -->
     <string name="activity_settings_units">Units</string>
     <string name="activity_settings_distance_unit">Distance</string>

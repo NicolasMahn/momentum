@@ -404,12 +404,11 @@ class ActivityPartsTest {
 
     /**
      * GPS recording is an activity's own switch beside its routine and its duration, marked as
-     * beta. On, the pictures a recording gives stand under it and the list's row says so; it goes
-     * with a routine or without one, which is the person's to judge. A phone without GPS offers
-     * none.
+     * beta. On, the list's row says so; it goes with a routine or without one, which is the
+     * person's to judge. A phone without GPS offers none.
      */
     @Test
-    fun gpsRecordingIsSwitchedOnBesideARoutineAndShowsItsPictures() {
+    fun gpsRecordingIsSwitchedOnBesideARoutineOrWithoutOne() {
         val packages = shadowOf(RuntimeEnvironment.getApplication().packageManager)
         packages.setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, true)
         showScrolling()
@@ -417,13 +416,10 @@ class ActivityPartsTest {
         activities(draft, ActivitiesLevel.Activity("cycling"))
         val cycling = "${tag}_activity_cycling"
         compose.onNodeWithTag("${cycling}_route").assertIsOff().assertContentDescriptionEquals("Cycling, GPS recording, beta")
-        compose.onNodeWithTag("${cycling}_route_example").assertDoesNotExist()
 
         click("${cycling}_route")
         assertEquals(listOf(ActivityEdit.SetActivityRecordsRoute("cycling", true)), draft.edits)
         compose.onNodeWithTag("${cycling}_route").assertIsOn()
-        // Two pictures and no number; TalkBack is told what they show.
-        compose.onNodeWithTag("${cycling}_route_example").assertContentDescriptionEquals("Example of a recording: the route on a map and the speed as bars.")
         compose.onNodeWithTag("${cycling}_add_routine").assertExists()
         back()
         compose.onNodeWithTag(cycling).assertTextEquals("Cycling", "GPS recording")
@@ -437,12 +433,10 @@ class ActivityPartsTest {
         click(cycling)
         click("${cycling}_route")
         assertFalse(draft.edited.activity("cycling")!!.recordsRoute)
-        compose.onNodeWithTag("${cycling}_route_example").assertDoesNotExist()
 
         packages.setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, false)
         activities(ActivitySettingsDraft(draft.edited, today), ActivitiesLevel.Activity("gym"))
         compose.onNodeWithTag("${tag}_activity_gym_route").assertDoesNotExist()
-        compose.onNodeWithTag("${tag}_activity_gym_route_example").assertDoesNotExist()
     }
 
     /** A routine given while an activity is made stays a step of making it: up from its day is that step, across process death too. */
