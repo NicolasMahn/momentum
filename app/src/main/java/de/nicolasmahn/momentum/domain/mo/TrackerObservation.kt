@@ -52,7 +52,7 @@ data class TrackerObservation(
     val owedActionKeysOn: ((LocalDate) -> Set<String>)? = null,
     /** A Mo-enrolled tracker may announce its factual weekly goal when this policy opts in. */
     val celebratesWeeklyGoal: Boolean = false,
-    /** A check-in completed today for a finished day. Only that day owns the result. */
+    /** The finished day that satisfies today's check-in, even if the entry was made earlier. */
     val answeredCheckInFor: LocalDate? = null,
 ) {
     internal fun latestActionToday(today: LocalDate): Long? = recordedAt[answeredCheckInFor ?: today]
