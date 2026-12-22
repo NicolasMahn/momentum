@@ -224,7 +224,7 @@
     <string name="activity_settings_distance_mi">Meilen</string>
     <string name="activity_settings_distance_unit_help">Infos zur Streckeneinheit</string>
     <string name="activity_settings_distance_unit_title">Streckeneinheiten</string>
-    <string name="activity_settings_distance_unit_note">Wenn du auf Meilen umstellst, werden %1$s\u00a0km als %2$s\u00a0mi angezeigt. Auch für frühere Strecken siehst du die Geschwindigkeit in mph und die Zeit pro Meile.</string>
+    <string name="activity_settings_distance_unit_note">Wenn du auf Meilen umstellst, werden %1$s\u00a0km als %2$s\u00a0mi angezeigt, auch bei früheren Strecken. Du siehst dann die Geschwindigkeit in mph und die Zeit pro Meile.</string>
     <string name="activity_settings_weight_unit">Gewichte</string>
     <string name="activity_settings_weight_kg">Kilogramm</string>
     <string name="activity_settings_weight_lb">Pfund</string>

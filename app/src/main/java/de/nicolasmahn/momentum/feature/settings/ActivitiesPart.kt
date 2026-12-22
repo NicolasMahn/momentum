@@ -312,7 +312,7 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
  * The units Activity speaks in. They are about every activity alike, so they stand under the list
  * and on no activity's page: what a route's distance and speed are measured in, which changes how
  * every route reads, and the word beside a routine's weights, which changes no number. A choice
- * is tagged `<testTag>_distance_<unit>` or `<testTag>_weight_<unit>`.
+ * is tagged `<testTag>_distance_<unit>` or `<testTag>_weight_<unit>`. Help uses `help` in place of `<unit>`.
  */
 @Composable
 private fun UnitChoices(view: ActivityConfiguration, draft: ActivitySettingsDraft, testTag: String) {

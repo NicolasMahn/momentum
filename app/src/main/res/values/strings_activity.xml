@@ -272,7 +272,7 @@
     <string name="activity_settings_distance_mi">Miles</string>
     <string name="activity_settings_distance_unit_help">About distance units</string>
     <string name="activity_settings_distance_unit_title">Distance units</string>
-    <string name="activity_settings_distance_unit_note">Switching to miles shows a %1$s\u00a0km route as %2$s\u00a0mi. Speed and pace are converted too, even for past routes.</string>
+    <string name="activity_settings_distance_unit_note">Switching to miles shows %1$s\u00a0km as %2$s\u00a0mi, even on past routes. You’ll also see speed in mph and time per mile.</string>
     <string name="activity_settings_weight_unit">Weights</string>
     <string name="activity_settings_weight_kg">Kilograms</string>
     <string name="activity_settings_weight_lb">Pounds</string>
