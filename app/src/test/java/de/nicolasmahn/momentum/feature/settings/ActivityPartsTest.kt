@@ -31,12 +31,14 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
+import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
@@ -377,6 +379,34 @@ class ActivityPartsTest {
         type("${tag}_activity_cycling_name", "Bike")
         assertNoError("${tag}_activity_cycling_name")
         assertFalse(draft.heldBack)
+    }
+
+    @Test
+    fun unitHelpShowsOnlyTheRequestedExplanationAndKeepsUnsavedChoices() {
+        showScrolling()
+        val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
+        activities(draft)
+        val distance = compose.onNodeWithText(compose.activity.getString(R.string.activity_settings_distance_unit_note, "5", "3.11"))
+        val weights = compose.onNodeWithText(compose.activity.getString(R.string.activity_settings_weight_unit_note, "50"))
+        distance.assertDoesNotExist()
+        weights.assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("About distance units").performScrollTo().performClick()
+        distance.assertExists()
+        weights.assertDoesNotExist()
+        compose.onNodeWithText("Close").performClick()
+        distance.assertDoesNotExist()
+        assertTrue(draft.edits.isEmpty())
+
+        click("${tag}_distance_mi")
+        click("${tag}_weight_lb")
+        compose.onNodeWithContentDescription("About weight units").performScrollTo().performClick()
+        weights.assertExists()
+        distance.assertDoesNotExist()
+        compose.onNodeWithText("Close").performClick()
+        weights.assertDoesNotExist()
+        compose.onNodeWithTag("${tag}_distance_mi").assertIsSelected()
+        compose.onNodeWithTag("${tag}_weight_lb").assertIsSelected()
     }
 
     /** Under the list stand the units Activity speaks in: kilometres and kilograms until a person chooses miles or pounds. */

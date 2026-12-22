@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material3.Icon
@@ -55,6 +56,8 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
+import de.nicolasmahn.momentum.core.ui.MomentumDialog
+import de.nicolasmahn.momentum.core.ui.MomentumDialogAction
 import de.nicolasmahn.momentum.core.ui.MomentumDisclosure
 import de.nicolasmahn.momentum.core.ui.MomentumPopOut
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
@@ -77,6 +80,7 @@ import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
 import de.nicolasmahn.momentum.feature.logactivity.gym.symbol
 import de.nicolasmahn.momentum.feature.logactivity.lookOf
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecordingService
+import de.nicolasmahn.momentum.feature.logactivity.route.formatDistance
 
 /**
  * Where Activities stands: its list; a new activity being made, first its name and icon, then
@@ -308,7 +312,7 @@ private fun ActivityList(view: ActivityConfiguration, draft: ActivitySettingsDra
  * The units Activity speaks in. They are about every activity alike, so they stand under the list
  * and on no activity's page: what a route's distance and speed are measured in, which changes how
  * every route reads, and the word beside a routine's weights, which changes no number. A choice
- * is tagged `<testTag>_distance_<unit>` or `<testTag>_weight_<unit>`.
+ * is tagged `<testTag>_distance_<unit>` or `<testTag>_weight_<unit>`. Help uses `help` in place of `<unit>`.
  */
 @Composable
 private fun UnitChoices(view: ActivityConfiguration, draft: ActivitySettingsDraft, testTag: String) {
@@ -322,38 +326,64 @@ private fun UnitChoices(view: ActivityConfiguration, draft: ActivitySettingsDraf
     ) {
         UnitChoice(
             label = stringResource(R.string.activity_settings_distance_unit),
-            note = stringResource(R.string.activity_settings_distance_unit_note),
+            helpTitle = stringResource(R.string.activity_settings_distance_unit_title),
+            helpDescription = stringResource(R.string.activity_settings_distance_unit_help),
+            note = {
+                val locale = currentLocale()
+                val kilometers = 5.0
+                stringResource(
+                    R.string.activity_settings_distance_unit_note,
+                    formatMetricNumber(kilometers, locale),
+                    formatDistance(kilometers * DistanceUnit.Kilometers.meters, DistanceUnit.Miles, locale),
+                )
+            },
             options = DistanceUnit.entries,
             chosen = view.distanceUnit,
             name = { stringResource(if (it == DistanceUnit.Kilometers) R.string.activity_settings_distance_km else R.string.activity_settings_distance_mi) },
-            tag = { "${testTag}_distance_${it.storageId}" },
+            testTag = "${testTag}_distance",
+            id = DistanceUnit::storageId,
             onChoose = { draft.measureIn(it) },
         )
         UnitChoice(
             label = stringResource(R.string.activity_settings_weight_unit),
-            note = stringResource(R.string.activity_settings_weight_unit_note),
+            helpTitle = stringResource(R.string.activity_settings_weight_unit_title),
+            helpDescription = stringResource(R.string.activity_settings_weight_unit_help),
+            note = { stringResource(R.string.activity_settings_weight_unit_note, formatMetricNumber(50.0, currentLocale())) },
             options = WeightUnit.entries,
             chosen = view.weightUnit,
             name = { stringResource(if (it == WeightUnit.Kilograms) R.string.activity_settings_weight_kg else R.string.activity_settings_weight_lb) },
-            tag = { "${testTag}_weight_${it.storageId}" },
+            testTag = "${testTag}_weight",
+            id = WeightUnit::storageId,
             onChoose = { draft.weighIn(it) },
         )
     }
 }
 
-/** One unit to choose: what it is the unit of, the units side by side, and what choosing does. */
 @Composable
 private fun <T> UnitChoice(
     label: String,
-    note: String,
+    helpTitle: String,
+    helpDescription: String,
+    note: @Composable () -> String,
     options: List<T>,
     chosen: T,
     name: @Composable (T) -> String,
-    tag: (T) -> String,
+    testTag: String,
+    id: (T) -> String,
     onChoose: (T) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+    var showingHelp by rememberSaveable { mutableStateOf(false) }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = label, modifier = Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
+            SmallIconButton(
+                description = helpDescription,
+                icon = Icons.Outlined.Info,
+                enabled = true,
+                testTag = "${testTag}_help",
+                onClick = { showingHelp = true },
+            )
+        }
         MomentumChoiceTileRow {
             options.forEach { option ->
                 MomentumChoiceTile(
@@ -361,11 +391,19 @@ private fun <T> UnitChoice(
                     selected = option == chosen,
                     onClick = { onChoose(option) },
                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                    testTag = tag(option),
+                    testTag = "${testTag}_${id(option)}",
                 )
             }
         }
-        EditorNote(note)
+    }
+    if (showingHelp) {
+        val close = { showingHelp = false }
+        MomentumDialog(
+            onDismissRequest = close,
+            title = helpTitle,
+            message = note(),
+            confirm = MomentumDialogAction(text = stringResource(R.string.activity_settings_unit_close), onClick = close),
+        )
     }
 }
 

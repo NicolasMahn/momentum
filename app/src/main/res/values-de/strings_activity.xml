@@ -222,9 +222,14 @@
     <string name="activity_settings_distance_unit">Strecke</string>
     <string name="activity_settings_distance_km">Kilometer</string>
     <string name="activity_settings_distance_mi">Meilen</string>
-    <string name="activity_settings_distance_unit_note">Jede aufgezeichnete Strecke wird darin angezeigt, auch frühere.</string>
+    <string name="activity_settings_distance_unit_help">Infos zur Streckeneinheit</string>
+    <string name="activity_settings_distance_unit_title">Streckeneinheiten</string>
+    <string name="activity_settings_distance_unit_note">Wenn du auf Meilen umstellst, werden %1$s\u00a0km als %2$s\u00a0mi angezeigt, auch bei früheren Strecken. Du siehst dann die Geschwindigkeit in mph und die Zeit pro Meile.</string>
     <string name="activity_settings_weight_unit">Gewichte</string>
     <string name="activity_settings_weight_kg">Kilogramm</string>
     <string name="activity_settings_weight_lb">Pfund</string>
-    <string name="activity_settings_weight_unit_note">Die Änderung rechnet nichts um: Die Zahlen einer Routine bleiben, wie sie eingetragen wurden.</string>
+    <string name="activity_settings_weight_unit_help">Infos zur Gewichtseinheit</string>
+    <string name="activity_settings_weight_unit_title">Gewichtseinheiten</string>
+    <string name="activity_settings_weight_unit_note">Nur die Einheit ändert sich. Wenn du auf Pfund umstellst, steht in deinen Routinen und früheren Trainings %1$s\u00a0lb statt %1$s\u00a0kg.</string>
+    <string name="activity_settings_unit_close">Schließen</string>
 </resources>
