@@ -143,6 +143,19 @@ class SubstanceObservationProgressTest {
         assertEquals(none, recorded.substanceNoneDays.last())
     }
 
+    @Test fun loggingSomethingElseCannotConfirmAnUnfinishedDay() {
+        val coffee = SubstanceKind.COFFEE.id
+        val state = AppState(
+            substances = SubstanceSettings(tracked = setOf(kind.id, coffee))
+                .applyEdit(SubstanceEdit.SetWeeklyGoal(kind.id, StayAwayPlan.Daily), today)
+                .applyEdit(SubstanceEdit.SetExceptionsOnly(false), today),
+            substanceLogs = listOf(SubstanceLog("coffee", coffee, today.toString(), 1L)),
+        )
+        assertNull(evaluate(state).todayProgress()[ref])
+        assertNull(MoLedger.of(state, visibility, today).history(ref)[today])
+        assertEquals(MoStatus.Kept, MoLedger.of(state, visibility, today.plusDays(1)).history(ref)[today])
+    }
+
     @Test fun requiringALogLeavesAnUnrecordedStayingAwayDayOpen() {
         val emptyToday = state(SubstanceGoal.StayingAway, exceptionsOnly = false)
         val evaluation = evaluate(emptyToday)

@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.domain.mo
 
 import de.nicolasmahn.momentum.core.time.habitDate
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.DayProgress
 import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.holiday.DayRange
@@ -71,7 +72,7 @@ class SubstanceRecordDayTest {
         val joined = tracking.applyEdit(SubstanceEdit.SetStreak(true), sunday.minusWeeks(3))
         // Earlier versions stored a weekday selection independently of the logging switch.
         val existing = joined.copy(
-            stayingAway = joined.stayingAway.changedFrom(sunday.minusDays(6), setOf(cannabis)),
+            stayingAway = joined.stayingAway.changedFrom(sunday.minusDays(6), tracking.tracked),
             stayAwayTargets = joined.stayAwayTargets.changedFrom(sunday.minusDays(6), mapOf(cannabis to sundayOnly)),
         )
         val saved = AppStateJsonCodec.encodeSubstances(existing)
@@ -89,6 +90,11 @@ class SubstanceRecordDayTest {
         assertEquals(listOf(sunday), streak.history.filter { ref in it.coveredTrackers }.map { it.date })
         assertEquals(MoDayMark.NothingDue, streak.week.first())
         assertEquals(saved, AppStateJsonCodec.encodeSubstances(restored))
+        val daily = restored.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan.Daily), monday)
+        val reopened = AppStateJsonCodec.decodeSubstances(AppStateJsonCodec.encodeSubstances(daily))
+        assertEquals(daily, reopened)
+        assertEquals(setOf(cannabis), reopened.stayingAwayOn(monday))
+        assertTrue(reopened.isStayingAway(SubstanceKind.ALCOHOL.id))
     }
 
     @Test fun everyValidWeekdayAndCountCombinationChargesExactlyItsOwnDaysAcrossNewYear() {
@@ -166,6 +172,9 @@ class SubstanceRecordDayTest {
         assertEquals(MoDayMark.Frozen, after.history.single { it.date == monday }.mark)
         val confirmed = saveSubstanceNoneDay(state, sunday.toString(), 1L)
         val answered = moMood(confirmed, visibility, monday)
+        assertEquals(DayProgress(0, 1), answered.trackerProgress[ref])
+        assertTrue(ref in answered.missingTrackersToday)
+        assertFalse(ref in answered.keptTrackersToday)
         assertTrue(answered.tokensCover(ref))
         assertEquals(1, answered.trackerTokenRequirements[ref])
         assertTrue(answered.trackerStillOwed(ref).isEmpty())
@@ -183,6 +192,10 @@ class SubstanceRecordDayTest {
         val kept = moMood(confirmed, visibility, monday)
         assertEquals(MoDayMark.Perfect, kept.streak.history.single { it.date == sunday }.mark)
         assertFalse(ref in kept.missingTrackersToday)
+        assertEquals(DayProgress(1, 1), kept.trackerProgress[ref])
+        assertTrue(ref in kept.keptTrackersToday)
+        assertEquals(ref, kept.latestTrackerToday)
+        assertEquals(0, kept.trackerWeekProgress.getValue(ref).done)
         assertEquals(MoDayMark.NothingDue, kept.streak.week.first())
         for ((reported, now) in listOf(saveSubstanceLog(state, use) to monday, state to monday.plusDays(1))) {
             val streak = habitStreak(reported, visibility, now)

@@ -235,7 +235,13 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
     }
 
     val streak = habitStreak(ledger, holidays)
-    val checkIns = ledger.trackers.filterTo(mutableSetOf()) { streak.standings[it]?.awaitingCheckIn != null }
+    val checkIns = ledger.trackers.mapNotNull { ref ->
+        when {
+            streak.standings[ref]?.awaitingCheckIn != null -> ref to MoStatus.Missed
+            ledger.observations.getValue(ref).answeredCheckInFor != null -> ref to MoStatus.Kept
+            else -> null
+        }
+    }.toMap()
     val todaySoFar = todayInLedger.withCheckIns(checkIns)
     val monday = today.monday()
     val weeklyProgress = ledger.trackerWeekProgress().toMutableMap()
@@ -327,6 +333,7 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
 
 private fun TrackerObservation.todayProgress(day: LocalDate, standing: MoStreakStanding?, openToday: Boolean): DayProgress? {
     if (standing?.awaitingCheckIn != null) return DayProgress(0, 1)
+    if (answeredCheckInFor != null) return DayProgress(1, 1)
     if (progressPolicy == TrackerProgressPolicy.RecordedParts && !countsOn(day)) return null
     if (progressPolicy == TrackerProgressPolicy.ParticipatingDay) return when {
         standing?.keptToday == true -> DayProgress(1, 1)

@@ -403,7 +403,7 @@ internal fun MomentumApp(
     val choices = storedChoices.copy(tasks = storedChoices.tasks + additionalTrackerModules.flatMap { it.chosenPasses })
     val mood = remember(moEvaluation, choices) { moEvaluation.moodWith(choices) }
     val observationDay = moEvaluation.today
-    val observedRecordTimes = moEvaluation.observations.associate { it.ref to it.recordedAt[observationDay] }
+    val observedRecordTimes = moEvaluation.observations.associate { it.ref to it.latestActionToday(observationDay) }
     val observedActions = moEvaluation.observations.associate { it.ref to it.recordedActionKeysOn(observationDay) }
     val owedActions = moEvaluation.observations.mapNotNull { observation ->
         observation.owedActionKeysOn?.let { observation.ref to it(observationDay) }

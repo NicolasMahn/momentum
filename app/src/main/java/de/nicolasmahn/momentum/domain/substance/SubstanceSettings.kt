@@ -67,7 +67,7 @@ data class SubstanceSettings(
     val label: String? = null,
     val icon: ViewIcon = DefaultSubstancesIcon,
     val hue: ViewHue = DefaultSubstancesHue,
-    /** Partial weeks and flexible counts. Seven-day goals use the staying-away rule and need no schedule. */
+    /** A seven-day goal only needs an explicit count alongside older statistics-only counters. */
     val stayAwayTargets: Dated<Map<String, StayAwayPlan>> = Dated.always(emptyMap()),
 ) {
     init {
@@ -79,7 +79,7 @@ data class SubstanceSettings(
         require(stayingAway.current.all { it in tracked }) { "Only a tracked substance can be one to stay away from." }
         require(stayingAway.revisions.all { revision -> revision.value.all { substance(it) != null } }) { "A stance names known substances." }
         require(!stayAwayTargets.everWith(stayingAway) { schedules, ids ->
-            schedules.any { (id, plan) -> id !in ids || plan.isDaily }
+            schedules.any { (id, plan) -> id !in ids || (plan.isDaily && plan.fixed.isNotEmpty()) }
         }) { "A schedule must name a substance stayed away from and specify weekdays or a weekly count." }
         // Logging joined the streak after periods existed, so it is never in without a dated start.
         require(rewards?.periods != null || rewards == null) { "Substances' streak has dated periods." }

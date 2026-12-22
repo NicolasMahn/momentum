@@ -15,6 +15,9 @@ import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.substance.recordDayForStreak
 import de.nicolasmahn.momentum.domain.mo.MoDayMark
 import de.nicolasmahn.momentum.domain.mo.MoDayRecord
+import de.nicolasmahn.momentum.domain.mo.MoMood
+import de.nicolasmahn.momentum.domain.mo.MoState
+import de.nicolasmahn.momentum.domain.mo.MoStreakStanding
 import de.nicolasmahn.momentum.domain.compatibility.MoNeed
 import de.nicolasmahn.momentum.domain.mo.MoStreak
 import de.nicolasmahn.momentum.domain.TrackerRef
@@ -95,6 +98,23 @@ class MoDayCoversTest {
             )
             assertEquals(mapOf(sunday.toString() to DayCover.Token), covers[ref])
         }
+    }
+
+    @Test
+    fun reservingForOneOpenDayDoesNotCoverTheOther() {
+        val monday = tuesday.minusDays(1)
+        val other = MoNeed.Weight.view.trackerRef
+        val open = MoStreakStanding(1, 3, null, openToday = true, keptToday = false)
+        val streak = streakOf(MoDayRecord(monday, MoDayMark.Open), MoDayRecord(tuesday, MoDayMark.Open)).copy(
+            week = listOf(MoDayMark.Open, MoDayMark.Open) + List(5) { MoDayMark.Upcoming },
+            standings = mapOf(SubstancesTrackerRef to open.copy(openToday = false, awaitingCheckIn = monday), other to open),
+        )
+        fun marks(vararg chosen: TrackerRef) =
+            MoMood(MoState.Steady, 2, 0, streak, selectedTrackerChoices = chosen.toSet()).weekWithReservations().take(2)
+
+        assertEquals(listOf(MoDayMark.Open, MoDayMark.Protected), marks(other))
+        assertEquals(listOf(MoDayMark.Protected, MoDayMark.Open), marks(SubstancesTrackerRef))
+        assertEquals(listOf(MoDayMark.Protected, MoDayMark.Protected), marks(SubstancesTrackerRef, other))
     }
 
     @Test

@@ -84,13 +84,19 @@ fun SubstanceSettings.applyEdit(edit: SubstanceEdit, today: LocalDate): Substanc
             withoutStance(edit.id, today)
         } else {
             val dated = judgedBefore(today)
-            val targets = if (edit.plan.isDaily) stayAwayTargets.current - edit.id else stayAwayTargets.current + (edit.id to edit.plan)
-            // Start the first goal, respect a paused plan and never promote old statistics to goals.
+            // Older logging setups have days-without counters separate from their goals. Spell
+            // out even seven days there so the other counters never become daily goals.
+            val explicit = rewards != null && goal.current == SubstanceGoal.Logging && stayingAway.current.isNotEmpty()
+            val targets = when {
+                !edit.plan.isDaily -> stayAwayTargets.current + (edit.id to edit.plan)
+                explicit -> stayAwayTargets.current + (edit.id to StayAwayPlan.Daily)
+                else -> stayAwayTargets.current - edit.id
+            }
             val planned = if (weeklyGoalIds.isEmpty()) joiningStreak(today) else this
             planned.copy(
-                stayingAway = stayingAway.changedFrom(today, weeklyGoalIds + edit.id, dated),
+                stayingAway = stayingAway.changedFrom(today, stayingAway.current + edit.id, dated),
                 stayAwayTargets = stayAwayTargets.changedFrom(today, targets, dated),
-                goal = if (planned.rewards == null) goal else goal.changedFrom(today, SubstanceGoal.StayingAway, dated),
+                goal = if (planned.rewards == null || explicit) goal else goal.changedFrom(today, SubstanceGoal.StayingAway, dated),
             )
         }
     }
@@ -143,8 +149,8 @@ private fun SubstanceSettings.withoutStance(id: String, today: LocalDate): Subst
         stayingAway = stayingAway.changedFrom(today, stayingAway.current - id, judgedBefore(today)),
         stayAwayTargets = stayAwayTargets.changedFrom(today, stayAwayTargets.current - id, judgedBefore(today)),
     )
-    // Check the previous rule too. Removing the last explicit weekday can reveal a stored logging choice.
-    return if (goalOn(today) == SubstanceGoal.StayingAway && remaining.weeklyGoalIds.isEmpty()) {
+    // Removing the last goal also discards its same-day edits if the bank was already paused.
+    return if (weeklyGoalIds.isNotEmpty() && remaining.weeklyGoalIds.isEmpty()) {
         remaining.pauseStreak(today)
     } else remaining
 }

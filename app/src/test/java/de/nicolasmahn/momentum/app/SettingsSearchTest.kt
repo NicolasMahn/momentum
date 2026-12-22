@@ -205,8 +205,11 @@ class SettingsSearchTest {
     }
 
     @Test
-    fun loggingWithoutAWeeklyGoalHasNoOnlyLogUsesOption() {
-        openSearch()
+    fun anActiveLoggingSwitchStaysFindableAfterUntrackingTheLastSubstance() {
+        val day = LocalDate.parse("2026-12-20")
+        val logging = state.substances.applyEdit(SubstanceEdit.SetStreak(true), day)
+            .applyEdit(SubstanceEdit.Track("coffee", false), day)
+        openSearch(state.copy(substances = logging))
         query.performTextReplacement(context.getString(R.string.substance_settings_only_uses))
         compose.onNodeWithTag("settings_group_substances").assertDoesNotExist()
         val label = context.getString(R.string.substance_count_logging)
@@ -216,13 +219,14 @@ class SettingsSearchTest {
     }
 
     @Test
-    fun aWeeklySubstanceGoalOnlyOffersTheWeeklyStreakSwitch() {
-        val weekly = state.substances.applyEdit(
-            SubstanceEdit.SetWeeklyGoal("coffee", StayAwayPlan(1)),
-            LocalDate.parse("2026-12-20"),
-        )
+    fun aWeeklySubstanceGoalOnlyOffersTheWeeklyStreakSwitchEvenWhilePaused() {
+        val day = LocalDate.parse("2026-12-20")
+        val weekly = state.substances.applyEdit(SubstanceEdit.SetWeeklyGoal("coffee", StayAwayPlan(1)), day)
+            .applyEdit(SubstanceEdit.SetStreak(false), day)
         openSearch(state.copy(substances = weekly))
         query.performTextReplacement("daily logging")
+        compose.onNodeWithTag("settings_group_substances").assertDoesNotExist()
+        query.performTextReplacement(context.getString(R.string.substance_settings_only_uses))
         compose.onNodeWithTag("settings_group_substances").assertDoesNotExist()
 
         val label = context.getString(R.string.substance_count_goals)

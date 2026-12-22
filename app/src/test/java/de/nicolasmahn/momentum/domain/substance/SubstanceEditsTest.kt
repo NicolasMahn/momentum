@@ -59,6 +59,12 @@ class SubstanceEditsTest {
         assertEquals(setOf(cannabis), old.weeklyGoalIds)
         assertNull(old.stayAwayTarget(alcohol))
         assertTrue(old.isStayingAway(alcohol))
+        for (count in 1..7) {
+            val changed = old.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan(count)), today)
+            assertTrue("lost counter at $count days", changed.isStayingAway(alcohol))
+            assertEquals(setOf(cannabis), changed.weeklyGoalIds)
+            assertEquals(old, changed.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, old.stayAwayTarget(cannabis)), today))
+        }
         val paused = old.applyEdit(SubstanceEdit.SetStreak(false), today)
         assertEquals(old, paused.applyEdit(SubstanceEdit.SetStreak(true), today))
         for (edit in listOf(SubstanceEdit.SetWeeklyGoal(cannabis, null), SubstanceEdit.Track(cannabis, false))) {
@@ -74,7 +80,18 @@ class SubstanceEditsTest {
         val resumed = daily.applyEdit(SubstanceEdit.SetStreak(true), today.plusDays(1))
         assertEquals(setOf(cannabis), resumed.weeklyGoalIds)
         assertEquals(SubstanceGoal.StayingAway, resumed.goalOn(today.plusDays(1)))
-        assertTrue(resumed.stayAwayTargets.current.isEmpty())
+        assertTrue(resumed.isStayingAway(alcohol))
+        assertEquals(setOf(cannabis), resumed.stayingAwayOn(today.plusDays(1)))
+    }
+
+    @Test
+    fun addingPausingAndClearingAGoalLeavesOnlyThePause() {
+        val logging = SubstanceSettings(tracked = setOf(cannabis)).joiningStreak(yesterday)
+        val paused = logging.applyEdit(SubstanceEdit.SetStreak(false), today)
+        val cleared = logging.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan.Daily), today)
+            .applyEdit(SubstanceEdit.SetStreak(false), today)
+            .applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, null), today)
+        assertEquals(paused, cleared)
     }
 
     @Test
@@ -156,8 +173,9 @@ class SubstanceEditsTest {
         assertEquals(listOf(RewardPeriod(today)), fresh.rewards?.periods)
 
         val dated = judged.applyingEdits(changes, today)
-        assertEquals(SubstanceGoal.Logging to SubstanceGoal.StayingAway, dated.goal.on(yesterday) to dated.goal.on(today))
-        assertEquals(SubstanceSettings.Legacy.tracked to setOf(alcohol, tobacco), dated.stayingAway.on(yesterday) to dated.stayingAway.on(today))
+        assertEquals(SubstanceGoal.Logging to SubstanceGoal.StayingAway, dated.goalOn(yesterday) to dated.goalOn(today))
+        assertEquals(emptySet<String>() to setOf(alcohol, tobacco), dated.stayingAwayOn(yesterday) to dated.stayingAwayOn(today))
+        assertEquals(judged.stayingAway, dated.stayingAway)
         assertEquals(true to false, dated.exceptionsOnly.on(yesterday) to dated.exceptionsOnly.on(today))
         assertEquals(3 to 5, dated.rewards?.maxPasses?.on(yesterday) to dated.rewards?.maxPasses?.on(today))
         assertEquals(listOf(RewardPeriod(today.minusDays(10))), dated.rewards?.periods)

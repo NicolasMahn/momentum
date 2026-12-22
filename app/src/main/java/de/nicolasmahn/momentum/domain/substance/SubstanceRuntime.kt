@@ -38,6 +38,12 @@ internal object SubstanceRuntime : TrackerRuntimeProvider {
                 .groupBy({ it.first }, { it.second }).mapValues { (_, times) -> times.max() }.datedActions(substances::streakDayForRecord)
             // Recording an exception is never a completion to celebrate.
             val asked = actions.filterKeys { day -> !plan.assumesWithoutEntry(day) && plan.kept(day) }
+            // A required answer can finish today's task without giving today a second result.
+            val answered = substanceAskedDay(today).takeIf { day ->
+                day in asked && substances.goalOn(day) == SubstanceGoal.StayingAway &&
+                    visible(day) && !daysOff.isSick(day) && !plan.excused(day) &&
+                    substances.goalOn(today) != null && !daysOff.isSick(today) && !plan.counts(today)
+            }
             add(TrackerObservation(
                 SubstancesTrackerRef, actions.keys.minOrNull(), asked,
                 ObservationTarget.Daily(plan::kept, excusedOn = plan::excused),
@@ -45,6 +51,7 @@ internal object SubstanceRuntime : TrackerRuntimeProvider {
                 countsOn = { day -> visible(day) && plan.counts(day) && !plan.awaitingCheckIn(day) },
                 participatesInMood = substances.mo.enabled,
                 progressPolicy = TrackerProgressPolicy.RecordedParts,
+                answeredCheckInFor = answered,
                 // Outside the streak Home can show a real check-in, but never an assumed one.
                 partKeptOn = { _, day -> (substances.countsTowardStreakOn(day) || plan.logged(day)) && plan.kept(day) },
                 owedPartsOn = { day -> if (plan.logged(day)) emptyList() else listOf(WholeDay) },
@@ -111,19 +118,19 @@ private class SubstancePlan(
         }
         // "None" is only possible once the day is over. Leave the following check-in open
         // until answered or until the next habit day starts, without moving the gap.
-        val needsEntry = !settings.exceptionsOnly.on(day) && !records.isSubstancesLogged(day)
+        val requiresConfirmation = !settings.exceptionsOnly.on(day)
+        val needsEntry = requiresConfirmation && !records.isSubstancesLogged(day)
         if (needsEntry && day >= today) return@getOrPut Result.Idle
         var result = Result.Idle
         for (id in settings.stayingAwayOn(day)) {
-            val target = settings.stayAwayTargets.on(day)[id]
             val standing = when {
-                target != null && day.dayOfWeek !in target.fixed -> weeklyStanding(id, day)
+                flexibleTarget(id, day) != null -> weeklyStanding(id, day)
                 avoided(id, day) -> WeekStanding.Done
                 else -> WeekStanding.Gap
             }
             when (standing) {
                 WeekStanding.Gap -> return@getOrPut if (needsEntry && day == substanceAskedDay(today)) Result.AwaitingCheckIn else Result.Gap
-                WeekStanding.Done -> result = Result.Kept
+                WeekStanding.Done -> if (!requiresConfirmation || day < today) result = Result.Kept
                 WeekStanding.Free, WeekStanding.Extra -> Unit
             }
         }
@@ -133,13 +140,15 @@ private class SubstancePlan(
     private fun avoided(id: String, day: LocalDate): Boolean =
         (settings.exceptionsOnly.on(day) || records.isSubstancesLogged(day)) && !records.isSubstanceUsedOn(day, setOf(id))
 
+    private fun flexibleTarget(id: String, day: LocalDate): StayAwayPlan? =
+        settings.stayAwayTargets.on(day)[id]?.takeIf { !it.isDaily && it.flexible > 0 && day.dayOfWeek !in it.fixed }
+
     /** Fixed days never consume the flexible allowance, even when both goals fall in one week. */
     private fun weeklyStanding(id: String, day: LocalDate): WeekStanding {
         val allowance = WeekAllowance()
         for (offset in day.dayOfWeek.value - 1 downTo 0) {
             val date = day.minusDays(offset.toLong())
-            val target = settings.stayAwayTargets.on(date)[id] ?: continue
-            if (target.flexible == 0 || date.dayOfWeek in target.fixed) continue
+            val target = flexibleTarget(id, date) ?: continue
             if (settings.goalOn(date) != SubstanceGoal.StayingAway || !visible(date)) continue
             if (holidays.isSick(date) || excused(date)) continue
             val standing = allowance.take(avoided(id, date), target.flexible, size = DaysPerWeek - target.fixed.size)
