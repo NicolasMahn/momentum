@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumDisclosure
@@ -369,7 +370,7 @@ internal fun QuestionsPart(
         MomentumButton(
             text = stringResource(R.string.questions_settings_add_question),
             onClick = { draft.addQuestion(questionWord, defaultAnswers, named) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.revealSetting(R.string.questions_settings_add_question).fillMaxWidth(),
             variant = MomentumButtonVariant.Secondary,
             icon = Icons.Rounded.Add,
             enabled = questions.size < QuestionsPerView.last,
@@ -448,7 +449,7 @@ private fun QuestionEditor(
                     enabled = true,
                     testTag = "${testTag}_text",
                     onType = { draft.typeQuestion(question.id, it) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).revealNamedSetting(question.text),
                 )
                 MomentumRemoveButton(
                     description = stringResource(R.string.questions_settings_remove_question, number),
@@ -509,7 +510,10 @@ private fun AnswerEditor(
     onAddAnswer: () -> Unit,
     setup: Boolean = false,
 ) {
-    var moreOptions by rememberSaveable(question.id) { mutableStateOf(false) }
+    val requested = LocalSettingToReveal.current
+    val showHelp = (number == 1 && requested?.id == R.string.questions_settings_help) ||
+        (question.help != null && requested?.label == UiText.Verbatim(question.help))
+    var moreOptions by rememberSaveable(question.id) { mutableStateOf(showHelp) }
     val answersRemovable = question.answers.size > AnswersPerQuestion.first
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(modifier = Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -517,7 +521,11 @@ private fun AnswerEditor(
                 key(answer.id) {
                     val field = QuestionsSettingsDraft.answerField(question.id, answer.id)
                     val answerTag = "${testTag}_answer_${if (setup) index else answer.id}"
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.revealNamedSetting(answer.label),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         TypedLineField(
                             text = answer.label,
                             key = field,
@@ -548,6 +556,7 @@ private fun AnswerEditor(
                 text = if (canAdd) stringResource(R.string.questions_settings_add_answer)
                     else pluralStringResource(R.plurals.questions_settings_answer_limit, limit, limit),
                 onClick = onAddAnswer,
+                modifier = Modifier.revealSetting(R.string.questions_settings_add_answer),
                 variant = MomentumButtonVariant.Quiet,
                 icon = Icons.Rounded.Add.takeIf { canAdd },
                 enabled = canAdd,
@@ -557,6 +566,7 @@ private fun AnswerEditor(
 
         MomentumDisclosure(
             label = stringResource(R.string.questions_settings_help),
+            modifier = Modifier.revealNamedSetting(question.help).revealSetting(R.string.questions_settings_help),
             expanded = moreOptions,
             onExpandedChange = { moreOptions = it },
             testTag = "${testTag}_more_options",

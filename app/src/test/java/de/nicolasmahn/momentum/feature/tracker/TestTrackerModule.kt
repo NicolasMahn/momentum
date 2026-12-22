@@ -13,6 +13,7 @@ import de.nicolasmahn.momentum.core.ui.neutralViewColors
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.TrackerStatistics
 import de.nicolasmahn.momentum.domain.TrackerTypeId
+import de.nicolasmahn.momentum.feature.settings.SettingsSection
 
 /** A kind unknown to LoggedViewKind, with no production configuration or record model. */
 internal class TestTrackerModule(
@@ -34,6 +35,7 @@ internal class TestTrackerView(
     private val settingsContent: @Composable (TrackerSettingsHost) -> Unit = {},
 ) : TrackerView {
     override val label = "Water counter"
+    override val settingsSections = emptyList<SettingsSection>()
     override val tagName = "${ref.type.value}_${ref.id}"
     override var visible: Boolean = true
         private set

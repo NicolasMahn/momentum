@@ -164,6 +164,7 @@ internal fun BackupSettings(openRestore: Boolean = false, onRestoreOpened: () ->
                 if (status.configured) R.string.settings_backup_change_folder else R.string.settings_backup_choose_folder,
             ),
             onClick = { chooseFolder.launch(null) },
+            modifier = Modifier.revealSetting(R.string.settings_backup_choose_folder, R.string.settings_backup_change_folder),
             variant = if (needsAttention) MomentumButtonVariant.Primary else MomentumButtonVariant.Secondary,
             enabled = !busy,
             testTag = "backup_choose_folder",
@@ -171,6 +172,7 @@ internal fun BackupSettings(openRestore: Boolean = false, onRestoreOpened: () ->
         if (status.configured) {
             MomentumButton(
                 text = stringResource(R.string.settings_backup_now),
+                modifier = Modifier.revealSetting(R.string.settings_backup_now),
                 onClick = {
                     perform(R.string.settings_backup_write_failed) { withContext(Dispatchers.IO) { manager.backupNow() } }
                 },
@@ -180,6 +182,7 @@ internal fun BackupSettings(openRestore: Boolean = false, onRestoreOpened: () ->
         }
         MomentumButton(
             text = stringResource(R.string.settings_backup_restore),
+            modifier = Modifier.revealSetting(R.string.settings_backup_restore),
             onClick = { chooseRestore.launch(arrayOf("application/json")) },
             variant = MomentumButtonVariant.Quiet,
             enabled = !busy,
@@ -201,6 +204,7 @@ internal fun BackupSettings(openRestore: Boolean = false, onRestoreOpened: () ->
             Text(pluralStringResource(R.plurals.settings_backup_old_found, old.found, old.found))
             MomentumButton(
                 text = stringResource(R.string.settings_backup_tidy),
+                modifier = Modifier.revealSetting(R.string.settings_backup_tidy),
                 onClick = { tidying = old },
                 variant = MomentumButtonVariant.Secondary,
                 enabled = !busy,

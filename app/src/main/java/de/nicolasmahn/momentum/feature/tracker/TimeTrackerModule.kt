@@ -18,8 +18,10 @@ import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.time.TimeConfiguration
 import de.nicolasmahn.momentum.domain.time.TimeEdit
 import de.nicolasmahn.momentum.feature.checklist.vector
+import de.nicolasmahn.momentum.feature.settings.ChecklistPage
 import de.nicolasmahn.momentum.feature.settings.MadeTimeSettingsPage
 import de.nicolasmahn.momentum.feature.settings.TimeSetup
+import de.nicolasmahn.momentum.feature.settings.settingsSections
 import de.nicolasmahn.momentum.feature.time.TimeDayChange
 import de.nicolasmahn.momentum.feature.time.TimeScreen
 import de.nicolasmahn.momentum.feature.time.TimeSessions
@@ -59,6 +61,7 @@ internal class TimeTrackerModule(
             },
         ) {
             override val tokenProgressInMinutes = true
+            override val settingsSections get() = configuration.settingsSections()
             override val statistics get() = statisticsIndex.facts(configuration)
             override val opensOnReminderDate = false
             override val startSession: () -> Unit = { sessions().requestStart(configuration.id) }
@@ -83,6 +86,7 @@ internal class TimeTrackerModule(
             @Composable
             override fun Settings(host: TrackerSettingsHost) {
                 MadeTimeSettingsPage(
+                    opensOn = host.opensOn ?: ChecklistPage.Look,
                     view = configuration,
                     today = host.today,
                     loggedDays = loggedDays(configuration),

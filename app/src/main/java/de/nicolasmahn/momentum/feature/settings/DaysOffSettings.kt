@@ -24,8 +24,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.format.DateStyle
-import de.nicolasmahn.momentum.core.format.formatDate
-import de.nicolasmahn.momentum.core.locale.currentLocale
+import de.nicolasmahn.momentum.core.text.UiText
+import de.nicolasmahn.momentum.core.text.resolve
+import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.FollowTodayEffect
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
@@ -88,7 +89,7 @@ internal fun DaysOffSettings(
         val range = draft.range
         // Always one line, the hint or the choice, so choosing moves nothing below it.
         Text(
-            text = range?.let { "${it.label()} · ${daysLabel(it.days)}" } ?: stringResource(R.string.settings_days_off_hint),
+            text = range?.let { "${it.label().resolve()} · ${daysLabel(it.days)}" } ?: stringResource(R.string.settings_days_off_hint),
             modifier = Modifier.testTag("${kind.tag}_draft_summary"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -98,7 +99,7 @@ internal fun DaysOffSettings(
         MomentumButton(
             text = stringResource(words.add),
             onClick = { range?.let { if (save(schedule.with(kind, it))) draft = DayRangeDraft() } },
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.revealSetting(words.add).padding(top = 8.dp),
             enabled = range != null,
             // The page's one action, so the face says plainly whether days are chosen yet.
             variant = MomentumButtonVariant.Primary,
@@ -119,7 +120,7 @@ internal fun DaysOffSettings(
         shownRanges(kind, schedule, today).forEach { shown ->
             DayRangeRow(
                 range = shown,
-                removeDescription = { label -> stringResource(words.remove, label) },
+                removeDescription = uiText(words.remove, shown.label()),
                 tagPrefix = kind.tag,
                 onRemove = { save(schedule.removing(kind, shown, today)) },
             )
@@ -134,13 +135,13 @@ internal fun daysInYear(days: Int, year: Int): String = pluralStringResource(R.p
 @Composable
 private fun DayRangeRow(
     range: DayRange,
-    removeDescription: @Composable (String) -> String,
+    removeDescription: UiText,
     tagPrefix: String,
     onRemove: () -> Unit,
 ) {
-    val label = range.label()
+    val label = range.label().resolve()
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().revealSetting(removeDescription),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -156,7 +157,7 @@ private fun DayRangeRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         MomentumRemoveButton(
-            description = removeDescription(label),
+            description = removeDescription.resolve(),
             onRemove = onRemove,
             testTag = "${tagPrefix}_remove_${range.start}",
             resetKey = range,
@@ -167,11 +168,11 @@ private fun DayRangeRow(
 
 /** The words that differ between the two kinds of days; the calendar and the rows are shared. */
 internal class DayOffWords(
-    @StringRes val note: Int,
-    @StringRes val add: Int,
-    @StringRes val remove: Int,
-    @StringRes val error: Int,
-    @StringRes val declaredDay: Int,
+    @param:StringRes val note: Int,
+    @param:StringRes val add: Int,
+    @param:StringRes val remove: Int,
+    @param:StringRes val error: Int,
+    @param:StringRes val declaredDay: Int,
 )
 
 internal val DayOff.words: DayOffWords
@@ -256,13 +257,9 @@ internal fun shownRanges(kind: DayOff, schedule: HolidaySchedule, today: LocalDa
 }
 
 /** With the year, because a range can reach into next year or span the turn of one. */
-@Composable
-private fun DayRange.label(): String {
-    val locale = currentLocale()
-    val first = formatDate(start, DateStyle.DayMonthYear, locale)
-    return if (start == end) first else {
-        stringResource(R.string.settings_holiday_range, first, formatDate(end, DateStyle.DayMonthYear, locale))
-    }
+internal fun DayRange.label(): UiText {
+    val first = UiText.Date(start, DateStyle.DayMonthYear)
+    return if (start == end) first else uiText(R.string.settings_holiday_range, first, UiText.Date(end, DateStyle.DayMonthYear))
 }
 
 @Composable

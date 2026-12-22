@@ -22,10 +22,12 @@ import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.questions.QuestionsDayChange
 import de.nicolasmahn.momentum.feature.questions.QuestionsScreen
 import de.nicolasmahn.momentum.feature.questions.words
+import de.nicolasmahn.momentum.feature.settings.ChecklistPage
 import de.nicolasmahn.momentum.feature.settings.DefaultAnswerLabels
 import de.nicolasmahn.momentum.feature.settings.MadeQuestionsSettingsPage
 import de.nicolasmahn.momentum.feature.settings.NamedQuestionIds
 import de.nicolasmahn.momentum.feature.settings.QuestionsSetup
+import de.nicolasmahn.momentum.feature.settings.settingsSections
 
 /** The questions kind owns its screens, setup, settings and typed store connections. */
 internal class QuestionsTrackerModule(
@@ -59,6 +61,7 @@ internal class QuestionsTrackerModule(
                 }
             },
         ) {
+            override val settingsSections get() = configuration.settingsSections()
             override val statistics get() = statisticsIndex.facts(configuration)
             override fun recordDateForJudgmentDay(day: java.time.LocalDate) = configuration.recordJudgedOn(day)
             override val opensOnReminderDate = true
@@ -81,6 +84,7 @@ internal class QuestionsTrackerModule(
             @Composable
             override fun Settings(host: TrackerSettingsHost) {
                 MadeQuestionsSettingsPage(
+                    opensOn = host.opensOn ?: ChecklistPage.Look,
                     view = configuration,
                     today = host.today,
                     answeredDays = answeredDays(configuration),

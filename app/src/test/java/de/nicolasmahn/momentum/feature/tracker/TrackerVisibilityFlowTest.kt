@@ -6,6 +6,7 @@ import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.feature.settings.ReminderAccessRequirement
+import de.nicolasmahn.momentum.feature.settings.SettingsSection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -175,6 +176,7 @@ class TrackerVisibilityFlowTest {
     ) : TrackerView {
         override val ref = this@TrackerVisibilityFlowTest.ref
         override val label = "Water"
+        override val settingsSections = emptyList<SettingsSection>()
         override val tagName = "water"
         override val visible = false
         override val opensOnReminderDate = false

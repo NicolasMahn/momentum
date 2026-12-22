@@ -263,6 +263,9 @@ internal fun SubstanceLook(
     ) { nameField() }
 }
 
+internal fun SubstanceSettings.offeredKinds(recorded: Set<String>): List<SubstanceKind> =
+    SubstanceKind.entries.filter { it in SubstanceKind.Offered || isTracked(it.id) || it.id in recorded }
+
 /**
  * Which substances Momentum tracks and what it asks of the day, in the four parts every view's
  * page has ([ViewSettingsFrame]). Look is the one every view has ([LoggedViewLook]): the view's
@@ -354,7 +357,7 @@ internal fun SubstanceSettingsPage(
                 ChecklistPage.Items -> {
                     EditorNote(stringResource(R.string.substance_settings_note), testTag = "substance_settings_note")
                     // Read from what is stored, so a tile switched off here stays to be switched on again.
-                    val offered = SubstanceKind.entries.filter { it in SubstanceKind.Offered || substances.isTracked(it.id) || it.id in recorded }
+                    val offered = substances.offeredKinds(recorded)
                     MomentumTileGrid(offered, columns = CatalogueColumns) { kind, tileModifier ->
                         TrackTile(edited, kind, tileModifier) { edit(SubstanceEdit.Track(kind.id, !edited.isTracked(kind.id))) }
                     }
@@ -402,7 +405,7 @@ private fun TrackTile(settings: SubstanceSettings, substance: Substance, modifie
         label = substance.label().resolve(),
         selected = settings.isTracked(substance.id),
         onClick = onToggle,
-        modifier = modifier,
+        modifier = modifier.revealSetting(substance.label()),
         icon = presentation.icon,
         // The tile shows the hue the substance will wear in the calendar.
         accent = presentation.colors.accent,
@@ -549,6 +552,7 @@ private fun WeeklyGoalRow(
             expanded = expanded,
             onExpandedChange = { expanded = it },
             testTag = "substance_settings_goal_$id",
+            modifier = Modifier.revealSetting(substance.label()),
             heading = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

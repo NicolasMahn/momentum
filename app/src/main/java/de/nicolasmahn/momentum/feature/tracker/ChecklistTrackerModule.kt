@@ -26,6 +26,7 @@ import de.nicolasmahn.momentum.feature.settings.ChecklistEditor
 import de.nicolasmahn.momentum.feature.settings.ChecklistExample
 import de.nicolasmahn.momentum.feature.settings.ChecklistSetup
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
+import de.nicolasmahn.momentum.feature.settings.settingsSections
 import de.nicolasmahn.momentum.reminder.sendTestReminder
 import java.time.LocalDate
 
@@ -53,6 +54,7 @@ internal class ChecklistTrackerModule(
         object : TrackerView {
             override val ref = TrackerRef(typeId, configuration.id)
             override val label = configuration.label
+            override val settingsSections get() = configuration.settingsSections(today)
             override val statistics get() = statisticsIndex.facts(configuration)
             override val tagName = "${typeId.value}_${configuration.id}"
             override val usable = configuration.isInUse(today)
@@ -85,6 +87,7 @@ internal class ChecklistTrackerModule(
             @Composable override fun Settings(host: TrackerSettingsHost) {
                 val context = LocalContext.current
                 ChecklistEditor(
+                    opensOn = host.opensOn,
                     checklist = configuration,
                     today = host.today,
                     bedtime = host.bedtime,

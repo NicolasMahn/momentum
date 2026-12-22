@@ -3,6 +3,37 @@
     <string name="settings_search">Search settings</string>
     <string name="settings_search_clear">Clear search</string>
     <string name="settings_no_results">No matching settings</string>
+
+    <!-- Search terms only. Results always show the label of the actual control. -->
+    <string name="settings_terms_colour">color colors colours hue palette tint farbe</string>
+    <string name="settings_terms_icon">icons symbol picture</string>
+    <string name="settings_terms_look">appearance style theme customise customize</string>
+    <string name="settings_terms_name">rename title</string>
+    <string name="settings_terms_motif">motif flavour animation</string>
+    <string name="settings_terms_streak">rewards</string>
+    <string name="settings_terms_tokens">bank limit maximum</string>
+    <string name="settings_terms_schedule">schedule frequency repeat</string>
+    <string name="settings_terms_visibility">hide hidden visibility dashboard</string>
+    <string name="settings_terms_new">add create tracker</string>
+    <string name="settings_terms_reminders">reminder reminders notifications alerts</string>
+    <string name="settings_terms_time">clock hour minute</string>
+    <string name="settings_terms_alarms">exact alarm permission</string>
+    <string name="settings_terms_wake">alarm waking fallback</string>
+    <string name="settings_terms_holiday">vacation days off</string>
+    <string name="settings_terms_sick">illness sickness</string>
+    <string name="settings_terms_backup">backup copies storage export retention</string>
+    <string name="settings_terms_restore">import recover recovery</string>
+    <string name="settings_terms_language">locale english german sprache</string>
+    <string name="settings_terms_gps">route location map</string>
+    <string name="settings_terms_duration">duration minutes</string>
+    <string name="settings_terms_km">km kilometers</string>
+    <string name="settings_terms_miles">mi</string>
+    <string name="settings_terms_pounds">lb lbs</string>
+    <string name="settings_terms_kilograms">kg</string>
+    <string name="settings_terms_weekly_goal">weekly target goals</string>
+    <string name="settings_terms_abstinence">weekly goals staying away</string>
+    <string name="settings_terms_trend">chart average graph</string>
+
     <string name="settings_language_title">Language</string>
     <string name="settings_language_system">System language</string>
 

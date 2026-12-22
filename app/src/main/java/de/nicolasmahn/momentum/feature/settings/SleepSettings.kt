@@ -45,7 +45,7 @@ internal fun SleepSettings(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.revealSetting(R.string.settings_sleep_wake), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             SleepTimeRow(
                 label = stringResource(R.string.settings_sleep_wake),
                 time = settings.fallbackAlarmTime,
@@ -55,7 +55,12 @@ internal fun SleepSettings(
             )
             NoteText(text = stringResource(R.string.settings_sleep_wake_note), testTag = "settings_fallback_alarm_note")
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.revealSetting(
+                R.string.settings_sleep_bedtime, R.string.settings_sleep_bedtime_automatic, R.string.settings_sleep_bedtime_fixed,
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             // The time stays in place while it follows waking, so choosing a fixed one moves nothing.
             SleepTimeRow(
                 label = stringResource(R.string.settings_sleep_bedtime),
