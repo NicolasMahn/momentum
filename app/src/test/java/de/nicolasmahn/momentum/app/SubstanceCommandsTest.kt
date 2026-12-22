@@ -93,10 +93,11 @@ class SubstanceCommandsTest {
         assertTrue(fixture.commands.save(edits))
 
         val stored = fixture.stored
-        assertEquals(listOf(null, tomorrow), stored.goal.revisions.map { it.from })
-        assertEquals(SubstanceGoal.Logging, stored.goal.on(today))
-        assertEquals(SubstanceGoal.StayingAway, stored.goal.on(tomorrow))
-        assertEquals(listOf(null, tomorrow), stored.stayingAway.revisions.map { it.from })
+        assertEquals(listOf(null, tomorrow), stored.stayAwayTargets.revisions.map { it.from })
+        assertEquals(SubstanceGoal.Logging, stored.goalOn(today))
+        assertEquals(SubstanceGoal.StayingAway, stored.goalOn(tomorrow))
+        assertEquals(setOf(SubstanceKind.CANNABIS.id), stored.stayingAwayOn(tomorrow))
+        assertEquals(joined.stayingAway, stored.stayingAway)
         assertEquals(listOf(null, tomorrow), stored.exceptionsOnly.revisions.map { it.from })
         assertEquals(3, stored.rewards?.maxPasses?.on(today))
         assertEquals(5, stored.rewards?.maxPasses?.on(tomorrow))
