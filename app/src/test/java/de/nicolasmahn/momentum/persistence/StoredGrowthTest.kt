@@ -139,7 +139,7 @@ class StoredGrowthTest {
     fun substanceWeekdaysSurviveRestoreWithTheirHistory() {
         val stored = AppStateJsonCodec.decodeVersion32(trackerState())
         val settings = stored.substances.applyEdit(
-            SubstanceEdit.SetStayAwayDays("sub_own", setOf(DayOfWeek.SUNDAY)), LocalDate.parse("2026-11-16"),
+            SubstanceEdit.SetWeeklyGoal("sub_own", StayAwayPlan(1, setOf(DayOfWeek.SUNDAY))), LocalDate.parse("2026-11-16"),
         )
         assertTrue(settings.stayAwayTargets.isDated)
         val previous = JSONObject(AppStateJsonCodec.encode(stored.copy(substances = settings)))

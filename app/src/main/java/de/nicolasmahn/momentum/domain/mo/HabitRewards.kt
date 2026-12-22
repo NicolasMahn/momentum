@@ -61,6 +61,7 @@ internal fun habitStreak(ledger: MoLedger, holidays: HolidaySchedule): MoStreak 
             openToday = entry.ref in walk.openToday,
             keptToday = entry.recordedOn?.invoke(today) ?: (entry.ref in walk.keptToday),
             openCheckpoints = walk.openCheckpoints[entry.ref],
+            awaitingCheckIn = walk.awaitingCheckIns[entry.ref]?.takeUnless { holidays.isSick(today) },
         )
     }
     return MoStreak(

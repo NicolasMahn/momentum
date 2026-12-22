@@ -9,7 +9,6 @@ import de.nicolasmahn.momentum.domain.mo.habitDayMinuteOf
 import de.nicolasmahn.momentum.domain.mo.moOverdueTrackers
 import de.nicolasmahn.momentum.domain.mo.trackerDueMinutes
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
-import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.time.TimeEdit
 import de.nicolasmahn.momentum.domain.time.applyingTimeEdits
@@ -174,7 +173,7 @@ class HomeOrderTest {
     private fun substancesInTheStreak(state: AppState) = state.copy(
         substances = state.substances
             .applyEdit(SubstanceEdit.Remind(true), thursday)
-            .applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), thursday.minusDays(3)),
+            .applyEdit(SubstanceEdit.SetStreak(true), thursday.minusDays(3)),
     )
 
     // 2026-11-14: Substances reminded at its check-in, yet its open row stood with the rows that have no time.

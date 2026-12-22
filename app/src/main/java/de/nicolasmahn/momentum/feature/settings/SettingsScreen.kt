@@ -742,7 +742,7 @@ internal fun SettingsScreen(
                 val title = uiText(DashboardFeature.Substances.titleRes)
                 val label = substanceSettings.label ?: title.resolve(resources)
                 view(40, label, title, sections = {
-                    substanceSettings.settingsSections(recordedSubstances)
+                    substanceSettings.settingsSections(recordedSubstances, today)
                 }) { match ->
                     val note = if (examplePreview != null) {
                         substanceSettings.trackedSubstances.joinToString(" · ") { it.label().resolve(resources) }.ifBlank { null }

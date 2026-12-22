@@ -32,8 +32,12 @@ import de.nicolasmahn.momentum.domain.measurement.testMadeMeasurement
 import de.nicolasmahn.momentum.domain.questions.testMadeQuestions
 import de.nicolasmahn.momentum.domain.questions.testQuestion
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
+import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.time.testMadeTime
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -198,6 +202,39 @@ class SettingsSearchTest {
             query.performTextReplacement(text)
             compose.onNodeWithTag("settings_group_checklist_${care.id}").assertDoesNotExist()
         }
+    }
+
+    @Test
+    fun anActiveLoggingSwitchStaysFindableAfterUntrackingTheLastSubstance() {
+        val day = LocalDate.parse("2026-12-20")
+        val logging = state.substances.applyEdit(SubstanceEdit.SetStreak(true), day)
+            .applyEdit(SubstanceEdit.Track("coffee", false), day)
+        openSearch(state.copy(substances = logging))
+        query.performTextReplacement(context.getString(R.string.substance_settings_only_uses))
+        compose.onNodeWithTag("settings_group_substances").assertDoesNotExist()
+        val label = context.getString(R.string.substance_count_logging)
+        query.performTextReplacement(label)
+        click("settings_group_substances")
+        compose.onNodeWithText(label).assertIsDisplayed()
+    }
+
+    @Test
+    fun aWeeklySubstanceGoalOnlyOffersTheWeeklyStreakSwitchEvenWhilePaused() {
+        val day = LocalDate.parse("2026-12-20")
+        val weekly = state.substances.applyEdit(SubstanceEdit.SetWeeklyGoal("coffee", StayAwayPlan(1)), day)
+            .applyEdit(SubstanceEdit.SetStreak(false), day)
+        openSearch(state.copy(substances = weekly))
+        query.performTextReplacement("daily logging")
+        compose.onNodeWithTag("settings_group_substances").assertDoesNotExist()
+        query.performTextReplacement(context.getString(R.string.substance_settings_only_uses))
+        compose.onNodeWithTag("settings_group_substances").assertDoesNotExist()
+
+        val label = context.getString(R.string.substance_count_goals)
+        query.performTextReplacement(label)
+        compose.onNodeWithTag("settings_feature_substances_note", useUnmergedTree = true).assertTextEquals(label)
+        click("settings_group_substances")
+        compose.onNodeWithTag("substance_settings_tab_streak").assertIsSelected()
+        compose.onNodeWithText(label).assertIsDisplayed()
     }
 
     @Test

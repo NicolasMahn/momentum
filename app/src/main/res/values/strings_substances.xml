@@ -119,7 +119,7 @@
     <string name="substance_clear_goal">Clear goal</string>
     <string name="substance_choose_for_goal">Choose what to log under Substances first.</string>
     <string name="substance_count_logging">Count daily logging toward the streak</string>
-    <string name="substance_count_goals">Count days without instead</string>
+    <string name="substance_count_goals">Count weekly goals toward the streak</string>
     <string name="substance_daily_entry">Log each day, even when there was no use.</string>
     <string name="substance_reward_options">Tokens and holidays</string>
     <plurals name="substance_flexible_days">
@@ -148,7 +148,6 @@
     <string name="substance_settings_save">Save</string>
     <string name="substance_settings_error_save_failed">Couldn\'t save. Try again.</string>
     <string name="substance_settings_check_in">Check-in reminder</string>
-    <string name="substance_settings_streak_note">Your current streak counts daily logging. Changing a goal switches it to days without.</string>
     <string name="substance_settings_staying_away_note">Days without an entry count as days without use.</string>
     <string name="substance_settings_staying_away_check_in_note">Confirm days without use at the next check-in.</string>
     <!-- The checkbox under Staying away, worded like a checklist's "Only log misses". Checked, a day with nothing logged counts, so no check-in is needed on a day without a use. -->

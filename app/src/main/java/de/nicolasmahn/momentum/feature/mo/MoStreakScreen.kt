@@ -191,15 +191,26 @@ internal val MoMood.todayIsSetAside: Boolean
             open.all { it in chosenTrackersToday || (streak.freeDaysLeftByTracker[it] ?: 0) > 0 }
     }
 
-/** The week as seven days under their initials. Today already shows a token once it is [todayIsSetAside]. */
+internal fun MoMood.weekWithReservations(): List<MoDayMark> {
+    val today = streak.week.indexOfLast { it != MoDayMark.Upcoming }
+    val pending = streak.standings.filterValues { it.awaitingCheckIn != null }.keys
+    val yesterdayCovered = pending.isNotEmpty() && chosenTrackersToday.containsAll(pending)
+    return streak.week.mapIndexed { index, mark ->
+        when {
+            mark != MoDayMark.Open -> mark
+            index == today && todayIsSetAside -> MoDayMark.Protected
+            index == today - 1 && yesterdayCovered -> MoDayMark.Protected
+            else -> mark
+        }
+    }
+}
+
+/** The week as seven days under their initials. */
 @Composable
 private fun ThisWeeksDays(mood: MoMood) {
-    val covered = mood.todayIsSetAside
-    val streak = mood.streak.copy(
-        week = mood.streak.week.map { if (covered && it == MoDayMark.Open) MoDayMark.Protected else it },
-    )
+    val week = mood.weekWithReservations()
     val locale = currentLocale()
-    val days = streak.week.mapIndexed { index, mark ->
+    val days = week.mapIndexed { index, mark ->
         stringResource(R.string.mo_week_day, WEEK[index].getDisplayName(TextStyle.FULL, locale), stringResource(mark.spoken))
     }
     val spoken = stringResource(R.string.mo_this_week, days.joinToString())
@@ -210,7 +221,7 @@ private fun ThisWeeksDays(mood: MoMood) {
             .fillMaxWidth()
             .semantics(mergeDescendants = true) { contentDescription = spoken },
     ) {
-        streak.week.forEachIndexed { index, mark ->
+        week.forEachIndexed { index, mark ->
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,

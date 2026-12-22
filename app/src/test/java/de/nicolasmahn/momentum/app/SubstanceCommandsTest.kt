@@ -6,6 +6,7 @@ import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.substance.OwnSubstance
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceCheckIn
+import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
@@ -70,7 +71,7 @@ class SubstanceCommandsTest {
         assertEquals(remindingAt21, noAccess.stored)
 
         val switchedOff = Fixture(AppState(substances = remindingAt21), alarmsSet = false)
-        assertTrue(switchedOff.commands.save(listOf(SubstanceEdit.Remind(false), SubstanceEdit.StayAway(SubstanceKind.CANNABIS.id, false))))
+        assertTrue(switchedOff.commands.save(listOf(SubstanceEdit.Remind(false), SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, null))))
         val off = remindingAt21.copy(
             checkIn = remindingAt21.checkIn.copy(remind = false),
             stayingAway = Dated.always(SubstanceSettings.Legacy.tracked - SubstanceKind.CANNABIS.id),
@@ -84,8 +85,7 @@ class SubstanceCommandsTest {
         val joined = SubstanceSettings.Legacy.joiningStreak(today.minusDays(10))
         val fixture = Fixture(AppState(substances = joined), day = tomorrow)
         val edits = listOf(
-            SubstanceEdit.SetGoal(SubstanceGoal.StayingAway),
-            SubstanceEdit.StayAway(SubstanceKind.CANNABIS.id, false),
+            SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, StayAwayPlan.Daily),
             SubstanceEdit.SetExceptionsOnly(false),
             SubstanceEdit.SetRewardRules(5, 7),
         )
@@ -93,10 +93,11 @@ class SubstanceCommandsTest {
         assertTrue(fixture.commands.save(edits))
 
         val stored = fixture.stored
-        assertEquals(listOf(null, tomorrow), stored.goal.revisions.map { it.from })
-        assertEquals(SubstanceGoal.Logging, stored.goal.on(today))
-        assertEquals(SubstanceGoal.StayingAway, stored.goal.on(tomorrow))
-        assertEquals(listOf(null, tomorrow), stored.stayingAway.revisions.map { it.from })
+        assertEquals(listOf(null, tomorrow), stored.stayAwayTargets.revisions.map { it.from })
+        assertEquals(SubstanceGoal.Logging, stored.goalOn(today))
+        assertEquals(SubstanceGoal.StayingAway, stored.goalOn(tomorrow))
+        assertEquals(setOf(SubstanceKind.CANNABIS.id), stored.stayingAwayOn(tomorrow))
+        assertEquals(joined.stayingAway, stored.stayingAway)
         assertEquals(listOf(null, tomorrow), stored.exceptionsOnly.revisions.map { it.from })
         assertEquals(3, stored.rewards?.maxPasses?.on(today))
         assertEquals(5, stored.rewards?.maxPasses?.on(tomorrow))

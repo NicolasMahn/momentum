@@ -128,7 +128,6 @@ import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
-import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.substance.applyEdit
 import de.nicolasmahn.momentum.domain.substance.applyingEdits
@@ -880,7 +879,7 @@ private fun SubstanceSettingsPageSpecimen(part: ChecklistPage = ChecklistPage.Lo
     var stored by remember {
         mutableStateOf(
             SubstanceSettings(tracked = SubstanceSettings.Legacy.tracked + own.id, own = listOf(own), stayingAway = Dated.always(SubstanceSettings.Legacy.tracked))
-                .applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway), today.minusWeeks(1))
+                .applyEdit(SubstanceEdit.SetStreak(true), today.minusWeeks(1))
                 .applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))), today)
                 .applyEdit(SubstanceEdit.SetWeeklyGoal(SubstanceKind.ALCOHOL.id, StayAwayPlan(3)), today),
         )

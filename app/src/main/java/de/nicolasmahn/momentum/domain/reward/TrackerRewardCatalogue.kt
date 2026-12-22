@@ -55,8 +55,9 @@ fun dailyTrackerReward(
     order: RewardOrder = RewardOrder(),
     earningBasisOn: ((LocalDate) -> Int)? = null,
     checkpointsOn: ((LocalDate, Map<LocalDate, Set<String>>) -> CheckpointDay)? = null,
+    awaitingCheckIn: LocalDate? = null,
 ): TrackerReward = TrackerReward(
-    participant = RewardParticipant(ref, rulesOn(today), RewardTarget.Daily(openOn, excusedOn, checkpointsOn), began, visibility, takesPartOn, rulesOn),
+    participant = RewardParticipant(ref, rulesOn(today), RewardTarget.Daily(openOn, excusedOn, checkpointsOn, awaitingCheckIn), began, visibility, takesPartOn, rulesOn),
     bankShownOn = bankShownOn,
     order = order,
     earningBasisOn = earningBasisOn ?: { rulesOn(it).earn.basisAmount() },

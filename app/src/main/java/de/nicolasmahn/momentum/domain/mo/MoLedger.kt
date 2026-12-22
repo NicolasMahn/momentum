@@ -21,6 +21,11 @@ internal class MoDay(private val statuses: Map<TrackerRef, MoStatus>) {
     val heldShare: Double? get() = shareOf(dueCount - missedTrackers.size)
     val isPerfect: Boolean get() = dueCount > 0 && missedTrackers.isEmpty()
     val isComplete: Boolean get() = dueCount > 0 && keptTrackers.size == dueCount
+
+    /** Today's check-ins leave recorded history and heat alone. */
+    fun withCheckIns(checkIns: Map<TrackerRef, MoStatus>): MoDay =
+        if (checkIns.isEmpty()) this else MoDay(statuses + checkIns)
+
     private fun trackers(status: MoStatus): List<TrackerRef> = statuses.filterValues { it == status }.keys.toList()
     private fun shareOf(count: Int): Double? = if (dueCount == 0) null else count.toDouble() / dueCount
 }
@@ -31,24 +36,27 @@ internal class MoDay(private val statuses: Map<TrackerRef, MoStatus>) {
  */
 internal class MoLedger private constructor(
     val catalogue: TrackerRewardCatalogue,
-    private val tasks: Map<TrackerRef, TaskHistory>,
+    private val tasks: Map<TrackerRef, Map<LocalDate, MoStatus>>,
     val today: LocalDate,
     val rewardStart: LocalDate,
     val featureVisibility: FeatureVisibilitySettings,
 ) {
     val observations: Map<TrackerRef, TrackerObservation> = catalogue.observations.associateBy { it.ref }
     val trackers: Set<TrackerRef> = tasks.keys.filterTo(LinkedHashSet()) { observations.getValue(it).visibleOn(today) }
-    val firstDay: LocalDate? = tasks.values.mapNotNull { it.statuses.keys.firstOrNull() }.minOrNull()
+    val firstDay: LocalDate? = tasks.values.mapNotNull { it.keys.firstOrNull() }.minOrNull()
 
     fun on(day: LocalDate): MoDay = MoDay(buildMap {
-        tasks.forEach { (ref, task) -> task.statuses[day]?.let { put(ref, it) } }
+        tasks.forEach { (ref, history) -> history[day]?.let { put(ref, it) } }
     })
 
-    fun history(ref: TrackerRef): Map<LocalDate, MoStatus> = tasks[ref]?.statuses.orEmpty()
+    fun history(ref: TrackerRef): Map<LocalDate, MoStatus> = tasks[ref].orEmpty()
 
-    fun latestTrackerOn(day: LocalDate): TrackerRef? = tasks
-        .filter { (ref, task) -> day in task.recordedAt && observations.getValue(ref).visibleOn(day) }
-        .maxByOrNull { it.value.recordedAt.getValue(day) }?.key
+    fun latestTrackerOn(day: LocalDate): TrackerRef? = tasks.keys.mapNotNull { ref ->
+        val observation = observations.getValue(ref)
+        if (!observation.visibleOn(day)) return@mapNotNull null
+        val time = if (day == today) observation.latestActionToday(today) else observation.recordedAt[day]
+        time?.let { ref to it }
+    }.maxByOrNull { it.second }?.first
 
     fun hasPartialActionOn(day: LocalDate): Boolean = trackers.any { ref ->
         observations.getValue(ref).let { it.partialActionRelief && day in it.recordedAt }
@@ -56,8 +64,6 @@ internal class MoLedger private constructor(
 
     fun finishedDays(start: LocalDate): Sequence<LocalDate> =
         generateSequence(start) { it.plusDays(1) }.takeWhile { it < today }
-
-    private class TaskHistory(val statuses: Map<LocalDate, MoStatus>, val recordedAt: Map<LocalDate, Long>)
 
     companion object {
         fun of(state: AppState, featureVisibility: FeatureVisibilitySettings, today: LocalDate, holidays: HolidaySchedule = HolidaySchedule(), rewardStart: LocalDate = DefaultRewardStart): MoLedger =
@@ -75,7 +81,7 @@ internal class MoLedger private constructor(
                 catalogue,
                 catalogue.observations.mapNotNull { observation ->
                     observation.watchedBy(banks[observation.ref], today)?.let { watched ->
-                        observation.ref to TaskHistory(watched.statuses(today, holidays), observation.recordedAt)
+                        observation.ref to watched.statuses(today, holidays)
                     }
                 }.toMap(),
                 today, rewardStart, featureVisibility,

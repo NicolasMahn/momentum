@@ -221,8 +221,8 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
         daysCold = if (MoState.of(heat) <= MoState.Cold) daysCold + 1 else 0
     }
 
-    val todaySoFar = ledger.on(today)
-    val keptShareToday = todaySoFar.keptShare
+    val todayInLedger = ledger.on(today)
+    val keptShareToday = todayInLedger.keptShare
     val hasKeptTask = keptShareToday != null && keptShareToday > 0.0
     val hasPartialAction = ledger.hasPartialActionOn(today)
     if (hasKeptTask || hasPartialAction) {
@@ -235,6 +235,14 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
     }
 
     val streak = habitStreak(ledger, holidays)
+    val checkIns = ledger.trackers.mapNotNull { ref ->
+        when {
+            streak.standings[ref]?.awaitingCheckIn != null -> ref to MoStatus.Missed
+            ledger.observations.getValue(ref).answeredCheckInFor != null -> ref to MoStatus.Kept
+            else -> null
+        }
+    }.toMap()
+    val todaySoFar = todayInLedger.withCheckIns(checkIns)
     val monday = today.monday()
     val weeklyProgress = ledger.trackerWeekProgress().toMutableMap()
     ledger.trackers.forEach { ref -> ledger.observations.getValue(ref).weekProgress?.let { weeklyProgress[ref] = it(monday) } }
@@ -247,8 +255,11 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
     // its plan does not ask for. The day's status, and with it the streak, stays as it is.
     val missedParts = openParts.mapValues { (ref, parts) ->
         val observation = ledger.observations.getValue(ref)
-        if (ref !in todaySoFar.missedTrackers && !observation.asksWhileFreeOn(today)) parts
-        else observation.owedPartsOn?.invoke(today)?.let { parts - it.toSet() }.orEmpty()
+        when {
+            ref in checkIns -> emptyList()
+            ref !in todaySoFar.missedTrackers && !observation.asksWhileFreeOn(today) -> parts
+            else -> observation.owedPartsOn?.invoke(today)?.let { parts - it.toSet() }.orEmpty()
+        }
     }.filterValues { it.isNotEmpty() }
     val weeklyRemainders = ledger.trackers.mapNotNull { ref ->
         val target = ledger.observations.getValue(ref).target as? ObservationTarget.WeeklyAmount
@@ -263,11 +274,14 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
     val requirements = ledger.catalogue.participants.associate { participant ->
         val key = participant.key
         // A bank Mo has no observation for has no parts here: its open day costs what its target counts.
-        val open = streak.standings[key]?.openCheckpoints?.size
+        val standing = streak.standings[key]
+        val open = standing?.openCheckpoints?.size
             ?: openParts[key]?.size
-            ?: (participant.target as? RewardTarget.Daily)?.takeIf { streak.standings[key]?.openToday == true }?.openOn(today)
+            ?: (participant.target as? RewardTarget.Daily)?.takeIf { standing?.openToday == true }?.openOn(today)
             ?: 1
-        key to maxOf(weekGaps[key] ?: 0, open)
+        // One task can have a pending answer for yesterday and an independent gap today.
+        val extra = if (key in checkIns && standing?.openToday == true) 1 else 0
+        key to maxOf(weekGaps[key] ?: 0, open + extra)
     }
     // A week's amount is covered on its Sunday, the day the walk judges it. Before it the week can
     // still be made up, so a token only quiets the asking for a day.
@@ -318,6 +332,8 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
 }
 
 private fun TrackerObservation.todayProgress(day: LocalDate, standing: MoStreakStanding?, openToday: Boolean): DayProgress? {
+    if (standing?.awaitingCheckIn != null) return DayProgress(0, 1)
+    if (answeredCheckInFor != null) return DayProgress(1, 1)
     if (progressPolicy == TrackerProgressPolicy.RecordedParts && !countsOn(day)) return null
     if (progressPolicy == TrackerProgressPolicy.ParticipatingDay) return when {
         standing?.keptToday == true -> DayProgress(1, 1)

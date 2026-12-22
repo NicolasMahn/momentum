@@ -4,7 +4,8 @@ import de.nicolasmahn.momentum.domain.checklist.AboutDay
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.recordDayFor
 import de.nicolasmahn.momentum.domain.checklist.recordJudgedOn
-import de.nicolasmahn.momentum.domain.substance.substanceRecordJudgedOn
+import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
+import de.nicolasmahn.momentum.domain.substance.recordDayForStreak
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -88,6 +89,6 @@ class MoLevelsTest {
         val aboutYesterday = Dated.always(AboutDay.Yesterday)
         assertEquals(today.minusDays(1), aboutYesterday.recordDayFor(today))
         assertEquals(today.minusDays(1), aboutYesterday.recordJudgedOn(today))
-        assertEquals(today.minusDays(1), substanceRecordJudgedOn(today))
+        assertEquals(today.minusDays(1), SubstanceSettings().recordDayForStreak(today))
     }
 }

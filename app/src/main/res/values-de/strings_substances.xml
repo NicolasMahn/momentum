@@ -119,7 +119,7 @@
     <string name="substance_clear_goal">Ziel entfernen</string>
     <string name="substance_choose_for_goal">Wähle zuerst unter „Substanzen“ aus, was du erfassen möchtest.</string>
     <string name="substance_count_logging">Tägliches Erfassen zählt für den Streak</string>
-    <string name="substance_count_goals">Tage ohne zählen lassen</string>
+    <string name="substance_count_goals">Wochenziele zählen für den Streak</string>
     <string name="substance_daily_entry">Trag jeden Tag ein, auch wenn du nichts konsumiert hast.</string>
     <string name="substance_reward_options">Token und Urlaub</string>
     <plurals name="substance_flexible_days">
@@ -148,7 +148,6 @@
     <string name="substance_settings_save">Speichern</string>
     <string name="substance_settings_error_save_failed">Konnte nicht speichern. Versuch es noch einmal.</string>
     <string name="substance_settings_check_in">Check-in-Erinnerung</string>
-    <string name="substance_settings_streak_note">Für deinen Streak zählt bisher das tägliche Erfassen. Änderst du ein Ziel, zählen stattdessen Tage ohne.</string>
     <string name="substance_settings_staying_away_note">Tage ohne Eintrag zählen als Tage ohne Konsum.</string>
     <string name="substance_settings_staying_away_check_in_note">Bestätige Tage ohne Konsum beim nächsten Check-in.</string>
     <!-- The checkbox under Staying away, worded like a checklist's "Only log misses". Checked, a day with nothing logged counts, so no check-in is needed on a day without a use. -->

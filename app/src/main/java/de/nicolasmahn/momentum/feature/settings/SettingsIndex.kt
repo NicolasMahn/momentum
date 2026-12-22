@@ -17,6 +17,7 @@ import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
 import de.nicolasmahn.momentum.domain.questions.QuestionsConfiguration
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
+import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.time.TimeConfiguration
 import de.nicolasmahn.momentum.feature.substances.label
@@ -188,7 +189,7 @@ internal fun activitySections(activity: ActivityConfiguration?, gps: Boolean): L
     ))
 }
 
-internal fun SubstanceSettings.settingsSections(recorded: Set<String>) = listOf(
+internal fun SubstanceSettings.settingsSections(recorded: Set<String>, today: LocalDate) = listOf(
     look(icon, hue, motif = true),
     SettingsSection(
         ChecklistPage.Items, R.string.feature_substances, R.string.substance_settings_new, R.string.substance_settings_unit,
@@ -197,9 +198,14 @@ internal fun SubstanceSettings.settingsSections(recorded: Set<String>) = listOf(
     reminders(listOf(uiText(R.string.substance_settings_check_in))),
     streak(
         R.string.substance_weekly_goals, R.string.substance_days_per_week, R.string.substance_fixed_days,
-        R.string.substance_clear_goal, R.string.substance_just_tracking, R.string.substance_count_logging,
-        R.string.substance_count_goals, R.string.substance_settings_only_uses, R.string.substance_reward_options,
-        R.string.checklist_editor_every_kept_days, names = trackedSubstances.map { it.label() },
+        R.string.substance_clear_goal, R.string.substance_just_tracking, R.string.substance_reward_options,
+        R.string.checklist_editor_every_kept_days,
+        names = buildList {
+            val goal = goalOn(today)
+            if (tracked.isNotEmpty() || goal != null) add(uiText(streakSwitchLabel))
+            if (goal == SubstanceGoal.StayingAway) add(uiText(R.string.substance_settings_only_uses))
+            trackedSubstances.mapTo(this) { it.label() }
+        },
     ),
 )
 

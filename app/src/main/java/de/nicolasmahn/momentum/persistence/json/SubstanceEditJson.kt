@@ -8,7 +8,6 @@ import de.nicolasmahn.momentum.domain.checklist.parseCheckpointTime
 import de.nicolasmahn.momentum.domain.substance.StayAwayPlan
 import de.nicolasmahn.momentum.domain.substance.SubstanceAmountUnit
 import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
-import de.nicolasmahn.momentum.domain.substance.SubstanceGoal
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -29,8 +28,6 @@ private fun SubstanceEdit.encode(): JSONObject = when (this) {
     is SubstanceEdit.SetHue -> edit("hue").put("hue", hue.storageId)
     is SubstanceEdit.SetMotif -> edit("motif").putOptional("motif", motif?.storageId)
     is SubstanceEdit.Track -> edit("track").put("substance", id).put("tracked", tracked)
-    is SubstanceEdit.StayAway -> edit("stayAway").put("substance", id).put("stayingAway", stayingAway)
-    is SubstanceEdit.SetStayAwayDays -> edit("stayAwayDays").put("substance", id).put("days", target.fixed.encodeWeekdays()).put("count", target.daysPerWeek)
     is SubstanceEdit.SetWeeklyGoal -> edit("weeklyGoal").put("substance", id).apply {
         plan?.let { put("days", it.fixed.encodeWeekdays()).put("count", it.daysPerWeek) }
     }
@@ -39,7 +36,7 @@ private fun SubstanceEdit.encode(): JSONObject = when (this) {
     is SubstanceEdit.RemoveOwn -> edit("removeOwn").put("substance", id)
     is SubstanceEdit.Remind -> edit("remind").put("remind", remind)
     is SubstanceEdit.CheckInAt -> edit("checkInAt").put("at", at.toString())
-    is SubstanceEdit.SetGoal -> edit("goal").putOptional("goal", goal?.storageId)
+    is SubstanceEdit.SetStreak -> edit("streak").put("enabled", enabled)
     is SubstanceEdit.SetExceptionsOnly -> edit("exceptionsOnly").put("exceptionsOnly", exceptionsOnly)
     is SubstanceEdit.SetRewardRules -> edit("rewardRules").put("maxPasses", maxPasses).put("everyKeptDays", everyKeptDays)
     is SubstanceEdit.SetWhenAway -> edit("whenAway").put("whenAway", whenAway.storageId)
@@ -51,11 +48,6 @@ private fun JSONObject.decodeSubstanceEdit(): SubstanceEdit = when (val kind = w
     "hue" -> SubstanceEdit.SetHue(ViewHue.fromStorageId(word("hue")) ?: error("Unknown hue"))
     "motif" -> SubstanceEdit.SetMotif(if (has("motif")) MoMotif.fromStorageId(word("motif")) ?: error("Unknown motif") else null)
     "track" -> SubstanceEdit.Track(word("substance"), flag("tracked"))
-    "stayAway" -> SubstanceEdit.StayAway(word("substance"), flag("stayingAway"))
-    "stayAwayDays" -> {
-        val fixed = array("days").decodeWeekdays()
-        SubstanceEdit.SetStayAwayDays(word("substance"), StayAwayPlan(if (has("count")) number("count") else fixed.size, fixed))
-    }
     "weeklyGoal" -> {
         val plan = if (has("count") || has("days")) StayAwayPlan(number("count"), array("days").decodeWeekdays()) else null
         SubstanceEdit.SetWeeklyGoal(word("substance"), plan)
@@ -65,7 +57,7 @@ private fun JSONObject.decodeSubstanceEdit(): SubstanceEdit = when (val kind = w
     "removeOwn" -> SubstanceEdit.RemoveOwn(word("substance"))
     "remind" -> SubstanceEdit.Remind(flag("remind"))
     "checkInAt" -> SubstanceEdit.CheckInAt(parseCheckpointTime(word("at")) ?: error("Invalid check-in time"))
-    "goal" -> SubstanceEdit.SetGoal(if (has("goal")) SubstanceGoal.fromStorageId(word("goal")) ?: error("Unknown goal") else null)
+    "streak" -> SubstanceEdit.SetStreak(flag("enabled"))
     "exceptionsOnly" -> SubstanceEdit.SetExceptionsOnly(flag("exceptionsOnly"))
     "rewardRules" -> SubstanceEdit.SetRewardRules(number("maxPasses"), number("everyKeptDays"))
     "whenAway" -> SubstanceEdit.SetWhenAway(WhenAway.fromStorageId(word("whenAway")) ?: error("Unknown whenAway"))

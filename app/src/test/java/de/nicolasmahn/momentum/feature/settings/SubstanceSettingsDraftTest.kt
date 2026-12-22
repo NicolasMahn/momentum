@@ -149,7 +149,7 @@ class SubstanceSettingsDraftTest {
     @Test
     fun aRefusedEditIsNotKept() {
         val draft = SubstanceSettingsDraft(SubstanceSettings.Legacy, today)
-        assertFalse(draft.edit(SubstanceEdit.StayAway(coffee, true)))
+        assertFalse(draft.edit(SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan.Daily)))
         assertFalse(draft.edit(SubstanceEdit.SetRewardRules(5, 7)))
         assertEquals(emptyList<SubstanceEdit>(), draft.edits)
         assertFalse(draft.isDirty)
@@ -183,11 +183,11 @@ class SubstanceSettingsDraftTest {
         val id = draft.add("Kratom", SubstanceAmountUnit.GRAMS)
         listOf(
             SubstanceEdit.Track(SubstanceKind.ALCOHOL.id, false),
-            SubstanceEdit.StayAway(id, true),
+            SubstanceEdit.SetWeeklyGoal(id, StayAwayPlan.Daily),
             SubstanceEdit.SetWeeklyGoal(id, null),
             SubstanceEdit.SetWeeklyGoal(id, StayAwayPlan(2)),
             SubstanceEdit.SetWeeklyGoal(id, StayAwayPlan(2, setOf(DayOfWeek.SUNDAY))),
-            SubstanceEdit.SetGoal(SubstanceGoal.StayingAway),
+            SubstanceEdit.SetStreak(true),
             SubstanceEdit.SetExceptionsOnly(false),
             SubstanceEdit.SetRewardRules(5, 10),
             SubstanceEdit.SetWhenAway(WhenAway.Excused),
@@ -225,11 +225,11 @@ class SubstanceSettingsDraftTest {
 
         assertTrue(draft.edit(SubstanceEdit.Track(coffee, true)))
         assertFalse(draft.edited.isStayingAway(coffee))
-        assertTrue(draft.edit(SubstanceEdit.StayAway(coffee, true)))
+        assertTrue(draft.edit(SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan.Daily)))
         assertTrue(draft.edited.isStayingAway(coffee))
         // Removing an own substance forgets its stance with it.
         val id = draft.add("Kratom", SubstanceAmountUnit.GRAMS)
-        assertTrue(draft.edit(SubstanceEdit.StayAway(id, true)))
+        assertTrue(draft.edit(SubstanceEdit.SetWeeklyGoal(id, StayAwayPlan.Daily)))
         assertTrue(draft.edit(SubstanceEdit.RemoveOwn(id)))
         assertEquals(setOf(coffee), draft.edited.stayingAway.current - SubstanceSettings.Legacy.tracked)
     }
@@ -240,59 +240,60 @@ class SubstanceSettingsDraftTest {
         val draft = SubstanceSettingsDraft(SubstanceSettings.Legacy, today)
         assertNull(draft.edited.goalOn(today))
 
-        assertTrue(draft.edit(SubstanceEdit.SetGoal(SubstanceGoal.StayingAway)))
+        assertTrue(draft.edit(SubstanceEdit.SetStreak(true)))
         assertEquals(SubstanceGoal.StayingAway, draft.edited.goalOn(today))
         assertEquals(listOf(RewardPeriod(today)), draft.edited.rewards?.periods)
         // Nothing was judged before, so the goal changes plainly.
         assertEquals(Dated.always(SubstanceGoal.StayingAway), draft.edited.goal)
-        assertTrue(draft.edit(SubstanceEdit.SetGoal(null)))
+        assertTrue(draft.edit(SubstanceEdit.SetStreak(false)))
         assertNull(draft.edited.rewards)
         assertFalse(draft.isDirty)
 
         val joined = SubstanceSettings.Legacy.joiningStreak(today.minusDays(10))
         val leaving = SubstanceSettingsDraft(joined, today)
-        assertTrue(leaving.edit(SubstanceEdit.SetGoal(null)))
+        assertTrue(leaving.edit(SubstanceEdit.SetStreak(false)))
         assertEquals(listOf(RewardPeriod(today.minusDays(10), today.minusDays(1))), leaving.edited.rewards?.periods)
         assertNull(leaving.edited.goalOn(today))
-        assertTrue(leaving.edit(SubstanceEdit.SetGoal(SubstanceGoal.Logging)))
+        assertTrue(leaving.edit(SubstanceEdit.SetStreak(true)))
         assertEquals(listOf(RewardPeriod(today.minusDays(10))), leaving.edited.rewards?.periods)
     }
 
-    /** Out after an earlier period, choosing a goal and going back to Off leaves nothing to save. */
+    /** A switch only pauses or resumes the existing weekly plan. */
     @Test
-    fun aGoalChosenAndTakenBackAfterAnEarlierPeriodLeavesNothing() {
+    fun resumingAndPausingAnEarlierWeeklyGoalLeavesNothing() {
         val stayedAway = SubstanceSettings.Legacy.joiningStreak(today.minusDays(10))
             .let { it.copy(goal = Dated.always(SubstanceGoal.StayingAway), exceptionsOnly = Dated.always(false)) }
-        val out = SubstanceSettingsDraft(stayedAway, today.minusDays(3)).apply { edit(SubstanceEdit.SetGoal(null)) }.edited
+        val out = SubstanceSettingsDraft(stayedAway, today.minusDays(3)).apply { edit(SubstanceEdit.SetStreak(false)) }.edited
         val draft = SubstanceSettingsDraft(out, today)
 
-        assertTrue(draft.edit(SubstanceEdit.SetGoal(SubstanceGoal.Logging)))
-        assertEquals(SubstanceGoal.Logging, draft.edited.goalOn(today))
-        assertTrue(draft.edit(SubstanceEdit.SetGoal(null)))
+        assertTrue(draft.edit(SubstanceEdit.SetStreak(true)))
+        assertEquals(SubstanceGoal.StayingAway, draft.edited.goalOn(today))
+        assertTrue(draft.edit(SubstanceEdit.SetStreak(false)))
         assertEquals(out, draft.edited)
         assertFalse(draft.isDirty)
     }
 
     @Test
-    fun aSavedPauseKeepsDailyLoggingUntilTheWeeklyPlanChanges() {
+    fun aSavedPauseResumesTheScheduledDaysEvenWhenTheOldSwitchSaidLogging() {
         val sunday = setOf(DayOfWeek.SUNDAY)
-        val logging = SubstanceSettings.Legacy.joiningStreak(today.minusWeeks(2))
-            .applyEdit(SubstanceEdit.SetStayAwayDays(cannabis, sunday), today.minusWeeks(1))
-        val paused = logging.applyEdit(SubstanceEdit.SetGoal(null), today)
+        val logging = SubstanceSettings.Legacy.joiningStreak(today.minusWeeks(2)).let {
+            it.copy(stayAwayTargets = it.stayAwayTargets.changedFrom(today.minusWeeks(1), mapOf(cannabis to StayAwayPlan(1, sunday))))
+        }
+        val paused = logging.applyEdit(SubstanceEdit.SetStreak(false), today)
         fun reopen(settings: SubstanceSettings, day: LocalDate): SubstanceSettingsDraft {
             val saved = AppStateJsonCodec.encodeSubstances(settings)
             return SubstanceSettingsDraft(AppStateJsonCodec.decodeSubstances(saved), day)
         }
         for (day in listOf(today, today.plusDays(2))) {
             val draft = reopen(paused, day)
-            draft.edit(SubstanceEdit.SetGoal(draft.goalToResume(draft.edited)))
-            assertEquals(SubstanceGoal.Logging, draft.edited.activeGoalOn(day))
+            draft.edit(SubstanceEdit.SetStreak(true))
+            assertEquals(SubstanceGoal.StayingAway, draft.edited.goalOn(day))
             assertEquals(StayAwayPlan(1, sunday), draft.edited.stayAwayTarget(cannabis))
         }
         val changed = paused.applyEdit(SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan(2, sunday)), today)
         val draft = reopen(changed, today.plusDays(2))
-        assertNull(draft.edited.activeGoalOn(draft.today))
-        assertEquals(SubstanceGoal.StayingAway, draft.goalToResume(draft.edited))
+        assertNull(draft.edited.goalOn(draft.today))
+        assertEquals(SubstanceGoal.StayingAway, draft.edited.goalWhenEnabled)
     }
 
     @Test
@@ -302,14 +303,14 @@ class SubstanceSettingsDraftTest {
         draft.edit(SubstanceEdit.SetExceptionsOnly(false))
         draft.edit(SubstanceEdit.SetRewardRules(1, 3))
         val before = draft.edited
-        draft.edit(SubstanceEdit.SetGoal(null))
-        draft.edit(SubstanceEdit.SetGoal(draft.goalToResume(draft.edited)))
+        draft.edit(SubstanceEdit.SetStreak(false))
+        draft.edit(SubstanceEdit.SetStreak(true))
         assertEquals(before, draft.edited)
 
-        draft.edit(SubstanceEdit.SetGoal(null))
+        draft.edit(SubstanceEdit.SetStreak(false))
         val change = SubstanceEdit.SetWeeklyGoal(coffee, StayAwayPlan(3))
         draft.edit(change)
-        draft.edit(SubstanceEdit.SetGoal(draft.goalToResume(draft.edited)))
+        draft.edit(SubstanceEdit.SetStreak(true))
         assertEquals(before.applyEdit(change, today), draft.edited)
     }
 
@@ -319,9 +320,9 @@ class SubstanceSettingsDraftTest {
         val counting = SubstanceSettings.Legacy.joiningStreak(today.minusDays(10))
         val draft = SubstanceSettingsDraft(counting, today)
 
-        assertTrue(draft.edit(SubstanceEdit.SetGoal(null)))
+        assertTrue(draft.edit(SubstanceEdit.SetStreak(false)))
         assertTrue(draft.isDirty)
-        assertTrue(draft.edit(SubstanceEdit.SetGoal(SubstanceGoal.Logging)))
+        assertTrue(draft.edit(SubstanceEdit.SetStreak(true)))
         assertEquals(counting, draft.edited)
         assertFalse(draft.isDirty)
     }
@@ -334,11 +335,10 @@ class SubstanceSettingsDraftTest {
      */
     @Test
     fun aDraftLeftPast0400DatesEveryChangeByTheNewDayAndAChangeTakenBackLeavesNothing() {
-        val joined = SubstanceSettings.Legacy.joiningStreak(today.minusDays(10))
+        val joined = SubstanceSettings(tracked = setOf(cannabis)).joiningStreak(today.minusDays(10))
         val draft = SubstanceSettingsDraft(joined, today)
         listOf(
-            SubstanceEdit.SetGoal(SubstanceGoal.StayingAway),
-            SubstanceEdit.StayAway(cannabis, false),
+            SubstanceEdit.SetWeeklyGoal(cannabis, StayAwayPlan.Daily),
             SubstanceEdit.SetExceptionsOnly(false),
             SubstanceEdit.SetRewardRules(5, 7),
             SubstanceEdit.SetWhenAway(WhenAway.Excused),
@@ -356,8 +356,8 @@ class SubstanceSettingsDraftTest {
         assertTrue(draft.isDirty)
 
         listOf(
-            SubstanceEdit.SetGoal(SubstanceGoal.Logging),
-            SubstanceEdit.StayAway(cannabis, true),
+            SubstanceEdit.SetWeeklyGoal(cannabis, null),
+            SubstanceEdit.SetStreak(true),
             SubstanceEdit.SetExceptionsOnly(true),
             SubstanceEdit.SetRewardRules(3, 7),
             SubstanceEdit.SetWhenAway(WhenAway.Due),
@@ -380,12 +380,13 @@ class SubstanceSettingsDraftTest {
         assertEquals(emptySet<String>(), draft.edited.stayingAway.on(today))
         assertEquals(setOf(own.id), draft.edited.stayingAway.on(yesterday))
 
-        val fresh = SubstanceSettingsDraft(SubstanceSettings.Legacy.joiningStreak(yesterday), today)
+        val initial = SubstanceSettings.Legacy.applyEdit(SubstanceEdit.SetStreak(true), yesterday)
+        val fresh = SubstanceSettingsDraft(initial, today)
         val id = fresh.add("Kava", SubstanceAmountUnit.CUPS)
-        assertTrue(fresh.edit(SubstanceEdit.StayAway(id, true)))
+        assertTrue(fresh.edit(SubstanceEdit.SetWeeklyGoal(id, StayAwayPlan.Daily)))
         assertTrue(fresh.canRemove(id))
         assertTrue(fresh.edit(SubstanceEdit.RemoveOwn(id)))
-        assertEquals(SubstanceSettings.Legacy.joiningStreak(yesterday), fresh.edited)
+        assertEquals(initial, fresh.edited)
     }
 
     private object SaverScopeStub : androidx.compose.runtime.saveable.SaverScope {

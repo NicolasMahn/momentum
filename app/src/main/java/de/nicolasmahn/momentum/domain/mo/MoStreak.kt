@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.domain.mo
 
 import de.nicolasmahn.momentum.domain.TrackerRef
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
 /** What one day of the current week means for the streak. */
@@ -18,7 +19,7 @@ enum class MoDayMark {
     /** A finished day with a miss and no freeze to pay for it, so the streak restarted. */
     Missed,
 
-    /** Today, while something due is still without its record. */
+    /** A day still waiting for a record, including a check-in due the following morning. */
     Open,
 
     /** A day after today. */
@@ -63,6 +64,7 @@ data class MoStreakStanding(
     val openToday: Boolean,
     val keptToday: Boolean,
     val openCheckpoints: Set<String>? = null,
+    val awaitingCheckIn: LocalDate? = null,
 )
 
 /** Whether today is declared sick, so nothing at all is asked of it. */
@@ -103,7 +105,7 @@ enum class MoWeekDay {
 
 /** A settled game outcome; protection and rest never count as recorded completion. */
 data class MoDayRecord(
-    val date: java.time.LocalDate,
+    val date: LocalDate,
     val mark: MoDayMark,
     val coveredTrackers: Set<TrackerRef> = emptySet(),
     val restedTrackers: Set<TrackerRef> = emptySet(),

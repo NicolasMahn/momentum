@@ -17,7 +17,7 @@ import de.nicolasmahn.momentum.feature.statistics.StatisticsExportInput
 import de.nicolasmahn.momentum.domain.mo.trackerDueMinutes
 import de.nicolasmahn.momentum.domain.mo.habitDayMinuteOf
 import de.nicolasmahn.momentum.domain.substance.substanceAskedDay
-import de.nicolasmahn.momentum.domain.substance.substanceRecordJudgedOn
+import de.nicolasmahn.momentum.domain.substance.recordDayForStreak
 import de.nicolasmahn.momentum.domain.TrackerStatisticsContribution
 
 import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
@@ -403,7 +403,7 @@ internal fun MomentumApp(
     val choices = storedChoices.copy(tasks = storedChoices.tasks + additionalTrackerModules.flatMap { it.chosenPasses })
     val mood = remember(moEvaluation, choices) { moEvaluation.moodWith(choices) }
     val observationDay = moEvaluation.today
-    val observedRecordTimes = moEvaluation.observations.associate { it.ref to it.recordedAt[observationDay] }
+    val observedRecordTimes = moEvaluation.observations.associate { it.ref to it.latestActionToday(observationDay) }
     val observedActions = moEvaluation.observations.associate { it.ref to it.recordedActionKeysOn(observationDay) }
     val owedActions = moEvaluation.observations.mapNotNull { observation ->
         observation.owedActionKeysOn?.let { observation.ref to it(observationDay) }
@@ -533,7 +533,7 @@ internal fun MomentumApp(
         ),
     ) + additionalTrackerModules)
     fun recordDateForJudgmentDay(ref: TrackerRef, day: LocalDate): LocalDate? {
-        if (ref == SubstancesTrackerRef) return substanceRecordJudgedOn(day)
+        if (ref == SubstancesTrackerRef) return state.substances.recordDayForStreak(day)
         val view = modules.view(ref)
         return if (view != null) view.recordDateForJudgmentDay(day) else day
     }
@@ -800,8 +800,7 @@ internal fun MomentumApp(
         additionalTrackerModules.firstOrNull { it.typeId == ref.type }?.let { module ->
             return module.views.firstOrNull { it.ref == ref }?.onSetAside
         }
-        // Every view with a bank on show, Mo's task or not. For Substances, judged on yesterday's
-        // record, a token set aside covers today's judgment of it.
+        // Every view with a bank on show supports reservations, even outside Mo's tasks.
         return if (ref in mood.streak.standings) ({ chosen -> setAside(ref, chosen) }) else null
     }
 
@@ -872,7 +871,7 @@ internal fun MomentumApp(
         val pinnedPane = split?.takeIf { it.sideBySide && pinHome && dayTracker != null }
         val sidebar = settingsLayout && split != null
         CompositionLocalProvider(
-            LocalDayCovers provides remember(mood.streak, freeDays, additionalViews, todayKey, mood.chosenTrackersToday) {
+            LocalDayCovers provides remember(mood.streak, freeDays, additionalViews, state.substances, todayKey, mood.chosenTrackersToday) {
                 moDayCovers(mood.streak, freeDays, ::recordDateForJudgmentDay, parseDateKey(todayKey), mood.saidTodayCovers())
             },
             LocalRecordsExist provides state.hasRecords,

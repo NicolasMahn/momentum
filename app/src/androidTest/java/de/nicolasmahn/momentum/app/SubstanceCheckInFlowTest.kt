@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -60,11 +61,12 @@ class SubstanceCheckInFlowTest {
         composeRule.onNodeWithTag("home_settings").performClick()
         composeRule.onNodeWithTag("settings_group_substances").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_tab_streak").performScrollTo().performClick()
-        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOff().performClick()
+        composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOff()
+            .assert(hasContentDescription(appString(R.string.substance_count_logging))).performClick()
         composeRule.onNodeWithTag("substance_settings_only_uses").assertDoesNotExist()
         composeRule.onNodeWithTag("substance_settings_save").performClick()
         composeRule.runOnIdle {
-            assertEquals(SubstanceGoal.Logging, state.substances.activeGoalOn(LocalDate.parse(currentDateKey())))
+            assertEquals(SubstanceGoal.Logging, state.substances.goalOn(LocalDate.parse(currentDateKey())))
             assertTrue(state.substances.stayingAway.current.isEmpty())
         }
     }
@@ -77,7 +79,7 @@ class SubstanceCheckInFlowTest {
             instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, Manifest.permission.POST_NOTIFICATIONS)
         }
         val today = LocalDate.parse(currentDateKey())
-        val logging = SubstanceSettings.Legacy.applyEdit(SubstanceEdit.SetGoal(SubstanceGoal.Logging), today)
+        val logging = SubstanceSettings(tracked = SubstanceSettings.Legacy.tracked).applyEdit(SubstanceEdit.SetStreak(true), today)
         state = AppState(substances = logging)
         setApp()
 
@@ -93,7 +95,7 @@ class SubstanceCheckInFlowTest {
         composeRule.onNodeWithTag("substance_settings_tab_streak").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOn().performClick()
         composeRule.onNodeWithTag("substance_settings_rewards").performScrollTo().assertIsOff().performClick()
-        composeRule.onNodeWithTag("substance_settings_count_goals").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("substance_settings_only_uses").assertDoesNotExist()
         composeRule.onNodeWithTag("substance_settings_reward_options").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_away_excused").performScrollTo().performClick()
         composeRule.onNodeWithTag("substance_settings_away_excused").assertIsSelected()

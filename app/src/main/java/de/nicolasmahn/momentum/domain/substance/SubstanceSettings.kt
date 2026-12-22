@@ -55,7 +55,7 @@ data class SubstanceSettings(
     val rewards: ChecklistRewards? = null,
     /** What an away day asks: logging needs nothing but the phone, so it stays due unless the person says otherwise. */
     val whenAway: Dated<WhenAway> = Dated.always(WhenAway.Due),
-    /** What keeps a day while Substances takes part; read on no other day. */
+    /** Stored choice. Read [ruleOn] so a saved weekly schedule always takes precedence. */
     val goal: Dated<SubstanceGoal> = Dated.always(SubstanceGoal.Logging),
     /** Under staying away, whether a day with nothing logged is kept; a logging goal never reads it. */
     val exceptionsOnly: Dated<Boolean> = Dated.always(true),
@@ -67,7 +67,7 @@ data class SubstanceSettings(
     val label: String? = null,
     val icon: ViewIcon = DefaultSubstancesIcon,
     val hue: ViewHue = DefaultSubstancesHue,
-    /** Only partial weeks and flexible counts need an entry. Every other ID in [stayingAway] applies every day. */
+    /** A seven-day goal only needs an explicit count alongside older statistics-only counters. */
     val stayAwayTargets: Dated<Map<String, StayAwayPlan>> = Dated.always(emptyMap()),
 ) {
     init {
@@ -79,7 +79,7 @@ data class SubstanceSettings(
         require(stayingAway.current.all { it in tracked }) { "Only a tracked substance can be one to stay away from." }
         require(stayingAway.revisions.all { revision -> revision.value.all { substance(it) != null } }) { "A stance names known substances." }
         require(!stayAwayTargets.everWith(stayingAway) { schedules, ids ->
-            schedules.any { (id, plan) -> id !in ids || plan.isDaily }
+            schedules.any { (id, plan) -> id !in ids || (plan.isDaily && plan.fixed.isNotEmpty()) }
         }) { "A schedule must name a substance stayed away from and specify weekdays or a weekly count." }
         // Logging joined the streak after periods existed, so it is never in without a dated start.
         require(rewards?.periods != null || rewards == null) { "Substances' streak has dated periods." }
@@ -99,16 +99,28 @@ data class SubstanceSettings(
 
     fun isTracked(id: String): Boolean = id in tracked
 
-    /** Whether [id] has a staying-away goal on any weekday; the stats read this, the walk reads each day's own stance. */
+    /** Older logging-only setups also kept days-without statistics. Those counters are not daily goals. */
     fun isStayingAway(id: String): Boolean = id in stayingAway.current
 
+    private fun weeklyIds(
+        stored: SubstanceGoal,
+        counters: Set<String>,
+        schedules: Map<String, StayAwayPlan>,
+    ): Set<String> = if (rewards != null && stored == SubstanceGoal.Logging) schedules.keys else counters
+
+    val weeklyGoalIds: Set<String>
+        get() = weeklyIds(goal.current, stayingAway.current, stayAwayTargets.current)
+
+    val goalWhenEnabled: SubstanceGoal
+        get() = if (weeklyGoalIds.isEmpty()) SubstanceGoal.Logging else SubstanceGoal.StayingAway
+
     fun stayAwayTarget(id: String): StayAwayPlan? =
-        if (isStayingAway(id)) stayAwayTargets.current[id] ?: StayAwayPlan.Daily else null
+        if (id in weeklyGoalIds) stayAwayTargets.current[id] ?: StayAwayPlan.Daily else null
 
     /** Candidates on the recorded day. A flexible target also depends on earlier records this week. */
     fun stayingAwayOn(date: LocalDate): Set<String> {
         val schedules = stayAwayTargets.on(date)
-        val ids = stayingAway.on(date)
+        val ids = weeklyIds(goal.on(date), stayingAway.on(date), schedules)
         if (schedules.isEmpty()) return ids
         return ids.filterTo(mutableSetOf()) { id ->
             val target = schedules[id]
@@ -116,17 +128,17 @@ data class SubstanceSettings(
         }
     }
 
-    /** Whether Substances counts toward the streak on [date]. */
+    /** Early versions saved weekday schedules independently of the logging choice. */
+    internal fun ruleOn(date: LocalDate): SubstanceGoal =
+        if (stayAwayTargets.on(date).isNotEmpty()) SubstanceGoal.StayingAway else goal.on(date)
+
     fun countsTowardStreakOn(date: LocalDate): Boolean = rewards?.takesPartOn(date) == true
 
-    /** The goal that keeps a day on [date], or null while Substances takes no part in the streak then. */
-    fun goalOn(date: LocalDate): SubstanceGoal? = goal.on(date).takeIf { countsTowardStreakOn(date) }
-
-    /** The rule the person has selected for new records. The reward walk reads the due day separately. */
-    fun activeGoalOn(date: LocalDate): SubstanceGoal? = goalOn(date)?.takeIf { hasGoalOn(date) }
-
-    /** The bank stays visible between scheduled days and after the weekly goal is met. */
-    fun hasGoalOn(date: LocalDate): Boolean = goal.on(date) == SubstanceGoal.Logging || stayingAway.on(date).isNotEmpty()
+    /** A weekly goal stays active on rest days so the bank is visible even when nothing is due. */
+    fun goalOn(date: LocalDate): SubstanceGoal? {
+        if (!countsTowardStreakOn(date)) return null
+        return ruleOn(date).takeIf { it == SubstanceGoal.Logging || stayingAway.on(date).isNotEmpty() }
+    }
 
     companion object {
         /**
