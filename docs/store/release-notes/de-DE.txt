@@ -4,6 +4,6 @@ Ein Token deckt alle Punkte eines Zeitpunkts ab, auch die mit Wochenziel. Eintr�
 
 Tablets und Faltgeräte bieten zwei Bereiche und eine Seitenleiste.
 
-GPS-Aufzeichnung (Beta) für Läufe und Fahrten. Meilen und Pfund wählbar. Zum Korrigieren löschen und neu erfassen.
+GPS (Beta) für Läufe und Fahrten. Zum Korrigieren löschen und neu erfassen. Unter „Aktivität“ erklärt ⓘ den Einheitenwechsel.
 
 Beispiele bearbeiten, Routinen je Sportart und Tage ohne Konsum festlegen.
