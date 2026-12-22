@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -630,6 +631,13 @@ internal fun CheckInEditor(
     }
 }
 
+@get:StringRes
+internal val SubstanceSettings.streakSwitchLabel: Int
+    get() = when (goalWhenEnabled) {
+        SubstanceGoal.Logging -> R.string.substance_count_logging
+        SubstanceGoal.StayingAway -> R.string.substance_count_goals
+    }
+
 @Composable
 internal fun SubstanceStreak(settings: SubstanceSettings, draft: SubstanceSettingsDraft) {
     val today = draft.today
@@ -654,7 +662,7 @@ internal fun SubstanceStreak(settings: SubstanceSettings, draft: SubstanceSettin
             }
         }
         EditorSwitch(
-            label = stringResource(if (settings.goalWhenEnabled == SubstanceGoal.Logging) R.string.substance_count_logging else R.string.substance_count_goals),
+            label = stringResource(settings.streakSwitchLabel),
             checked = goal != null,
             testTag = "substance_settings_rewards",
             onCheckedChange = { enabled -> onEdit(SubstanceEdit.SetStreak(enabled)) },

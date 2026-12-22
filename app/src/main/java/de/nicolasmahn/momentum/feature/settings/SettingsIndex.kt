@@ -197,9 +197,13 @@ internal fun SubstanceSettings.settingsSections(recorded: Set<String>) = listOf(
     reminders(listOf(uiText(R.string.substance_settings_check_in))),
     streak(
         R.string.substance_weekly_goals, R.string.substance_days_per_week, R.string.substance_fixed_days,
-        R.string.substance_clear_goal, R.string.substance_just_tracking, R.string.substance_count_logging,
-        R.string.substance_count_goals, R.string.substance_settings_only_uses, R.string.substance_reward_options,
-        R.string.checklist_editor_every_kept_days, names = trackedSubstances.map { it.label() },
+        R.string.substance_clear_goal, R.string.substance_just_tracking, R.string.substance_reward_options,
+        R.string.checklist_editor_every_kept_days,
+        names = buildList {
+            if (tracked.isNotEmpty()) add(uiText(streakSwitchLabel))
+            if (weeklyGoalIds.isNotEmpty()) add(uiText(R.string.substance_settings_only_uses))
+            trackedSubstances.mapTo(this) { it.label() }
+        },
     ),
 )
 
