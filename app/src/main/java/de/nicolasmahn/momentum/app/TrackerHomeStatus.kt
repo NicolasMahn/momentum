@@ -41,3 +41,14 @@ internal fun MoMood.homeStatuses(started: Set<TrackerRef>): Map<TrackerRef, Trac
     val quiet = quietTrackersToday.filter { statuses[it] is TrackerHomeStatus.Open }.associateWith { TrackerHomeStatus.Quiet }
     return statuses + quiet + settledByToken.associateWith { TrackerHomeStatus.Covered }
 }
+
+/**
+ * Substances' row stands for the check-in about yesterday whenever its goal asks nothing of today,
+ * as a weekly goal does on most days. An answer settles it whatever it was, a use included. Mo and
+ * the streak never see this, so it neither rewards the answer nor hides a gap.
+ */
+internal fun substancesHomeStatus(status: TrackerHomeStatus?, checkInAnswered: Boolean): TrackerHomeStatus = when (status) {
+    null, TrackerHomeStatus.None -> if (checkInAnswered) TrackerHomeStatus.Done else TrackerHomeStatus.None
+    TrackerHomeStatus.Done -> TrackerHomeStatus.Kept
+    else -> status
+}
