@@ -1,4 +1,4 @@
-Weekly substance goals count on the recorded day. Log Sunday’s use on Monday and any token spent shows on Sunday.
+Weekly substance goals count on the recorded day. Logging yesterday checks Substances off on Home again.
 
 Search Settings for “colour” to open a tracker’s colour picker. Search also handles typos.
 
