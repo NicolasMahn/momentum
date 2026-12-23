@@ -16,6 +16,7 @@ import de.nicolasmahn.momentum.feature.statistics.statisticsExport
 import de.nicolasmahn.momentum.feature.statistics.StatisticsExportInput
 import de.nicolasmahn.momentum.domain.mo.trackerDueMinutes
 import de.nicolasmahn.momentum.domain.mo.habitDayMinuteOf
+import de.nicolasmahn.momentum.domain.substance.isSubstancesLoggedFor
 import de.nicolasmahn.momentum.domain.substance.substanceAskedDay
 import de.nicolasmahn.momentum.domain.substance.recordDayForStreak
 import de.nicolasmahn.momentum.domain.TrackerStatisticsContribution
@@ -926,7 +927,10 @@ internal fun MomentumApp(
                     trackers = modules.views,
                     onOpenTracker = { ref -> openTarget(NavigationTarget(AppDestination.Tracker, tracker = ref)) },
                     activityStatus = homeStatuses[ActivityTrackerRef] ?: TrackerHomeStatus.None,
-                    substanceStatus = (homeStatuses[SubstancesTrackerRef] ?: TrackerHomeStatus.None).let { if (it == TrackerHomeStatus.Done) TrackerHomeStatus.Kept else it },
+                    substanceStatus = substancesHomeStatus(
+                        homeStatuses[SubstancesTrackerRef],
+                        checkInAnswered = state.isSubstancesLoggedFor(substanceAskedDay(LocalDate.parse(todayKey)).toString()),
+                    ),
                     onOpenSubstances = { open(AppDestination.Substances) },
                     pictures = remember(state, todayKey, holidaySchedule) {
                         homeDayPictures(state, LocalDate.parse(todayKey), holidaySchedule)
