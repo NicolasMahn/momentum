@@ -124,14 +124,25 @@ internal data class MoLook(
          * The one place that turns a mood into a look, so every surface shows the same Mo. What he
          * is [doing] is a passing moment the caller decides, not part of his mood.
          *
-         * Apart from his teeth, which do not heal in a day, he only shows what is still open today:
-         * nothing lies around on a day that asks nothing, or once the task is done.
+         * He only shows what is still open today: nothing lies around on a day that asks nothing, or
+         * once the task is done. Bad teeth wait until the task is [overdue]. They change his whole
+         * face, so they must never show while there is nothing to do about them, as between a
+         * morning that is done and an evening that has not come.
+         *
+         * Anything overdue makes him angry; [angry] is given only to show him otherwise.
          */
-        fun of(mood: MoMood, doing: TrackerRef? = null, angry: Boolean = false, scene: MoScene? = null): MoLook = MoLook(
+        fun of(
+            mood: MoMood,
+            doing: TrackerRef? = null,
+            overdue: Set<TrackerRef> = emptySet(),
+            angry: Boolean = overdue.isNotEmpty(),
+            scene: MoScene? = null,
+        ): MoLook = MoLook(
             state = mood.state,
             neglect = mood.trackerNeglect.entries.mapNotNull { (need, level) ->
                 val content = mood.contentKey(need).figure
-                if (content.persistentNeglect || need in mood.missingTrackersToday || need in mood.freeTrackersToday) {
+                val shows = if (content.neglectWaitsUntilOverdue) need in overdue else need in mood.missingTrackersToday || need in mood.freeTrackersToday
+                if (shows) {
                     MoNeglectedDrawing(content.prop, level, mood.trackerOrder.indexOf(need).takeIf { it >= 0 } ?: Int.MAX_VALUE)
                 } else {
                     null

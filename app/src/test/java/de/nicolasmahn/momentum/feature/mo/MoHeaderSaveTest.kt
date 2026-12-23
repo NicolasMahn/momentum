@@ -395,6 +395,9 @@ class MoHeaderSaveTest {
                     val entered = remember { MoSaveReaction() }.also { reaction = it }
                     MoHeader(
                         mood = mood,
+                        // Only the sore mouth is under test here, not the anger that comes with it.
+                        overdue = setOf(care),
+                        angry = false,
                         moHeight = 300.dp,
                         celebrate = pending,
                         // As the app does it: the list of saves waiting is emptied.
@@ -449,6 +452,9 @@ class MoHeaderSlowedSaveTest {
             WorkoutTrackerTheme {
                 MoHeader(
                     mood = mood(MoState.Steady, sore = true),
+                    // Only the sore mouth is under test here, not the anger that comes with it.
+                    overdue = setOf(care),
+                    angry = false,
                     moHeight = 300.dp,
                     celebrate = pending,
                     onCelebrated = {
@@ -503,6 +509,6 @@ private fun mood(state: MoState, sore: Boolean = false) = MoMood(
         care to MoContentKey(MoViewKind.Checklist, MoMotif.Teeth),
         activity to MoContentKey(MoViewKind.Activity),
     ),
-    // Neglected teeth stay with him however today goes, and keep him from brushing for show.
+    // Neglected teeth keep him from brushing for show while Care is overdue.
     trackerNeglect = if (sore) mapOf(care to MoNeglect.Mild) else emptyMap(),
 )

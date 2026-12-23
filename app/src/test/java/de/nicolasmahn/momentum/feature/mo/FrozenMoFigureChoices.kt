@@ -17,5 +17,5 @@ internal fun MoNeed.frozenFigureContent(): MoFigureContent = when (this) {
     MoNeed.Weight -> MoFigureContent(MoOccasion.Unweighed, MoProp.Scale, MoSaveAct.Weighing, MoThrivingLook.None)
     MoNeed.Eating -> MoFigureContent(MoOccasion.Hungry, MoProp.EmptyBowl, MoSaveAct.Eating, MoThrivingLook.None)
     MoNeed.Supplements -> MoFigureContent(MoOccasion.Sickly, MoProp.PillBottle, MoSaveAct.Pills, MoThrivingLook.None)
-    MoNeed.Care -> MoFigureContent(MoOccasion.Stinky, MoProp.LostTeeth, MoSaveAct.Brushing, MoThrivingLook.BrightSmile, persistentNeglect = true)
+    MoNeed.Care -> MoFigureContent(MoOccasion.Stinky, MoProp.LostTeeth, MoSaveAct.Brushing, MoThrivingLook.BrightSmile, neglectWaitsUntilOverdue = true)
 }

@@ -68,12 +68,13 @@ In every state he may hold or wear something, even something cheerful, such as a
 
 ## Symptoms
 
-Heat says how bad things are overall; symptoms say what was forgotten. A task Missed (never merely Free) on two or three of the last seven days is mildly neglected, on four or five severely, on six or seven direly. Symptoms sit on top of whatever state he is in, and a freeze never hides one. Doing the task today takes one of those misses back for the day, and so does finishing one of its checkpoints: after the morning brushing nothing more can be done until the evening, so relief does not wait for it.
+Heat says how bad things are overall; symptoms say what was forgotten. A task Missed (never merely Free) on two or three of the last seven days is mildly neglected, on four or five severely, on six or seven direly. Symptoms sit on top of whatever state he is in, and a freeze never hides one.
 
 - **Care shows in his mouth, and it gets worse.** Mild: a wince full of teeth, some stained. Severe: rot, a gap, and the lost tooth at his feet. Dire: a few crooked stumps, two lost teeth, and a green smell rising from his mouth. The teeth are clipped by the mouth, so they grow out of his lips rather than sitting on his face.
 - **Everything else lies beside him, unused.** A closed book for Reading, a dumbbell for Activity, a tipped-over pill bottle for Supplements, an empty bowl for Eating, a scale for Weight. They are drawn in slate, the colour of things gone cold, and from severe neglect on a cobweb fans out from them.
 - **Only the two most neglected things show**, one on each side, so a bad week never turns him into clutter. The Husk shows none: he is past caring.
 - **He only complains about what is still open today.** Nobody wants to hear about dusty weights right after a workout.
+- **Bad teeth wait until Care is overdue.** They change his whole face, so they only show while there is something to do about them: from an hour after a part was asked for, on the same clock as his anger, until it is done. After the morning brushing his mouth is fine until the evening one is an hour late. This holds for any checklist with the teeth motif, however many times of day it has and whether or not they remind.
 
 ## Anger
 

@@ -1,6 +1,6 @@
 Weekly substance goals count on the recorded day. Logging yesterday checks Substances off on Home again.
 
-Brushing in the morning already helps Mo’s teeth.
+Mo’s teeth only turn bad while brushing is overdue.
 
 Search Settings for “colour” to open a tracker’s colour picker. Search also handles typos.
 

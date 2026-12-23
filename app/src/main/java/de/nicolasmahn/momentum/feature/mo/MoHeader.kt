@@ -50,7 +50,8 @@ internal fun MoHeader(
     /** The height under the score, all of it his. */
     moHeight: Dp,
     modifier: Modifier = Modifier,
-    angry: Boolean = false,
+    overdue: Set<TrackerRef> = emptySet(),
+    angry: Boolean = overdue.isNotEmpty(),
     scene: MoScene? = null,
     celebrate: TrackerRef? = null,
     /** Which of an activity's acts a save plays today (see [MoPicture.saveTurn]). */
@@ -70,7 +71,7 @@ internal fun MoHeader(
 ) {
     val motion = platformAnimationsEnabled()
     // How he is without the save: what decides whether he acts it out.
-    val plain = remember(mood, angry) { MoLook.of(mood, angry = angry) }
+    val plain = remember(mood, overdue, angry) { MoLook.of(mood, overdue = overdue, angry = angry) }
     // A save is read after a wait, by which time he and the day may be newer ones.
     val current by rememberUpdatedState(plain)
     val currentMood by rememberUpdatedState(mood)
