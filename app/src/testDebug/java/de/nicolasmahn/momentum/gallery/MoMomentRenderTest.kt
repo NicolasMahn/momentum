@@ -204,7 +204,7 @@ class MoMomentRenderTest {
             for ((id, task, turn) in saves) {
                 film("home_$id", 2112) {
                     HomeScreen(
-                        mood = mood, moIsAngry = false, moScene = null, moEvent = null, onMoEventDone = {},
+                        mood = mood, moOverdue = emptySet(), moScene = null, moEvent = null, onMoEventDone = {},
                         celebrateMo = task.view.trackerRef, moSaveTurn = turn, onMoCelebrated = {}, featureVisibility = FeatureVisibilitySettings(),
                         onLogActivity = {}, activity = fixture.activity, onOpenSubstances = {},
                         onOpenStatistics = {}, onOpenSettings = {},

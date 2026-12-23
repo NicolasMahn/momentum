@@ -25,9 +25,7 @@ internal class MoPicture(
      * plays the next act with nothing to remember in between.
      */
     val saveTurn: Int,
-) {
-    val angry: Boolean get() = asked.overdueBy.isNotEmpty()
-}
+)
 
 /**
  * The one way from a mood to what he shows, so Home, the widget and a reminder's face show the same
@@ -40,7 +38,7 @@ internal fun moPicture(mood: MoMood, reminders: ReminderSettings, now: LocalDate
         asked = asked,
         feeling = moFeeling(mood, asked, now, bedtime),
         scene = scene,
-        look = MoLook.of(mood, angry = asked.overdueBy.isNotEmpty(), scene = scene),
+        look = MoLook.of(mood, overdue = asked.overdueBy.keys, scene = scene),
         saveTurn = now.toLocalDate().toEpochDay().toInt(),
     )
 }

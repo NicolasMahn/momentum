@@ -1,5 +1,7 @@
 Bei Wochenzielen für Substanzen gilt der Konsumtag. Trägst du gestern ein, ist Substanzen wieder abgehakt.
 
+Mos Zähne sind nur noch schlecht, solange das Putzen überfällig ist.
+
 „Farbe“ führt direkt zur Farbauswahl. Die Suche erkennt Tippfehler.
 
 Ein Token deckt alle Punkte eines Zeitpunkts ab, auch die mit Wochenziel.
@@ -7,5 +9,3 @@ Ein Token deckt alle Punkte eines Zeitpunkts ab, auch die mit Wochenziel.
 Tablets und Faltgeräte haben eine Seitenleiste.
 
 GPS (Beta) für Läufe und Fahrten. Zum Ändern löschen und neu erfassen. ⓘ zu Meilen und Pfund unter Einstellungen › Aktivität.
-
-Beispiele bearbeiten und Routinen je Sportart festlegen.

@@ -56,10 +56,11 @@ internal fun moLargeIcon(
     val reminders = PreferencesReminderSettingsRepository(context).load()
     // The habit day, like the app's, so all three surfaces pick the same scene.
     val now = LocalDateTime.of(currentHabitDate(), LocalTime.now())
+    val picture = moPicture(mood, reminders, now, context.currentBedtime(reminders))
     renderMoBitmap(
         context = context,
         // The same scene the app and the widget show at this hour, at rest.
-        look = MoLook.of(mood, angry = angry, scene = moPicture(mood, reminders, now, context.currentBedtime(reminders)).scene),
+        look = MoLook.of(mood, overdue = picture.asked.overdueBy.keys, angry = angry, scene = picture.scene),
         heightDp = FigureHeightDp,
         ground = MomentumTransparent,
     )

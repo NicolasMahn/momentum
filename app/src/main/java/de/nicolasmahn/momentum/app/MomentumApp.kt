@@ -901,7 +901,7 @@ internal fun MomentumApp(
                     },
                     onTrackNew = { open(AppDestination.SettingsPage, page = SettingsPage.NewView) },
                     mood = mood,
-                    moIsAngry = steadyPicture.angry,
+                    moOverdue = steadyPicture.asked.overdueBy.keys,
                     moScene = steadyPicture.scene,
                     moEvent = moEvent.takeIf { pinned == null },
                     onMoEventDone = {

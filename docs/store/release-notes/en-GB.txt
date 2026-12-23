@@ -1,5 +1,7 @@
 Weekly substance goals count on the recorded day. Logging yesterday checks Substances off on Home again.
 
+Mo’s teeth only turn bad while brushing is overdue.
+
 Search Settings for “colour” to open a tracker’s colour picker. Search also handles typos.
 
 One token covers a whole checkpoint, including weekly items.
@@ -7,5 +9,3 @@ One token covers a whole checkpoint, including weekly items.
 On tablets and foldables, pin Home or use the Settings sidebar.
 
 GPS (beta) for runs and rides. To fix a route, delete and re-log it. ⓘ explains miles and pounds in Activity settings.
-
-Edit examples and set routines per sport.

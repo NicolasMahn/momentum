@@ -215,7 +215,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                 val mood = remember(state) { moMood(state, FeatureVisibilitySettings(disabledFeatures = emptySet()), today) }
                 HomeScreen(
                     mood = mood,
-                    moIsAngry = false,
+                    moOverdue = emptySet(),
                     moScene = null,
                     moEvent = null,
                     onMoEventDone = {},
@@ -240,7 +240,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                 val mood = remember(state) { moMood(state, FeatureVisibilitySettings(disabledFeatures = emptySet()), today) }
                 HomeScreen(
                     mood = mood,
-                    moIsAngry = false,
+                    moOverdue = emptySet(),
                     moScene = null,
                     moEvent = null,
                     onMoEventDone = {},
@@ -265,7 +265,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                 val mood = remember(state) { moMood(state, FeatureVisibilitySettings(disabledFeatures = emptySet()), today) }
                 HomeScreen(
                     mood = mood,
-                    moIsAngry = false,
+                    moOverdue = emptySet(),
                     moScene = null,
                     moEvent = null,
                     onMoEventDone = {},
@@ -291,7 +291,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                 HomeScreen(
                     mood = mood,
                     createdTracker = DemoWaist.ref.trackerRef,
-                    moIsAngry = false,
+                    moOverdue = emptySet(),
                     moScene = null,
                     moEvent = null,
                     onMoEventDone = {},
@@ -316,7 +316,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                 val mood = remember { moMood(fixtureAppState, visibility, today) }
                 HomeScreen(
                     mood = mood,
-                    moIsAngry = false,
+                    moOverdue = emptySet(),
                     moScene = null,
                     moEvent = null,
                     onMoEventDone = {},
@@ -341,7 +341,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                 val mood = remember { moMood(state, NewInstallationVisibility, today) }
                 HomeScreen(
                     mood = mood,
-                    moIsAngry = false,
+                    moOverdue = emptySet(),
                     moScene = null,
                     moEvent = null,
                     onMoEventDone = {},

@@ -126,10 +126,11 @@ class MoContentPreservationTest {
     private fun assertDrawingChoices(mood: MoMood) {
         (listOf(null) + MoNeed.entries).forEach { doing ->
             listOf(false, true).forEach { angry ->
-                // These are the old MoLook.of, drawProps and mouth selections, expressed in the
+                val overdue = if (angry) setOf(MoNeed.Care.view.trackerRef) else emptySet()
+                // Care's teeth wait until it is overdue. Otherwise these are the old MoLook.of, drawProps and mouth selections, expressed in the
                 // closed vocabulary rather than sharing the new catalogue or its adapter.
                 val visible = mood.trackerNeglect
-                    .filterKeys { it == MoNeed.Care.view.trackerRef || it in mood.missingTrackersToday || it in mood.freeTrackersToday }
+                    .filterKeys { if (it == MoNeed.Care.view.trackerRef) it in overdue else it in mood.missingTrackersToday || it in mood.freeTrackersToday }
                     .mapNotNull { (ref, level) -> ref.inheritedNeed()?.let { it to level } }
                     .toMap()
                 val expected = MoLook(
@@ -140,7 +141,7 @@ class MoContentPreservationTest {
                     frozen = mood.streak.frozenTrackersYesterday.isNotEmpty() && mood.latestTrackerToday == null,
                     angry = angry && mood.state >= MoState.Dimming,
                 )
-                val actual = MoLook.of(mood, doing = doing?.view?.trackerRef, angry = angry)
+                val actual = MoLook.of(mood, doing = doing?.view?.trackerRef, overdue = overdue)
                 assertEquals("look for ${mood.state}, $visible, doing $doing, angry $angry", expected, actual)
                 val props = visible.entries
                     .filter { it.key != MoNeed.Care }

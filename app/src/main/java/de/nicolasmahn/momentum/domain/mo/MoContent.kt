@@ -20,7 +20,8 @@ data class MoFigureContent(
     val prop: MoProp,
     val saveAct: MoSaveAct,
     val thrivingLook: MoThrivingLook,
-    val persistentNeglect: Boolean = false,
+    /** Worn on his face and not lying beside him, so it shows only once the task is overdue. */
+    val neglectWaitsUntilOverdue: Boolean = false,
 )
 
 /** Each moment falls back independently, so a motif can add only the drawings it needs. */
@@ -33,7 +34,7 @@ val MoContentKey.figure: MoFigureContent
             prop = specific.prop ?: generic.prop,
             saveAct = specific.saveAct ?: generic.saveAct,
             thrivingLook = specific.thrivingLook ?: generic.thrivingLook,
-            persistentNeglect = specific.persistentNeglect ?: generic.persistentNeglect,
+            neglectWaitsUntilOverdue = specific.neglectWaitsUntilOverdue ?: generic.neglectWaitsUntilOverdue,
         )
     }
 
@@ -59,7 +60,7 @@ private data class MoFigureOverrides(
     val prop: MoProp? = null,
     val saveAct: MoSaveAct? = null,
     val thrivingLook: MoThrivingLook? = null,
-    val persistentNeglect: Boolean? = null,
+    val neglectWaitsUntilOverdue: Boolean? = null,
 )
 
 private val MoMotif.figureOverrides: MoFigureOverrides?
@@ -79,8 +80,7 @@ private val MoMotif.figureOverrides: MoFigureOverrides?
             prop = MoProp.LostTeeth,
             saveAct = MoSaveAct.Brushing,
             thrivingLook = MoThrivingLook.BrightSmile,
-            // Teeth do not heal as soon as today's checkpoint is ticked.
-            persistentNeglect = true,
+            neglectWaitsUntilOverdue = true,
         )
     }
 

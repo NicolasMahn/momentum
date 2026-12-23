@@ -74,6 +74,7 @@ Heat says how bad things are overall; symptoms say what was forgotten. A task Mi
 - **Everything else lies beside him, unused.** A closed book for Reading, a dumbbell for Activity, a tipped-over pill bottle for Supplements, an empty bowl for Eating, a scale for Weight. They are drawn in slate, the colour of things gone cold, and from severe neglect on a cobweb fans out from them.
 - **Only the two most neglected things show**, one on each side, so a bad week never turns him into clutter. The Husk shows none: he is past caring.
 - **He only complains about what is still open today.** Nobody wants to hear about dusty weights right after a workout.
+- **Bad teeth wait until Care is overdue.** They change his whole face, so they only show while there is something to do about them: from an hour after a part was asked for, on the same clock as his anger, until it is done. After the morning brushing his mouth is fine until the evening one is an hour late. This holds for any checklist with the teeth motif, however many times of day it has and whether or not they remind.
 
 ## Anger
 
@@ -105,7 +106,7 @@ He goes to bed so that the user does (`domain/reminder/Bedtime.kt`): at the bedt
 Guilt alone makes people look away, so doing well has to show as clearly as slipping.
 
 - **Thriving.** A task kept on every due day of the last week, with at least three due days, shows as something good while he burns: strong flexed arms and a sweatband for Activity, round glasses for Reading, a wide white smile with a glint for Care.
-- **Busy.** After a save, a burning Mo acts out the task for about nine seconds. He brushes, reads, eats, takes a tablet, weighs himself, or runs. For a task without a motif he gives a little cheer. A sore mouth keeps him from brushing for show. Cold and Husk act nothing out, and neither does a Mo in a tantrum or in the ice: their day goes on as it was. Which act plays moves on with the day. On Home, with animations on, every save is also met with a little hop, or for a workout a burst of fire, whatever state he is in. While he acts the save out only he leaves the floor, and what stands around him stays; otherwise his whole picture hops as one.
+- **Busy.** After a save, a burning Mo acts out the task for about nine seconds. He brushes, reads, eats, takes a tablet, weighs himself, or runs. For a task without a motif he gives a little cheer. Cold and Husk act nothing out, and neither does a Mo in a tantrum or in the ice: their day goes on as it was. Which act plays moves on with the day. On Home, with animations on, every save is also met with a little hop, or for a workout a burst of fire, whatever state he is in. While he acts the save out only he leaves the floor, and what stands around him stays; otherwise his whole picture hops as one.
 - **Frozen.** The day after a freeze paid for a miss, he sits in a block of ice, and inside it nothing moves but a glint across the ice. The first record of the day thaws him. It is the streak's one visible cost. The ice shows on every body, the Husk's too, and it comes before whatever else the day would have him do: what plays is always an act written around the block. A sick day shows no ice, as it asks for no thaw.
 - **Grounded.** He always stands on a soft shadow, so he is somewhere and not pasted on.
 

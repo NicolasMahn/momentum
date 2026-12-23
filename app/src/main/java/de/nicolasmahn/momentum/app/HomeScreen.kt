@@ -88,7 +88,7 @@ import de.nicolasmahn.momentum.feature.mo.acts.MoScene
 internal fun HomeScreen(
     mood: MoMood,
     onOpenStreak: () -> Unit = {},
-    moIsAngry: Boolean,
+    moOverdue: Set<TrackerRef>,
     moScene: MoScene?,
     moEvent: MoEvent?,
     onMoEventDone: () -> Unit,
@@ -177,7 +177,7 @@ internal fun HomeScreen(
         MoHeader(
             mood,
             moHeight = height.coerceAtLeast(0.dp),
-            angry = moIsAngry,
+            overdue = moOverdue,
             scene = moScene,
             celebrate = celebrateMo,
             saveTurn = moSaveTurn,
