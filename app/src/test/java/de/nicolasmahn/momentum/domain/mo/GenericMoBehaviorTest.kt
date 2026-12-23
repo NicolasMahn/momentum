@@ -120,6 +120,26 @@ class GenericMoBehaviorTest {
         assertEquals(listOf(evening), mood(acted).trackerOpenParts.getValue(ref))
     }
 
+    @Test fun aFinishedCheckpointTakesOneMissBackWhileALaterOneIsStillOpen() {
+        val morning = CheckpointPart("morning")
+        val evening = CheckpointPart("evening")
+        // Kept every day but the last two.
+        val missedTwice = observation((0L..3L).associate { monday.plusDays(it) to it }, first = monday).copy(
+            partialActionRelief = true,
+            partsOn = { listOf(morning, evening) },
+            partKeptOn = { _, _ -> false },
+            target = ObservationTarget.Daily({ it < monday.plusDays(4) }),
+        )
+        val halfAMorning = missedTwice.copy(recordedAt = missedTwice.recordedAt + (today to 9L))
+        val wholeMorning = halfAMorning.copy(partKeptOn = { part, day -> day == today && part == morning })
+
+        assertEquals(MoNeglect.Mild, mood(missedTwice).trackerNeglect[ref])
+        assertEquals(MoNeglect.Mild, mood(halfAMorning).trackerNeglect[ref])
+        assertEquals(null, mood(wholeMorning).trackerNeglect[ref])
+        assertEquals(listOf(ref), mood(wholeMorning).missingTrackersToday)
+        assertEquals(MoStatus.Missed, ledger(wholeMorning).history(ref)[today])
+    }
+
     @Test fun protectionDoesNotEraseNeglectOrCreateThriving() {
         val configured = observation(mapOf(monday.minusDays(1) to 1L))
         val reward = dailyTrackerReward(

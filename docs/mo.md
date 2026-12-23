@@ -68,7 +68,7 @@ In every state he may hold or wear something, even something cheerful, such as a
 
 ## Symptoms
 
-Heat says how bad things are overall; symptoms say what was forgotten. A task Missed (never merely Free) on two or three of the last seven days is mildly neglected, on four or five severely, on six or seven direly. Symptoms sit on top of whatever state he is in, and a freeze never hides one.
+Heat says how bad things are overall; symptoms say what was forgotten. A task Missed (never merely Free) on two or three of the last seven days is mildly neglected, on four or five severely, on six or seven direly. Symptoms sit on top of whatever state he is in, and a freeze never hides one. Doing the task today takes one of those misses back for the day, and so does finishing one of its checkpoints: after the morning brushing nothing more can be done until the evening, so relief does not wait for it.
 
 - **Care shows in his mouth, and it gets worse.** Mild: a wince full of teeth, some stained. Severe: rot, a gap, and the lost tooth at his feet. Dire: a few crooked stumps, two lost teeth, and a green smell rising from his mouth. The teeth are clipped by the mouth, so they grow out of his lips rather than sitting on his face.
 - **Everything else lies beside him, unused.** A closed book for Reading, a dumbbell for Activity, a tipped-over pill bottle for Supplements, an empty bowl for Eating, a scale for Weight. They are drawn in slate, the colour of things gone cold, and from severe neglect on a cobweb fans out from them.
