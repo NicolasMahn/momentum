@@ -6,11 +6,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
 import de.nicolasmahn.momentum.core.ui.theme.MoBubble
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
+import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
+import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
@@ -29,13 +35,14 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropSnow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
-import de.nicolasmahn.momentum.core.ui.theme.MoSmoke
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
+import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
@@ -47,19 +54,24 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
+import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
+import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
+import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.cos
@@ -104,10 +116,10 @@ private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - 
 
 private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm = MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
 
-/** He warms a mitten on the core and presses it under one eye; for a breath the shiver stops. */
+/** He warms a mitten on the core until it glows and presses it under one eye; for a breath the shiver stops and he smiles. */
 private object WarmMittenOnTheCheek : MoAct("cold_warm_mitten_on_the_cheek", MoOccasion.Cold, droplet, MoIntensity.Mild) {
     // Under the eye, not on it: the Cheek preset would cover the eye on this small body.
-    private val cheek = MoArm(Offset(-25f, 2f), bend = 0.7f)
+    private val cheek = MoArm(Offset(-51f, 2f), bend = 0.6f)
 
     /** Two halves of one 9.6 s loop, a hand each; the swap falls exactly where the half wraps. */
     private fun half(t: Float) = cycle(t, 9.6f, offset = 0.25f)
@@ -121,14 +133,15 @@ private object WarmMittenOnTheCheek : MoAct("cold_warm_mitten_on_the_cheek", MoO
 
     private fun relief(u: Float) = span(u, 0.42f, 0.48f) * (1f - span(u, 0.62f, 0.70f))
 
-    private fun onCheek(u: Float) = span(u, 0.30f, 0.42f) - span(u, 0.80f, 1f)
+    /** The arm that carries the warmth: from the core up to his cheek and back. */
+    private fun arm(u: Float) = mix(coldHug, cheek, span(u, 0.30f, 0.42f) - span(u, 0.80f, 1f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val u = u(t)
         val side = side(t, v)
         val relief = relief(u)
         val rested = relief > 0.5f
-        val active = mix(coldHug, cheek, onCheek(u))
+        val active = arm(u)
         val farTearEscapes = v.chance(30, salt = 4)
         fun eye(tear: Float, underMitten: Boolean) = MoEye(
             shape = if (rested) MoEyeShape.Shut else MoEyeShape.Round,
@@ -141,11 +154,11 @@ private object WarmMittenOnTheCheek : MoAct("cold_warm_mitten_on_the_cheek", MoO
             leftEye = eye(cycle(t, 3.4f), underMitten = side < 0f),
             rightEye = eye(cycle(t, 3.4f, offset = 0.5f), underMitten = side > 0f),
             brows = MoBrows(MoBrowKind.Worried, lift = 3f * relief),
-            mouth = if (rested) MoMouth.Flat(width = 8f) else MoMouth.Frown(),
+            mouth = if (rested) MoMouth.Smile(width = 9f, depth = 9f) else MoMouth.Frown(),
             leftArm = if (side < 0f) active else coldHug,
             rightArm = if (side > 0f) active else coldHug,
             armsInFront = true,
-            tilt = side * v.between(2f, 5f, salt = 3) * relief,
+            tilt = side * v.between(4f, 7f, salt = 3) * relief,
             squash = -0.02f * relief,
             shake = shiver(t, 1f - relief),
         )
@@ -153,16 +166,19 @@ private object WarmMittenOnTheCheek : MoAct("cold_warm_mitten_on_the_cheek", MoO
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val u = u(t)
-        val hand = if (side(t, v) < 0f) rig.leftHand else rig.rightHand
+        val side = side(t, v)
+        val hand = if (side < 0f) rig.leftHand else rig.rightHand
         // Warmth soaks in while the mitten sits on the core and drains away again on his cheek.
-        val warmth = span(u, 0.05f, 0.30f) * (1f - span(u, 0.50f, 0.68f))
-        val warm = v.of(listOf(MoFlameMiddle, MoPropYellow), salt = 2)
-        // Heat rises from the core across the pad of the mitten.
-        val radius = 12.5f
+        val warmth = span(u, 0.05f, 0.28f) * (1f - span(u, 0.62f, 0.78f))
         if (warmth > 0f) {
-            clipRect(left = hand.x - radius, top = hand.y + radius * (1f - 2f * warmth),
-                right = hand.x + radius, bottom = hand.y + radius) {
-                drawCircle(warm, radius, hand)
+            // The whole arm gets back the colour his arms have while he burns. A warm mitten alone is a ball he holds.
+            val warm = v.of(listOf(MoFlameOuter, MoFlameMiddle), salt = 2)
+            val shoulder = Offset(CENTRE + side * rig.body.shoulderHalf, rig.body.shoulderY)
+            val elbow = elbow(rig.body, arm(u), side)
+            for ((colour, down) in listOf(lerp(rig.palette.limbLedge, MoFlameLedge, warmth) to 3.5f, lerp(rig.palette.limb, warm, warmth) to 0f)) {
+                val drop = Offset(0f, down)
+                polyline(colour, 20f, listOf(shoulder, elbow, hand).map { it + drop })
+                drawCircle(colour, 13f, hand + drop)
             }
         }
         tipSmoke(t, rig)
@@ -254,21 +270,23 @@ private object OneSnowflake : MoAct("cold_one_snowflake", MoOccasion.Cold, dropl
 
     }
 
-    private fun DrawScope.snowflake(at: Offset, radius: Float, colour: Color) {
-        if (radius <= 0f) return
-        for (arm in 0 until 6) {
-            rotate(arm * 60f, at) {
-                limb(at, at + Offset(0f, -radius), colour, radius * 0.16f)
-                val fork = at + Offset(0f, -radius * 0.48f)
-                for (side in listOf(-1f, 1f)) {
-                    limb(fork, fork + Offset(side * radius * 0.32f, -radius * 0.24f), colour, radius * 0.13f)
-                }
+}
+
+/** A snowflake with six forked arms. */
+internal fun DrawScope.snowflake(at: Offset, radius: Float, colour: Color) {
+    if (radius <= 0f) return
+    for (arm in 0 until 6) {
+        rotate(arm * 60f, at) {
+            limb(at, at + Offset(0f, -radius), colour, radius * 0.16f)
+            val fork = at + Offset(0f, -radius * 0.48f)
+            for (side in listOf(-1f, 1f)) {
+                limb(fork, fork + Offset(side * radius * 0.32f, -radius * 0.24f), colour, radius * 0.13f)
             }
         }
     }
 }
 
-/** A tickle builds into a tiny sneeze that blows his wisp away; he checks the core in a fright. */
+/** A tickle builds into a sneeze that throws his whole body to one side and blows his wisp away; he checks the core in a fright. */
 private object SneezeScare : MoAct("cold_sneeze_scare", MoOccasion.Cold, droplet) {
     private const val SNEEZE_O = 7f
 
@@ -278,52 +296,58 @@ private object SneezeScare : MoAct("cold_sneeze_scare", MoOccasion.Cold, droplet
 
     private fun period(v: MoVariant) = v.between(6.4f, 8f, salt = 1)
 
-    // The offset opens on the top of the build, so the first frame is not the plain hug.
-    private fun s(t: Float, v: MoVariant) = cycle(t, period(v), offset = 0.74f)
+    // Opens in the middle of the sneeze: the build before it is only a face with its mouth open.
+    private fun s(t: Float, v: MoVariant) = cycle(t, period(v), offset = 0.83f)
 
     private fun dir(v: MoVariant) = if (v.chance(50, salt = 2)) -1f else 1f
 
-    private fun sneeze(s: Float, v: MoVariant): Float =
-        bump(s, 0.80f, 0.86f) + if (v.chance(30, salt = 4)) 0.5f * bump(s, 0.88f, 0.92f) else 0f
+    /** The sneeze itself: out in an instant, and held for as long as the spray flies. */
+    private fun sneeze(s: Float): Float = span(s, 0.80f, 0.815f) * (1f - span(s, 0.86f, 0.90f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = s(t, v)
+        val dir = dir(v)
         val build = span(s, 0.55f, 0.80f)
-        val stretch = build * (1f - span(s, 0.80f, 0.84f))
-        val k = sneeze(s, v)
+        // He gasps his way up to it rather than gliding there.
+        val gasp = build * (0.75f + 0.25f * pulse(s, 0.0625f))
+        val stretch = gasp * (1f - span(s, 0.80f, 0.815f))
+        val k = sneeze(s)
         val liftedBy = build * (1f - span(s, 0.86f, 0.89f))
         val clampedBy = span(s, 0.86f, 0.89f) * (1f - span(s, 0.94f, 1f))
         val arm = MoArm(
             coldHug.reach + (lifted.reach - coldHug.reach) * liftedBy + (clamp.reach - coldHug.reach) * clampedBy,
             coldHug.bend + (lifted.bend - coldHug.bend) * liftedBy + (clamp.bend - coldHug.bend) * clampedBy,
         )
-        val calm = span(s, 0.93f, 0.98f)
+        val calm = span(s, 0.96f, 1f)
         val up = build * (1f - calm)
         val eye = when {
-            k > 0.05f -> MoEye(shape = MoEyeShape.Shut)
+            k > 0.3f -> MoEye(shape = MoEyeShape.Happy)
             s < 0.55f -> MoEye(gaze = atViewer)
-            s < 0.80f -> MoEye(gaze = mix(atViewer, Offset(0f, -0.9f), build), open = 1f - 0.55f * build, lid = -0.2f * build)
-            s < 0.93f -> MoEye(iris = 0.5f, scale = 1.05f, gaze = Offset(0f, 0.9f))
+            s < 0.82f -> MoEye(gaze = mix(atViewer, Offset(0f, -0.9f), build), open = 1f - 0.55f * build, lid = -0.2f * build)
             else -> MoEye(iris = mix(0.5f, 0.76f, calm), scale = mix(1.05f, 1f, calm), gaze = mix(Offset(0f, 0.9f), atViewer, calm))
         }
         val afterSneeze = (s + 0.07f).mod(1f)
         return moIdle(t, energy = 0f).copy(
             leftEye = eye.copy(tear = along(afterSneeze, 0f, 0.40f)),
             rightEye = eye.copy(tear = along(afterSneeze, 0.21f, 0.62f)),
-            brows = if (up > 0.5f) MoBrows(MoBrowKind.Raised, lift = 8f * up) else MoBrows(MoBrowKind.Worried, lift = 8f * up),
+            brows = when {
+                k > 0.3f -> MoBrows(MoBrowKind.Angry, lift = -2f)
+                up > 0.5f -> MoBrows(MoBrowKind.Raised, lift = 8f * up)
+                else -> MoBrows(MoBrowKind.Worried, lift = 8f * up)
+            },
             mouth = when {
-                s < 0.55f || s >= 0.93f -> MoMouth.Frown()
+                s < 0.55f || s >= 0.98f -> MoMouth.Frown()
                 // The Droplet's mouth sits right over the core, so even a big O stays modest:
                 // any larger and it would join the top of the core at its brightest.
-                s < 0.86f -> MoMouth.Oh(size = (4f + 5f * stretch + 3f * k).coerceAtMost(SNEEZE_O))
-                else -> MoMouth.Oh(size = (5f + 4f * k).coerceAtMost(SNEEZE_O))
+                else -> MoMouth.Oh(size = (4f + 5f * stretch + 5f * k).coerceAtMost(SNEEZE_O))
             },
             leftArm = arm,
             rightArm = arm,
             armsInFront = true,
-            sway = dir(v) * 22f * k,
-            flare = 6f * stretch,
-            squash = 0.05f * stretch - 0.10f * k - 0.03f * bump(s, 0.93f, 0.97f),
+            sway = dir * (24f * k - 14f * stretch),
+            flare = 8f * stretch,
+            tilt = dir * (9f * k - 6f * stretch),
+            squash = 0.06f * stretch - 0.09f * k,
             shake = shiver(t, 1f - 0.7f * stretch) + wave(t, 0.05f) * 2.5f * k,
         )
     }
@@ -331,34 +355,37 @@ private object SneezeScare : MoAct("cold_sneeze_scare", MoOccasion.Cold, droplet
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = s(t, v)
         val dir = dir(v)
-        val base = rig.tip + Offset(34f, 8f)
-        if (s < 0.80f) {
-            val wisp = span(s, 0f, 0.03f) * (1f - span(s, 0.77f, 0.80f))
-            smoke(base, cycle(t, period(v) / 2f, offset = 0.48f), strength = wisp)
-        } else {
-            val r = along(s, 0.80f, 1f)
-            puff(base + Offset(dir * 30f * r, -12f - 50f * r), (12f + 6f * r) * ease(r / 0.1f), MoSmoke.copy(alpha = 1f - r * r))
-            val flecks = 3 + v.pick(2, salt = 3)
-            for (index in 0 until flecks) {
-                // Each fleck has its own speed and arc, so they never fall in a row.
-                val fall = along(s, 0.80f, 0.90f + 0.04f * index)
-                val at = rig.tip + Offset(dir * (8f + (30f + 14f * index) * fall), -6f - (14f + 12f * index) * sin(fall * PI.toFloat()) + 40f * fall * fall)
-                oval(at, 3f, 2.2f, MoPropGreyDark.copy(alpha = ease(fall / 0.1f) * (1f - fall)))
-            }
+        // The sneeze takes the wisp with it, and it is a while before he smokes again.
+        val wisp = span(s, 0.02f, 0.30f) * (1f - span(s, 0.80f, 0.815f))
+        smoke(rig.tip + Offset(34f, 8f), cycle(t, 3.8f), strength = wisp)
+
+        val k = sneeze(s)
+        if (k <= 0f) return
+        // Out to the side and past his arm: straight down it would be a breath to rekindle the core.
+        val lips = rig.mouth + Offset(dir * 6f, 4f)
+        val aim = lips + Offset(dir * 185f, -34f)
+        breath(lips, aim, t, k)
+        val drops = 6 + v.pick(3, salt = 3)
+        for (index in 0 until drops) {
+            val flight = cycle(t, 0.36f, offset = index * 0.62f)
+            val fan = -78f + 74f * index / (drops - 1)
+            val at = lips + Offset(dir * (34f + 150f * flight), fan * flight + 22f * flight * flight)
+            drop(at, 6f + index % 2 * 2.5f, MoPropWater.copy(alpha = k * ease(flight * 6f) * (1f - flight * flight * flight)))
         }
     }
 }
 
-/** A thought puff floats above him with a small bright fire in it; he gazes up at it, still. */
+/** A thought puff floats above him with something warm in it, a fire, the sun or a hot drink; he gazes up at it, still. */
 private object DreamingOfFire : MoAct("cold_dreaming_of_fire", MoOccasion.Cold, droplet, MoIntensity.Mild) {
-    private const val PUFF_X = 24f
+    private const val PUFF_X = 10f
+    private const val PUFF = 66f
 
     private fun d(t: Float) = cycle(t, 8f, offset = 0.3f)
 
     /** The shiver that runs through him and thins the dream, once a loop. */
     private fun fade(d: Float) = span(d, 0.70f, 0.78f) * (1f - span(d, 0.88f, 0.98f))
 
-    private fun height(t: Float, v: MoVariant) = v.between(104f, 128f, salt = 3) + 3f * wave(t, 5f)
+    private fun height(t: Float, v: MoVariant) = v.between(76f, 100f, salt = 3) + 3f * wave(t, 5f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val d = d(t)
@@ -385,14 +412,15 @@ private object DreamingOfFire : MoAct("cold_dreaming_of_fire", MoOccasion.Cold, 
         val h = height(t, v)
         // Opaque, or the three circles of the puff would show through one another.
         val cloud = v.of(listOf(MoBubble.copy(alpha = 1f), MoPropMoon, MoPropSnow), salt = 2)
-        drawCircle(cloud, 5.5f * scale, Offset(62f, h + 88f))
-        drawCircle(cloud, 9f * scale, Offset(44f, h + 64f))
-        puff(Offset(PUFF_X, h), 46f * scale, cloud)
-        val dream = scale * (1f - 0.5f * fade)
+        drawCircle(cloud, 7f * scale, Offset(64f, h + 110f))
+        drawCircle(cloud, 12f * scale, Offset(42f, h + 80f))
+        val centre = Offset(PUFF_X, h)
+        puff(centre, PUFF * scale, cloud)
+        val dream = 1.65f * scale * (1f - 0.5f * fade)
         when (v.pick(3, salt = 1)) {
-            0 -> flameTongue(Offset(PUFF_X + wave(t, 0.47f) * 2f, h + 22f * dream), 16f * dream * (1f + 0.1f * wave(t, 0.31f)), MoFlameOuter, MoFlameBelly)
-            1 -> sun(Offset(PUFF_X, h), dream, t)
-            else -> mug(Offset(PUFF_X, h), dream, t)
+            0 -> flameTongue(centre + Offset(wave(t, 0.47f) * 2f, 20f * dream), 16f * dream * (1f + 0.1f * wave(t, 0.31f)), MoFlameOuter, MoFlameBelly)
+            1 -> sun(centre, dream, t)
+            else -> mug(centre + Offset(-4f * dream, 5f * dream), dream, t)
         }
     }
 
@@ -401,18 +429,16 @@ private object DreamingOfFire : MoAct("cold_dreaming_of_fire", MoOccasion.Cold, 
         for (index in 0..5) {
             val angle = turn + index * PI.toFloat() / 3f
             val ray = Offset(cos(angle), sin(angle))
-            limb(at + ray * (19f * size), at + ray * (27f * size), MoPropGold, 4.5f * size)
+            limb(at + ray * (19f * size), at + ray * (27f * size), MoPropGoldDark, 4.5f * size)
         }
-        drawCircle(MoPropYellow, 15f * size, at)
+        drawCircle(MoPropGold, 15f * size, at)
     }
 
     private fun DrawScope.mug(at: Offset, size: Float, t: Float) {
-        limb(at + Offset(14f * size, 0f), at + Offset(22f * size, 0f), MoPropRedDark, 8f * size)
-        chunk(at + Offset(0f, 3f * size), 28f * size, 24f * size, MoPropRed, MoPropRedDark, corner = 6f * size)
-        for (index in 0..1) {
-            val rise = cycle(t, 1.6f, offset = index * 0.5f)
-            puff(at + Offset((index - 0.5f) * 9f * size, (-16f - 16f * rise) * size), (3.5f + 2f * rise) * size, MoSmoke.copy(alpha = 1f - rise))
-        }
+        // An open handle: a solid stub on the side of it is the handle of a saucepan.
+        curve(at + Offset(11f, -6f) * size, at + Offset(32f, -3f) * size, at + Offset(11f, 9f) * size, MoPropRedDark, 4.5f * size)
+        chunk(at + Offset(0f, 2f * size), 26f * size, 25f * size, MoPropRed, MoPropRedDark, corner = 6f * size)
+        steam(at + Offset(0f, -13f * size), t, height = 17f * size, colour = MoPropGreyDark)
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = tipSmoke(t, rig)
@@ -422,8 +448,8 @@ private object DreamingOfFire : MoAct("cold_dreaming_of_fire", MoOccasion.Cold, 
 private object UnlitCampfire : MoAct("cold_unlit_campfire", MoOccasion.Cold, droplet) {
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) -1f else 1f
 
-    /** The fire's centre: far enough out that the stone ring stays inside the box on either side. */
-    private fun fireX(v: MoVariant) = CENTRE + side(v) * 118f
+    /** The fire's centre: as far out as his mitten reaches over it. */
+    private fun fireX(v: MoVariant) = CENTRE + side(v) * 154f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val side = side(v)
@@ -431,7 +457,8 @@ private object UnlitCampfire : MoAct("cold_unlit_campfire", MoOccasion.Cold, dro
         val hold = v.between(0.30f, 0.45f, salt = 5)
         val onLogs = span(g, hold, hold + 0.15f) * (1f - span(g, 0.85f, 1f))
         val eye = MoEye(gaze = mix(atViewer, Offset(side * 0.9f, 0.6f), onLogs), lid = -0.3f)
-        val reach = MoArm(Offset(36f + wave(t, 0.13f) * 1.5f, 6f + wave(t, 0.17f)), bend = 0.2f)
+        // High enough that the night shows between his mitten and the wood: resting on it, he leans on a stool.
+        val reach = MoArm(Offset(60f + wave(t, 0.13f) * 1.5f, -14f + wave(t, 0.17f)), bend = 0.2f)
         return moIdle(t, energy = 0f).copy(
             leftEye = if (side < 0f) eye.copy(tear = cycle(t, 3.2f)) else eye,
             rightEye = if (side > 0f) eye.copy(tear = cycle(t, 3.2f)) else eye,
@@ -448,26 +475,28 @@ private object UnlitCampfire : MoAct("cold_unlit_campfire", MoOccasion.Cold, dro
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val cx = fireX(v)
-        floorShadow(cx, 38f, MoPropShadow)
-        val logs = listOf(Triple(-28f, -6f, 372f), Triple(28f, 7f, 369f), Triple(2f, 0f, 364f), Triple(-12f, 13f, 378f))
-        for ((foot, apex, apexY) in logs.take(3 + v.pick(2, salt = 2))) {
-            val from = Offset(cx + foot, 420f)
-            val to = Offset(cx + apex, apexY)
-            limb(from + Offset(0f, 3f), to + Offset(0f, 3f), MoPropWoodDark, 13f)
-            limb(from, to, MoPropWood, 13f)
-            drawCircle(MoPropSand, 5.5f, to)
+        floorShadow(cx, 62f, MoPropShadow)
+        // Laid crosswise and low, with the ends sticking out past one another as in every picture of a campfire.
+        val logs = listOf(Pair(-44f, 34f), Pair(44f, -34f), Pair(-16f, 20f), Pair(18f, -14f))
+        for ((index, log) in logs.take(3 + v.pick(2, salt = 2)).withIndex()) {
+            val (foot, top) = log
+            val from = Offset(cx + foot, 414f)
+            val to = Offset(cx + top, if (index < 2) 380f else 372f)
+            limb(from + Offset(0f, 4f), to + Offset(0f, 4f), MoPropWoodDark, 16f)
+            limb(from, to, MoPropWood, 16f)
+            drawCircle(MoPropSand, 7f, to)
+            drawCircle(MoPropWood, 3f, to)
         }
         if (v.chance(40, salt = 4)) {
             // Never in a fire colour: an orange fleck among the logs would read as an ember.
-            val leaf = Offset(cx + 6f, 386f)
-            shape(MoPropLeaf, leaf.x to leaf.y - 6f, leaf.x + 6f to leaf.y, leaf.x to leaf.y + 4f, leaf.x - 7f to leaf.y)
+            val leaf = Offset(cx + 6f, 394f)
+            shape(MoPropLeaf, leaf.x to leaf.y - 8f, leaf.x + 8f to leaf.y, leaf.x to leaf.y + 5f, leaf.x - 9f to leaf.y)
         }
-        for ((dx, dy) in listOf(-8f to 418f, 10f to 419f, 1f to 416f)) oval(Offset(cx + dx, dy), 3f, 2f, MoPropGreyDark)
         val stones = 5 + v.pick(2, salt = 3)
         for (index in 0 until stones) {
-            val x = cx - 32f + 64f * index / (stones - 1)
-            oval(Offset(x, 420f), 8f, 5.5f, MoPropGreyDark)
-            oval(Offset(x, 418f), 8f, 5f, MoPropGrey)
+            val x = cx - 50f + 100f * index / (stones - 1)
+            oval(Offset(x, 420f), 12f, 8f, MoPropGreyDark)
+            oval(Offset(x, 417f), 12f, 7.5f, MoPropGrey)
         }
     }
 
@@ -478,11 +507,14 @@ private object UnlitCampfire : MoAct("cold_unlit_campfire", MoOccasion.Cold, dro
 
 /** A snail with a lit window in its shell crawls past his feet, and his eyes follow the warm light. */
 private object SnailWithALitWindow : MoAct("cold_snail_with_a_lit_window", MoOccasion.Cold, droplet, MoIntensity.Mild) {
-    private fun c(t: Float) = cycle(t, 24f, offset = 0.33f)
+    private const val SIZE = 1.6f
+
+    // Opens with the snail beside him, before it covers any of him.
+    private fun c(t: Float) = cycle(t, 24f, offset = 0.2f)
 
     private fun dir(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
-    private fun watch(c: Float) = span(c, 0.10f, 0.125f) * (1f - span(c, 0.72f, 0.745f))
+    private fun watch(c: Float) = span(c, 0.10f, 0.125f) * (1f - span(c, 0.85f, 0.875f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val c = c(t)
@@ -506,45 +538,58 @@ private object SnailWithALitWindow : MoAct("cold_snail_with_a_lit_window", MoOcc
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) =
         clipRect(picture.left, picture.top, picture.right, picture.bottom) {
-            val c = c(t)
             val dir = dir(v)
-            val along = if (dir > 0f) c else 1f - c
-            val x = mix(picture.left - 42f, picture.right + 42f, along)
+            val margin = 44f * SIZE
+            val x = mix(picture.left - margin, picture.right + margin, if (dir > 0f) c(t) else 1f - c(t))
+            // Never red: it passes in front of his core, and the two would melt into one.
             val (shell, shellDark) = v.of(
-                listOf(MoPropPurple to MoPropPurpleDark, MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark, MoPropRed to MoPropRedDark),
+                listOf(MoPropPurple to MoPropPurpleDark, MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark, MoPropBlue to MoPropBlueDark),
                 salt = 2,
             )
-            floorShadow(x, 30f, MoPropShadow)
-            // The head reaches out first and the tail gathers after it, which is how a snail moves.
-            val head = x + dir * (22f + 5f * pulse(t, 1.6f))
-            val tail = x - dir * (26f - 5f * pulse(t - 0.4f, 1.6f))
-            limb(Offset(tail, 419f), Offset(head, 419f), MoPropSand, 11f)
-            drawCircle(MoPropSand, 7f, Offset(head, 414f))
-            val nod = wave(t, 1.6f) * 2f
-            for ((dx, tipX) in listOf(-1f to 2f, 3f to 7f)) {
-                val root = Offset(head + dir * dx, 410f)
-                val tip = Offset(head + dir * tipX + nod, 400f)
-                limb(root, tip, MoPropSand, 3f)
-                drawCircle(MoPropInk, 2.6f, tip)
-            }
-            val shellAt = Offset(x - dir * 4f, 402f)
-            drawCircle(shellDark, 17f, shellAt + Offset(0f, 3f))
-            drawCircle(shell, 17f, shellAt)
-            if (v.chance(35, salt = 3)) {
-                block(shellAt + Offset(-5.5f, 0f), 7f, 8f, MoPropYellow, corner = 2f)
-                block(shellAt + Offset(5.5f, 0f), 7f, 8f, MoPropYellow, corner = 2f)
-            } else {
-                block(shellAt, 10f, 10f, MoPropYellow, corner = 3f)
-            }
-            val chimney = Offset(x - dir * 12f, 388f)
-            block(chimney, 6f, 9f, shellDark, corner = 2f)
-            if (v.chance(75, salt = 4)) {
-                for (index in 0..1) {
-                    val rise = cycle(t, 1.6f, offset = index * 0.5f)
-                    puff(chimney + Offset(-dir * 3f * rise, -7f - 18f * rise), 4f + 3f * rise, MoSmoke.copy(alpha = 0.7f * (1f - rise)))
-                }
+            // Drawn crawling to the right, with the floor under its middle at the origin.
+            withTransform({ translate(x, FEET); scale(dir * SIZE, SIZE, Offset.Zero) }) {
+                snail(t, shell, shellDark, twoWindows = v.chance(35, salt = 3), smoking = v.chance(75, salt = 4))
             }
         }
+
+    private fun DrawScope.snail(t: Float, shell: Color, shellDark: Color, twoWindows: Boolean, smoking: Boolean) {
+        oval(Offset.Zero, 32f, 4f, MoPropShadow)
+        // The head reaches out first and the tail gathers after it, which is how a snail moves.
+        val head = 23f + 5f * pulse(t, 1.6f)
+        val tail = -27f + 5f * pulse(t - 0.4f, 1.6f)
+        limb(Offset(tail, -5f), Offset(head, -5f), MoPropSand, 10f)
+        limb(Offset(head, -5f), Offset(head + 1f, -15f), MoPropSand, 11f)
+        val nod = wave(t, 1.6f) * 2f
+        for ((root, tip) in listOf(-2f to -4f, 4f to 8f)) {
+            val eye = Offset(head + tip + nod, -31f)
+            limb(Offset(head + root, -17f), eye, MoPropSand, 3f)
+            drawCircle(MoPropWhite, 3.8f, eye)
+            drawCircle(MoPropInk, 2.2f, eye + Offset(0.8f, 0f))
+        }
+        val chimney = Offset(-13f, -42f)
+        block(chimney, 8f, 14f, shellDark, corner = 2f)
+        if (smoking) {
+            for (index in 0..1) {
+                val rise = cycle(t, 1.8f, offset = index * 0.5f)
+                puff(chimney + Offset(-4f * rise, -10f - 20f * rise), 4f + 3.5f * rise, MoPropGrey.copy(alpha = 0.8f * (1f - rise)))
+            }
+        }
+        val centre = Offset(-4f, -25f)
+        drawCircle(shellDark, 19f, centre + Offset(0f, 2.5f))
+        drawCircle(shell, 19f, centre)
+        if (twoWindows) {
+            for (dx in listOf(-7f, 7f)) litWindow(centre + Offset(dx, 0f), 10f, shellDark)
+        } else {
+            litWindow(centre, 17f, shellDark)
+        }
+    }
+
+    /** A window with a cross in it. Without one it is only a yellow square on a shell. */
+    private fun DrawScope.litWindow(at: Offset, size: Float, frame: Color) {
+        block(at, size, size * 1.1f, MoPropYellow, corner = 2f)
+        limb(at + Offset(0f, -size * 0.45f), at + Offset(0f, size * 0.45f), frame, 1.8f)
+        limb(at + Offset(-size * 0.4f, 0f), at + Offset(size * 0.4f, 0f), frame, 1.8f)
+    }
 
     override val ownsTheFloor get() = true
 }
