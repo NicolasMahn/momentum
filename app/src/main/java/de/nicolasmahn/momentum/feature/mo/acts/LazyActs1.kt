@@ -23,6 +23,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSnow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
@@ -280,7 +281,6 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
         val sec = seconds(t)
         val shape = MoBodies.of(body)
         val lean = track(sec, 0f to 0f, 1.6f to 1f, 4.96f to 1f, 6f to 0f)
-        val straining = lean > 0.5f
         val pats = 2 + v.pick(2, salt = 2)
         val patting = (sec - 1.76f) / 1.6f
         val lift = if (patting in 0f..1f) 12f * abs(sin(pats * PI.toFloat() * patting)) else 0f
@@ -300,7 +300,7 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
         val trying = sec <= 3.5f
         val eye = when {
             pleading -> MoEye(lid = -0.4f, gaze = Offset(0f, -0.4f))
-            trying -> MoEye(lidDrop = 0.15f, gaze = Offset(s, 0.9f))
+            trying -> MoEye(lidDrop = 0.3f, gaze = Offset(s * 0.9f, 0.8f))
             else -> MoEye(lidDrop = 0.5f, gaze = Offset(s * 0.8f, 0.7f))
         }
         return idle.copy(
@@ -311,10 +311,10 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
                 trying -> MoBrows(MoBrowKind.Flat)
                 else -> MoBrows()
             },
-            // The clenched teeth say that he wants it and cannot get there; a smile would say he is watching.
+            // The tip of his tongue is all the effort he puts into it.
             mouth = when {
                 pleading -> MoMouth.Pout
-                trying && straining -> MoMouth.Gritted
+                trying -> MoMouth.TongueOut
                 else -> MoMouth.Frown(9f)
             },
             leftArm = if (s < 0f) reaching else hanging,
@@ -342,16 +342,17 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
         val s = side(v)
         val remote = remote(v)
         floorShadow(remote.x, 32f, MoPropShadow)
-        // Seen from above, so its face shows: the power button, the ring to steer with and a block of
-        // small keys are what tells a remote from any other box with lights on it.
+        // Seen from above, so its face shows: the power button, the ring to steer with, small keys and
+        // the coloured ones under them are what tells a remote from any other box with lights on it.
         val (case, key) = v.of(listOf(MoPropGreyDark to MoPropSilver, MoPropSilver to MoPropCharcoal, MoPropCream to MoPropNavy), salt = 3)
         chunk(remote, 62f, 28f, case, if (case == MoPropGreyDark) MoPropCharcoal else MoPropSteel, corner = 10f, drop = 4f)
         val face = remote - Offset(0f, 2f)
         drawCircle(MoPropRed, 4.5f, face + Offset(s * 24f, -5f))
         drawCircle(key, 9f, face + Offset(s * 8f, 0f))
         drawCircle(case, 4f, face + Offset(s * 8f, 0f))
-        for (column in 0..2) {
-            for (row in listOf(-1f, 1f)) block(face + Offset(s * (-7f - column * 8f), row * 5f), 5f, 5f, key, corner = 2f)
+        for ((column, bright) in listOf(MoPropGreen, MoPropYellow, MoPropSky).withIndex()) {
+            block(face + Offset(s * (-7f - column * 8f), -5f), 5f, 5f, key, corner = 2f)
+            block(face + Offset(s * (-7f - column * 8f), 5f), 6f, 6f, bright, corner = 2f)
         }
     }
 

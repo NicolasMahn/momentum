@@ -251,7 +251,8 @@ private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, int
         val eye = if (out > 0.5f) {
             MoEye(gaze = Offset(side * 0.9f, -0.15f), lid = -0.45f)
         } else {
-            MoEye(gaze = Offset(0.5f * sin(t * 0.6f), -0.6f))
+            // Heavy lids: he has long stopped expecting anything better.
+            MoEye(gaze = Offset(0.5f * sin(t * 0.6f), -0.2f), lidDrop = 0.4f)
         }
         return moIdle(t, energy = 0.7f).copy(
             leftEye = eye,
