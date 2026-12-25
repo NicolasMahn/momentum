@@ -57,7 +57,7 @@ class QuestionsPresentationTest {
         ViewHue.entries.forEach { hue ->
             val colored = plain.copy(answers = plain.answers.mapIndexed { index, answer -> if (index == 1) answer.copy(hue = hue) else answer })
             val steps = colored.answerSteps(ViewHue.Navy)
-            assertEquals(listOf(rampStep(ViewHue.Navy, 0, 3), hue.answerStep, rampStep(ViewHue.Navy, 2, 3)), steps)
+            assertEquals(listOf(rampStep(ViewHue.Navy, 0, 3), hue.ownStep, rampStep(ViewHue.Navy, 2, 3)), steps)
             assertTrue("$hue: calendar date text needs accessible contrast", contrastRatio(steps[1].fill, steps[1].ink) >= 4.5f)
         }
     }

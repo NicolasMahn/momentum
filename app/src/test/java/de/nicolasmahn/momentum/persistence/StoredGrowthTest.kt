@@ -185,8 +185,9 @@ class StoredGrowthTest {
         val snapshot = schema32()
         val tracker = snapshot.stores.getValue(PreferencesTrackerRepository.PREFERENCES_NAME) + (PreferencesTrackerRepository.STATE_V32_KEY to encoded)
         validateRestoreCompatibility(BackupSnapshot(snapshot.stores + (PreferencesTrackerRepository.PREFERENCES_NAME to tracker)))
-        assertTrue(runCatching { requireTrackerRestored(JSONObject(encoded), JSONObject(trackerState())) }.isFailure)
-        assertTrue(runCatching { requireTrackerRestored(JSONObject(trackerState()), JSONObject(encoded)) }.isFailure)
+        val withoutColor = JSONObject(AppStateJsonCodec.encode(stored))
+        assertTrue(runCatching { requireTrackerRestored(JSONObject(encoded), withoutColor) }.isFailure)
+        assertTrue(runCatching { requireTrackerRestored(withoutColor, JSONObject(encoded)) }.isFailure)
         assertTrue(runCatching { AppStateJsonCodec.decodeVersion32(encoded.replaceFirst("\"hue\":\"red\"", "\"hue\":\"beige\"")) }.isFailure)
     }
 

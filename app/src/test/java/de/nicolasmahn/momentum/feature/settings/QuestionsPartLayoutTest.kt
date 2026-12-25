@@ -111,6 +111,10 @@ class QuestionsPartLayoutTest {
         click("${question}_colors_hues_more")
         click("${question}_colors_hue_forest")
         assertEquals(listOf(ViewHue.Red, null, ViewHue.Forest), hues())
+        // Folding the deep colors away keeps the chosen one on show.
+        click("${question}_colors_hues_more")
+        compose.onNodeWithTag("${question}_colors_hue_forest").assertIsSelected()
+        compose.onNodeWithTag("${question}_colors_hue_navy").assertDoesNotExist()
 
         click("${question}_colors_answer_a1")
         compose.onNodeWithTag("${question}_colors_hue_red").assertIsSelected()

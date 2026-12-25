@@ -60,7 +60,7 @@ import de.nicolasmahn.momentum.domain.questions.starterAnswer
 import de.nicolasmahn.momentum.domain.questions.starterQuestion
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
 import de.nicolasmahn.momentum.feature.questions.TilesPerRow
-import de.nicolasmahn.momentum.feature.questions.answerStep
+import de.nicolasmahn.momentum.feature.questions.ownStep
 import de.nicolasmahn.momentum.feature.questions.answerSteps
 import de.nicolasmahn.momentum.feature.questions.rampStep
 import de.nicolasmahn.momentum.persistence.json.AppStateJsonCodec
@@ -652,13 +652,12 @@ private fun AnswerColors(question: ShownQuestion, number: Int, draft: QuestionsS
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // A deep color that is chosen is never hidden behind the button.
-        val all = allHues || picked.hue?.isDeep == true
         WithPickerColumns { columns ->
-            MomentumTileGrid(listOf(null) + ViewHue.entries.filter { all || !it.isDeep }, columns) { hue, tileModifier ->
+            // A deep color that is chosen is never hidden behind the button.
+            MomentumTileGrid(listOf(null) + ViewHue.entries.filter { allHues || !it.isDeep || it == picked.hue }, columns) { hue, tileModifier ->
                 HueTile(
                     label = stringResource(hue?.labelRes ?: R.string.questions_settings_colors_automatic),
-                    color = hue?.answerStep?.fill ?: picked.automatic,
+                    color = hue?.ownStep?.fill ?: picked.automatic,
                     selected = hue == picked.hue,
                     testTag = if (hue == null) "${tag}_automatic" else "${tag}_hue_${hue.storageId}",
                     modifier = tileModifier,
@@ -666,7 +665,7 @@ private fun AnswerColors(question: ShownQuestion, number: Int, draft: QuestionsS
                 )
             }
         }
-        MoreHuesButton(all, tag) { allHues = !all }
+        MoreHuesButton(allHues, tag) { allHues = !allHues }
     }
 }
 

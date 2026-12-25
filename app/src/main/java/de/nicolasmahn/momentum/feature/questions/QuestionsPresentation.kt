@@ -16,10 +16,10 @@ import de.nicolasmahn.momentum.feature.checklist.ramp
  * paints a day with it, so choosing an answer to the first question shows the color that day gets.
  */
 internal fun Question.answerSteps(viewHue: ViewHue): List<MomentumRampStep> =
-    answers.mapIndexed { index, answer -> answer.hue?.answerStep ?: rampStep(viewHue, index, answers.size) }
+    answers.mapIndexed { index, answer -> answer.hue?.ownStep ?: rampStep(viewHue, index, answers.size) }
 
 /** What an answer of this color of its own wears: the hue at its most vivid, so hues are told apart at a glance. */
-internal val ViewHue.answerStep: MomentumRampStep
+internal val ViewHue.ownStep: MomentumRampStep
     get() = momentumHue.let { MomentumRampStep(fill = it.face, ink = it.ink) }
 
 /**
