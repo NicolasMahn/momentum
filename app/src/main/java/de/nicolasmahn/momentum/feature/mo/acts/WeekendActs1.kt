@@ -259,24 +259,25 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
         drawCircle(frame, 14f, lamp)
         drawCircle(MoPropCream, 9.5f, lamp)
 
-        val bell = Offset(CENTRE + s * 56f, bar - 6f)
-        val lever = bell + Offset(s * 21f, -6f + 6f * ding(p))
+        // Pink on every bicycle: in the silver of the bar, what all this is about is one more fitting.
+        val bell = Offset(CENTRE + s * 64f, bar - 7f)
+        val lever = bell + Offset(s * 23f, -8f + 7f * ding(p))
         limb(bell + Offset(s * 8f, 0f), lever, MoPropSteel, 5f)
         drawCircle(MoPropGreyDark, 4.5f, lever)
-        drawArc(MoPropSilver, 180f, 180f, useCenter = true, topLeft = bell - Offset(18f, 18f), size = Size(36f, 36f))
-        block(bell + Offset(0f, 1f), 38f, 5f, MoPropSteel, corner = 2.5f)
-        drawCircle(MoPropSteel, 3.5f, bell + Offset(0f, -17f))
-        curve(bell + Offset(-11f, -5f), bell + Offset(-10f, -11f), bell + Offset(-4f, -13f), MoPropWhite, 3.5f)
+        drawArc(MoPropPink, 180f, 180f, useCenter = true, topLeft = bell - Offset(20f, 20f), size = Size(40f, 40f))
+        block(bell + Offset(0f, 1.5f), 43f, 7f, MoPropPinkDark, corner = 3f)
+        drawCircle(MoPropPinkDark, 4f, bell + Offset(0f, -20f))
+        curve(bell + Offset(-12f, -5f), bell + Offset(-11f, -12f), bell + Offset(-4f, -15f), MoPropWhite, 3.5f)
         grippingMitten(rig, -1f)
         grippingMitten(rig, 1f)
 
-        // The ring leaves the dome up and outward, where nothing of him is in the way.
+        // The ring stands right on the dome, tilted outward: any longer or straighter, it is in his eye.
         val out = (p - 0.43f) / 0.32f
         if (out <= 0f || out >= 1f) return
-        val mid = -PI.toFloat() / 2f + s * 0.75f
-        val half = 0.4f
+        val mid = -PI.toFloat() / 2f + s * 0.55f
+        val half = 0.42f
         for (index in 0 until 2 + v.pick(2, salt = 3)) {
-            val r = 38f + 16f * out + index * 11f
+            val r = 29f + 5f * out + index * 8f
             curve(
                 bell + Offset(cos(mid - half), sin(mid - half)) * r,
                 bell + Offset(cos(mid), sin(mid)) * (r / cos(half)),
