@@ -13,7 +13,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoRageBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoRageMiddle
@@ -37,7 +36,6 @@ import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
-import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
@@ -215,10 +213,9 @@ private object KnockingKnees : MoAct("scared_knocking_knees", MoOccasion.Scared,
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        for (index in 0..2) {
-            val fly = cycle(t, 0.9f, offset = index * 0.33f)
+        for (index in 0..3) {
             val side = if (index % 2 == 0) -1f else 1f
-            drop(rig.tip + Offset(side * (50f + fly * 40f), 60f - fly * 50f + index * 22f), 5f, MoPropWater.copy(alpha = 1f - fly))
+            coldSweat(if (side < 0f) rig.leftEye else rig.rightEye, side, cycle(t, 1f, offset = 0.2f + index * 0.25f))
         }
     }
 }
