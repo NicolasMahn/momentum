@@ -3,9 +3,8 @@ package de.nicolasmahn.momentum.feature.mo.acts
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.withTransform
-import de.nicolasmahn.momentum.feature.mo.curve
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
@@ -15,6 +14,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
+import de.nicolasmahn.momentum.core.ui.theme.MoPropNavy
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
@@ -22,7 +22,8 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSnow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
@@ -47,7 +48,9 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
+import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
@@ -56,7 +59,6 @@ import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
-import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -105,24 +107,29 @@ private fun reachTo(target: Offset, side: Float, body: MoBody, tilt: Float, squa
     return Offset((CENTRE + x - shoulder.x) * side, FEET + y - shoulder.y)
 }
 
-/** His own tip has wilted over like a fringe: he eyes it, puffs it back upright, and it wilts again. */
+/** His own tip has wilted over like a fringe: he eyes it, blows it back upright from below, and it wilts again. */
 private object BlowingTipBackUp : MoAct("lazy_blowing_tip_back_up", MoOccasion.Lazy, intensity = MoIntensity.Mild) {
     private fun twoPuffs(v: MoVariant) = v.chance(50, salt = 1)
 
     private fun period(v: MoVariant) = 6.2f + v.between(0.8f, 1.6f, salt = 2)
 
-    // The loop starts with the tip already flopped and his eyes on it, which is the whole joke in one still.
-    private fun seconds(t: Float, v: MoVariant): Float = period(v).let { cycle(t, it, offset = 4.5f / it) * it }
+    // The loop starts with the tip flopped over and the first breath already on its way up to it, which
+    // is the whole joke in one still.
+    private fun seconds(t: Float, v: MoVariant): Float = period(v).let { cycle(t, it, offset = 4.9f / it) * it }
 
     private fun springAt(v: MoVariant) = if (twoPuffs(v)) 5.8f else 5.4f
 
-    /** When each breath leaves him, and how big it is. Two weak ones or one good one. */
-    private fun puffs(v: MoVariant): List<Pair<Float, Float>> =
-        if (twoPuffs(v)) listOf(4.95f to 0.75f, 5.45f to 0.9f) else listOf(5.0f to 1f)
+    /** How hard he blows: one long breath, or a weak one that only makes the tip twitch and a second go. */
+    private fun blowing(sec: Float, v: MoVariant): Float =
+        if (twoPuffs(v)) {
+            track(sec, 4.4f to 0f, 4.6f to 0.8f, 5f to 0.8f, 5.15f to 0f, 5.3f to 0f, 5.45f to 1f, 5.9f to 1f, 6.05f to 0f)
+        } else {
+            track(sec, 4.4f to 0f, 4.6f to 1f, 5.5f to 1f, 5.65f to 0f)
+        }
 
     private fun droop(sec: Float, v: MoVariant): Float =
         if (twoPuffs(v)) {
-            track(sec, 0f to 0f, 4.2f to 1f, 5.3f to 1f, 5.45f to 0.45f, 5.78f to 0.75f, 5.8f to 0.75f, 5.98f to 0f)
+            track(sec, 0f to 0f, 4.2f to 1f, 4.7f to 1f, 4.95f to 0.7f, 5.3f to 1f, 5.8f to 1f, 5.98f to 0f)
         } else {
             track(sec, 0f to 0f, 4.2f to 1f, 5.4f to 1f, 5.58f to 0f)
         }
@@ -133,7 +140,6 @@ private object BlowingTipBackUp : MoAct("lazy_blowing_tip_back_up", MoOccasion.L
         val sprung = sec - springAt(v)
         val wobble = if (sprung in 0f..0.8f) -12f * sin(sprung / 0.24f * 2f * PI.toFloat()) * (1f - ease(sprung / 0.8f)) else 0f
         val watching = track(sec, 3f to 0f, 3.7f to 1f, springAt(v) + 0.3f to 1f, springAt(v) + 0.8f to 0f)
-        val blowing = sec >= puffs(v).first().first - 0.2f && sec < springAt(v) + 0.1f
         val pleased = sec >= springAt(v) + 0.1f || sec < 0.9f
         val eye = MoEye(
             lidDrop = track(sec, 0.6f to 0.3f, 1.8f to 0.45f, 3f to 0.45f, 3.7f to 0.3f),
@@ -145,8 +151,8 @@ private object BlowingTipBackUp : MoAct("lazy_blowing_tip_back_up", MoOccasion.L
             rightEye = eye,
             brows = if (v.chance(50, salt = 3) && watching > 0.5f && sprung < 0f) MoBrows(MoBrowKind.Raised, skew = 6f) else MoBrows(),
             mouth = when {
-                blowing -> MoMouth.Whistle
-                pleased -> MoMouth.Smile(width = 13f, depth = 9f)
+                blowing(sec, v) > 0.3f -> MoMouth.Oh(9f)
+                pleased -> MoMouth.Smile(width = 15f, depth = 13f)
                 else -> MoMouth.Flat(12f)
             },
             // Far over and pulled down: anything less reads as his ordinary lean to the right. The low
@@ -158,17 +164,12 @@ private object BlowingTipBackUp : MoAct("lazy_blowing_tip_back_up", MoOccasion.L
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val sec = seconds(t, v)
-        val colour = v.of(listOf(MoPropWhite, MoPropCream, MoPropSky), salt = 4)
-        // The breath starts beside his face above the brow line, so it never crosses an eye or the mouth.
-        val from = rig.rightEye + Offset(34f, -44f)
-        for ((start, strength) in puffs(v)) {
-            val fly = (sec - start) / 0.42f
-            if (fly !in 0f..1f) continue
-            val at = mix(from, rig.tip + Offset(10f, 16f), ease(fly))
-            // It forms beside his face rather than appearing there whole.
-            puff(at, (13f + 9f * fly) * strength, colour.copy(alpha = 0.9f * ease(fly / 0.15f) * (1f - fly * fly)))
-        }
+        val colour = v.of(listOf(MoPropWhite, MoPropCream, MoPropSnow), salt = 4)
+        val lips = rig.mouth + Offset(0f, 4f)
+        // Up between his eyes to the root of the drooping tip: aimed at its end, the breath would cross an eye.
+        val aim = Offset(mix(CENTRE, rig.tip.x, 0.35f), rig.tip.y)
+        // Twice over, half a stroke apart: a thin breath between two big eyes looks like a scratch on his face.
+        for (layer in 0..1) breath(lips, aim, t + layer * 0.07f, blowing(seconds(t, v), v), colour)
     }
 }
 
@@ -250,9 +251,10 @@ private object DumbbellStaysDown : MoAct("lazy_dumbbell_stays_down", MoOccasion.
         val s = side(v)
         val fly = (seconds(t) - 3f) / 0.7f
         if (fly !in 0f..1f) return
-        // It stays close to his brow: he stands far over and leans further, so a long arc would leave the picture.
-        val brow = (if (s < 0f) rig.rightEye else rig.leftEye) + Offset(-s * 40f, -46f)
-        drop(brow + Offset(-s * 14f * fly, -26f * fly + 22f * fly * fly), 6f, MoPropWater.copy(alpha = 1f - fly))
+        // It stays close to his brow: he stands far over and leans further, so a long arc would leave the
+        // picture. High enough to clear the light mark on his flank, which would swallow it.
+        val brow = (if (s < 0f) rig.rightEye else rig.leftEye) + Offset(-s * 24f, -78f)
+        drop(brow + Offset(-s * 14f * fly, -26f * fly + 22f * fly * fly), 8f, MoPropWater.copy(alpha = 1f - fly * fly))
     }
 
     override val ownsTheFloor get() = true
@@ -279,6 +281,7 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
         val sec = seconds(t)
         val shape = MoBodies.of(body)
         val lean = track(sec, 0f to 0f, 1.6f to 1f, 4.96f to 1f, 6f to 0f)
+        val straining = lean > 0.5f
         val pats = 2 + v.pick(2, salt = 2)
         val patting = (sec - 1.76f) / 1.6f
         val lift = if (patting in 0f..1f) 12f * abs(sin(pats * PI.toFloat() * patting)) else 0f
@@ -298,7 +301,7 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
         val trying = sec <= 3.5f
         val eye = when {
             pleading -> MoEye(lid = -0.4f, gaze = Offset(0f, -0.4f))
-            trying -> MoEye(lidDrop = 0.3f, gaze = Offset(s * 0.9f, 0.8f))
+            trying -> MoEye(lidDrop = 0.15f, gaze = Offset(s, 0.9f))
             else -> MoEye(lidDrop = 0.5f, gaze = Offset(s * 0.8f, 0.7f))
         }
         return idle.copy(
@@ -309,9 +312,10 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
                 trying -> MoBrows(MoBrowKind.Flat)
                 else -> MoBrows()
             },
+            // The clenched teeth say that he wants it and cannot get there; a smile would say he is watching.
             mouth = when {
                 pleading -> MoMouth.Pout
-                trying -> MoMouth.TongueOut
+                trying && straining -> MoMouth.Gritted
                 else -> MoMouth.Frown(9f)
             },
             leftArm = if (s < 0f) reaching else hanging,
@@ -338,11 +342,18 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val s = side(v)
         val remote = remote(v)
-        floorShadow(remote.x, 30f, MoPropShadow)
-        chunk(remote, 58f, 22f, MoPropGreyDark, MoPropCharcoal, corner = 9f, drop = 4f)
-        val buttons = listOf(MoPropGreen, MoPropYellow, MoPropSky, MoPropPink).filterIndexed { index, _ -> index != v.pick(4, salt = 3) }
-        drawCircle(MoPropRed, 5.5f, remote + Offset(s * 19f, -2f))
-        buttons.forEachIndexed { index, colour -> drawCircle(colour, 4f, remote + Offset(s * (6f - index * 11f), -2f)) }
+        floorShadow(remote.x, 32f, MoPropShadow)
+        // Seen from above, so its face shows: the power button, the ring to steer with and a block of
+        // small keys are what tells a remote from any other box with lights on it.
+        val (case, key) = v.of(listOf(MoPropGreyDark to MoPropSilver, MoPropSilver to MoPropCharcoal, MoPropCream to MoPropNavy), salt = 3)
+        chunk(remote, 62f, 28f, case, if (case == MoPropGreyDark) MoPropCharcoal else MoPropSteel, corner = 10f, drop = 4f)
+        val face = remote - Offset(0f, 2f)
+        drawCircle(MoPropRed, 4.5f, face + Offset(s * 24f, -5f))
+        drawCircle(key, 9f, face + Offset(s * 8f, 0f))
+        drawCircle(case, 4f, face + Offset(s * 8f, 0f))
+        for (column in 0..2) {
+            for (row in listOf(-1f, 1f)) block(face + Offset(s * (-7f - column * 8f), row * 5f), 5f, 5f, key, corner = 2f)
+        }
     }
 
     override val ownsTheFloor get() = true
@@ -506,7 +517,7 @@ private object TheWaitingShoes : MoAct("lazy_the_waiting_shoes", MoOccasion.Lazy
     override val ownsTheFloor get() = true
 }
 
-/** Sunk deep in a beanbag, he tries to heave himself out, and the bag takes him back. He does not mind. */
+/** Sunk deep in a beanbag that swells up on both sides of him, he tries to heave himself out, and it takes him back. He does not mind. */
 private object TheBeanbagWins : MoAct("lazy_the_beanbag_wins", MoOccasion.Lazy) {
     private const val PERIOD = 7f
 
@@ -527,18 +538,20 @@ private object TheBeanbagWins : MoAct("lazy_the_beanbag_wins", MoOccasion.Lazy) 
         }
 
     private fun colours(v: MoVariant) = v.of(
-        listOf(MoPropTeal to MoPropTealDark, MoPropPurple to MoPropPurpleDark, MoPropRed to MoPropRedDark, MoPropPink to MoPropPinkDark),
+        // Cool colours only: on a warm bag his own hands and feet vanish.
+        listOf(MoPropTeal to MoPropTealDark, MoPropPurple to MoPropPurpleDark, MoPropBlue to MoPropBlueDark),
         salt = 1,
     )
 
-    private fun patchSide(v: MoVariant) = if (v.chance(50, salt = 2)) -1f else 1f
+    /** The side on which the bag is slumped a little higher. */
+    private fun highSide(v: MoVariant) = if (v.chance(50, salt = 2)) -1f else 1f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val sec = seconds(t)
         val s = sink(sec, v)
         // Any further out and the mitten leaves the picture when the bag stretches him at his deepest.
-        val draped = MoArm(Offset(46f, 8f), bend = 0.35f)
-        val pushing = MoArm(Offset(42f, 34f), bend = 0.1f)
+        val draped = MoArm(Offset(44f, -6f), bend = 0.35f)
+        val pushing = MoArm(Offset(27f, 30f), bend = 0.1f)
         // One arm goes first, as it does when nobody has planned the getting up.
         fun push(lead: Float) = ((1f - sink(sec + lead, v)) / 0.6f).coerceIn(0f, 1f)
         val first = mix(draped, pushing, push(0.4f))
@@ -547,7 +560,7 @@ private object TheBeanbagWins : MoAct("lazy_the_beanbag_wins", MoOccasion.Lazy) 
         val heaving = sec > 2f && sec < release(v)
         val breathingOut = sec >= release(v) && sec < settled(v)
         // Feet tucked up, so they stay swallowed by the front of the bag however deep he sits.
-        val foot = MoLeg(lift = 20f * s + 8f)
+        val foot = MoLeg(lift = 28f)
         val idle = moIdle(t, energy = 0.5f)
         return idle.copy(
             leftEye = MoEye(lidDrop = if (heaving) 0.1f else 0.6f, gaze = Offset(0f, if (heaving) -0.3f else 0.2f)),
@@ -569,28 +582,27 @@ private object TheBeanbagWins : MoAct("lazy_the_beanbag_wins", MoOccasion.Lazy) 
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val (bag, dark) = colours(v)
-        val s = patchSide(v)
-        val sag = 7f * sink(seconds(t), v)
+        // The deeper he sits, the higher the bag comes up beside him.
+        val swell = 10f * sink(seconds(t), v)
         floorShadow(CENTRE, 150f, MoPropShadow)
         withTransform({
             translate(CENTRE, FEET)
-            scale(s, 1f, Offset.Zero)
+            scale(highSide(v), 1f, Offset.Zero)
         }) {
             val sack = Path().apply {
-                moveTo(112f, -174f + sag)
-                cubicTo(136f, -152f, 118f, -113f, 144f, -70f)
-                cubicTo(169f, -18f, 141f, 0f, 108f, 0f)
-                lineTo(-110f, 0f)
-                cubicTo(-157f, 0f, -158f, -38f, -140f, -70f)
-                cubicTo(-110f, -124f, -62f, -67f, 23f, -110f)
-                quadraticTo(92f, -132f, 112f, -174f + sag)
+                moveTo(-124f, 0f)
+                cubicTo(-162f, -8f, -156f, -58f, -147f, -84f)
+                cubicTo(-140f, -122f, -118f, -140f - swell, -92f, -138f - swell)
+                cubicTo(-50f, -134f, 40f, -144f, 86f, -158f - swell)
+                cubicTo(118f, -164f - swell, 142f, -138f, 148f, -92f)
+                cubicTo(157f, -58f, 162f, -8f, 124f, 0f)
                 close()
             }
             drawPath(sack, bag)
-            curve(Offset(112f, -168f + sag), Offset(96f, -110f), Offset(128f, -72f), dark, 3f)
+            // The seams run over each swell from the top, as they do on a bag sewn from wedges.
+            curve(Offset(114f, -146f - swell), Offset(142f, -96f), Offset(128f, -56f), dark, 3.5f)
+            curve(Offset(-114f, -126f - swell), Offset(-140f, -90f), Offset(-128f, -50f), dark, 3.5f)
         }
-        val patch = v.of(listOf(MoPropYellow, MoPropCream, MoPropMint, MoPropRed), salt = 6)
-        drawCircle(patch, 13f, Offset(CENTRE + patchSide(v) * 120f, FEET - 104f))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -599,27 +611,30 @@ private object TheBeanbagWins : MoAct("lazy_the_beanbag_wins", MoOccasion.Lazy) 
         val sag = 5f * sink(sec, v)
         withTransform({
             translate(CENTRE, FEET)
-            scale(patchSide(v), 1f, Offset.Zero)
+            scale(highSide(v), 1f, Offset.Zero)
         }) {
             val lap = Path().apply {
-                moveTo(-145f, -48f)
-                cubicTo(-105f, -60f, -76f, -20f + sag, -27f, -27f + sag)
-                cubicTo(24f, -20f + sag, 80f, -32f, 138f, -56f)
-                quadraticTo(155f, 2f, 102f, 2f)
-                lineTo(-100f, 2f)
-                quadraticTo(-158f, 0f, -145f, -48f)
+                moveTo(-148f, -56f)
+                cubicTo(-112f, -66f, -80f, -40f + sag, -27f, -43f + sag)
+                cubicTo(24f, -38f + sag, 84f, -46f, 145f, -64f)
+                quadraticTo(160f, 2f, 106f, 2f)
+                lineTo(-106f, 2f)
+                quadraticTo(-160f, 0f, -148f, -56f)
                 close()
             }
             drawPath(lap, bag)
-            curve(Offset(-136f, -41f), Offset(-100f, -37f), Offset(-84f, -4f), dark, 3f)
+            // The folds his weight presses into the cloth.
+            curve(Offset(-126f, -46f), Offset(-96f, -38f), Offset(-86f, -10f), dark, 3.5f)
+            curve(Offset(122f, -48f), Offset(92f, -38f), Offset(84f, -12f), dark, 3.5f)
+            curve(Offset(-22f, -30f + sag), Offset(4f, -20f + sag), Offset(34f, -28f + sag), dark, 3.5f)
         }
         if (!v.chance(50, salt = 5)) return
-        // A few beads squeezed out of a seam as he lands, on the side without the patch.
-        val seam = Offset(CENTRE - patchSide(v) * 104f, FEET - 44f)
+        // A few beads squeezed out of a seam as he lands, on the lower side.
+        val seam = Offset(CENTRE - highSide(v) * 104f, FEET - 44f)
         for (index in 0..3) {
             val fly = (sec - release(v) - 0.5f - index * 0.12f) / 0.9f
             if (fly !in 0f..1f) continue
-            val out = -patchSide(v) * (8f + index * 5f) * fly
+            val out = -highSide(v) * (8f + index * 5f) * fly
             drawCircle(MoPropWhite.copy(alpha = 1f - fly * fly), 2.5f, seam + Offset(out, -34f * fly + 40f * fly * fly))
         }
     }
