@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
@@ -41,6 +42,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -155,7 +157,8 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
             listOf(MoPropSteel to MoPropGreyDark, MoPropTeal to MoPropTealDark, MoPropBlue to MoPropBlueDark),
             salt = 1,
         )
-        angerMark(rig.body.top, 0.75f + 0.1f * now.hit)
+        // On the pan's side, because the spoon goes up on the other one.
+        angerMark(rig.body.top, 0.75f + 0.1f * now.hit, side = -inward)
 
         val pan = panHand + Offset(inward * panFromHand.x, panFromHand.y)
         // The far end dips under the blow, turning about the hand that holds it.
@@ -165,8 +168,7 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
             block(pan + Offset(0f, -19f), 76f, 8f, dark, corner = 4f)
             limb(pan + Offset(-inward * 22f, -7f), pan + Offset(-inward * 22f, 5f), MoPropWhite.copy(alpha = 0.45f), 5f)
         }
-        // A thumb over each handle, so both things are gripped and not stuck onto his mittens.
-        drawCircle(rig.palette.feet, 8f, panHand + Offset(0f, 1f))
+        fist(rig, panHand, -inward)
 
         // The clang rings off the pan's sides, clear of the handle and the floor, and fades as it travels.
         val clang = v.of(listOf(MoPropWhite, MoPropSky), salt = 4).copy(alpha = now.hit)
@@ -182,15 +184,21 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
         val degrees = STRIKE_DEGREES - 25f * now.lift - 200f * now.raise + 3f * wave(t, 0.09f) * now.raise
         rotate(degrees = inward * degrees, pivot = spoonHand) {
             // Pale wood, because a brown spoon is lost against his orange.
-            limb(spoonHand + Offset(0f, -13f), spoonHand + Offset(0f, SPOON - 8f), MoPropSand, 8f)
+            limb(spoonHand, spoonHand + Offset(0f, SPOON - 8f), MoPropSand, 8f)
             oval(spoonHand + Offset(0f, SPOON), 11f, 14f, MoPropSand)
             oval(spoonHand + Offset(0f, SPOON + 0.5f), 7f, 9.5f, MoPropWood)
         }
-        drawCircle(rig.palette.feet, 8f, spoonHand + Offset(0f, 1f))
+        fist(rig, spoonHand, inward)
+    }
+
+    /** A mitten closed round a handle. It lies on his own colour, so it needs the ledge his arm has. */
+    private fun DrawScope.fist(rig: MoRig, at: Offset, side: Float) {
+        drawCircle(rig.palette.limbLedge, 13f, at + Offset(0f, 3.5f))
+        mitten(rig, at, side)
     }
 }
 
-/** Impatient: little flames off his own temper stomp in a ring round his feet, and he drills them, fists on his hips. */
+/** Impatient: his temper has small copies of him marching round his feet, and he stamps and pumps his fist in time with them. */
 private object HisTemperMarches : MoAct("angry_his_temper_marches", MoOccasion.Angry, intensity = MoIntensity.Mild) {
     private const val RING_HALF_WIDTH = 130f
     private const val RING_DEPTH = 14f
@@ -219,24 +227,20 @@ private object HisTemperMarches : MoAct("angry_his_temper_marches", MoOccasion.A
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val tempo = step(v)
         val march = wave(t, 2f * tempo)
-        // His glare drops to each marcher as it passes his toes, follows it across, and comes back up.
-        var inspection = Offset.Zero
-        for (index in 0 until count(v)) {
-            val at = angle(t, v, index)
-            inspection += Offset((cos(at) * 1.6f).coerceIn(-0.8f, 0.8f), 0.9f) * ease((sin(at) - 0.86f) / 0.1f)
-        }
-        val eye = MoEye(lid = 0.7f, iris = 0.62f, gaze = inspection)
-        // He barks the time on every left foot.
-        val barking = cycle(t, 2f * tempo, offset = 0.5f) * 2f * tempo < 0.18f
+        // They all glare the same way, at whoever has not done the task yet: he is with them, not after them.
+        val eye = MoEye(lid = 0.8f, iris = 0.6f, gaze = Offset(0f, 0.1f))
+        // The fist goes up and he shouts on every other step.
+        val up = ease(0.5f + 1.2f * march)
+        val fist = MoArm(Offset(20f + 6f * up, -34f - 32f * up), bend = 0.7f - 0.4f * up)
+        val shouting = march > 0.35f
         val idle = moIdle(t, energy = 1.2f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Angry),
-            mouth = if (barking) MoMouth.Oh(size = 9f) else MoMouth.Frown(width = 13f),
-            leftArm = MoArm.Hip,
-            rightArm = MoArm.Hip,
-            armsInFront = true,
+            mouth = if (shouting) MoMouth.Oh(size = 11f) else MoMouth.Gritted,
+            leftArm = if (direction(v) > 0f) fist else MoArm.Hip,
+            rightArm = if (direction(v) > 0f) MoArm.Hip else fist,
             legs = MoLegs(MoLeg(lift = 7f * max(march, 0f)), MoLeg(lift = 7f * max(-march, 0f))),
             offset = Offset(0f, -2f * abs(march)),
             squash = idle.squash - 0.02f * twitch(t, tempo, beat = 0.14f),
@@ -253,8 +257,8 @@ private object HisTemperMarches : MoAct("angry_his_temper_marches", MoOccasion.A
             if ((depth >= 0f) != near) continue
             val runt = index == 0 && hasRunt(v)
             val size = (if (runt) 19f else 26f) * (0.92f + 0.08f * depth)
-            // Nobody is quite in step, and the runt takes two hops to everyone else's one.
-            val stride = wave(t + index * 0.17f, if (runt) tempo else 2f * tempo)
+            // In step with him, except for the runt, who takes two hops to everyone else's one.
+            val stride = wave(t, if (runt) tempo else 2f * tempo)
             val floor = Offset(CENTRE + cos(at) * RING_HALF_WIDTH, RING_Y + depth * RING_DEPTH)
             val base = floor - Offset(0f, 6f * abs(stride))
             // Positive when he is heading to the viewer's right.
@@ -262,12 +266,16 @@ private object HisTemperMarches : MoAct("angry_his_temper_marches", MoOccasion.A
 
             oval(floor + Offset(0f, 2f), size * (0.8f - 0.15f * abs(stride)), 3.5f, MoPropShadow)
             for (side in listOf(-1f, 1f)) {
-                oval(base + Offset(side * size * 0.38f, -3.5f * max(side * stride, 0f)), size * 0.32f, size * 0.2f, MoFlameMiddle)
+                oval(base + Offset(side * size * 0.38f, -3.5f * max(side * stride, 0f)), size * 0.32f, size * 0.2f, MoFlameOuter)
             }
             // The tip trails behind, as a flame's does when it moves.
             rotate(degrees = -9f * heading + 3f * wave(t + index, 0.45f), pivot = base) {
-                flameTongue(base, size, MoFlameMiddle)
-                flameTongue(base - Offset(0f, 1.5f), size * 0.68f, MoFlameBelly)
+                // One small fist up, like his.
+                val shoulder = base + Offset(-direction(v) * size * 0.6f, -size * 0.8f)
+                limb(shoulder, shoulder + Offset(-direction(v) * size * 0.3f, -size * (0.25f + 0.3f * max(stride, 0f))), MoFlameOuter, size * 0.24f)
+                flameTongue(base, size, MoFlameOuter)
+                flameTongue(base - Offset(0f, 1f), size * 0.8f, MoFlameMiddle, MoFlameBelly)
+                oval(base - Offset(0f, size * 0.72f), size * 0.56f, size * 0.56f, MoFlameBelly)
                 val face = base + Offset(heading * size * 0.14f, -size * 0.7f)
                 for (side in listOf(-1f, 1f)) {
                     val eye = face + Offset(side * size * 0.27f, 0f)
@@ -281,7 +289,7 @@ private object HisTemperMarches : MoAct("angry_his_temper_marches", MoOccasion.A
     override fun DrawScope.world(t: Float, v: MoVariant) = marchers(t, v, near = false)
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        angerMark(rig.body.top, 0.65f)
+        angerMark(rig.body.top, 0.65f, side = direction(v))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) = marchers(t, v, near = true)
