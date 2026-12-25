@@ -825,9 +825,10 @@ internal fun DrawScope.steam(base: Offset, t: Float, strength: Float = 1f, heigh
         val rise = cycle(t, 2.2f, offset = 0.45f + strand * 0.41f)
         val foot = base + Offset((strand - (strands - 1) / 2f) * 15f, -height * 0.45f * rise)
         val alpha = strength * min(1f, 5f * rise) * min(1f, 3f * (1f - rise))
-        val points = List(9) { step ->
-            val up = step / 8f
-            foot + Offset(sin((up * 1.4f + rise * 0.5f + strand * 0.3f) * 2f * PI.toFloat()) * height * 0.11f, -height * 0.62f * up)
+        // One slow wave to a strand: with more of them, or fewer points, it is a zigzag.
+        val points = List(17) { step ->
+            val up = step / 16f
+            foot + Offset(sin((up + rise * 0.5f + strand * 0.3f) * 2f * PI.toFloat()) * height * 0.10f, -height * 0.62f * up)
         }
         polyline(colour.copy(alpha = colour.alpha * alpha), 5f, points)
     }

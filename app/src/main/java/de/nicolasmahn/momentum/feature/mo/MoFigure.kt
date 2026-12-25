@@ -190,7 +190,10 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
         val height = lift / unit
         val shadow = figure.halfWidth * scale * 0.78f * (1f - SHADOW_DRAWS_IN * (height / SHADOW_DRAWN_IN_AT).coerceAtMost(1f))
         if (!look.frozen && look.state != MoState.Husk) oval(Offset.Zero, shadow, 7f, MoShadow)
-        if (scene?.act?.ownsTheFloor != true) drawProps(look, halfWidth = figure.halfWidth * scale)
+        if (scene?.act?.ownsTheFloor != true) {
+            drawProps(look, halfWidth = figure.halfWidth * scale)
+            if (!look.frozen) drawLostTeeth(look, besideHisFoot = FOOT_REACH * scale)
+        }
         withTransform({
             scale(scale * (1f - breath / 2f), scale * (1f + breath), Offset.Zero)
             translate(-CENTRE + shiver, -FEET)
@@ -226,6 +229,8 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
                 if (look.state == MoState.Blazing && scene.act.sparkles && !look.frozen) blazingSparkles(seconds)
             }
         }
+        // They fell out before he froze, so they lie in front of the block and not in its wall.
+        if (look.frozen && scene?.act?.ownsTheFloor != true) drawLostTeeth(look, besideHisFoot = FOOT_REACH * scale)
     }
 }
 
@@ -248,6 +253,9 @@ private const val BLAZING_BODY = 343f
 /** The share of his canvas above even a blazing flame: room for a hop, or what an act brings along. */
 internal const val MoHeadroom = (BOX_HEIGHT - FLOOR_MARGIN - BLAZING_BODY) / BOX_HEIGHT
 private const val PROP_SCALE = 1.5f
+
+/** From his middle to the outside of his foot, in his design space. */
+private const val FOOT_REACH = 51f
 
 // Off the floor his shadow draws in by up to this share of its width, which it has lost once he
 // is this high, in box units.
@@ -591,10 +599,11 @@ internal fun DrawScope.grittedTeeth(centre: Offset) {
 /**
  * The four little arcs that mean "fuming" in every cartoon, at the shoulder of his flame; [side] -1
  * puts them on the left. They stand in the dark beside him, all of them: red on his red flame they
- * are lost, and half on it they are a smudge on its edge. Too small to read, they are left out.
+ * are lost, and half on it they are a smudge on its edge. While they are still too small to be told from a ring, they fade.
  */
 internal fun DrawScope.angerMark(flameTop: Float, size: Float, side: Float = 1f) {
-    if (size < 0.08f) return
+    val ink = MoRageMiddle.copy(alpha = ease((size - 0.25f) / 0.25f))
+    if (ink.alpha == 0f) return
     val centre = Offset(CENTRE + side * 105f, flameTop + 64f)
     val reach = 17f * size
     for ((dx, dy) in listOf(-1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f)) {
@@ -603,7 +612,7 @@ internal fun DrawScope.angerMark(flameTop: Float, size: Float, side: Float = 1f)
             from = corner + Offset(dx * reach, 0f),
             control = corner + Offset(dx * reach * 0.12f, dy * reach * 0.12f),
             to = corner + Offset(0f, dy * reach),
-            colour = MoRageMiddle,
+            colour = ink,
             width = 6.5f * size,
         )
     }
@@ -703,13 +712,16 @@ private fun DrawScope.drawProps(look: MoLook, halfWidth: Float) {
             if (webbed) withTransform({ scale(-side, 1f, Offset.Zero) }) { cobweb(PROP_WEB_REACH) }
         }
     }
+}
+
+private fun DrawScope.drawLostTeeth(look: MoLook, besideHisFoot: Float) {
     val lost = when (look.teethNeglect) {
         MoNeglect.Severe -> 1
         MoNeglect.Dire -> 2
         else -> 0
     }
     repeat(lost) { index ->
-        val x = halfWidth * 0.56f + index * 27f
+        val x = besideHisFoot + 18f + index * 26f
         withTransform({ rotate(-32f + index * 66f, Offset(x, -8f)) }) { lostTooth(Offset(x, -8f)) }
     }
 }
@@ -787,15 +799,15 @@ private fun DrawScope.prop(prop: MoProp) {
  */
 internal fun DrawScope.cobweb(reach: Float = 46f) {
     val anchor = Offset(-22f, -17f)
-    val web = MoSlateGloss.copy(alpha = 0.85f)
+    val web = MoSlateGloss
     val wide = (reach + anchor.x) / 24f
     val tips = listOf(Offset(-24f, 3f), Offset(-20f, -15f), Offset(-6f, -25f), Offset(12f, -23f)).map { anchor + Offset(if (it.x < 0f) it.x * wide else it.x, it.y) }
-    tips.forEach { limb(anchor, it, web, 1.3f) }
+    tips.forEach { limb(anchor, it, web, 1.8f) }
     for (reach in floatArrayOf(0.5f, 0.85f)) {
         tips.zipWithNext { from, to ->
             val a = anchor + (from - anchor) * reach
             val b = anchor + (to - anchor) * reach
-            curve(a, anchor + ((a + b) / 2f - anchor) * 0.86f, b, web, 1.3f)
+            curve(a, anchor + ((a + b) / 2f - anchor) * 0.86f, b, web, 1.8f)
         }
     }
 }

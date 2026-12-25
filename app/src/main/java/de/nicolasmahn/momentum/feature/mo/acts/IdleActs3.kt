@@ -332,8 +332,9 @@ private object DeskFanBreeze : MoAct("idle_desk_fan_breeze", MoOccasion.Idle, in
         if (b <= 0f) return
         val s = side(v, 1)
         val from = Offset(CENTRE + s * 116f, HEAD_Y)
-        // The streaks fan out above his brows and below his mouth, so the breeze never crosses his face.
-        listOf(198f, 384f, 412f).forEachIndexed { index, level ->
+        // Two streaks blow through his flame, which they bend, and one passes below his mouth: the
+        // breeze never crosses his face, and at his feet it would not come from the fan.
+        listOf(150f, 198f, 384f).forEachIndexed { index, level ->
             val u = cycle(t, 0.7f, offset = index / 3f)
             // Each streak sinks to its level as it leaves the fan, but every dash is drawn flat: a
             // slanted one reads as a scratch across him rather than as moving air.
@@ -629,16 +630,18 @@ private object BoomerangWrongSide : MoAct("idle_boomerang_wrong_side", MoOccasio
 
     private fun DrawScope.boomerang(at: Offset, degrees: Float, v: MoVariant) {
         val (colour, stripe) = v.of(listOf(MoPropTeal to MoPropYellow, MoPropPink to MoPropWhite, MoPropYellow to MoPropRed), salt = 1)
-        // One bent blade with a rounded elbow and a band at either end. With a sharp corner, or a
-        // line along one arm, it is a folding rule.
+        // Two straight arms that meet in a rounded elbow, with a band at either end. With a sharp
+        // corner, or a line along one arm, it is a folding rule, and bent all the way it is a moustache.
         val blade = Path().apply {
-            moveTo(at.x - 30f, at.y - 17f)
-            cubicTo(at.x - 3f, at.y + 21f, at.x + 3f, at.y + 21f, at.x + 30f, at.y - 17f)
+            moveTo(at.x - 31f, at.y - 17f)
+            lineTo(at.x - 8f, at.y + 9f)
+            quadraticTo(at.x, at.y + 18f, at.x + 8f, at.y + 9f)
+            lineTo(at.x + 31f, at.y - 17f)
         }
         withTransform({ rotate(degrees, at) }) {
             drawPath(blade, colour, style = Stroke(width = 17f, cap = StrokeCap.Round))
             for (end in listOf(-1f, 1f)) {
-                limb(at + Offset(end * 17.6f, -12.8f), at + Offset(end * 28f, -4.8f), stripe, 5f)
+                limb(at + Offset(end * 16.5f, -12.5f), at + Offset(end * 27.5f, -2.8f), stripe, 5f)
             }
         }
     }

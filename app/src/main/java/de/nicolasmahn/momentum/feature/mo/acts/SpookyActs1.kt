@@ -118,8 +118,9 @@ private object CarvedHimself : MoAct("spooky_carved_himself", MoOccasion.Spooky,
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val c = Offset(CENTRE + side(v) * PUMPKIN_X, FEET - 45f)
-        // No green one: with a smile and a stem that is an apple.
-        val (face, rib) = v.of(listOf(MoFlameMiddle to MoFlameLedge, MoPropPurple to MoPropPurpleDark), salt = 2)
+        // Always orange: a green one with a smile and a stem is an apple, and a purple one is no pumpkin.
+        val face = MoFlameMiddle
+        val rib = MoFlameLedge
         floorShadow(c.x, 50f, MoPropShadow)
         shape(
             v.of(listOf(MoPropGrass, MoPropWood), salt = 4),
