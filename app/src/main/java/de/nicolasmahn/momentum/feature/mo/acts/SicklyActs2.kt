@@ -262,7 +262,7 @@ private object SlowTopple : MoAct("sickly_slow_topple", MoOccasion.Sickly, inten
     override val sparkles get() = false
 }
 
-/** Sickly: a tablet fizzes in the glass of water he is about to drink, and he waits for it with a mitten on his sore belly. */
+/** Sickly: a tablet fizzes in the glass of water he is about to drink, and he watches it with no opinion whatsoever. */
 private object VitaminFizz : MoAct("sickly_vitamin_fizz", MoOccasion.Sickly, intensity = MoIntensity.Mild) {
     private const val BUBBLES = 18
     private const val SPITS = 6
@@ -282,20 +282,21 @@ private object VitaminFizz : MoAct("sickly_vitamin_fizz", MoOccasion.Sickly, int
         val idle = moIdle(t, energy = 0.7f)
         val s = side(v)
         val splash = splash(t)
-        val watch = MoEye(lidDrop = 0.3f, gaze = Offset(s * 0.95f, 0.15f + 0.15f * wave(t, 2.4f)), open = 1f - 0.8f * splash)
-        val holding = MoArm(Offset(26f, -2f), bend = 0.3f)
-        val belly = MoArm(Offset(-52f, 38f + 2f * wave(t, 1.6f)), bend = 0.4f, inFront = true)
+        // He is not suffering, he is unimpressed: the gaze climbs with a bubble and snaps back for the next, like an
+        // eye reading lines, and nothing else in his face moves.
+        val watch = MoEye(lidDrop = 0.4f, gaze = Offset(s * 0.9f, 0.25f - 0.8f * cycle(t, 2.4f)), open = 1f - 0.8f * splash)
+        val holding = MoArm(Offset(26f, -24f), bend = 0.5f)
         return idle.copy(
             leftEye = watch,
             rightEye = watch,
-            brows = MoBrows(MoBrowKind.Worried, lift = 1f),
-            mouth = MoMouth.Wavy,
-            leftArm = if (s < 0f) holding else belly,
-            rightArm = if (s > 0f) holding else belly,
+            brows = MoBrows(),
+            mouth = MoMouth.Flat(10f),
+            leftArm = if (s < 0f) holding else MoArm.Down,
+            rightArm = if (s > 0f) holding else MoArm.Down,
             flare = 6f * splash,
-            tilt = s * 1.5f,
+            tilt = s * 2f,
             // Aside, which leaves the glass room to be as large as the point it makes.
-            offset = Offset(-s * 19f, 0f),
+            offset = Offset(-s * 23f, 0f),
         )
     }
 
@@ -307,6 +308,11 @@ private object VitaminFizz : MoAct("sickly_vitamin_fizz", MoOccasion.Sickly, int
         val tablet = v.of(listOf(MoPropWhite to MoPropGrey, MoPropPink to MoPropPinkDark, MoPropMint to MoPropTealDark), salt = 2)
         val water = top.y + SURFACE
 
+        // Medicine, but with a straw: some days he insists on it.
+        if (v.chance(60, salt = 4)) {
+            limb(top + Offset(-s * 8f, HEIGHT - 12f), top + Offset(s * 12f, -26f), MoPropPink, 5f)
+            limb(top + Offset(s * 12f, -26f), top + Offset(s * 27f, -32f), MoPropPink, 5f)
+        }
         glass(top)
         tablet(top + Offset(s * 2f + wave(t, 0.13f), HEIGHT - 16f), tablet)
         for (index in 0 until BUBBLES) {
