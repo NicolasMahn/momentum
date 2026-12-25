@@ -26,7 +26,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
-import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
@@ -199,22 +198,23 @@ private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared)
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
         val beat = beat(t, v)
-        val z = 16f * (1f + 0.4f * beat)
+        val z = 17f * (1f + 0.4f * beat)
         val at = chest(rig.body, s)
-        // Red, and he sweats: a pink heart under two wide eyes is a crush.
-        heart(at + Offset(0f, 3f), z + 3f, MoPropRedDark)
-        heart(at, z, MoPropRed)
+        // Pink, because a red one is lost between his mitten and his flame. That he sweats says it is no crush.
+        heart(at + Offset(0f, 4f), z + 1f, MoPropPinkDark)
+        heart(at, z, MoPropPink)
         grippingMitten(rig, s)
         coldSweat(if (s > 0f) rig.leftEye else rig.rightEye, -s, cycle(t, rate(v), offset = 0.3f))
         if (v.chance(70, salt = 4) && beat > 0.3f) {
-            // All of him shakes with it. The rings stand in the dark at his sides, clear of his mouth.
-            for (side in listOf(-1f, 1f)) for (ring in 0..1) {
-                val out = side * (121f + ring * 11f)
-                val reach = 10f + ring * 5f
-                val height = at.y - 30f
+            // The mitten has the lower side of the heart, so the thump rings out beside and above it.
+            for (degrees in listOf(-202f, -38f)) for (ring in 0..1) {
+                val out = z + 9f + ring * 10f
+                val spread = 20f - ring * 2f
+                fun on(angle: Float, far: Float) =
+                    at + Offset(s * cos(angle * PI.toFloat() / 180f), sin(angle * PI.toFloat() / 180f)) * far
                 curve(
-                    Offset(CENTRE + out, height - reach), Offset(CENTRE + out + side * 6f, height), Offset(CENTRE + out, height + reach),
-                    MoPropCream.copy(alpha = beat * (1f - ring * 0.35f)), 4.5f,
+                    on(degrees - spread, out), on(degrees, out * 1.08f), on(degrees + spread, out),
+                    MoPropWhite.copy(alpha = beat * (1f - ring * 0.35f)), 4.5f,
                 )
             }
         }
