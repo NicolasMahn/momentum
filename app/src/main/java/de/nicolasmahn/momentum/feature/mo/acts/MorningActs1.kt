@@ -50,7 +50,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
-import de.nicolasmahn.momentum.feature.mo.breath
+import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -155,8 +155,7 @@ private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, int
         val lips = rig.mouth + Offset(0f, 4f)
         // Up between his eyes to the root of the flat tip: aimed at its end, the breath would cross an eye.
         val aim = Offset(mix(CENTRE, rig.tip.x, 0.35f), rig.tip.y)
-        // Twice over, half a stroke apart: a thin breath between two big eyes looks like a scratch on his face.
-        for (layer in 0..1) breath(lips, aim, t + layer * 0.07f, blowing(p, v))
+        breathOverHisFace(t, blowing(p, v)) { lips + (aim - lips) * it }
 
         val joy = bell((p - 0.54f) / 0.07f)
         if (joy > 0f) sparkle(rig.tip + Offset(-side * 34f, -4f), 15f * joy, 1f, MoPropYellow)

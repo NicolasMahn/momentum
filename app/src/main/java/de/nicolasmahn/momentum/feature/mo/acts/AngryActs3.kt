@@ -144,7 +144,7 @@ private object KettleInHisFist : MoAct("angry_kettle_in_his_fist", MoOccasion.An
         fun corner(x: Float, y: Float) = at(x, y).let { it.x to it.y }
 
         // A stovetop kettle: a low dome, wide at the foot, with a stout spout and an arched handle.
-        curve(at(-23f, 34f), at(0f, 96f), at(23f, 34f), MoPropCharcoal, 7f)
+        curve(at(-23f, 34f), at(0f, 96f), at(23f, 34f), MoPropSand, 7f)
         shape(dark, corner(20f, 6f), corner(22f, 24f), corner(42f, 45f), corner(48f, 38f), corner(34f, 6f))
         shape(colour, corner(18f, 11f), corner(20f, 27f), corner(41f, 46f), corner(47f, 41f), corner(32f, 11f))
         chunk(at(0f, 5f), 66f, 12f, colour, dark, corner = 5f, drop = 6f)
@@ -157,7 +157,7 @@ private object KettleInHisFist : MoAct("angry_kettle_in_his_fist", MoOccasion.An
         drawPath(dome, colour)
         curve(at(-20f, 16f), at(-22f, 28f), at(-11f, 34f), MoPropWhite.copy(alpha = 0.7f), 5f)
         block(at(0f, 42f + lidHop), 34f, 8f, dark, corner = 4f)
-        drawCircle(MoPropCharcoal, 5.5f, at(0f, 49f + lidHop))
+        drawCircle(MoPropSand, 5.5f, at(0f, 49f + lidHop))
         // His mitten closes over the handle, so the kettle hangs from his fist and not in front of it.
         grippingMitten(rig, s)
 

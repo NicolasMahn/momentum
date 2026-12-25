@@ -280,7 +280,7 @@ private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, int
 
         // Never steel: a grey spoon with a bite out of it is a wrench.
         val (face, ledge) = v.of(
-            listOf(MoPropWood to MoPropWoodDark, MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark),
+            listOf(MoPropSand to MoPropWood, MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark),
             salt = 4,
         )
         val along = head - hand

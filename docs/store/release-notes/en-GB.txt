@@ -1,8 +1,8 @@
 Weekly substance goals count on the recorded day. Logging yesterday checks Substances off on Home again.
 
-Mo’s teeth only turn bad while brushing is overdue.
+Mo’s animations are clearer. His teeth only turn bad while brushing is overdue.
 
-Search Settings for “colour” to open a tracker’s colour picker. Search also handles typos.
+Search Settings for “colour” to open a tracker’s colour picker. Typos are fine.
 
 Statistics count what you do on days off.
 

@@ -54,6 +54,7 @@ import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
@@ -352,9 +353,9 @@ private object TheShapeBehindHim : MoAct("scared_the_shape_behind_him", MoOccasi
         // Two embers for eyes, up beside his tip where he cannot cover them. They make a dark shape
         // somebody, and somebody who is looking at him.
         val blink = 1f - v.pick(2, salt = 2) * twitch(t, LOOP / 2f, beat = 0.18f, offset = 0.3f)
-        for (x in listOf(136f, 170f)) {
+        for (x in listOf(143f, 171f)) {
             val socket = grown(Offset(x, 225f))
-            oval(socket, 12f, 14f * blink, MoPropNight.copy(alpha = alpha))
+            oval(socket, 10f, 12f * blink, MoPropNight.copy(alpha = alpha))
             oval(socket + Offset(-s * 3f, 2f), 5.5f, 5.5f * blink, MoSpark.copy(alpha = alpha))
         }
     }
@@ -444,24 +445,11 @@ private object BlowingTheCloudBack : MoAct("scared_blowing_the_cloud_back", MoOc
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val strength = blow(at(t))
-        if (strength < 0.02f) return
-        // A straight line from his lips to the cloud goes through his eye, so the air swings out under
-        // it and then up. The strokes start on his lips: air that only shows at the cloud is more cloud.
+        // A straight line from his lips to the cloud goes through his eye, so the air swings out under it and then up.
         val lips = rig.mouth + Offset(10f, 2f)
-        fun along(u: Float, lane: Float): Offset {
-            val bend = Offset(236f, rig.mouth.y + 14f)
-            val under = Offset(206f, 158f)
-            val middle = lips * ((1f - u) * (1f - u)) + bend * (2f * u * (1f - u)) + under * (u * u)
-            return middle + Offset(lane * 15f * u, lane * (5f + 5f * u))
-        }
-        for (stroke in 0..5) {
-            val travel = cycle(t, 0.5f, offset = stroke / 6f)
-            val lane = (stroke % 3 - 1).toFloat()
-            val from = 0.82f * travel
-            val shows = strength * min(1f, 3f * sin(travel * PI.toFloat()))
-            polyline(MoPropWhite.copy(alpha = shows), 4.5f, (0..4).map { along(from + 0.18f * it / 4f, lane) })
-        }
+        val bend = Offset(236f, rig.mouth.y + 14f)
+        val under = Offset(206f, 158f)
+        breathOverHisFace(t, blow(at(t))) { u -> lips * ((1f - u) * (1f - u)) + bend * (2f * u * (1f - u)) + under * (u * u) }
     }
 
     override val sparkles get() = false

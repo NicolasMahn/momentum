@@ -229,13 +229,15 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
     override val sparkles get() = false
 }
 
-/** He winds up for a sneeze in gasps, a tissue ready in both mittens, hangs trembling at the top, and it fizzles into a squeak. */
+/** He winds up for a sneeze in gasps, a tissue ready in one mitten, hangs trembling at the top, and it fizzles into a squeak. */
 private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", MoOccasion.Sickly) {
     private const val PERIOD = 6f
     private const val WOUND = 0.6f
     private const val SQUEAK = 0.70f
 
     private fun notches(v: MoVariant) = 2 + v.pick(3, salt = 1)
+
+    private fun tissueSide(v: MoVariant) = if (v.chance(50, salt = 4)) 1f else -1f
 
     // Shifted so that t = 0 is the hold of the second gasp.
     private fun p(t: Float, v: MoVariant) = cycle(t, PERIOD, offset = 0.9f / notches(v))
@@ -252,9 +254,9 @@ private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", Mo
         val rear = if (v.chance(50, salt = 3)) 1f else -1f
         val hang = ease(span(p, 0.58f, 0.62f)) * (1f - span(p, 0.69f, 0.71f))
         val figure = MoBodies.of(body)
-        // The tissue waits before his chest and comes up under his chin with every gasp. It never
-        // covers his mouth, which is what says a sneeze is on its way.
-        val holding = MoArm(Offset(33f - figure.shoulderHalf, figure.mouth.y + 47f - 14f * wound - figure.shoulderY), bend = 0.5f)
+        // The tissue comes up beside his mouth with every gasp. It never covers it: the mouth is what
+        // says a sneeze is on its way.
+        val holding = MoArm(Offset(-32f - 14f * wound, figure.mouth.y + 26f - 10f * wound - figure.shoulderY), bend = 0.5f)
 
         val eye = when {
             squeak > 0.05f -> MoEye(shape = MoEyeShape.Shut)
@@ -275,8 +277,8 @@ private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", Mo
                 p < 0.92f -> MoMouth.Flat(width = 12f)
                 else -> MoMouth.Oh(size = 4f)
             },
-            leftArm = holding,
-            rightArm = holding,
+            leftArm = if (tissueSide(v) < 0f) holding else MoArm.Down,
+            rightArm = if (tissueSide(v) > 0f) holding else MoArm.Down,
             armsInFront = true,
             sway = moIdle(t, 0.7f).sway * (1f - wound) + rear * (36f * wound - 8f * squeak),
             flare = 20f * wound,
@@ -288,29 +290,9 @@ private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", Mo
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         // All that comes of it is a flutter along the hem.
         val flutter = 5f * bump(p(t, v), SQUEAK, 0.80f) * wave(t, 0.16f)
-        spreadTissue(rig.leftHand, rig.rightHand, v.of(listOf(MoPropWhite, MoPropSky, MoPropPink), salt = 2), flutter)
-        for (side in listOf(-1f, 1f)) grippingMitten(rig, side)
-    }
-
-    /** A tissue held open by two corners, sagging between them. */
-    private fun DrawScope.spreadTissue(left: Offset, right: Offset, colour: Color, flutter: Float) {
-        val middle = (left + right) / 2f
-        val wide = right.x - left.x
-        val cloth = Path().apply {
-            moveTo(left.x, left.y)
-            quadraticTo(middle.x, middle.y + 14f, right.x, right.y)
-            lineTo(right.x + 2f, right.y + 32f)
-            for ((step, drop) in listOf(1 to flutter, 2 to -flutter, 3 to flutter)) {
-                val from = right.x + 2f - (wide + 4f) * (step - 1) / 3f
-                val to = right.x + 2f - (wide + 4f) * step / 3f
-                quadraticTo((from + to) / 2f, right.y + 41f + drop, to, right.y + 32f)
-            }
-            close()
-        }
-        drawPath(cloth, colour)
-        for (fold in listOf(-1f, 1f)) {
-            limb(middle + Offset(fold * wide * 0.2f, 14f), middle + Offset(fold * wide * 0.17f, 30f), MoPropShadow, 2.5f)
-        }
+        val side = tissueSide(v)
+        tissue(if (side < 0f) rig.leftHand else rig.rightHand, v.of(listOf(MoPropWhite, MoPropSky, MoPropPink), salt = 2), flutter)
+        grippingMitten(rig, side)
     }
 }
 

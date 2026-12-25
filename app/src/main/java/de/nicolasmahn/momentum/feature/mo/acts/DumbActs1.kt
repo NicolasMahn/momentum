@@ -8,15 +8,17 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
+import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
@@ -31,7 +33,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
-import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
@@ -98,7 +99,7 @@ private fun span(p: Float, from: Float, to: Float, over: Float = 0.04f): Float =
 
 private fun side(right: Boolean): Float = if (right) 1f else -1f
 
-/** A task with the book motif is open: he studies a book from every angle, and the house on its cover stands on its roof. */
+/** A task with the book motif is open: he studies a book from every angle, and the little flame on its cover stands on its head. */
 private object BookWrongWayUp : MoAct("dumb_book_wrong_way_up", MoOccasion.Dumb, intensity = MoIntensity.Mild) {
     private val covers = listOf(
         MoPropTeal to MoPropTealDark,
@@ -142,17 +143,11 @@ private object BookWrongWayUp : MoAct("dumb_book_wrong_way_up", MoOccasion.Dumb,
         block(c, 8f, 50f, coverDark, corner = 3f)
         block(c + Offset(0f, -24f), panel * 2f - 4f, 4f, MoPropCream, corner = 2f)
 
-        // A house in the sun, because both plainly have a top, and here it is at the bottom.
+        // One of his own kind on the cover: nothing says upside down as plainly as a face.
         val picture = c + Offset(panel / 2f + 3f, 0f)
-        val wall = v.of(listOf(MoPropCream, MoPropYellow, MoPropPink), salt = 2)
-        val roof = if (cover == MoPropRed) MoPropPurpleDark else MoPropRed
         withTransform({ rotate(180f, picture) }) {
-            block(picture, panel - 8f, 40f, MoPropSky, corner = 4f)
-            block(picture + Offset(0f, 15.5f), panel - 8f, 9f, MoPropGrass, corner = 4f)
-            drawCircle(MoPropGold, 6.5f, picture + Offset(20f, -8f))
-            block(picture + Offset(-8f, 5f), 24f, 17f, wall, corner = 1f)
-            shape(roof, picture.x - 22f to picture.y - 3f, picture.x + 6f to picture.y - 3f, picture.x - 8f to picture.y - 14f)
-            block(picture + Offset(-8f, 8.5f), 7f, 10f, MoPropWoodDark, corner = 1f)
+            block(picture, panel - 8f, 40f, v.of(listOf(MoPropSky, MoPropMint, MoPropCream), salt = 2), corner = 4f)
+            littleFlame(picture + Offset(0f, 18f), 36f, MoFlameOuter, MoFlameBelly)
         }
     }
 }

@@ -601,7 +601,7 @@ private object WispCousins : MoAct("spooky_wisp_cousins", MoOccasion.Spooky, int
             if ((sin(a) >= 0f) != inFront) continue
             val base = Offset(CENTRE + cos(a) * 132f, RING_Y + sin(a) * 16f)
             // The near ones come bigger, which is what turns a flat circle into a ring around him.
-            val height = (56f + 8f * sin(a)) * (1f + 0.05f * wave(t + i, 0.31f))
+            val height = (50f + 6f * sin(a)) * (1f + 0.05f * wave(t + i, 0.31f))
             wisp(base, height, 5f * wave(t + i, 0.7f), colour, core)
         }
     }

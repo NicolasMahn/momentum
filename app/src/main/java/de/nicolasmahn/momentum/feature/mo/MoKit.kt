@@ -853,6 +853,19 @@ internal fun DrawScope.breath(lips: Offset, aim: Offset, t: Float, strength: Flo
     }
 }
 
+/**
+ * His breath where it has to cross his face, along a [path] from his lips at 0 to its end at 1: puffs
+ * that leave his mouth small and swell on the way. The strokes of [breath] are scratches there.
+ */
+internal fun DrawScope.breathOverHisFace(t: Float, strength: Float, colour: Color = MoPropWhite, path: (Float) -> Offset) {
+    if (strength < 0.02f) return
+    for (index in 0..2) {
+        val travel = cycle(t, 0.66f, offset = index / 3f)
+        val alpha = strength * min(1f, 6f * travel) * min(1f, 3f * (1f - travel))
+        puff(path(0.14f + 0.86f * travel), 5f + 8f * travel, colour.copy(alpha = colour.alpha * alpha))
+    }
+}
+
 /** A drop of sweat, water or rain, falling point-up. */
 internal fun DrawScope.drop(top: Offset, size: Float, colour: Color) {
     val path = Path().apply {

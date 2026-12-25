@@ -20,7 +20,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
-import de.nicolasmahn.momentum.core.ui.theme.MoPropLeaf
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
@@ -487,11 +486,6 @@ private object UnlitCampfire : MoAct("cold_unlit_campfire", MoOccasion.Cold, dro
             drawCircle(MoPropSand, 7f, to)
             drawCircle(MoPropWood, 3f, to)
         }
-        if (v.chance(40, salt = 4)) {
-            // Never in a fire colour: an orange fleck among the logs would read as an ember.
-            val leaf = Offset(cx + 6f, 394f)
-            shape(MoPropLeaf, leaf.x to leaf.y - 8f, leaf.x + 8f to leaf.y, leaf.x to leaf.y + 5f, leaf.x - 9f to leaf.y)
-        }
         val stones = 5 + v.pick(2, salt = 3)
         for (index in 0 until stones) {
             val x = cx - 50f + 100f * index / (stones - 1)
@@ -505,11 +499,11 @@ private object UnlitCampfire : MoAct("cold_unlit_campfire", MoOccasion.Cold, dro
     override val ownsTheFloor get() = true
 }
 
-/** A snail with a lit window in its shell crawls past his feet, and his eyes follow the warm light. */
+/** A snail with a lit window in its shell crawls past behind him, and his eyes follow the warm light. */
 private object SnailWithALitWindow : MoAct("cold_snail_with_a_lit_window", MoOccasion.Cold, droplet, MoIntensity.Mild) {
     private const val SIZE = 1.6f
 
-    // Opens with the snail beside him, before it covers any of him.
+    // Opens with the snail beside him, before he covers any of it.
     private fun c(t: Float) = cycle(t, 24f, offset = 0.2f)
 
     private fun dir(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
@@ -536,12 +530,13 @@ private object SnailWithALitWindow : MoAct("cold_snail_with_a_lit_window", MoOcc
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = tipSmoke(t, rig)
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) =
+    // Behind him: he is so small that a snail in front of him hides his core, the one warm thing he has.
+    override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) =
         clipRect(picture.left, picture.top, picture.right, picture.bottom) {
             val dir = dir(v)
             val margin = 44f * SIZE
             val x = mix(picture.left - margin, picture.right + margin, if (dir > 0f) c(t) else 1f - c(t))
-            // Never red: it passes in front of his core, and the two would melt into one.
+            // Never red: the only fire in the picture is his core.
             val (shell, shellDark) = v.of(
                 listOf(MoPropPurple to MoPropPurpleDark, MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark, MoPropBlue to MoPropBlueDark),
                 salt = 2,

@@ -319,11 +319,12 @@ private object FrozenDoNotWakeThePup : MoAct("frozen_do_not_wake_the_pup", MoOcc
                 }
             }
             val back = Path().apply {
-                moveTo(-40f, 0f)
-                cubicTo(-44f, -40f - 3f * breath, 4f, -46f - 5f * breath, 24f, -28f)
+                moveTo(-28f, 0f)
+                quadraticTo(-42f, 0f, -42f, -14f)
+                cubicTo(-42f, -40f - 3f * breath, 4f, -46f - 5f * breath, 24f, -28f)
                 quadraticTo(34f, -20f, 44f, -20f)
                 quadraticTo(48f, -10f, 34f, -4f)
-                quadraticTo(20f, 0f, -40f, 0f)
+                quadraticTo(20f, 0f, -28f, 0f)
                 close()
             }
             drawPath(back, shade)

@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
@@ -406,7 +407,7 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
         val watch = wrist(shoulder, wristHand, side = -tapper)
         val forearm = wristHand - watch
         val across = Offset(-forearm.y, forearm.x) / forearm.getDistance().coerceAtLeast(1f)
-        limb(watch - across * 13f, watch + across * 13f, v.of(listOf(MoPropTeal, MoPropPurple, MoPropNavy), salt = 3), 16f)
+        limb(watch - across * 19f, watch + across * 19f, v.of(listOf(MoPropTeal, MoPropPurple, MoPropBlue), salt = 3), 16f)
         drawCircle(MoPropGoldDark, 18f, watch + Offset(0f, 2f))
         drawCircle(v.of(listOf(MoPropGold, MoPropSilver), salt = 2), 18f, watch)
         drawCircle(MoPropCream, 14f, watch)

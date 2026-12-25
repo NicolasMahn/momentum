@@ -84,7 +84,7 @@ private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasio
         // The lean carries the hand down onto the slab, so the reach itself stays short. The Low
         // body's shoulders sit lower, and so does its reach.
         val down = if (body == MoBodyKind.Low) 30f else 42f
-        val rubbing = MoArm(Offset(20f + 9f * cos(t * 7f), down + 4f * sin(t * 7f)), bend = 0.1f)
+        val rubbing = MoArm(Offset(9f + 9f * cos(t * 7f), down + 4f * sin(t * 7f)), bend = 0.1f)
         val near = lerp(MoArm.Down, rubbing, bent)
         val eye = MoEye(gaze = lerp(Offset(s * 0.7f, 1f), Offset(0f, -0.3f), glance))
         return moIdle(t).copy(

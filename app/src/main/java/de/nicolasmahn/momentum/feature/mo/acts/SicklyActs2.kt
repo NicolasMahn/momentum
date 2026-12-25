@@ -52,7 +52,9 @@ import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.breath
+import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
 import de.nicolasmahn.momentum.feature.mo.chunk
+import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
@@ -139,7 +141,8 @@ private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sic
         if (second(v)) tissue(flight(t, behind = 0.5f), rig.rightHand + Offset(-12f, 4f), apex * 0.7f, colour)
         tissue(flight(t), rig.rightHand, apex, colour)
         val blow = blow(t, v)
-        breath(rig.mouth + Offset(9f, 4f), rig.rightHand + Offset(-8f, -24f), t, blow)
+        val lips = rig.mouth + Offset(9f, 6f)
+        breathOverHisFace(t, blow) { lips + (rig.rightHand + Offset(-8f, -24f) - lips) * it }
     }
 
     private fun DrawScope.tissue(u: Float, hand: Offset, apex: Float, colour: Color) {
@@ -154,19 +157,19 @@ private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sic
             rotate(rock * 24f, Offset.Zero)
             scale(wide, 1f, Offset.Zero)
         }) {
-            // It hangs from the air under it like a cloth: full in the middle, with drooping corners.
-            val cloth = Path().apply {
-                moveTo(-22f, -8f)
-                quadraticTo(0f, -21f, 22f, -8f)
-                quadraticTo(23f, 5f, 28f, 17f)
-                quadraticTo(15f, 7f, 9f, 16f)
-                quadraticTo(0f, 7f, -9f, 16f)
-                quadraticTo(-15f, 7f, -28f, 17f)
-                quadraticTo(-23f, 5f, -22f, -8f)
+            // A square sheet with one wave through it and its corners standing out. Drooping corners and
+            // a scalloped hem are a jellyfish.
+            val sheet = Path().apply {
+                moveTo(-27f, -9f)
+                cubicTo(-12f, -24f, 4f, 2f, 24f, -16f)
+                quadraticTo(22f, 2f, 29f, 11f)
+                cubicTo(10f, 25f, -6f, 2f, -24f, 18f)
+                quadraticTo(-21f, 4f, -27f, -9f)
                 close()
             }
-            drawPath(cloth, colour)
-            for (fold in listOf(-1f, 1f)) limb(Offset(fold * 6f, -8f), Offset(fold * 8f, 9f), MoPropShadow, 2.5f)
+            drawPath(sheet, colour)
+            curve(Offset(-9f, -8f), Offset(-4f, 1f), Offset(-7f, 8f), MoPropShadow, 2.5f)
+            curve(Offset(11f, -7f), Offset(10f, 2f), Offset(15f, 9f), MoPropShadow, 2.5f)
         }
     }
 

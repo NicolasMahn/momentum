@@ -19,7 +19,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
@@ -110,7 +109,7 @@ private fun DrawScope.patMarks(at: Offset, strength: Float) {
     if (strength <= 0.02f) return
     for (angle in listOf(-2.5f, -1.57f, -0.64f)) {
         val way = Offset(cos(angle), sin(angle))
-        limb(at + way * 20f, at + way * (22f + 9f * strength), MoPropGreyDark.copy(alpha = strength.coerceAtMost(1f)), 4f)
+        limb(at + way * 20f, at + way * (22f + 9f * strength), MoPropGreyDark.copy(alpha = (1.6f * strength).coerceAtMost(1f)), 4.5f)
     }
 }
 
@@ -170,13 +169,6 @@ private object BedOneEyeOpen : MoAct("sleepy_bed_one_eye_open", MoOccasion.Sleep
         if (awake < 0.5f) return
         val side = side(v)
         val hand = if (side > 0f) rig.rightHand else rig.leftHand
-        // The pillow gives under the mitten and comes back while the mitten is in the air.
-        val press = (1f - patLift(p)) * span(awake, 0.5f, 1f)
-        val crease = MoPropSand.copy(alpha = press)
-        for (out in listOf(-1f, 1f)) {
-            curve(hand + Offset(out * 30f, 1f), hand + Offset(out * 20f, 5f), hand + Offset(out * 10f, 15f), crease, 5f)
-        }
-        mitten(rig, hand, side)
         patMarks(hand, landed(p))
     }
 

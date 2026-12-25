@@ -48,7 +48,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
-import de.nicolasmahn.momentum.feature.mo.breath
+import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -168,8 +168,7 @@ private object BlowingTipBackUp : MoAct("lazy_blowing_tip_back_up", MoOccasion.L
         val lips = rig.mouth + Offset(0f, 4f)
         // Up between his eyes to the root of the drooping tip: aimed at its end, the breath would cross an eye.
         val aim = Offset(mix(CENTRE, rig.tip.x, 0.35f), rig.tip.y)
-        // Twice over, half a stroke apart: a thin breath between two big eyes looks like a scratch on his face.
-        for (layer in 0..1) breath(lips, aim, t + layer * 0.07f, blowing(seconds(t, v), v), colour)
+        breathOverHisFace(t, blowing(seconds(t, v), v), colour) { lips + (aim - lips) * it }
     }
 }
 
@@ -272,7 +271,7 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) -1f else 1f
 
-    private fun remote(v: MoVariant) = Offset(CENTRE + side(v) * 129f, FEET - 13f)
+    private fun remote(v: MoVariant) = Offset(CENTRE + side(v) * 124f, FEET - 13f)
 
     private fun seconds(t: Float) = cycle(t, PERIOD, offset = 0.3f) * PERIOD
 
