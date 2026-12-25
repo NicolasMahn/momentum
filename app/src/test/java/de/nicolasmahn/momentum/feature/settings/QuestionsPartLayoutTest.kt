@@ -7,10 +7,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
+import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.questions.testMadeQuestions
 import de.nicolasmahn.momentum.domain.questions.testQuestion
 import java.time.LocalDate
@@ -95,11 +97,41 @@ class QuestionsPartLayoutTest {
         assertEquals(gap, top("${question}_add_answer") - bottom("${question}_answer_${draft.edited.questions.single().answers.last().id}"))
     }
 
+    /** A color goes to the answer picked in the fold and to no other, "Automatic" takes it back, and removing the picked answer moves the pick to one that is there. */
+    @Test
+    fun aColorGoesToThePickedAnswerAndAutomaticTakesItBack() {
+        val draft = show(answers = 3)
+        fun hues() = draft.edited.questions.single().answers.map { it.hue }
+        click("${question}_colors")
+        compose.onNodeWithTag("${question}_colors_automatic").assertIsSelected()
+
+        click("${question}_colors_hue_red")
+        click("${question}_colors_answer_a3")
+        compose.onNodeWithTag("${question}_colors_automatic").assertIsSelected()
+        click("${question}_colors_hues_more")
+        click("${question}_colors_hue_forest")
+        assertEquals(listOf(ViewHue.Red, null, ViewHue.Forest), hues())
+        // Folding the deep colors away keeps the chosen one on show.
+        click("${question}_colors_hues_more")
+        compose.onNodeWithTag("${question}_colors_hue_forest").assertIsSelected()
+        compose.onNodeWithTag("${question}_colors_hue_navy").assertDoesNotExist()
+
+        click("${question}_colors_answer_a1")
+        compose.onNodeWithTag("${question}_colors_hue_red").assertIsSelected()
+        click("${question}_colors_automatic")
+        assertEquals(listOf(null, null, ViewHue.Forest), hues())
+
+        click("${question}_colors_answer_a3")
+        remove("${question}_answer_a3_remove")
+        compose.onNodeWithTag("${question}_colors_answer_a1").assertIsSelected()
+        assertEquals(listOf<ViewHue?>(null, null), hues())
+    }
+
     @Test
     fun theButtonThatAddsAnAnswerStaysAtFiveAndWhatIsUnderItKeepsItsDistance() {
         val draft = show(answers = 4)
         fun answers() = draft.edited.questions.single().answers
-        fun gap() = top("${question}_more_options") - bottom("${question}_answer_${answers().last().id}")
+        fun gap() = top("${question}_colors") - bottom("${question}_answer_${answers().last().id}")
         val gap = gap()
         compose.onNodeWithTag("${question}_add_answer").assertIsEnabled()
 

@@ -1,7 +1,6 @@
 package de.nicolasmahn.momentum.persistence.json
 
 import de.nicolasmahn.momentum.domain.checklist.AboutDay
-import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.parseCheckpointTime
@@ -29,6 +28,7 @@ private fun QuestionsEdit.encode(): JSONObject = when (this) {
     is QuestionsEdit.RemoveQuestion -> edit("removeQuestion").put("question", questionId)
     is QuestionsEdit.AddAnswer -> edit("addAnswer").put("question", questionId).put("answer", answer.encode())
     is QuestionsEdit.RenameAnswer -> edit("renameAnswer").put("question", questionId).put("answer", answerId).put("label", label)
+    is QuestionsEdit.SetAnswerHue -> edit("answerHue").put("question", questionId).put("answer", answerId).putOptional("hue", hue?.storageId)
     is QuestionsEdit.RemoveAnswer -> edit("removeAnswer").put("question", questionId).put("answer", answerId)
     is QuestionsEdit.SetAbout -> edit("about").put("about", about.storageId)
     QuestionsEdit.JoinRewards -> edit("joinRewards")
@@ -42,13 +42,14 @@ private fun QuestionsEdit.encode(): JSONObject = when (this) {
 private fun JSONObject.decodeQuestionsEdit(): QuestionsEdit = when (val kind = text("edit")) {
     "rename" -> QuestionsEdit.Rename(text("label"))
     "icon" -> QuestionsEdit.SetIcon(ViewIcon.fromStorageId(text("icon")) ?: error("Unknown icon"))
-    "hue" -> QuestionsEdit.SetHue(ViewHue.fromStorageId(text("hue")) ?: error("Unknown hue"))
+    "hue" -> QuestionsEdit.SetHue(decodeHue(text("hue")))
     "addQuestion" -> QuestionsEdit.AddQuestion(getJSONObject("question").decodeQuestion())
     "renameQuestion" -> QuestionsEdit.RenameQuestion(text("question"), text("text"))
     "questionHelp" -> QuestionsEdit.SetQuestionHelp(text("question"), if (has("help")) text("help") else null)
     "removeQuestion" -> QuestionsEdit.RemoveQuestion(text("question"))
     "addAnswer" -> QuestionsEdit.AddAnswer(text("question"), getJSONObject("answer").decodeAnswer())
     "renameAnswer" -> QuestionsEdit.RenameAnswer(text("question"), text("answer"), text("label"))
+    "answerHue" -> QuestionsEdit.SetAnswerHue(text("question"), text("answer"), if (has("hue")) decodeHue(text("hue")) else null)
     "removeAnswer" -> QuestionsEdit.RemoveAnswer(text("question"), text("answer"))
     "about" -> QuestionsEdit.SetAbout(AboutDay.fromStorageId(text("about")) ?: error("Unknown about"))
     "joinRewards" -> QuestionsEdit.JoinRewards

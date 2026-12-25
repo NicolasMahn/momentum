@@ -53,6 +53,7 @@ internal object AddedAfterBaseline {
         AddedField(StoredPayload.TrackerState, ActivityEntriesOwner, RouteField, WhenAbsent.NotRecorded),
         AddedField(StoredPayload.TrackerState, ListedActivitiesOwner, DurationModeField, WhenAbsent.Fallback(DurationModeWhenAbsent)),
         AddedField(StoredPayload.TrackerState, "activity.activities[].routine.days[].exercises[].start", AskForWeightField, WhenAbsent.Fallback(AskForWeightWhenAbsent)),
+        AddedField(StoredPayload.TrackerState, AnswersOwner, AnswerHueField, WhenAbsent.NotRecorded),
         AddedField(StoredPayload.PassChoices, "", CheckpointChoicesField, WhenAbsent.NoRecords),
         AddedField(StoredPayload.PassChoices, "", WeekChoicesField, WhenAbsent.NoRecords),
     )
@@ -175,6 +176,12 @@ internal const val DurationModeWhenAbsent = "default"
 /** Only an explicit choice may leave a weighted exercise without a starting load. */
 internal const val AskForWeightField = "askForWeight"
 internal const val AskForWeightWhenAbsent = false
+
+/** Where the answers of a questions view's questions stand in the tracker state. */
+internal const val AnswersOwner = "questions[].questions[].answers[]"
+
+/** The color a person gave an answer. Where it is missing they gave none, and it follows its view's color. */
+internal const val AnswerHueField = "hue"
 
 /** The checkpoints a token is set aside for on the choices' day, each with its checklist. No choice was made where it is missing. */
 internal const val CheckpointChoicesField = "checkpointChoices"

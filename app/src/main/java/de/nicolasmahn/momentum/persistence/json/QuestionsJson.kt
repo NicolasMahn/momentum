@@ -38,7 +38,10 @@ internal fun Question.encode(): JSONObject = JSONObject()
     .put("answers", JSONArray().apply { answers.forEach { put(it.encode()) } })
     .putOptional("help", help)
 
-internal fun Answer.encode(): JSONObject = JSONObject().put("id", id).put("label", label)
+internal fun Answer.encode(): JSONObject = JSONObject()
+    .put("id", id)
+    .put("label", label)
+    .putOptional(AnswerHueField, hue?.storageId)
 
 internal fun JSONObject.decodeQuestionsView(): QuestionsConfiguration {
     requireFields(
@@ -50,7 +53,7 @@ internal fun JSONObject.decodeQuestionsView(): QuestionsConfiguration {
         id = text("id"),
         label = text("label"),
         icon = decodeIcon(),
-        hue = ViewHue.fromStorageId(text("hue")) ?: error("Unknown hue"),
+        hue = decodeHue(text("hue")),
         mo = getJSONObject("mo").decodeMoPolicy(),
         questions = array("questions").objects().map { it.decodeQuestion() },
         about = decodeDated("about") { raw -> AboutDay.fromStorageId(raw as? String ?: error("about must be text")) ?: error("Unknown about") },
@@ -72,9 +75,15 @@ internal fun JSONObject.decodeQuestion(): Question {
 }
 
 internal fun JSONObject.decodeAnswer(): Answer {
-    requireFields(required = setOf("id", "label"))
-    return Answer(id = text("id"), label = text("label"))
+    requireFields(required = setOf("id", "label"), optional = setOf(AnswerHueField))
+    return Answer(
+        id = text("id"),
+        label = text("label"),
+        hue = optionalFact(AnswerHueField) { decodeHue(it as? String ?: error("hue must be text")) },
+    )
 }
+
+internal fun decodeHue(storageId: String): ViewHue = ViewHue.fromStorageId(storageId) ?: error("Unknown hue")
 
 internal fun encodeQuestionEntries(entries: List<QuestionEntry>) = JSONArray().apply {
     entries.forEach { put(it.encode()) }

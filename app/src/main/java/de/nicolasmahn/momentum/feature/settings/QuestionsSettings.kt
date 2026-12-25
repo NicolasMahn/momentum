@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -31,9 +32,11 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
+import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
 import de.nicolasmahn.momentum.core.ui.MomentumDisclosure
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
+import de.nicolasmahn.momentum.core.ui.MomentumTileGrid
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.checklist.AboutDay
@@ -56,6 +59,10 @@ import de.nicolasmahn.momentum.domain.questions.isValidQuestionText
 import de.nicolasmahn.momentum.domain.questions.starterAnswer
 import de.nicolasmahn.momentum.domain.questions.starterQuestion
 import de.nicolasmahn.momentum.domain.reminder.Bedtime
+import de.nicolasmahn.momentum.feature.questions.TilesPerRow
+import de.nicolasmahn.momentum.feature.questions.ownStep
+import de.nicolasmahn.momentum.feature.questions.answerSteps
+import de.nicolasmahn.momentum.feature.questions.rampStep
 import de.nicolasmahn.momentum.persistence.json.AppStateJsonCodec
 import de.nicolasmahn.momentum.reminder.TestReminder
 import java.time.LocalDate
@@ -155,6 +162,9 @@ internal class QuestionsSettingsDraft(
     /** The field of an answer's label was typed into. */
     fun typeAnswer(questionId: String, answerId: String, typed: String) =
         type(answerField(questionId, answerId), typed, ::isValidAnswerLabel) { QuestionsEdit.RenameAnswer(questionId, answerId, it) }
+
+    /** The color of an answer, or null to have it follow the view's again. */
+    fun setAnswerHue(questionId: String, answerId: String, hue: ViewHue?): Boolean = edit(QuestionsEdit.SetAnswerHue(questionId, answerId, hue))
 
     /** The help of [questionId] was typed: what was typed without the space around it, or none where nothing is left. */
     fun typeHelp(questionId: String, typed: String): Boolean = edit(QuestionsEdit.SetQuestionHelp(questionId, typed.trim().ifEmpty { null }))
@@ -327,7 +337,7 @@ internal fun MadeQuestionsPart(
 /**
  * What a questions view asks, on its setup and on its page alike, over [view] as [draft] is
  * changing it: which day a day's answers are about, then each question as a group, its text, its
- * answers in the order of their scale, and its help text behind "More options". Each is typed into
+ * answers in the order of their scale, and behind folds its answers' colors and its help text. Each is typed into
  * the draft as it is typed, a question and an answer are removed with the two-step button, and
  * one more of either is added while it has fewer than five, under an ID [named] does not hold.
  * Questions and answers stay in the order they were added.
@@ -392,14 +402,24 @@ internal val DefaultAnswerLabels = listOf(
 /** One question as the part shows it: its text and each answer's label, null while the field holds none the draft has. */
 private class ShownQuestion(val id: String, val text: String?, val answers: List<ShownAnswer>, val help: String?)
 
-private class ShownAnswer(val id: String, val label: String?)
+/** An answer with the color the person gave it, if any, and the two it can wear: [color] as it is, [automatic] without one of its own. */
+private class ShownAnswer(val id: String, val label: String?, val hue: ViewHue?, val color: Color, val automatic: Color)
 
 /** A made view's questions as the draft holds them; a field the draft holds no text of shows none. */
 private fun QuestionsConfiguration.shownQuestions(draft: QuestionsSettingsDraft): List<ShownQuestion> = questions.map { question ->
+    val steps = question.answerSteps(hue)
     ShownQuestion(
         id = question.id,
         text = question.text.takeUnless { question.id in draft.unsettled },
-        answers = question.answers.map { answer -> ShownAnswer(answer.id, answer.label.takeUnless { QuestionsSettingsDraft.answerField(question.id, answer.id) in draft.unsettled }) },
+        answers = question.answers.mapIndexed { index, answer ->
+            ShownAnswer(
+                id = answer.id,
+                label = answer.label.takeUnless { QuestionsSettingsDraft.answerField(question.id, answer.id) in draft.unsettled },
+                hue = answer.hue,
+                color = steps[index].fill,
+                automatic = rampStep(hue, index, question.answers.size).fill,
+            )
+        },
         help = question.help,
     )
 }
@@ -421,8 +441,8 @@ internal fun StayNote(sentence: String, shown: Boolean, testTag: String) {
 
 /**
  * One question: its text beside its remove button, its answers each beside theirs, the button that
- * adds an answer, which stays and cannot be pressed at five, and its help text behind "More
- * options", whose summary shows the help's first line so a folded one never hides it. A question
+ * adds an answer, which stays and cannot be pressed at five, its answers' colors behind a fold
+ * ([AnswerColors]), and its help text behind another, whose summary shows the help's first line so a folded one never hides it. A question
  * and an answer that must stay say why under the button that would remove them, on a line that
  * keeps its space ([StayNote]).
  */
@@ -564,6 +584,9 @@ private fun AnswerEditor(
             )
         }
 
+        // The setup asks only for what a view needs to exist; its page offers the colors.
+        if (!setup) AnswerColors(question, number, draft, testTag)
+
         MomentumDisclosure(
             label = stringResource(R.string.questions_settings_help),
             modifier = Modifier.revealNamedSetting(question.help).revealSetting(R.string.questions_settings_help),
@@ -580,6 +603,69 @@ private fun AnswerEditor(
                 onType = { draft.typeHelp(question.id, it) },
             )
         }
+    }
+}
+
+/**
+ * The colors of a question's answers, folded, since the view's own color serves until a person
+ * wants another. The answers stand as the view's screen shows them, each in its color; the one
+ * picked there takes the color picked below, or "Automatic" to follow the view again. Red is
+ * offered here though no view can wear it: a person may well mean a warning by an answer.
+ *
+ * Tags follow from [testTag]: the fold is `…_colors`, an answer in it `…_colors_answer_<id>`, and a
+ * color `…_colors_hue_<id>` or `…_colors_automatic`.
+ */
+@Composable
+private fun AnswerColors(question: ShownQuestion, number: Int, draft: QuestionsSettingsDraft, testTag: String) {
+    val tag = "${testTag}_colors"
+    val requested = LocalSettingToReveal.current?.id == R.string.questions_settings_colors
+    var expanded by rememberSaveable(question.id) { mutableStateOf(number == 1 && requested) }
+    var pickedId by rememberSaveable(question.id) { mutableStateOf(question.answers.first().id) }
+    var allHues by rememberSaveable(question.id) { mutableStateOf(false) }
+    // The picked answer may have been removed above.
+    val picked = question.answers.firstOrNull { it.id == pickedId } ?: question.answers.first()
+    val unnamed = stringResource(R.string.questions_settings_answer)
+
+    MomentumDisclosure(
+        label = stringResource(R.string.questions_settings_colors),
+        modifier = Modifier.revealSetting(R.string.questions_settings_colors),
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        testTag = tag,
+        summary = stringResource(
+            if (question.answers.all { it.hue == null }) R.string.questions_settings_colors_automatic else R.string.questions_settings_colors_own,
+        ),
+    ) {
+        MomentumTileGrid(question.answers, TilesPerRow) { answer, tileModifier ->
+            MomentumChoiceTile(
+                label = answer.label ?: unnamed,
+                selected = answer.id == picked.id,
+                onClick = { pickedId = answer.id },
+                modifier = tileModifier,
+                accent = answer.color,
+                swatch = answer.color,
+                testTag = "${tag}_answer_${answer.id}",
+            )
+        }
+        Text(
+            text = stringResource(R.string.questions_settings_color_of, picked.label ?: unnamed),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        WithPickerColumns { columns ->
+            // A deep color that is chosen is never hidden behind the button.
+            MomentumTileGrid(listOf(null) + ViewHue.entries.filter { allHues || !it.isDeep || it == picked.hue }, columns) { hue, tileModifier ->
+                HueTile(
+                    label = stringResource(hue?.labelRes ?: R.string.questions_settings_colors_automatic),
+                    color = hue?.ownStep?.fill ?: picked.automatic,
+                    selected = hue == picked.hue,
+                    testTag = if (hue == null) "${tag}_automatic" else "${tag}_hue_${hue.storageId}",
+                    modifier = tileModifier,
+                    onSelect = { draft.setAnswerHue(question.id, picked.id, hue) },
+                )
+            }
+        }
+        MoreHuesButton(allHues, tag) { allHues = !allHues }
     }
 }
 

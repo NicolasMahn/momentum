@@ -55,6 +55,9 @@ sealed interface QuestionsEdit {
 
     data class RenameAnswer(val questionId: String, val answerId: String, val label: String) : QuestionsEdit
 
+    /** Null for an answer that follows the view's color. */
+    data class SetAnswerHue(val questionId: String, val answerId: String, val hue: ViewHue?) : QuestionsEdit
+
     /** A question keeps two answers. */
     data class RemoveAnswer(val questionId: String, val answerId: String) : QuestionsEdit
 
@@ -96,10 +99,8 @@ fun QuestionsConfiguration.applyEdit(edit: QuestionsEdit, today: LocalDate, firs
         copy(questions = questions.filterNot { it.id == edit.questionId })
     }
     is QuestionsEdit.AddAnswer -> withQuestion(edit.questionId) { it.copy(answers = it.answers + edit.answer) }
-    is QuestionsEdit.RenameAnswer -> withQuestion(edit.questionId) { question ->
-        require(question.answers.any { it.id == edit.answerId }) { "No answer ${edit.answerId}." }
-        question.copy(answers = question.answers.map { if (it.id == edit.answerId) it.copy(label = edit.label) else it })
-    }
+    is QuestionsEdit.RenameAnswer -> withAnswer(edit.questionId, edit.answerId) { it.copy(label = edit.label) }
+    is QuestionsEdit.SetAnswerHue -> withAnswer(edit.questionId, edit.answerId) { it.copy(hue = edit.hue) }
     is QuestionsEdit.RemoveAnswer -> withQuestion(edit.questionId) { question ->
         require(question.answers.any { it.id == edit.answerId }) { "No answer ${edit.answerId}." }
         question.copy(answers = question.answers.filterNot { it.id == edit.answerId })
@@ -120,6 +121,12 @@ private fun QuestionsConfiguration.withQuestion(questionId: String, change: (Que
     require(questions.any { it.id == questionId }) { "No question $questionId." }
     return copy(questions = questions.map { if (it.id == questionId) change(it) else it })
 }
+
+private fun QuestionsConfiguration.withAnswer(questionId: String, answerId: String, change: (Answer) -> Answer): QuestionsConfiguration =
+    withQuestion(questionId) { question ->
+        require(question.answers.any { it.id == answerId }) { "No answer $answerId." }
+        question.copy(answers = question.answers.map { if (it.id == answerId) change(it) else it })
+    }
 
 /**
  * [edits] applied one after another from [today]: what the page shows over the latest stored

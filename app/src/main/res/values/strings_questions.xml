@@ -66,6 +66,12 @@
     <string name="questions_settings_two_answers">A question keeps at least two answers.</string>
     <!-- The field behind a question's "More options": what its help button shows on the view's screen. -->
     <string name="questions_settings_help">Help text (optional)</string>
+    <!-- The fold with the colours of a question's answers, and what it is set to: every answer following the view's colour, which is also the choice for one answer, or some with a colour the person chose. -->
+    <string name="questions_settings_colors">Answer colours</string>
+    <string name="questions_settings_colors_automatic">Automatic</string>
+    <string name="questions_settings_colors_own">Your own</string>
+    <!-- Over the colours to choose from. %s: the answer, as typed. -->
+    <string name="questions_settings_color_of">Colour of “%s”</string>
     <string name="questions_settings_removal_note">Removing a question or an answer hides what was recorded for it.</string>
     <!-- The five answers a new question starts with, least to most. They are the person's own text from then on. -->
     <string name="questions_answer_default_1">Very bad</string>

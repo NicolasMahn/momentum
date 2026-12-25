@@ -21,6 +21,8 @@ import de.nicolasmahn.momentum.domain.questions.Question
 import de.nicolasmahn.momentum.domain.questions.QuestionEntry
 import de.nicolasmahn.momentum.domain.questions.QuestionEntryOrder
 import de.nicolasmahn.momentum.domain.questions.QuestionsConfiguration
+import de.nicolasmahn.momentum.domain.questions.QuestionsEdit
+import de.nicolasmahn.momentum.domain.questions.applyingEdits
 import de.nicolasmahn.momentum.feature.questions.words
 import de.nicolasmahn.momentum.feature.questions.QuestionsScreen
 import java.time.LocalDate
@@ -40,6 +42,7 @@ internal val eatingScreenSpecimens = listOf(
 internal val madeQuestionsScreenSpecimens = listOf(
     GallerySpecimen("QuestionsScreen, a made view") { QuestionsScreenSpecimen(DemoSleepQuestions) },
     GallerySpecimen("QuestionsScreen, an answered day") { QuestionsScreenSpecimen(DemoSleepQuestions, answeredToday = true) },
+    GallerySpecimen("QuestionsScreen, answers in their own colors") { QuestionsScreenSpecimen(DemoColoredQuestions, answeredToday = true) },
     GallerySpecimen("QuestionsScreen, nothing answered") { QuestionsScreenSpecimen(DemoSleepQuestions, days = 0) },
 )
 
@@ -58,6 +61,17 @@ internal val DemoSleepQuestions = QuestionsConfiguration(
     whenAway = Dated.always(WhenAway.Due),
     checkpoint = Checkpoint(id = DayCheckpointId, at = CheckpointTime.Fixed(LocalTime.of(9, 0)), remind = false),
     madeOn = LocalDate.parse(fixtureDateKey(60)),
+)
+
+/** The sleep view with a color of its own for every answer to its first question, and for one of another. */
+internal val DemoColoredQuestions = DemoSleepQuestions.applyingEdits(
+    listOf(
+        QuestionsEdit.SetAnswerHue("qn_rest", "an_low", ViewHue.Red),
+        QuestionsEdit.SetAnswerHue("qn_rest", "an_mid", ViewHue.Yellow),
+        QuestionsEdit.SetAnswerHue("qn_rest", "an_high", ViewHue.Green),
+        QuestionsEdit.SetAnswerHue("qn_screen", "an_yes", ViewHue.Pine),
+    ),
+    LocalDate.parse(FixtureTodayKey),
 )
 
 /** Today answered in full, with a note, as the made view's screen shows a day that has answers. */
