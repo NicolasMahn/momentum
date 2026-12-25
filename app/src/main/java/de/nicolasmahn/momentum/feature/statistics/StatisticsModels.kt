@@ -107,9 +107,9 @@ internal enum class ConsistencyUnit {
 
 /**
  * How well one view's own rule was kept. These are facts: a day a token or a freeze protected was
- * not kept, and a day the rule did not ask (sick, away, a rest day) is not counted. Days before the
- * view's first record do not count either, so a habit taken up last week is measured against last
- * week and not against the year.
+ * not kept, and a day the rule did not ask (sick, away, a rest day) can never count as missed,
+ * though one that was done anyway counts as kept. Days before the view's first record do not count
+ * either, so a habit taken up last week is measured against last week and not against the year.
  */
 internal data class FeatureConsistency(
     val ref: TrackerRef,
@@ -339,13 +339,21 @@ private fun keptConsistency(
                 val required = target.requiredIn(monday)
                 val status = statuses[sunday]?.takeIf { sunday < today }
                 // A week that is over and was not judged, such as one ending on a sick Sunday, is
-                // drawn as not measured, never as a short week.
-                val measured = began && required > 0 && (sunday >= today || status != null)
-                val minutes = if (measured) WeekMinutes(target.amountIn(monday), required) else null
+                // drawn as not measured, never as a short week, unless it reached its goal anyway.
+                val amount = target.amountIn(monday)
+                val keptUnasked = began && rule.countsOn(minOf(sunday, today)) && amount > 0 && amount >= required &&
+                    (required == 0 || (sunday < today && status == null))
+                val measured = began && required > 0 && (sunday >= today || status != null || keptUnasked)
+                val minutes = if (measured) WeekMinutes(amount, required) else null
+                val kept = status == MoStatus.Kept || (keptUnasked && sunday < today)
                 WeekConsistency(
-                    kept = if (status == MoStatus.Kept) 1 else 0,
-                    counted = if (status == MoStatus.Kept || status == MoStatus.Missed) 1 else 0,
-                    fill = minutes?.let { (it.recorded.toFloat() / it.asked).coerceAtMost(1f) } ?: 0f,
+                    kept = if (kept) 1 else 0,
+                    counted = if (kept || status == MoStatus.Missed) 1 else 0,
+                    fill = when {
+                        minutes != null -> (minutes.recorded.toFloat() / minutes.asked).coerceAtMost(1f)
+                        keptUnasked -> 1f
+                        else -> 0f
+                    },
                     minutes = minutes,
                     running = running,
                 )
@@ -355,19 +363,21 @@ private fun keptConsistency(
                 val judged = days.mapNotNull { day ->
                     statuses[day]?.takeIf { it == MoStatus.Kept || (it == MoStatus.Missed && day < today) }
                 }
-                val kept = judged.count { it == MoStatus.Kept }
+                val keptUnasked = days.count { day -> day <= today && day !in statuses && rule.keptUnaskedOn(day, target) }
+                val kept = judged.count { it == MoStatus.Kept } + keptUnasked
+                val counted = judged.size + keptUnasked
                 if (running) {
                     val began = rule.firstDay != null && rule.firstDay <= today
-                    val asked = rule.daysAskedIn(days, today, target, daysOff)
+                    val asked = rule.daysAskedIn(days, today, target, daysOff) + keptUnasked
                     WeekConsistency(
                         kept = kept,
-                        counted = judged.size,
+                        counted = counted,
                         fill = if (asked > 0) (kept.toFloat() / asked).coerceAtMost(1f) else 0f,
                         running = true,
                         started = began && asked > 0,
                     )
                 } else {
-                    WeekConsistency(kept = kept, counted = judged.size)
+                    WeekConsistency(kept = kept, counted = counted)
                 }
             }
         }
@@ -379,6 +389,13 @@ private fun keptConsistency(
         weeks = weeks,
     )
 }
+
+/**
+ * Whether a day the rule excused was done anyway. It takes a record: an excused day can meet its
+ * rule with nothing on it, and that is not something the person did.
+ */
+private fun TrackerObservation.keptUnaskedOn(day: LocalDate, target: ObservationTarget.Daily): Boolean =
+    countsOn(day) && day in recordedAt && target.keptOn(day)
 
 /**
  * The days the running week asks of a daily rule, the ones still to come included: its days from
