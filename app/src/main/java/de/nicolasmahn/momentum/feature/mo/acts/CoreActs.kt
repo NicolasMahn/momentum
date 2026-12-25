@@ -2,6 +2,8 @@ package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
@@ -9,7 +11,9 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
-import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
+import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
@@ -34,11 +38,9 @@ import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.angerMark
-import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
-import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -130,7 +132,7 @@ private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy)
 
 /** A task with the food motif is open: he stares at his empty bowl, drooling, one hand on a rumbling belly. */
 private object EmptyBowl : MoAct("hungry_empty_bowl", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
-    private val bowl = Offset(CENTRE - 118f, FEET - 14f)
+    private val bowl = Offset(CENTRE - 118f, FEET)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = moIdle(t, energy = 0.7f).copy(
         leftEye = MoEye(gaze = Offset(-0.9f, 0.9f), lid = -0.35f),
@@ -143,19 +145,13 @@ private object EmptyBowl : MoAct("hungry_empty_bowl", MoOccasion.Hungry, intensi
     )
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        floorShadow(bowl.x, 40f, MoPropShadow)
-        chunk(bowl, width = 70f, height = 26f, colour = v.of(listOf(MoPropTeal, MoPropSky, MoPropPink)), ledge = MoPropTealDark, corner = 13f)
-        oval(bowl + Offset(0f, -12f), 30f, 6f, MoPropInk)
+        val (face, ledge) = v.of(listOf(MoPropTeal to MoPropTealDark, MoPropSky to MoPropBlueDark, MoPropPink to MoPropPinkDark))
+        // Its inside is a shade of the bowl, not ink: on the dark a black inside looks like a piece missing.
+        standingBowl(bowl, face, ledge, filling = ledge)
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        // The rumble: little arcs that shake loose from his belly.
-        val rumble = twitch(t, period = 2.4f, beat = 0.9f)
-        for (side in listOf(-1f, 1f)) {
-            val at = rig.mouth + Offset(side * (44f + rumble * 8f), 44f)
-            limb(at, at + Offset(side * 8f, -8f), MoPropGreyDark.copy(alpha = rumble), 4f)
-            limb(at + Offset(side * 8f, -8f), at + Offset(side * 16f, 0f), MoPropGreyDark.copy(alpha = rumble), 4f)
-        }
+        bellyRumble(rig, t, twitch(t, period = 2.4f, beat = 0.9f))
     }
 
     override val ownsTheFloor get() = true
@@ -182,11 +178,19 @@ private object FollowingAFly : MoAct("dumb_following_a_fly", MoOccasion.Dumb, in
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        // The loops it has just flown, as a dotted line, which is what says it buzzes.
+        for (dot in 1..5) drawCircle(MoPropSilver.copy(alpha = 0.8f - dot * 0.13f), 2.4f, fly(angle(t - 0.07f - dot * 0.07f, v), rig.tip))
         val at = fly(angle(t, v), rig.tip)
         val flap = abs(wave(t, 0.07f))
-        oval(at + Offset(-5f, -5f - flap * 3f), 6f, 3.5f, MoPropSky.copy(alpha = 0.85f))
-        oval(at + Offset(5f, -5f - flap * 3f), 6f, 3.5f, MoPropSky.copy(alpha = 0.85f))
-        oval(at, 5.5f, 4.5f, MoPropInk)
+        // Its body is a light grey: a black fly on the dark is a pair of wings.
+        for (side in listOf(-1f, 1f)) {
+            withTransform({ rotate(side * (28f + 16f * flap), at) }) {
+                oval(at + Offset(side * 12f, -5f), 11f, 6f, MoPropSky.copy(alpha = 0.85f))
+            }
+        }
+        oval(at, 8.5f, 10f, MoPropGreyDark)
+        oval(at + Offset(0f, 2f), 8f, 1.6f, MoPropInk)
+        for (side in listOf(-1f, 1f)) drawCircle(MoPropRed, 4.8f, at + Offset(side * 4.8f, -8f))
     }
 }
 
