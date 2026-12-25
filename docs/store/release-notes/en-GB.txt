@@ -4,7 +4,7 @@ Mo’s teeth only turn bad while brushing is overdue.
 
 Search Settings for “colour” to open a tracker’s colour picker. Search also handles typos.
 
-One token covers a whole checkpoint, including weekly items.
+Statistics count what you do on days off.
 
 On tablets and foldables, pin Home or use the Settings sidebar.
 

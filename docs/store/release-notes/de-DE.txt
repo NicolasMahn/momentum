@@ -4,7 +4,7 @@ Mos Zähne sind nur noch schlecht, solange das Putzen überfällig ist.
 
 „Farbe“ führt direkt zur Farbauswahl. Die Suche erkennt Tippfehler.
 
-Ein Token deckt alle Punkte eines Zeitpunkts ab, auch die mit Wochenziel.
+Die Statistik zählt, was du an freien Tagen trotzdem machst.
 
 Tablets und Faltgeräte haben eine Seitenleiste.
 

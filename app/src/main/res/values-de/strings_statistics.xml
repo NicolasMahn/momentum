@@ -20,7 +20,7 @@
 
     <!-- A consistency row, spoken. %1$s: the feature; the last %s: the range, for example "in den letzten 4 Wochen". -->
     <string name="statistics_consistency_nothing">%1$s: %2$s nichts erfasst.</string>
-    <!-- %2$d of %3$d: days the view's rule was kept on of the days it asked; %5$d: the same as a percentage. -->
+    <!-- %2$d of %3$d: days the view's rule was kept on, of the days it asked or that were done anyway; %5$d: the same as a percentage. -->
     <plurals name="statistics_consistency_rate">
         <item quantity="one">%1$s: an %2$d von %3$d Tag %4$s geschafft, %5$d Prozent.</item>
         <item quantity="other">%1$s: an %2$d von %3$d Tagen %4$s geschafft, %5$d Prozent.</item>

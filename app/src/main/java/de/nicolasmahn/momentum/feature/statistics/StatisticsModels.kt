@@ -74,7 +74,8 @@ private const val ShortHistoryWeeks = 8L
 
 /**
  * One Monday-to-Sunday week of a view. [kept] and [counted] are what its rule judged: days for a
- * daily view, the week itself for a weekly amount, judged once it is over. [fill] is the share of
+ * daily view, the week itself for a weekly amount, judged once it is over. A day or week the rule
+ * did not ask for is in both when it was done anyway. [fill] is the share of
  * the whole week's goal done, so every row's bars mean the same, and the [running] week, which is
  * not over, shows how far it is instead of how it went.
  */
@@ -95,7 +96,7 @@ internal data class WeekMinutes(val recorded: Int, val asked: Int)
 
 /** What a consistency row counts in. */
 internal enum class ConsistencyUnit {
-    /** Days the rule was kept on, of the days it asked. */
+    /** Days the rule was kept on, of the days it asked and the ones done without being asked. */
     Days,
 
     /** Recorded days, told as days a week: Activity, whose goal is not every day. */

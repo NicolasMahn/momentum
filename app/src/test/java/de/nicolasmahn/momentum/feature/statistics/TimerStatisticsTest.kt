@@ -106,6 +106,16 @@ class TimerStatisticsTest {
         assertEquals("88%", row.headline().text())
     }
 
+    @Test
+    fun `a week a sick Sunday leaves unjudged counts once it reached its goal`() {
+        val sick = HolidaySchedule().withSickDays(DayRange(LocalDate.parse("2026-09-13"), LocalDate.parse("2026-09-13")))
+
+        val week = rowOf(listOf(log("2026-09-08", 55)), sick).weeks[2]
+
+        // One sick day takes a seventh off the hour, rounded up: 52 minutes.
+        assertEquals(WeekConsistency(kept = 1, counted = 1, fill = 1f, minutes = WeekMinutes(55, 52)), week)
+    }
+
     private fun rowOf(logs: List<TimeLog>, daysOff: HolidaySchedule = HolidaySchedule()): FeatureConsistency =
         statisticsSummary(AppState(time = listOf(timer), timeLogs = logs), Today, StatisticsRange.FourWeeks, daysOff = daysOff)
             .consistency.single()
