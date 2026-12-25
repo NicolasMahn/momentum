@@ -11,7 +11,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
-import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
@@ -30,7 +29,9 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
@@ -57,6 +58,8 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -86,10 +89,10 @@ private fun DrawScope.triangle(a: Offset, b: Offset, c: Offset, colour: Color) {
 
 /** A Husk: fireflies drift above him, and their lights come on each time his spark dims, as if answering it. */
 private object OutFirefliesAnswerTheSpark : MoAct("out_fireflies_answer_the_spark", MoOccasion.Out, setOf(MoBodyKind.Husk)) {
-    // Where each firefly keeps its figure of eight, relative to the group's centre, for up to six of them.
-    private val seats = listOf(Offset(-48f, -34f), Offset(40f, 6f), Offset(-8f, 44f), Offset(56f, -50f), Offset(-60f, 26f), Offset(12f, -70f))
+    // Where each firefly keeps its figure of eight, relative to the group's centre, for up to five of them.
+    private val seats = listOf(Offset(-74f, -28f), Offset(66f, 6f), Offset(-14f, 50f), Offset(82f, -94f), Offset(-26f, -112f))
 
-    private fun count(v: MoVariant) = 3 + v.pick(4, salt = 1)
+    private fun count(v: MoVariant) = 3 + v.pick(3, salt = 1)
 
     private fun light(v: MoVariant) = v.of(listOf(MoPropYellow, MoPropLeaf, MoPropMint), salt = 2)
 
@@ -101,19 +104,14 @@ private object OutFirefliesAnswerTheSpark : MoAct("out_fireflies_answer_the_spar
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = MoPose()
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        val (groupX, spread) = when (v.pick(3, salt = 3)) {
-            0 -> 28f to 0.55f
-            1 -> 202f to 0.55f
-            else -> CENTRE to 1f
-        }
+        val groupX = v.of(listOf(20f, 210f, CENTRE), salt = 3)
         val flying = count(v) - if (perched(v)) 1 else 0
         for (index in 0 until flying) {
-            val seat = Offset(groupX + seats[index].x * spread, 130f + seats[index].y)
+            val seat = Offset(groupX, 100f) + seats[index]
             // Each drifts round its own slow figure of eight on its own period, so no two move in step.
             val angle = cycle(t, 8.5f + index * 1.3f, offset = index * 0.37f) * 2f * PI.toFloat()
-            val width = 26f * spread
-            val at = seat + Offset(sin(angle) * width, sin(2f * angle) * 20f)
-            val heading = Offset(cos(angle) * width, cos(2f * angle) * 40f)
+            val at = seat + Offset(sin(angle) * 26f, sin(2f * angle) * 16f)
+            val heading = Offset(cos(angle) * 26f, cos(2f * angle) * 32f)
             firefly(at, heading, flap = abs(wave(t, 0.09f)), lit = lit(t, index), light = light(v))
         }
     }
@@ -122,24 +120,34 @@ private object OutFirefliesAnswerTheSpark : MoAct("out_fireflies_answer_the_spar
         if (!perched(v)) return
         // One has settled on his shoulder, wings folded, and only its light still answers him.
         val side = v.outSide(salt = 5)
-        firefly(Offset(CENTRE + side * 58f, 257f), Offset(-side, 0f), flap = 0f, lit = lit(t, count(v) - 1), light = light(v), folded = true)
+        firefly(Offset(CENTRE + side * 60f, 246f), Offset(-side * 26f, 0f), flap = 0f, lit = lit(t, count(v) - 1), light = light(v), folded = true)
     }
 
     private fun DrawScope.firefly(at: Offset, heading: Offset, flap: Float, lit: Float, light: Color, folded: Boolean = false) {
-        val facing = if (heading.x < 0f) -1f else 1f
+        // It turns round through its narrow side. Flipped in one frame, a body this big would jump.
+        val turn = (heading.x / 7f).coerceIn(-1f, 1f)
+        val facing = if (turn < 0f) min(turn, -0.3f) else max(turn, 0.3f)
         // It noses along its path, but only a little: a full turn on a small body looks like a tumble.
-        val tilt = Math.toDegrees(atan2(heading.y, abs(heading.x)).toDouble()).toFloat() * 0.5f
+        val tilt = Math.toDegrees(atan2(heading.y, abs(heading.x)).toDouble()).toFloat() * 0.4f
         withTransform({ rotate(facing * tilt, at); scale(facing, 1f, at) }) {
-            val wing = MoPropSky.copy(alpha = 0.85f)
+            // The lamp is most of the insect. Out, it is a dull shell of the same colour, so the
+            // firefly is still one while it waits for its turn.
+            val lamp = at + Offset(-15f, 1f)
+            oval(lamp, 15f, 12f, MoPropSteel)
+            oval(lamp, 15f, 12f, light.copy(alpha = 0.25f + 0.75f * lit))
+            if (lit > 0.02f) oval(lamp + Offset(-3f, -3f), 6f, 4.5f, MoPropWhite.copy(alpha = 0.8f * lit))
+            oval(at + Offset(6f, 0f), 12f, 9f, MoPropGreyDark)
+            drawCircle(MoPropOrange, 7f, at + Offset(18f, 1f))
+            drawCircle(MoPropInk, 2.2f, at + Offset(20.5f, -0.5f))
+            limb(at + Offset(20f, -5f), at + Offset(27f, -13f), MoPropGreyDark, 2.5f)
             if (folded) {
-                oval(at + Offset(-1f, -4f), 8f, 3f, wing)
+                oval(at + Offset(-4f, -8f), 16f, 5.5f, MoPropSky)
             } else {
-                oval(at + Offset(-4f, -6.5f - flap * 4f), 8.5f, 4.5f, wing)
-                oval(at + Offset(4f, -6.5f - flap * 4f), 8.5f, 4.5f, wing)
+                for ((foot, spread) in listOf(-2f to -28f, 7f to 18f)) {
+                    val root = at + Offset(foot, -6f)
+                    withTransform({ rotate(spread * (0.6f + 0.7f * flap), root) }) { oval(root + Offset(0f, -13f), 6.5f, 14f, MoPropSky) }
+                }
             }
-            // Charcoal rather than ink: ink is the night itself, and a body that vanishes leaves only wings.
-            oval(at, 9f, 6f, MoPropCharcoal)
-            if (lit > 0.02f) drawCircle(light.copy(alpha = lit), 5.5f, at + Offset(-7.5f, 0.5f))
         }
     }
 }
@@ -193,24 +201,32 @@ private object OutTumbleweedAndLittleOne : MoAct("out_tumbleweed_and_its_little_
      */
     private const val GROUND = 400f
 
+    private const val BIG = 44f
+
+    // Most follow the rim, which makes it a ball, and the rest cross it, which makes it a tangle.
+    private val bends = listOf(1.5f, -0.2f, 1.6f, 0.5f, 1.4f)
+
+    /** The twigs of one tangle, each from rim to rim: where it starts, how far round it ends, and how near the middle it bends. */
+    private val tangle = List(15) { index -> Triple(index * 2.4f, 1.8f + (index * 5 % 7) * 0.13f, bends[index % bends.size]) }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = MoPose()
 
     override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) =
         clipRect(picture.left, picture.top, picture.right, picture.bottom) {
             val dir = v.outSide(salt = 1)
-            val (body, twig) = v.of(listOf(MoPropSand to MoPropWood, MoPropWood to MoPropWoodDark, MoPropGrey to MoPropGreyDark), salt = 2)
+            val (light, dark) = v.of(listOf(MoPropSand to MoPropWood, MoPropYellowDark to MoPropWood, MoPropWood to MoPropWoodDark), salt = 2)
             val little = 1 + v.pick(2, salt = 3)
-            val lag = v.between(30f, 36f, salt = 4)
+            val lag = v.between(74f, 80f, salt = 4)
             // The run starts with the big one arriving beside him and the little one in plain sight behind it.
-            val margin = 36f
+            val margin = BIG * 1.3f
             val run = picture.width + 2f * margin
-            val lead = cycle(t, LOOP, offset = 0.26f) * run
+            val lead = cycle(t, LOOP, offset = 0.31f) * run
             fun position(distance: Float) = picture.left - margin + distance.mod(run)
-            tumbleweed(position(lead), dir, radius = 27f, hop = hop(t, 1.5f, 18f), body, twig)
+            tumbleweed(position(lead), dir, radius = BIG, hop = hop(t, 1.5f, 24f), light, dark)
             for (index in 0 until little) {
                 // It gains a little on the big one and loses it again, over the whole run.
-                val behind = lead - lag * (1f + index * 0.75f) - 10f * wave(t, LOOP / 2f)
-                tumbleweed(position(behind), dir, radius = 13f - index * 2.5f, hop = hop(t + index * 0.2f, 0.5f, 9f), body, twig)
+                val behind = lead - lag * (1f + index * 0.55f) - 10f * wave(t, LOOP / 2f)
+                tumbleweed(position(behind), dir, radius = 20f - index * 3f, hop = hop(t + index * 0.2f, 0.5f, 13f), light, dark)
             }
         }
 
@@ -220,19 +236,21 @@ private object OutTumbleweedAndLittleOne : MoAct("out_tumbleweed_and_its_little_
         return 4f * p * (1f - p) * height
     }
 
-    private fun DrawScope.tumbleweed(travelled: Float, dir: Float, radius: Float, hop: Float, body: Color, twig: Color) {
+    private fun DrawScope.tumbleweed(travelled: Float, dir: Float, radius: Float, hop: Float, light: Color, dark: Color) {
         val x = if (dir > 0f) travelled else 2f * CENTRE - travelled
         val centre = Offset(x, GROUND - radius - hop)
         oval(Offset(x, GROUND + 2f), radius * 0.9f * (1f - 0.45f * (hop / (radius * 0.7f)).coerceIn(0f, 1f)), 3.5f, MoPropShadow.copy(alpha = 0.85f))
         val turn = dir * travelled / radius * 180f / PI.toFloat()
         withTransform({ rotate(turn, centre) }) {
-            for (index in 0..2) {
-                withTransform({ rotate(index * 60f, centre) }) { oval(centre, radius, radius * 0.5f, body.copy(alpha = 0.7f)) }
-            }
-            // A few twigs curl round the rim, which is what makes the turning visible.
-            for (index in 0..3) {
-                val a = index * 1.57f + 0.4f
-                curve(centre + polar(a, radius * 0.95f), centre + polar(a + 0.55f, radius * 1.15f), centre + polar(a + 1.1f, radius * 0.95f), twig, radius * 0.13f)
+            // A ball of dry twigs with the night showing between them. Filled in, it is a biscuit.
+            for ((index, twig) in tangle.withIndex()) {
+                val (from, round, bend) = twig
+                val start = centre + polar(from, radius * 0.96f)
+                val end = centre + polar(from + round, radius * 0.96f)
+                val middle = centre + polar(from + round / 2f, radius * bend)
+                curve(start, middle, end, if (index % 2 == 0) dark else light, radius * 0.075f)
+                // Where a twig ends it sticks out of the ball a little.
+                limb(end, centre + polar(from + round + 0.22f, radius * 1.16f), if (index % 2 == 0) dark else light, radius * 0.075f)
             }
         }
     }
@@ -370,6 +388,8 @@ private object OutPinwheelInTheAsh : MoAct("out_pinwheel_in_the_ash", MoOccasion
 
 /** A Husk: a thought puff floats beside his collapsed tip with a tiny flame in it, his own colours, and swells whenever his spark does. */
 private object OutDreamingOfFire : MoAct("out_dreaming_of_fire", MoOccasion.Out, setOf(MoBodyKind.Husk)) {
+    private const val PUFF = 48f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = MoPose()
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
@@ -377,21 +397,23 @@ private object OutDreamingOfFire : MoAct("out_dreaming_of_fire", MoOccasion.Out,
         val bob = wave(t, v.between(3.6f, 5.4f, salt = 5)) * 5f
         val glow = sparkGlow(t)
         val cloud = if (v.chance(50, salt = 3)) MoPropSilver else MoPropCream
-        val centre = Offset(CENTRE + side * 92f, 112f + bob)
+        val centre = Offset(CENTRE + side * 98f, 88f + bob)
 
         // The trail climbs from beside his crown to the puff, and rides less of the bob the closer it is to him.
         val trail = 2 + v.pick(2, salt = 2)
-        val crown = Offset(CENTRE + side * 34f, 198f)
+        val crown = Offset(CENTRE + side * 40f, 206f)
+        // It stops short of the puff, or its last bubble melts into the cloud.
+        val puffEdge = 1f - PUFF * 1.12f / (centre - crown).getDistance()
         for (index in 0 until trail) {
-            val f = (index + 1f) / (trail + 1f)
-            drawCircle(cloud, 4.5f + 6f * f, crown + (centre - crown) * f)
+            val f = (index + 0.4f) / trail
+            drawCircle(cloud, 4.5f + 5f * f, crown + (centre - crown) * (f * puffEdge))
         }
 
         val swell = 1f + 0.06f * glow
         withTransform({ scale(swell, swell, centre) }) {
-            puff(centre, 38f, cloud)
-            val size = v.between(10f, 12.5f, salt = 4) * (1f + 0.12f * glow + 0.06f * wave(t, 0.31f) + 0.04f * wave(t, 0.53f))
-            val base = centre + Offset(1.5f * wave(t, 0.43f), 15f)
+            puff(centre, PUFF, cloud)
+            val size = v.between(14f, 17f, salt = 4) * (1f + 0.12f * glow + 0.06f * wave(t, 0.31f) + 0.04f * wave(t, 0.53f))
+            val base = centre + Offset(1.5f * wave(t, 0.43f), 21f)
             // Washed into the puff: a memory of fire, never a flame that could be mistaken for one near him.
             flameTongue(base, size, MoFlameOuter.copy(alpha = 0.62f))
             flameTongue(base, size * 0.7f, MoFlameMiddle.copy(alpha = 0.62f))
