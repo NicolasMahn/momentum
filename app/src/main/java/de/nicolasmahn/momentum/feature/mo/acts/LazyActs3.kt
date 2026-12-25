@@ -83,6 +83,10 @@ private object WarmSpot : MoAct("lazy_warm_spot", MoOccasion.Lazy, intensity = M
         MoPropSand to MoPropBrown,
     )
     private val shrugArm = MoArm(Offset(27f, -14f), bend = 0.75f)
+    private const val ASIDE = 24f
+
+    /** The middle of the foot the cat has fallen asleep on, out from the middle of the picture. */
+    private const val PILLOW = 32f - ASIDE
 
     private fun catSide(v: MoVariant) = side(v.chance(50, salt = 2))
 
@@ -101,7 +105,7 @@ private object WarmSpot : MoAct("lazy_warm_spot", MoOccasion.Lazy, intensity = M
             leftArm = arm,
             rightArm = arm,
             // He stands aside, so the cat has the floor and his other foot is there to be seen.
-            offset = Offset(-catSide(v) * 24f, -2f * up),
+            offset = Offset(-catSide(v) * ASIDE, -2f * up),
         ).eyes(MoEye(lidDrop = 0.3f * (1f - up), gaze = lerp(Offset(catSide(v) * 0.7f, 1f), Offset(0f, -0.2f), up)))
     }
 
@@ -111,7 +115,7 @@ private object WarmSpot : MoAct("lazy_warm_spot", MoOccasion.Lazy, intensity = M
         val flicksTail = v.chance(50, salt = 3)
         val flick = twitch(t, 4.5f, beat = 0.4f)
         val breath = 1.5f * pulse(t, 3.2f)
-        val middle = Offset(CENTRE + s * 88f, FEET - 30f - breath)
+        val middle = Offset(CENTRE + s * (PILLOW + 54f), FEET - 30f - breath)
         floorShadow(middle.x, 62f, MoPropShadow)
 
         // Curled up on its side: the breath lifts the back and leaves the belly on the floor.
@@ -124,11 +128,11 @@ private object WarmSpot : MoAct("lazy_warm_spot", MoOccasion.Lazy, intensity = M
             curve(Offset(x, top), Offset(x + s * 7f, top + 7f), Offset(x + s * 4f, top + 16f), dark, 6f)
         }
         // The tail comes round from behind and lies along the front of the coat, up to the chin.
-        val tip = Offset(CENTRE + s * 66f, FEET - 10f - if (flicksTail) 8f * flick else 0f)
-        curve(middle + Offset(s * 50f, 2f), Offset(CENTRE + s * 122f, FEET + 2f), tip, dark, 12f)
+        val tip = Offset(CENTRE + s * (PILLOW + 40f), FEET - 10f - if (flicksTail) 8f * flick else 0f)
+        curve(middle + Offset(s * 50f, 2f), Offset(CENTRE + s * (PILLOW + 90f), FEET + 2f), tip, dark, 12f)
 
-        // Its head lies on his foot, which is why he cannot move it.
-        val head = Offset(CENTRE + s * 40f, FEET - 29f)
+        // Its head lies on his foot, which shows under the chin, and that is why he cannot move it.
+        val head = Offset(CENTRE + s * (PILLOW + 4f), FEET - 37f)
         for (ear in listOf(-1f, 1f)) {
             val lift = if (ear == s && !flicksTail) 4f * flick else 0f
             val x = head.x + ear * 13f
