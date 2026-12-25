@@ -1,16 +1,22 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoCoin
 import de.nicolasmahn.momentum.core.ui.theme.MoCoinLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoCoinShine
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropLeaf
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
@@ -49,7 +55,6 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -57,6 +62,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -148,7 +154,7 @@ private object CoinTower : MoAct("scared_the_coin_tower", MoOccasion.Scared, int
     override val ownsTheFloor get() = true
 }
 
-/** His heart thumps right out of his chest, twice and a rest, and he holds on to it. */
+/** His heart thumps right out of his chest, twice and a rest, and he presses a mitten to it. */
 private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared) {
     private fun rate(v: MoVariant) = v.between(0.95f, 1.3f, salt = 3)
 
@@ -158,14 +164,15 @@ private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared)
     private fun beat(t: Float, v: MoVariant): Float =
         max(twitch(t, rate(v), beat = 0.16f, offset = 0.07f), 0.8f * twitch(t, rate(v), beat = 0.16f, offset = 0.07f - 0.22f))
 
-    // His chest: below his mouth, above where his legs start, which puts it on the belly of either body.
-    private fun chestY(b: MoBody) = b.mouth.y + (b.legTop - b.mouth.y) * 0.4f
+    // His chest, on the side of his heart: a neglected mouth hangs down the middle of it.
+    private fun chest(b: MoBody, s: Float) = Offset(CENTRE + s * 47f, b.mouth.y + 27f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val b = MoBodies.of(body)
         val beat = beat(t, v)
-        // The mitten lies against the heart, and is knocked outward by every thump.
-        val clutch = MoArm(Offset(54f + 6f * beat - b.shoulderHalf, chestY(b) + 6f - b.shoulderY), bend = 0.45f)
+        // The mitten lies on the lower edge of the heart, and every thump knocks it away.
+        val pressed = chest(b, 1f) + Offset(15f + 5f * beat, 16f + 6f * beat)
+        val clutch = MoArm(Offset(pressed.x - CENTRE - b.shoulderHalf, pressed.y - b.shoulderY), bend = 0.45f)
         val loose = MoArm(MoArm.Down.reach + Offset(wave(t, 0.12f), 0f), bend = 0.1f)
         val eye = MoEye(iris = 0.42f, scale = 1.05f + 0.03f * beat)
         val idle = moIdle(t, energy = 0.6f)
@@ -190,21 +197,23 @@ private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared)
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val (colour, ledge) = v.of(listOf(MoPropPink to MoPropPinkDark, MoPropRed to MoPropRedDark), salt = 1)
         val s = side(v)
         val beat = beat(t, v)
-        val z = 17f * (1f + 0.4f * beat)
-        val at = Offset(CENTRE + s * 34f, chestY(rig.body))
-        heart(at + Offset(0f, 5f), z, ledge)
-        heart(at, z, colour)
+        val z = 16f * (1f + 0.4f * beat)
+        val at = chest(rig.body, s)
+        // Red, and he sweats: a pink heart under two wide eyes is a crush.
+        heart(at + Offset(0f, 3f), z + 3f, MoPropRedDark)
+        heart(at, z, MoPropRed)
         grippingMitten(rig, s)
+        coldSweat(if (s > 0f) rig.leftEye else rig.rightEye, -s, cycle(t, rate(v), offset = 0.3f))
         if (v.chance(70, salt = 4) && beat > 0.3f) {
-            // The mitten has one side of the heart, so the thump rings out on the other.
-            for (ring in 0..1) {
-                val out = z + 12f + ring * 11f
-                val reach = 8f + ring * 4f
+            // All of him shakes with it. The rings stand in the dark at his sides, clear of his mouth.
+            for (side in listOf(-1f, 1f)) for (ring in 0..1) {
+                val out = side * (121f + ring * 11f)
+                val reach = 10f + ring * 5f
+                val height = at.y - 30f
                 curve(
-                    at + Offset(-s * out, 4f - reach), at + Offset(-s * (out + 6f), 4f), at + Offset(-s * out, 4f + reach),
+                    Offset(CENTRE + out, height - reach), Offset(CENTRE + out + side * 6f, height), Offset(CENTRE + out, height + reach),
                     MoPropCream.copy(alpha = beat * (1f - ring * 0.35f)), 4.5f,
                 )
             }
@@ -390,22 +399,34 @@ private object Draught : MoAct("scared_draught", MoOccasion.Scared, intensity = 
             polyline(colour, 7f, bow + curl)
         }
         if (v.chance(30, salt = 3)) {
-            // A blade and a stalk tumbling end over end along the floor, well clear of his face.
+            // A leaf tumbling end over end along the floor, well clear of his face.
             val travel = cycle(t, 1.5f, offset = 0.55f)
             val turn = cycle(t, 1.1f) * 2f * PI.toFloat()
-            val along = Offset(cos(turn), sin(turn) * d)
-            val leaf = across(-20f + 240f * travel, 402f - 14f * sin(travel * PI.toFloat()))
-            val green = MoPropLeaf.copy(alpha = (g * sin(travel * PI.toFloat())).coerceIn(0f, 1f))
-            limb(leaf - along * 9f, leaf + along * 9f, green, 16f)
-            limb(leaf + along * 16f, leaf + along * 23f, green, 3.5f)
+            val at = across(-20f + 240f * travel, 402f - 14f * sin(travel * PI.toFloat()))
+            val shows = (g * sin(travel * PI.toFloat())).coerceIn(0f, 1f)
+            withTransform({
+                translate(at.x, at.y)
+                rotate(d * turn * 180f / PI.toFloat(), Offset.Zero)
+            }) {
+                val leaf = Path().apply {
+                    moveTo(-17f, 0f)
+                    cubicTo(-8f, -14f, 6f, -12f, 17f, 0f)
+                    cubicTo(6f, 12f, -8f, 14f, -17f, 0f)
+                    close()
+                }
+                drawPath(leaf, MoPropLeaf.copy(alpha = shows))
+                limb(Offset(-25f, 0f), Offset(7f, 0f), MoPropGreenDark.copy(alpha = shows), 3f)
+            }
         }
     }
 
     override val sparkles get() = false
 }
 
-/** He holds a little blanket to his chin and watches the room, and at a start yanks it up to his eyes. */
+/** He holds his patchwork blanket to his chin and watches the room, and at a start yanks it up to his eyes. */
 private object ComfortBlanket : MoAct("scared_comfort_blanket", MoOccasion.Scared) {
+    private const val PATCH = 27f
+
     private fun period(v: MoVariant) = v.between(4.4f, 5.8f, salt = 4)
 
     // Yanked up fast, lowered slowly.
@@ -418,8 +439,9 @@ private object ComfortBlanket : MoAct("scared_comfort_blanket", MoOccasion.Scare
         val b = MoBodies.of(body)
         val up = up(t, v)
         val first = if (v.chance(50, salt = 3)) 1f else -1f
-        // Under his chin at rest; level with his mouth when he hides, which puts the hem just under his eyes.
-        val hand = MoArm(Offset(-(b.shoulderHalf - 48f), b.mouth.y + 22f - 19f * up - b.shoulderY), bend = 0.55f)
+        // Under his chin at rest, below even a neglected mouth; level with his mouth when he hides,
+        // which puts the edge just under his eyes.
+        val hand = MoArm(Offset(-(b.shoulderHalf - 48f), b.mouth.y + 34f - 33f * up - b.shoulderY), bend = 0.55f)
         val eye = MoEye(iris = 0.45f - 0.15f * up, scale = 1.05f, gaze = Offset(first * sin(t * 1.3f + 0.9f) * 0.9f * (1f - up), -0.1f))
         val start = twitch(t, period(v), beat = 0.25f, offset = 0.38f)
         val idle = moIdle(t, energy = 0.5f)
@@ -440,43 +462,45 @@ private object ComfortBlanket : MoAct("scared_comfort_blanket", MoOccasion.Scare
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val (colour, dark) = v.of(
-            listOf(MoPropSteel to MoPropCharcoal, MoPropBlue to MoPropBlueDark, MoPropPurple to MoPropPurpleDark, MoPropTeal to MoPropTealDark),
+            listOf(MoPropPink to MoPropPinkDark, MoPropBlue to MoPropBlueDark, MoPropPurple to MoPropPurpleDark, MoPropTeal to MoPropTealDark),
             salt = 1,
         )
-        val up = up(t, v)
         val l = rig.leftHand
         val r = rig.rightHand
         val top = l.y - 12f
-        // As long as the body allows: the Low one has little room between his chin and the floor.
-        val length = (FEET - 25f - (rig.mouth.y + 22f)).coerceAtMost(58f)
-        val bottom = l.y + length
+        // As long as the body allows, and as wide as he is: narrower than him it is an apron.
+        val bottom = l.y + FEET - 14f - (rig.mouth.y + 34f)
         val swing = wave(t, 1.7f) * 2f
-        val sag = 5f * (1f - up)
+        val sag = 7f * (1f - up(t, v))
         val middle = (l.x + r.x) / 2f
 
-        // Wider at the hem than at his hands, so it hangs like cloth and not like a bucket.
-        shape(colour, l.x - 16f to top, middle to top + sag, r.x + 16f to top, r.x + 26f + swing to bottom, l.x - 26f + swing to bottom)
-        val hem = r.x - l.x + 52f
-        for (index in 0..4) drawCircle(colour, hem / 10f, Offset(l.x - 26f + swing + hem * (index + 0.5f) / 5f, bottom))
-
-        val pattern = MoPropCream.copy(alpha = 0.8f)
-        if (v.chance(50, salt = 2)) {
-            for (row in 0..1) for (index in 0..2) {
-                val y = mix(top + 24f, bottom - 4f, row.toFloat())
-                drawCircle(pattern, 5.5f, Offset(middle + (index - 1) * 36f + (row - 0.5f) * 18f + swing * row, y))
-            }
-        } else {
-            for (row in 0..1) {
-                val y = mix(top + 26f, bottom - 6f, row.toFloat())
-                limb(Offset(l.x - 12f + swing * row, y), Offset(r.x + 12f + swing * row, y), pattern, 7f)
+        // It hangs from his two mittens, and its corners droop past them.
+        val blanket = Path().apply {
+            moveTo(l.x - 32f, top + 22f)
+            cubicTo(l.x - 26f, top + 8f, l.x - 14f, top, l.x, top)
+            cubicTo(l.x + 28f, top + sag, r.x - 28f, top + sag, r.x, top)
+            cubicTo(r.x + 14f, top, r.x + 26f, top + 8f, r.x + 32f, top + 22f)
+            lineTo(r.x + 35f + swing, bottom - 4f)
+            cubicTo(r.x + 8f + swing, bottom + 6f, middle + 26f + swing, bottom - 4f, middle + swing, bottom)
+            cubicTo(middle - 26f + swing, bottom + 4f, l.x - 8f + swing, bottom - 6f, l.x - 35f + swing, bottom)
+            close()
+        }
+        val patches = if (v.chance(50, salt = 2)) listOf(colour, dark, MoPropCream) else listOf(MoPropCream, colour, dark, colour)
+        clipPath(blanket) {
+            for (row in 0..3) for (column in -4..3) {
+                val patch = patches[(column + 4 + row) % patches.size]
+                drawRect(patch, Offset(middle + column * PATCH + swing * row / 3f, top + row * PATCH), Size(PATCH + 1f, PATCH + 1f))
             }
         }
-        // The fold along the top, in the darker partner.
-        polyline(dark, 8f, listOf(Offset(l.x - 15f, top + 2f), Offset(middle, top + sag + 2f), Offset(r.x + 15f, top + 2f)))
+        // The binding round its edge.
+        drawPath(blanket, dark, style = Stroke(5f, join = StrokeJoin.Round))
 
         grippingMitten(rig, -1f)
         grippingMitten(rig, 1f)
     }
+
+    // It hangs almost to the floor, over where his neglected things would lie.
+    override val ownsTheFloor get() = true
 }
 
 /** Mittens on his hips and a wide white smile for courage, which keeps giving way to knocking knees. */
@@ -511,11 +535,12 @@ private object BraveFace : MoAct("scared_brave_face", MoOccasion.Scared, intensi
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val side = if (v.chance(50, salt = 2)) 1f else -1f
         // Two drops to every smile, so the drop never jumps where the loop closes.
         val fall = cycle(t, period(v) / 2f, offset = 0.3f)
-        val eye = if (side > 0f) rig.rightEye else rig.leftEye
-        drop(eye + Offset(side * 34f, -18f + 46f * fall), 8.5f, MoPropWater.copy(alpha = if (fall < 0.75f) ease(fall / 0.08f) else (1f - fall) * 4f))
+        // Down his temple on the side without the gloss, and gone before it reaches his eye. Beside or
+        // below the eye it is a tear.
+        val temple = rig.rightEye + Offset(27f, -84f + 44f * fall)
+        drop(temple, 10f, MoPropWater.copy(alpha = if (fall < 0.75f) ease(fall / 0.08f) else (1f - fall) * 4f))
     }
 }
 
