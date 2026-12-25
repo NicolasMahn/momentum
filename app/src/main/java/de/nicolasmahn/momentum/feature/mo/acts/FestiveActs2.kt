@@ -7,17 +7,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
-import de.nicolasmahn.momentum.core.ui.theme.MoEyeWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
-import de.nicolasmahn.momentum.core.ui.theme.MoInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBrown
+import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
@@ -25,7 +23,9 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSnow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
+import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
@@ -47,7 +47,6 @@ import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -80,15 +79,15 @@ private object RobinOnTheMitten : MoAct("festive_robin_on_the_mitten", MoOccasio
     /** The bird drawn a quarter larger than its unit shape, the most the box allows beside his mitten. */
     private const val SIZE = 1.25f
 
-    private class Plumage(val body: Color, val wing: Color, val breast: Color, val breastLift: Float, val cap: Color?, val cheek: Color?)
+    private class Plumage(val body: Color, val wing: Color, val breast: Color, val belly: Color, val cap: Color, val face: Color)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) -1f else 1f
 
-    /** A robin wears its red right over its face; the tit keeps a cream cheek under a blue cap. */
+    /** A robin wears its red right over its face; the tit has a cream one under a blue cap. */
     private fun plumage(v: MoVariant) = if (v.chance(70, salt = 2)) {
-        Plumage(MoPropBrown, MoPropWoodDark, MoPropRed, breastLift = 6f, cap = null, cheek = null)
+        Plumage(body = MoPropWood, wing = MoPropWoodDark, breast = MoPropRed, belly = MoPropCream, cap = MoPropWood, face = MoPropRed)
     } else {
-        Plumage(MoPropGreenDark, MoPropSteel, MoPropYellow, breastLift = 0f, cap = MoPropBlue, cheek = MoPropCream)
+        Plumage(body = MoPropSteel, wing = MoPropBlueDark, breast = MoPropYellow, belly = MoPropYellow, cap = MoPropBlue, face = MoPropCream)
     }
 
     private fun hop(t: Float) = twitch(t, HOP_PERIOD, beat = 0.28f, offset = 0.6f)
@@ -151,20 +150,22 @@ private object RobinOnTheMitten : MoAct("festive_robin_on_the_mitten", MoOccasio
         val fluff = 1f + 0.08f * pulse(t, BREATH)
         val feet = perch + Offset(0f, -5f * hop)
         val b = feet + Offset(0f, -18f)
+        val head = b + Offset(-s * 7f, -11f)
         for (dx in listOf(-4.5f, 4.5f)) limb(b + Offset(dx, 6f), feet + Offset(dx, 0f), MoPropWoodDark, 2.5f)
-        shape(MoPropWoodDark, (b.x + s * 11f) to (b.y - 3f), (b.x + s * 19f) to (b.y - 10f), (b.x + s * 18f) to (b.y + 1f))
-        oval(b, 15f * fluff, 13f * fluff, p.body)
-        oval(b + Offset(s * 5f, -1f - 3f * hop), 8f, 6f, p.wing)
-        drawCircle(p.breast, 9.5f * fluff, b + Offset(-s * 5f, 4f - p.breastLift))
-        oval(b + Offset(-s * 1f, 8f), 7f, 4f, MoPropCream)
-        // The face turns as one piece about the body, which is all a round bird has for a neck.
-        withTransform({ rotate(s * 35f * up + 15f * cock, b) }) {
-            val eye = b + Offset(-s * 6f, -7f)
-            p.cap?.let { oval(b + Offset(-s * 2f, -10f), 9f, 5f, it) }
-            p.cheek?.let { drawCircle(it, 4.5f, eye) }
-            drawCircle(MoPropInk, 2.4f, eye)
-            drawCircle(MoPropWhite, 0.9f, eye + Offset(-0.8f, -0.8f))
-            shape(MoPropYellow, (b.x - s * 12f) to (b.y - 5.5f), (b.x - s * 17.5f) to (b.y - 3.5f), (b.x - s * 12f) to (b.y - 1.5f))
+        shape(p.wing, (b.x + s * 10f) to (b.y - 1f), (b.x + s * 21f) to (b.y - 8f), (b.x + s * 21f) to (b.y - 3f))
+        oval(b, 14f * fluff, 12f * fluff, p.body)
+        oval(b + Offset(-s * 3f, 5f), 9f, 6.5f, p.belly)
+        oval(b + Offset(-s * 7f, 0f), 7.5f * fluff, 8f * fluff, p.breast)
+        oval(b + Offset(s * 5f, -1f - 3f * hop), 8f, 5.5f, p.wing)
+        // The head turns as one piece about the neck, and is what makes a bird of the ball below it.
+        withTransform({ rotate(s * 35f * up + 15f * cock, head + Offset(0f, 5f)) }) {
+            // Short and dark: a long yellow bill makes a parrot of any bird this colourful.
+            shape(MoPropCharcoal, (head.x - s * 8f) to (head.y - 0.5f), (head.x - s * 11.5f) to (head.y + 1f), (head.x - s * 8f) to (head.y + 2f))
+            drawCircle(p.cap, 9.5f, head)
+            oval(head + Offset(-s * 2.5f, 2.5f), 7f, 6.5f, p.face)
+            val eye = head + Offset(-s * 3.5f, -0.5f)
+            drawCircle(MoPropInk, 2.6f, eye)
+            drawCircle(MoPropWhite, 1f, eye + Offset(-0.8f, -0.9f))
         }
     }
 
@@ -181,20 +182,20 @@ private object TinyMoInTheBauble : MoAct("festive_tiny_mo_in_the_bauble", MoOcca
     /** From here to the end of the cycle the bauble hangs still, and the two of them share the moment. */
     private const val REST = 0.8f
 
-    /** How far he steps away from the thread, so the ball hangs beside his edge and only tucks behind it on the inward swing. */
-    private const val STEP = 20f
+    /** How far he steps away from the thread, so the ball stays clear of him on the inward swing too. */
+    private const val STEP = 33f
 
     private fun side(v: MoVariant) = if (v.chance(70, salt = 3)) -1f else 1f
 
     /** Smaller on the right, where his tip leans. */
-    private fun radius(v: MoVariant) = if (side(v) < 0f) 26f else 22f
+    private fun radius(v: MoVariant) = if (side(v) < 0f) 28f else 25f
 
     private fun restY(v: MoVariant) = v.between(245f, 260f, salt = 4)
 
     private fun anchor(v: MoVariant) = Offset(CENTRE + side(v) * 107f, ABOVE_THE_PICTURE)
 
     /** How hard he pats it, in degrees for a thread as long as the visible drop. */
-    private fun amplitude(v: MoVariant) = v.between(4.5f, 6.5f, salt = 5)
+    private fun amplitude(v: MoVariant) = v.between(3.5f, 5f, salt = 5)
 
     private fun at(t: Float) = cycle(t, PERIOD, offset = 0.9f)
 
@@ -237,7 +238,8 @@ private object TinyMoInTheBauble : MoAct("festive_tiny_mo_in_the_bauble", MoOcca
         val hang = Offset(sin(theta * PI.toFloat() / 180f), cos(theta * PI.toFloat() / 180f))
         val anchor = anchor(v)
         val centre = anchor + hang * length
-        val colour = v.of(listOf(MoPropRed, MoPropGreen, MoPropBlue, MoPropPurple, MoPropGold), salt = 1)
+        // No red one: the little flame inside would be lost in it.
+        val colour = v.of(listOf(MoPropTeal, MoPropGreen, MoPropBlue, MoPropPurple, MoPropGold), salt = 1)
         val rest = if (c > REST) skip(t) else 0f
 
         threadFromAbove(centre - hang * (r + 7f), MoPropGrey, 2.5f, anchor.x)
@@ -253,18 +255,21 @@ private object TinyMoInTheBauble : MoAct("festive_tiny_mo_in_the_bauble", MoOcca
                     }
                 }
                 // The tiny Mo sits low in the ball and slides against the swing, the way a reflection does.
-                val size = r * 0.42f
-                val base = centre + Offset(-r * 0.15f * swing, r * 0.55f - r * 0.12f * rest)
-                flameTongue(base, size, MoFlameOuter, MoFlameBelly)
-                for (dx in listOf(-0.3f, 0.3f)) {
-                    val eye = base + Offset(dx * size, -size * 0.7f)
-                    drawCircle(MoEyeWhite, size * 0.28f, eye)
-                    drawCircle(MoInk, size * 0.17f, eye + Offset(0f, size * 0.03f))
-                }
+                tinyMo(centre + Offset(-r * 0.15f * swing, r * 0.66f - r * 0.12f * rest), r * 0.56f)
             }
             // It shines by one flat gloss mark and nothing else.
             curve(centre + Offset(-r * 0.62f, -r * 0.3f), centre + Offset(-r * 0.5f, -r * 0.62f), centre + Offset(-r * 0.2f, -r * 0.72f), MoPropWhite, 4f)
         }
+    }
+
+    /** He on the ball's own scale, [size] being half his width: arms up, feet and a face, or he is a candle. */
+    private fun DrawScope.tinyMo(feet: Offset, size: Float) {
+        val base = feet - Offset(0f, size * 0.18f)
+        for (side in listOf(-1f, 1f)) {
+            limb(base + Offset(side * size * 0.5f, -size * 0.6f), base + Offset(side * size * 1.1f, -size * 1.1f), MoFlameOuter, size * 0.26f)
+            oval(feet + Offset(side * size * 0.3f, -size * 0.08f), size * 0.24f, size * 0.15f, MoFlameOuter)
+        }
+        littleFlame(base, size * 2.5f, MoFlameOuter, MoFlameBelly)
     }
 
     override val sparkles get() = false

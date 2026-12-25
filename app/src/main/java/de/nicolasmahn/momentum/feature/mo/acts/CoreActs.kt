@@ -258,7 +258,8 @@ private object SnoreBubble : MoAct("sleepy_snore_bubble", MoOccasion.Sleepy) {
         if (breath < 0.86f) {
             val size = 27f * breath
             val at = rig.mouth + Offset(2f + size * 0.92f, 4f - size * 0.18f)
-            drawCircle(MoPropSky.copy(alpha = 0.55f), size, at)
+            // Nearly solid: over his yellow cheek a thinner blue turns green.
+            drawCircle(MoPropSky.copy(alpha = 0.85f), size, at)
             drawCircle(MoPropMoon, size * 0.22f, at + Offset(-size * 0.4f, -size * 0.4f))
         }
     }
