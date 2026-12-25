@@ -2,7 +2,7 @@ Weekly substance goals count on the recorded day. Logging yesterday checks Subst
 
 Mo’s animations are clearer. His teeth only turn bad while brushing is overdue.
 
-Search Settings for “colour” to open a tracker’s colour picker. Typos are fine.
+Questions: give each answer its own colour under “Answer colours” in its settings.
 
 Statistics count what you do on days off.
 

@@ -38,6 +38,8 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.Month
+import de.nicolasmahn.momentum.domain.questions.QuestionsEdit
+import de.nicolasmahn.momentum.domain.questions.applyingQuestionsEdits
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -101,6 +103,7 @@ class StoredGrowthTest {
             AddedField(StoredPayload.TrackerState, "activityEntries[]", "route", WhenAbsent.NotRecorded),
             AddedField(StoredPayload.TrackerState, "activity.activities[]", "durationMode", WhenAbsent.Fallback("default")),
             AddedField(StoredPayload.TrackerState, "activity.activities[].routine.days[].exercises[].start", "askForWeight", WhenAbsent.Fallback(false)),
+            AddedField(StoredPayload.TrackerState, "questions[].questions[].answers[]", "hue", WhenAbsent.NotRecorded),
             AddedField(StoredPayload.PassChoices, "", "checkpointChoices", WhenAbsent.NoRecords),
             AddedField(StoredPayload.PassChoices, "", "weekChoices", WhenAbsent.NoRecords),
         )
@@ -165,6 +168,27 @@ class StoredGrowthTest {
         assertTrue(runCatching { requireTrackerRestored(JSONObject(encoded), missingTotals) }.isFailure)
         val lost = JSONObject(encoded).also { it.getJSONObject("substances").remove("stayAwayWeekdays") }
         assertTrue(runCatching { requireTrackerRestored(JSONObject(encoded), lost) }.isFailure)
+    }
+
+    /** Answers stored before they could have a color have none; one given is saved, restored from a backup, and never dropped or invented by a restore. */
+    @Test
+    fun anAnswersOwnColorSurvivesSaveAndRestore() {
+        val stored = AppStateJsonCodec.decodeVersion32(trackerState())
+        assertTrue(stored.questions.flatMap { it.questions }.flatMap { it.answers }.all { it.hue == null })
+        val view = stored.questions.first()
+        val question = view.questions.first()
+        val edit = QuestionsEdit.SetAnswerHue(question.id, question.answers.first().id, ViewHue.Red)
+        val state = stored.applyingQuestionsEdits(view.id, listOf(edit), LocalDate.parse("2026-12-25"))
+        val encoded = AppStateJsonCodec.encode(state)
+        assertEquals(state, AppStateJsonCodec.decodeVersion32(encoded))
+
+        val snapshot = schema32()
+        val tracker = snapshot.stores.getValue(PreferencesTrackerRepository.PREFERENCES_NAME) + (PreferencesTrackerRepository.STATE_V32_KEY to encoded)
+        validateRestoreCompatibility(BackupSnapshot(snapshot.stores + (PreferencesTrackerRepository.PREFERENCES_NAME to tracker)))
+        val withoutColor = JSONObject(AppStateJsonCodec.encode(stored))
+        assertTrue(runCatching { requireTrackerRestored(JSONObject(encoded), withoutColor) }.isFailure)
+        assertTrue(runCatching { requireTrackerRestored(withoutColor, JSONObject(encoded)) }.isFailure)
+        assertTrue(runCatching { AppStateJsonCodec.decodeVersion32(encoded.replaceFirst("\"hue\":\"red\"", "\"hue\":\"beige\"")) }.isFailure)
     }
 
     /**

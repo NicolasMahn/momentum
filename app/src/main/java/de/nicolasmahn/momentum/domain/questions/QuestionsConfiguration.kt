@@ -89,7 +89,7 @@ data class QuestionsConfiguration(
 /**
  * One configured prompt with ordered answers and optional help text.
  * The order of the answers is the scale: first to last is "less" to "more". It decides the color
- * of an answer and nothing else; no answer is good or bad to the app.
+ * of an answer the person gave none, and nothing else; no answer is good or bad to the app.
  */
 data class Question(
     val id: String,
@@ -107,8 +107,8 @@ data class Question(
     }
 }
 
-/** One answer a question can be given. */
-data class Answer(val id: String, val label: String) {
+/** One answer a question can be given. [hue] is the color the person gave it, or null while it follows the view's. */
+data class Answer(val id: String, val label: String, val hue: ViewHue? = null) {
     init {
         requireId(id)
         require(isValidAnswerLabel(label)) { "Answer $id has a label that cannot be stored." }

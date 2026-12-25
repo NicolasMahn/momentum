@@ -58,10 +58,10 @@ import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.SelectedDayLine
 import de.nicolasmahn.momentum.core.ui.ViewTheme
+import de.nicolasmahn.momentum.core.ui.theme.MomentumRampStep
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.domain.DayChangeResult
-import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.questions.QuestionsConfiguration
 import de.nicolasmahn.momentum.domain.questions.QuestionsNoteMaxLength
 import de.nicolasmahn.momentum.persistence.json.AppStateJsonCodec
@@ -69,7 +69,7 @@ import java.util.UUID
 import kotlinx.coroutines.launch
 
 /** How many answer tiles share a row; a last row with fewer keeps the others' width. */
-private const val TilesPerRow = 3
+internal const val TilesPerRow = 3
 
 /**
  * The screen of one questions view: each question with its answers and "Not sure", a note
@@ -78,9 +78,8 @@ private const val TilesPerRow = 3
  * day the screen opens on. Entries are scoped to [view]'s ID; [words] presents its stored prompts,
  * answers and help verbatim, and the screen wears its configured identity.
  *
- * The answers of the view's first question wear its color ramp, each the step its place falls on,
- * and the calendar colors a day by that answer; every other question's answers wear the view's
- * color.
+ * Every answer wears its color ([answerSteps]), and the calendar colors a day by its answer to the
+ * view's first question.
  *
  * A day that has an entry shows it wherever that day is selected: as the screen opens, after a
  * calendar tap and a reminder's arrival, and after a save, which leaves the form on the saved day.
@@ -257,8 +256,7 @@ private fun QuestionsDays(
             leading = {
                 QuestionsHistory(
                     window = historyWindow,
-                    asked = asked,
-                    hue = view.hue,
+                    view = view,
                     words = words,
                     selectedDateKey = form.dateKey,
                     todayKey = todayKey,
@@ -280,13 +278,10 @@ private fun QuestionsDays(
                     testTag = "${testTagPrefix}_selected_day",
                 )
 
-                words.questions.forEachIndexed { index, question ->
+                words.questions.zip(view.questions) { question, configured ->
                     QuestionChoices(
                         question = question,
-                        // The same ramp step the calendar will paint the day with, so the first
-                        // question's answers show their result; the calendar marks any other
-                        // question only as answered or not, so its tiles keep the view identity.
-                        rampOf = view.hue.takeIf { index == 0 },
+                        steps = configured.answerSteps(view.hue),
                         notSure = words.notSure.resolve(),
                         answer = form.draft.answerTo(question.id),
                         onAnswer = { answer -> edit { it.answering(question.id, answer) } },
@@ -392,12 +387,12 @@ internal val QuestionsFormSaver: Saver<QuestionsForm, Any> = listSaver<Questions
 
 /**
  * One question: its text, its help button where it has help, and its answers and "Not sure" as
- * tiles. [rampOf] is the hue whose ramp the answers wear, or null for tiles in the view's color.
+ * tiles, each answer in the color [steps] holds at its place.
  */
 @Composable
 private fun QuestionChoices(
     question: AskedQuestion,
-    rampOf: ViewHue?,
+    steps: List<MomentumRampStep>,
     notSure: String,
     answer: QuestionAnswer,
     onAnswer: (QuestionAnswer) -> Unit,
@@ -409,11 +404,11 @@ private fun QuestionChoices(
             answerId = choice.id,
             label = choice.label.resolve(),
             testTag = "${testTagPrefix}_$index",
-            accent = rampOf?.let { answerStep(it, index, question.answers.size).fill },
+            accent = steps[index].fill,
         )
     } + ChoiceOption(
         // "Not sure" is an answer of its own, so it wears the grey the calendar will paint that
-        // day with, exactly as the ramp's steps do.
+        // day with, exactly as every other answer does.
         answerId = null,
         label = notSure,
         testTag = "${testTagPrefix}_not_sure",
@@ -473,7 +468,7 @@ private data class ChoiceOption(
     val answerId: String?,
     val label: String,
     val testTag: String,
-    val accent: Color? = null,
+    val accent: Color,
 )
 
 /** The help of a question a person wrote, shown as typed. Its nodes are tagged after the button's [testTag]. */

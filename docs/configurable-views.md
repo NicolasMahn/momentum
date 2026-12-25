@@ -208,14 +208,15 @@ Questions = {
   about:Dated<AboutDay>, whenAway:Dated<WhenAway>, checkpoints:[Checkpoint],
   rewards?:DailyBank, madeOn?:Date
 }
-Question = {id, text, answers:[{id,label}], help?:String}
+Question = {id, text, answers:[{id,label,hue?}], help?:String}
 QuestionEntry = {id, questions, dateKey, timestampMillis, answers:{question-ID:answer-ID}, note?:String}
 ```
 
 Every configuration stores its complete one-to-five questions, each with two-to-five answers,
 and every prompt is editable. The screen uses those stored texts, labels and optional help;
 there is no question source, catalogue key, fixed prompt provider or `source` wire field. Answer
-scales derive from the stored answer order. Neither label nor instance ID changes presentation
+scales derive from the stored answer order. An answer's `hue` is the color the person gave it, a
+fact added after schema 32; without one it wears the step of the view's color its place falls on. Neither label nor instance ID changes presentation
 or editability. There is one entry per view and date; empty answers are valid. Entries retain
 removed prompt/answer IDs and deleted-owner records as facts. `madeOn`, when present, limits which
 due days ask for a record; it never moves a fact.

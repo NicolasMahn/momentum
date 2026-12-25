@@ -114,7 +114,7 @@ internal fun QuestionsConfiguration.settingsSections() = listOf(
         ChecklistPage.Items, R.string.questions_settings_questions, R.string.questions_settings_about,
         R.string.questions_settings_about_today, R.string.questions_settings_about_yesterday,
         R.string.questions_settings_question, R.string.questions_settings_answer, R.string.questions_settings_add_question,
-        R.string.questions_settings_add_answer, R.string.questions_settings_help,
+        R.string.questions_settings_add_answer, R.string.questions_settings_colors, R.string.questions_settings_help,
         names = questions.flatMap { question ->
             listOfNotNull(UiText.Verbatim(question.text), question.help?.let(UiText::Verbatim)) +
                 question.answers.map { UiText.Verbatim(it.label) }

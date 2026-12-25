@@ -151,8 +151,8 @@ internal val ViewHue.momentumHue: MomentumHue
     }
 
 /**
- * The five steps a view's hue ranks values in, darkest first: the answers of a questions view's
- * first question wear them, and its calendar paints a day with the step of its answer.
+ * The five steps a view's hue ranks values in, darkest first: the answers of a questions view wear
+ * them where the person gave them no color of their own.
  */
 internal val ViewHue.ramp: List<MomentumRampStep>
     get() = when (this) {
