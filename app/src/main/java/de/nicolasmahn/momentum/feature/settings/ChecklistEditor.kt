@@ -44,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -1879,28 +1880,46 @@ internal fun HuePicker(selected: ViewHue, testTag: String, onSelect: (ViewHue) -
     EditorGroup(stringResource(R.string.checklist_editor_hue), if (selected.isDeep) Modifier else target) {
         WithPickerColumns { columns ->
             MomentumTileGrid(if (all) PickerHues else ViewHue.starters, columns) { hue, tileModifier ->
-                val accent = hue.momentumHue.viewColors().accent
-                MomentumChoiceTile(
+                HueTile(
                     label = stringResource(hue.labelRes),
+                    color = hue.momentumHue.viewColors().accent,
                     selected = hue == selected,
-                    onClick = { onSelect(hue) },
-                    modifier = if (hue == selected && selected.isDeep) tileModifier.then(target) else tileModifier,
-                    accent = accent,
-                    swatch = accent,
-                    oneLine = true,
                     testTag = "${testTag}_hue_${hue.storageId}",
+                    modifier = if (hue == selected && selected.isDeep) tileModifier.then(target) else tileModifier,
+                    onSelect = { onSelect(hue) },
                 )
             }
         }
-        MomentumButton(
-            text = stringResource(if (all) R.string.checklist_editor_hues_fewer else R.string.checklist_editor_hues_more),
-            onClick = { all = !all },
-            modifier = Modifier.fillMaxWidth(),
-            variant = MomentumButtonVariant.Quiet,
-            icon = if (all) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-            testTag = "${testTag}_hues_more",
-        )
+        MoreHuesButton(all, testTag) { all = !all }
     }
+}
+
+/** One color to pick, showing itself above its name. */
+@Composable
+internal fun HueTile(label: String, color: Color, selected: Boolean, testTag: String, modifier: Modifier, onSelect: () -> Unit) {
+    MomentumChoiceTile(
+        label = label,
+        selected = selected,
+        onClick = onSelect,
+        modifier = modifier,
+        accent = color,
+        swatch = color,
+        oneLine = true,
+        testTag = testTag,
+    )
+}
+
+/** Shows the deep colors under a color grid, or folds them away while [all] are shown. */
+@Composable
+internal fun MoreHuesButton(all: Boolean, testTag: String, onToggle: () -> Unit) {
+    MomentumButton(
+        text = stringResource(if (all) R.string.checklist_editor_hues_fewer else R.string.checklist_editor_hues_more),
+        onClick = onToggle,
+        modifier = Modifier.fillMaxWidth(),
+        variant = MomentumButtonVariant.Quiet,
+        icon = if (all) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+        testTag = "${testTag}_hues_more",
+    )
 }
 
 /** One setting under its title, as every page whose look is a setting groups them. */
@@ -2088,7 +2107,7 @@ internal val ViewIcon.labelRes: Int
 internal const val PickerColumns = 4
 
 @Composable
-private fun WithPickerColumns(content: @Composable (Int) -> Unit) {
+internal fun WithPickerColumns(content: @Composable (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (maxWidth / PickerColumns >= 72.dp * LocalDensity.current.fontScale) PickerColumns else PickerColumns / 2
         content(columns)

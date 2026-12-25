@@ -2,10 +2,10 @@ Weekly substance goals count on the recorded day. Logging yesterday checks Subst
 
 Mo’s teeth only turn bad while brushing is overdue.
 
-Search Settings for “colour” to open the colour picker. It handles typos.
+Questions: give each answer its own colour under “Answer colours”.
 
-Away? Weight now leads to Holidays. Statistics count what you do on days off.
+On holiday, Weight can be optional: Zz skips a day for free. Statistics count what you do on days off.
 
-On tablets and foldables, pin Home or use the Settings sidebar.
+Tablets and foldables get a Settings sidebar.
 
 GPS (beta) for runs and rides. To fix a route, delete and re-log it. ⓘ explains miles and pounds in Activity settings.

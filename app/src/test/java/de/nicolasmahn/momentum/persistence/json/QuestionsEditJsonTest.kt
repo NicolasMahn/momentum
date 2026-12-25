@@ -31,6 +31,9 @@ class QuestionsEditJsonTest {
             QuestionsEdit.RemoveQuestion("qn_mood"),
             QuestionsEdit.AddAnswer("qn_rest", Answer("an_mid", "Somewhat")),
             QuestionsEdit.RenameAnswer("qn_rest", "an_mid", "A little"),
+            QuestionsEdit.SetAnswerHue("qn_rest", "an_mid", ViewHue.Red),
+            QuestionsEdit.SetAnswerHue("qn_rest", "an_mid", null),
+            QuestionsEdit.AddAnswer("qn_rest", Answer("an_top", "Entirely", ViewHue.Forest)),
             QuestionsEdit.RemoveAnswer("qn_rest", "an_low"),
             QuestionsEdit.SetAbout(AboutDay.Yesterday),
             QuestionsEdit.JoinRewards,
@@ -42,8 +45,8 @@ class QuestionsEditJsonTest {
             QuestionsEdit.SetReminderTime(CheckpointTime.AfterWake(20)),
             QuestionsEdit.SetReminderTime(CheckpointTime.BeforeSleep(45)),
         )
-        // Each of the seventeen kinds of edit stands in the list.
-        assertEquals(17, edits.map { it::class }.toSet().size)
+        // Each of the eighteen kinds of edit stands in the list.
+        assertEquals(18, edits.map { it::class }.toSet().size)
 
         assertEquals(edits, AppStateJsonCodec.decodeQuestionsEdits(AppStateJsonCodec.encodeQuestionsEdits(edits)))
     }

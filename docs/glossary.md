@@ -76,6 +76,7 @@ Mo's game has its own objects. They keep one name in every language, like a bran
 | Not sure | Weiß nicht | The answer every question has beside its own. It stores nothing. |
 | very bad, bad, okay, good, very good | sehr schlecht, schlecht, okay, gut, sehr gut | The five answers a new question starts with, named in the app's language at that moment and the person's own text from then on. |
 | these questions are about (a questions view) | Diese Fragen gelten für | Over "Heute" and "Gestern": which day a day's answers are about. A view about yesterday is answered the morning after, as a checklist "für gestern" is ticked. |
+| answer colours; automatic, your own | Antwortfarben; Automatisch, Eigene | The fold in a question's settings where each answer can be given a colour, and what it is set to. Automatic is a shade of the view's colour by the answer's place. |
 | help text (of a question) | Hilfetext | What a question's help button shows on the view's screen, typed by the person: "Hilfetext (optional)". |
 | answered days (before a questions view is deleted) | beantwortete Tage | Days that hold answers of the view; a measurement's are "erfasste Tage". |
 | not answered yet today, for yesterday (a questions view's reminder) | heute, gestern noch nicht beantwortet | What the reminder of a questions view a person made says under the view's name, by the day it asks about. Plain words; Mo does not speak for it, as he speaks for Eating, his task. |
