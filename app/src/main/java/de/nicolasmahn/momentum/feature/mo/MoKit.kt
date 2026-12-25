@@ -27,6 +27,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoGoldenBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoGoldenLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoGoldenMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoGoldenOuter
+import de.nicolasmahn.momentum.core.ui.theme.MoHuskLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleLedge
@@ -104,30 +105,32 @@ internal data class MoPalette(
     val ledge: Color,
     val gloss: Color,
     val limb: Color,
+    /** The lower edge of an arm that lies over his body, which has the arm's own colour. */
+    val limbLedge: Color,
     val feet: Color,
     val ink: Color,
 )
 
 internal object MoPalettes {
-    val Warm = MoPalette(MoFlameOuter, MoFlameMiddle, MoFlameBelly, MoFlameLedge, MoGloss, MoFlameOuter, MoFlameOuter, MoInk)
+    val Warm = MoPalette(MoFlameOuter, MoFlameMiddle, MoFlameBelly, MoFlameLedge, MoGloss, MoFlameOuter, MoFlameLedge, MoFlameOuter, MoInk)
 
     /** Dimming: the cold has reached his feet and the band at his base. */
     val Fading = Warm.copy(ledge = MoSlateLedge, feet = MoSlateLedge)
 
     /** Anger: his fire pushed from orange into red. */
-    val Rage = MoPalette(MoRageOuter, MoRageMiddle, MoRageBelly, MoRageLedge, MoGloss, MoRageOuter, MoRageOuter, MoInk)
+    val Rage = MoPalette(MoRageOuter, MoRageMiddle, MoRageBelly, MoRageLedge, MoGloss, MoRageOuter, MoRageLedge, MoRageOuter, MoInk)
 
     /** Fear: washed out, as if the blood had left his face. */
-    val Pale = MoPalette(MoPaleOuter, MoPaleMiddle, MoPaleBelly, MoPaleLedge, MoGloss, MoPaleOuter, MoPaleOuter, MoInk)
+    val Pale = MoPalette(MoPaleOuter, MoPaleMiddle, MoPaleBelly, MoPaleLedge, MoGloss, MoPaleOuter, MoPaleLedge, MoPaleOuter, MoInk)
 
     /** Unwell or queasy: off-colour, with a greenish belly. */
-    val Queasy = MoPalette(MoQueasyOuter, MoQueasyMiddle, MoQueasyBelly, MoQueasyLedge, MoGloss, MoQueasyOuter, MoQueasyOuter, MoInk)
+    val Queasy = MoPalette(MoQueasyOuter, MoQueasyMiddle, MoQueasyBelly, MoQueasyLedge, MoGloss, MoQueasyOuter, MoQueasyLedge, MoQueasyOuter, MoInk)
 
     /** A celebration: brighter and more golden than an ordinary day. */
-    val Golden = MoPalette(MoGoldenOuter, MoGoldenMiddle, MoGoldenBelly, MoGoldenLedge, MoGloss, MoGoldenOuter, MoGoldenOuter, MoInk)
+    val Golden = MoPalette(MoGoldenOuter, MoGoldenMiddle, MoGoldenBelly, MoGoldenLedge, MoGloss, MoGoldenOuter, MoGoldenLedge, MoGoldenOuter, MoInk)
 
     /** Cold: all slate. Only the Droplet wears it. */
-    val Slate = MoPalette(MoSlate, MoSlate, MoSlate, MoSlateLedge, MoSlateGloss, MoSlateLedge, MoSlateLedge, MoColdInk)
+    val Slate = MoPalette(MoSlate, MoSlate, MoSlate, MoSlateLedge, MoSlateGloss, MoSlateLedge, MoHuskLedge, MoSlateLedge, MoColdInk)
 }
 
 internal object MoBodies {
@@ -430,7 +433,7 @@ internal fun DrawScope.drawPosed(
             drawCircle(MoSpark, 17f * glow, Offset(115f, 366f))
             drawCircle(MoFlameBelly, 8f * glow, Offset(115f, 368f))
         }
-        front.forEach { (arm, side) -> arm(body, arm, side, palette) }
+        front.forEach { (arm, side) -> arm(body, arm, side, palette, overHim = true) }
 
         held(
             MoRig(
@@ -475,15 +478,27 @@ internal fun elbow(body: MoBody, arm: MoArm, side: Float): Offset {
     return (from + to) / 2f + Offset(side * arm.bend * length * 0.5f, abs(arm.bend) * length * hang)
 }
 
+private const val LIMB_LEDGE = 3.5f
+
 // How far below the middle of his arm the elbow is, as a share of the arm's length at full bend:
 // a slight sag on any arm, and a real hang on a level one.
 private const val ELBOW_SAG = 0.12f
 private const val ELBOW_HANG = 0.5f
 
-private fun DrawScope.arm(body: MoBody, arm: MoArm, side: Float, palette: MoPalette) {
+/**
+ * One arm. [overHim] is an arm in front of his body: his body has the arm's own colour, so it gets
+ * a ledge, as everything solid in his world has one, or it melts into him hand and all.
+ */
+private fun DrawScope.arm(body: MoBody, arm: MoArm, side: Float, palette: MoPalette, overHim: Boolean = false) {
     val from = shoulder(body, side)
     val to = hand(body, arm, side)
     val elbow = elbow(body, arm, side)
+    if (overHim) {
+        val down = Offset(0f, LIMB_LEDGE)
+        limb(from + down, elbow + down, palette.limbLedge, 20f)
+        limb(elbow + down, to + down, palette.limbLedge, 20f)
+        drawCircle(palette.limbLedge, 12.5f, to + down)
+    }
     limb(from, elbow, palette.limb, 21f)
     limb(elbow, to, palette.limb, 20f)
     mitten(palette, to, side, arm.warm)
