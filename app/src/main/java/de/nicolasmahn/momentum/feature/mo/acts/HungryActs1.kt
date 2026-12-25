@@ -2,19 +2,25 @@ package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBrown
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
+import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
+import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
@@ -30,7 +36,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoSmoke
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
@@ -58,16 +63,16 @@ import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -86,6 +91,37 @@ private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
 
 private fun MoRig.hand(side: Float): Offset = if (side < 0f) leftHand else rightHand
 
+/** The middle of his belly, below his mouth, on whichever body he has. */
+private val MoRig.belly: Offset get() = Offset(mouth.x + 2f, (mouth.y + body.bottom) / 2f + 7f)
+
+/**
+ * His belly rumbling: rings of sound that run outward from the middle of it. They lie on his belly,
+ * in ink, because marks beside him are read as shivering or as a noise from somewhere else.
+ */
+internal fun DrawScope.bellyRumble(rig: MoRig, t: Float, strength: Float) {
+    for (ring in 0..2) {
+        val run = cycle(t, 0.75f, offset = 0.12f + ring / 3f)
+        soundArcs(rig.belly, 13f + 40f * run, rig.palette.ink.copy(alpha = strength * min(1f, 3f * (1f - run))))
+    }
+}
+
+/** A pair of arcs to either side of [centre], as a sound is drawn. They are flatter than round, for a low belly. */
+private fun DrawScope.soundArcs(centre: Offset, radius: Float, colour: Color) {
+    val size = Size(2f * radius, 1.5f * radius)
+    for (start in floatArrayOf(-38f, 142f)) {
+        drawArc(colour, start, 76f, useCenter = false, centre - Offset(size.width, size.height) / 2f, size, style = Stroke(5f, cap = StrokeCap.Round))
+    }
+}
+
+/** A bowl standing on the floor at [foot], wide at the rim and narrow at the base, with [filling] level in it. */
+internal fun DrawScope.standingBowl(foot: Offset, face: Color, ledge: Color, filling: Color) {
+    floorShadow(foot.x, 38f, MoPropShadow)
+    block(foot + Offset(0f, -4f), 42f, 8f, ledge, corner = 3f)
+    shape(face, foot.x - 33f to foot.y - 28f, foot.x + 33f to foot.y - 28f, foot.x + 20f to foot.y - 8f, foot.x - 20f to foot.y - 8f)
+    oval(foot + Offset(0f, -30f), 37f, 10f, face)
+    oval(foot + Offset(0f, -30f), 31f, 6.5f, filling)
+}
+
 /** His belly growls loudly enough to startle him, so he clamps both mittens over it and checks who heard. */
 private object GrowlEveryoneHeard : MoAct("hungry_growl_everyone_heard", MoOccasion.Hungry) {
     private const val PERIOD = 4.8f
@@ -103,6 +139,8 @@ private object GrowlEveryoneHeard : MoAct("hungry_growl_everyone_heard", MoOccas
         val dart = first * sin((g - 0.2f) / 0.42f * 2f * PI.toFloat()) * 0.9f * clamp
         val eye = MoEye(iris = 0.76f - 0.26f * max(growl, clamp), gaze = Offset(dart, 0.9f * growl))
         val hug = MoArm(Offset(-58f, 30f), bend = -0.5f)
+        // Thrown up while it growls: the belly is bare, and the noise at his flanks is not a waving hand.
+        val arm = mix(mix(MoArm.Down, MoArm(Offset(36f, -44f), bend = 0.6f), growl), hug, clamp)
         return moIdle(t, energy = 0.8f).copy(
             leftEye = eye,
             rightEye = eye,
@@ -112,8 +150,8 @@ private object GrowlEveryoneHeard : MoAct("hungry_growl_everyone_heard", MoOccas
                 clamp > 0.3f || growl > 0.1f -> MoMouth.Wavy
                 else -> MoMouth.Flat(10f)
             },
-            leftArm = mix(MoArm.Down, hug, clamp),
-            rightArm = mix(MoArm(Offset(-46f, 22f), bend = 0.4f), hug, clamp),
+            leftArm = arm,
+            rightArm = arm,
             armsInFront = true,
             shake = wave(t, 0.07f) * 2.2f * growl,
             squash = 0.03f * growl,
@@ -123,17 +161,15 @@ private object GrowlEveryoneHeard : MoAct("hungry_growl_everyone_heard", MoOccas
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val g = cycle(t, PERIOD)
-        val growl = growl(g)
         val clamp = clamp(g)
-        val marks = 2 + v.pick(2, salt = 1)
-        val colour = MoPropGrey.copy(alpha = growl)
-        for (side in floatArrayOf(-1f, 1f)) {
-            for (index in 0 until marks) {
-                // They start on his flank and shake outwards, so the rumble plainly comes out of him. Each
-                // row sits a little further in, because he narrows towards his feet on either body.
-                val start = if (side < 0f) 115f else 98f - index * 14f + 6f * growl
-                val from = Offset(CENTRE + side * start, rig.body.shoulderY + 4f + index * 16f)
-                polyline(colour, 5.5f, (0..8).map { from + Offset(side * it * 4.1f, if (it % 2 == 0) 5f else -5f) })
+        bellyRumble(rig, t, growl(g))
+        // Loud enough to be heard past his own flanks.
+        for (ring in 0..1) {
+            val run = cycle(t, 0.75f, offset = 0.12f + ring / 2f)
+            for (side in floatArrayOf(-1f, 1f)) {
+                val at = rig.belly + Offset(side * (104f + 24f * run), 0f)
+                val reach = 14f + 6f * run
+                curve(at - Offset(0f, reach), at + Offset(side * reach, 0f), at + Offset(0f, reach), MoPropCream.copy(alpha = growl(g) * min(1f, 3f * (1f - run))), 5f)
             }
         }
         val sweatSide = if (v.chance(50, salt = 3)) 1f else -1f
@@ -143,45 +179,35 @@ private object GrowlEveryoneHeard : MoAct("hungry_growl_everyone_heard", MoOccas
     }
 }
 
-/** He is a flame, so he fries his one morsel over his own shoulder, flipping it and watching it fall. */
+/** He is a flame, so he is his own stove: he fries over the tip of his head, flips it, and watches it fall. */
 private object OwnStove : MoAct("hungry_own_stove", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
     private const val PERIOD = 4f
+    private val reach = Offset(30f, -62f)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
-
-    // The tall body has a shoulder flame to cook on, so the pan goes up over it; the low one has none, so
-    // the pan goes in over its one broad flame. Either way it sits over him, where his fire can reach it.
-    private fun reach(body: MoBodyKind) = if (body == MoBodyKind.Tall) Offset(32f, -51f) else Offset(30f, -51f)
-
-    private fun panFromHand(body: MoBodyKind, side: Float) =
-        if (body == MoBodyKind.Tall) Offset(-side * 52f, -101f) else Offset(-side * 59f, -81f)
 
     private fun shakeX(g: Float) = if (g in 0.25f..0.6f) sin((g - 0.25f) / 0.35f * 4f * PI.toFloat()) * 5f else 0f
 
     private fun flip(g: Float) = ((g - 0.6f) / 0.3f).coerceIn(0f, 1f)
 
-    private fun morselUp(g: Float, v: MoVariant): Float {
-        val f = flip(g)
-        return if (v.chance(30, salt = 4)) abs(sin(f * 2f * PI.toFloat())) * 34f else sin(f * PI.toFloat()) * 62f
-    }
+    private fun flight(g: Float) = sin(flip(g) * PI.toFloat())
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val g = cycle(t, PERIOD)
         val side = side(v)
-        val f = flip(g)
-        val up = morselUp(g, v) / 62f
-        val dip = if (g > 0.9f) sin((g - 0.9f) / 0.1f * PI.toFloat()) * 5f else 0f
-        val toss = 8f * sin(min(f * 4f, 1f) * PI.toFloat())
-        val holding = MoArm(reach(body) + Offset(side * shakeX(g), dip - toss), bend = if (body == MoBodyKind.Tall) 0.3f else 0.5f)
-        val eye = MoEye(gaze = Offset(side * 0.8f, -0.5f - 0.5f * up), scale = 1f + 0.04f * ease(up * 3f))
-        return moIdle(t).copy(
+        val up = flight(g)
+        val dip = if (g > 0.9f) sin((g - 0.9f) / 0.1f * PI.toFloat()) * 4f else 0f
+        val toss = 6f * sin(min(flip(g) * 4f, 1f) * PI.toFloat())
+        val holding = MoArm(reach + Offset(side * shakeX(g), dip - toss), bend = 0.3f)
+        val eye = MoEye(gaze = Offset(0.1f, -1f), scale = 1f + 0.05f * ease(up * 3f))
+        // A quiet flame, so his tip stays under the pan.
+        return moIdle(t, energy = 0.4f).copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Raised, lift = 5f * up),
             mouth = if (up > 0.12f) MoMouth.Oh(6f) else MoMouth.TongueOut,
             leftArm = if (side < 0f) holding else MoArm.Hip,
             rightArm = if (side > 0f) holding else MoArm.Hip,
-            tilt = -side * 2f,
         )
     }
 
@@ -189,34 +215,45 @@ private object OwnStove : MoAct("hungry_own_stove", MoOccasion.Hungry, intensity
         val g = cycle(t, PERIOD)
         val side = side(v)
         val hand = rig.hand(side)
-        val tall = rig.body.kind == MoBodyKind.Tall
-        val pan = hand + panFromHand(rig.body.kind, side)
-        val (face, ledge) = v.of(listOf(MoPropCharcoal to MoPropInk, MoPropRed to MoPropRedDark), salt = 2)
+        // It rests just over his tip and moves only as his hand does.
+        val resting = Offset(CENTRE + side * (rig.body.shoulderHalf + reach.x), rig.body.shoulderY + reach.y)
+        val pan = Offset(rig.body.leftEyeX + 55f, rig.body.top - 12f) + (hand - resting)
+        val (face, ledge) = v.of(
+            listOf(MoPropSteel to MoPropGreyDark, MoPropRed to MoPropRedDark, MoPropTeal to MoPropTealDark),
+            salt = 2,
+        )
 
-        // His own fire licks the pan and leaves no mark on it.
-        val lick = 1f + 0.15f * wave(t, 0.4f)
-        if (tall) {
-            flameTongue(pan + Offset(-side * 4f, 46f), 13f * lick, rig.palette.middle, rig.palette.belly)
-        } else {
-            flameTongue(pan + Offset(-side * 10f, 40f), 12f * lick, rig.palette.middle, rig.palette.belly)
-            flameTongue(pan + Offset(side * 10f, 35f), 8f * (1f + 0.15f * wave(t + 0.2f, 0.4f)), rig.palette.middle, rig.palette.belly)
+        // The hottest of his own fire, which licks up to the pan and leaves no mark on it. It is
+        // rooted in his tip: a lick beside it is a drip off the pan.
+        for ((out, height) in listOf(-9f to 11f, 9f to 11f, 0f to 16f)) {
+            val size = height * (1f + 0.12f * wave(t + out * 0.02f, 0.4f))
+            flameTongue(Offset(rig.tip.x + out, pan.y + 50f), size, rig.palette.middle, rig.palette.belly)
         }
-        limb(hand, pan + Offset(side * 28f, 4f), MoPropGreyDark, 7f)
-        oval(pan + Offset(0f, 5f), 34f, 11f, ledge)
-        oval(pan, 34f, 10f, face)
-        oval(pan, 27f, 6.5f, MoPropGreyDark)
+        val rim = pan + Offset(side * 34f, 3f)
+        limb(hand, rim, MoPropGreyDark, 7f)
+        limb(hand, mix(hand, rim, 0.3f), MoPropWoodDark, 11f)
+        shape(ledge, pan.x - 34f to pan.y + 3f, pan.x + 34f to pan.y + 3f, pan.x + 26f to pan.y + 13f, pan.x - 26f to pan.y + 13f)
+        oval(pan, 38f, 9.5f, face)
+        oval(pan, 31f, 6.5f, MoPropCharcoal)
         grippingMitten(rig, side)
 
-        val f = flip(g)
-        val at = pan + Offset(side * shakeX(g) * 0.6f, -3f - morselUp(g, v))
-        // It tumbles once on the way, edge on at the top of the arc.
-        val flat = 0.35f + 0.65f * abs(cos(f * PI.toFloat()))
-        if (v.chance(50, salt = 3)) {
-            drawCircle(MoPropGreen, 6.5f, at + Offset(0f, -2f))
-        } else {
-            oval(at, 7.5f, 5.5f * flat, MoPropYellow)
+        val up = flight(g)
+        steam(pan + Offset(0f, -10f), t, strength = 1f - ease(up * 3f), height = 38f)
+        val at = pan + Offset(shakeX(g) * 0.6f, -4f - 46f * up)
+        // It turns over once on the way.
+        withTransform({ rotate(side * 360f * ease(flip(g)), at) }) {
+            if (v.chance(50, salt = 3)) {
+                oval(at + Offset(0f, 3f), 24f, 7f, MoPropSand)
+                oval(at, 24f, 7f, MoPropWood)
+            } else {
+                oval(at + Offset(0f, 3f), 22f, 7f, MoPropGreenDark)
+                oval(at, 22f, 7f, MoPropGreen)
+                oval(at, 17f, 4.8f, MoPropMint)
+            }
         }
     }
+
+    override val sparkles get() = false
 }
 
 /** He lifts the serving dome, finds the plate bare, puts it back, and then checks again just in case. */
@@ -288,8 +325,8 @@ private object UnderTheCloche : MoAct("hungry_under_the_cloche", MoOccasion.Hung
             1 -> drawCircle(MoPropSand, 3f, Offset(x + 4f, PLATE - 2f))
             2 -> drawCircle(MoPropGreen, 4f, Offset(x - 3f, PLATE - 3f))
             3 -> withTransform({
-                translate(x + 26f, PLATE + 9f)
-                scale(0.8f, 0.8f, Offset.Zero)
+                translate(x + 32f, PLATE + 17f)
+                scale(1.2f, 1.2f, Offset.Zero)
             }) { cobweb() }
         }
     }
@@ -392,11 +429,6 @@ private object TableDrumroll : MoAct("hungry_table_drumroll", MoOccasion.Hungry)
         block(Offset(CENTRE, FEET - 9f), 30f, 22f, MoPropWoodDark)
         chunk(Offset(CENTRE, FEET - 24f), 270f, 16f, top, ledge, corner = 8f)
         val plate = Offset(CENTRE, FEET - 35f - hop)
-        if (v.chance(50, salt = 4)) {
-            val hem = plate + Offset(38f, 3f)
-            shape(MoPropWhite, hem.x - 18f to hem.y, hem.x + 13f to hem.y, hem.x + 13f to hem.y + 19f, hem.x - 12f to hem.y + 16f)
-            limb(hem + Offset(5f, 3f), hem + Offset(6f, 15f), MoPropSilver, 2f)
-        }
         oval(plate + Offset(0f, 2.5f), 42f, 8f, MoPropGrey)
         oval(plate, 42f, 8f, MoPropWhite)
         oval(plate, 31f, 5.5f, rim)
@@ -406,20 +438,23 @@ private object TableDrumroll : MoAct("hungry_table_drumroll", MoOccasion.Hungry)
     override val ownsTheFloor get() = true
 }
 
-/** He salts his own mitten with a hungry look, is caught at it, and whistles at the sky until it is safe. */
+/** Hungry enough to eat his own mitten: it lies salted on a plate of salad, until he is caught and whistles at the sky. */
 private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
     private const val PERIOD = 7f
     private const val CAUGHT = 0.42f
 
-    /** -1 when the viewer's left mitten is the one being seasoned. */
+    // The top face of the table, and how far out the plate is on it: clear of him, so that his whole
+    // arm shows. In front of him his mitten is a tomato in the salad.
+    private const val TABLE_TOP = FEET - 33f
+    private const val PLATE_OUT = 113f
+
+    /** -1 when the viewer's left mitten is the one on the plate. */
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
-    // The whistle lasts until here; the mitten creeps back first and the shaker follows it.
+    /** The whistle lasts until here, and then the mitten creeps back. */
     private fun back(v: MoVariant) = v.between(0.7f, 0.8f, salt = 3)
 
-    private fun mitten(g: Float, v: MoVariant) = 1f - ease((g - CAUGHT) / 0.06f) + ease((g - back(v)) / 0.12f)
-
-    private fun shaker(g: Float, v: MoVariant) = 1f - ease((g - CAUGHT) / 0.06f) + ease((g - back(v) - 0.06f) / 0.12f)
+    private fun served(g: Float, v: MoVariant) = 1f - ease((g - CAUGHT) / 0.06f) + ease((g - back(v)) / 0.12f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val g = cycle(t, PERIOD)
@@ -427,67 +462,75 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
         val b = MoBodies.of(body)
         val stare = ease((g - CAUGHT + 0.02f) / 0.03f) * (1f - ease((g - 0.5f) / 0.04f))
         val sky = ease((g - 0.5f) / 0.05f) * (1f - ease((g - back(v)) / 0.08f))
-        // Work below the mouth so the tipped shaker clears his tongue on either body.
-        val pour = shaker(g, v)
-        val clearance = if (body == MoBodyKind.Low) 12f else 0f
-        val seasoned = mix(MoArm.Down, MoArm(Offset(-42f, b.mouth.y + clearance + 52f - b.shoulderY), bend = 0.3f), mitten(g, v))
-        val shaking = mix(MoArm.Down, MoArm(Offset(-53f, b.mouth.y + clearance + 41f + 3f * wave(t, 0.3f) - b.shoulderY), bend = 0.5f), pour)
+        val served = served(g, v)
+        val dinner = mix(MoArm.Down, MoArm(Offset(PLATE_OUT - b.shoulderHalf, TABLE_TOP - 13f - b.shoulderY), bend = 0.6f), served)
+        // The fork twitches with impatience, and only while dinner is served.
+        val fork = MoArm(Offset(32f, -24f + 4f * wave(t, 0.7f) * served), bend = 0.6f)
         val eye = MoEye(
-            gaze = mix(mix(Offset(side * 0.3f, 0.95f), Offset.Zero, stare), Offset(-side * 0.6f, -0.8f), sky),
+            gaze = mix(mix(Offset(side * 0.9f, 0.8f), Offset.Zero, stare), Offset(-side * 0.6f, -0.8f), sky),
             iris = 0.76f - 0.31f * stare,
-            lidDrop = 0.3f * (1f - max(stare, sky)),
         )
+        // No tilt: the table he sits at does not lean with him.
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
-            brows = if (stare > 0.3f) MoBrows(MoBrowKind.Raised, lift = 5f * stare) else MoBrows(),
+            brows = MoBrows(MoBrowKind.Raised, lift = 5f * stare),
             mouth = when {
                 stare > 0.3f -> MoMouth.Flat(9f)
                 sky > 0.3f -> MoMouth.Whistle
                 else -> MoMouth.TongueOut
             },
-            leftArm = if (side < 0f) seasoned else shaking,
-            rightArm = if (side > 0f) seasoned else shaking,
+            leftArm = if (side < 0f) dinner else fork,
+            rightArm = if (side > 0f) dinner else fork,
             armsInFront = true,
-            tilt = 2f * wave(t, 1.6f) * sky,
             blinks = stare < 0.3f,
         )
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val g = cycle(t, PERIOD)
-        val side = side(v)
-        val pepper = v.chance(50, salt = 1)
-        val grain = if (pepper) MoPropCharcoal else MoPropWhite
-        val tipped = shaker(g, v)
-        val hand = rig.hand(-side)
-        val target = rig.hand(side)
+    override fun DrawScope.world(t: Float, v: MoVariant) = floorShadow(CENTRE, 124f, MoPropShadow)
 
-        val angle = (80f + 5f * wave(t, 0.3f)) * tipped
-        withTransform({ rotate(side * angle, hand) }) {
-            // Most of it stands clear of his fist, so it still reads as a shaker at the size of a thumbnail.
-            chunk(hand + Offset(0f, -24f), 30f, 38f, if (pepper) MoPropSand else MoPropSky, if (pepper) MoPropBrown else MoPropBlue, corner = 10f)
-            block(hand + Offset(0f, -48f), 26f, 11f, MoPropGreyDark, corner = 5f)
-            for (hole in -1..1) drawCircle(MoPropInk, 1.7f, hand + Offset(hole * 6.5f, -49f))
-        }
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val side = side(v)
+        val fork = rig.hand(-side)
+        limb(fork + Offset(0f, 24f), fork + Offset(0f, -40f), MoPropSilver, 7f)
+        block(fork + Offset(0f, -46f), 20f, 12f, MoPropSilver, corner = 3f)
+        for (prong in -1..1) limb(fork + Offset(prong * 7.5f, -50f), fork + Offset(prong * 7.5f, -66f), MoPropSilver, 4.5f)
         grippingMitten(rig, -side)
 
-        // Leaning in, the cap is up and inward of his fist, over the other mitten.
-        val pouring = ease((tipped - 0.8f) / 0.2f)
-        val tipAngle = angle * PI.toFloat() / 180f
-        val cap = hand + Offset(side * 49f * sin(tipAngle), -49f * cos(tipAngle))
-        for (index in 0..5) {
-            val fall = cycle(t, 0.6f, offset = index / 6f)
-            val landing = Offset(target.x + (index - 2.5f) * 4f, target.y - 12f)
-            val at = Offset(mix(cap.x, landing.x, fall), mix(cap.y, landing.y, fall * fall))
-            drawCircle(grain.copy(alpha = pouring * (1f - fall * fall * fall)), 3f, at)
+        val (top, ledge) = v.of(listOf(MoPropWood to MoPropWoodDark, MoPropTeal to MoPropTealDark, MoPropBlue to MoPropBlueDark), salt = 1)
+        block(Offset(CENTRE, FEET - 9f), 30f, 22f, MoPropWoodDark)
+        chunk(Offset(CENTRE, TABLE_TOP + 9f), 308f, 16f, top, ledge, corner = 8f)
+
+        val plate = Offset(CENTRE + side * PLATE_OUT, TABLE_TOP)
+        oval(plate + Offset(0f, 3f), 41f, 10f, MoPropGrey)
+        oval(plate, 41f, 10f, MoPropWhite)
+        for (leaf in listOf(-24f, 24f, -14f, 14f)) {
+            val at = plate + Offset(leaf, -3f)
+            oval(at + Offset(0f, 1.5f), 11f, 8f, MoPropGreenDark)
+            oval(at, 11f, 7.5f, MoPropGreen)
         }
-        // What has landed so far, and the evidence goes down with the mitten.
-        val seasoned = ease((mitten(g, v) - 0.5f) / 0.5f)
-        for (index in 0..4) {
-            drawCircle(grain.copy(alpha = seasoned), 2.4f, target + Offset(-8f + index * 4f, if (index % 2 == 0) -3f else -8f))
+
+        val dish = rig.hand(side)
+        val served = served(cycle(t, PERIOD), v)
+        // Only once it is over the table: on its way there it hangs behind the board.
+        if (served > 0.5f) mitten(rig, dish, side)
+        val salted = ease((served - 0.6f) / 0.4f)
+        for ((x, y) in listOf(-6f to -4f, 0f to -8f, 6f to -4f, -2f to -1f, 3f to 3f)) {
+            drawCircle(MoPropWhite.copy(alpha = salted), 2f, dish + Offset(x, y))
         }
+        saltShaker(Offset(CENTRE + side * 40f, TABLE_TOP + 1f))
     }
+
+    /** A glass shaker standing at [foot], half full, with the holes in its steel cap that say what it is. */
+    private fun DrawScope.saltShaker(foot: Offset) {
+        shape(MoPropSky, foot.x - 11f to foot.y - 3f, foot.x + 11f to foot.y - 3f, foot.x + 8f to foot.y - 27f, foot.x - 8f to foot.y - 27f)
+        shape(MoPropWhite, foot.x - 9f to foot.y - 4f, foot.x + 9f to foot.y - 4f, foot.x + 7.5f to foot.y - 16f, foot.x - 7.5f to foot.y - 16f)
+        block(foot + Offset(0f, -32f), 24f, 9f, MoPropSteel, corner = 3f)
+        oval(foot + Offset(0f, -36f), 11f, 8f, MoPropSteel)
+        for (hole in -1..1) drawCircle(MoPropInk, 1.7f, foot + Offset(hole * 5f, -39f + abs(hole) * 1.5f))
+    }
+
+    override val ownsTheFloor get() = true
 }
 
 internal val hungryActs1: List<MoAct> = listOf(
