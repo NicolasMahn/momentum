@@ -2,7 +2,6 @@ package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
@@ -14,14 +13,11 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
-import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
-import de.nicolasmahn.momentum.core.ui.theme.MoStink
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.ABOVE_THE_PICTURE
@@ -40,10 +36,10 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -54,41 +50,29 @@ import kotlin.math.sin
 
 /* More of the days Care has been let slide: he smells, he knows it, and he tries to cover it up. */
 
-/** One green wisp of smell, [rise] of the way up its [climb]: it fades in off him and out again, so no wrap shows. */
-private fun DrawScope.stinkWisp(base: Offset, rise: Float, climb: Float, height: Float = 34f) {
-    val foot = base + Offset(sin(rise * 5f) * 5f, -rise * climb)
-    val colour = MoStink.copy(alpha = ease(rise / 0.15f) * (1f - rise * rise))
-    val half = height / 2f
-    curve(foot, foot + Offset(-11f, -half * 0.5f), foot + Offset(0f, -half), colour, 6f)
-    curve(foot + Offset(0f, -half), foot + Offset(11f, -half * 1.5f), foot + Offset(0f, -height), colour, 6f)
-}
-
 /** A point along a quadratic curve, for a prop that has to travel an arc rather than a straight line. */
 private fun bend(from: Offset, control: Offset, to: Offset, at: Float): Offset {
     val back = 1f - at
     return from * (back * back) + control * (2f * back * at) + to * (at * at)
 }
 
-/** He spritzes pink perfume around himself with his eyes shut in hope, then peeks and sees it all turn green. */
+/** He sprays pink perfume into the air beside him with his eyes shut in hope, then peeks and sees it all turn green. */
 private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stinky, setOf(MoBodyKind.Tall)) {
     private const val PERIOD = 5.2f
 
-    // The loop starts a third of the way in, so the first frame already has puffs strung up beside him.
+    // The loop starts a third of the way in, so the first frame already has clouds strung up beside him.
     private const val START = 0.35f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
-    private fun puffs(v: MoVariant) = v.pick(2, salt = 3) + 3
+    /** Where cloud [index] is in its life: they are spread evenly, so there is always one of each colour. */
+    private fun life(t: Float, index: Int): Float = cycle(t, PERIOD, offset = START - index.toFloat() / CLOUDS)
 
-    /** Where puff [index] is in its life: they are spread evenly, so the plume is never empty. */
-    private fun life(t: Float, index: Int, total: Int): Float =
-        cycle(t, PERIOD, offset = START - index.toFloat() / total)
+    /** One squeeze of the bulb for every cloud, so nothing in the air is without a cause. */
+    private fun squeeze(t: Float): Float =
+        (0 until CLOUDS).maxOf { twitch(t, PERIOD, beat = 0.45f, offset = START - it.toFloat() / CLOUDS) }
 
-    /** One squeeze of the bulb for every puff, so nothing in the air is without a cause. */
-    private fun squeeze(t: Float, v: MoVariant): Float {
-        val total = puffs(v)
-        return (0 until total).maxOf { twitch(t, PERIOD, beat = 0.45f, offset = START - it.toFloat() / total) }
-    }
+    private const val CLOUDS = 3
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val h = side(v)
@@ -103,8 +87,8 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
             lid = -0.3f * sag,
         )
         val leftPeeks = v.chance(50, salt = 4)
-        // Far enough out that the mitten holding the bottle stands clear of his own silhouette.
-        val holding = MoArm(Offset(26f, -30f - 4f * squeeze(t, v)), bend = 0.7f)
+        // Far enough out that the bottle stands clear of his own silhouette.
+        val holding = MoArm(Offset(30f, -10f - 4f * squeeze(t)), bend = 0.7f)
         val idle = moIdle(t)
         return idle.copy(
             leftEye = if (leftPeeks) peeking else shut,
@@ -114,55 +98,63 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
             leftArm = if (h < 0f) holding else MoArm.Hip,
             rightArm = if (h < 0f) MoArm.Hip else holding,
             tilt = -h * 2f * (1f - sag),
+            offset = Offset(-h * 18f, 0f),
             squash = idle.squash + 0.015f - 0.03f * sag,
         )
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val h = side(v)
+        val hand = if (h < 0f) rig.leftHand else rig.rightHand
+        val flask = hand + Offset(h * 2f, -30f)
+        val nozzle = flask + Offset(-h * 5f, -39f)
+
+        stinkLines(Offset(CENTRE - h * 104f, rig.body.shoulderY - 50f), t, height = 76f)
+
+        val end = Offset(CENTRE + h * 122f, rig.body.top + 50f)
+        val bow = Offset(nozzle.x + h * 6f, (nozzle.y + end.y) / 2f)
+        for (index in 0 until CLOUDS) {
+            val along = life(t, index)
+            val at = bend(nozzle, bow, end, along) + Offset(sin(along * 7f + index) * 3f, 0f)
+            val size = (4f + 20f * ease(along / 0.6f)) * (1f - ease((along - 0.9f) / 0.1f))
+            // Pink going in, green coming out: the story reads by colour alone, bottom to top. The
+            // green opens up while the pink closes, because every mixture of the two is a brown smudge.
+            stinkCloud(at, size * ease((along - 0.38f) / 0.14f), t)
+            stinkCloud(at, size * (1f - ease((along - 0.42f) / 0.14f)), t, haze = MoPropPink, heart = MoPropPink)
+        }
+
+        val press = squeeze(t)
+        mist(nozzle, h, press)
+        atomiser(flask, h, press, v)
+        grippingMitten(rig, h)
+    }
+
+    /** The spray at the nozzle while the bulb is pressed: fine drops in a fan, straight up and a little out. */
+    private fun DrawScope.mist(nozzle: Offset, h: Float, press: Float) {
+        for (row in 1..2) {
+            for (drop in -1..1) {
+                val angle = drop * 0.5f + h * 0.15f
+                drawCircle(MoPropPink, 2.6f * press, nozzle + Offset(sin(angle), -cos(angle)) * (9f * row * (0.6f + 0.4f * press)))
+            }
+        }
+    }
+
+    /** A scent bottle with a rubber bulb: a round flask half full of perfume, a gold collar, and the bulb on its tube. */
+    private fun DrawScope.atomiser(flask: Offset, h: Float, press: Float, v: MoVariant) {
         val (glass, glassLedge) = v.of(
             listOf(MoPropPurple to MoPropPurpleDark, MoPropTeal to MoPropTealDark, MoPropBlue to MoPropBlueDark),
             salt = 1,
         )
-        val bulb = if (v.chance(50, salt = 5)) MoPropPink else MoPropRed
-        val hand = if (h < 0f) rig.leftHand else rig.rightHand
-        val bottle = hand + Offset(-h * 7f, -3f)
-        val cap = bottle + Offset(0f, -26f)
-        val nozzle = cap + Offset(h * 16f, -13f)
-
-        stinkWisp(Offset(CENTRE - h * 106f, rig.body.shoulderY - 50f), cycle(t, PERIOD / 2f, offset = 0.2f), climb = 110f)
-        // This one rises out of the shoulder the plume passes, and meets it where the pink turns.
-        stinkWisp(Offset(CENTRE + h * 92f, rig.body.shoulderY - 80f), cycle(t, PERIOD / 2f, offset = 0.7f), climb = 120f)
-
-        // A short cone of a spray, kept in the clear air beside his flame where it has the contrast to
-        // read: small at the nozzle, a swelling cloud by the time it is up level with his shoulders.
-        val end = Offset(CENTRE + h * 100f, rig.body.top + 58f)
-        val bow = Offset(nozzle.x + h * 10f, (nozzle.y + end.y) / 2f)
-        val total = puffs(v)
-        for (index in 0 until total) {
-            val along = life(t, index, total)
-            val at = bend(nozzle, bow, end, along) + Offset(sin(along * 7f + index) * 4f, 0f)
-            val size = 6f + 18f * along
-            // Pink going in, green coming out: the chain reads by colour alone, bottom to top. The
-            // green eats the pink from the inside at full strength instead of blending with it,
-            // because every mixture of the two is a brown smudge and every half-alpha a grey one.
-            // The pink then leaves under a green that already covers it, so the puff dies one colour.
-            val born = ease(along / 0.04f)
-            val green = ease((along - 0.46f) / 0.14f)
-            val fade = ease((1f - along) / 0.12f)
-            puff(at, size, MoPropPink.copy(alpha = born * (1f - ease((along - 0.65f) / 0.2f))))
-            puff(at, size * green, MoStink.copy(alpha = born * fade))
-        }
-
-        val press = squeeze(t, v)
-        val bulbAt = hand + Offset(h * 19f, -21f)
-        limb(cap, bulbAt, MoPropGoldDark, 5f)
-        oval(bulbAt, 11f * (1f - 0.28f * press), 10f, bulb)
-        limb(cap + Offset(0f, 2f), nozzle, MoPropGold, 7f)
-        block(bottle + Offset(0f, -24f), 15f, 18f, MoPropGold, corner = 4f)
-        chunk(bottle, width = 40f, height = 36f, colour = glass, ledge = glassLedge, corner = 14f)
-        curve(bottle + Offset(-12f, 3f), bottle + Offset(-13f, -10f), bottle + Offset(-4f, -14f), MoPropWhite.copy(alpha = 0.6f), 4f)
-        grippingMitten(rig, h)
+        val bulb = if (v.chance(50, salt = 5)) MoPropPink to MoPropPinkDark else MoPropGold to MoPropGoldDark
+        val neck = flask + Offset(0f, -26f)
+        val bulbAt = flask + Offset(h * 27f, -14f)
+        curve(neck, neck + Offset(h * 24f, -10f), bulbAt, MoPropGoldDark, 4f)
+        oval(bulbAt + Offset(0f, 2.5f), 10f * (1f - 0.3f * press), 12f, bulb.second)
+        oval(bulbAt, 10f * (1f - 0.3f * press), 12f, bulb.first)
+        chunk(flask, width = 46f, height = 42f, colour = glass, ledge = glassLedge, corner = 19f)
+        curve(flask + Offset(-14f, 4f), flask + Offset(-15f, -9f), flask + Offset(-5f, -16f), MoPropWhite.copy(alpha = 0.7f), 4.5f)
+        limb(neck, neck + Offset(-h * 5f, -11f), MoPropGold, 7f)
+        block(neck + Offset(0f, 1f), 20f, 9f, MoPropGold, corner = 3f)
     }
 
     override val sparkles get() = false
@@ -223,7 +215,8 @@ private object ScentedTrees : MoAct("stinky_scented_trees", MoOccasion.Stinky, i
     }
 
     private fun DrawScope.tree(top: Offset, size: Float, colour: Color) {
-        block(top + Offset(0f, 60f * size), 12f * size, 14f * size, MoPropWood, corner = 3f)
+        // Cut from one card, trunk and all: with a brown trunk it is a Christmas tree.
+        block(top + Offset(0f, 62f * size), 22f * size, 16f * size, colour, corner = 2f)
         listOf(16f, 23f, 30f).forEachIndexed { tier, half ->
             val y = top.y + tier * 16f * size
             shape(colour, top.x to y, top.x + half * size to y + 24f * size, top.x - half * size to y + 24f * size)
@@ -232,19 +225,8 @@ private object ScentedTrees : MoAct("stinky_scented_trees", MoOccasion.Stinky, i
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val g = side(v)
-        // Half of his 7 s cycle, so a wisp is always just leaving the shoulder at the moment he looks at it.
-        stinkWisp(
-            Offset(CENTRE - g * 102f, rig.body.shoulderY - 44f),
-            cycle(t, 3.5f, offset = 0.22f),
-            climb = 170f,
-            height = 36f,
-        )
-        listOf(
-            Offset(CENTRE + g * 102f, rig.body.shoulderY - 44f),
-            Offset(CENTRE + g * 118f, rig.body.shoulderY - 74f),
-        ).forEachIndexed { index, base ->
-            stinkWisp(base, cycle(t, 3.5f, offset = 0.55f + index * 0.25f), climb = 170f, height = 36f)
-        }
+        // On the side he looks down at, which is where he finds out why the trees are no use.
+        stinkLines(Offset(CENTRE - g * 122f, rig.body.shoulderY - 34f), t, height = 82f)
     }
 
     override val sparkles get() = false
