@@ -20,6 +20,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
@@ -147,8 +148,11 @@ private object NoddingOff : MoAct("sleepy_nodding_off", MoOccasion.Sleepy) {
 private object CandleHolderBed : MoAct("sleepy_candle_holder_bed", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
     private const val BREATH = 3.6f
 
-    /** The cup's top edge: still under his mouth on the low body, deep enough that he plainly sits in it. */
+    /** The top of the wax: still under his mouth on the low body, and he plainly sits in it. */
     private const val RIM = 358f
+
+    /** Where the wax ran over its edge, off his middle, and how far down it got before it set. */
+    private val DRIPS = listOf(-101f to 30f, -74f to 14f, -28f to 24f, 22f to 11f, 58f to 34f, 98f to 19f)
 
     private fun colours(v: MoVariant) = v.of(
         listOf(MoPropGold to MoPropGoldDark, MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark),
@@ -188,15 +192,21 @@ private object CandleHolderBed : MoAct("sleepy_candle_holder_bed", MoOccasion.Sl
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val (colour, ledge) = colours(v)
-        // The ring is drawn first and half of it disappears behind the plate, so it reads as attached.
-        val handle = Offset(CENTRE + (if (v.chance(50, salt = 2)) 1f else -1f) * 132f, 399f)
+        // The ring is drawn first and half of it disappears behind the dish, so it reads as attached.
+        val handle = Offset(CENTRE + (if (v.chance(50, salt = 2)) 1f else -1f) * 130f, 396f)
         drawCircle(ledge, radius = 19f, center = handle + Offset(0f, 5f), style = Stroke(9f))
         drawCircle(colour, radius = 19f, center = handle, style = Stroke(9f))
         chunk(Offset(CENTRE, 418f), width = 300f, height = 15f, colour, ledge, corner = 7f, drop = 6f)
-        val cupHeight = 418f - RIM
-        chunk(Offset(CENTRE, RIM + cupHeight / 2f), width = 244f, height = cupHeight, colour, ledge, corner = 20f, drop = 6f)
-        // A lighter lip along the rim, so the cup reads as hollow and him as sitting down inside it.
-        block(Offset(CENTRE, RIM + 5f), 228f, 7f, MoPropCream.copy(alpha = 0.45f), corner = 3.5f)
+        // A fat stub of a candle with him as its flame. The wax and its drips are what make this a
+        // candlestick: a bare holder of his size is a teacup, and he is in the bath.
+        block(Offset(CENTRE, (RIM + 412f) / 2f), 218f, 412f - RIM, MoPropCream, corner = 14f)
+        chunk(Offset(CENTRE, 402f), width = 236f, height = 20f, colour, ledge, corner = 8f, drop = 4f)
+        for ((x, length) in DRIPS) {
+            val top = Offset(CENTRE + x, RIM + 9f)
+            limb(top + Offset(2.5f, 3f), top + Offset(2.5f, length + 3f), MoPropSand, 15f)
+            limb(top, top + Offset(0f, length), MoPropCream, 15f)
+        }
+        block(Offset(CENTRE, RIM + 5f), 224f, 12f, MoPropCream, corner = 6f)
     }
 
     override val ownsTheFloor get() = true

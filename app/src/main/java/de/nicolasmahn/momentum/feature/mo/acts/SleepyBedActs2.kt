@@ -26,7 +26,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
@@ -59,11 +58,11 @@ import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -479,7 +478,6 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
             salt = 1,
         )
         val handleSide = handleSide(v)
-        val steamSide = -handleSide
         val c = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, -2f)
         val scale = mugScale(rig.body.kind)
         val width = 66f * scale
@@ -507,12 +505,8 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
         grippingMitten(rig, -1f)
         grippingMitten(rig, 1f)
 
-        for (wisp in 0..1) {
-            val rise = cycle(t, 2.6f, offset = 0.5f * wisp + 0.07f)
-            val at = rim + Offset(steamSide * (width * 0.32f + 98f * ease(rise * 2.8f)), -3f - 130f * rise * rise)
-            val size = (12f + 9f * rise) * min(1f, rise * 13f) * (1f - ramp(rise, 0.62f, 1f))
-            puff(at, size * (1f - sip), MoPropWhite)
-        }
+        // Off the far end of the drink, beside his mouth and not over it.
+        steam(rim + Offset(-handleSide * width * 0.42f, -4f), t, strength = 1f - sip, height = 40f * scale)
     }
 
     override val sparkles get() = false
