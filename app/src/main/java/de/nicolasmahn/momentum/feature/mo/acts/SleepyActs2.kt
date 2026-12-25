@@ -1,12 +1,14 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBrown
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
@@ -15,6 +17,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
+import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
 import de.nicolasmahn.momentum.core.ui.theme.MoPropNavy
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
@@ -91,9 +94,27 @@ private fun MoVariant.side(salt: Int): Float = if (chance(50, salt)) 1f else -1f
 
 private val shutEye = MoEye(shape = MoEyeShape.Shut)
 
-/** Walking in his sleep: eyes shut, both arms stretched out ahead, a pillow dangling from one mitten. */
+/**
+ * The floor passing under someone who walks towards [dir]: scratches that are thin and never alike,
+ * because even dashes are the middle line of a road.
+ */
+internal fun DrawScope.passingFloor(t: Float, dir: Float, seconds: Float) {
+    val scratches = listOf(0f to 12f, 0.15f to 24f, 0.41f to 9f, 0.52f to 30f, 0.8f to 16f)
+    for ((index, scratch) in scratches.withIndex()) {
+        val (start, length) = scratch
+        // Each one fades in at one edge of the view and out at the other, so none ever pops.
+        val along = cycle(t, seconds, offset = start)
+        val from = Offset(CENTRE + dir * (128f - 256f * along), if (index % 2 == 0) 429f else 425f)
+        val alpha = 0.7f * span(along, 0f, 0.12f) * (1f - span(along, 0.88f, 1f))
+        limb(from, from - Offset(dir * length, 0f), MoPropGreyDark.copy(alpha = alpha), 3f)
+    }
+}
+
+/** Walking in his sleep: eyes shut, one arm stretched out ahead, a pillow dangling from one mitten. */
 private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
     private const val STEP_SECONDS = 1.4f
+
+    private val PILLOW = Size(76f, 50f)
 
     private fun direction(v: MoVariant) = v.side(salt = 1)
 
@@ -105,7 +126,7 @@ private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
         // The arm on the side he walks to is held straight out ahead of him, the sleepwalker's arm;
         // the other hangs out a little from his side, where the pillow dangles clear of his legs.
         val ahead = MoArm(Offset(41f, -6f + 3f * step), bend = 0.05f)
-        val dragging = MoArm(Offset(14f, 2f * step), bend = 0.15f)
+        val dragging = MoArm(Offset(10f, 2f * step), bend = 0.15f)
         return idle.copy(
             leftEye = shutEye,
             rightEye = shutEye,
@@ -126,55 +147,26 @@ private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
         val dir = direction(v)
         // The pillow hangs from the hand that is not pointing the way, away from his legs.
         val hand = if (dir > 0f) rig.leftHand else rig.rightHand
-        val stripe = v.of(listOf(MoPropSky, MoPropPink, MoPropTeal), salt = 3)
-        // 50 degrees hangs the pillow's diagonal straight down from the gripped corner; the swing
+        val (cloth, shade) = v.of(
+            listOf(MoPropCream to MoPropSand, MoPropSky to MoPropBlue, MoPropMint to MoPropTeal, MoPropPink to MoPropPinkDark),
+            salt = 3,
+        )
+        // 57 degrees hangs the pillow's diagonal straight down from the gripped corner; the swing
         // runs a beat behind the step.
-        val degrees = 50f + 14f * wave(t + 0.05f, STEP_SECONDS)
+        val degrees = 57f + 11f * wave(t + 0.05f, STEP_SECONDS)
         withTransform({
             translate(hand.x, hand.y)
             // Mirrored onto the hand that holds it, so the pillow always hangs clear of his body.
             scale(-dir, 1f, Offset.Zero)
             rotate(degrees, Offset.Zero)
         }) {
-            val centre = Offset(23f, 13f)
-            // The filling bows the seams outward and leaves the little ears of cloth at each corner empty.
-            val pillowcase = Path().apply {
-                moveTo(-6f, -6f)
-                quadraticTo(-4f, -11f, 3f, -5f)
-                quadraticTo(24f, -14f, 48f, -6f)
-                quadraticTo(64f, -12f, 56f, 0f)
-                quadraticTo(65f, 13f, 56f, 27f)
-                quadraticTo(64f, 43f, 48f, 34f)
-                quadraticTo(23f, 42f, 1f, 33f)
-                quadraticTo(-13f, 42f, -6f, 26f)
-                quadraticTo(-15f, 13f, -6f, 1f)
-                close()
-            }
-            withTransform({ translate(0f, 3.5f) }) { drawPath(pillowcase, MoPropSilver) }
-            drawPath(pillowcase, MoPropCream)
-            // Short puckers where the stuffing pulls away from two corners of the pillowcase.
-            val far = if (v.chance(50, salt = 2)) 1f else -1f
-            for (end in listOf(-1f, 1f)) {
-                val corner = centre + Offset(end * 23f, end * far * 14f)
-                curve(corner, corner - Offset(end * 4f, end * far * 5f),
-                    corner - Offset(end * 10f, end * far * 6f), stripe, 3f)
-            }
+            val middle = PILLOW / 2f
+            pillow(Offset(middle.width - 4f, middle.height - 3f), PILLOW, cloth, shade, dent = 0.4f)
         }
         mitten(rig, hand, -dir)
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
-        val dir = direction(v)
-        // The ground sliding past is the only thing that says he is walking rather than standing,
-        // so the dashes are chunky and close enough together to read at the size of a thumbnail.
-        for (index in 0..5) {
-            // Each dash fades at the edge before its place in the track wraps.
-            val along = cycle(t, 2f * STEP_SECONDS, offset = index / 6f)
-            val x = if (dir > 0f) 236f - 272f * along else -36f + 272f * along
-            val visible = span(along, 0f, 0.12f) * (1f - span(along, 0.88f, 1f))
-            limb(Offset(x, 428f), Offset(x + 30f, 428f), MoPropGreyDark.copy(alpha = 0.8f * visible), 5.5f)
-        }
-    }
+    override fun DrawScope.foreground(t: Float, v: MoVariant) = passingFloor(t, direction(v), 2f * STEP_SECONDS)
 
     override val ownsTheFloor get() = true
 }

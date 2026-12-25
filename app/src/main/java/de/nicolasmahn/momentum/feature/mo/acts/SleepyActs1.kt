@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
@@ -510,8 +511,7 @@ private object SleepyCatchingYawn : MoAct("sleepy_catching_yawn", MoOccasion.Sle
 
 /** His blanket is too short: up to his chin and his feet are out, down over his feet and his belly is bare. */
 private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
-    private const val WIDTH = 200f
-    private const val HEM = 7f
+    private const val WIDTH = 212f
 
     private fun period(v: MoVariant) = v.between(5.5f, 7f, salt = 4)
 
@@ -527,7 +527,7 @@ private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sl
      */
     private fun topUp(body: MoBodyKind) = MoBodies.of(body).mouth.y + if (body == MoBodyKind.Tall) 16f else 18f
     private fun height(body: MoBodyKind) = (if (body == MoBodyKind.Tall) 404f else 403f) - topUp(body)
-    private fun top(body: MoBodyKind, up: Float) = mix(424f - height(body), topUp(body), up)
+    private fun top(body: MoBodyKind, up: Float) = mix(417f - height(body), topUp(body), up)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val up = up(t, v)
@@ -560,27 +560,33 @@ private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sl
         )
         val height = height(rig.body.kind)
         val top = top(rig.body.kind, up(t, v))
-        val middle = Offset(CENTRE, top + height / 2f)
-        // Barely rounded: a deep corner turns the short low-body blanket into a bolster.
-        block(middle + Offset(0f, 6f), WIDTH, height, ledge, corner = 10f)
-        block(middle, WIDTH, height, colour, corner = 10f)
-        val inside = Offset(CENTRE, top + HEM + (height - HEM) / 2f)
+        val left = rig.leftHand
+        val right = rig.rightHand
+        val sway = 3f * wave(t, 2.6f)
+        // It hangs from his two mittens: it sags between them and its corners drop past them.
+        val droop = 0.34f * height
+        val edge = listOf(
+            Offset(CENTRE - WIDTH / 2f + 4f, top + droop), Offset(left.x - 22f, top - 1f), Offset(left.x, top - 7f),
+            Offset(CENTRE, top + 0.26f * height),
+            Offset(right.x, top - 7f), Offset(right.x + 22f, top - 1f), Offset(CENTRE + WIDTH / 2f - 4f, top + droop),
+        )
+        val hem = hem(
+            right = Offset(CENTRE + WIDTH / 2f + sway, top + height - 3f),
+            left = Offset(CENTRE - WIDTH / 2f + sway, top + height - 3f),
+        )
+        fringe(hem, ledge)
+        val blanket = softOutline(edge + hem)
+        drawPath(blanket, colour)
         when (v.pick(3, salt = 2)) {
-            0 -> for (column in -1..1) for (row in listOf(-1f, 1f)) {
-                drawCircle(MoPropCream, 5f, inside + Offset(column * 52f + row * 9f, row * (height - HEM) * 0.22f))
+            0 -> for (column in -2..2) {
+                drawCircle(MoPropCream, 5f, Offset(CENTRE + column * 38f + sway * 0.6f, top + height * if (column % 2 == 0) 0.68f else 0.46f))
             }
-            1 -> for (column in -1..1) block(inside + Offset(column * 50f, 1f), 10f, height - HEM - 10f, ledge.copy(alpha = 0.55f), corner = 5f)
-            else -> {
-                val patch = inside + Offset(44f, 1f)
-                block(patch, 24f, 22f, MoPropCream, corner = 5f)
-                for ((dx, dy) in listOf(-12f to 0f, 12f to 0f, 0f to -11f, 0f to 11f)) {
-                    val across = if (dy == 0f) Offset(4f, 0f) else Offset(0f, 4f)
-                    limb(patch + Offset(dx, dy) - across, patch + Offset(dx, dy) + across, ledge, 3f)
-                }
-            }
+            1 -> clipPath(blanket) { band(hem, above = 0.26f * height, MoPropCream) }
+            else -> Unit
         }
-        // The hem is a band of its own along the top, cut short so the blanket's round corners stay round.
-        block(Offset(CENTRE, top + HEM / 2f + 1f), WIDTH - 20f, HEM, ledge, corner = 3.5f)
+        for ((hand, out) in listOf(left to -1f, right to 1f)) for (spread in listOf(-16f, 12f)) {
+            fold(hand + Offset(out * spread * 0.4f, 12f), Offset(hand.x + out * spread + sway, top + height * 0.86f), ledge)
+        }
         mitten(rig, rig.leftHand, -1f)
         mitten(rig, rig.rightHand, 1f)
     }
