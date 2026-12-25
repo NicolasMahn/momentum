@@ -1,8 +1,11 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -15,7 +18,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
-import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
@@ -222,8 +224,9 @@ private object JackInTheBox : MoAct("idle_jack_in_the_box", MoOccasion.Idle) {
         val open = if (p < 0f) 0f else ramp(p, 0f, 0.06f) * (1f - ramp(p, 2.15f, 2.3f))
 
         floorShadow(x, 44f, MoPropShadow)
-        // The far hinge lets the lid swing clear of the cranking hand.
-        withTransform({ rotate(s * 90f * open, Offset(x + s * 32f, BOX_TOP - 7f)) }) {
+        // It hangs on the far side, clear of the cranking hand, and its lower end stays behind the
+        // rim, so the open lid stands on the box.
+        withTransform({ rotate(s * 90f * open, Offset(x + s * 24f, BOX_TOP)) }) {
             block(Offset(x, BOX_TOP - 7f), 64f, 14f, dark, corner = 5f)
         }
         chunk(Offset(x, BOX_MIDDLE), BOX_W, BOX_H, colour, dark)
@@ -289,7 +292,7 @@ private object DeskFanBreeze : MoAct("idle_desk_fan_breeze", MoOccasion.Idle, in
         return if (b > 0.5f) {
             pose.eyes(MoEye(shape = MoEyeShape.Shut)).copy(mouth = MoMouth.Smile(16f, 13f))
         } else {
-            pose.eyes(MoEye(gaze = Offset(0.8f * s, 0.5f), lidDrop = 0.1f)).copy(
+            pose.eyes(MoEye(gaze = Offset(0.8f * s, 0.5f))).copy(
                 brows = if (comingRound) MoBrows(MoBrowKind.Raised, lift = 2f) else MoBrows(),
                 mouth = MoMouth.Smile(12f, 8f),
             )
@@ -352,9 +355,12 @@ private object ArtistsSquint : MoAct("idle_artists_squint", MoOccasion.Idle, int
 
     private fun motif(v: MoVariant) = Motif.entries[v.pick(Motif.entries.size, salt = 1)]
 
-    /** The paint on the brush is the paint of the picture. */
+    /** A sky behind the two pictures in his own colours, or his mitten and the brush are lost in front of them. */
+    private fun hasSky(v: MoVariant) = motif(v) == Motif.Sun || motif(v) == Motif.Flame
+
+    /** The paint of the picture. */
     private fun paint(v: MoVariant): Color = when (motif(v)) {
-        Motif.Sun -> v.of(listOf(MoPropOrange, MoPropGold), salt = 2)
+        Motif.Sun -> v.of(listOf(MoPropYellow, MoPropGold), salt = 2)
         Motif.Flower -> v.of(listOf(MoPropPink, MoPropPurple, MoPropRed), salt = 2)
         Motif.Heart -> v.of(listOf(MoPropRed, MoPropPink), salt = 2)
         Motif.Mountain -> v.of(listOf(MoPropBlue, MoPropPurple, MoPropTeal), salt = 2)
@@ -400,7 +406,7 @@ private object ArtistsSquint : MoAct("idle_artists_squint", MoOccasion.Idle, int
                 mouth = MoMouth.TongueOut,
                 blinks = false,
             )
-            c < dabbingEnds(v) -> base.eyes(MoEye(gaze = Offset(0.9f * s, 0.3f), lidDrop = 0.15f)).copy(mouth = MoMouth.Flat(8f))
+            c < dabbingEnds(v) -> base.eyes(MoEye(gaze = Offset(0.9f * s, 0.3f))).copy(mouth = MoMouth.Flat(8f))
             else -> base.copy(brows = MoBrows(MoBrowKind.Raised, lift = 4f), mouth = MoMouth.Smile(17f, 14f)).eyes(
                 if (c > loop - 1.5f && c < loop - 0.3f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(0.8f * s, 0.2f)),
             )
@@ -420,6 +426,7 @@ private object ArtistsSquint : MoAct("idle_artists_squint", MoOccasion.Idle, int
 
         val m = Offset(x, FEET - 105f)
         val paint = paint(v)
+        if (hasSky(v)) block(m, 44f, 54f, MoPropBlue, corner = 3f)
         when (motif(v)) {
             Motif.Sun -> {
                 for (ray in 0..5) {
@@ -455,7 +462,8 @@ private object ArtistsSquint : MoAct("idle_artists_squint", MoOccasion.Idle, int
         val along = Offset(0f, -1f).turned(s * Beats(cycle(t, loop) * loop, dabbingEnds(v), loop).blend(0f, 26f, 115f))
         limb(hand - along * 9f, hand + along * 26f, MoPropWood, 5f)
         limb(hand + along * 26f, hand + along * 31f, MoPropSilver, 6.5f)
-        limb(hand + along * 34f, hand + along * 40f, paint(v), 9f)
+        // What is on the brush is what he last painted.
+        limb(hand + along * 34f, hand + along * 40f, if (hasSky(v)) MoPropBlue else paint(v), 9f)
     }
 
     override val ownsTheFloor get() = true
@@ -497,15 +505,37 @@ private object CardHouse : MoAct("idle_card_house", MoOccasion.Idle, intensity =
         10f - 7f * ramp(c, 0.3f, 2.5f) + 7f * ramp(c, 4.4f, 5.8f)
     }
 
-    /** One card, broadside: drawn as a line it would read as a rung, and the house as a stepladder. */
-    private fun DrawScope.card(centre: Offset, degrees: Float, colour: Color) {
-        withTransform({ rotate(degrees, centre) }) { block(centre, 21f, 40f, colour, corner = 3f) }
+    /**
+     * One card, broadside: drawn as a line it would read as a rung, and the house as a stepladder.
+     * A face carries a diamond in the colour of the backs, and a back its frame, or they are paper cups.
+     */
+    private fun DrawScope.card(centre: Offset, degrees: Float, back: Color, faceUp: Boolean) {
+        withTransform({ rotate(degrees, centre) }) {
+            block(centre, 21f, 40f, if (faceUp) MoPropWhite else back, corner = 3f)
+            if (faceUp) {
+                diamond(centre, 7f, 11f, back)
+            } else {
+                drawRoundRect(MoPropWhite, centre - Offset(7f, 16.5f), Size(14f, 33f), CornerRadius(2f), style = Stroke(width = 2.2f))
+                diamond(centre, 3.5f, 6f, MoPropWhite)
+            }
+        }
     }
+
+    private fun DrawScope.diamond(centre: Offset, halfWidth: Float, halfHeight: Float, colour: Color) = drawPath(
+        Path().apply {
+            moveTo(centre.x, centre.y - halfHeight)
+            lineTo(centre.x + halfWidth, centre.y)
+            lineTo(centre.x, centre.y + halfHeight)
+            lineTo(centre.x - halfWidth, centre.y)
+            close()
+        },
+        colour,
+    )
 
     private fun DrawScope.pair(apex: Offset, back: Color, shiver: Float, t: Float, index: Int) {
         val wobble = shiver * wave(t, 0.07f + index * 0.01f)
-        card(apex + Offset(-HALF / 2f, RISE / 2f), LEAN + wobble, MoPropWhite)
-        card(apex + Offset(HALF / 2f, RISE / 2f), -LEAN - wobble, back)
+        card(apex + Offset(-HALF / 2f, RISE / 2f), LEAN + wobble, back, faceUp = true)
+        card(apex + Offset(HALF / 2f, RISE / 2f), -LEAN - wobble, back, faceUp = false)
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
@@ -599,12 +629,17 @@ private object BoomerangWrongSide : MoAct("idle_boomerang_wrong_side", MoOccasio
 
     private fun DrawScope.boomerang(at: Offset, degrees: Float, v: MoVariant) {
         val (colour, stripe) = v.of(listOf(MoPropTeal to MoPropYellow, MoPropPink to MoPropWhite, MoPropYellow to MoPropRed), salt = 1)
+        // One bent blade with a rounded elbow and a band at either end. With a sharp corner, or a
+        // line along one arm, it is a folding rule.
+        val blade = Path().apply {
+            moveTo(at.x - 30f, at.y - 17f)
+            cubicTo(at.x - 3f, at.y + 21f, at.x + 3f, at.y + 21f, at.x + 30f, at.y - 17f)
+        }
         withTransform({ rotate(degrees, at) }) {
-            val elbow = at + Offset(0f, 13f)
-            val left = at + Offset(-24f, -11f)
-            limb(elbow, left, colour, 14f)
-            limb(elbow, at + Offset(24f, -11f), colour, 14f)
-            limb(mix(elbow, left, 0.35f), mix(elbow, left, 0.9f), stripe, 5f)
+            drawPath(blade, colour, style = Stroke(width = 17f, cap = StrokeCap.Round))
+            for (end in listOf(-1f, 1f)) {
+                limb(at + Offset(end * 17.6f, -12.8f), at + Offset(end * 28f, -4.8f), stripe, 5f)
+            }
         }
     }
 
