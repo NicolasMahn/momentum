@@ -71,9 +71,8 @@ private object TheCandleStub : MoAct("scared_the_candle_stub", MoOccasion.Scared
         val s = side(v)
         // He holds it out at arm's length, clear of his own face, and lifts it a little when it gutters.
         val holding = MoArm(Offset(40f, 14f - 3f * fright), bend = 0.25f)
-        // The free mitten comes up beside his mouth: the candle is too far off to shelter, so what he
-        // does instead is hold his breath. Across the belly, where it shows against the yellow.
-        val free = MoArm(Offset(-56f, 12f - 6f * fright), bend = 0.45f, warm = 1f)
+        // The candle is too far off to shelter with the other mitten, so that one goes to his cheek.
+        val free = MoArm.Cheek.copy(warm = 1f)
         val eye = MoEye(iris = 0.6f - 0.14f * fright, scale = 1f + 0.07f * fright, gaze = Offset(s * 0.85f, -0.15f))
         return moIdle(t, energy = 0.6f).copy(
             leftEye = eye,
