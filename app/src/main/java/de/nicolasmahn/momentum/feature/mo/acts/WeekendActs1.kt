@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -56,6 +57,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -138,8 +140,8 @@ private object WeekendSunglasses : MoAct(
         val cross = if (p > 0.5f) span(p, 0.90f, 1f) else 1f - span(p, 0.08f, 0.14f)
         val up = span(p, 0.10f, 0.16f) * (1f - span(p, 0.20f, 0.26f))
         val cool = span(p, 0.30f, 0.38f) * (1f - span(p, 0.50f, 0.60f))
-        // The mitten lands on the outer half of the lens, where it shows against the dark glass.
-        val pusher = mix(MoArm.Down, MoArm(Offset(-38f, -36f + 28f * down), bend = 0.5f), push(p))
+        // The mitten takes the frame by its outer corner. On the dark lens it is a red dot with no arm.
+        val pusher = mix(MoArm.Down, MoArm(Offset(-20f, -32f + 28f * down), bend = 0.5f), push(p))
         val gaze = Offset(0.6f * cross, 0.9f * cross - 0.6f * up)
         return moIdle(t).copy(
             leftEye = MoEye(gaze = gaze),
@@ -180,21 +182,21 @@ private object WeekendSunglasses : MoAct(
                 limb(centre + Offset(gx - 5f, 10f), centre + Offset(gx + 5f, -10f), ink, 5f)
             }
         }
-        // His arm is his own colour and disappears into him, so the pushing mitten is drawn on the lens.
-        if (push(p) > 0.02f) {
-            grippingMitten(rig, pusherSide(v))
-        }
+        if (push(p) > 0.02f) grippingMitten(rig, pusherSide(v))
     }
 }
 
-/** He dings the bell on his own handlebar, and the sound startles him every single time. */
+/** Astride his bicycle he dings its bell, and the sound startles him every single time. */
 private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOccasion.Weekend, bodies = setOf(MoBodyKind.Tall)) {
     private const val PERIOD = 3.6f
 
     private fun bellSide(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
-    /** The arm that never lets go of the bar, with the short flick of the thumb that rings it. */
-    private fun bellArm(p: Float) = MoArm(Offset(24f, -30f + 6f * bell((p - 0.425f) / 0.025f)), bend = 0.4f, inFront = true)
+    /** How far down the thumb has the striker, in the short flick that rings the bell. */
+    private fun ding(p: Float) = bell((p - 0.425f) / 0.025f)
+
+    /** A hand on its grip, in front of him where the bar is. */
+    private val gripping = MoArm(Offset(4f, 26f), bend = 0.4f, inFront = true)
 
     /** The fright: 0 at both ends of its window, so nothing of it is left over. */
     private fun startle(p: Float) = if (p > 0.45f && p < 0.62f) sin(PI.toFloat() * (p - 0.45f) / 0.17f) else 0f
@@ -214,15 +216,15 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
         } else {
             MoEye(gaze = Offset(s * (0.9f - 0.4f * k), 0f), iris = 0.76f - 0.34f * k, scale = 1f + 0.12f * k, lidDrop = 0.3f * lean)
         }
-        val free = mix(MoArm.Hip, MoArm(Offset(40f, -40f), bend = 0.3f), k)
+        val free = mix(gripping, MoArm(Offset(40f, -40f), bend = 0.3f, inFront = true), k)
         val idle = moIdle(t, energy = 1.1f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (k > 0.25f) MoBrows(MoBrowKind.Raised, lift = 7f) else MoBrows(),
             mouth = if (glee > 0.05f) MoMouth.Grin(open = 0.75f * glee) else MoMouth.Oh(size = 5f + 7f * k),
-            leftArm = if (s < 0f) bellArm(p) else free,
-            rightArm = if (s > 0f) bellArm(p) else free,
+            leftArm = if (s < 0f) gripping else free,
+            rightArm = if (s > 0f) gripping else free,
             legs = MoLegs(MoLeg(lift = 8f * k), MoLeg(lift = 8f * k)),
             sway = idle.sway + wave(t, 0.09f) * 5f * ring,
             flare = 26f * k,
@@ -236,43 +238,50 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val p = cycle(t, PERIOD, offset = 0.50f)
         val s = bellSide(v)
-        val (dome, ledge) = v.of(
-            listOf(
-                MoPropGold to MoPropGoldDark,
-                MoPropTeal to MoPropTealDark,
-                MoPropPink to MoPropPinkDark,
-                MoPropSilver to MoPropSteel,
-            ),
+        val (frame, frameDark) = v.of(
+            listOf(MoPropTeal to MoPropTealDark, MoPropRed to MoPropRedDark, MoPropBlue to MoPropBlueDark, MoPropGreen to MoPropGreenDark),
             salt = 1,
         )
-        // He holds the bar up beside his shoulder, where there is room for a bell worth ringing.
-        val h = if (s > 0f) rig.rightHand else rig.leftHand
-        val mount = h + Offset(s * 20f, 7f)
-        // The tube curves away from the rubber grip. The striker sits within thumb's reach.
-        curve(h + Offset(-s * 36f, 18f), h + Offset(-s * 26f, 7f), mount + Offset(s * 12f, 0f), MoPropSteel, 8f)
-        limb(h + Offset(-s * 13f, 8f), h + Offset(s * 6f, 7f), MoPropGreyDark, 13f)
-        val b = mount + Offset(0f, -14f)
-        val lever = b + Offset(-s * 20f, -15f + 6f * bell((p - 0.425f) / 0.025f))
-        limb(mount, lever, MoPropSteel, 4f)
-        block(lever, 9f, 6f, MoPropGreyDark, corner = 2f)
-        oval(b, 17f, 12f, dome)
-        block(b + Offset(0f, 9f), 36f, 7f, ledge, corner = 3f)
-        grippingMitten(rig, s)
-        drawCircle(MoPropWhite, 3f, b + Offset(-5f, -4f))
-        // The ring itself: arcs leaving the dome up and outward, where nothing of him is in the way.
-        val out = (p - 0.40f) / 0.35f
+        // Seen from the front: a tyre between his feet, a fork, a lamp and a bar from hand to hand. The
+        // bell alone could be anything with a dome; on a whole bicycle it can only be a bell.
+        val bar = MoBodies.of(rig.body.kind).shoulderY + 26f
+        val hub = Offset(CENTRE, FEET - 20f)
+        block(Offset(CENTRE, FEET - 23f), 17f, 50f, MoPropGreyDark, corner = 8f)
+        for (tread in 0..2) block(Offset(CENTRE, FEET - 36f + tread * 13f), 17f, 3f, MoPropCharcoal, corner = 1f)
+        limb(hub - Offset(19f, 0f), hub + Offset(19f, 0f), MoPropSteel, 6f)
+        for (x in listOf(-1f, 1f)) curve(hub + Offset(x * 14f, 0f), Offset(CENTRE + x * 15f, bar + 28f), Offset(CENTRE, bar + 20f), frame, 8f)
+        limb(Offset(CENTRE, bar + 22f), Offset(CENTRE, bar), frameDark, 13f)
+        for (x in listOf(-1f, 1f)) {
+            curve(Offset(CENTRE, bar + 8f), Offset(CENTRE + x * 40f, bar + 10f), Offset(CENTRE + x * 74f, bar), MoPropSilver, 8f)
+            limb(Offset(CENTRE + x * 74f, bar), Offset(CENTRE + x * 110f, bar), MoPropCharcoal, 13f)
+        }
+        val lamp = Offset(CENTRE, bar + 13f)
+        drawCircle(frame, 14f, lamp)
+        drawCircle(MoPropCream, 9.5f, lamp)
+
+        val bell = Offset(CENTRE + s * 56f, bar - 6f)
+        val lever = bell + Offset(s * 21f, -6f + 6f * ding(p))
+        limb(bell + Offset(s * 8f, 0f), lever, MoPropSteel, 5f)
+        drawCircle(MoPropGreyDark, 4.5f, lever)
+        drawArc(MoPropSilver, 180f, 180f, useCenter = true, topLeft = bell - Offset(18f, 18f), size = Size(36f, 36f))
+        block(bell + Offset(0f, 1f), 38f, 5f, MoPropSteel, corner = 2.5f)
+        drawCircle(MoPropSteel, 3.5f, bell + Offset(0f, -17f))
+        curve(bell + Offset(-11f, -5f), bell + Offset(-10f, -11f), bell + Offset(-4f, -13f), MoPropWhite, 3.5f)
+        grippingMitten(rig, -1f)
+        grippingMitten(rig, 1f)
+
+        // The ring leaves the dome up and outward, where nothing of him is in the way.
+        val out = (p - 0.43f) / 0.32f
         if (out <= 0f || out >= 1f) return
+        val mid = -PI.toFloat() / 2f + s * 0.75f
+        val half = 0.4f
         for (index in 0 until 2 + v.pick(2, salt = 3)) {
-            val r = 17f + 13f * out + index * 6f
-            // Straight up out of the dome: the only direction with room on either side of him.
-            val mid = -90f * PI.toFloat() / 180f
-            val half = 21f * PI.toFloat() / 180f
-            val ink = MoPropCream.copy(alpha = 1f - out)
+            val r = 38f + 16f * out + index * 11f
             curve(
-                b + Offset(cos(mid - half), sin(mid - half)) * r,
-                b + Offset(cos(mid), sin(mid)) * (r * 1.1547f),
-                b + Offset(cos(mid + half), sin(mid + half)) * r,
-                ink,
+                bell + Offset(cos(mid - half), sin(mid - half)) * r,
+                bell + Offset(cos(mid), sin(mid)) * (r / cos(half)),
+                bell + Offset(cos(mid + half), sin(mid + half)) * r,
+                MoPropWhite.copy(alpha = span(out, 0f, 0.15f) * (1f - out)),
                 5f,
             )
         }
@@ -309,8 +318,8 @@ private object WeekendSunflower : MoAct("weekend_sunflower_thinks_he_is_the_sun"
             armsInFront = true,
             squash = idle.squash + 0.015f * (1f - a),
             // At rest he leans a little into it, which is what makes pulling away read as a test.
-            offset = Offset(s * (3f - 23f * a), 0f),
-            tilt = s * (2f - 7f * a),
+            offset = Offset(s * (3f - 33f * a), 0f),
+            tilt = s * (2f - 8f * a),
         )
     }
 
@@ -319,7 +328,7 @@ private object WeekendSunflower : MoAct("weekend_sunflower_thinks_he_is_the_sun"
         // Half a second behind him, which is what makes it look like it is following and not posing.
         val lag = away(t - 0.5f)
         val px = CENTRE + s * 124f
-        val petal = v.of(listOf(MoPropYellow, MoPropGold, MoPropOrange, MoPropPink), salt = 2)
+        val petal = v.of(listOf(MoPropYellow, MoPropGold, MoPropOrange), salt = 2)
         val (pot, potLedge) = v.of(
             listOf(
                 MoPropTeal to MoPropTealDark,
@@ -332,7 +341,8 @@ private object WeekendSunflower : MoAct("weekend_sunflower_thinks_he_is_the_sun"
         floorShadow(px, 34f, MoPropShadow)
         val root = Offset(px, FEET - 52f)
         val bend = Offset(px + s * 6f, 330f)
-        val head = Offset(px - s * (10f + 12f * lag), 253f + 8f * lag)
+        // It comes after him as far as he goes: less of a bow than that is easy to miss.
+        val head = Offset(px - s * (8f + 34f * lag), 251f + 18f * lag)
         if (v.chance(25, salt = 5)) {
             val bud = Offset(px + s * (10f + 10f * lag), 316f)
             curve(root, Offset(px + s * 14f, 356f), bud, MoPropGreen, 6f)
@@ -349,6 +359,7 @@ private object WeekendSunflower : MoAct("weekend_sunflower_thinks_he_is_the_sun"
             val angle = index / 12f * 2f * PI.toFloat()
             drawCircle(petal, 10f, head + Offset(cos(angle), sin(angle)) * 24f)
         }
+        drawCircle(petal, 22f, head)
         // The dark face is off-centre toward him, so it is plain who it is looking at.
         drawCircle(MoPropBrown, 17f, head + Offset(-s * (5f + 3f * lag), 0f))
         chunk(Offset(px, FEET - 24f), 56f, 44f, pot, potLedge, corner = 10f)
@@ -454,9 +465,7 @@ private object WeekendBrainFreeze : MoAct("weekend_brain_freeze", MoOccasion.Wee
             }
         }
         val mist = span(p, 0.62f, 0.78f)
-        if (mist > 0f && mist < 1f) {
-            puff(rig.mouth + Offset(30f + mist * 30f, -mist * 10f), 7f + 6f * mist, MoPropSnow.copy(alpha = 0.8f * sin(PI.toFloat() * mist)))
-        }
+        breath(rig.mouth + Offset(0f, 4f), rig.mouth + Offset(84f, 8f), t, sin(PI.toFloat() * mist), MoPropSnow)
     }
 
     override val sparkles get() = false
@@ -545,9 +554,10 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
         val b = centre(rig.mouth, f, sag)
         val colours = v.of(
             listOf(
-                listOf(MoPropRed, MoPropYellow, MoPropBlue),
-                listOf(MoPropPink, MoPropTeal, MoPropYellow),
-                listOf(MoPropOrange, MoPropGreen, MoPropPurple),
+                // No red and no orange: a wedge in his own colour is a piece missing from the ball.
+                listOf(MoPropPink, MoPropGreen, MoPropBlue),
+                listOf(MoPropPurple, MoPropTeal, MoPropPink),
+                listOf(MoPropBlue, MoPropGreen, MoPropPurple),
             ),
             salt = 1,
         )

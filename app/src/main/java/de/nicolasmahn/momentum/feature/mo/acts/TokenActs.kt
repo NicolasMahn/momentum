@@ -1,7 +1,6 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
@@ -35,13 +34,14 @@ import de.nicolasmahn.momentum.feature.mo.drawWorldRestToken
 import de.nicolasmahn.momentum.feature.mo.drawWorldToken
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.sparkle
-
 import kotlin.math.sin
+
 
 /*
  * Mo with his tokens on an ordinary day: the passes and rest days he banks are things he owns and
@@ -160,7 +160,8 @@ private object LeaningOnTheRestToken : MoAct("weekend_leaning_on_the_rest_token"
             rightEye = MoEye(shape = MoEyeShape.Shut),
             mouth = MoMouth.Smile(width = 12f, depth = 7f + 2f * breath),
             leftArm = MoArm(Offset(2f, 30f), bend = 0.2f),
-            rightArm = MoArm(Offset(TOKEN.x - (b.shoulderHalf + 115f) + 20f, TOKEN.y - 34f - b.shoulderY), bend = 0.35f),
+            // Along the top of the token, clear of the moon: that is the face it is known by.
+            rightArm = MoArm(Offset(TOKEN.x - (b.shoulderHalf + CENTRE) + 12f, TOKEN.y - 50f - b.shoulderY), bend = 0.05f),
             tilt = 7f + 1.5f * breath,
             blinks = false,
         )
