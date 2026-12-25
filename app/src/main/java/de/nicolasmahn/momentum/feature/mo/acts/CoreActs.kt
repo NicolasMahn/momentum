@@ -1,7 +1,11 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
@@ -9,15 +13,18 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSnow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoRageBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoRageMiddle
-import de.nicolasmahn.momentum.core.ui.theme.MoSmoke
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
@@ -36,21 +43,25 @@ import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.chunk
+import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -332,32 +343,63 @@ private object HuggingTheCore : MoAct("cold_hugging_the_core", MoOccasion.Cold, 
 
 /** A Husk: nothing moves but his spark, and a moth that has come to look at it. */
 private object MothAtTheSpark : MoAct("out_moth_at_the_spark", MoOccasion.Out, setOf(MoBodyKind.Husk)) {
+    private val spark = Offset(CENTRE, 390f)
+
+    /** One fore wing: narrow at the shoulder and wide at the tip, as a moth's is. */
+    private fun foreWing() = Path().apply {
+        moveTo(2f, -9f)
+        quadraticTo(18f, -27f, 34f, -23f)
+        quadraticTo(38f, -8f, 27f, 5f)
+        quadraticTo(14f, 9f, 2f, 5f)
+        close()
+    }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = MoPose()
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
-        val angle = t * 1.3f + if (v.chance(50)) PI.toFloat() else 0f
-        val at = Offset(CENTRE + cos(angle) * 46f, 372f + sin(angle * 2f) * 16f)
-        val flap = abs(wave(t, 0.09f))
-        oval(at + Offset(-6f, -2f - flap * 4f), 7f, 5f, MoPropGrey.copy(alpha = 0.9f))
-        oval(at + Offset(6f, -2f - flap * 4f), 7f, 5f, MoPropGrey.copy(alpha = 0.9f))
-        oval(at, 3f, 5.5f, MoSmoke)
+        val (wing, marking) = v.of(listOf(MoPropCream to MoPropSand, MoPropSand to MoPropWood, MoPropMoon to MoPropGold), salt = 1)
+        // Back and forth in an arc over the hollow, so that it circles the spark and never covers it.
+        val swing = cos(t * 1.1f + if (v.chance(50)) PI.toFloat() else 0f)
+        val at = Offset(CENTRE + swing * 78f, 336f + 40f * swing * swing + 5f * wave(t, 0.9f))
+        val spread = 0.55f + 0.45f * abs(wave(t, 0.22f))
+        // A moth always has its head toward the light.
+        val toSpark = spark - at
+        val facing = Math.toDegrees(atan2(toSpark.y, toSpark.x).toDouble()).toFloat() + 90f
+        withTransform({ translate(at.x, at.y); rotate(facing, Offset.Zero) }) {
+            for (side in listOf(-1f, 1f)) {
+                withTransform({ scale(side * spread, 1f, Offset.Zero) }) {
+                    oval(Offset(12f, 12f), 12f, 12f, marking)
+                    drawPath(foreWing(), wing)
+                    drawCircle(marking, 5.5f, Offset(21f, -8f))
+                    drawCircle(MoPropWoodDark, 2.4f, Offset(21f, -8f))
+                }
+                curve(Offset(side * 2f, -14f), Offset(side * 4f, -22f), Offset(side * 12f, -25f), wing, 2.5f)
+            }
+            oval(Offset(0f, 2f), 5f, 15f, MoPropWoodDark)
+            drawCircle(MoPropWoodDark, 6f, Offset(0f, -12f))
+        }
     }
 }
 
 /** Frozen by a freeze: he is in the ice, so only the world can move. A snowflake keeps falling past. */
 private object SnowOnTheIce : MoAct("frozen_snow_on_the_ice", MoOccasion.Frozen, MoBodyKind.entries.toSet()) {
+    private const val FLAKES = 8
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = frozenRest(body).copy(
         leftEye = MoEye(iris = 0.5f),
         rightEye = MoEye(iris = 0.5f),
         mouth = MoMouth.Oh(size = 6f),
     )
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
-        val colour = v.of(listOf(MoPropSky, MoPropMoon))
-        for (index in 0..5) {
-            val fall = cycle(t, 5.5f, offset = index / 6f)
-            val x = -26f + index * 56f + sin(fall * 5f + index) * 12f
-            sparkle(Offset(x, 8f + fall * (FEET - 16f)), 7f, 1f, colour.copy(alpha = 0.9f * sin(fall * PI.toFloat())))
+    override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
+        val colour = v.of(listOf(MoPropSnow, MoPropMoon))
+        for (index in 0 until FLAKES) {
+            val fall = cycle(t, 5.5f, offset = index * 0.375f)
+            val x = picture.left + picture.width * (index + 0.5f) / FLAKES + sin(fall * 5f + index) * 12f
+            val y = picture.top + 8f + fall * (FEET - picture.top - 16f)
+            // Of one size in the picture, however much of the world a smaller Mo's shows.
+            val radius = (11f + index % 3 * 2f) * picture.width / 320f
+            fading(ease(5f * sin(fall * PI.toFloat())), Rect(Offset(x, y), radius * 1.2f)) { snowflake(Offset(x, y), radius, colour) }
         }
     }
 
