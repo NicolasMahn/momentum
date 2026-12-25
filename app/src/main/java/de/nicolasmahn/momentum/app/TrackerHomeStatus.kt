@@ -37,7 +37,7 @@ internal fun MoMood.homeStatuses(started: Set<TrackerRef>): Map<TrackerRef, Trac
         // A week's amount judges no single day, so its row stands for the week: kept once the week's
         // goal is reached, open until then.
         if (remainder == 0) TrackerHomeStatus.Kept else TrackerHomeStatus.Open(0, 1)
-    } + trackerOrder.filter { it in optionalTrackersToday }.associateWith { TrackerHomeStatus.Open(0, 1, onHoliday = true) }
+    } + optionalTrackersToday.associateWith { TrackerHomeStatus.Open(0, 1, onHoliday = true) }
     val quiet = quietTrackersToday.filter { statuses[it] is TrackerHomeStatus.Open }.associateWith { TrackerHomeStatus.Quiet }
     return statuses + quiet + settledByToken.associateWith { TrackerHomeStatus.Covered }
 }

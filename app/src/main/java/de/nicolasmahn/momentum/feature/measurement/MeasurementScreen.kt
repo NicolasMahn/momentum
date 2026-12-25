@@ -255,13 +255,12 @@ private fun MeasurementDays(
                     onRangeChange = { historyRange = it },
                     colors = presentation.colors,
                     emptyNote = when (dayOff) {
-                        DayOff.Away -> uiText(
-                            when (holidayRule) {
-                                WhenAway.Optional -> R.string.measurement_away_optional
-                                WhenAway.Excused -> R.string.measurement_away_not_due
-                                else -> R.string.measurement_away_due
-                            },
-                        )
+                        DayOff.Away -> when (holidayRule) {
+                            WhenAway.Optional -> uiText(R.string.measurement_away_optional)
+                            WhenAway.Excused -> uiText(R.string.measurement_away_not_due)
+                            // A past day can no longer be due.
+                            else -> if (draft.dateKey == todayKey) uiText(R.string.measurement_away_due) else words.noneLogged
+                        }
                         DayOff.Sick -> uiText(R.string.measurement_sick_not_due)
                         null -> words.noneLogged
                     },

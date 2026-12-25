@@ -1,10 +1,12 @@
 package de.nicolasmahn.momentum.app
 
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.checklist.AboutDay
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.holiday.DayRange
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
 import de.nicolasmahn.momentum.domain.measurement.MeasurementLog
 import de.nicolasmahn.momentum.domain.measurement.applyingEdits
@@ -15,6 +17,10 @@ import de.nicolasmahn.momentum.domain.mo.canQuiet
 import de.nicolasmahn.momentum.domain.mo.moOverdueTrackers
 import de.nicolasmahn.momentum.domain.mo.settledByChoice
 import de.nicolasmahn.momentum.domain.mo.trackerDueMinutes
+import de.nicolasmahn.momentum.domain.questions.QuestionEntry
+import de.nicolasmahn.momentum.domain.questions.QuestionsEdit
+import de.nicolasmahn.momentum.domain.questions.applyingEdits
+import de.nicolasmahn.momentum.domain.questions.testMadeQuestions
 import de.nicolasmahn.momentum.domain.ref
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.trackerRef
@@ -91,5 +97,37 @@ class OptionalOnHolidayTest {
         assertFalse(mood.canQuiet(waist))
         assertTrue(mood.quietTrackersToday.isEmpty())
         assertTrue(mood.streak.days > evaluation(WhenAway.Optional).moodWith(MoChoices()).streak.days)
+    }
+
+    @Test fun aViewIsAskedFromTheDayItJoinedTheStreakAndNotAtAllOutsideIt() {
+        fun mood(configured: MeasurementConfiguration, vararg logs: MeasurementLog) = MoEvaluation(
+            AppState(measurements = listOf(configured.copy(whenAway = Dated.always(WhenAway.Optional))), measurementLogs = logs.toList()),
+            FeatureVisibilitySettings(), today, HolidaySchedule(listOf(holiday)), rewardStart = start,
+        ).moodWith(MoChoices())
+
+        val unlogged = mood(joined)
+        assertTrue(unlogged.canQuiet(waist))
+        assertEquals(TrackerHomeStatus.Open(0, 1, onHoliday = true), unlogged.homeStatuses(started = emptySet())[waist])
+
+        val outside = mood(testMadeMeasurement(), MeasurementLog(joined.id, start.toString(), 1, 80.0))
+        assertFalse(outside.canQuiet(waist))
+        assertEquals(null, outside.homeStatuses(started = setOf(waist))[waist])
+    }
+
+    @Test fun questionsAboutYesterdayAreOptionalOnTheDayAfterAHolidayUnlessItIsASickDay() {
+        val sleep = testMadeQuestions(about = AboutDay.Yesterday, madeOn = start).applyingEdits(listOf(QuestionsEdit.JoinRewards), start)
+            .copy(whenAway = Dated.always(WhenAway.Optional))
+        val ref = sleep.ref.trackerRef
+        val dayAfter = holiday.end.plusDays(1)
+        fun mood(sick: List<DayRange> = emptyList(), vararg logged: LocalDate) = MoEvaluation(
+            AppState(questions = listOf(sleep), questionEntries = logged.map { QuestionEntry("$it", sleep.id, "$it", 1) }),
+            FeatureVisibilitySettings(), dayAfter, HolidaySchedule(listOf(holiday), sick), rewardStart = start,
+        ).moodWith(MoChoices())
+
+        assertTrue(mood().canQuiet(ref))
+        assertFalse(ref in mood().missingTrackersToday)
+        assertTrue(ref in mood(logged = arrayOf(holiday.end)).keptTrackersToday)
+        assertFalse(mood(logged = arrayOf(holiday.end)).canQuiet(ref))
+        assertFalse(mood(sick = listOf(DayRange(dayAfter, dayAfter))).canQuiet(ref))
     }
 }
