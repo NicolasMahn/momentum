@@ -144,8 +144,16 @@ private object SleepyDreamOfTomorrow : MoAct("sleepy_bed_dream_of_tomorrow", MoO
 
     private fun DrawScope.book(at: Offset, v: MoVariant, alpha: Float) {
         val cover = v.of(listOf(MoPropRed, MoPropBlue, MoPropGreen), salt = 3).copy(alpha = alpha)
-        block(at + Offset(0f, 1f), 40f, 28f, cover, corner = 3f)
-        for (page in listOf(-9f, 9f)) block(at + Offset(page, -1f), 15f, 22f, MoPropCream.copy(alpha = alpha), corner = 2f)
+        // Lying open towards us, both halves falling away from the spine: two flat pages are a window.
+        for (side in listOf(-1f, 1f)) {
+            fun leaf(out: Float, y: Float) = Offset(at.x + side * out, at.y + y + 0.28f * (10f - out))
+            val half = listOf(leaf(0f, -7f), leaf(20f, -7f), leaf(20f, 12f), leaf(0f, 12f))
+            shape(cover, *half.map { it.x to it.y }.toTypedArray())
+            val page = listOf(leaf(0f, -10f), leaf(17f, -10f), leaf(17f, 7f), leaf(0f, 7f))
+            shape(MoPropCream.copy(alpha = alpha), *page.map { it.x to it.y }.toTypedArray())
+            for (line in listOf(-5f, -1f, 3f)) limb(leaf(4f, line), leaf(13f, line), MoPropGrey.copy(alpha = alpha), 2f)
+        }
+        limb(at + Offset(0f, -6f), at + Offset(0f, 11f), MoPropSand.copy(alpha = alpha), 2f)
     }
 
     private fun DrawScope.dumbbell(at: Offset, alpha: Float) {
