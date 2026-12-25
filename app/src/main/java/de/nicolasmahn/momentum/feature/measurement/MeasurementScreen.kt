@@ -3,6 +3,7 @@ package de.nicolasmahn.momentum.feature.measurement
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.time.isValidDateKey
+import de.nicolasmahn.momentum.core.time.parseDateKey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import de.nicolasmahn.momentum.core.format.dateText
 import de.nicolasmahn.momentum.core.format.relativeDateText
 import de.nicolasmahn.momentum.core.locale.currentLocale
 import de.nicolasmahn.momentum.core.text.resolve
+import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.CompletionButton
 import de.nicolasmahn.momentum.core.ui.FollowTodayEffect
 import de.nicolasmahn.momentum.core.ui.MomentumButton
@@ -41,6 +43,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.DiscardChangesDialog
 import de.nicolasmahn.momentum.core.ui.GuardUnsavedWork
 import de.nicolasmahn.momentum.core.ui.LeaveGuard
+import de.nicolasmahn.momentum.core.ui.LocalDaysOff
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.SelectedDayLine
@@ -54,6 +57,9 @@ import de.nicolasmahn.momentum.core.ui.MomentumPopOutGroup
 import de.nicolasmahn.momentum.core.ui.MomentumStepPopOut
 import de.nicolasmahn.momentum.core.ui.StepEditButton
 import de.nicolasmahn.momentum.core.ui.StepRefusal
+import de.nicolasmahn.momentum.core.ui.glyph
+import de.nicolasmahn.momentum.domain.checklist.WhenAway
+import de.nicolasmahn.momentum.domain.holiday.DayOff
 import de.nicolasmahn.momentum.domain.measurement.MaximumMeasurementStep
 import de.nicolasmahn.momentum.domain.measurement.MeasurementStep
 import de.nicolasmahn.momentum.domain.measurement.MeasurementStepDecimals
@@ -80,6 +86,10 @@ import de.nicolasmahn.momentum.domain.measurement.MeasurementRecord
  * the draft opened on. Whoever stores it decides against the records as they are at that moment,
  * so this screen never writes the state it was shown over one that changed meanwhile.
  *
+ * While today is open, a button under the chart answers someone who is away. Before a holiday is
+ * planned it leads to the Holidays page through [onPlanHoliday]; on a holiday that still asks for
+ * this measurement it stops that through [onNotDueOnHoliday], which says whether it was stored.
+ *
  * [initialDateKey] is a day a reminder asked about, opened once on arrival, which
  * [onInitialDateConsumed] acknowledges. It moves a screen nobody touched and never replaces a
  * number being typed.
@@ -94,9 +104,11 @@ internal fun MeasurementScreen(
     initialDateKey: String? = null,
     onInitialDateConsumed: () -> Unit = {},
     leave: LeaveGuard = LeaveGuard.None,
+    onPlanHoliday: (() -> Unit)? = null,
+    onNotDueOnHoliday: () -> Boolean = { false },
 ) {
     key(measurement.id) {
-        MeasurementDays(state, measurement, onDayChange, onStepChange, todayKey, initialDateKey, onInitialDateConsumed, leave)
+        MeasurementDays(state, measurement, onDayChange, onStepChange, todayKey, initialDateKey, onInitialDateConsumed, leave, onPlanHoliday, onNotDueOnHoliday)
     }
 }
 
@@ -110,6 +122,8 @@ private fun MeasurementDays(
     initialDateKey: String?,
     onInitialDateConsumed: () -> Unit,
     leave: LeaveGuard,
+    onPlanHoliday: (() -> Unit)?,
+    onNotDueOnHoliday: () -> Boolean,
 ) {
     val locale = currentLocale()
     val words = remember(measurement.id, measurement.label, measurement.unit, measurement.valuePolicy) { measurement.words() }
@@ -220,6 +234,9 @@ private fun MeasurementDays(
         measurementHistoryWindow(records, todayKey, historyRange, measurement.trendDays, measurement.valuePolicy)
     }
 
+    val dayOff = LocalDaysOff.current(draft.dateKey)
+    val dueOnHoliday = parseDateKey(draft.dateKey)?.let { measurement.whenAway.on(it) } != WhenAway.Excused
+
     ViewTheme(presentation.colors) {
         GuardUnsavedWork(draft.isDirty, leave, testTag = "measurement_discard")
         MomentumPanes(
@@ -236,7 +253,34 @@ private fun MeasurementDays(
                     range = historyRange,
                     onRangeChange = { historyRange = it },
                     colors = presentation.colors,
+                    emptyNote = when (dayOff) {
+                        DayOff.Away -> uiText(if (dueOnHoliday) R.string.measurement_away_due else R.string.measurement_away_not_due)
+                        DayOff.Sick -> uiText(R.string.measurement_sick_not_due)
+                        null -> words.noneLogged
+                    },
                 )
+                // The last thing on the screen, so nothing moves when today no longer needs it.
+                if (selectedLog == null && draft.dateKey == todayKey) {
+                    if (dayOff == null && onPlanHoliday != null) {
+                        MomentumButton(
+                            text = stringResource(R.string.measurement_plan_holiday),
+                            onClick = onPlanHoliday,
+                            modifier = Modifier.fillMaxWidth(),
+                            variant = MomentumButtonVariant.Quiet,
+                            icon = DayOff.Away.glyph,
+                            testTag = "measurement_plan_holiday",
+                        )
+                    } else if (dayOff == DayOff.Away && dueOnHoliday) {
+                        MomentumButton(
+                            text = stringResource(R.string.measurement_not_due_on_holiday),
+                            onClick = { error = if (onNotDueOnHoliday()) null else MeasurementScreenError.HolidayRuleFailed },
+                            modifier = Modifier.fillMaxWidth(),
+                            variant = MomentumButtonVariant.Quiet,
+                            icon = DayOff.Away.glyph,
+                            testTag = "measurement_not_due_on_holiday",
+                        )
+                    }
+                }
             },
         ) {
             Column(

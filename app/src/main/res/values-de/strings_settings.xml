@@ -97,7 +97,7 @@
     <string name="settings_timing_before_sleep">%1$d min vor dem Schlafen, spätestens %2$s · ohne Wecker %3$s</string>
 
     <string name="settings_holidays_title">Urlaub</string>
-    <string name="settings_holidays_note">Im Urlaub pausiert Gewicht, und Aktivität verlangt weniger Tage.</string>
+    <string name="settings_holidays_note">In den Einstellungen jeder Ansicht steht, ob sie im Urlaub weiter fällig ist.</string>
     <string name="settings_holiday_add">Urlaub hinzufügen</string>
     <string name="settings_holiday_error">Urlaub konnte nicht gespeichert werden</string>
     <!-- How many holiday or sick days a year holds. %1$d: the days; %2$d: the year -->

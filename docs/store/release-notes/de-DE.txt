@@ -4,7 +4,7 @@ Mos Zähne sind nur noch schlecht, solange das Putzen überfällig ist.
 
 „Farbe“ führt direkt zur Farbauswahl. Die Suche erkennt Tippfehler.
 
-Die Statistik zählt, was du an freien Tagen trotzdem machst.
+Gewicht führt jetzt zum Urlaub. Die Statistik zählt auch freie Tage.
 
 Tablets und Faltgeräte haben eine Seitenleiste.
 

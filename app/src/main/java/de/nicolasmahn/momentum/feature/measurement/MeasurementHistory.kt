@@ -91,6 +91,8 @@ internal fun MeasurementHistory(
     onRangeChange: ((MeasurementHistoryRange) -> Unit)? = null,
     /** The colors supplied by the measurement's view theme. */
     colors: ViewColors = LocalViewColors.current,
+    /** What the selected day says while it holds no value. */
+    emptyNote: UiText = words.noneLogged,
 ) {
     val motionEnabled = platformAnimationsEnabled()
     val selectedDay = window.days.firstOrNull { it.dateKey == selectedDateKey }
@@ -108,6 +110,7 @@ internal fun MeasurementHistory(
             colors = colors,
             motionEnabled = motionEnabled,
             words = words,
+            emptyNote = emptyNote,
         )
         MeasurementTrendChart(
             window = window,
@@ -136,12 +139,13 @@ private fun MeasurementSelectedValue(
     colors: ViewColors,
     motionEnabled: Boolean,
     words: MeasurementWords,
+    emptyNote: UiText,
 ) {
     // A day with no recorded value says so and invites the entry; it never borrows the trend's
     // number, which would read as a measurement that was never taken.
     val locale = currentLocale()
     val note = when {
-        value == null -> words.noneLogged
+        value == null -> emptyNote
         trendValue != null -> words.trend(trendValue)
         else -> null
     }?.resolve()

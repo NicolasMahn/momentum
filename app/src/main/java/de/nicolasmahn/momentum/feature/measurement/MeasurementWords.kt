@@ -21,6 +21,9 @@ internal enum class MeasurementScreenError {
     ChangedBeforeRemoval,
     RemovalFailed,
 
+    /** That it is not due on holiday could not be stored. */
+    HolidayRuleFailed,
+
     /** The measurement was deleted while its screen was open, so nothing was stored. */
     Deleted,
 }
@@ -68,6 +71,7 @@ internal data class MeasurementWords(
         MeasurementScreenError.SaveFailed -> uiText(R.string.measurement_error_save_failed)
         MeasurementScreenError.ChangedBeforeRemoval -> uiText(R.string.measurement_error_changed_before_delete)
         MeasurementScreenError.RemovalFailed -> uiText(R.string.measurement_error_delete_failed)
+        MeasurementScreenError.HolidayRuleFailed -> uiText(R.string.core_step_not_stored)
         MeasurementScreenError.Deleted -> uiText(R.string.measurement_error_deleted, name)
     }
 

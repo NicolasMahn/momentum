@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -18,6 +20,12 @@ import de.nicolasmahn.momentum.domain.compatibility.WeightMeasurementId
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
 import de.nicolasmahn.momentum.feature.weight.transcript
+import de.nicolasmahn.momentum.core.time.currentHabitDate
+import de.nicolasmahn.momentum.domain.holiday.DayRange
+import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.isExcusedOn
+import de.nicolasmahn.momentum.domain.measurement.MadeMeasurementWhenAway
+import de.nicolasmahn.momentum.domain.measurement.testWeightMeasurement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -83,5 +91,42 @@ class WeightRouteTest {
         assertEquals(emptyList<MeasurementLog>(), saved.last().measurementLogs)
         assertEquals(2, saved.size)
         assertEquals(2, answered.size)
+    }
+
+    /**
+     * Someone on holiday says so where they are asked to weigh themselves: the page opens with
+     * today chosen, Back returns to Weight, and a Weight still due on holiday can be let off there.
+     */
+    @Test
+    fun aHolidayIsPlannedFromWeightAndLetsItOff() {
+        val weight = testWeightMeasurement().copy(whenAway = MadeMeasurementWhenAway)
+        var state by mutableStateOf(AppState(measurements = listOf(weight)))
+        var schedule by mutableStateOf(HolidaySchedule())
+        compose.setContent {
+            WorkoutTrackerTheme {
+                MomentumApp(
+                    state = state,
+                    onStateChange = { state = it; true },
+                    onActivitySave = ActivitySaveNotExpected,
+                    holidaySchedule = schedule,
+                    onHolidayScheduleChange = { schedule = it; true },
+                )
+            }
+        }
+        fun click(tag: String) = compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        click("home_measurement_weight")
+        click("measurement_plan_holiday")
+        click("holiday_add")
+        assertEquals(listOf(DayRange(currentHabitDate(), currentHabitDate())), schedule.holidays)
+
+        compose.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("measurement_plan_holiday").assertDoesNotExist()
+        compose.onNodeWithTag("measurement_selected_note").assertTextEquals("On holiday, still due")
+
+        click("measurement_not_due_on_holiday")
+        compose.onNodeWithTag("measurement_selected_note").assertTextEquals("On holiday, not due")
+        compose.onNodeWithTag("measurement_not_due_on_holiday").assertDoesNotExist()
+        assertTrue(state.measurements.single().isExcusedOn(currentHabitDate(), schedule))
+        assertEquals(emptyList<MeasurementLog>(), state.measurementLogs)
     }
 }
