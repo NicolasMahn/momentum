@@ -34,6 +34,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
@@ -79,7 +80,7 @@ private object Tantrum : MoAct("angry_tantrum", MoOccasion.Angry, intensity = Mo
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val side = if (v.chance(50)) 1f else -1f
-        fumingMark(rig, 0.85f + 0.15f * pulse(t, 0.62f), side)
+        angerMark(rig.body.top, 0.85f + 0.15f * pulse(t, 0.62f), side)
         // Tongues of fire spit off his tip and burn away, over and over.
         for (index in 0..2) {
             val rise = cycle(t, 1.3f, offset = index * 0.33f)

@@ -92,11 +92,6 @@ private fun mix(a: MoEye, b: MoEye, x: Float): MoEye = a.copy(
 
 private fun Color.faded(share: Float): Color = copy(alpha = alpha * share.coerceIn(0f, 1f))
 
-/** The fuming mark beside his head, where the tantrum wears it. Too small to draw, it is left out. */
-private fun DrawScope.fuming(rig: MoRig, size: Float) {
-    if (size > 0.08f) angerMark(Offset(CENTRE + 74f, rig.body.top + 96f), size)
-}
-
 // Both burning bodies stand on the same feet, so the floor can know where they are without a rig.
 private fun footX(side: Float): Float = if (side < 0f) MoBodies.Tall.leftFootX else MoBodies.Tall.rightFootX
 
@@ -181,7 +176,7 @@ private object PacingARut : MoAct("angry_pacing_a_rut", MoOccasion.Angry, intens
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val pace = pace(t, v)
-        fuming(rig, 0.55f + 0.2f * glare(pace))
+        angerMark(rig.body.top, 0.55f + 0.2f * glare(pace))
         if (!pace.glares || pace.walked != null) return
         // Steam out of both shoulders, the bigger puff on the side he has run out of floor. It is
         // gone just before he walks on, however short the stop: cut off mid-air it would vanish.
@@ -274,14 +269,12 @@ private object CountingToTen : MoAct("angry_counting_to_ten", MoOccasion.Angry) 
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val count = count(t, v)
-        fuming(rig, mix(0.55f + 0.1f * pulse(t, 0.9f) + 0.25f * simmer(count), 1.1f, fury(count)))
+        angerMark(rig.body.top, mix(0.55f + 0.1f * pulse(t, 0.9f) + 0.25f * simmer(count), 1.1f, fury(count)))
         // One long breath out, drifting from his pursed mouth right off his belly, where white shows.
         val out = span((count.breath ?: return) * BREATH, 0.1f, 2.1f)
         if (out <= 0f || out >= 1f) return
         puff(rig.mouth + Offset(24f + 100f * out, 4f - 14f * out), 6f + 10f * out, MoPropWhite.faded(0.95f * (1f - out * out)))
     }
-
-    override val sparkles get() = false
 }
 
 /** Furious: his flare turns into thrust and lifts him off the floor, until he looks down and drops with a plop. */
@@ -374,10 +367,8 @@ private object LiftOff : MoAct("angry_lift_off", MoOccasion.Angry, intensity = M
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val c = loop(t)
-        fuming(rig, 0.85f * if (c < 0.60f) 1f - ease(span(c, 0.45f, 0.50f)) else ease(span(c, 0.80f, 0.90f)))
+        angerMark(rig.body.top, 0.85f * if (c < 0.60f) 1f - ease(span(c, 0.45f, 0.50f)) else ease(span(c, 0.80f, 0.90f)))
     }
-
-    override val sparkles get() = false
 }
 
 /** Annoyed: he glares with gritted teeth until a hiccup of fire escapes, claps a mitten over his mouth, and glares harder. */
@@ -441,7 +432,7 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val hic = hiccup(t, v)
-        fuming(rig, 0.8f * hic.glare)
+        angerMark(rig.body.top, 0.8f * hic.glare)
         tongueOfFire(rig, -hic.hand, span(hic.now, 0f, 0.7f), 21f)
         if (hic.double) tongueOfFire(rig, -hic.hand, span(hic.now, SECOND, SECOND + 0.6f), 14f)
     }
@@ -458,8 +449,6 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
             flameTongue(at, length * 0.74f, MoPropOrange.faded(fade), MoPropYellow.faded(fade))
         }
     }
-
-    override val sparkles get() = false
 }
 
 /** Sulking: he boots a pebble off one side of the picture, and it rolls back in from the other and bumps his foot. */
@@ -526,7 +515,7 @@ private object PebbleComesBack : MoAct("angry_pebble_comes_back", MoOccasion.Ang
         )
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = fuming(rig, 0.55f + 0.35f * kick(t, v).outrage)
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = angerMark(rig.body.top, 0.55f + 0.35f * kick(t, v).outrage)
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val kick = kick(t, v)
@@ -696,8 +685,6 @@ private object ShoutingHimselfEmpty : MoAct("angry_shouting_himself_empty", MoOc
             puff(rig.mouth + Offset(14f + 16f * sigh, -6f * sigh), 4f + 3f * sigh, MoPropWhite.faded(1f - sigh))
         }
     }
-
-    override val sparkles get() = false
 }
 
 internal val angryActs2: List<MoAct> = listOf(

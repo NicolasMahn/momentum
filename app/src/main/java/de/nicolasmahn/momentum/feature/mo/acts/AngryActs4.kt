@@ -155,7 +155,7 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
             listOf(MoPropSteel to MoPropGreyDark, MoPropTeal to MoPropTealDark, MoPropBlue to MoPropBlueDark),
             salt = 1,
         )
-        angerMark(Offset(CENTRE + 74f, rig.body.top + 96f), 0.75f + 0.1f * now.hit)
+        angerMark(rig.body.top, 0.75f + 0.1f * now.hit)
 
         val pan = panHand + Offset(inward * panFromHand.x, panFromHand.y)
         // The far end dips under the blow, turning about the hand that holds it.
@@ -188,8 +188,6 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
         }
         drawCircle(rig.palette.feet, 8f, spoonHand + Offset(0f, 1f))
     }
-
-    override val sparkles get() = false
 }
 
 /** Impatient: little flames off his own temper stomp in a ring round his feet, and he drills them, fists on his hips. */
@@ -283,13 +281,12 @@ private object HisTemperMarches : MoAct("angry_his_temper_marches", MoOccasion.A
     override fun DrawScope.world(t: Float, v: MoVariant) = marchers(t, v, near = false)
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        angerMark(Offset(CENTRE + 74f, rig.body.top + 96f), 0.65f)
+        angerMark(rig.body.top, 0.65f)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) = marchers(t, v, near = true)
 
     override val ownsTheFloor get() = true
-    override val sparkles get() = false
 }
 
 internal val angryActs4: List<MoAct> = listOf(

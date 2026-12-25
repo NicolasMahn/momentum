@@ -63,8 +63,11 @@ internal abstract class MoAct(
     /** True when the act fills the floor beside him, where the things he has neglected would lie. */
     open val ownsTheFloor: Boolean get() = false
 
-    /** False when Blazing's sparkles would fight with what the act puts in the air. */
-    open val sparkles: Boolean get() = true
+    /**
+     * False when Blazing's sparkles would fight with what the act puts in the air. Nobody sparkles
+     * while he fumes, and they would lie on the mark that says so.
+     */
+    open val sparkles: Boolean get() = occasion != MoOccasion.Angry
 
     /**
      * True for the one act of an activity that plays for as long as a timer runs: a quiet loop

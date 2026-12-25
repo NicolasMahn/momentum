@@ -5,20 +5,12 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.util.lerp
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
-import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
-import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
-import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
-import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
-import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
@@ -35,12 +27,12 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -52,42 +44,19 @@ import kotlin.math.sin
 
 /*
  * A task with the scale motif is open, part two: the scale stands beside him, and he does everything except step on it.
- * Its window stays blank in every act, because a number would be about a logged value.
  */
 
-private val scaleColours = listOf(
-    MoPropTeal to MoPropTealDark,
-    MoPropBlue to MoPropBlueDark,
-    MoPropPink to MoPropPinkDark,
-    MoPropPurple to MoPropPurpleDark,
-)
-
-// A thumbnail has to say "bathroom scale" at once, so the slab is as wide and as deep as the frame
-// allows beside him: about two fifths of his own width, the proportions of the app's own scale.
-private const val SCALE_WIDTH = 88f
-private const val SCALE_HEIGHT = 20f
-private const val SCALE_DROP = 6f
-
-/** The top face of the slab: what a toe pokes and a cloth is rubbed on. */
-private const val SCALE_TOP = FEET - SCALE_DROP - SCALE_HEIGHT
+/** The middle of the scale's top: what a cloth is rubbed on. */
+private const val SCALE_TOP = (SCALE_FRONT + SCALE_BACK) / 2f
 
 /** How far beside him it stands in every act: within reach, and its shadow still inside the frame. */
-private const val SCALE_OUT = 106f
+private const val SCALE_OUT = 112f
 
 /** The side of him the scale stands on: 1 is the viewer's right. */
 private fun scaleSide(v: MoVariant, percent: Int = 50): Float = if (v.chance(percent, salt = 1)) 1f else -1f
 
 /** Where the scale stands for [s], the side it is on. */
 private fun scaleX(s: Float) = CENTRE + s * SCALE_OUT
-
-/** The bathroom scale seen from the side, centred on [x], with its blank window [window] off centre. */
-private fun DrawScope.bathroomScale(x: Float, v: MoVariant, window: Float = 0f) {
-    val (colour, ledge) = v.of(scaleColours, salt = 2)
-    floorShadow(x, SCALE_WIDTH / 2f + 4f, MoPropShadow)
-    // Its ledge stands on the floor, which puts the face's top edge on SCALE_TOP.
-    chunk(Offset(x, FEET - SCALE_DROP / 2f - SCALE_HEIGHT / 2f), SCALE_WIDTH, SCALE_HEIGHT, colour, ledge, corner = 8f, drop = SCALE_DROP)
-    block(Offset(x + window, SCALE_TOP + 9f), 26f, 7f, MoPropCream, corner = 3f)
-}
 
 /** 0 before [from], 1 after [to], eased in between: one beat of a loop. The bounds are never equal. */
 private fun span(p: Float, from: Float, to: Float): Float = ease((p - from) / (to - from))
@@ -140,7 +109,7 @@ private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasio
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val s = scaleSide(v)
-        bathroomScale(scaleX(s), v, window = s * 12f)
+        bathroomScale(scaleX(s), v.of(ScaleColours, salt = 2))
         val admired = 1f - bent(phase(t))
         // Glints belong to the slab. The wiping hand can pass in front of them.
         sparkle(Offset(scaleX(s) - s * 30f, SCALE_TOP), 11f, max(pulse(t + 0.75f, 1.5f), admired), MoPropWhite)
@@ -157,7 +126,8 @@ private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasio
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = scaleSide(v)
         val hand = if (s > 0f) rig.rightHand else rig.leftHand
-        val cloth = v.of(listOf(MoPropYellow, MoPropMint, MoPropSky, MoPropCream), salt = 3)
+        // Not cream or white, which is the dial it lies on, nor orange, which is his hand.
+        val cloth = v.of(listOf(MoPropYellow, MoPropMint, MoPropSky), salt = 3)
         val bent = bent(phase(t))
         // He pinches the outer corner as he stands. The loose end falls beneath it.
         val corner = hand + Offset(s * 10f * bent, 7f)

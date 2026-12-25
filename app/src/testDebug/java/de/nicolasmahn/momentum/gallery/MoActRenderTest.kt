@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.gallery
 
 import android.graphics.Bitmap
+import de.nicolasmahn.momentum.domain.mo.MoNeglect
 import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
@@ -25,6 +26,8 @@ class MoActRenderTest {
     private val acts: List<MoAct> get() = MoActBook.filter { wanted(it.id) }
     private val close = System.getProperty("mo.acts.close")?.let { name -> MoCloseUp.entries.first { it.name.equals(name, ignoreCase = true) } } ?: MoCloseUp.Whole
 
+    private val teeth = System.getProperty("mo.acts.teeth")?.let(MoNeglect::valueOf)
+
     // Eight whole cells of 240 px make a sheet 1920 px wide, which is as much as a reviewer can
     // take in. A close-up is asked for to see more, so it keeps its full size.
     private val scale = if (close == MoCloseUp.Whole) 0.75f else 1f
@@ -35,7 +38,7 @@ class MoActRenderTest {
     @Test
     fun sheets() {
         assumeTrue(out != null)
-        acts.forEach { act -> save(moActSheet(act, act.reviewRows(), scale, close), "${act.id}.png") }
+        acts.forEach { act -> save(moActSheet(act, act.reviewRows(teeth = teeth), scale, close), "${act.id}.png") }
         File(out, "index.txt").writeText(acts.joinToString("\n") { "${it.id}\t${it.occasion}\t${it.intensity}\t${it.bodies.joinToString(",")}" })
     }
 
@@ -43,7 +46,7 @@ class MoActRenderTest {
     @Test
     fun variants() {
         assumeTrue(out != null)
-        acts.forEach { act -> save(moSheet(act.variantRows(), 0.5f, close), "${act.id}.png") }
+        acts.forEach { act -> save(moSheet(act.variantRows(teeth), 0.5f, close), "${act.id}.png") }
     }
 
     /**
@@ -61,7 +64,7 @@ class MoActRenderTest {
         not.forEach { File(out, "${it.id}.png").delete() }
         playing.forEach { act ->
             val states = act.states().filter { film.state == null || it == film.state }
-            save(moActSheet(act, states.map { state -> film.moments.map { MoActMoment(state, film.seed, it) } }, scale, close), "${act.id}.png")
+            save(moActSheet(act, states.map { state -> film.moments.map { MoActMoment(state, film.seed, it, teeth) } }, scale, close), "${act.id}.png")
         }
     }
 

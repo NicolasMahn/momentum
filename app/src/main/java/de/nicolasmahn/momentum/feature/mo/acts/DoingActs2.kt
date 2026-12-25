@@ -13,7 +13,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropLeaf
 import de.nicolasmahn.momentum.core.ui.theme.MoPropNavy
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
-import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
@@ -22,7 +21,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.domain.mo.MoSaveAct
 import de.nicolasmahn.momentum.feature.mo.CENTRE
-import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
@@ -34,12 +32,12 @@ import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.wave
 
 private object SpoonfulOfPeas : MoAct("doing_eating_spoonful_of_peas", MoOccasion.Doing, saveAct = MoSaveAct.Eating) {
     private fun lift(t: Float) = ease(pulse(t + 0.5f, 3.2f) * 1.2f)
@@ -141,17 +139,14 @@ private object StandOnTheScale : MoAct("doing_weighing_stand_on_the_scale", MoOc
     override val ownsTheFloor get() = true
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind) = moIdle(t, 0.55f).copy(
-        offset = Offset(0f, -14f),
+        // His toes point at us, so he stands behind the dial he reads.
+        offset = Offset(0f, -24f),
         mouth = MoMouth.Smile(width = 12f, depth = 10f),
     ).eyes(MoEye(gaze = Offset(0f, 0.8f * pulse(t + 0.8f, 4.6f))))
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        val at = Offset(CENTRE, FEET - 11f)
-        floorShadow(at.x, 80f, MoPropShadow)
-        chunk(at, 156f, 27f, v.of(BowlColours), MoPropTealDark, corner = 11f, drop = 4f)
-        block(at + Offset(0f, 3f), 31f, 10f, MoPropNavy, corner = 4f)
-        oval(at + Offset(0f, 3f), 11f, 3.5f, MoPropSilver)
-        limb(at + Offset(0f, 5f), at + Offset(-2f, 1f), MoPropNavy, 2f)
+        // The needle comes to rest in the first moment and only trembles after it.
+        bathroomScale(CENTRE, v.of(ScaleColours), width = 156f, press = 0.6f, needle = 0.5f + 0.03f * wave(t, 0.9f))
     }
 }
 

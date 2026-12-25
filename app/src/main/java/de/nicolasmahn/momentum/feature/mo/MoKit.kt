@@ -33,6 +33,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPaleLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoQueasyBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoQueasyLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoQueasyMiddle
@@ -52,6 +53,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -797,6 +799,42 @@ internal fun DrawScope.puff(centre: Offset, size: Float, colour: Color) {
     drawCircle(colour, size * 0.62f, centre + Offset(-size * 0.55f, size * 0.12f))
     drawCircle(colour, size * 0.8f, centre)
     drawCircle(colour, size * 0.58f, centre + Offset(size * 0.6f, size * 0.16f))
+}
+
+/**
+ * Steam off something hot: wavy strands that rise from [base] side by side and thin out. A [puff]
+ * says cloud, dust or thought. Beside a mug or a kettle it is a ball of cotton wool.
+ */
+internal fun DrawScope.steam(base: Offset, t: Float, strength: Float = 1f, height: Float = 44f, strands: Int = 2, colour: Color = MoPropWhite) {
+    for (strand in 0 until strands) {
+        val rise = cycle(t, 2.2f, offset = 0.45f + strand * 0.41f)
+        val foot = base + Offset((strand - (strands - 1) / 2f) * 15f, -height * 0.45f * rise)
+        val alpha = strength * min(1f, 5f * rise) * min(1f, 3f * (1f - rise))
+        val points = List(9) { step ->
+            val up = step / 8f
+            foot + Offset(sin((up * 1.4f + rise * 0.5f + strand * 0.3f) * 2f * PI.toFloat()) * height * 0.11f, -height * 0.62f * up)
+        }
+        polyline(colour.copy(alpha = colour.alpha * alpha), 5f, points)
+    }
+}
+
+/**
+ * His breath, blown from his [lips] toward [aim]: strokes that leave his mouth in a narrow fan. Air
+ * has to be seen leaving him. A puff that only appears where it lands belongs to nobody. The mouth
+ * that blows is an Oh or a Whistle, and [strength] runs from 0 to 1 with it.
+ */
+internal fun DrawScope.breath(lips: Offset, aim: Offset, t: Float, strength: Float, colour: Color = MoPropWhite) {
+    if (strength < 0.02f) return
+    val way = aim - lips
+    val far = way.getDistance().coerceAtLeast(1f)
+    for (streak in 0..2) {
+        val turn = (streak - 1) * 0.17f
+        val dir = Offset(way.x * cos(turn) - way.y * sin(turn), way.x * sin(turn) + way.y * cos(turn)) / far
+        val travel = cycle(t, 0.42f, offset = streak / 3f)
+        val swell = sin(travel * PI.toFloat()) * strength
+        val from = lips + dir * (10f + 0.62f * far * travel)
+        limb(from, from + dir * (6f + 14f * swell), colour.copy(alpha = colour.alpha * min(1f, 1.4f * swell)), 4f)
+    }
 }
 
 /** A drop of sweat, water or rain, falling point-up. */

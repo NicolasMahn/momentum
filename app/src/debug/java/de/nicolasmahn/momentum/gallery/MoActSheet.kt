@@ -17,7 +17,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import de.nicolasmahn.momentum.core.ui.theme.MomentumDarkBackground
 import de.nicolasmahn.momentum.core.ui.theme.MomentumDarkOnSurfaceVariant
+import de.nicolasmahn.momentum.domain.mo.MoNeglect
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
+import de.nicolasmahn.momentum.domain.mo.MoProp
 import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.feature.mo.BOX_HEIGHT
 import de.nicolasmahn.momentum.feature.mo.BOX_WIDTH
@@ -25,6 +27,7 @@ import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoLook
+import de.nicolasmahn.momentum.feature.mo.MoNeglectedDrawing
 import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoScene
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
@@ -32,8 +35,11 @@ import de.nicolasmahn.momentum.feature.mo.acts.bodyKind
 import de.nicolasmahn.momentum.feature.mo.boxPoint
 import de.nicolasmahn.momentum.feature.mo.drawMo
 
-/** One picture of an act: the state Mo is in, the variant it plays in, and the moment. */
-internal class MoActMoment(val state: MoState, val seed: Int, val seconds: Float)
+/**
+ * One picture of an act: the state Mo is in, the variant it plays in, and the moment. Neglected
+ * [teeth] take the place of whatever mouth the act draws, as they do on a phone.
+ */
+internal class MoActMoment(val state: MoState, val seed: Int, val seconds: Float, val teeth: MoNeglect? = null)
 
 /** One picture of Mo: how he looks, the moment, and what to write over it. */
 internal class MoShot(val look: MoLook, val seconds: Float, val label: String? = null)
@@ -106,7 +112,12 @@ internal fun moActSheet(act: MoAct, rows: List<List<MoActMoment>>, scale: Float 
     moSheet(rows.map { row -> row.map { MoShot(it.look(act), it.seconds) } }, scale, close)
 
 internal fun MoActMoment.look(act: MoAct): MoLook =
-    MoLook(state, frozen = act.occasion == MoOccasion.Frozen, scene = MoScene(act, MoVariant(seed)))
+    MoLook(
+        state = state,
+        neglect = listOfNotNull(teeth?.let { MoNeglectedDrawing(MoProp.LostTeeth, it) }),
+        frozen = act.occasion == MoOccasion.Frozen,
+        scene = MoScene(act, MoVariant(seed)),
+    )
 
 /**
  * The states an act can be seen in, brightest first. Blazing is his tightest box and adds the
@@ -118,8 +129,8 @@ internal fun MoAct.states(): List<MoState> = MoState.entries.reversed().filter {
  * The sheet an act is reviewed by: the top row in its brightest state in one variant, the bottom
  * row in its dimmest in another, so an act for the burning bodies is seen both tall and low.
  */
-internal fun MoAct.reviewRows(moments: List<Float> = ReviewMoments): List<List<MoActMoment>> =
-    listOf(states().first() to 1, states().last() to 7).map { (state, seed) -> moments.map { MoActMoment(state, seed, it) } }
+internal fun MoAct.reviewRows(moments: List<Float> = ReviewMoments, teeth: MoNeglect? = null): List<List<MoActMoment>> =
+    listOf(states().first() to 1, states().last() to 7).map { (state, seed) -> moments.map { MoActMoment(state, seed, it, teeth) } }
 
 // Uneven gaps, so a loop of any usual length is caught at different points of its cycle.
 internal val ReviewMoments = listOf(0f, 0.6f, 1.4f, 2.3f, 3.4f, 4.7f, 6.2f, 8.1f)
@@ -130,8 +141,8 @@ internal val ReviewMoments = listOf(0f, 0.6f, 1.4f, 2.3f, 3.4f, 4.7f, 6.2f, 8.1f
  * that the sheet never shows. With two dozen, a shape picked one time in four is missed by one act
  * in a thousand.
  */
-internal fun MoAct.variantRows(): List<List<MoShot>> = VariantSeeds.chunked(VARIANT_COLUMNS).mapIndexed { row, seeds ->
-    seeds.map { seed -> MoShot(MoActMoment(states().first(), seed, VariantMoments[row]).look(this), VariantMoments[row], "$seed") }
+internal fun MoAct.variantRows(teeth: MoNeglect? = null): List<List<MoShot>> = VariantSeeds.chunked(VARIANT_COLUMNS).mapIndexed { row, seeds ->
+    seeds.map { seed -> MoShot(MoActMoment(states().first(), seed, VariantMoments[row], teeth).look(this), VariantMoments[row], "$seed") }
 }
 
 private const val VARIANT_COLUMNS = 12

@@ -15,29 +15,29 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import de.nicolasmahn.momentum.core.ui.theme.MoColdInk
+import de.nicolasmahn.momentum.core.ui.theme.MoEyeWhite
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameLedge
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
+import de.nicolasmahn.momentum.core.ui.theme.MoFoam
+import de.nicolasmahn.momentum.core.ui.theme.MoGear
+import de.nicolasmahn.momentum.core.ui.theme.MoGloss
+import de.nicolasmahn.momentum.core.ui.theme.MoHusk
+import de.nicolasmahn.momentum.core.ui.theme.MoHuskCrack
+import de.nicolasmahn.momentum.core.ui.theme.MoHuskLedge
+import de.nicolasmahn.momentum.core.ui.theme.MoIce
+import de.nicolasmahn.momentum.core.ui.theme.MoIceDeep
+import de.nicolasmahn.momentum.core.ui.theme.MoIceLedge
+import de.nicolasmahn.momentum.core.ui.theme.MoIceShine
+import de.nicolasmahn.momentum.core.ui.theme.MoInk
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
 import de.nicolasmahn.momentum.core.ui.theme.MoRageBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoRageLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoRageMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoRageOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoShadow
-import de.nicolasmahn.momentum.core.ui.theme.MoColdInk
-import de.nicolasmahn.momentum.core.ui.theme.MoEyeWhite
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
-import de.nicolasmahn.momentum.core.ui.theme.MoStink
-import de.nicolasmahn.momentum.core.ui.theme.MoIceShine
-import de.nicolasmahn.momentum.core.ui.theme.MoIceLedge
-import de.nicolasmahn.momentum.core.ui.theme.MoIceDeep
-import de.nicolasmahn.momentum.core.ui.theme.MoIce
-import de.nicolasmahn.momentum.core.ui.theme.MoGear
-import de.nicolasmahn.momentum.core.ui.theme.MoFoam
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameLedge
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
-import de.nicolasmahn.momentum.core.ui.theme.MoGloss
-import de.nicolasmahn.momentum.core.ui.theme.MoHusk
-import de.nicolasmahn.momentum.core.ui.theme.MoHuskCrack
-import de.nicolasmahn.momentum.core.ui.theme.MoHuskLedge
-import de.nicolasmahn.momentum.core.ui.theme.MoInk
 import de.nicolasmahn.momentum.core.ui.theme.MoSlate
 import de.nicolasmahn.momentum.core.ui.theme.MoSlateGloss
 import de.nicolasmahn.momentum.core.ui.theme.MoSlateLedge
@@ -48,8 +48,8 @@ import de.nicolasmahn.momentum.core.ui.theme.MoTongue
 import de.nicolasmahn.momentum.core.ui.theme.MoTooth
 import de.nicolasmahn.momentum.core.ui.theme.MoToothRotten
 import de.nicolasmahn.momentum.core.ui.theme.MoToothStained
-import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.mo.MoNeglect
 import de.nicolasmahn.momentum.domain.mo.MoProp
 import de.nicolasmahn.momentum.domain.mo.MoSaveAct
@@ -59,8 +59,8 @@ import de.nicolasmahn.momentum.domain.mo.contentKey
 import de.nicolasmahn.momentum.domain.mo.figure
 import de.nicolasmahn.momentum.domain.mo.isFrozen
 import de.nicolasmahn.momentum.feature.mo.acts.MoScene
-import de.nicolasmahn.momentum.feature.mo.acts.moSessionScene
 import de.nicolasmahn.momentum.feature.mo.acts.bodyKind
+import de.nicolasmahn.momentum.feature.mo.acts.moSessionScene
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -535,7 +535,7 @@ private fun DrawScope.drawAngry(body: FlameBody, look: MoLook, seconds: Float) {
         }
         look.teethNeglect?.let { teeth(body.mouth, it, seconds) } ?: grittedTeeth(body.mouth)
 
-        angerMark(Offset(CENTRE + 74f, body.top + 96f), 0.85f + 0.15f * surge)
+        angerMark(body.top, 0.85f + 0.15f * surge)
     }
 
     // Tongues of fire spit off the tip and burn away, over and over.
@@ -588,17 +588,23 @@ internal fun DrawScope.grittedTeeth(centre: Offset) {
     }
 }
 
-/** The four little arcs that mean "fuming" in every cartoon. */
-internal fun DrawScope.angerMark(centre: Offset, size: Float) {
-    val reach = 15f * size
+/**
+ * The four little arcs that mean "fuming" in every cartoon, at the shoulder of his flame; [side] -1
+ * puts them on the left. They stand in the dark beside him, all of them: red on his red flame they
+ * are lost, and half on it they are a smudge on its edge. Too small to read, they are left out.
+ */
+internal fun DrawScope.angerMark(flameTop: Float, size: Float, side: Float = 1f) {
+    if (size < 0.08f) return
+    val centre = Offset(CENTRE + side * 105f, flameTop + 64f)
+    val reach = 17f * size
     for ((dx, dy) in listOf(-1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f)) {
         val corner = centre + Offset(dx * reach * 0.42f, dy * reach * 0.42f)
         curve(
             from = corner + Offset(dx * reach, 0f),
             control = corner + Offset(dx * reach * 0.12f, dy * reach * 0.12f),
             to = corner + Offset(0f, dy * reach),
-            colour = MoRageLedge,
-            width = 5.5f * size,
+            colour = MoRageMiddle,
+            width = 6.5f * size,
         )
     }
 }
@@ -630,15 +636,16 @@ internal fun DrawScope.teeth(centre: Offset, neglect: MoNeglect, seconds: Float,
             listOf(MoToothStained, MoTooth, MoTooth, MoToothStained, MoTooth)
         MoNeglect.Severe -> listOf(MoToothStained, null, MoToothRotten, MoToothStained, MoToothStained) to
             listOf(MoToothRotten, MoToothStained, null, MoToothStained, MoToothRotten)
-        MoNeglect.Dire -> listOf(null, MoToothRotten, null, null, MoToothStained) to
-            listOf(null, null, MoToothRotten, null, null)
+        // Two stumps above and one below. A rotten one is as dark as his mouth and would leave it empty.
+        MoNeglect.Dire -> listOf(null, MoToothStained, null, MoToothStained, null) to
+            listOf(null, null, MoToothStained, null, null)
     }
     val tooth = width / 5f
     clipPath(mouth) {
         upper.forEachIndexed { index, colour ->
             if (colour == null) return@forEachIndexed
-            // Rotten teeth stand crooked and short.
-            val short = if (colour == MoToothRotten) 0.72f else 1f
+            // Rotten teeth and the last stumps stand crooked and short.
+            val short = if (colour == MoToothRotten || (neglect == MoNeglect.Dire && index == 1)) 0.72f else 1f
             drawRoundRect(
                 colour,
                 Offset(left + index * tooth + 1f, top - 4f),
@@ -669,7 +676,8 @@ internal fun DrawScope.teeth(centre: Offset, neglect: MoNeglect, seconds: Float,
                 moveTo(x, y)
                 cubicTo(x + reach / 3f, y - reach / 3f, x - reach / 3f, y - reach * 2f / 3f, x, y - reach)
             }
-            drawPath(stink, MoStink.copy(alpha = 0.9f * (1f - rise)), style = Stroke(width = width / 14f, cap = StrokeCap.Round))
+            // Leaf green, since the pale green of a stink cloud cannot be seen on his yellow belly.
+            drawPath(stink, MoPropGrass.copy(alpha = 1f - rise * rise), style = Stroke(width = width / 11f, cap = StrokeCap.Round))
         }
     }
 }
@@ -701,11 +709,25 @@ private fun DrawScope.drawProps(look: MoLook, halfWidth: Float) {
         else -> 0
     }
     repeat(lost) { index ->
-        val x = halfWidth * (0.5f + index * 0.22f)
-        withTransform({ rotate(-28f + index * 70f, Offset(x, -6f)) }) {
-            drawRoundRect(MoTooth, Offset(x - 6f, -13f), Size(12f, 13f), CornerRadius(3.5f))
-        }
+        val x = halfWidth * 0.56f + index * 27f
+        withTransform({ rotate(-32f + index * 66f, Offset(x, -8f)) }) { lostTooth(Offset(x, -8f)) }
     }
+}
+
+/** A tooth that fell out. Its two roots are what make it one: without them it is a die or a lump of sugar. */
+private fun DrawScope.lostTooth(centre: Offset) {
+    val tooth = Path().apply {
+        moveTo(centre.x - 9f, centre.y - 5f)
+        cubicTo(centre.x - 9f, centre.y - 12f, centre.x - 3f, centre.y - 11f, centre.x, centre.y - 9f)
+        cubicTo(centre.x + 3f, centre.y - 11f, centre.x + 9f, centre.y - 12f, centre.x + 9f, centre.y - 5f)
+        cubicTo(centre.x + 9f, centre.y + 2f, centre.x + 7f, centre.y + 11f, centre.x + 4.5f, centre.y + 11f)
+        cubicTo(centre.x + 2f, centre.y + 11f, centre.x + 3f, centre.y + 3f, centre.x, centre.y + 3f)
+        cubicTo(centre.x - 3f, centre.y + 3f, centre.x - 2f, centre.y + 11f, centre.x - 4.5f, centre.y + 11f)
+        cubicTo(centre.x - 7f, centre.y + 11f, centre.x - 9f, centre.y + 2f, centre.x - 9f, centre.y - 5f)
+        close()
+    }
+    drawPath(tooth, MoTooth)
+    clipPath(tooth) { oval(centre + Offset(4f, -8f), 4f, 3f, MoToothStained) }
 }
 
 /** How far a prop reaches to either side of its middle, in its own units. */
@@ -749,9 +771,11 @@ private fun DrawScope.prop(prop: MoProp) {
             limb(Offset(-25f, -16f), Offset(25f, -16f), MoSlateGloss, 4f)
         }
         MoProp.Scale -> {
+            // Seen a little from above, as his real one is in the acts: from the side it is only a slab.
             drawRoundRect(MoSlateLedge, Offset(-25f, -9f), Size(50f, 9f), CornerRadius(4f))
-            drawRoundRect(MoSlate, Offset(-25f, -13f), Size(50f, 9f), CornerRadius(4f))
-            drawRoundRect(MoSlateGloss, Offset(-9f, -12f), Size(18f, 5f), CornerRadius(2f))
+            shape(MoSlate, -22f to -8f, -18f to -21f, 18f to -21f, 22f to -8f)
+            oval(Offset(0f, -12f), 10f, 5f, MoSlateGloss)
+            limb(Offset(0f, -9.5f), Offset(-4f, -14f), MoSlateLedge, 1.8f)
         }
         MoProp.None, MoProp.LostTeeth -> Unit
     }

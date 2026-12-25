@@ -89,17 +89,6 @@ private fun MoBody.onFlame(point: Offset, pose: MoPose): Offset {
     return Offset(point.x + pose.sway * height * height, point.y - pose.flare * height * height)
 }
 
-/** The fuming arcs, where the tantrum wears them; [side] -1 moves them to the left of his head. */
-internal fun DrawScope.fumingMark(rig: MoRig, size: Float, side: Float = 1f) {
-    // The low flame's gloss runs straight through the usual mark on his left temple.
-    val at = if (rig.body.kind == MoBodyKind.Low && side < 0f) {
-        Offset(CENTRE - 27f, rig.body.top + 82f)
-    } else {
-        Offset(CENTRE + side * 74f, rig.body.top + 96f)
-    }
-    angerMark(at, size)
-}
-
 /** A huff leaving his mouth to one [side], [gone] of the way to nothing. */
 private fun DrawScope.huff(rig: MoRig, side: Float, gone: Float) {
     if (gone <= 0f || gone >= 1f) return
@@ -181,7 +170,7 @@ private object HoldingItIn : MoAct("angry_holding_it_in", MoOccasion.Angry, inte
         val puffs = 2 + v.pick(2, salt = 2)
         val first = if (v.chance(50, salt = 3)) 1f else -1f
 
-        fumingMark(rig, 0.7f + 0.3f * pressure)
+        angerMark(rig.body.top, 0.7f + 0.3f * pressure)
         for (side in listOf(-1f, 1f)) {
             val vent = rig.body.onFlame(vent(rig.body, side), now)
             if (pressure > 0f) {
@@ -198,8 +187,6 @@ private object HoldingItIn : MoAct("angry_holding_it_in", MoOccasion.Angry, inte
             }
         }
     }
-
-    override val sparkles get() = false
 }
 
 /** He means to stand there with his arms crossed, but they are too short: the mittens slip apart, and he folds them again, harder. */
@@ -275,7 +262,7 @@ private object ArmsTooShort : MoAct("angry_arms_too_short", MoOccasion.Angry, in
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val huffAt = hold(v) + SLIP + GLARE
-        fumingMark(rig, 0.7f)
+        angerMark(rig.body.top, 0.7f)
         huff(rig, slipSide(v), span(at(t, v), huffAt + 0.1f, huffAt + 0.6f))
     }
 }
@@ -436,7 +423,7 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
             val out = Offset(tapper * cos(angle), -sin(angle))
             limb(tapHand + out * 18f, tapHand + out * 28f, MoPropWhite.copy(alpha = down), 4f)
         }
-        fumingMark(rig, 0.7f)
+        angerMark(rig.body.top, 0.7f)
     }
 }
 
@@ -538,7 +525,7 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
         chunk(Offset(x, BELL_BASE + 6f), 58f, 8f, MoPropGreyDark, MoPropCharcoal, corner = 4f, drop = 4f)
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = fumingMark(rig, 0.8f, side = -side(v))
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = angerMark(rig.body.top, 0.8f, side = -side(v))
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         // The ding: ticks flying off both sides of the dome, in front of the arm that would hide them.
@@ -630,8 +617,6 @@ private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) 
         val crackle = twitch(t, period = 0.7f, beat = 0.2f, offset = 0.1f) * charge
         sparkle(cloud + Offset(-s * size * 0.35f, size * 0.75f), 6f, 1f, MoPropYellow.copy(alpha = crackle))
     }
-
-    override val sparkles get() = false
 }
 
 internal val angryActs1: List<MoAct> = listOf(

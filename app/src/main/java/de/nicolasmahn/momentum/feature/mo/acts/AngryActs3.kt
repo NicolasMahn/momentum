@@ -49,7 +49,6 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
@@ -57,9 +56,10 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.fading
+import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -159,10 +159,8 @@ private object KettleInHisFist : MoAct("angry_kettle_in_his_fist", MoOccasion.An
         val wisp = cycle(t, 1.1f)
         puff(spout + Offset(s * 3f, -6f - 26f * wisp), 5f, MoPropWhite.copy(alpha = 0.5f * (1f - wisp)))
 
-        fumingMark(rig, 0.6f + 0.15f * burst, -s)
+        angerMark(rig.body.top, 0.6f + 0.15f * burst, -s)
     }
-
-    override val sparkles get() = false
 }
 
 /** It is late and he wants us to know: he jabs a mitten at a ringing alarm clock, over and over. */
@@ -259,7 +257,7 @@ private object LookAtThatClock : MoAct("angry_look_at_that_clock", MoOccasion.An
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        fumingMark(rig, 0.8f + 0.2f * jab(t), -side(v))
+        angerMark(rig.body.top, 0.8f + 0.2f * jab(t), -side(v))
     }
 
     override val ownsTheFloor get() = true
@@ -361,7 +359,7 @@ private object LittleVolcano : MoAct("angry_little_volcano", MoOccasion.Angry, i
         if (ash in 0f..1f) {
             puff(vent + Offset(34f + 10f * ash, 4f - 30f * ash), 9f + 6f * ash, MoPropGrey.copy(alpha = 0.8f * min(1f, ash * 8f) * (1f - ash)))
         }
-        angerMark(Offset(CENTRE + 74f, rig.body.top + 96f), 0.85f + 0.15f * erupt(since))
+        angerMark(rig.body.top, 0.85f + 0.15f * erupt(since))
     }
 
     /** One blob of his own fire, [u] of the way along its arc. It fades out high in the air, so nothing lands. */
@@ -390,7 +388,6 @@ private object LittleVolcano : MoAct("angry_little_volcano", MoOccasion.Angry, i
     private fun rock(v: MoVariant) = v.of(listOf(MoPropCharcoal, MoPropGreyDark, MoPropBrown), salt = 1)
 
     override val ownsTheFloor get() = true
-    override val sparkles get() = false
 }
 
 /** Furious: he rears back, lunges, and roars a jet of fire at nothing at all, then stands there smoking. */
@@ -499,10 +496,8 @@ private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, int
             val at = rig.mouth + Offset(s * (30f + 85f * u), 8f - 22f * u)
             puff(at, 7f + 9f * u, MoSmoke.copy(alpha = 0.9f * rest * min(1f, u * 6f) * (1f - u * u)))
         }
-        fumingMark(rig, 0.8f, -s)
+        angerMark(rig.body.top, 0.8f, -s)
     }
-
-    override val sparkles get() = false
 }
 
 /** So cross that tears come, but he is a flame: each one fizzes into steam before it is down his cheek. */
@@ -562,10 +557,8 @@ private object TooHotToCry : MoAct("angry_too_hot_to_cry", MoOccasion.Angry) {
                 fading(1f - w * w, Rect(at, size * 1.3f)) { puff(at, size, MoPropWhite) }
             }
         }
-        angerMark(Offset(CENTRE + 74f, rig.body.top + 96f), 0.75f)
+        angerMark(rig.body.top, 0.75f)
     }
-
-    override val sparkles get() = false
 }
 
 /** Mildly cross: arms crossed, lids low, foot tapping, he watches a cheerful snail take forever. */
@@ -622,7 +615,7 @@ private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity =
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        angerMark(Offset(CENTRE + 74f, rig.body.top + 96f), 0.6f + 0.1f * pulse(t, 2f))
+        angerMark(rig.body.top, 0.6f + 0.1f * pulse(t, 2f))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
