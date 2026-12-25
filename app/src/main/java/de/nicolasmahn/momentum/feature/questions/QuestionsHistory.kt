@@ -17,21 +17,19 @@ import de.nicolasmahn.momentum.core.ui.DayCover
 import de.nicolasmahn.momentum.core.ui.RecentDayCalendar
 import de.nicolasmahn.momentum.core.ui.RecentDayCalendarStyle
 import de.nicolasmahn.momentum.core.ui.blankDayStyle
-import de.nicolasmahn.momentum.domain.checklist.ViewHue
-import de.nicolasmahn.momentum.domain.questions.QuestionScale
+import de.nicolasmahn.momentum.domain.questions.QuestionsConfiguration
 import de.nicolasmahn.momentum.domain.questions.answerOn
 
 /**
- * The recent days of one questions view. A day is colored by its answer to the view's first
+ * The recent days of [view]. A day is colored by its answer to the view's first
  * question, so that question's tiles are the calendar's legend, and in the neutral of "Not sure"
- * where it has none; it shows one dot per question the view [asked], filled where it is answered.
+ * where it has none; it shows one dot per question the view asks, filled where it is answered.
  * [covers] are the days Mo's streak covered without an entry, by date key.
  */
 @Composable
 internal fun QuestionsHistory(
     window: QuestionsHistoryWindow,
-    asked: List<QuestionScale>,
-    hue: ViewHue,
+    view: QuestionsConfiguration,
     words: QuestionsWords,
     selectedDateKey: String?,
     todayKey: String,
@@ -40,7 +38,9 @@ internal fun QuestionsHistory(
     covers: Map<String, DayCover> = emptyMap(),
 ) {
     val resources = LocalResources.current
+    val asked = view.scales
     val first = asked.first()
+    val firstSteps = view.questions.first().answerSteps(view.hue)
     RecentDayCalendar(
         days = window.days,
         dateKey = QuestionsHistoryDay::dateKey,
@@ -51,7 +51,7 @@ internal fun QuestionsHistory(
             // An entry without an answer to the first question means "not sure", which is its own
             // grey; only a day with no entry at all stays empty.
             val step = day.entry?.let { entry ->
-                entry.answerOn(first)?.let { answerStep(hue, first.answerIds.indexOf(it), first.answerIds.size) } ?: NotSureStep
+                entry.answerOn(first)?.let { firstSteps[first.answerIds.indexOf(it)] } ?: NotSureStep
             }
             step?.let { RecentDayCalendarStyle(containerColor = it.fill, contentColor = it.ink) } ?: blankDayStyle()
         },

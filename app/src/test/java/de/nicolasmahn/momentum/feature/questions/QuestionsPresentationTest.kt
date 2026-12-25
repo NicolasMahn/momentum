@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import de.nicolasmahn.momentum.core.ui.theme.MomentumRamps
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.questions.AnswersPerQuestion
+import de.nicolasmahn.momentum.domain.questions.testQuestion
 import de.nicolasmahn.momentum.feature.checklist.ramp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,14 +18,14 @@ class QuestionsPresentationTest {
     fun fiveAnswersUseEveryStepOfTheirConfiguredHue() {
         assertEquals(
             MomentumRamps.Orange,
-            (0 until 5).map { answerStep(ViewHue.Orange, it, 5) },
+            (0 until 5).map { rampStep(ViewHue.Orange, it, 5) },
         )
     }
 
     /** Fewer answers are spread over the ramp's five steps: two take the first and the last. */
     @Test
     fun answersAreSpreadOverTheFiveSteps() {
-        fun places(count: Int) = (0 until count).map { ViewHue.Navy.ramp.indexOf(answerStep(ViewHue.Navy, it, count)) }
+        fun places(count: Int) = (0 until count).map { ViewHue.Navy.ramp.indexOf(rampStep(ViewHue.Navy, it, count)) }
         assertEquals(listOf(0, 4), places(2))
         assertEquals(listOf(0, 2, 4), places(3))
         assertEquals(listOf(0, 1, 3, 4), places(4))
@@ -36,7 +37,7 @@ class QuestionsPresentationTest {
     fun theAnswersOfEveryHueAreABrightnessScaleWithReadableDateText() {
         ViewHue.entries.forEach { hue ->
             AnswersPerQuestion.forEach { count ->
-                val steps = (0 until count).map { answerStep(hue, it, count) }
+                val steps = (0 until count).map { rampStep(hue, it, count) }
                 steps.zipWithNext().forEach { (lower, higher) ->
                     assertTrue("$hue: a later answer should read as a visibly brighter fill", higher.fill.luminance() > lower.fill.luminance())
                 }
@@ -44,6 +45,20 @@ class QuestionsPresentationTest {
                     assertTrue("$hue: calendar date text needs accessible contrast on every step", contrastRatio(step.fill, step.ink) >= 4.5f)
                 }
             }
+        }
+    }
+
+    /** An answer wears the color it was given, with a readable date in the calendar; the others keep the step of their place. */
+    @Test
+    fun anAnswersOwnColorReplacesItsStepAndLeavesTheOthers() {
+        val plain = testQuestion(answers = 3)
+        assertEquals((0 until 3).map { rampStep(ViewHue.Navy, it, 3) }, plain.answerSteps(ViewHue.Navy))
+
+        ViewHue.entries.forEach { hue ->
+            val colored = plain.copy(answers = plain.answers.mapIndexed { index, answer -> if (index == 1) answer.copy(hue = hue) else answer })
+            val steps = colored.answerSteps(ViewHue.Navy)
+            assertEquals(listOf(rampStep(ViewHue.Navy, 0, 3), hue.answerStep, rampStep(ViewHue.Navy, 2, 3)), steps)
+            assertTrue("$hue: calendar date text needs accessible contrast", contrastRatio(steps[1].fill, steps[1].ink) >= 4.5f)
         }
     }
 

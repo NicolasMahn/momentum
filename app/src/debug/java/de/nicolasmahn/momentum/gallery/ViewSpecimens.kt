@@ -86,7 +86,7 @@ import de.nicolasmahn.momentum.feature.questions.QuestionsWords
 import de.nicolasmahn.momentum.feature.questions.QuestionHelpDialog
 import de.nicolasmahn.momentum.feature.questions.presentedQuestions
 import de.nicolasmahn.momentum.feature.questions.QuestionsHistory
-import de.nicolasmahn.momentum.feature.questions.answerStep
+import de.nicolasmahn.momentum.feature.questions.answerSteps
 import de.nicolasmahn.momentum.domain.activity.activityRules
 import de.nicolasmahn.momentum.feature.logactivity.ActivityHistory
 import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
@@ -1211,11 +1211,12 @@ private const val FakeSaveMillis = 450L
 @Composable
 private fun EatingQualityScaleSpecimen() {
     val answers = DemoEatingQuestions.presentedQuestions().first().answers
+    val steps = DemoEatingQuestions.questions.first().answerSteps(DemoEatingQuestions.hue)
     SwatchGrid(
         swatches = answers.mapIndexed { index, answer ->
             GalleryColorRole(
                 name = answer.label.resolve(),
-                color = answerStep(DemoEatingQuestions.hue, index, answers.size).fill,
+                color = steps[index].fill,
             )
         },
         columns = 5,
@@ -1465,8 +1466,7 @@ private val eatingSpecimens: List<GallerySpecimen>
             var selectedDateKey by remember { mutableStateOf<String?>(FixtureTodayKey) }
             QuestionsHistory(
                 window = fixtureEatingWindow,
-                asked = DemoEatingQuestions.scales,
-                hue = DemoEatingQuestions.hue,
+                view = DemoEatingQuestions,
                 words = QuestionsWords(DemoEatingQuestions),
                 selectedDateKey = selectedDateKey,
                 todayKey = FixtureTodayKey,
