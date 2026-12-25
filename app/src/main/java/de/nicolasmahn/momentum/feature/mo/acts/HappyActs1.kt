@@ -59,7 +59,6 @@ import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
-import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
@@ -115,7 +114,7 @@ private fun DrawScope.band(colour: Color, width: Float, points: List<Offset>) {
 /** A finished day: he roasts a corn cob over his own tip, never past golden, and eats it off the stick. */
 private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, intensity = MoIntensity.Mild) {
     private val overTheFlame = MoArm(Offset(24f, -60f), bend = 0.3f)
-    private val atTheMouth = MoArm(Offset(-32f, 2f), bend = 0.5f)
+    private val atTheMouth = MoArm(Offset(-6f, 12f), bend = 0.5f)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -157,11 +156,11 @@ private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, inten
         val side = side(v)
         val down = lowered(c)
         val hand = if (side > 0f) rig.rightHand else rig.leftHand
-        val husk = v.chance(50, salt = 2)
+        val peeled = v.chance(50, salt = 2)
 
         // Beside the tip and above it, so the tip always shows. His tip leans right of where the rig puts it.
         val overTip = rig.tip + Offset(-3f + side * 35f, -24f)
-        val byMouth = rig.mouth + Offset(side * 26f, 4f)
+        val byMouth = rig.mouth + Offset(side * 42f, 6f)
         // It comes down in an arc round the outside of his eye, not across it.
         val outside = Offset(CENTRE + side * 160f, rig.mouth.y + 20f)
         val bitten = span(c, 0.72f, 0.80f)
@@ -172,9 +171,9 @@ private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, inten
         val along = at - hand
         val length = along.getDistance()
         if (length > 1f) {
-            // The stick shortens as it swings down because it then points at the viewer.
-            val butt = along / length * min(14f, length * 0.4f)
-            limb(hand - butt, at, MoPropWood, 5f)
+            // The stick shortens as it swings down because it then points at the viewer. Its end
+            // always shows under his mitten, so the cob is on a stick even when it is close to his hand.
+            limb(hand - along / length * 27f, at, MoPropWood, 6f)
             grippingMitten(rig, side)
         }
 
@@ -184,24 +183,22 @@ private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, inten
         if (size > 0.02f) {
             // The cob lies along the stick, which runs into its near end.
             val angle = atan2(along.y, along.x) * 180f / PI.toFloat()
-            withTransform({ rotate(angle, at) }) { cob(at, size, gold, husk) }
-        }
-        for (index in 0..1) {
-            val rise = cycle(t, 2.2f, offset = index * 0.5f)
-            // It fades in as well as out, so a curl never pops into being.
-            val steam = 0.5f * min(1f, rise * 5f) * (1f - rise) * (1f - down) * min(1f, gold * 2f)
-            puff(at + Offset((index - 0.5f) * 12f + sin(rise * 5f) * 3f, -24f - rise * 18f), 5f, MoPropWhite.copy(alpha = steam))
+            withTransform({ rotate(angle, at) }) { cob(at, size, gold, peeled) }
         }
     }
 
-    /** Drawn lying along +x from [at]; [gold] toasts it and [size] shrinks it while he eats. */
-    private fun DrawScope.cob(at: Offset, size: Float, gold: Float, husk: Boolean) {
+    /**
+     * Drawn lying along +x from [at]; [gold] toasts it and [size] shrinks it while he eats. The
+     * leaves folded back at its foot are what tells it from a sponge, [peeled] wide or close.
+     */
+    private fun DrawScope.cob(at: Offset, size: Float, gold: Float, peeled: Boolean) {
         val length = 48f * size
         val girth = 22f * size
         val centre = at + Offset(length * 0.3f, 0f)
-        if (husk) {
-            for (flap in listOf(-1f, 1f)) {
-                withTransform({ rotate(flap * 24f, at) }) { oval(at + Offset(4f * size, 0f), 14f * size, 6f * size, MoPropGreen) }
+        val foot = at - Offset(8f * size, 0f)
+        for (flap in listOf(-1f, 1f)) {
+            withTransform({ rotate(flap * if (peeled) 62f else 30f, foot) }) {
+                oval(foot + Offset(9f * size, 0f), 16f * size, 6.5f * size, if (flap < 0f) MoPropGreen else MoPropGreenDark)
             }
         }
         chunk(centre, length, girth, MoPropYellow, MoPropYellowDark, corner = girth * 0.48f, drop = 3f)
@@ -537,25 +534,30 @@ private object BeachBallOnTip : MoAct("happy_beach_ball_on_tip", MoOccasion.Happ
         val direction = if (v.chance(50, salt = 3)) 1f else -1f
         val spin = cycle(t, 4.5f) * TURN * direction
         val first = v.pick(wedges.size, salt = 1)
-        val pole = centre + Offset(cos(spin), sin(spin)) * (RADIUS * 0.4f)
-        drawCircle(MoPropWhite, RADIUS, centre)
-        clipPath(Path().apply { addOval(Rect(centre, RADIUS)) }) {
-            for (index in 0..2) {
-                val from = spin + index * TURN / 3f + TURN / 12f
-                val to = from + TURN / 6f
-                val wedge = Path().apply {
-                    moveTo(pole.x, pole.y)
-                    lineTo(pole.x + cos(from) * RADIUS * 3f, pole.y + sin(from) * RADIUS * 3f)
-                    lineTo(pole.x + cos(to) * RADIUS * 3f, pole.y + sin(to) * RADIUS * 3f)
-                    close()
-                }
-                drawPath(wedge, wedges[(first + index) % wedges.size])
-            }
-            // Its ledge: a darker sliver along the bottom, wherever the ball has spun to.
-            drawCircle(MoPropShadow, RADIUS, centre + Offset(0f, RADIUS * 1.75f))
-        }
-        drawCircle(MoPropWhite, RADIUS * 0.2f, pole)
+        beachBall(centre, RADIUS, spin, List(3) { wedges[(first + it) % wedges.size] })
     }
+}
+
+/** A beach ball turned by [spin] radians: three [wedges] of colour on white that meet beside its middle. */
+internal fun DrawScope.beachBall(centre: Offset, radius: Float, spin: Float, wedges: List<Color>) {
+    val pole = centre + Offset(cos(spin), sin(spin)) * (radius * 0.4f)
+    drawCircle(MoPropWhite, radius, centre)
+    clipPath(Path().apply { addOval(Rect(centre, radius)) }) {
+        for ((index, colour) in wedges.withIndex()) {
+            val from = spin + index * TURN / 3f + TURN / 12f
+            val to = from + TURN / 6f
+            val wedge = Path().apply {
+                moveTo(pole.x, pole.y)
+                lineTo(pole.x + cos(from) * radius * 3f, pole.y + sin(from) * radius * 3f)
+                lineTo(pole.x + cos(to) * radius * 3f, pole.y + sin(to) * radius * 3f)
+                close()
+            }
+            drawPath(wedge, colour)
+        }
+        // Its ledge: a darker sliver along the bottom, wherever the ball has spun to.
+        drawCircle(MoPropShadow, radius, centre + Offset(0f, radius * 1.75f))
+    }
+    drawCircle(MoPropWhite, radius * 0.2f, pole)
 }
 
 /** A finished day: a few balloons too many lift him just off the floor, and he looks down at the gap, delighted. */

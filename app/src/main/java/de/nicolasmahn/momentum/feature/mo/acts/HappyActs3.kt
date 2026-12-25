@@ -442,7 +442,7 @@ private object SeriousTriangle : MoAct("happy_serious_triangle", MoOccasion.Happ
         val poised = ease((bar - 0.72f) / 0.2f) * (1f - ease((bar - 0.97f) / 0.03f))
         val mitten = if (side > 0f) rig.leftHand else rig.rightHand
         val stick = Offset(side * 58f, 8f - 12f * poised)
-        limb(mitten - stick * 0.25f, mitten + stick, MoPropSteel, 4.5f)
+        limb(mitten, mitten + stick, MoPropSteel, 4.5f)
         grippingMitten(rig, side)
         grippingMitten(rig, -side)
 
