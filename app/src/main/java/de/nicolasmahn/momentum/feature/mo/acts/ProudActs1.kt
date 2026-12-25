@@ -325,7 +325,7 @@ private object LaurelHulaHoop : MoAct("proud_laurel_hula_hoop", MoOccasion.Proud
 
 /** At attention on the top step of a podium, dignified, except that the grin keeps getting out. */
 private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Proud, intensity = MoIntensity.Mild) {
-    private const val LEAK = 2f
+    private const val LEAK = 1.3f
 
     /**
      * How tall the top step is, and so how high he stands. A Blazing Mo is drawn at full size, and
@@ -354,9 +354,9 @@ private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Pr
         val gaze = when {
             // It is the medal that does it: he looks down at it, and there the grin is.
             building > 0.3f -> Offset(0f, 0.95f)
-            at < 0.6f -> Offset(glance * 0.7f, 0f)
-            at < LEAK -> Offset(0f, 0.1f)
-            else -> Offset(0f, -0.5f)
+            at < 0.1f || at >= 1.05f -> Offset(0f, -0.5f)
+            at < 0.4f -> Offset(glance * 0.7f, 0f)
+            else -> Offset(0f, 0.1f)
         }
         val hands = MoArm(Offset(-2f, 38f - 8f * k), bend = 0f)
         return moIdle(t, energy = 0.8f).copy(
@@ -364,10 +364,11 @@ private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Pr
             rightEye = MoEye(gaze = gaze),
             brows = if (browK > 0.2f) MoBrows(MoBrowKind.Raised, lift = 6f * browK) else MoBrows(MoBrowKind.Flat),
             mouth = when {
-                at < LEAK * 0.85f -> if (v.chance(40, salt = 3)) MoMouth.Beam else MoMouth.Grin(open = 0.9f)
-                building > 0.2f -> MoMouth.Smile(13f, 3f + 7f * building)
-                // The corners keep escaping him: a mouth held flat says he is bored up there.
-                else -> MoMouth.Smile(11f, 2.5f + 2.5f * wave(t, 0.7f))
+                at < 0.95f -> if (v.chance(40, salt = 3)) MoMouth.Beam else MoMouth.Grin(open = 0.9f)
+                at < 1.9f -> MoMouth.Flat(9f)
+                building > 0.4f -> MoMouth.Smile(12f, 3f + 6f * building)
+                // Dead straight, for as long as he can stand it: the longer, the funnier what gets out.
+                else -> MoMouth.Flat(12f)
             },
             leftArm = hands,
             rightArm = hands,
@@ -561,7 +562,7 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
 
     /** Leaning on it, tipping over it, a small overshoot the other way on the catch, and back. */
     private fun lean(u: Float) =
-        8f + 6f * span(u, 0.02f, 0.3f) - 21f * span(u, 0.38f, 0.5f) + 4f * span(u, 0.5f, 0.6f) + 11f * span(u, 0.88f, 1f)
+        14f + 6f * span(u, 0.02f, 0.3f) - 24f * span(u, 0.38f, 0.5f) + 4f * span(u, 0.5f, 0.6f) + 14f * span(u, 0.88f, 1f)
 
     private fun bowl(v: MoVariant): Pair<Float, Float> = when (v.pick(3, salt = 2)) {
         0 -> 56f to 72f
@@ -573,7 +574,7 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
      * He stands well off centre, because leaning swings his flame a long way over the cup: the shift
      * is what leaves the cup and the arm on it outside his silhouette.
      */
-    private const val ASIDE = 36f
+    private const val ASIDE = 38f
 
     private fun cupX(u: Float, side: Float) = CENTRE + side * (108f + slide(u))
 
