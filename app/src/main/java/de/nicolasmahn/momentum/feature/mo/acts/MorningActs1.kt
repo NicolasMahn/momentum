@@ -503,7 +503,7 @@ private object CatchingYawn : MoAct("morning_catching_yawn", MoOccasion.Morning)
     override val ownsTheFloor get() = true
 }
 
-/** Morning toe-touches on arms far too short: both mittens strain down and stop short, so he lifts a foot up to one instead. */
+/** Morning toe-touches on arms far too short: he strains over to one side, gives up, and lifts the foot to the mitten instead. */
 private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morning) {
     private const val HALF = 3.2f
 
@@ -529,23 +529,27 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val h = cycle(t, HALF)
         val d = side(t, v)
+        val e = strain(h)
+        val next = nextStrain(h)
         val g = foot(h, v)
-        val effort = max(strain(h), nextStrain(h))
-        val shoulderY = MoBodies.of(body).shoulderY
+        val effort = max(e, next)
+        // The side he strains toward: this one, and the other as the half ends.
+        val lean = d * e - d * next
 
-        // Both arms go straight down for his toes and stop short of them, with a gap that shows against
-        // the background. Leaning to one side for it instead, he looks as if he were losing his balance.
-        val gain = 5f * wave(t, 0.55f) + 1.5f * wave(t, 0.11f)
-        val straining = MoArm(Offset(-13f, 384f + gain - shoulderY), bend = 0.05f)
         // The mitten hangs where the toes will come, far enough out past his side that the tap happens
-        // against the background: on his silhouette the two are one orange blob.
-        val meeting = MoArm(Offset(31f, 362f - shoulderY), bend = 0.05f)
+        // against the background: on his silhouette the two are one orange blob. The lean does the
+        // straining, in little bounces, and the arm barely gains on it.
+        val low = 362f - MoBodies.of(body).shoulderY
+        val bounce = wave(t, 0.55f)
+        val tremble = 1.5f * wave(t, 0.11f)
         val balance = MoArm(Offset(44f, -4f + 4f * wave(t, 0.9f)), bend = 0.1f)
-        val working = mix(meeting, straining, effort)
-        val other = mix(balance, straining, effort)
+        val reaching = MoArm(Offset(31f + 3f * e, low + (6f + 3f * bounce + tremble) * e), bend = 0.05f)
+        val nextReaching = MoArm(Offset(34f, low + 6f + (3f * bounce + tremble) * next), bend = 0.05f)
+        val working = mix(reaching, balance, span(h, 0.78f, 0.90f))
+        val other = mix(balance, nextReaching, next)
         val leg = leg(g)
 
-        val glance = d * 0.7f * span(h, 0.45f, 0.55f) * (1f - span(h, 0.78f, 0.86f))
+        val glance = lean * 0.7f + d * 0.7f * span(h, 0.45f, 0.55f) * (1f - span(h, 0.78f, 0.86f))
         val down = MoEye(lid = -0.2f * effort, gaze = Offset(glance, 0.9f * max(effort, g)))
         val eye = if (g > 0.8f) MoEye(shape = MoEyeShape.Happy) else down
         return moIdle(t, energy = 0.9f).copy(
@@ -561,9 +565,10 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
             leftArm = if (d < 0f) working else other,
             rightArm = if (d > 0f) working else other,
             legs = if (d < 0f) MoLegs(left = leg) else MoLegs(right = leg),
-            tilt = d * 3f * g,
-            // Bending over is all he can do with no waist: he goes down and comes up with each try.
-            squash = wave(t, 3.2f) * 0.014f - (0.10f + 0.02f * wave(t, 0.55f)) * effort,
+            offset = Offset(-6f * lean, -6f * effort),
+            // With no waist to bend, he has to throw all of himself over to that side.
+            tilt = lean * (15f + 1.5f * bounce) + d * 3f * g,
+            squash = wave(t, 3.2f) * 0.014f - 0.07f * effort,
             shake = wave(t, 0.07f) * 1.2f * effort,
             blinks = effort < 0.5f,
         )
@@ -586,11 +591,12 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val h = cycle(t, HALF)
         val d = side(t, v)
-        val effort = max(strain(h), nextStrain(h))
-        val outside = v.of(listOf(1f, -1f), salt = 6)
+        val next = nextStrain(h)
+        val effort = max(strain(h), next)
+        val outside = if (next > 0f) -d else d
         for (index in 0..v.pick(2, salt = 3)) {
             val fly = cycle(t, 0.9f, offset = 0.2f + index * 0.5f)
-            val brow = Offset(CENTRE + outside * (78f + fly * 34f), rig.body.eyeY - 78f - fly * 30f)
+            val brow = Offset(CENTRE + outside * (76f + fly * 26f), rig.body.eyeY - 78f - fly * 30f)
             drop(brow, 7f * ease(fly / 0.12f), MoPropWater.copy(alpha = (1f - fly * fly) * effort))
         }
         // The kit moves a swung leg only half as far as its foot, so this joins the two again.
