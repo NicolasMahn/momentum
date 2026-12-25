@@ -1,20 +1,24 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameLedge
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBrown
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
-import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
@@ -34,6 +38,7 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
+import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -47,10 +52,9 @@ import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
-import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -75,8 +79,13 @@ private fun Offset.pair(): Pair<Float, Float> = x to y
 /** He carved a pumpkin with his own face on it and presents it: he is the candle inside. */
 private object CarvedHimself : MoAct("spooky_carved_himself", MoOccasion.Spooky, intensity = MoIntensity.Mild) {
     private const val LOOK_SECONDS = 4.6f
-    // High enough that the arm passes over the stem rather than through it.
-    private val present = MoArm(Offset(46f, -42f), bend = 0.1f)
+
+    /** How far he stands aside, so all of the pumpkin shows beside him. */
+    private const val ASIDE = 26f
+
+    /** Where the pumpkin's middle is, out to its side, and the crown his mitten rests on. */
+    private const val PUMPKIN_X = 112f
+    private const val CROWN_Y = 334f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) -1f else 1f
 
@@ -88,6 +97,12 @@ private object CarvedHimself : MoAct("spooky_carved_himself", MoOccasion.Spooky,
         val bounce = twitch(t, LOOK_SECONDS / 2f, beat = 0.45f, offset = 0.5f)
         val idle = moIdle(t)
         val eye = MoEye(gaze = Offset(s * 0.9f * atPumpkin, 0.55f * atPumpkin))
+        val shape = MoBodies.of(body)
+        // A mitten on its crown, on the near side of the stem, and staying there while he bounces.
+        val present = MoArm(
+            Offset(PUMPKIN_X - 20f + ASIDE - shape.shoulderHalf, CROWN_Y - shape.shoulderY + 4f * bounce),
+            bend = 0.35f,
+        )
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -95,44 +110,42 @@ private object CarvedHimself : MoAct("spooky_carved_himself", MoOccasion.Spooky,
             mouth = MoMouth.Grin(open = 0.5f),
             leftArm = if (s < 0f) present else MoArm.Hip,
             rightArm = if (s < 0f) MoArm.Hip else present,
-            tilt = s * 2f,
-            offset = Offset(0f, -4f * bounce),
-            squash = idle.squash + 0.02f * bounce,
+            offset = Offset(-s * ASIDE, -4f * bounce),
+            // Neither tilt nor stretch: his mitten lies on a thing that stands on the floor.
+            squash = 0f,
         )
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
-        val s = side(v)
-        // In front, so it overlaps the corner of his base instead of hiding behind it.
-        val c = Offset(CENTRE + s * 106f, FEET - 48f)
-        val (face, ledge) = v.of(
-            listOf(MoPropOrange to MoPropWood, MoPropGreen to MoPropGreenDark, MoPropPurple to MoPropPurpleDark),
-            salt = 2,
-        )
-        floorShadow(c.x, 54f, MoPropShadow)
-        oval(c + Offset(0f, 6f), 50f, 42f, ledge)
-        oval(c + Offset(-24f, 0f), 26f, 40f, face)
-        oval(c + Offset(24f, 0f), 26f, 40f, face)
-        oval(c, 32f, 42f, face)
+    override fun DrawScope.world(t: Float, v: MoVariant) {
+        val c = Offset(CENTRE + side(v) * PUMPKIN_X, FEET - 45f)
+        // No green one: with a smile and a stem that is an apple.
+        val (face, rib) = v.of(listOf(MoFlameMiddle to MoFlameLedge, MoPropPurple to MoPropPurpleDark), salt = 2)
+        floorShadow(c.x, 50f, MoPropShadow)
         shape(
-            v.of(listOf(MoPropGreenDark, MoPropBrown), salt = 4),
-            c.x - 7f to c.y - 40f, c.x + 7f to c.y - 40f, c.x + 16f to c.y - 52f, c.x + 6f to c.y - 54f,
+            v.of(listOf(MoPropGrass, MoPropWood), salt = 4),
+            c.x - 6f to c.y - 36f, c.x + 6f to c.y - 36f, c.x + 11f to c.y - 53f, c.x + 1f to c.y - 55f,
         )
-        carved(c, MoFlameBelly, v)
+        // Each rib lies on the darker edge of the one behind it, or five round shapes are one ball.
+        for ((dx, half) in listOf(-26f to 19f, 26f to 19f, -14f to 21f, 14f to 21f, 0f to 17f)) {
+            oval(c + Offset(dx, 3f), half + 1.5f, 41f, rib)
+            oval(c + Offset(dx, 0f), half, 39f, face)
+        }
+        carved(c, rib, MoFlameBelly, v)
         // The light breathes on moIdle's own sway period, so the pumpkin flickers with his flame. It
         // brightens rather than reddens: an orange flicker vanished on the orange pumpkin.
-        carved(c, MoPropCream.copy(alpha = 0.5f * (0.5f + 0.5f * wave(t, 2.9f))), v)
+        carved(c, null, MoPropCream.copy(alpha = 0.5f * (0.5f + 0.5f * wave(t, 2.9f))), v)
     }
 
-    /** The cut-out face, which is his: two big wide-set eyes and a small mouth. */
-    private fun DrawScope.carved(c: Offset, colour: Color, v: MoVariant) {
-        drawCircle(colour, 13f, c + Offset(-22f, -10f))
-        drawCircle(colour, 13f, c + Offset(22f, -10f))
-        when (v.pick(3, salt = 3)) {
-            0 -> curve(c + Offset(-16f, 10f), c + Offset(0f, 28f), c + Offset(16f, 10f), colour, 7f)
-            1 -> oval(c + Offset(0f, 18f), 15f, 9f, colour)
-            // Small and low, or it reads as a third eye.
-            else -> drawCircle(colour, 6.5f, c + Offset(0f, 21f))
+    /** The cut-out face, which is his: two big wide-set eyes and a small mouth. [rind] is the thickness it is cut through. */
+    private fun DrawScope.carved(c: Offset, rind: Color?, light: Color, v: MoVariant) {
+        for ((colour, edge) in listOfNotNull(rind?.let { it to 3f }, light to 0f)) {
+            for (side in listOf(-1f, 1f)) drawCircle(colour, 12f + edge, c + Offset(side * 20f, -9f - edge * 0.4f))
+            when (v.pick(3, salt = 3)) {
+                0 -> curve(c + Offset(-17f, 13f), c + Offset(0f, 29f), c + Offset(17f, 13f), colour, 7f + 2f * edge)
+                1 -> oval(c + Offset(0f, 18f), 15f + edge, 8f + edge, colour)
+                // Small and low, or it reads as a third eye.
+                else -> drawCircle(colour, 6.5f + edge, c + Offset(0f, 20f))
+            }
         }
     }
 
@@ -154,16 +167,17 @@ private object GhostWarmsItsHands : MoAct("spooky_ghost_warms_its_hands", MoOcca
         // He watches it while it is close and lets his eyes go back to us while it drifts off.
         val glance = ease(near * 1.6f - 0.3f)
         val eye = MoEye(gaze = Offset(s * 0.85f * glance, 0.35f * glance))
-        // The near arm is behind his guest all loop whatever it does, so the far one opens in welcome
-        // and the near one tucks in high enough that no mitten shows under the hem on the Low body.
+        // The far arm opens in welcome. The near one waves above his guest, straight and close to him:
+        // hanging it would be behind the sheet all loop, and further out it grows from the sheet.
         val welcome = MoArm(Offset(24f, 14f), bend = 0.3f)
-        val tucked = MoArm(Offset(-6f, 16f), bend = 0.75f)
+        val waving = MoArm(Offset(26f + 5f * wave(t, 1.05f), -58f), bend = 0.05f)
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
             mouth = MoMouth.Smile(width = 19f, depth = 16f),
-            leftArm = if (s < 0f) tucked else welcome,
-            rightArm = if (s < 0f) welcome else tucked,
+            leftArm = if (s < 0f) waving else welcome,
+            rightArm = if (s < 0f) welcome else waving,
+            offset = Offset(-s * 18f, 0f),
             tilt = s * (1f + 1.5f * near),
         )
     }
@@ -181,8 +195,8 @@ private object GhostWarmsItsHands : MoAct("spooky_ghost_warms_its_hands", MoOcca
         // Beside his belly on both bodies, well off the floor so it plainly floats, and under the
         // eyes of both; the foreground has no rig, so this is the one fixed number here.
         val g = Offset(
-            CENTRE + s * (108f + 8f * far) + wave(t, 0.07f) * 2.2f * far * burst,
-            338f + 4f * wave(t, 2.1f),
+            CENTRE + s * (116f + 7f * far) + wave(t, 0.07f) * 2.2f * far * burst,
+            352f + 4f * wave(t, 2.1f),
         )
         floorShadow(g.x, 20f, MoPropShadow.copy(alpha = 0.16f))
         sheet(g + Offset(0f, 6f), hem)
@@ -205,11 +219,6 @@ private object GhostWarmsItsHands : MoAct("spooky_ghost_warms_its_hands", MoOcca
             }
         }
         if (near <= 0.6f) drawCircle(MoPropInk, 3.5f, g + Offset(-s * 5f, 8f))
-
-        val chill = MoPropSky.copy(alpha = far * burst)
-        for (m in listOf(g + Offset(s * 32f, -18f), g + Offset(s * 35f, 4f))) {
-            curve(m + Offset(0f, -6f), m + Offset(s * 6f, 0f), m + Offset(0f, 6f), chill, 3f)
-        }
     }
 
     /** The sheet: a rounded dome with three scallops along its hem. */
@@ -264,7 +273,7 @@ private object BatAsleepOnHisArm : MoAct("spooky_bat_asleep_on_his_arm", MoOccas
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
         val (colour, dark) = v.of(
-            listOf(MoPropPurple to MoPropPurpleDark, MoPropPink to MoPropPinkDark, MoPropTeal to MoPropTealDark),
+            listOf(MoPropPurple to MoPropPurpleDark, MoPropGrey to MoPropGreyDark, MoPropTeal to MoPropTealDark),
             salt = 2,
         )
         val shoulder = Offset(CENTRE + s * rig.body.shoulderHalf, rig.body.shoulderY)
@@ -300,17 +309,20 @@ private object BatAsleepOnHisArm : MoAct("spooky_bat_asleep_on_his_arm", MoOccas
         }
         // Two scalloped wings, because a bat wrapped in a cloak is only a blob at thumbnail size.
         for (w in listOf(-1f, 1f)) {
-            val spread = if (w * wing > 0f) 1f + 0.2f * stretch else 1f
+            val spread = if (w * wing > 0f) 1f + 0.15f * stretch else 1f
             shape(
                 dark,
-                at(12f, w * 6f * spread).pair(),
-                at(25f, w * 19f * spread).pair(),
-                at(37f, w * 14f * spread).pair(),
-                at(47f, w * 20f * spread).pair(),
-                at(54f, w * 6f * spread).pair(),
+                at(17f, w * 5f * spread).pair(),
+                at(13f, w * 17f * spread).pair(),
+                at(21f, w * 27f * spread).pair(),
+                at(32f, w * 20f * spread).pair(),
+                at(41f, w * 25f * spread).pair(),
+                at(45f, w * 15f * spread).pair(),
+                at(55f, w * 14f * spread).pair(),
+                at(52f, w * 5f * spread).pair(),
             )
         }
-        oval(at(34f, 0f), 12f * scale, 21f * scale, colour)
+        oval(at(34f, 0f), 11f * scale, 20f * scale, colour)
         drawCircle(colour, 11f * scale, at(58f, 0f))
         for (w in listOf(-1f, 1f)) {
             // The ears point down: everything about him is upside down, and that is the joke.
@@ -405,13 +417,24 @@ private object SpiderDropsIn : MoAct("spooky_spider_drops_in", MoOccasion.Spooky
 }
 
 /**
- * His first ride on a broom: a hand's width off the floor, gripping the stick, grinning through it.
+ * His first ride on a broom: sat across the stick a hand's width off the floor, feet dangling, both
+ * mittens on it, and a grin that turns to gritted teeth whenever it dips.
  */
 private object LearnersBroom : MoAct(
     "spooky_learners_broom",
     MoOccasion.Spooky,
     bodies = setOf(MoBodyKind.Tall),
 ) {
+    /** The stick runs under him, along the bottom of his body, with its nose up a little. */
+    private const val STICK_Y = 387f
+    private const val NOSE_UP = 5f
+
+    /** Where his mittens hold it, out from his middle: past his silhouette, or there is no grip to see. */
+    private const val GRIP_X = 106f
+
+    /** Where he is and how he lies in the air, which the broom under him shares. */
+    private class Flight(val at: Offset, val tilt: Float)
+
     private fun bristleSide(v: MoVariant) = if (v.chance(50, salt = 1)) -1f else 1f
 
     private fun hover(v: MoVariant) = v.between(24f, 36f, salt = 3)
@@ -419,64 +442,92 @@ private object LearnersBroom : MoAct(
     private fun dip(t: Float, v: MoVariant) =
         twitch(t, v.of(listOf(3.9f, 4.8f, 5.7f), salt = 4), beat = 0.7f, offset = 0.5f)
 
-    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val b = bristleSide(v)
+    private fun flight(t: Float, v: MoVariant): Flight {
         val hover = hover(v)
         val dip = dip(t, v)
         // The lurch drops him most of the way to the floor, and never onto it.
         val height = hover + 4f * wave(t, 1.7f) - (hover - 7f) * dip
+        return Flight(
+            at = Offset(3f * wave(t, 2.6f) + wave(t, 0.08f) * 1.5f * dip, -height),
+            tilt = 3f * wave(t, 1.3f) * (1f - dip) - bristleSide(v) * 5f * dip,
+        )
+    }
+
+    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
+        val b = bristleSide(v)
+        val dip = dip(t, v)
+        val flight = flight(t, v)
+        val shape = MoBodies.of(body)
+        val idle = moIdle(t, energy = 1.3f)
         val lookDown = twitch(t, 2.4f, beat = 0.5f, offset = 0.3f)
-        // Wide enough that both mittens clear his silhouette and read as a grip on the stick.
-        val grip = MoArm(Offset(12f, 48f), bend = 0.3f)
+        val nose = GRIP_X * sin(NOSE_UP * PI.toFloat() / 180f)
+        fun grip(side: Float) = MoArm(Offset(GRIP_X - shape.shoulderHalf, STICK_Y - 1f + side * b * nose - shape.shoulderY), bend = 0.25f)
         val eye = MoEye(gaze = Offset(0f, 0.85f * lookDown), iris = 0.76f - 0.26f * dip, scale = 1f + 0.05f * dip)
-        return moIdle(t, energy = 1.3f).copy(
+        return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Raised, lift = 2f + 5f * dip),
             mouth = if (dip > 0.35f) MoMouth.Gritted else MoMouth.Grin(open = 0.8f),
-            leftArm = grip,
-            rightArm = grip,
-            armsInFront = true,
-            legs = MoLegs(MoLeg(swing = 5f * wave(t, 0.9f)), MoLeg(swing = 5f * wave(t + 0.45f, 0.9f))),
-            tilt = 3.5f * wave(t, 1.3f) * (1f - dip) + b * 5f * dip,
-            offset = Offset(3f * wave(t, 2.6f), -height),
-            flare = 6f + 10f * dip,
-            shake = wave(t, 0.08f) * 1.5f * dip,
+            leftArm = grip(-1f),
+            rightArm = grip(1f),
+            // His feet hang over the front of the stick and trail behind the ride.
+            legs = MoLegs(MoLeg(swing = -b * 5f + 4f * wave(t, 0.9f)), MoLeg(swing = b * 5f + 4f * wave(t + 0.45f, 0.9f))),
+            tilt = flight.tilt,
+            offset = flight.at,
+            sway = idle.sway + b * 20f,
+            flare = 10f * dip,
+            squash = 0f,
         )
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+    override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) {
         val b = bristleSide(v)
-        // The stick runs under him through both mittens, so it rises and lurches with him.
-        val y = rig.leftHand.y
+        // The night goes by beside him, or he is only hanging in the air.
+        clipRect(picture.left, picture.top, picture.right, picture.bottom) {
+            for ((index, y) in listOf(150f, 236f, 318f).withIndex()) {
+                val along = cycle(t, 1.3f, offset = index * 0.37f + 0.1f)
+                val x = picture.center.x + b * picture.width * 1.3f * (along - 0.5f)
+                limb(Offset(x, y), Offset(x - b * 30f, y), MoPropGreyDark, 4f)
+            }
+        }
+        val flight = flight(t, v)
+        withTransform({
+            translate(flight.at.x, flight.at.y)
+            rotate(flight.tilt, Offset(CENTRE, FEET))
+            scale(b, 1f, Offset(CENTRE, FEET))
+            rotate(NOSE_UP, Offset(CENTRE, STICK_Y))
+        }) { broom(t, v) }
+    }
+
+    /** The broom with its bristles to the right. */
+    private fun DrawScope.broom(t: Float, v: MoVariant) {
+        val y = STICK_Y
         val (bristle, bristleDark) = v.of(
             listOf(MoPropSand to MoPropWood, MoPropGold to MoPropGoldDark, MoPropPink to MoPropPinkDark),
             salt = 2,
         )
-        limb(Offset(CENTRE - b * 146f, y + 3f), Offset(CENTRE + b * 118f, y + 3f), MoPropWoodDark, 11f)
-        limb(Offset(CENTRE - b * 146f, y), Offset(CENTRE + b * 118f, y), MoPropWood, 11f)
-        shape(
-            bristleDark,
-            CENTRE + b * 114f to y - 4f, CENTRE + b * 144f to y - 20f,
-            CENTRE + b * 148f to y + 28f, CENTRE + b * 114f to y + 14f,
-        )
-        shape(
-            bristle,
-            CENTRE + b * 114f to y - 9f, CENTRE + b * 144f to y - 25f,
-            CENTRE + b * 148f to y + 23f, CENTRE + b * 114f to y + 9f,
-        )
-        limb(Offset(CENTRE + b * 120f, y - 6f), Offset(CENTRE + b * 142f, y - 13f), bristleDark, 3f)
-        limb(Offset(CENTRE + b * 120f, y + 5f), Offset(CENTRE + b * 142f, y + 12f), bristleDark, 3f)
-        block(Offset(CENTRE + b * 112f, y), 12f, 26f, v.of(listOf(MoPropPurple, MoPropTeal, MoPropRed), salt = 6), corner = 4f)
-        // His mittens go back on over the stick, so he is holding it and not hiding behind it.
-        mitten(rig, rig.leftHand, -1f)
-        mitten(rig, rig.rightHand, 1f)
+        limb(Offset(CENTRE - 144f, y + 3f), Offset(CENTRE + 118f, y + 3f), MoPropWoodDark, 11f)
+        limb(Offset(CENTRE - 144f, y), Offset(CENTRE + 118f, y), MoPropWood, 11f)
+        for ((dy, colour) in listOf(5f to bristleDark, 0f to bristle)) {
+            shape(
+                colour,
+                CENTRE + 116f to y - 9f + dy, CENTRE + 134f to y - 20f + dy, CENTRE + 152f to y - 24f + dy,
+                CENTRE + 147f to y + dy, CENTRE + 152f to y + 22f + dy, CENTRE + 134f to y + 19f + dy, CENTRE + 116f to y + 9f + dy,
+            )
+        }
+        for (side in listOf(-1f, 1f)) limb(Offset(CENTRE + 124f, y + side * 5f), Offset(CENTRE + 143f, y + side * 12f), bristleDark, 3f)
+        block(Offset(CENTRE + 116f, y), 11f, 25f, v.of(listOf(MoPropPurple, MoPropTeal, MoPropRed), salt = 6), corner = 4f)
         if (v.chance(35, salt = 5)) {
             for (i in 0..2) {
                 val fall = cycle(t, 1.6f, offset = i / 3f)
-                sparkle(Offset(CENTRE + b * (118f + 22f * fall), y + 14f + fall * 22f), 9f * (1f - fall), 1f, MoPropGold)
+                sparkle(Offset(CENTRE + 124f + 20f * fall, y + 26f + fall * 22f), 9f * (1f - fall), 1f, MoPropGold)
             }
         }
+    }
+
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        grippingMitten(rig, -1f)
+        grippingMitten(rig, 1f)
     }
 
     override val ownsTheFloor get() = true
@@ -535,7 +586,7 @@ private object WispCousins : MoAct("spooky_wisp_cousins", MoOccasion.Spooky, int
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val (colour, core) = colours(v)
         val hand = if (host(v) < 0f) rig.leftHand else rig.rightHand
-        wisp(hand + Offset(0f, -22f - 4f * pulse(t, 1.6f)), 16f, 12f + 4f * wave(t, 0.7f), colour, core)
+        wisp(hand + Offset(0f, -16f - 4f * pulse(t, 1.6f)), 50f, 4f * wave(t, 0.7f), colour, core)
     }
 
     /**
@@ -549,27 +600,14 @@ private object WispCousins : MoAct("spooky_wisp_cousins", MoOccasion.Spooky, int
             if ((sin(a) >= 0f) != inFront) continue
             val base = Offset(CENTRE + cos(a) * 132f, RING_Y + sin(a) * 16f)
             // The near ones come bigger, which is what turns a flat circle into a ring around him.
-            val size = (19f + 3f * sin(a)) * (1f + 0.08f * wave(t + i, 0.31f))
-            wisp(base, size, 14f + 4f * wave(t + i, 0.7f), colour, core)
+            val height = (56f + 8f * sin(a)) * (1f + 0.05f * wave(t + i, 0.31f))
+            wisp(base, height, 5f * wave(t + i, 0.7f), colour, core)
         }
     }
 
-    /** One will-o'-the-wisp: a small flame with a face, leaning right like his own tip. */
-    private fun DrawScope.wisp(base: Offset, size: Float, lean: Float, colour: Color, core: Color) {
-        withTransform({ rotate(lean, base) }) {
-            flameTongue(base, size, colour, core)
-            // The face is what keeps him a cousin and not a falling drop, so it is big and central.
-            drawCircle(MoPropInk, size * 0.24f, base + Offset(-size * 0.34f, -size * 0.92f))
-            drawCircle(MoPropInk, size * 0.24f, base + Offset(size * 0.34f, -size * 0.92f))
-            curve(
-                base + Offset(-size * 0.22f, -size * 0.52f),
-                base + Offset(0f, -size * 0.36f),
-                base + Offset(size * 0.22f, -size * 0.52f),
-                MoPropInk,
-                size * 0.09f,
-            )
-        }
-    }
+    /** One will-o'-the-wisp, swaying about its foot by [lean]. */
+    private fun DrawScope.wisp(base: Offset, height: Float, lean: Float, colour: Color, core: Color) =
+        withTransform({ rotate(lean, base) }) { littleFlame(base, height, colour, core) }
 
     override val sparkles get() = false
 }
