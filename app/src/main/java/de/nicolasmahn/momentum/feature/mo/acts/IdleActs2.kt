@@ -3,6 +3,7 @@ package de.nicolasmahn.momentum.feature.mo.acts
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -54,6 +55,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -63,7 +65,6 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -132,7 +133,7 @@ private object OhHello : MoAct("idle_oh_hello", MoOccasion.Idle, intensity = MoI
     }
 }
 
-/** A feather drifts down beside his face; he puffs it back up again, and his eyes never leave it. */
+/** A feather drifts down beside his face; he blows it back up again, and his eyes never leave it. */
 private object FeatherKeepUp : MoAct("idle_feather_keep_up", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     private const val FALL = 3f
     private const val PUFF = 0.6f
@@ -204,26 +205,27 @@ private object FeatherKeepUp : MoAct("idle_feather_keep_up", MoOccasion.Idle, in
         val at = at(t)
         val twice = twice(v)
         val feather = feather(t, v, rig.body)
-        if (at >= FALL) {
-            val from = rig.mouth + Offset(26f, 3f)
-            val to = Offset(rig.rightEye.x + FEATHER_OUT, rig.mouth.y + 4f)
-            for (index in 0..2) {
-                val k = (at - FALL) / PUFF * 1.6f - index * 0.3f
-                if (k > 0f && k < 1f) puff(mix(from, to, k), 10f + 7f * k, MoPropWhite.copy(alpha = 1f - k * k))
-            }
-        }
+        // From the ring of his whistling mouth, which purses to the right, to where the feather was caught.
+        breath(rig.mouth + Offset(12f, 4f), Offset(rig.rightEye.x + FEATHER_OUT, rig.mouth.y - 4f), t, strength = blow(at, twice))
         // It rocks as it falls and spins once on the way up, which lands it back on the rocking angle.
         val turn = if (at < FALL) 25f * cos(fallen(at, twice) * 6f * PI.toFloat()) else 25f + 360f * rise(at, twice)
         withTransform({ rotate(turn, feather) }) {
-            val vane = v.of(listOf(MoPropWhite, MoPropSky, MoPropPink, MoPropMint), salt = 1)
-            oval(feather, 13f, 27f, vane)
-            oval(feather + Offset(0f, -11f), 9f, 18f, vane)
-            // The spine reaches no further than the vane turned sideways, so a spin stays in the box.
-            limb(feather + Offset(0f, -23f), feather + Offset(0f, 30f), MoPropSand, 3.5f)
-            for (barb in listOf(-1f, 1f)) {
-                limb(feather + Offset(0f, 8f), feather + Offset(barb * 9f, -3f), MoPropSand, 2.5f)
-                limb(feather + Offset(0f, -5f), feather + Offset(barb * 8f, -14f), MoPropSand, 2.5f)
+            // Splits in the vane and a bare quill under it: with veins and a whole edge it is a leaf.
+            val vane = Path().apply {
+                moveTo(feather.x + 4f, feather.y - 31f)
+                relativeCubicTo(-14f, 5f, -21f, 21f, -18f, 33f)
+                relativeLineTo(8f, -4f)
+                relativeLineTo(-5f, 12f)
+                relativeQuadraticTo(3f, 8f, 10f, 9f)
+                relativeQuadraticTo(8f, -1f, 12f, -9f)
+                relativeLineTo(-8f, -2f)
+                relativeLineTo(11f, -7f)
+                relativeCubicTo(3f, -12f, 1f, -26f, -10f, -32f)
+                close()
             }
+            drawPath(vane, v.of(listOf(MoPropWhite, MoPropSky, MoPropPink, MoPropPurple), salt = 1))
+            // The quill reaches no further than the vane turned sideways, so a spin stays in the box.
+            curve(feather + Offset(2f, -20f), feather + Offset(-3f, 4f), feather + Offset(0f, 31f), MoPropSand, 3.5f)
         }
     }
 
@@ -458,8 +460,11 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
     // His base hides anything raised higher than this, and a foot nobody can see is no gesture at
     // all, so a lifted foot also swings out beside his base, and the snail is drawn in front of the
     // sole rather than under it.
-    private const val LIFT = 24f
+    private const val LIFT = 20f
     private const val ASIDE = 32f
+
+    /** How far he rises on the leg he stands on, which brings the leg of the lifted foot out from under him. */
+    private const val STRETCH = 5f
 
     // His feet are 62 apart, which is what times one foot against the other.
     private const val STRIDE = 62f
@@ -542,7 +547,10 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
             mouth = MoMouth.Smile(12f, 8f),
             leftArm = mix(MoArm.Down, balance, leftUp),
             rightArm = mix(MoArm.Down, balance, rightUp),
-            legs = if (direction > 0f) MoLegs(first, second) else MoLegs(second, first),
+            // Both feet stay as far off the floor as the snail needs; only he goes up.
+            legs = listOf(first, second).map { it.copy(lift = it.lift - STRETCH * up) }
+                .let { (one, two) -> if (direction > 0f) MoLegs(one, two) else MoLegs(two, one) },
+            offset = Offset(0f, -STRETCH * up),
             // He leans away from the foot in the air.
             tilt = 2f * direction * (firstRaised - secondRaised),
         )

@@ -17,6 +17,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoRageBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoRageMiddle
@@ -94,12 +95,17 @@ private object Tantrum : MoAct("angry_tantrum", MoOccasion.Angry, intensity = Mo
 
 /** Everything is done: he juggles sparks, and his eyes follow them. */
 private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy) {
+    private const val LAP = 2.4f
+
     private fun count(v: MoVariant) = 3 + v.pick(2)
 
+    /** How far round spark [share] of the way through the pattern is. The first frame has one at its highest. */
+    private fun round(t: Float, share: Float = 0f) = cycle(t, LAP, offset = 0.25f + share)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val turn = cycle(t, 2.4f) * 2f * PI.toFloat()
+        val turn = round(t) * 2f * PI.toFloat()
         val look = Offset(-cos(turn) * 0.8f, -abs(sin(turn)))
-        val beat = 2.4f / count(v)
+        val beat = LAP / count(v)
         return moIdle(t, energy = 1.4f).copy(
             leftEye = MoEye(gaze = look),
             rightEye = MoEye(gaze = look),
@@ -114,7 +120,7 @@ private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy)
         val colour = v.of(listOf(MoPropGold, MoPropOrange, MoPropYellow), salt = 1)
         val total = count(v)
         for (index in 0 until total) {
-            val lap = cycle(t, 2.4f, offset = index.toFloat() / total) * 2f
+            val lap = round(t, share = index.toFloat() / total) * 2f
             val returning = lap >= 1f
             val flight = if (returning) lap - 1f else lap
             val from = if (returning) rig.rightHand else rig.leftHand
@@ -123,7 +129,9 @@ private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy)
             val crest = rig.tip.y - if (returning) 22f else 55f
             val arc = 4f * flight * (1f - flight)
             val at = Offset(base.x, base.y - 8f - (base.y - crest) * arc)
-            sparkle(at, 14f, 1f, colour)
+            // Bigger than the ones that hang about a happy Mo, with a hot core: these are things he throws.
+            sparkle(at, 21f, 1f, colour)
+            sparkle(at, 9f, 1f, MoPropWhite)
         }
     }
 
@@ -291,8 +299,8 @@ private object Whistling : MoAct("idle_whistling", MoOccasion.Idle, intensity = 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val look = Offset(0.7f, -0.5f + 0.3f * sin(t * 0.9f))
         return moIdle(t).copy(
-            leftEye = MoEye(gaze = look, lidDrop = 0.18f),
-            rightEye = MoEye(gaze = look, lidDrop = 0.18f),
+            leftEye = MoEye(gaze = look, lidDrop = 0.25f),
+            rightEye = MoEye(gaze = look, lidDrop = 0.25f),
             mouth = MoMouth.Whistle,
             leftArm = MoArm.Hip,
             tilt = 2f * wave(t, 1.6f),
@@ -305,7 +313,8 @@ private object Whistling : MoAct("idle_whistling", MoOccasion.Idle, intensity = 
             val rise = cycle(t, 2.7f, offset = index * 0.33f)
             // They leave from beside him, clear of his face, and drift up and away.
             val head = Offset(rig.rightEye.x + 66f + rise * 22f + sin(rise * 6f + index) * 5f, rig.mouth.y - 10f - rise * 150f)
-            val fade = colour.copy(alpha = ease(rise * 12f) * (1f - rise * rise))
+            // Each keeps its colour until just before it is gone: half faded it is lost in the dark.
+            val fade = colour.copy(alpha = ease(rise * 12f) * (1f - ease((rise - 0.8f) / 0.2f)))
             oval(head, 7f, 5.5f, fade)
             limb(head + Offset(6f, 0f), head + Offset(6f, -22f), fade, 3.5f)
             limb(head + Offset(6f, -22f), head + Offset(15f, -17f), fade, 3.5f)
