@@ -14,9 +14,11 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropLeaf
+import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
+import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
@@ -48,6 +50,7 @@ import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -59,8 +62,8 @@ import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
-import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -322,7 +325,7 @@ private object LaurelHulaHoop : MoAct("proud_laurel_hula_hoop", MoOccasion.Proud
 
 /** At attention on the top step of a podium, dignified, except that the grin keeps getting out. */
 private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Proud, intensity = MoIntensity.Mild) {
-    private const val LEAK = 1.3f
+    private const val LEAK = 2f
 
     /**
      * How tall the top step is, and so how high he stands. A Blazing Mo is drawn at full size, and
@@ -349,9 +352,11 @@ private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Pr
         val building = span(at, period - 1.2f, period)
         val glance = if (v.chance(50, salt = 2)) 1f else -1f
         val gaze = when {
-            at < 0.1f || at >= 1.05f -> Offset(0f, -0.5f)
-            at < 0.4f -> Offset(glance * 0.7f, 0f)
-            else -> Offset(0f, 0.1f)
+            // It is the medal that does it: he looks down at it, and there the grin is.
+            building > 0.3f -> Offset(0f, 0.95f)
+            at < 0.6f -> Offset(glance * 0.7f, 0f)
+            at < LEAK -> Offset(0f, 0.1f)
+            else -> Offset(0f, -0.5f)
         }
         val hands = MoArm(Offset(-2f, 38f - 8f * k), bend = 0f)
         return moIdle(t, energy = 0.8f).copy(
@@ -359,10 +364,10 @@ private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Pr
             rightEye = MoEye(gaze = gaze),
             brows = if (browK > 0.2f) MoBrows(MoBrowKind.Raised, lift = 6f * browK) else MoBrows(MoBrowKind.Flat),
             mouth = when {
-                at < 0.95f -> if (v.chance(40, salt = 3)) MoMouth.Beam else MoMouth.Grin(open = 0.9f)
-                at < 1.9f -> MoMouth.Flat(9f)
-                building > 0.5f -> MoMouth.Smile(12f, 3f + 5f * building)
-                else -> MoMouth.Flat(12f)
+                at < LEAK * 0.85f -> if (v.chance(40, salt = 3)) MoMouth.Beam else MoMouth.Grin(open = 0.9f)
+                building > 0.2f -> MoMouth.Smile(13f, 3f + 7f * building)
+                // The corners keep escaping him: a mouth held flat says he is bored up there.
+                else -> MoMouth.Smile(11f, 2.5f + 2.5f * wave(t, 0.7f))
             },
             leftArm = hands,
             rightArm = hands,
@@ -390,6 +395,29 @@ private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Pr
         step(CENTRE - 100f, 86f, 30f, colour, ledge)
         step(CENTRE + 100f, 86f, 18f, colour, ledge)
         step(CENTRE, 150f, STEP, colour, ledge)
+        star(Offset(CENTRE, FEET - STEP / 2f + 7f), 14f, MoPropGold)
+    }
+
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val medal = rig.mouth + Offset(0f, 47f)
+        for (side in listOf(-1f, 1f)) {
+            val from = Offset(CENTRE + side * (rig.body.shoulderHalf - 5f), rig.body.shoulderY - 10f)
+            curve(from, Offset(CENTRE + side * 52f, medal.y - 6f), medal - Offset(0f, 14f), MoPropBlueDark, 13f)
+            curve(from, Offset(CENTRE + side * 52f, medal.y - 6f), medal - Offset(0f, 14f), MoPropBlue, 5f)
+        }
+        chunk(medal, 36f, 36f, MoPropGold, MoPropGoldDark, corner = 18f)
+        drawCircle(MoPropYellow, 12.5f, medal - Offset(0f, 2f))
+        star(medal - Offset(0f, 2f), 9f, MoPropGoldDark)
+    }
+
+    /** A five-pointed star: the winner's mark, since nothing in his world has a number on it. */
+    private fun DrawScope.star(centre: Offset, radius: Float, colour: Color) {
+        val points = (0 until 10).map { index ->
+            val angle = -TAU / 4f + TAU * index / 10f
+            val out = radius * if (index % 2 == 0) 1f else 0.45f
+            (centre.x + out * cos(angle)) to (centre.y + out * sin(angle))
+        }
+        shape(colour, *points.toTypedArray())
     }
 
     override val ownsTheFloor get() = true
@@ -400,9 +428,17 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
     private const val LOOP = 6f
     private const val RADIUS = 24f
 
+    /** The outline of the cloth he polishes with, hanging from his mitten. */
+    private val CLOTH = listOf(
+        Offset(-12f, -9f), Offset(0f, -11f), Offset(12f, -9f), Offset(17f, 16f),
+        Offset(23f, 38f), Offset(5f, 26f), Offset(-14f, 42f), Offset(-19f, 14f),
+    )
+
     private fun clock(t: Float) = cycle(t, LOOP, offset = 0.12f)
 
     private fun holdSide(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
+
+    private fun rubSpeed(v: MoVariant) = v.between(11f, 16f, salt = 3)
 
     private fun rubbing(c: Float) = span(c, 0.06f, 0.11f) * (1f - span(c, 0.55f, 0.58f))
 
@@ -423,7 +459,7 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
         val shape = MoBodies.of(body)
         val g = glint(c)
         val h = huff(c)
-        val speed = v.between(11f, 16f, salt = 3)
+        val speed = rubSpeed(v)
         val k = coin(shape.mouth)
         // High on the coin's face, so the mitten reads as a hand working on it and not as a hole in it.
         val onCoin = MoArm(
@@ -431,7 +467,7 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
             bend = 0.5f,
         )
         val hover = MoArm(reachTo(shape, -hold, k + Offset(-hold * 48f, -22f)), bend = 0.4f)
-        val away = mix(MoArm.Out, hover, span(c, 0.69f, 0.76f))
+        val away = mix(MoArm(Offset(34f, -2f), bend = 0.3f), hover, span(c, 0.69f, 0.76f))
         val polishing = mix(if (c < 0.3f) hover else away, onCoin, rubbing(c))
         // The holding mitten cups the lower edge, so the two arms mirror each other round the coin.
         val holding = MoArm(reachTo(shape, hold, k + Offset(hold * 20f, 14f)), bend = 0.6f)
@@ -485,17 +521,27 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
             flameTongue(k + Offset(0f, 16f), 12f, MoFlameOuter, MoPropYellow)
         }
 
+        // His breath mists the gold, and the cloth wipes it clear again.
+        val mist = if (h >= 0f) ease(h) else 1f - span(c, 0.1f, 0.24f)
+        if (c < 0.24f || h >= 0f) drawCircle(MoPropWhite.copy(alpha = 0.55f * mist), RADIUS, k)
+        cloth(if (hold < 0f) rig.rightHand else rig.leftHand, 9f * sin(t * rubSpeed(v)) * rubbing(c), v)
+
         // The kit drew both mittens under the coin, and two mittens on it is the whole gesture: one
         // cups its lower edge, the other rides on top, so the polishing one is drawn last.
         mitten(rig, if (hold < 0f) rig.leftHand else rig.rightHand, hold)
         mitten(rig, if (hold < 0f) rig.rightHand else rig.leftHand, -hold)
 
-        if (h >= 0f) {
-            val from = rig.mouth + Offset(hold * 8f, 12f)
-            puff(mix(from, k, ease(h)), 6f + 5f * h, MoPropWhite.copy(alpha = 0.7f * (1f - h)))
-        }
+        breath(rig.mouth + Offset(0f, 2f), k + Offset(0f, 18f), t, bump(h, 0f, 1f))
         val glintColour = v.of(listOf(MoPropWhite, MoPropMoon, MoPropSky), salt = 2)
         sparkle(k + Offset(hold * 18f, -18f), 46f * g, 1f, glintColour)
+    }
+
+    /** His cloth. Its free end trails the rubbing by [swing]: that, and its folds, say it is cloth. */
+    private fun DrawScope.cloth(hand: Offset, swing: Float, v: MoVariant) {
+        val (colour, fold) = v.of(listOf(MoPropSky to MoPropBlue, MoPropMint to MoPropTeal, MoPropPink to MoPropPinkDark), salt = 5)
+        val rag = CLOTH.map { hand + it + Offset(swing * (it.y / 40f).coerceAtLeast(0f), 0f) }
+        drawPath(softOutline(rag), colour)
+        for (end in listOf(rag[4], rag[5], rag[6])) limb(mix(hand, end, 0.5f), mix(hand, end, 0.85f), fold, 2.5f)
     }
 }
 
@@ -515,7 +561,7 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
 
     /** Leaning on it, tipping over it, a small overshoot the other way on the catch, and back. */
     private fun lean(u: Float) =
-        13f + 6f * span(u, 0.02f, 0.3f) - 26f * span(u, 0.38f, 0.5f) + 4f * span(u, 0.5f, 0.6f) + 16f * span(u, 0.88f, 1f)
+        8f + 6f * span(u, 0.02f, 0.3f) - 21f * span(u, 0.38f, 0.5f) + 4f * span(u, 0.5f, 0.6f) + 11f * span(u, 0.88f, 1f)
 
     private fun bowl(v: MoVariant): Pair<Float, Float> = when (v.pick(3, salt = 2)) {
         0 -> 56f to 72f
@@ -527,7 +573,7 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
      * He stands well off centre, because leaning swings his flame a long way over the cup: the shift
      * is what leaves the cup and the arm on it outside his silhouette.
      */
-    private const val ASIDE = 29f
+    private const val ASIDE = 36f
 
     private fun cupX(u: Float, side: Float) = CENTRE + side * (108f + slide(u))
 

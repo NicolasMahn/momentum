@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
@@ -15,14 +16,11 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropLeaf
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
-import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
@@ -60,16 +58,17 @@ import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.OUTER_FLAME
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.body
+import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.quadTo
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -109,7 +108,7 @@ private val AKIMBO = MoArm(Offset(2f, 32f), bend = 0.9f)
 /** A spotlight finds him: he tests it with a step to the side, it follows, and he basks in it. */
 private object IsThatLightForMe : MoAct("proud_is_that_light_for_me", MoOccasion.Proud, intensity = MoIntensity.Mild) {
     private const val LOOP = 9f
-    private const val STEP = 34f
+    private const val STEP = 42f
 
     private fun c(t: Float) = cycle(t, LOOP, offset = 0.6f)
 
@@ -156,22 +155,23 @@ private object IsThatLightForMe : MoAct("proud_is_that_light_for_me", MoOccasion
         )
     }
 
-    override fun DrawScope.world(t: Float, v: MoVariant) {
-        val tint = v.of(listOf(MoPropMoon, MoPropYellow, MoPropSky), salt = 2)
+    override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) {
+        // Only warm light: a cold beam at this strength is a grey board standing behind him.
+        val tint = v.of(listOf(MoPropYellow, MoPropGold), salt = 2)
         // The light is the same step played late, so it always trails him and always comes home.
         val lag = v.between(0.4f, 0.7f, salt = 4)
         val x = CENTRE + first(v) * STEP * stepOut(c(t - lag))
-        // The lamp hangs just above a Blazing Mo's picture and inside every other state's, so the
-        // beam always has something to come from.
-        val lamp = Offset(if (lampSide(v) > 0f) 250f else -20f, -50f)
+        // The lamp is always in the picture, however little of the sky his state shows, so the beam
+        // has something to come from.
+        val lamp = Offset(if (lampSide(v) > 0f) 246f else -16f, max(picture.top + 26f, -50f))
         val beam = Path().apply {
             moveTo(lamp.x, lamp.y)
-            lineTo(x + 114f, FEET - 5f)
-            lineTo(x - 114f, FEET - 5f)
+            lineTo(x + 104f, FEET - 5f)
+            lineTo(x - 104f, FEET - 5f)
             close()
         }
-        drawPath(beam, tint.copy(alpha = 0.2f))
-        oval(Offset(x, FEET - 5f), 120f, 11f, tint.copy(alpha = 0.45f))
+        drawPath(beam, tint.copy(alpha = 0.26f))
+        oval(Offset(x, FEET - 5f), 110f, 11f, tint.copy(alpha = 0.5f))
         threadFromAbove(lamp, MoPropGreyDark, 5f)
         withTransform({ rotate(atan2(lamp.x - x, FEET - 5f - lamp.y) * 180f / PI.toFloat(), lamp) }) {
             block(lamp, 36f, 28f, MoPropCharcoal, corner = 9f)
@@ -237,8 +237,9 @@ private object TheLimpFlag : MoAct("proud_the_limp_flag", MoOccasion.Proud) {
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val top = poleTop(v)
         floorShadow(POLE, 24f, MoPropShadow)
-        limb(Offset(POLE, FEET - 8f), Offset(POLE, top), MoPropWood, 6f)
-        oval(Offset(POLE, FEET - 5f), 22f, 9f, MoPropGrass)
+        limb(Offset(POLE, FEET - 14f), Offset(POLE, top), MoPropWood, 6f)
+        // Set in a stone: a pole that comes out of a patch of green is a hole on a golf course.
+        chunk(Offset(POLE, FEET - 8f), 42f, 16f, MoPropGrey, MoPropGreyDark, corner = 5f)
 
         val fly = fly(c(t), v)
         val angle = mix(80f, 0f, fly) * PI.toFloat() / 180f
@@ -270,15 +271,9 @@ private object TheLimpFlag : MoAct("proud_the_limp_flag", MoOccasion.Proud) {
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val c = c(t)
         val blowing = during(c, 0.12f, 0.32f, edge = 0.03f)
-        if (blowing <= 0f) return
         // held draws in his own space, and he stands 22 to the left of the pole's.
-        val cloth = Offset(POLE + 22f + 4f, poleTop(v) + 6f + HEIGHT / 2f)
-        for (index in 0..2) {
-            val p = cycle(t, 0.5f, offset = index / 3f)
-            // Out of the pursed mouth and under his right eye, never over it.
-            val at = quad(rig.mouth + Offset(14f, 5f), rig.mouth + Offset(70f, 18f), cloth, p)
-            puff(at, 7f + 7f * p, MoPropWhite.copy(alpha = 0.95f * ease(p / 0.15f) * (1f - p) * blowing))
-        }
+        val cloth = Offset(POLE + 22f + 4f, poleTop(v) + 12f + HEIGHT / 2f)
+        breath(rig.mouth + Offset(9f, 4f), cloth, t, blowing)
     }
 
     override val ownsTheFloor get() = true
@@ -402,12 +397,17 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
 
     private fun top(v: MoVariant) = v.between(42f, 50f, salt = 4)
 
+    private fun pumps(v: MoVariant) = 2 + v.pick(3, salt = 3)
+
+    /** The squeeze of each pump, from 0 to 1 and back. */
+    private fun pump(c: Float, v: MoVariant) = if (c < 0.5f) pulse(c / 0.5f * pumps(v), 1f) else 0f
+
     /** How far through the sparkle's moment at the top he is, from 0 to 1. */
     private fun atTheTop(c: Float) = ((c - 0.5f) / 0.18f).coerceIn(0f, 1f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val c = c(t)
-        val pumps = 2 + v.pick(3, salt = 3)
+        val pumps = pumps(v)
         val m = (c / 0.5f).coerceAtMost(1f) * pumps
         val within = m - floor(m)
         // Each pump lifts the tip one step, and it sags a little before the next one.
@@ -419,7 +419,7 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
         val strain = (c / 0.5f) * (1f - ramp(c, 0.47f, 0.52f))
         val flexed = max(1f - ramp(c, 0.68f, 0.85f), ramp(c, 0.95f, 1f))
         val shakeOut = during(c, 0.84f, 0.96f, edge = 0.03f)
-        val pump = if (c < 0.5f) pulse(within, 1f) else 0f
+        val pump = pump(c, v)
         fun arm(side: Float) = mix(
             MoArm(Offset(4f + side * wave(t, 0.12f) * 6f * shakeOut, 36f - 4f * shakeOut), bend = 0.1f),
             MoArm(Offset(34f + wave(t, 0.09f) * 2f * strain, -52f - 6f * pump), bend = 0.9f),
@@ -458,6 +458,12 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val c = c(t)
+        val pose = pose(t, v, rig.body.kind)
+        val flexed = max(1f - ramp(c, 0.68f, 0.78f), ramp(c, 0.97f, 1f))
+        for ((side, arm) in listOf(-1f to pose.leftArm, 1f to pose.rightArm)) {
+            if (arm !== MoArm.Hip) biceps(rig, arm, side, flexed * (0.75f + 0.25f * pump(c, v)))
+        }
+
         val k = atTheTop(c)
         if (k > 0f && k < 1f) {
             val colour = v.of(listOf(MoPropGold, MoPropWhite, MoPropYellow, MoPropSky), salt = 2)
@@ -467,10 +473,24 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
                 sparkle(rig.tip + Offset(side * (20f + 30f * k), -8f - 10f * k), 9f, ramp(k, 0f, 0.2f) * (1f - k), colour)
             }
         }
-        val p = (c - 0.68f) / 0.17f
-        if (p > 0f && p < 1f) {
-            puff(rig.mouth + Offset(32f + 26f * p, 6f - 8f * p), 8f + 6f * p, MoPropWhite.copy(alpha = 0.75f * ramp(p, 0f, 0.15f) * (1f - p)))
-        }
+        val out = during(c, 0.68f, 0.85f, edge = 0.03f)
+        breath(rig.mouth + Offset(0f, 4f), rig.mouth + Offset(112f, 26f), t, out)
+    }
+
+    /** The muscle on top of a raised upper arm. It is what makes two fists in the air a flex. */
+    private fun DrawScope.biceps(rig: MoRig, arm: MoArm, side: Float, size: Float) {
+        if (size < 0.1f) return
+        val shoulder = Offset(CENTRE + side * rig.body.shoulderHalf, rig.body.shoulderY)
+        val middle = lerp(shoulder, elbow(rig.body, arm, side), 0.52f)
+        val round = 17f * size
+        drawCircle(rig.palette.limb, round, middle - Offset(0f, 12f * size))
+        curve(
+            middle + Offset(-side * round * 0.5f, -12f * size - round * 0.5f),
+            middle + Offset(0f, -12f * size - round * 0.95f),
+            middle + Offset(side * round * 0.5f, -12f * size - round * 0.45f),
+            rig.palette.gloss,
+            4f * size,
+        )
     }
 
     override val sparkles get() = false
@@ -489,9 +509,9 @@ private object TheUnbrokenChain : MoAct("proud_the_unbroken_chain", MoOccasion.P
         val g = tug(t, v)
         val showing = ramp(g, 0.1f, 0.4f)
         val eye = MoEye(gaze = Offset(0f, 0.9f * (1f - showing)))
-        // Held out past his sides: a mitten inside his silhouette cannot be seen holding anything, and
-        // the chain would read as a necklace draped on him.
-        val arm = MoArm(Offset(6f + 8f * g, 22f + 12f * g), bend = 0.3f)
+        // Held up past his sides and strung across his belly like a garland: lower down, or behind his
+        // mittens, it is a belt or a hoop round his waist.
+        val arm = MoArm(Offset(22f + 10f * g, -4f + 24f * g), bend = 0.3f)
         val idle = moIdle(t)
         return idle.copy(
             leftEye = eye,
@@ -509,75 +529,80 @@ private object TheUnbrokenChain : MoAct("proud_the_unbroken_chain", MoOccasion.P
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val g = tug(t, v)
-        val (one, other) = v.of(
-            listOf(MoPropPink to MoPropSky, MoPropYellow to MoPropTeal, MoPropPurple to MoPropGreen, MoPropOrange to MoPropBlue),
+        val colours = v.of(
+            listOf(
+                listOf(MoPropPink, MoPropSky, MoPropYellow),
+                listOf(MoPropPurple, MoPropGreen, MoPropCream),
+                listOf(MoPropTeal, MoPropPink, MoPropCream),
+                listOf(MoPropBlue, MoPropGreen, MoPropPink),
+            ),
             salt = 1,
         )
-        val links = 5 + 2 * v.pick(3, salt = 2)
-        val middle = links / 2
-        val golden = v.chance(40, salt = 4)
-        // The ends hang from below his mittens, so the chain is plainly held and not growing out of him.
-        val left = rig.leftHand + Offset(0f, 7f)
-        val right = rig.rightHand + Offset(0f, 7f)
-        val control = (left + right) / 2f + Offset(5f * wave(t, 3.2f), 2f * mix(22f, 6f, g))
-        val spacing = (right - left).getDistance() / (links - 1)
-        val stroke = Stroke((spacing * 0.3f).coerceIn(4.5f, 6.5f))
+        val links = 11 + 2 * v.pick(2, salt = 2)
+        val left = rig.leftHand + Offset(0f, 4f)
+        val right = rig.rightHand + Offset(0f, 4f)
+        val lowest = Offset(CENTRE + 3f * wave(t, 3.2f), rig.mouth.y + mix(60f, 50f, g))
+        val control = lowest * 2f - (left + right) / 2f
+        val spacing = 1.08f * (right - left).getDistance() / (links - 1)
 
-        // Each flat link passes behind its neighbours at the bottom and in front at the top.
+        // Every second loop is turned across the one before it. It passes in front of its neighbours'
+        // upper edge and behind their lower one, which is what hooks them into each other.
         for (pass in 0..2) {
-            val standing = pass == 1
             for (index in 0 until links) {
-                if ((index % 2 == 1) != standing) continue
+                val across = index % 2 == 1
+                if (across != (pass == 1)) continue
                 val u = index.toFloat() / (links - 1)
                 val at = quad(left, control, right, u)
                 val tangent = lerp(control - left, right - control, u)
-                val degrees = atan2(tangent.y, tangent.x) * 180f / PI.toFloat()
-                val colour = if (golden && index == middle) MoPropGold else if (index % 2 == 0) one else other
-                // Even five links must span the full distance between his hands when he pulls.
-                val rx = spacing * if (standing) 0.48f else 0.76f
-                val ry = (spacing * if (standing) 0.6f else 0.42f).coerceAtMost(if (standing) 20f else 13f)
-                rotate(degrees, at) {
-                    val corner = at - Offset(rx, ry)
-                    val size = Size(rx * 2f, ry * 2f)
-                    if (standing) drawOval(colour, corner, size, style = stroke)
-                    else drawArc(colour, if (pass == 0) 0f else 180f, 181f, false, corner, size, style = stroke)
+                rotate(atan2(tangent.y, tangent.x) * 180f / PI.toFloat(), at) {
+                    loop(at, spacing, across, colours[index % colours.size], half = pass)
                 }
             }
         }
         grippingMitten(rig, -1f)
         grippingMitten(rig, 1f)
-        if (g > 0f) sparkle(quad(left, control, right, 0.5f) + Offset(0f, -4f), 16f, g, MoPropWhite)
+        if (g > 0f) sparkle(lowest, 20f, g, MoPropWhite)
+    }
+
+    /** One loop of paper: the inside of the strip shows as a darker line along the band. */
+    private fun DrawScope.loop(at: Offset, spacing: Float, across: Boolean, colour: Color, half: Int) {
+        val radius = if (across) Offset(spacing * 0.46f, spacing * 0.62f) else Offset(spacing * 0.86f, spacing * 0.5f)
+        val corner = at - radius
+        val size = Size(radius.x * 2f, radius.y * 2f)
+        val band = Stroke(7f)
+        if (across) drawOval(colour, corner, size, style = band)
+        else drawArc(colour, if (half == 0) 0f else 180f, 181f, false, corner, size, style = band)
     }
 
     override val sparkles get() = false
 }
 
-/** He holds the hero pose of the little gold statue of himself beside him, and keeps peeking to check it. */
+/** He holds the hero pose of the gold statue of himself on its column, and keeps peeking to check it. */
 private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOccasion.Proud, intensity = MoIntensity.Mild) {
-    /** How big the cast is next to him. A third of his height still leaves it plainly a statuette. */
-    private const val CAST = 0.3f
+    /** How big the cast is next to him. A third of his height still leaves it plainly a statue of him. */
+    private const val CAST = 0.36f
+
+    /**
+     * Where the statue's feet are. Up here he is narrow, so there is room for all of it
+     * beside him; on the floor it would stand half behind his belly.
+     */
+    private const val PLINTH = 290f
 
     /** What one arm does in the day's hero pose. The statue holds the same one. */
-    private enum class Hero { Up, Flex, Hip }
+    private enum class Hero { Up, Hip }
 
     /** -1 when the statue stands on the viewer's left, 1 on the right. */
     private fun statueSide(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
-    /** The hero pose of the day: 0 one arm up and one on the hip, 1 a double flex, 2 both up. */
-    private fun heroPose(v: MoVariant) = v.pick(3, salt = 1)
+    /**
+     * The two stand like a picture and its mirror image, so what one of them raises is always the
+     * [outer] arm: between them it would be lost against the other one.
+     */
+    private fun hero(v: MoVariant, outer: Boolean): Hero = if (outer && v.chance(65, salt = 1)) Hero.Up else Hero.Hip
 
-    private fun hero(v: MoVariant, armSide: Float): Hero = when (heroPose(v)) {
-        0 -> if (armSide == statueSide(v)) Hero.Up else Hero.Hip
-        1 -> Hero.Flex
-        else -> Hero.Up
-    }
-
-    // Straighter than MoArm.Up, so the raised mitten clears the statue's head instead of landing on it,
-    // and a shade tighter than MoArm.Flex: standing aside from the statue, a full flex would push his
-    // far elbow past the edge of his box.
+    // Straighter than MoArm.Up: he stands aside for the statue, so his box ends just past this mitten.
     private fun moArm(hero: Hero): MoArm = when (hero) {
-        Hero.Up -> MoArm(Offset(24f, -72f))
-        Hero.Flex -> MoArm(Offset(26f, -56f), bend = 0.55f)
+        Hero.Up -> MoArm(Offset(25f, -72f))
         Hero.Hip -> AKIMBO
     }
 
@@ -589,11 +614,11 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
         val since = cycle(t, period, offset = 0.6f - 0.5f / period) * period
         val nudge = if (since < 0.3f) ease(since / 0.3f) else 1f - ease((since - 0.3f) / 1.5f)
         fun arm(armSide: Float): MoArm {
-            val base = moArm(hero(v, armSide))
+            val base = moArm(hero(v, outer = armSide != side))
             val k = if (armSide == side) nudge else 0f
             return MoArm(base.reach + Offset(4f * k, -8f * k), base.bend + 0.15f * k)
         }
-        val eye = MoEye(gaze = lerp(Offset(-side * 0.3f, -0.45f), Offset(side, 0.2f), ramp(peek, 0.1f, 0.5f)))
+        val eye = MoEye(gaze = lerp(Offset(-side * 0.3f, -0.45f), Offset(side, -0.35f), ramp(peek, 0.1f, 0.5f)))
         val idle = moIdle(t, energy = 0.7f)
         return idle.copy(
             leftEye = eye,
@@ -603,22 +628,24 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
             leftArm = arm(-1f),
             rightArm = arm(1f),
             squash = idle.squash + 0.02f,
-            offset = Offset(-side * 24f, 0f),
+            offset = Offset(-side * 27f, 0f),
             shake = wave(t, 0.08f) * 0.7f,
         )
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val side = statueSide(v)
-        val x = CENTRE + side * 116f
+        val x = CENTRE + side * 107f
         val (stone, dark) = v.of(listOf(MoPropGrey to MoPropGreyDark, MoPropSilver to MoPropSteel, MoPropSand to MoPropWood), salt = 3)
         floorShadow(x, 32f, MoPropShadow)
-        // Foot, shaft and cap: three stones, or the pedestal reads as a box he has been stood in.
+        // Foot, shaft and cap: three stones, or the column reads as a box he has been stood in.
+        val shaft = FEET - 14f - PLINTH - 12f
         chunk(Offset(x, FEET - 8f), 62f, 14f, stone, dark, corner = 4f)
-        chunk(Offset(x, FEET - 24f), 38f, 26f, stone, dark, corner = 4f)
-        chunk(Offset(x, FEET - 44f), 56f, 14f, stone, dark, corner = 4f)
+        block(Offset(x, FEET - 14f - shaft / 2f), 40f, shaft + 6f, stone, corner = 4f)
+        for (flute in listOf(-9f, 0f, 9f)) limb(Offset(x + flute, PLINTH + 26f), Offset(x + flute, FEET - 28f), dark, 3f)
+        chunk(Offset(x, PLINTH + 7f), 58f, 14f, stone, dark, corner = 4f)
 
-        val feet = Offset(x, FEET - 52f)
+        val feet = Offset(x, PLINTH)
         // Cast from his own outline, or a little gold flame on a plinth just reads as a candle.
         withTransform({
             translate(feet.x - CENTRE * CAST, feet.y - FEET * CAST)
@@ -627,10 +654,9 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
             for (armSide in listOf(-1f, 1f)) {
                 val shoulder = Offset(CENTRE + armSide * 88f, 332f)
                 // Longer and thicker than his own arm: at a third his size a tucked-in arm says nothing.
-                val joints = when (hero(v, armSide)) {
-                    Hero.Up -> listOf(shoulder + Offset(armSide * 30f, -78f))
-                    Hero.Flex -> listOf(shoulder + Offset(armSide * 30f, 4f), shoulder + Offset(armSide * 18f, -54f))
-                    Hero.Hip -> listOf(shoulder + Offset(armSide * 22f, 18f), shoulder + Offset(armSide * 2f, 38f))
+                val joints = when (hero(v, outer = armSide == side)) {
+                    Hero.Up -> listOf(shoulder + Offset(armSide * 42f, -92f))
+                    Hero.Hip -> listOf(shoulder + Offset(armSide * 28f, 16f), shoulder + Offset(armSide * 2f, 42f))
                 }
                 var from = shoulder
                 for (joint in joints) {
@@ -648,15 +674,7 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
             for (eyeSide in listOf(-1f, 1f)) drawCircle(MoPropGoldDark, 11f, Offset(CENTRE + eyeSide * 42f, 284f))
             curve(Offset(96f, 318f), Offset(113f, 334f), Offset(130f, 318f), MoPropGoldDark, 7f)
         }
-        sparkle(Offset(x + 10f * wave(t, 5f), feet.y - 72f + 8f * wave(t, 2.5f)), 7f, pulse(t, 2.5f), MoPropWhite)
-
-        if (v.chance(35, salt = 4)) {
-            // On the side facing him, clear of the pedestal's foot.
-            val from = Offset(x - side * 34f, FEET - 1f)
-            val to = Offset(x - side * 6f, FEET - 5f)
-            limb(from, to, MoPropGreenDark, 3f)
-            for (leaf in 0..2) oval(lerp(from, to, 0.2f + leaf * 0.33f) + Offset(0f, if (leaf % 2 == 0) -3f else 3f), 7f, 3.5f, MoPropLeaf)
-        }
+        sparkle(Offset(x + 10f * wave(t, 5f), feet.y - 86f + 8f * wave(t, 2.5f)), 8f, pulse(t, 2.5f), MoPropWhite)
     }
 
     override val ownsTheFloor get() = true
