@@ -87,8 +87,9 @@ import de.nicolasmahn.momentum.domain.measurement.MeasurementRecord
  * so this screen never writes the state it was shown over one that changed meanwhile.
  *
  * While today is open, a button under the chart answers someone who is away. Before a holiday is
- * planned it leads to the Holidays page through [onPlanHoliday]; on a holiday that still asks for
- * this measurement it stops that through [onNotDueOnHoliday], which says whether it was stored.
+ * planned it leads to the Holidays page through [onPlanHoliday]; on a holiday it makes this
+ * measurement optional through [onOptionalOnHoliday], which says whether it was stored. From then
+ * on it still asks, a skipped day costs nothing, and the header's "Zz" quiets one.
  *
  * [initialDateKey] is a day a reminder asked about, opened once on arrival, which
  * [onInitialDateConsumed] acknowledges. It moves a screen nobody touched and never replaces a
@@ -105,10 +106,10 @@ internal fun MeasurementScreen(
     onInitialDateConsumed: () -> Unit = {},
     leave: LeaveGuard = LeaveGuard.None,
     onPlanHoliday: (() -> Unit)? = null,
-    onNotDueOnHoliday: () -> Boolean = { false },
+    onOptionalOnHoliday: () -> Boolean = { false },
 ) {
     key(measurement.id) {
-        MeasurementDays(state, measurement, onDayChange, onStepChange, todayKey, initialDateKey, onInitialDateConsumed, leave, onPlanHoliday, onNotDueOnHoliday)
+        MeasurementDays(state, measurement, onDayChange, onStepChange, todayKey, initialDateKey, onInitialDateConsumed, leave, onPlanHoliday, onOptionalOnHoliday)
     }
 }
 
@@ -123,7 +124,7 @@ private fun MeasurementDays(
     onInitialDateConsumed: () -> Unit,
     leave: LeaveGuard,
     onPlanHoliday: (() -> Unit)?,
-    onNotDueOnHoliday: () -> Boolean,
+    onOptionalOnHoliday: () -> Boolean,
 ) {
     val locale = currentLocale()
     val words = remember(measurement.id, measurement.label, measurement.unit, measurement.valuePolicy) { measurement.words() }
@@ -235,7 +236,7 @@ private fun MeasurementDays(
     }
 
     val dayOff = LocalDaysOff.current(draft.dateKey)
-    val dueOnHoliday = parseDateKey(draft.dateKey)?.let { measurement.whenAway.on(it) } != WhenAway.Excused
+    val holidayRule = parseDateKey(draft.dateKey)?.let { measurement.whenAway.on(it) }
 
     ViewTheme(presentation.colors) {
         GuardUnsavedWork(draft.isDirty, leave, testTag = "measurement_discard")
@@ -254,7 +255,13 @@ private fun MeasurementDays(
                     onRangeChange = { historyRange = it },
                     colors = presentation.colors,
                     emptyNote = when (dayOff) {
-                        DayOff.Away -> uiText(if (dueOnHoliday) R.string.measurement_away_due else R.string.measurement_away_not_due)
+                        DayOff.Away -> uiText(
+                            when (holidayRule) {
+                                WhenAway.Optional -> R.string.measurement_away_optional
+                                WhenAway.Excused -> R.string.measurement_away_not_due
+                                else -> R.string.measurement_away_due
+                            },
+                        )
                         DayOff.Sick -> uiText(R.string.measurement_sick_not_due)
                         null -> words.noneLogged
                     },
@@ -270,14 +277,14 @@ private fun MeasurementDays(
                             icon = DayOff.Away.glyph,
                             testTag = "measurement_plan_holiday",
                         )
-                    } else if (dayOff == DayOff.Away && dueOnHoliday) {
+                    } else if (dayOff == DayOff.Away && holidayRule != WhenAway.Optional) {
                         MomentumButton(
-                            text = stringResource(R.string.measurement_not_due_on_holiday),
-                            onClick = { error = if (onNotDueOnHoliday()) null else MeasurementScreenError.HolidayRuleFailed },
+                            text = stringResource(R.string.measurement_optional_on_holiday),
+                            onClick = { error = if (onOptionalOnHoliday()) null else MeasurementScreenError.HolidayRuleFailed },
                             modifier = Modifier.fillMaxWidth(),
                             variant = MomentumButtonVariant.Quiet,
                             icon = DayOff.Away.glyph,
-                            testTag = "measurement_not_due_on_holiday",
+                            testTag = "measurement_optional_on_holiday",
                         )
                     }
                 }

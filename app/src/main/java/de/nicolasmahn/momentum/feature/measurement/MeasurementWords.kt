@@ -21,7 +21,7 @@ internal enum class MeasurementScreenError {
     ChangedBeforeRemoval,
     RemovalFailed,
 
-    /** That it is not due on holiday could not be stored. */
+    /** That it is optional on holiday could not be stored. */
     HolidayRuleFailed,
 
     /** The measurement was deleted while its screen was open, so nothing was stored. */

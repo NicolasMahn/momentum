@@ -1,0 +1,95 @@
+package de.nicolasmahn.momentum.app
+
+import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.checklist.Dated
+import de.nicolasmahn.momentum.domain.checklist.WhenAway
+import de.nicolasmahn.momentum.domain.holiday.DayRange
+import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
+import de.nicolasmahn.momentum.domain.measurement.MeasurementLog
+import de.nicolasmahn.momentum.domain.measurement.applyingEdits
+import de.nicolasmahn.momentum.domain.measurement.testMadeMeasurement
+import de.nicolasmahn.momentum.domain.mo.MoChoices
+import de.nicolasmahn.momentum.domain.mo.MoEvaluation
+import de.nicolasmahn.momentum.domain.mo.canQuiet
+import de.nicolasmahn.momentum.domain.mo.moOverdueTrackers
+import de.nicolasmahn.momentum.domain.mo.settledByChoice
+import de.nicolasmahn.momentum.domain.mo.trackerDueMinutes
+import de.nicolasmahn.momentum.domain.ref
+import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.feature.tracker.TrackerHomeStatus
+import java.time.LocalDate
+import java.time.LocalTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A measurement that is optional on holiday: every day away still asks and can be quieted, a day
+ * without a record costs nothing, and a day with one counts as on any other day.
+ */
+class OptionalOnHolidayTest {
+    private val start = LocalDate.parse("2026-12-01")
+    private val holiday = DayRange(LocalDate.parse("2026-12-21"), LocalDate.parse("2026-12-31"))
+    private val today = LocalDate.parse("2026-12-26")
+    private val joined = testMadeMeasurement().applyingEdits(listOf(MeasurementEdit.JoinRewards), start)
+    private val waist = joined.ref.trackerRef
+    private val reminders = EverydayViews.reminders
+
+    /** Logged every day up to the holiday, and on [away] days of it. */
+    private fun evaluation(rule: WhenAway, vararg away: LocalDate): MoEvaluation {
+        val days = generateSequence(start) { it.plusDays(1) }.takeWhile { it < holiday.start } + away
+        val state = AppState(
+            measurements = listOf(joined.copy(whenAway = Dated.always(rule))),
+            measurementLogs = days.map { MeasurementLog(joined.id, it.toString(), 1, 80.0) }.toList(),
+        )
+        return MoEvaluation(state, FeatureVisibilitySettings(), today, HolidaySchedule(listOf(holiday)), rewardStart = start)
+    }
+
+    private fun MoEvaluation.home(choices: MoChoices = MoChoices()) = moodWith(choices).homeStatuses(started = setOf(waist))[waist]
+
+    @Test fun itStillAsksAndTheZzQuietsTheDayWithoutTouchingTheStreak() {
+        val evaluation = evaluation(WhenAway.Optional)
+        val asked = evaluation.moodWith(MoChoices())
+        assertTrue(asked.canQuiet(waist))
+        assertEquals(TrackerHomeStatus.Open(0, 1, onHoliday = true), evaluation.home())
+        assertEquals(1, asked.trackerDueMinutes(waist, reminders).size)
+        // It is an offer, so it is never late.
+        assertFalse(waist in moOverdueTrackers(asked, reminders, LocalTime.of(23, 0)))
+
+        val zz = MoChoices(tasks = setOf(waist))
+        val quiet = evaluation.moodWith(zz)
+        assertEquals(TrackerHomeStatus.Quiet, evaluation.home(zz))
+        assertEquals(emptyList<Int>(), quiet.trackerDueMinutes(waist, reminders))
+        assertTrue(waist in quiet.settledByChoice)
+        assertTrue(quiet.canQuiet(waist))
+        assertEquals(asked.streak, quiet.streak)
+        assertEquals(asked.keptTrackersToday, quiet.keptTrackersToday)
+    }
+
+    @Test fun skippedDaysCostWhatDaysNotDueCostAndTheOtherAnswersOfferNoZz() {
+        val optional = evaluation(WhenAway.Optional).moodWith(MoChoices())
+        val excused = evaluation(WhenAway.Excused).moodWith(MoChoices())
+        assertEquals(excused.streak, optional.streak)
+        assertEquals(excused.state, optional.state)
+        assertFalse(excused.canQuiet(waist))
+        assertEquals(null, evaluation(WhenAway.Excused).home())
+
+        val due = evaluation(WhenAway.Due).moodWith(MoChoices())
+        assertFalse(due.canQuiet(waist))
+        assertTrue(due.streak.standings.getValue(waist).passes < optional.streak.standings.getValue(waist).passes)
+    }
+
+    @Test fun aRecordOnAHolidayCountsAsOnAnyDayAndEndsTheAsking() {
+        val yesterday = today.minusDays(1)
+        val logged = evaluation(WhenAway.Optional, yesterday, today)
+        val mood = logged.moodWith(MoChoices(tasks = setOf(waist)))
+        assertEquals(TrackerHomeStatus.Done, logged.home())
+        assertTrue(waist in mood.keptTrackersToday)
+        assertFalse(mood.canQuiet(waist))
+        assertTrue(mood.quietTrackersToday.isEmpty())
+        assertTrue(mood.streak.days > evaluation(WhenAway.Optional).moodWith(MoChoices()).streak.days)
+    }
+}

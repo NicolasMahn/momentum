@@ -56,7 +56,7 @@ data class TimeConfiguration(
         requireId(id)
         requireLabel(label)
         require(goal.revisions.all { it.value in WeeklyGoalMinutes }) { "Time view $id asks ${WeeklyGoalMinutes.first} to ${WeeklyGoalMinutes.last} minutes a week." }
-        require(whenAway.revisions.none { it.value == WhenAway.LowerTarget }) { "Time view $id is due or not due on an away day; not due is what lowers its week." }
+        require(whenAway.revisions.all { it.value == WhenAway.Due || it.value == WhenAway.Excused }) { "Time view $id is due or not due on an away day; not due is what lowers its week." }
         require(motif == null || motif in TimerMotifs) { "Mo has nothing for a timer in the flavor ${motif?.storageId}." }
         require(checkpoint.isTheDayCheckpoint) { "Time view $id has the one checkpoint $DayCheckpointId, with no name and no dates." }
     }

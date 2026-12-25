@@ -23,7 +23,7 @@ import de.nicolasmahn.momentum.feature.weight.transcript
 import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.domain.holiday.DayRange
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
-import de.nicolasmahn.momentum.domain.isExcusedOn
+import de.nicolasmahn.momentum.domain.isOptionalOn
 import de.nicolasmahn.momentum.domain.measurement.MadeMeasurementWhenAway
 import de.nicolasmahn.momentum.domain.measurement.testWeightMeasurement
 import org.junit.Assert.assertEquals
@@ -95,10 +95,10 @@ class WeightRouteTest {
 
     /**
      * Someone on holiday says so where they are asked to weigh themselves: the page opens with
-     * today chosen, Back returns to Weight, and a Weight still due on holiday can be let off there.
+     * today chosen, Back returns to Weight, and a Weight still due on holiday can be made optional there.
      */
     @Test
-    fun aHolidayIsPlannedFromWeightAndLetsItOff() {
+    fun aHolidayIsPlannedFromWeightAndMakesItOptional() {
         val weight = testWeightMeasurement().copy(whenAway = MadeMeasurementWhenAway)
         var state by mutableStateOf(AppState(measurements = listOf(weight)))
         var schedule by mutableStateOf(HolidaySchedule())
@@ -123,10 +123,10 @@ class WeightRouteTest {
         compose.onNodeWithTag("measurement_plan_holiday").assertDoesNotExist()
         compose.onNodeWithTag("measurement_selected_note").assertTextEquals("On holiday, still due")
 
-        click("measurement_not_due_on_holiday")
-        compose.onNodeWithTag("measurement_selected_note").assertTextEquals("On holiday, not due")
-        compose.onNodeWithTag("measurement_not_due_on_holiday").assertDoesNotExist()
-        assertTrue(state.measurements.single().isExcusedOn(currentHabitDate(), schedule))
+        click("measurement_optional_on_holiday")
+        compose.onNodeWithTag("measurement_selected_note").assertTextEquals("On holiday, optional")
+        compose.onNodeWithTag("measurement_optional_on_holiday").assertDoesNotExist()
+        assertTrue(state.measurements.single().isOptionalOn(currentHabitDate(), schedule))
         assertEquals(emptyList<MeasurementLog>(), state.measurementLogs)
     }
 }

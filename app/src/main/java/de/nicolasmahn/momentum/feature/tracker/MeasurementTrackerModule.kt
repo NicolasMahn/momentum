@@ -71,7 +71,7 @@ internal class MeasurementTrackerModule(
                     onInitialDateConsumed = host.onInitialDateConsumed,
                     leave = host.leave,
                     onPlanHoliday = host.onPlanHoliday,
-                    onNotDueOnHoliday = { actions.save(configuration.id, listOf(MeasurementEdit.SetWhenAway(WhenAway.Excused))) != ViewWrite.NotStored },
+                    onOptionalOnHoliday = { actions.save(configuration.id, listOf(MeasurementEdit.SetWhenAway(WhenAway.Optional))) != ViewWrite.NotStored },
                 )
             }
 

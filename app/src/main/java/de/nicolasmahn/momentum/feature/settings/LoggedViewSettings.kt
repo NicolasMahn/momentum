@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,6 +42,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumDialogAction
 import de.nicolasmahn.momentum.core.ui.MomentumMenu
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.rememberBarExplanation
+import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.domain.DailyView
 import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.ViewLook
@@ -495,7 +497,19 @@ internal fun LoggedViewStreak(
         bank()
         EditorGroup(stringResource(R.string.checklist_editor_away)) {
             // Still due first, as it is until the person says otherwise.
-            AwayRuleTiles(view.whenAway.on(today), listOf(WhenAway.Due, WhenAway.Excused), testTag) { edits.setWhenAway(it) }
+            val rule = view.whenAway.on(today)
+            // A timer's week can always be made up on another day, so no day of it needs to be optional.
+            val options = listOfNotNull(WhenAway.Due, WhenAway.Optional.takeIf { view is DailyView }, WhenAway.Excused)
+            AwayRuleTiles(rule, options, testTag) { edits.setWhenAway(it) }
+            if (view is DailyView) {
+                val meanings = options.associateWith { stringResource(it.dailyMeaning) }
+                ReservedMessage(
+                    text = meanings[rule],
+                    testTag = "${testTag}_away_meaning",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    reserving = meanings.values.toList(),
+                )
+            }
         }
     }
 }
@@ -528,7 +542,7 @@ internal fun DailyViewStreak(
 }
 
 /**
- * What a holiday means for a logged view, as the two answers it has, in the order of [options]:
+ * What a holiday means for a logged view, as the answers it has, in the order of [options]:
  * such a view has no count a week to lower. A tile is tagged `<testTag>_away_<rule>`.
  */
 @Composable
@@ -536,7 +550,7 @@ internal fun AwayRuleTiles(whenAway: WhenAway, options: List<WhenAway>, testTag:
     MomentumChoiceTileRow {
         options.forEach { option ->
             MomentumChoiceTile(
-                label = stringResource(if (option == WhenAway.Excused) R.string.checklist_editor_away_excused else R.string.checklist_editor_away_due),
+                label = stringResource(option.label),
                 selected = whenAway == option,
                 onClick = { if (whenAway != option) onChoose(option) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -545,6 +559,22 @@ internal fun AwayRuleTiles(whenAway: WhenAway, options: List<WhenAway>, testTag:
         }
     }
 }
+
+private val WhenAway.label: Int
+    @StringRes get() = when (this) {
+        WhenAway.Due -> R.string.checklist_editor_away_due
+        WhenAway.Optional -> R.string.view_settings_away_optional
+        WhenAway.Excused -> R.string.checklist_editor_away_excused
+        WhenAway.LowerTarget -> R.string.checklist_editor_away_lower
+    }
+
+/** What each answer does on a holiday to a view kept by logging its day. */
+private val WhenAway.dailyMeaning: Int
+    @StringRes get() = when (this) {
+        WhenAway.Due, WhenAway.LowerTarget -> R.string.view_settings_away_due_meaning
+        WhenAway.Optional -> R.string.view_settings_away_optional_meaning
+        WhenAway.Excused -> R.string.view_settings_away_excused_meaning
+    }
 
 /**
  * Names the view and the days that go with it, in the kind's words ([message], a plural of the

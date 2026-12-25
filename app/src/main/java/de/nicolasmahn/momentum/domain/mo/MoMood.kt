@@ -56,12 +56,15 @@ data class MoMood(
     val trackerOrder: List<TrackerRef> = emptyList(),
     /** The tasks a token covers by choice today; a week's amount only on its Sunday. */
     val selectedTrackerChoices: Set<TrackerRef> = emptySet(),
+    /** The tasks still asked for today although leaving them open costs nothing ([TrackerObservation.optionalOn]). */
+    val optionalTrackersToday: Set<TrackerRef> = emptySet(),
     /**
-     * The weeks' amounts a person asked Mo not to ask for today, before their Sunday. It holds no
-     * token and covers nothing: tomorrow he asks again, and the Sunday close judges the week.
+     * The tasks a person asked Mo not to ask for today, where today alone costs nothing: a week's
+     * amount before its Sunday, or an optional day. It holds no token and covers nothing, and
+     * tomorrow he asks again.
      */
     val quietTrackersToday: Set<TrackerRef> = emptySet(),
-    /** The weeks' amounts that can be quieted today: before their Sunday, short, with a token held. */
+    /** The tasks that can be quieted today: a short week's amount before its Sunday, and an optional day. */
     val quietOfferedTrackers: Set<TrackerRef> = emptySet(),
     /** The tasks a free day covers that rest today because a person said so. */
     val restChosenTrackers: Set<TrackerRef> = emptySet(),
@@ -284,11 +287,14 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
         key to maxOf(weekGaps[key] ?: 0, open + extra)
     }
     // A week's amount is covered on its Sunday, the day the walk judges it. Before it the week can
-    // still be made up, so a token only quiets the asking for a day.
+    // still be made up, so the asking can be quieted for a day, which takes no token.
     val sunday = monday.plusDays(DayOfWeek.SUNDAY.value - 1L)
     val shortWeeks = ledger.catalogue.participants.filter { (weekGaps[it.key] ?: 0) > 0 && it.isDueOn(sunday, holidays) }.map { it.key }
     val coverableWeeks = shortWeeks.takeIf { today == sunday }.orEmpty()
-    val quietOffered = shortWeeks.filterTo(mutableSetOf()) { today != sunday && (streak.standings[it]?.passes ?: 0) > 0 }
+    val optional = ledger.observations.values.filter {
+        it.firstDay != null && it.firstDay <= today && it.countsOn(today) && it.optionalOn(today) && today !in it.recordedAt
+    }.mapTo(mutableSetOf()) { it.ref }
+    val quietOffered = optional + shortWeeks.takeIf { today != sunday }.orEmpty()
     // Every bank with an observation is watched, so this is a bank that came without one, as an
     // extension module's may. A week target with a rest day left is dealt that day at the close,
     // so no token is due.
@@ -319,6 +325,7 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
         trackerWeeklyNudges = weeklyRemainders.filterValues { it > 0 }.takeIf { today.dayOfWeek.value >= DayOfWeek.FRIDAY.value }.orEmpty(),
         trackerTokenRequirements = requirements,
         tokenOpenTrackers = todaySoFar.missedTrackers.filterTo(mutableSetOf()) { requirements[it] != 0 } + openWithoutMo + coverableWeeks,
+        optionalTrackersToday = optional,
         quietOfferedTrackers = quietOffered,
         weekJudgedTrackers = weekGaps.keys,
         trackerOrder = ledger.trackers.toList(),

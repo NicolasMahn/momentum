@@ -195,6 +195,10 @@ class MeasurementRemindersTest {
         assertTrue(notDue.coordinator.onReminderDue(ReminderViewKind.Measurement, "msr_k2p9", "day"))
         assertEquals(emptyList<Said>(), notDue.said)
         assertEquals(today.plusDays(1), notDue.gateway.earliest.last())
+        // Optional still asks.
+        val optional = Fixture(AppState().withWeight().with(waist.copy(whenAway = Dated.always(WhenAway.Optional))), awayDays = away)
+        optional.coordinator.onReminderDue(ReminderViewKind.Measurement, "msr_k2p9", "day")
+        assertEquals(1, optional.said.size)
         // At home the same rule asks as ever.
         val home = Fixture(AppState().withWeight().with(waist.copy(whenAway = Dated.always(WhenAway.Excused))))
         home.coordinator.onReminderDue(ReminderViewKind.Measurement, "msr_k2p9", "day")

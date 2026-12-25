@@ -696,7 +696,8 @@ internal fun ActivityStreak(view: ActivityConfiguration, draft: ActivitySettings
                     stringResource(
                         when (option) {
                             WhenAway.Due -> R.string.checklist_editor_away_due
-                            WhenAway.Excused -> R.string.checklist_editor_away_excused
+                            // Activity's page never offers it: its rest days already make a day optional.
+                            WhenAway.Optional, WhenAway.Excused -> R.string.checklist_editor_away_excused
                             WhenAway.LowerTarget -> R.string.activity_settings_away_lower
                         },
                     )

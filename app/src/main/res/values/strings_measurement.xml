@@ -33,12 +33,13 @@
     <string name="measurement_none_logged">Nothing logged</string>
     <!-- A day without a value that is a holiday or a sick day. -->
     <string name="measurement_away_not_due">On holiday, not due</string>
+    <string name="measurement_away_optional">On holiday, optional</string>
     <string name="measurement_away_due">On holiday, still due</string>
     <string name="measurement_sick_not_due">Sick, not due</string>
     <!-- The button under the chart while today is open. It opens the Holidays page with today chosen. -->
     <string name="measurement_plan_holiday">I\'m on holiday</string>
-    <!-- The same button on a holiday while the measurement is still due. It changes that setting. -->
-    <string name="measurement_not_due_on_holiday">Not due on holiday</string>
+    <!-- The same button on a holiday while the measurement is due or not due. It changes that setting. -->
+    <string name="measurement_optional_on_holiday">Make it optional on holiday</string>
     <!-- %s: the value. -->
     <string name="measurement_trend">Trend %s</string>
 

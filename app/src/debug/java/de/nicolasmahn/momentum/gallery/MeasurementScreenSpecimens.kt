@@ -29,6 +29,7 @@ import de.nicolasmahn.momentum.domain.changingDay
 internal val weightScreenSpecimens = listOf(
     GallerySpecimen("MeasurementScreen, Weight") { MeasurementScreenSpecimen(DemoWeight, start = 82.4, drift = -0.1) },
     GallerySpecimen("MeasurementScreen, Weight in pounds") { MeasurementScreenSpecimen(DemoWeightInPounds, start = 181.5, drift = -0.2) },
+    GallerySpecimen("MeasurementScreen, on holiday, optional") { OnHoliday { MeasurementScreenSpecimen(DemoWeight.copy(whenAway = Dated.always(WhenAway.Optional)), start = 82.4, drift = -0.1) } },
     GallerySpecimen("MeasurementScreen, on holiday, not due") { OnHoliday { MeasurementScreenSpecimen(DemoWeight, start = 82.4, drift = -0.1) } },
     GallerySpecimen("MeasurementScreen, on holiday, still due") { OnHoliday { MeasurementScreenSpecimen(DemoWeight.copy(whenAway = MadeMeasurementWhenAway), start = 82.4, drift = -0.1) } },
 )
@@ -105,8 +106,8 @@ private fun MeasurementScreenSpecimen(measurement: MeasurementConfiguration, sta
             },
             todayKey = FixtureTodayKey,
             onPlanHoliday = {},
-            onNotDueOnHoliday = {
-                state = state.copy(measurements = state.measurements.map { if (it.id == measurement.id) it.copy(whenAway = Dated.always(WhenAway.Excused)) else it })
+            onOptionalOnHoliday = {
+                state = state.copy(measurements = state.measurements.map { if (it.id == measurement.id) it.copy(whenAway = Dated.always(WhenAway.Optional)) else it })
                 true
             },
         )

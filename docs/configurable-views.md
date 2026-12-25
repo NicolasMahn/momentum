@@ -129,7 +129,8 @@ later starts increase strictly, and each revision changes the value. One revisio
 
 A bank without `periods` participates over its whole history; `periods: []` participates on no
 date. Nonempty periods declare participation dates. `whenAway` is `due`, `excused` or, where a
-kind supports a count to lower, `lowerTarget`. `about` is `today` or `yesterday`. IDs remain stable;
+kind supports a count to lower, `lowerTarget`. A measurement and a questions view can also be
+`optional`: the day is asked for, a record counts, and a day without one is not judged. `about` is `today` or `yesterday`. IDs remain stable;
 user text is stored verbatim after the domain's input validation.
 
 The root requires exactly:

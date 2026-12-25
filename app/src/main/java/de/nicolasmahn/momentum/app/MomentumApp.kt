@@ -805,8 +805,9 @@ internal fun MomentumApp(
         additionalTrackerModules.firstOrNull { it.typeId == ref.type }?.let { module ->
             return module.views.firstOrNull { it.ref == ref }?.onSetAside
         }
-        // Every view with a bank on show supports reservations, even outside Mo's tasks.
-        return if (ref in mood.streak.standings) ({ chosen -> setAside(ref, chosen) }) else null
+        // Every view with a bank on show supports reservations, even outside Mo's tasks, and
+        // quieting a day that costs nothing needs no bank.
+        return if (ref in mood.streak.standings || mood.canQuiet(ref)) ({ chosen -> setAside(ref, chosen) }) else null
     }
 
     LaunchedEffect(requestedNavigation, shownVisibility) {
@@ -1035,7 +1036,7 @@ internal fun MomentumApp(
                                 IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.testTag("settings_search")) {
                                     Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search))
                                 }
-                            }) else standingRef?.takeIf { bank != null || restDays != null }?.let { ref ->
+                            }) else standingRef?.takeIf { bank != null || restDays != null || mood.canQuiet(it) }?.let { ref ->
                                 {
                                     val command = reservationCommand(ref)
                                     MoTaskStanding(

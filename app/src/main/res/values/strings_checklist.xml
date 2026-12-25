@@ -121,6 +121,11 @@
     <string name="checklist_editor_away">On holiday</string>
     <string name="checklist_editor_away_due">Still due</string>
     <string name="checklist_editor_away_excused">Not due</string>
+    <!-- A measurement's or a questions view's answer between the two, and under the tiles what the chosen one does. -->
+    <string name="view_settings_away_optional">Optional</string>
+    <string name="view_settings_away_due_meaning">Mo asks as on any other day.</string>
+    <string name="view_settings_away_optional_meaning">Mo still asks. Skipping costs nothing.</string>
+    <string name="view_settings_away_excused_meaning">Mo doesn\'t ask.</string>
     <!-- What a holiday means for an item due more than once a week: it asks fewer times. -->
     <string name="checklist_editor_away_lower">Fewer times</string>
     <!-- The third way an item can be due, beside every day and some days. -->
