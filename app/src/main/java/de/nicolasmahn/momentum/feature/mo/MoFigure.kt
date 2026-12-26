@@ -85,6 +85,14 @@ internal data class MoLook(
     val teethNeglect: MoNeglect?
         get() = neglect.filter { it.prop == MoProp.LostTeeth }.maxOfOrNull { it.neglect }
 
+    /** How many teeth have fallen out and lie on the floor. */
+    val lostTeeth: Int
+        get() = when (teethNeglect) {
+            MoNeglect.Severe -> 1
+            MoNeglect.Dire -> 2
+            else -> 0
+        }
+
     /**
      * The act that plays. An activity takes the place of the day's scene while he burns and nothing
      * weightier is going on; a Mo who is cold, frozen or in a tantrum keeps to his day.
@@ -253,6 +261,9 @@ private const val BLAZING_BODY = 343f
 /** The share of his canvas above even a blazing flame: room for a hop, or what an act brings along. */
 internal const val MoHeadroom = (BOX_HEIGHT - FLOOR_MARGIN - BLAZING_BODY) / BOX_HEIGHT
 private const val PROP_SCALE = 1.5f
+
+// With something on either side of him, this leaves room for a fallen tooth beside each foot.
+private const val PROP_SCALE_BESIDE_TEETH = 1.2f
 
 /** From his middle to the outside of his foot, in his design space. */
 private const val FOOT_REACH = 51f
@@ -699,16 +710,17 @@ internal fun DrawScope.teeth(centre: Offset, neglect: MoNeglect, seconds: Float,
  * most neglected show, so a bad week never turns him into clutter.
  */
 private fun DrawScope.drawProps(look: MoLook, halfWidth: Float) {
+    val scale = if (look.props.size > 1 && look.lostTeeth > 0) PROP_SCALE_BESIDE_TEETH else PROP_SCALE
     look.props.forEachIndexed { index, (prop, neglect) ->
         val side = if (index == 0) -1f else 1f
         val webbed = neglect >= MoNeglect.Severe
         // The widget cuts his picture at his box, so a thing lies as far out as it still fits
         // whole, web and all.
-        val outer = max(prop.halfWidth, if (webbed) PROP_WEB_REACH else 0f) * PROP_SCALE
+        val outer = max(prop.halfWidth, if (webbed) PROP_WEB_REACH else 0f) * scale
         val x = side * min(halfWidth + 40f, BOX_WIDTH / 2f - PROP_EDGE - outer)
         withTransform({
             translate(x, 0f)
-            scale(PROP_SCALE, PROP_SCALE, Offset.Zero)
+            scale(scale, scale, Offset.Zero)
         }) {
             prop(prop)
             // The web hangs on the side away from him, where it cannot catch on his mitten.
@@ -718,14 +730,9 @@ private fun DrawScope.drawProps(look: MoLook, halfWidth: Float) {
 }
 
 private fun DrawScope.drawLostTeeth(look: MoLook, besideHisFoot: Float) {
-    val lost = when (look.teethNeglect) {
-        MoNeglect.Severe -> 1
-        MoNeglect.Dire -> 2
-        else -> 0
-    }
-    repeat(lost) { index ->
+    repeat(look.lostTeeth) { index ->
         // With something lying on either side of him, there is room for one tooth beside each foot.
-        val x = if (look.props.size < 2) besideHisFoot + 18f + index * 26f else (besideHisFoot + 15f) * if (index == 0) 1f else -1f
+        val x = if (look.props.size < 2) besideHisFoot + 18f + index * 26f else (besideHisFoot + 13f) * if (index == 0) 1f else -1f
         withTransform({ rotate(-32f + index * 66f, Offset(x, -8f)) }) { lostTooth(Offset(x, -8f)) }
     }
 }
