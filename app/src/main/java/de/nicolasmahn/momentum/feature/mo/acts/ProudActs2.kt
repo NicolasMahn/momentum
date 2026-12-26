@@ -66,6 +66,7 @@ import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -96,10 +97,6 @@ private fun ramp(c: Float, from: Float, to: Float): Float = ease((c - from) / ma
 /** 1 inside [from]..[to] and 0 outside, with eased edges [edge] wide. */
 private fun during(c: Float, from: Float, to: Float, edge: Float = 0.04f): Float =
     ramp(c, from, from + edge) * (1f - ramp(c, to - edge, to))
-
-private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
-
-private fun mix(a: MoArm, b: MoArm, k: Float): MoArm = MoArm(lerp(a.reach, b.reach, k), mix(a.bend, b.bend, k))
 
 /** Hands on the hips. [MoArm.Hip] tucks the mitten inside his silhouette, where no pose can be read. */
 private val AKIMBO = MoArm(Offset(2f, 32f), bend = 0.9f)

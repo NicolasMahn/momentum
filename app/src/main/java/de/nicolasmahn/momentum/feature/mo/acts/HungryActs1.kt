@@ -64,6 +64,7 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -82,13 +83,6 @@ import kotlin.math.sin
  * Hungry, first part: A task with the food motif is still open. He is never starving, only theatrically peckish, and
  * every joke ends on an empty plate.
  */
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
 
 private fun MoRig.hand(side: Float): Offset = if (side < 0f) leftHand else rightHand
 

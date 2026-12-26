@@ -53,12 +53,14 @@ import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -82,9 +84,6 @@ import kotlin.math.sqrt
  */
 
 private const val TURN = 2f * PI.toFloat()
-
-private fun mix(from: MoArm, to: MoArm, amount: Float) =
-    MoArm(lerp(from.reach, to.reach, amount), lerp(from.bend, to.bend, amount))
 
 /** A finished day: he holds a pinwheel up beside his tip, and his own warm air keeps it turning. */
 private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy, intensity = MoIntensity.Mild) {
@@ -189,7 +188,7 @@ private object Squeezebox : MoAct("happy_squeezebox", MoOccasion.Happy, intensit
             armsInFront = true,
             squash = 0.045f * p - 0.025f,
             flare = 12f * p,
-            legs = MoLegs(MoLeg(roll = -18f * p), MoLeg(roll = -18f * p)),
+            legs = MoLeg(roll = -18f * p).both(),
             hips = Offset(0f, -5f * p),
             // He rocks over three breaths, so the lean and the bellows never line up the same way twice in a row.
             tilt = lean * 4f * wave(t, tempo(v) * 3f),

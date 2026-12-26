@@ -58,10 +58,12 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
+import de.nicolasmahn.momentum.feature.mo.feetMoved
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -86,14 +88,6 @@ import kotlin.math.sin
  * stop pointing at, a crater he erupts from, a roar of fire, tears that never make it down his
  * cheek, and a snail that takes its time.
  */
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = Offset(mix(from.x, to.x, amount), mix(from.y, to.y, amount))
-
-/** His legs, each foot taken from the spot it stands on: over the floor with x, and off it with a negative y. */
-private fun feetMoved(left: Offset, right: Offset) =
-    MoLegs(MoLeg(lift = -left.y, swing = -left.x), MoLeg(lift = -right.y, swing = right.x))
 
 /** How far up his flame the rig's tip sits, squared: the share of a flare that reaches it. */
 private fun tipShare(rig: MoRig): Float {

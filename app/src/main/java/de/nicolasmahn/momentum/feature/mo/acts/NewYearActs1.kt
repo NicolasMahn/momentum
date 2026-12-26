@@ -39,17 +39,18 @@ import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoLeg
-import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -69,13 +70,6 @@ import kotlin.math.sin
  */
 
 private const val TURN = 2f * PI.toFloat()
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
 
 /** 0 before [from], eased up to 1 at [to], and 1 after it. */
 private fun span(x: Float, from: Float, to: Float): Float = ease((x - from) / (to - from))
@@ -158,7 +152,7 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
             leftArm = if (s > 0f) free else holding,
             rightArm = if (s > 0f) holding else free,
             armsInFront = true,
-            legs = MoLegs(MoLeg(lift = 8f * jolt), MoLeg(lift = 8f * jolt)),
+            legs = MoLeg(lift = 8f * jolt).both(),
             flare = 10f * jolt,
             squash = squash,
             tilt = -s * lean,
@@ -269,7 +263,7 @@ private object NewYearStayingUpForMidnight : MoAct("newyear_staying_up_for_midni
             rightEye = eye,
             brows = if (c < 0.06f) MoBrows(MoBrowKind.Raised, lift = 6f) else MoBrows(),
             mouth = mouth,
-            legs = MoLegs(MoLeg(lift = 6f * jolt), MoLeg(lift = 6f * jolt)),
+            legs = MoLeg(lift = 6f * jolt).both(),
             sway = idle.sway + lean * 14f * drowse,
             flare = -9f * drowse + 4f * pulse(t, 0.8f) * watching,
             squash = -0.02f * drowse + 0.09f * jolt,

@@ -50,11 +50,11 @@ import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoGait
 import de.nicolasmahn.momentum.feature.mo.MoLeg
-import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -63,6 +63,7 @@ import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -84,12 +85,6 @@ import kotlin.math.sin
 
 /** Eased progress of [p] from [from] to [to]; the two are always distinct constants. */
 private fun span(p: Float, from: Float, to: Float): Float = ease((p - from) / (to - from))
-
-private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
-
-private fun mix(a: Offset, b: Offset, k: Float): Offset = a + (b - a) * k
-
-private fun mix(a: MoArm, b: MoArm, k: Float): MoArm = MoArm(mix(a.reach, b.reach, k), mix(a.bend, b.bend, k))
 
 private fun MoVariant.side(salt: Int): Float = if (chance(50, salt)) 1f else -1f
 
@@ -239,7 +234,7 @@ private object UpPastBedtime : MoAct("sleepy_up_past_bedtime", MoOccasion.Sleepy
             squash = idle.squash - 0.02f * droop,
             // The start brings him up on his toes.
             hips = Offset(0f, -5f * start),
-            legs = MoLegs(MoLeg(roll = -22f * start), MoLeg(roll = -22f * start)),
+            legs = MoLeg(roll = -22f * start).both(),
         )
     }
 
@@ -410,7 +405,7 @@ private object DreamingBig : MoAct("sleepy_dreaming_big", MoOccasion.Sleepy) {
             mouth = MoMouth.Smile(width = 14f + 3f * smile + 3f * glory, depth = 11f + 3f * smile + 4f * glory),
             leftArm = arm,
             rightArm = arm,
-            legs = MoLegs(tiptoe, tiptoe),
+            legs = tiptoe.both(),
             hips = Offset(0f, -5f * glory),
             // His tip leans away from the cloud and keeps clear of it.
             sway = idle.sway - cloudSide(v) * 8f,

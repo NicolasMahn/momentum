@@ -35,6 +35,7 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.cobweb
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -42,6 +43,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -74,10 +76,6 @@ private fun span(p: Float, from: Float, to: Float): Float = ease(along(p, from, 
 
 /** Up and down again once while [p] crosses [from]..[to]. */
 private fun bump(p: Float, from: Float, to: Float): Float = sin(along(p, from, to) * PI.toFloat())
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
 
 /** A small round spider with friendly eyes, seen from the front, its legs out to both sides. */
 private fun DrawScope.spider(at: Offset, size: Float, colour: Color, look: Float, wiggle: (leg: Int, side: Float) -> Float = { _, _ -> 0f }) {
@@ -123,7 +121,7 @@ private object ScaleCreepsUp : MoAct("unweighed_scale_creeps_up", MoOccasion.Unw
             // Rocking from his heels to his toes, the picture of innocence.
             tilt = -s * 2f * away,
             hips = Offset(0f, -3f * abs(rock)),
-            legs = MoLeg(roll = 16f * rock).let { MoLegs(it, it) },
+            legs = MoLeg(roll = 16f * rock).both(),
         )
     }
 
@@ -274,7 +272,7 @@ private object DustSneeze : MoAct("unweighed_dust_sneeze", MoOccasion.Unweighed)
             shake = wave(t, 0.06f) * 2f * sneeze,
             // The breath he draws in lifts him onto his toes, and the sneeze drops him back.
             hips = Offset(0f, -5f * inhale - 2f * sniff),
-            legs = MoLeg(roll = -20f * inhale).let { MoLegs(it, it) },
+            legs = MoLeg(roll = -20f * inhale).both(),
             blinks = false,
         )
     }

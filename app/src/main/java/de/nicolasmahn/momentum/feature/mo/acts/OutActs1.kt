@@ -39,6 +39,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -479,10 +480,6 @@ private class OutTrail(private val points: List<Offset>, private val outward: Fl
         return Offset(d.y, -d.x) * outward
     }
 }
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
 
 private fun ramp(x: Float, from: Float, to: Float): Float = if (to <= from) 0f else ease((x - from) / (to - from))
 

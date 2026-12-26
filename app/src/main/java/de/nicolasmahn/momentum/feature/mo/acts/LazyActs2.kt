@@ -55,19 +55,21 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.quadTo
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.stance
 import de.nicolasmahn.momentum.feature.mo.toWorld
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -84,8 +86,6 @@ import kotlin.math.sin
 
 private const val PI_F = PI.toFloat()
 
-private fun lerp(from: Float, to: Float, amount: Float) = from + (to - from) * amount
-
 /** 0 to 1 across [from]..[to] of a phase, eased, and clamped outside it. */
 private fun ramp(p: Float, from: Float, to: Float): Float = if (to > from) ease((p - from) / (to - from)) else 0f
 
@@ -93,10 +93,8 @@ private fun ramp(p: Float, from: Float, to: Float): Float = if (to > from) ease(
 private fun bump(p: Float, from: Float, to: Float): Float = if (p > from && p < to) sin((p - from) / (to - from) * PI_F) else 0f
 
 /** The arm on [side] whose hand lies at the [point] of the still world, however he leans and wherever he is. */
-private fun MoPose.armTo(point: Offset, side: Float, body: MoBody, bend: Float): MoArm {
-    val hand = fromWorld(point, body)
-    return MoArm(Offset((hand.x - CENTRE) * side - body.shoulderHalf, hand.y - body.shoulderY), bend)
-}
+private fun MoPose.armTo(point: Offset, side: Float, body: MoBody, bend: Float): MoArm =
+    MoArm(reachTo(point, side, body), bend)
 
 /** Activity is overdue: in a hammock with his eyes shut, and one toe push is all the effort it gets. */
 private object HammockOneToePush : MoAct("lazy_hammock_one_toe_push", MoOccasion.Lazy, intensity = MoIntensity.Mild) {
@@ -127,7 +125,7 @@ private object HammockOneToePush : MoAct("lazy_hammock_one_toe_push", MoOccasion
         val p = phase(t)
         val amplitude = when {
             p < 0.8f -> 1f - 0.85f * ease(p / 0.8f)
-            else -> lerp(0.15f, 1f, ramp(p, 0.9f, 1f))
+            else -> mix(0.15f, 1f, ramp(p, 0.9f, 1f))
         }
         // The period holds a whole number of swings, so the sine has no seam. He pushes off away from the foot.
         return pushSide(v) * FULL_SWING * amplitude * sin(p * PERIOD / SWING_SECONDS * 2f * PI_F)
@@ -150,7 +148,7 @@ private object HammockOneToePush : MoAct("lazy_hammock_one_toe_push", MoOccasion
             if (legSide != side) return dangling
             // At full strain his toes just reach the floor, and stay where they came down until he
             // lets go. It is all the push the hammock gets.
-            return MoLeg(lift = dangling.lift * (1f - strain), swing = lerp(dangling.swing, 3f, strain), roll = -26f * strain)
+            return MoLeg(lift = dangling.lift * (1f - strain), swing = mix(dangling.swing, 3f, strain), roll = -26f * strain)
         }
         val hangs = hangs(v)
         fun arm(armSide: Float) =
@@ -393,10 +391,10 @@ private object RobotVacuumFootLifts : MoAct("lazy_robot_vacuum_foot_lifts", MoOc
         val touch = onTime(BUMP_AT)
         val back = touch - 14f
         return when {
-            q < BUMP_AT + 0.03f -> lerp(touch, back, ramp(q, BUMP_AT, BUMP_AT + 0.03f))
+            q < BUMP_AT + 0.03f -> mix(touch, back, ramp(q, BUMP_AT, BUMP_AT + 0.03f))
             q < BUMP_AT + 0.06f -> back
             // It hurries until it is back on its timetable, so the period stays what it was.
-            else -> lerp(back, onTime(BUMP_AT + 0.25f), (q - BUMP_AT - 0.06f) / 0.19f)
+            else -> mix(back, onTime(BUMP_AT + 0.25f), (q - BUMP_AT - 0.06f) / 0.19f)
         }
     }
 
@@ -645,8 +643,8 @@ private object LeaningOnThePunchingBag : MoAct("lazy_leaning_on_the_punching_bag
         // The free hand shoots up rather than out: he already stands aside from the bag, and one more
         // arm's length outward would put the mitten past the edge of the frame.
         val other = MoArm(
-            Offset(lerp(MoArm.Hip.reach.x, 24f, startle), lerp(MoArm.Hip.reach.y, -10f + 4f * wave(t, 0.3f), startle)),
-            bend = lerp(MoArm.Hip.bend, 0.2f, startle),
+            Offset(mix(MoArm.Hip.reach.x, 24f, startle), mix(MoArm.Hip.reach.y, -10f + 4f * wave(t, 0.3f), startle)),
+            bend = mix(MoArm.Hip.bend, 0.2f, startle),
         )
         val freeFoot = MoLeg(swing = 12f)
         val eye = MoEye(lidDrop = 0.6f * (1f - startle), iris = 0.76f - 0.26f * startle, gaze = Offset(s * 0.6f * startle, 0.3f * startle))
@@ -735,14 +733,14 @@ private object TheStretchThatGivesUp : MoAct("lazy_the_stretch_that_gives_up", M
             val raised = ((reach + if (side == higher) 0.15f else -0.1f) * up).coerceAtMost(1f)
             return MoArm(
                 Offset(
-                    lerp(MoArm.Down.reach.x, stretched.x, raised) + wave(t + side * 0.02f, 0.09f) * 2.5f * trembling,
-                    lerp(MoArm.Down.reach.y, stretched.y, raised) + 3f * flopped,
+                    mix(MoArm.Down.reach.x, stretched.x, raised) + wave(t + side * 0.02f, 0.09f) * 2.5f * trembling,
+                    mix(MoArm.Down.reach.y, stretched.y, raised) + 3f * flopped,
                 ),
-                bend = lerp(MoArm.Down.bend, 0.45f, raised),
+                bend = mix(MoArm.Down.bend, 0.45f, raised),
             )
         }
         // The lids sink as the yawn takes over, so the eyes close instead of switching off.
-        val eye = if (up > 0.5f) MoEye(shape = MoEyeShape.Shut) else MoEye(lidDrop = lerp(0.45f + 0.27f * flopped, 0.92f, up / 0.5f))
+        val eye = if (up > 0.5f) MoEye(shape = MoEyeShape.Shut) else MoEye(lidDrop = mix(0.45f + 0.27f * flopped, 0.92f, up / 0.5f))
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -761,7 +759,7 @@ private object TheStretchThatGivesUp : MoAct("lazy_the_stretch_that_gives_up", M
             squash = idle.squash + 0.07f * reach * up - 0.05f * flopped,
             tilt = higher * 2f * up,
             // Up on his toes for it, and back on his heels when he gives up.
-            legs = MoLeg(roll = -22f * up).let { MoLegs(it, it) },
+            legs = MoLeg(roll = -22f * up).both(),
             hips = Offset(0f, -5f * up),
             shake = wave(t, 0.07f) * 0.8f * trembling,
             blinks = up < 0.05f,

@@ -38,6 +38,7 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.toWorld
@@ -56,12 +57,6 @@ import kotlin.math.sin
 /** How far [x] has come from [from] to [to], held at 0 before and at 1 after. */
 private fun span(x: Float, from: Float, to: Float): Float =
     if (to - from < 1e-4f) (if (x >= to) 1f else 0f) else ((x - from) / (to - from)).coerceIn(0f, 1f)
-
-private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
-
-private fun mix(a: Offset, b: Offset, k: Float): Offset = Offset(mix(a.x, b.x, k), mix(a.y, b.y, k))
-
-private fun mix(a: MoArm, b: MoArm, k: Float): MoArm = MoArm(mix(a.reach, b.reach, k), mix(a.bend, b.bend, k))
 
 /** Half a sine over [x] from 0 to 1: up and back down once. */
 private fun arc(x: Float): Float = sin(x.coerceIn(0f, 1f) * PI.toFloat())

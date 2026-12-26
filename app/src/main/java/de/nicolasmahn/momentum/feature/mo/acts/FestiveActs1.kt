@@ -63,6 +63,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -72,6 +73,7 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -90,8 +92,6 @@ import kotlin.math.sin
  * living flame gets wrong about it. The timings are written as parts of a fixed loop, so the whole
  * act is one cycle and the rest beat is plainly visible in it.
  */
-
-private fun mix(from: Float, to: Float, k: Float): Float = from + (to - from) * k
 
 /** One smooth bump of [height], from nothing at [from] up and back down over [span]. */
 private fun hump(x: Float, from: Float, span: Float, height: Float): Float {
@@ -657,7 +657,7 @@ private object TheFlakeThatGotAway : MoAct("festive_the_flake_that_got_away", Mo
         // He stretches up on his toes for it, and is back on his heels as it goes up in steam.
         val stretch = ease((f - 0.3f) / 0.6f) * (1f - ease((c - 0.74f) / 0.08f))
         val foot = MoLeg(roll = -24f * stretch)
-        val idle = moIdle(t, energy = 0.8f).copy(legs = MoLegs(foot, foot), hips = Offset(0f, -7f * stretch))
+        val idle = moIdle(t, energy = 0.8f).copy(legs = foot.both(), hips = Offset(0f, -7f * stretch))
         return when {
             // The fall: he tracks it in from the side until both eyes are crossed on his own face.
             c < 0.72f -> idle.copy(

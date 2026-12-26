@@ -48,6 +48,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -55,12 +56,14 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.swung
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -77,11 +80,6 @@ import kotlin.math.sin
  * The wind-down hour, on his feet: he is tired and fighting it, or has stopped fighting. None of
  * these is in bed, so none is Strong.
  */
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(Offset(mix(from.reach.x, to.reach.x, amount), mix(from.reach.y, to.reach.y, amount)), mix(from.bend, to.bend, amount))
 
 /** 0 before [from], 1 after [to], eased in between. */
 private fun ramp(p: Float, from: Float, to: Float): Float = if (to <= from) 0f else ease((p - from) / (to - from))
@@ -493,7 +491,7 @@ private object SleepyCatchingYawn : MoAct("sleepy_catching_yawn", MoOccasion.Sle
             leftArm = if (side < 0f) lazy else stretch,
             rightArm = if (side > 0f) lazy else stretch,
             // The stretch goes all the way through him, up on his toes.
-            legs = MoLeg(roll = -28f * yawn).let { MoLegs(it, it) },
+            legs = MoLeg(roll = -28f * yawn).both(),
             hips = Offset(0f, -8f * yawn),
             flare = 16f * yawn,
             squash = 0.05f * yawn - 0.01f,

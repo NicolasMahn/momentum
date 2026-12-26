@@ -61,11 +61,13 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.swung
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -80,13 +82,6 @@ import kotlin.math.sin
  * More of a sick day: small games and small defeats. He is poorly, never in danger, and the
  * medicine around him is a prop like any other.
  */
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
 
 /** Rises from 0 to 1 over [start]..[end]; the ends may not coincide, so the division is guarded. */
 private fun ramp(x: Float, start: Float, end: Float): Float = ease((x - start) / max(end - start, 0.0001f))

@@ -156,6 +156,7 @@ class MoActFeetAuditTest {
 
         /** What holds him up where both his feet are off the floor. */
         val offTheFloor = mapOf(
+            "idle_rola_bola" to "the board on its roller",
             "sleepy_bed_" to "his bed",
             "lazy_the_beanbag_wins" to "the beanbag",
             "lazy_yoga_mat_rolls_back" to "the mat, seen a little from above",

@@ -62,10 +62,12 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.turnedBy
@@ -89,20 +91,9 @@ private fun ramp(x: Float, from: Float, to: Float): Float = ease((x - from) / ma
 /** One smooth bump, 0 to 1 to 0, while [x] goes from 0 to [width]. */
 private fun bump(x: Float, width: Float): Float = if (x > 0f && x < width) sin(x / width * PI.toFloat()) else 0f
 
-private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
-
-private fun mix(a: Offset, b: Offset, k: Float): Offset = a + (b - a) * k
-
-private fun mix(a: MoArm, b: MoArm, k: Float): MoArm =
-    MoArm(mix(a.reach, b.reach, k), mix(a.bend, b.bend, k), warm = mix(a.warm, b.warm, k))
-
 private fun side(v: MoVariant, salt: Int): Float = if (v.chance(50, salt)) 1f else -1f
 
 private fun shoulder(body: MoBody, side: Float): Offset = Offset(CENTRE + side * body.shoulderHalf, body.shoulderY)
-
-/** The arm reach that puts the hand of [side] on [point], a point in his own space. */
-private fun reachTo(body: MoBody, side: Float, point: Offset): Offset =
-    Offset(side * (point.x - shoulder(body, side).x), point.y - shoulder(body, side).y)
 
 private fun MoPose.withArms(side: Float, near: MoArm, far: MoArm): MoPose =
     if (side > 0f) copy(rightArm = near, leftArm = far) else copy(leftArm = near, rightArm = far)
@@ -167,9 +158,9 @@ private object JackInTheBox : MoAct("idle_jack_in_the_box", MoOccasion.Idle) {
         val build = MoBodies.of(body)
         val atTheLid = Offset(0.8f * s, 0.8f)
 
-        val crank = MoArm(reachTo(build, s, knob(t, v)), bend = 0.15f)
+        val crank = MoArm(build.reachTo(knob(t, v), s), bend = 0.15f)
         val up = MoArm(Offset(30f, -40f), bend = 0.25f)
-        val pressing = MoArm(reachTo(build, s, Offset(boxX(v), BOX_TOP - max(springHeight(p) + 30f, 14f))), bend = 0.3f)
+        val pressing = MoArm(build.reachTo(Offset(boxX(v), BOX_TOP - max(springHeight(p) + 30f, 14f)), s), bend = 0.3f)
         // Thrown up, it lies beside his eye, where the cold tip of a Dimming Mo reads as a hole in him.
         var near = mix(crank, MoArm(Offset(7f, -56f), bend = 0.3f, warm = 1f), ramp(p, 0f, 0.08f))
         near = mix(near, MoArm(Offset(0f, 12f + 4f * wave(t, 0.2f)), bend = 0.4f), ramp(p, 0.55f, 0.85f))
@@ -571,7 +562,7 @@ private object CardHouse : MoAct("idle_card_house", MoOccasion.Idle, intensity =
         val shiver = tremble(c, v)
         val posed = base.withArms(
             s,
-            near = MoArm(reachTo(MoBodies.of(body), s, hand), bend = 0.35f),
+            near = MoArm(MoBodies.of(body).reachTo(hand, s), bend = 0.35f),
             far = MoArm(Offset(24f + 3f * shiver * wave(t, 0.09f), 10f), bend = 0.2f),
         )
         val atTheCards = Offset(0.8f * s, if (storeys(v) == 3) 0.1f else 0.5f)

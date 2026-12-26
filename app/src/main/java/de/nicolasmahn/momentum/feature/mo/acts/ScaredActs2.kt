@@ -55,6 +55,7 @@ import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -63,6 +64,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -80,13 +82,6 @@ import kotlin.math.sin
  * More of the streak being in danger: small frights that show in his hands and his eyes before they
  * show anywhere else. Only the draught takes him over.
  */
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
 
 /** His streak stands beside him as a swaying tower of coins, and he does not dare to steady it. */
 private object CoinTower : MoAct("scared_the_coin_tower", MoOccasion.Scared, intensity = MoIntensity.Mild) {
@@ -186,7 +181,7 @@ private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared)
             leftArm = if (side(v) < 0f) clutch else loose,
             rightArm = if (side(v) < 0f) loose else clutch,
             armsInFront = true,
-            legs = MoLegs(MoLeg(swing = -4f), MoLeg(swing = -4f)),
+            legs = MoLeg(swing = -4f).both(),
             squash = idle.squash - 0.045f * beat,
         )
     }
@@ -288,7 +283,7 @@ private object TheCuckoo : MoAct("scared_the_cuckoo", MoOccasion.Scared) {
             leftArm = arm,
             rightArm = arm,
             armsInFront = true,
-            legs = MoLeg(lift = 8f * hop, swing = 10f * hop, roll = -24f * hop).let { MoLegs(it, it) },
+            legs = MoLeg(lift = 8f * hop, swing = 10f * hop, roll = -24f * hop).both(),
             offset = Offset(-s * 6f * hop, -26f * hop),
             hips = Offset(0f, 7f * landing),
             flare = 32f * hop,
@@ -377,7 +372,7 @@ private object Draught : MoAct("scared_draught", MoOccasion.Scared, intensity = 
             leftArm = if (d > 0f) shield else across,
             rightArm = if (d > 0f) across else shield,
             armsInFront = true,
-            legs = MoLegs(MoLeg(swing = 9f), MoLeg(swing = 9f)),
+            legs = MoLeg(swing = 9f).both(),
             // Blown flat and fluttering, never gone; in the lull it springs halfway back.
             sway = idle.sway * 0.3f + d * (if (d < 0f) 35f + 55f * g else 20f + 40f * g) + wave(t, 0.08f) * 5f * g,
             flare = -6f - 16f * g,
@@ -466,7 +461,7 @@ private object ComfortBlanket : MoAct("scared_comfort_blanket", MoOccasion.Scare
             leftArm = hand,
             rightArm = hand,
             armsInFront = true,
-            legs = MoLegs(MoLeg(swing = -6f), MoLeg(swing = -6f)),
+            legs = MoLeg(swing = -6f).both(),
             flare = 14f * start,
             squash = idle.squash + 0.03f * start,
             shake = wave(t, 0.07f) * (0.5f + 1.2f * up),

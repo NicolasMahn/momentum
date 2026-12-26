@@ -53,11 +53,13 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -75,12 +77,6 @@ import kotlin.math.sin
  * More of a hungry Mo: he dreams of dinner, gnaws his cutlery, begs, floats after a smell, makes one
  * pea last, and cannot reach the fruit jar. Nothing here is about what was logged; it is cartoon food.
  */
-
-private fun mix(from: Float, to: Float, f: Float): Float = from + (to - from) * f
-
-private fun mix(from: Offset, to: Offset, f: Float): Offset = from + (to - from) * f
-
-private fun mix(from: MoArm, to: MoArm, f: Float): MoArm = MoArm(mix(from.reach, to.reach, f), mix(from.bend, to.bend, f))
 
 /** One smooth bump from 0 to 1 and back while [g] runs from [from] to [to], and 0 outside. */
 private fun arc(g: Float, from: Float, to: Float): Float =
@@ -344,7 +340,7 @@ private object PleaseSomeMore : MoAct("hungry_please_some_more", MoOccasion.Hung
             leftArm = arm,
             rightArm = arm,
             armsInFront = true,
-            legs = MoLeg(roll = -24f * ask).let { MoLegs(it, it) },
+            legs = MoLeg(roll = -24f * ask).both(),
             hips = Offset(0f, -8f * ask),
             squash = 0.025f * ask,
             flare = -6f * (1f - ask),
@@ -560,7 +556,7 @@ private object JarOnTheHighShelf : MoAct("hungry_jar_on_the_high_shelf", MoOccas
             mouth = if (stretch > 0.5f) MoMouth.TongueOut else MoMouth.Oh(5f + 2f * pant),
             leftArm = if (s < 0f) near else far,
             rightArm = if (s < 0f) far else near,
-            legs = MoLeg(lift = 8f * hop, roll = -24f * stretch - 8f * hop).let { MoLegs(it, it) },
+            legs = MoLeg(lift = 8f * hop, roll = -24f * stretch - 8f * hop).both(),
             hips = Offset(0f, -8f * stretch),
             offset = Offset(-s * ASIDE, -18f * hop),
             squash = idle.squash + 0.05f * stretch + 0.03f * hop - 0.04f * landing + 0.015f * pant,

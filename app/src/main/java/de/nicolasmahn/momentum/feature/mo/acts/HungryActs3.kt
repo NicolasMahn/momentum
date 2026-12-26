@@ -49,6 +49,7 @@ import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -64,10 +65,6 @@ import kotlin.math.sin
  * More of a hungry Mo: a visitor with crumbs he will not touch, a stage faint, and a belt of plates
  * that are all empty.
  */
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
 
 /** A small visitor eats crumbs beside him; he longs, catches himself, whistles at nothing, and looks again. */
 private object WatchingTheBird : MoAct("hungry_watching_the_bird", MoOccasion.Hungry, intensity = MoIntensity.Mild) {

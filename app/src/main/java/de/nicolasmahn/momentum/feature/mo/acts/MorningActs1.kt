@@ -50,6 +50,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -59,6 +60,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -82,10 +84,6 @@ private fun span(p: Float, from: Float, to: Float): Float = ease((p - from) / ma
 
 /** One smooth bump: 1 at [x] = 0, down to 0 at -1 and 1, and 0 beyond. */
 private fun bell(x: Float): Float = if (abs(x) < 1f) cos(x * PI.toFloat() / 2f).let { it * it } else 0f
-
-private fun mix(from: Float, to: Float, k: Float): Float = from + (to - from) * k
-
-private fun mix(from: MoArm, to: MoArm, k: Float): MoArm = MoArm(lerp(from.reach, to.reach, k), mix(from.bend, to.bend, k))
 
 /** Fresh out of bed, pillow still in hand, his flame is slept flat to one side: he blows it upright, beams, and it sags back over. */
 private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, intensity = MoIntensity.Mild) {
@@ -412,7 +410,7 @@ private object CatchingYawn : MoAct("morning_catching_yawn", MoOccasion.Morning)
             leftArm = stretch,
             rightArm = stretch,
             // The stretch takes him all the way up onto his toes.
-            legs = MoLeg(roll = -34f * y).let { MoLegs(it, it) },
+            legs = MoLeg(roll = -34f * y).both(),
             hips = Offset(0f, -8f * y),
             squash = idle.squash + 0.06f * y,
             flare = 12f * y,

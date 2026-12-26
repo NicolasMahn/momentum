@@ -47,17 +47,20 @@ import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.swung
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
@@ -80,18 +83,6 @@ private fun span(p: Float, from: Float, to: Float): Float = ((p - from) / (to - 
 
 /** 0 to 1 and back to 0 across the span: one hop, one squeeze, one flinch. */
 private fun bump(p: Float, from: Float, to: Float): Float = sin(span(p, from, to) * PI_F)
-
-private fun mix(a: Float, b: Float, f: Float): Float = a + (b - a) * f
-
-private fun mix(a: MoArm, b: MoArm, f: Float): MoArm =
-    MoArm(Offset(mix(a.reach.x, b.reach.x, f), mix(a.reach.y, b.reach.y, f)), mix(a.bend, b.bend, f))
-
-/**
- * [mix] for an arm that goes from hanging to raised: the mitten swings round his shoulder. The
- * straight way leads right past it, and half way up his arm would be a stump.
- */
-internal fun swung(a: MoArm, b: MoArm, f: Float): MoArm =
-    mix(a, b, f).let { it.copy(reach = it.reach + Offset(24f * bump(f, 0f, 1f), 0f)) }
 
 /**
  * His medicine: a bottle standing on [foot], as tall as 50 at [size] 1. The cross on its label is
@@ -324,7 +315,7 @@ private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", Mo
             leftArm = if (tissueSide(v) < 0f) holding else risen,
             rightArm = if (tissueSide(v) > 0f) holding else risen,
             armsInFront = true,
-            legs = MoLegs(tiptoe, tiptoe),
+            legs = tiptoe.both(),
             hips = Offset(0f, -8f * wound),
             sway = moIdle(t, 0.7f).sway * (1f - wound) + rear * (36f * wound - 8f * squeak),
             flare = 20f * wound,
@@ -465,7 +456,7 @@ private object TopShelf : MoAct("sickly_top_shelf", MoOccasion.Sickly) {
             leftArm = if (s < 0f) reaching else balancing,
             rightArm = if (s < 0f) balancing else reaching,
             // His toes hang down in the air and are the last to leave the floor when he stretches.
-            legs = MoLeg(roll = -34f * max(ease(hop / 10f), tiptoe)).let { MoLegs(it, it) },
+            legs = MoLeg(roll = -34f * max(ease(hop / 10f), tiptoe)).both(),
             // The tip bends toward the bottle like a third hand, and further at the top of a hop.
             sway = moIdle(t, 0.8f).sway * (1f - r) + s * (18f * r + 8f * (first + second * 0.6f)),
             flare = mix(-8f, 10f, (r - 0.35f) / 0.65f),

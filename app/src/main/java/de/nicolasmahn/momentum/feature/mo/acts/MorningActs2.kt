@@ -38,11 +38,11 @@ import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoLeg
-import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -291,7 +291,7 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
             armsInFront = true,
             flare = 5f * effort + 10f * yawn,
             // Each pull is all of his weight: up on his toes for the grip, then back and down with the rope.
-            legs = MoLeg(roll = -28f * tiptoe, swing = -4f * hoisted).let { MoLegs(it, it) },
+            legs = MoLeg(roll = -28f * tiptoe, swing = -4f * hoisted).both(),
             hips = Offset(-s * 5f * effort, 4f * effort - 6f * tiptoe),
             squash = idle.squash - 0.03f * effort + 0.03f * yawn,
             // Off the floor he swings in under the hand he hangs by.

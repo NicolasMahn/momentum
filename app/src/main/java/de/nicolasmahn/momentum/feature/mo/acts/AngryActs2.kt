@@ -46,10 +46,12 @@ import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -83,12 +85,6 @@ private fun window(x: Float, inFrom: Float, inTo: Float, outFrom: Float, outTo: 
 
 /** One smooth bump from 0 to 1 and back over [from]..[to]. */
 private fun bump(x: Float, from: Float, to: Float): Float = sin(span(x, from, to) * PI.toFloat())
-
-private fun mix(a: Float, b: Float, x: Float): Float = a + (b - a) * x
-
-private fun mix(a: Offset, b: Offset, x: Float): Offset = Offset(mix(a.x, b.x, x), mix(a.y, b.y, x))
-
-private fun mix(a: MoArm, b: MoArm, x: Float): MoArm = MoArm(mix(a.reach, b.reach, x), mix(a.bend, b.bend, x))
 
 /** Blends two round eyes, so a glare can melt into a stare instead of snapping. */
 private fun mix(a: MoEye, b: MoEye, x: Float): MoEye = a.copy(
@@ -460,7 +456,7 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
             armsInFront = true,
             // The glare has built the flame up, and the hiccup lets it out.
             flare = 6f + 10f * if (hic.now < hic.glares) 1f - ease(span(hic.now, 0f, 0.4f)) else hic.glare,
-            legs = MoLegs(MoLeg(roll = -24f * hic.hop), MoLeg(roll = -24f * hic.hop)),
+            legs = MoLeg(roll = -24f * hic.hop).both(),
             squash = idle.squash + 0.06f * hic.hop,
             offset = Offset(0f, -10f * hic.hop),
             shake = wave(t, 0.085f) * 1.6f * hic.glare * ease(span(hic.period - hic.now, 0f, 0.05f)),
@@ -724,7 +720,7 @@ private object ShoutingHimselfEmpty : MoAct("angry_shouting_himself_empty", MoOc
             flare = shout.through(roar = 30f + 6f * pulse(t, 0.3f), limp = -4f, gasp = 20f, mix = ::mix),
             squash = wild.squash + shout.through(roar = 0.05f, limp = -0.12f, gasp = 0.09f, mix = ::mix),
             // He gulps the air in on tiptoe, and comes down on his heels with the first of the bellow.
-            legs = MoLegs(MoLeg(roll = -30f * tiptoe), MoLeg(roll = -30f * tiptoe)),
+            legs = MoLeg(roll = -30f * tiptoe).both(),
             hips = Offset(0f, -9f * tiptoe),
             tilt = mix(3f, -2f, shout.air),
             shake = wave(t, 0.085f) * 1.8f * shout.loud,

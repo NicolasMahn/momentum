@@ -31,6 +31,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -59,9 +60,6 @@ private fun scaleX(s: Float) = CENTRE + s * SCALE_OUT
 /** 0 before [from], 1 after [to], eased in between: one beat of a loop. The bounds are never equal. */
 private fun span(p: Float, from: Float, to: Float): Float = ease((p - from) / (to - from))
 
-private fun lerp(from: MoArm, to: MoArm, fraction: Float): MoArm =
-    MoArm(lerp(from.reach, to.reach, fraction), lerp(from.bend, to.bend, fraction))
-
 /** He buffs the scale until it glints, admires it, looks at you hopefully, and polishes on. */
 private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasion.Unweighed, intensity = MoIntensity.Mild) {
     private const val LEAN = 9f
@@ -83,7 +81,7 @@ private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasio
         // body's shoulders sit lower, and so does its reach.
         val down = if (body == MoBodyKind.Low) 30f else 42f
         val rubbing = MoArm(Offset(9f + 9f * cos(t * 7f), down + 4f * sin(t * 7f)), bend = 0.1f)
-        val near = lerp(MoArm.Down, rubbing, bent)
+        val near = mix(MoArm.Down, rubbing, bent)
         val eye = MoEye(gaze = lerp(Offset(s * 0.7f, 1f), Offset(0f, -0.3f), glance))
         return moIdle(t).copy(
             leftEye = eye,

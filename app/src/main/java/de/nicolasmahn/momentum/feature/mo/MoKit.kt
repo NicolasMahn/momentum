@@ -310,6 +310,9 @@ internal data class MoLegs(
     val turned: Float = 0f,
 )
 
+/** Both of his legs doing the same. */
+internal fun MoLeg.both(): MoLegs = MoLegs(this, this)
+
 /**
  * Everything about Mo at one moment. Start from [moIdle] so he keeps breathing, swaying and blinking,
  * and change only what the act is about.

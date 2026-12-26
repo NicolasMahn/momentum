@@ -63,6 +63,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -84,12 +85,6 @@ import kotlin.math.sin
 
 /** 0 before [from], 1 after [to], eased in between: one beat on an act's timeline. */
 private fun ramp(at: Float, from: Float, to: Float): Float = ease((at - from) / (to - from))
-
-private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
-
-private fun mix(a: Offset, b: Offset, k: Float): Offset = a + (b - a) * k
-
-private fun mix(a: MoArm, b: MoArm, k: Float): MoArm = MoArm(mix(a.reach, b.reach, k), mix(a.bend, b.bend, k))
 
 /** His eyes wander off one way, then the other, then land on you: brows up, a smile, a shy little wave. */
 private object OhHello : MoAct("idle_oh_hello", MoOccasion.Idle, intensity = MoIntensity.Mild) {

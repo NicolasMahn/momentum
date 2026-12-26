@@ -24,10 +24,10 @@ import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoLeg
-import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -82,7 +82,7 @@ internal fun moInBed(
         rightArm = mitten(1f),
         armsInFront = true,
         // Drawn up under the blanket. At full length a lean or a roll pushes a foot out below its hem.
-        legs = MoLegs(MoLeg(lift = TUCKED), MoLeg(lift = TUCKED)),
+        legs = MoLeg(lift = TUCKED).both(),
         squash = 0.02f * breath - 0.01f,
         tilt = tilt,
         offset = Offset(0f, lift) + shift,

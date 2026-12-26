@@ -1,8 +1,8 @@
-Weekly substance goals count on the recorded day. Logging yesterday checks Substances off on Home again.
+Weekly substance goals count on the recorded day. Logging yesterday checks Substances off on Home.
 
-Mo’s animations are clearer. Bad teeth only if brushing is late.
+Mo’s animations are clearer and his feet behave. Bad teeth only if brushing is late.
 
-Questions: give each answer its own colour under “Answer colours”.
+Questions: each answer can have its own colour.
 
 Weight can be optional on holiday: Zz skips a day. Statistics count what you do on days off.
 

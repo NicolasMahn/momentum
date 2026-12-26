@@ -20,16 +20,12 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
-import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
-import de.nicolasmahn.momentum.feature.mo.MoBody
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
-import de.nicolasmahn.momentum.feature.mo.MoLeg
-import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -39,12 +35,13 @@ import de.nicolasmahn.momentum.feature.mo.drawWorldRestToken
 import de.nicolasmahn.momentum.feature.mo.drawWorldToken
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.onHisToes
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import kotlin.math.PI
 import kotlin.math.sin
@@ -64,10 +61,6 @@ private val TokenHues = listOf(
     MoPropPink to MoPropPinkDark,
 )
 
-/** The reach that puts his right hand at the [point] of the still world, however he leans and breathes. */
-private fun MoPose.reachTo(point: Offset, body: MoBody): Offset =
-    fromWorld(point, body) - Offset(CENTRE + body.shoulderHalf, body.shoulderY)
-
 /** Proud of his bank: he lifts the top token to admire it, then lays it back on the tower. */
 private object TokenTower : MoAct("proud_token_tower", MoOccasion.Proud, intensity = MoIntensity.Mild) {
     private const val LOOP = 3.6f
@@ -84,15 +77,14 @@ private object TokenTower : MoAct("proud_token_tower", MoOccasion.Proud, intensi
         val up = lift(t)
         val hand = Offset(TOWER_X - 17f, towerTop(v) - 40f * up)
         val look = Offset(0.8f, 0.35f - 0.3f * up)
-        val onHisToes = MoLeg(roll = -26f * up)
         // The token takes him up onto his toes with it.
-        val stance = moIdle(t).copy(legs = MoLegs(onHisToes, onHisToes), hips = Offset(-3f * up, -8f * up))
+        val stance = moIdle(t).copy(legs = onHisToes(up), hips = Offset(-3f * up, -8f * up))
         return stance.copy(
             leftEye = MoEye(gaze = look),
             rightEye = MoEye(gaze = look),
             mouth = MoMouth.Smile(width = 14f, depth = 10f + 4f * up),
             leftArm = MoArm.Hip,
-            rightArm = MoArm(stance.reachTo(hand, MoBodies.of(body)), bend = 0.2f),
+            rightArm = MoArm(stance.reachTo(hand, 1f, MoBodies.of(body)), bend = 0.2f),
         )
     }
 
@@ -177,7 +169,7 @@ private object LeaningOnTheRestToken : MoAct("weekend_leaning_on_the_rest_token"
             mouth = MoMouth.Smile(width = 12f, depth = 7f + 2f * breath),
             leftArm = MoArm(Offset(2f, 30f), bend = 0.2f),
             // Along the top of the token, clear of the moon: that is the face it is known by.
-            rightArm = MoArm(stance.reachTo(TOKEN + Offset(4f, -48f), MoBodies.of(body)), bend = 0f),
+            rightArm = MoArm(stance.reachTo(TOKEN + Offset(4f, -48f), 1f, MoBodies.of(body)), bend = 0f),
             blinks = false,
         )
     }

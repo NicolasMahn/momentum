@@ -50,6 +50,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -57,6 +58,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -80,13 +82,6 @@ import kotlin.math.sin
  */
 
 private const val TURN = 2f * PI.toFloat()
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
 
 /** One beat of a longer cycle: 0 before [from], 1 after [to], eased in between. */
 private fun span(x: Float, from: Float, to: Float): Float = ease((x - from) / (to - from))
@@ -293,7 +288,7 @@ private object OwnFireworks : MoAct("happy_own_fireworks", MoOccasion.Happy, int
             },
             leftArm = arm,
             rightArm = arm,
-            legs = MoLegs(foot, foot),
+            legs = foot.both(),
             hips = Offset(0f, 7f * crouch + 5f * dip - 8f * tiptoe),
             // He gathers himself, springs, and the flame that shot up settles while the ring fades.
             squash = idle.squash + when {
@@ -460,7 +455,7 @@ private object SkippingRope : MoAct("happy_skipping_rope", MoOccasion.Happy) {
             mouth = MoMouth.Grin(open = 0.7f),
             leftArm = wrist,
             rightArm = wrist,
-            legs = MoLegs(tuck, tuck),
+            legs = tuck.both(),
             offset = Offset(0f, -lift(t, v)),
             squash = idle.squash + 0.04f * up - 0.02f * gather - 0.035f * landing,
             // His flame lags behind him: pressed down on the way up, streaming on the way down.

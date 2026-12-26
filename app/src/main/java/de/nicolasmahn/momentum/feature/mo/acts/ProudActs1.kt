@@ -61,10 +61,13 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.onHisToes
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -90,33 +93,12 @@ private fun span(x: Float, from: Float, to: Float): Float = ease((x - from) / (t
 private fun bump(x: Float, from: Float, to: Float): Float =
     if (x <= from || x >= to) 0f else sin((x - from) / (to - from) * PI.toFloat())
 
-private fun mix(a: Float, b: Float, w: Float): Float = a + (b - a) * w
-
-private fun mix(a: Offset, b: Offset, w: Float): Offset = a + (b - a) * w
-
-private fun mix(a: MoArm, b: MoArm, w: Float): MoArm = MoArm(mix(a.reach, b.reach, w), mix(a.bend, b.bend, w))
-
-/** The reach that lands the [side] hand exactly on [point] of his design space, on any body. */
-private fun reachTo(body: MoBody, side: Float, point: Offset): Offset =
-    Offset(side * (point.x - CENTRE) - body.shoulderHalf, point.y - body.shoulderY)
-
 /**
  * The reach that puts the [side] hand at [fromMouth] from the mouth, x counted outward on that side,
  * so a hand meant for the face or the belly lands in the same place on every body.
  */
 private fun reachFromMouth(body: MoBody, side: Float, fromMouth: Offset): Offset =
-    reachTo(body, side, body.mouth + Offset(side * fromMouth.x, fromMouth.y))
-
-/** The reach that puts the [side] hand on a point of the world while he leans by [tilt] degrees. */
-private fun reachToWorld(body: MoBody, side: Float, world: Offset, tilt: Float): Offset {
-    val angle = -tilt * PI.toFloat() / 180f
-    val x = world.x - CENTRE
-    val y = world.y - FEET
-    return reachTo(body, side, Offset(CENTRE + x * cos(angle) - y * sin(angle), FEET + x * sin(angle) + y * cos(angle)))
-}
-
-/** Up on his toes by [amount], for a joy that lifts him and leaves him where he stands. */
-private fun onHisToes(amount: Float) = MoLeg(roll = -22f * amount).let { MoLegs(it, it) }
+    body.reachTo(body.mouth + Offset(side * fromMouth.x, fromMouth.y), side)
 
 /** He bites his gold medal like a champion in a press photo, and the hard metal makes him ring. */
 private object BitingTheMedal : MoAct("proud_biting_the_medal", MoOccasion.Proud) {
@@ -477,14 +459,14 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
         val k = coin(shape.mouth)
         // High on the coin's face, so the mitten reads as a hand working on it and not as a hole in it.
         val onCoin = MoArm(
-            reachTo(shape, -hold, k + Offset(-hold * 13f, -7f)) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
+            shape.reachTo(k + Offset(-hold * 13f, -7f), -hold) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
             bend = 0.5f,
         )
-        val hover = MoArm(reachTo(shape, -hold, k + Offset(-hold * 48f, -22f)), bend = 0.4f)
+        val hover = MoArm(shape.reachTo(k + Offset(-hold * 48f, -22f), -hold), bend = 0.4f)
         val away = mix(MoArm(Offset(34f, -2f), bend = 0.3f), hover, span(c, 0.69f, 0.76f))
         val polishing = mix(if (c < 0.3f) hover else away, onCoin, rubbing(c))
         // The holding mitten cups the lower edge, so the two arms mirror each other round the coin.
-        val holding = MoArm(reachTo(shape, hold, k + Offset(hold * 20f, 14f)), bend = 0.6f)
+        val holding = MoArm(shape.reachTo(k + Offset(hold * 20f, 14f), hold), bend = 0.6f)
 
         val onTheCoin = Offset(hold * 0.2f, 0.9f)
         val eye = when {
@@ -607,9 +589,9 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
         val hips = Offset(side * 12f * tipping, 3f * tipping)
 
         val pats = if (u in 0.72f..0.88f) pulse(u - 0.72f, 0.08f) else 0f
-        // The cup is drawn where he is not, so the reach is taken back through his own shift and lean.
-        val onCup = Offset(cupX(u, side) + side * ASIDE + side * 10f, rim(v) - 8f - 8f * pats) - hips
-        val onTheCup = MoArm(reachToWorld(shape, side, onCup, side * tilt), bend = -0.3f)
+        val stance = moIdle(t).copy(tilt = side * tilt, hips = hips, offset = Offset(-side * ASIDE, 0f))
+        val onCup = Offset(cupX(u, side) + side * 10f, rim(v) - 8f - 8f * pats)
+        val onTheCup = MoArm(stance.reachTo(onCup, side, shape), bend = -0.3f)
         val slipped = MoArm(Offset(44f, 16f + 12f * wave(t, 0.3f)), bend = 0.1f)
         val leaning = mix(slipped, onTheCup, (1f - span(u, 0.02f, 0.1f)) + span(u, 0.52f, 0.62f))
 
@@ -627,7 +609,7 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
         }
         val farLeg = MoLeg(lift = 16f * tipping, swing = -8f + 18f * tipping)
         val nearLeg = MoLeg(roll = -20f * tipping)
-        return moIdle(t).copy(
+        return stance.copy(
             leftEye = eye,
             rightEye = eye,
             brows = when {
@@ -644,9 +626,6 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
             leftArm = if (side < 0f) leaning else other,
             rightArm = if (side < 0f) other else leaning,
             legs = if (side < 0f) MoLegs(nearLeg, farLeg) else MoLegs(farLeg, nearLeg),
-            tilt = side * tilt,
-            hips = hips,
-            offset = Offset(-side * ASIDE, 0f),
             blinks = u <= 0f || u >= 0.4f,
         )
     }

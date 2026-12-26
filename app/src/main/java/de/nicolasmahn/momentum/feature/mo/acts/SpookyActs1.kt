@@ -49,6 +49,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
@@ -114,7 +115,7 @@ private object CarvedHimself : MoAct("spooky_carved_himself", MoOccasion.Spooky,
             mouth = MoMouth.Grin(open = 0.5f),
             leftArm = if (s < 0f) present else MoArm.Hip,
             rightArm = if (s < 0f) MoArm.Hip else present,
-            legs = MoLegs(onToes, onToes),
+            legs = onToes.both(),
             tilt = s * 2f,
             offset = Offset(-s * ASIDE, 0f),
             hips = Offset(0f, -7f * bounce),

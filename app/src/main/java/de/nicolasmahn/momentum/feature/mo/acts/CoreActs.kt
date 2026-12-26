@@ -45,6 +45,7 @@ import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.angerMark
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
@@ -482,7 +483,7 @@ private object Triumph : MoAct("proud_triumph", MoOccasion.Proud, intensity = Mo
             mouth = MoMouth.Beam,
             leftArm = reach,
             rightArm = reach,
-            legs = MoLeg(lift = 8f * leap, swing = 7f * leap, roll = -26f * leap).let { MoLegs(it, it) },
+            legs = MoLeg(lift = 8f * leap, swing = 7f * leap, roll = -26f * leap).both(),
             offset = Offset(0f, -28f * leap),
             squash = 0.04f * leap - 0.07f * crouch,
             flare = 18f * leap,

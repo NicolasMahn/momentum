@@ -25,6 +25,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.MoTrainer
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
@@ -148,7 +149,7 @@ private object LittleVictory : MoAct("doing_generic_little_victory", MoOccasion.
             tilt = (if (right) -1f else 1f) * (1.5f + 1.5f * pump),
             // Up on his toes with the fist.
             hips = Offset(0f, -8f * pump),
-            legs = MoLeg(roll = -28f * pump).let { MoLegs(it, it) },
+            legs = MoLeg(roll = -28f * pump).both(),
         ).eyes(MoEye(shape = MoEyeShape.Happy))
     }
 }

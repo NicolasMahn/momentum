@@ -68,6 +68,7 @@ import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -114,12 +115,6 @@ private fun span(p: Float, from: Float, to: Float): Float = ease(along(p, from, 
 
 /** Up and down again once while [p] crosses [from]..[to]. */
 private fun bump(p: Float, from: Float, to: Float): Float = sin(along(p, from, to) * PI.toFloat())
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm = MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
 
 /** He warms a mitten on the core until it glows and presses it under one eye; for a breath the shiver stops and he smiles. */
 private object WarmMittenOnTheCheek : MoAct("cold_warm_mitten_on_the_cheek", MoOccasion.Cold, droplet, MoIntensity.Mild) {

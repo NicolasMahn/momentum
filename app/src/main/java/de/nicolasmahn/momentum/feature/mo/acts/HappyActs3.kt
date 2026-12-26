@@ -60,6 +60,7 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -85,8 +86,6 @@ import kotlin.math.sqrt
 /** 1 between [from] and [to] and 0 outside, eased over [ramp] at both ends, so a phase of a loop never snaps. */
 private fun window(x: Float, from: Float, to: Float, ramp: Float): Float =
     ease((x - from) / ramp) * (1f - ease((x - (to - ramp)) / ramp))
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
 
 /** The point [u] of the way along the quadratic stroke that [curve] draws. */
 private fun along(from: Offset, control: Offset, to: Offset, u: Float): Offset {

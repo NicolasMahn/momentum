@@ -54,6 +54,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -80,12 +81,6 @@ private fun bump(x: Float, from: Float, to: Float): Float {
     val middle = (from + to) / 2f
     return ramp(x, from, middle) * (1f - ramp(x, middle, to))
 }
-
-private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
-
-private fun mix(a: Offset, b: Offset, k: Float): Offset = a + (b - a) * k
-
-private fun mix(a: MoArm, b: MoArm, k: Float): MoArm = MoArm(mix(a.reach, b.reach, k), mix(a.bend, b.bend, k))
 
 /** Which side the thing beside him is on: 1 for the viewer's right, -1 for the left. */
 private fun side(v: MoVariant): Float = if (v.chance(50, salt = 1)) 1f else -1f

@@ -46,6 +46,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -55,6 +56,7 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -76,12 +78,6 @@ import kotlin.math.sin
 
 /** Eased progress of [p] through the window from [from] to [to]: 0 before it, 1 after it. */
 private fun ramp(p: Float, from: Float, to: Float): Float = ease((p - from) / max(to - from, 0.001f))
-
-private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
-
-private fun mix(a: Offset, b: Offset, k: Float): Offset = a + (b - a) * k
-
-private fun mix(a: MoArm, b: MoArm, k: Float): MoArm = MoArm(mix(a.reach, b.reach, k), mix(a.bend, b.bend, k))
 
 private fun MoVariant.side(salt: Int): Float = if (chance(50, salt)) 1f else -1f
 
@@ -503,7 +499,7 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
             squash = idle.squash - 0.02f * drowse + 0.02f * start,
             // Drowsing he sinks into his legs, and the start brings him up on his toes.
             hips = Offset(0f, 3f * drowse - 5f * start),
-            legs = MoLegs(MoLeg(roll = -22f * start), MoLeg(roll = -22f * start)),
+            legs = MoLeg(roll = -22f * start).both(),
             blinks = sip < 0.5f && start < 0.5f,
         )
     }

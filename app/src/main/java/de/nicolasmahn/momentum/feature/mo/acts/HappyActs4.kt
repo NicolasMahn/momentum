@@ -54,6 +54,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -65,6 +66,7 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -93,13 +95,6 @@ import kotlin.math.sqrt
  */
 
 private const val TAU = 2f * PI.toFloat()
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = Offset(mix(from.x, to.x, amount), mix(from.y, to.y, amount))
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
 
 /** 0 outside [from]..[to], 1 inside, eased over [edge] at both ends: one phase of a cycle. */
 private fun during(c: Float, from: Float, to: Float, edge: Float): Float =
@@ -738,7 +733,7 @@ private object ConfettiPopper : MoAct("happy_confetti_popper", MoOccasion.Happy)
                 squash = idle.squash + if (seconds < 0.4f) -0.04f * sin(seconds / 0.4f * TAU) else 0f,
                 flare = 16f * kick,
                 tilt = -s * 2f,
-                legs = MoLeg(roll = -22f * kick).let { MoLegs(it, it) },
+                legs = MoLeg(roll = -22f * kick).both(),
                 offset = Offset(0f, -8f * kick),
             )
         }

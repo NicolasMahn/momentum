@@ -34,17 +34,18 @@ import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoLeg
-import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -69,12 +70,6 @@ private fun hump(p: Float, from: Float, length: Float): Float {
     val k = (p - from) / length
     return if (k in 0f..1f) sin(k * PI.toFloat()) else 0f
 }
-
-private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
-
-private fun mix(a: Offset, b: Offset, k: Float): Offset = a + (b - a) * k
-
-private fun mix(a: MoArm, b: MoArm, k: Float): MoArm = MoArm(mix(a.reach, b.reach, k), mix(a.bend, b.bend, k))
 
 private fun MoVariant.side(salt: Int): Float = if (chance(50, salt)) 1f else -1f
 
@@ -607,7 +602,7 @@ private object BedBlanketHeldOpen : MoAct("sleepy_bed_blanket_held_open", MoOcca
             mouth = if (yawn > 0.02f) MoMouth.Yawn(open = yawn) else MoMouth.Smile(width = 14f, depth = 10f),
             leftArm = if (s > 0f) holding else patting,
             rightArm = if (s > 0f) patting else holding,
-            legs = MoLegs(MoLeg(lift = 50f), MoLeg(lift = 50f)),
+            legs = MoLeg(lift = 50f).both(),
             offset = inBed.offset + shift,
             squash = 0f,
             flare = 6f * yawn,

@@ -41,8 +41,15 @@ internal fun MoPose.reachTo(point: Offset, side: Float, body: MoBody): Offset = 
  * Both feet on their toes by [amount], from 0 to 1. It goes with [MoPose.hips] that rise by
  * [ON_HIS_TOES] at 1: a stretch leaves him standing, and only a hop is an offset.
  */
-internal fun onHisToes(amount: Float): MoLegs = MoLeg(roll = -26f * amount).let { MoLegs(it, it) }
+internal fun onHisToes(amount: Float): MoLegs = MoLeg(roll = -26f * amount).both()
 
 internal const val ON_HIS_TOES = 8f
+
+/**
+ * His feet moved from where they stand, x to the right and y down as in the still world, for a step
+ * that leads somewhere. A [MoLeg.swing] counts outward, so it differs from foot to foot.
+ */
+internal fun feetMoved(left: Offset, right: Offset, roll: Float = 0f): MoLegs =
+    MoLegs(MoLeg(lift = -left.y, swing = -left.x, roll = roll), MoLeg(lift = -right.y, swing = right.x, roll = roll))
 
 private const val SWING_ROUND = 24f

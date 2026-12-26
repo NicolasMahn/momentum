@@ -32,11 +32,13 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -60,13 +62,6 @@ private const val TURN = 2f * PI.toFloat()
 /** One rise and fall between [from] and [to], 0 outside them. */
 private fun bump(x: Float, from: Float, to: Float): Float =
     if (to <= from) 0f else sin(((x - from) / (to - from)).coerceIn(0f, 1f) * PI.toFloat())
-
-private fun mix(a: Float, b: Float, f: Float): Float = a + (b - a) * f
-
-private fun mix(a: MoArm, b: MoArm, f: Float): MoArm =
-    MoArm(Offset(mix(a.reach.x, b.reach.x, f), mix(a.reach.y, b.reach.y, f)), mix(a.bend, b.bend, f))
-
-private fun both(leg: MoLeg) = MoLegs(leg, leg)
 
 /** He plays with a yo-yo, and every few throws it stays asleep at the bottom until he flicks it awake. */
 private object YoyoSleeper : MoAct("idle_yoyo_sleeper", MoOccasion.Idle, setOf(MoBodyKind.Tall), MoIntensity.Mild) {
@@ -108,7 +103,7 @@ private object YoyoSleeper : MoAct("idle_yoyo_sleeper", MoOccasion.Idle, setOf(M
             // The throwing arm reaches out past his base, so drawn in front it shows its whole
             // length and the string plainly leaves his mitten.
             armsInFront = true,
-            legs = both(MoLeg(roll = -28f * m.flick)),
+            legs = MoLeg(roll = -28f * m.flick).both(),
             tilt = 2f * s,
             // He gives a little at the knees with every throw, and the flick has him up on his toes.
             hips = Offset(0f, 3f * m.dip - 7f * m.flick),
@@ -174,7 +169,7 @@ private object IdleHulaHoop : MoAct("idle_hula_hoop", MoOccasion.Idle, setOf(MoB
             // Held high out of the hoop's way; they sink while he stares at it on the floor.
             leftArm = MoArm(Offset(40f + 6f * m.level, -40f + 22f * m.level + bob), bend = 0.5f),
             rightArm = MoArm(Offset(40f + 6f * m.level, -40f + 22f * m.level - bob), bend = 0.5f),
-            legs = both(MoLeg(lift = 8f * m.hop, roll = -26f * m.hop)),
+            legs = MoLeg(lift = 8f * m.hop, roll = -26f * m.hop).both(),
             sway = idle.sway - 0.7f * swing(m),
             squash = idle.squash - 0.04f * m.crouch + 0.04f * m.hop,
             hips = Offset(swing(m), 5f * m.crouch),
@@ -464,7 +459,7 @@ private object Hiccups : MoAct("idle_hiccups", MoOccasion.Idle, intensity = MoIn
             flare = 12f * h,
             // The jolt stretches him, and so does holding his breath.
             squash = idle.squash + 0.04f * h + 0.03f * covered,
-            legs = both(MoLeg(roll = -34f * h)),
+            legs = MoLeg(roll = -34f * h).both(),
             hips = Offset(0f, -9f * h),
         )
     }

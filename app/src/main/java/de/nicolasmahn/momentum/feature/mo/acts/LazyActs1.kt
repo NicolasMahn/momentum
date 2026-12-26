@@ -33,7 +33,6 @@ import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
-import de.nicolasmahn.momentum.feature.mo.MoBody
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -46,18 +45,20 @@ import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.MoTrainer
 import de.nicolasmahn.momentum.feature.mo.TRAINER_FLOOR
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.trainer
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -72,19 +73,6 @@ import kotlin.math.sin
  * in seconds along one loop: track() reads a value off a list of keyframes, and reachTo() keeps a
  * mitten on a thing that stands still while the rest of him leans, stretches and trembles.
  */
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
-
-/** The reach that puts the hand of the arm on [side] at the [point] of the still world, however he leans and wherever he is. */
-private fun MoPose.reachTo(point: Offset, side: Float, body: MoBody): Offset {
-    val hand = fromWorld(point, body)
-    return Offset((hand.x - CENTRE) * side - body.shoulderHalf, hand.y - body.shoulderY)
-}
 
 /** How far from his middle [onTheRoad] is the same in every picture of him. */
 private const val PAST_HIM = 90f
@@ -531,7 +519,7 @@ private object TheBeanbagWins : MoAct("lazy_the_beanbag_wins", MoOccasion.Lazy) 
             },
             leftArm = if (leftFirst) first else second,
             rightArm = if (leftFirst) second else first,
-            legs = MoLegs(foot, foot),
+            legs = foot.both(),
             offset = Offset(0f, (if (body == MoBodyKind.Low) 9f else 17f) * s),
             squash = idle.squash - 0.06f * s + 0.03f * (1f - s),
             shake = if (heaving) wave(t, 0.08f) * 1.2f * (1f - s) else 0f,

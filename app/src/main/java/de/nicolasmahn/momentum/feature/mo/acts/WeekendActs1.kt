@@ -57,6 +57,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -67,6 +68,7 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -94,12 +96,6 @@ private fun span(p: Float, from: Float, to: Float): Float = ease((p - from) / ma
 
 /** One smooth bump: 1 at [x] = 0, down to 0 at -1 and 1, and 0 beyond. */
 private fun bell(x: Float): Float = if (abs(x) < 1f) cos(x * PI.toFloat() / 2f).let { it * it } else 0f
-
-private fun mix(from: Float, to: Float, k: Float): Float = from + (to - from) * k
-
-private fun mix(from: Offset, to: Offset, k: Float): Offset = Offset(mix(from.x, to.x, k), mix(from.y, to.y, k))
-
-private fun mix(from: MoArm, to: MoArm, k: Float): MoArm = MoArm(mix(from.reach, to.reach, k), mix(from.bend, to.bend, k))
 
 /** A point [k] of the way along the quadratic that [curve] draws, for hanging things off a stem. */
 private fun quadPoint(from: Offset, control: Offset, to: Offset, k: Float): Offset {
@@ -227,7 +223,7 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
             leftArm = if (s < 0f) gripping else free,
             rightArm = if (s > 0f) gripping else free,
             armsInFront = true,
-            legs = MoLegs(MoLeg(lift = 8f * k), MoLeg(lift = 8f * k)),
+            legs = MoLeg(lift = 8f * k).both(),
             sway = idle.sway + wave(t, 0.09f) * 5f * ring,
             flare = 26f * k,
             squash = idle.squash + 0.04f * k + 0.02f * glee * pulse(t, 0.24f),
@@ -744,7 +740,7 @@ private object WeekendTheFlip : MoAct("weekend_the_flip", MoOccasion.Weekend, bo
             sway = idle.sway + s * 6f * h,
             flare = 10f * h,
             squash = idle.squash + 0.03f * bell((p - 0.33f) / 0.03f) - 0.02f * bell((p - 0.73f) / 0.03f),
-            legs = MoLegs(foot, foot),
+            legs = foot.both(),
             offset = Offset(-s * STANDS_ASIDE, 0f),
             hips = Offset(0f, -6f * toes),
         )

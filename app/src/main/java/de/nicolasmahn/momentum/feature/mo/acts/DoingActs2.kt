@@ -36,11 +36,11 @@ import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoLeg
-import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
@@ -192,7 +192,7 @@ private object DailyTablet : MoAct("doing_pills_daily_tablet", MoOccasion.Doing,
             tilt = 3f * flex,
             // Up on his toes with every flex.
             hips = Offset(0f, -8f * flex),
-            legs = MoLeg(roll = -28f * flex).let { MoLegs(it, it) },
+            legs = MoLeg(roll = -28f * flex).both(),
             armsInFront = true,
         ).eyes(
             when {
@@ -272,7 +272,7 @@ private object StandOnTheScale : MoAct("doing_weighing_stand_on_the_scale", MoOc
         return moIdle(t, 0.55f).copy(
             // His toes point at us, so he stands behind the dial he reads.
             offset = Offset(0f, -24f),
-            legs = MoLeg(toe = 0f).let { MoLegs(it, it) },
+            legs = MoLeg(toe = 0f).both(),
             hips = Offset(side * 6f * reading, 0f),
             tilt = side * 5f * reading,
             mouth = MoMouth.Smile(width = 15f - 3f * reading, depth = 13f - 3f * reading),

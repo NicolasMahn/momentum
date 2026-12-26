@@ -55,6 +55,7 @@ import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
@@ -62,6 +63,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -83,11 +85,6 @@ import kotlin.math.sqrt
 
 /** How far [c] is through the stretch from [from] to [to], from 0 to 1. The stretches are constants, never empty. */
 private fun span(c: Float, from: Float, to: Float): Float = ((c - from) / (to - from)).coerceIn(0f, 1f)
-
-private fun mix(a: Float, b: Float, f: Float): Float = a + (b - a) * f
-
-private fun mix(a: MoArm, b: MoArm, f: Float): MoArm =
-    MoArm(Offset(mix(a.reach.x, b.reach.x, f), mix(a.reach.y, b.reach.y, f)), mix(a.bend, b.bend, f), warm = mix(a.warm, b.warm, f))
 
 /**
  * A bead of cold sweat that leaps off him beside [eye], [fly] of the way through its flight from 0
@@ -321,7 +318,7 @@ private object TheShapeBehindHim : MoAct("scared_the_shape_behind_him", MoOccasi
             leftArm = huddled,
             rightArm = huddled,
             armsInFront = true,
-            legs = MoLegs(MoLeg(swing = -8f), MoLeg(swing = -8f)),
+            legs = MoLeg(swing = -8f).both(),
             flare = -8f * loom,
             squash = -0.03f,
             shake = wave(t, 0.06f) * 1.4f * loom,
@@ -516,7 +513,7 @@ private object BehindASeedling : MoAct("scared_behind_a_seedling", MoOccasion.Sc
             leftArm = gripping,
             rightArm = gripping,
             armsInFront = true,
-            legs = MoLegs(MoLeg(swing = -6f), MoLeg(swing = -6f)),
+            legs = MoLeg(swing = -6f).both(),
             flare = -10f + 40f * pop,
             squash = crouch - 0.025f * wince,
             shake = wave(t, 0.07f) * 0.8f,

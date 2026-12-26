@@ -41,7 +41,6 @@ import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
-import de.nicolasmahn.momentum.feature.mo.MoBody
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -59,13 +58,15 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.onHisToes
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -87,12 +88,6 @@ private const val PI_F = PI.toFloat()
 private val DRIFT_LEFT = Offset(-0.7f, -0.3f)
 private val DRIFT_RIGHT = Offset(0.8f, 0.4f)
 
-private fun mix(from: Float, to: Float, k: Float): Float = from + (to - from) * k
-
-private fun mix(from: Offset, to: Offset, k: Float): Offset = Offset(mix(from.x, to.x, k), mix(from.y, to.y, k))
-
-private fun mix(from: MoArm, to: MoArm, k: Float): MoArm = MoArm(mix(from.reach, to.reach, k), mix(from.bend, to.bend, k))
-
 /** 0 before [at] and 1 once [over] of the cycle has passed it, eased. */
 private fun step(p: Float, at: Float, over: Float = 0.04f): Float = ease((p - at) / over)
 
@@ -100,15 +95,6 @@ private fun step(p: Float, at: Float, over: Float = 0.04f): Float = ease((p - at
 private fun span(p: Float, from: Float, to: Float, over: Float = 0.04f): Float = step(p, from, over) * (1f - step(p, to, over))
 
 private fun side(right: Boolean): Float = if (right) 1f else -1f
-
-/** Both feet on their toes by [amount], for hips that rise by up to 8. */
-private fun onHisToes(amount: Float) = MoLeg(roll = -26f * amount).let { MoLegs(it, it) }
-
-/** The reach that puts the hand on [side] at the [point] of the still world, however he leans and wherever he stands. */
-private fun MoPose.reachTo(point: Offset, side: Float, body: MoBody): Offset {
-    val hand = fromWorld(point, body)
-    return Offset((hand.x - CENTRE) * side - body.shoulderHalf, hand.y - body.shoulderY)
-}
 
 /** A task with the book motif is open: he studies a book from every angle, and the little flame on its cover has its feet in the air. */
 private object BookWrongWayUp : MoAct("dumb_book_wrong_way_up", MoOccasion.Dumb, intensity = MoIntensity.Mild) {

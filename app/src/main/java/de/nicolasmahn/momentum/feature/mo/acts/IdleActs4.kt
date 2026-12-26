@@ -52,6 +52,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -59,6 +60,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -79,10 +81,6 @@ import kotlin.math.sin
 private const val TURN = 2f * PI.toFloat()
 
 private val TallOnly = setOf(MoBodyKind.Tall)
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
 
 /** This point turned by [degrees] about [pivot], clockwise on screen like a canvas rotation. */
 private fun Offset.turned(degrees: Float, pivot: Offset = Offset.Zero): Offset {
@@ -686,7 +684,7 @@ private object CarefulWithTheBalloon : MoAct("idle_careful_with_the_balloon", Mo
                 sway = idle.sway * 0.4f - s * (10f + 8f * breeze),
                 tilt = tilt(t, s),
                 // Up on his toes, giving way.
-                legs = MoLeg(roll = -24f * breeze).let { MoLegs(it, it) },
+                legs = MoLeg(roll = -24f * breeze).both(),
                 hips = Offset(0f, -5f * breeze),
                 squash = idle.squash + 0.03f * breeze,
             )

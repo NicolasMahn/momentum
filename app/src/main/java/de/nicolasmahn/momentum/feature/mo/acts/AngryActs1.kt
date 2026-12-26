@@ -42,16 +42,19 @@ import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.elbow
+import de.nicolasmahn.momentum.feature.mo.feetMoved
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -78,13 +81,6 @@ private const val MITTEN = 12.5f
 private fun span(at: Float, from: Float, to: Float): Float =
     if (to > from) ((at - from) / (to - from)).coerceIn(0f, 1f) else if (at >= to) 1f else 0f
 
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
-
 /** A hit that lands fast and lifts slowly: 0 raised, 1 landed, with the landing [lands] of the way through the [beat]. */
 private fun strike(beat: Float, lands: Float): Float =
     if (beat < lands) ease(span(beat, 0f, lands)) else 1f - ease(span(beat, lands, 1f))
@@ -94,10 +90,6 @@ private fun MoBody.onFlame(point: Offset, pose: MoPose): Offset {
     val height = ((pivot - point.y) / (pivot - top).coerceAtLeast(1f)).coerceIn(0f, 1.2f)
     return Offset(point.x + pose.sway * height * height, point.y - pose.flare * height * height)
 }
-
-/** His legs, each foot taken from the spot it stands on: over the floor with x, and off it with a negative y. */
-private fun feetMoved(left: Offset, right: Offset, roll: Float = 0f) =
-    MoLegs(MoLeg(lift = -left.y, swing = -left.x, roll = roll), MoLeg(lift = -right.y, swing = right.x, roll = roll))
 
 /** The upper half of an oval standing on [base]: a bell. */
 private fun DrawScope.dome(base: Offset, rx: Float, ry: Float, colour: Color) {
@@ -155,7 +147,7 @@ private object HoldingItIn : MoAct("angry_holding_it_in", MoOccasion.Angry, inte
             rightArm = arm,
             flare = 6f + 4f * pressure + 26f * burst,
             // It lifts him onto his toes on its way out.
-            legs = MoLegs(MoLeg(roll = -28f * burst), MoLeg(roll = -28f * burst)),
+            legs = MoLeg(roll = -28f * burst).both(),
             hips = Offset(0f, -8f * burst),
             // Wider and lower while he holds, then up past himself as it all leaves, and down into the sag.
             squash = idle.squash + if (holding) -0.02f - 0.1f * pressure else mix(mix(-0.12f, 0.05f, ease(blown)), -0.02f, sagged),
