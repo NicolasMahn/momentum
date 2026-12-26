@@ -1,11 +1,13 @@
-Die Statistik ist jetzt eine Liste: Tippe auf etwas, um seine Seite zu sehen. Neu: deine Läufe, deine Gewichte im Gym und Substanzen.
+Die Statistik ist jetzt eine Liste: Tippe auf etwas für seine eigene Seite, mit Diagramm und Kalender. Neu: Läufe, Übungen im Gym und Substanzen.
 
-Nach einer Aufzeichnung siehst du den Vergleich mit der davor und jeden Kilometer.
+Nach Lauf oder Training siehst du den Vergleich mit dem davor.
 
-In Aktivität ist nichts mehr vorausgewählt, außer du hast es geplant.
+Gewicht: Wähle den Trend und sieh, wohin er führt.
+
+In Aktivität ist nur noch vorausgewählt, was geplant ist.
+
+Mos Animationen sind klarer.
 
 Im Urlaub kann Gewicht freiwillig sein: Zz lässt einen Tag aus.
 
-Fragen: Gib jeder Antwort ihre Farbe unter „Antwortfarben“.
-
-GPS (Beta) für Läufe und Fahrten. Zum Ändern löschen und neu erfassen.
+Fragen: Gib jeder Antwort ihre eigene Farbe.

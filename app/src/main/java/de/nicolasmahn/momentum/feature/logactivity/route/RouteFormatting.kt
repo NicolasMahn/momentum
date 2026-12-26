@@ -24,20 +24,16 @@ internal fun secondsPer(unit: DistanceUnit, secondsPerKilometer: Long): Long = (
 internal class DistanceWords(
     @param:StringRes val distance: Int,
     @param:StringRes val speed: Int,
-    /** What the time per distance is called. */
+    /** What the time per distance is called, over its number. */
     @param:StringRes val timePer: Int,
+    /** That time in full, on its own: "7:05 min per km". */
+    @param:StringRes val pace: Int,
     /** The speed bars' tallest. */
     @param:StringRes val barsTop: Int,
     /** The time per distance beside another recording's. */
     @param:StringRes val faster: Int,
     @param:StringRes val slower: Int,
     @param:StringRes val samePace: Int,
-    /** The fastest whole kilometre or mile, and the fastest few in a row. */
-    @param:StringRes val fastestOne: Int,
-    @param:StringRes val fastestFew: Int,
-    /** Over the bars of a route's kilometres or miles, and one of them spoken. */
-    @param:StringRes val splits: Int,
-    @param:StringRes val split: Int,
 )
 
 internal val DistanceUnit.words: DistanceWords
@@ -50,28 +46,22 @@ private val KilometerWords = DistanceWords(
     distance = R.string.activity_route_kilometers,
     speed = R.string.activity_route_speed,
     timePer = R.string.activity_route_stat_pace,
+    pace = R.string.activity_route_pace_kilometer,
     barsTop = R.string.activity_route_bars_top,
     faster = R.string.activity_route_faster,
     slower = R.string.activity_route_slower,
     samePace = R.string.activity_route_same_pace,
-    fastestOne = R.string.activity_route_fastest_one,
-    fastestFew = R.string.activity_route_fastest_few,
-    splits = R.string.activity_route_splits,
-    split = R.string.activity_route_split,
 )
 
 private val MileWords = DistanceWords(
     distance = R.string.activity_route_miles,
     speed = R.string.activity_route_speed_miles,
     timePer = R.string.activity_route_stat_pace_miles,
+    pace = R.string.activity_route_pace_mile,
     barsTop = R.string.activity_route_bars_top_miles,
     faster = R.string.activity_route_faster_miles,
     slower = R.string.activity_route_slower_miles,
     samePace = R.string.activity_route_same_pace_miles,
-    fastestOne = R.string.activity_route_fastest_one_miles,
-    fastestFew = R.string.activity_route_fastest_few_miles,
-    splits = R.string.activity_route_splits_miles,
-    split = R.string.activity_route_split_miles,
 )
 
 /** A clock: "12:04" below an hour, "1:02:03" from one on. */

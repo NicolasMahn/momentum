@@ -27,7 +27,6 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.ui.LocalTrackerIdentity
-import de.nicolasmahn.momentum.core.ui.MiniBars
 import de.nicolasmahn.momentum.core.ui.MiniLine
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
@@ -38,6 +37,7 @@ import de.nicolasmahn.momentum.core.ui.ViewColors
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.core.ui.ViewTheme
 import de.nicolasmahn.momentum.core.ui.neutralViewColors
+import de.nicolasmahn.momentum.core.ui.GoalBars
 import de.nicolasmahn.momentum.core.ui.platformAnimationsEnabled
 import de.nicolasmahn.momentum.core.time.calendarWeeksWindow
 import de.nicolasmahn.momentum.domain.ActivityTrackerRef
@@ -108,7 +108,7 @@ internal fun StatisticsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                Captioned(stringResource(R.string.statistics_last_four_weeks), spacing = CardSpacing) {
+                Column(verticalArrangement = Arrangement.spacedBy(CardSpacing)) {
                     shown.forEach { answer ->
                         MomentumNumberCard(
                             title = answer.label.resolve(),
@@ -174,7 +174,7 @@ private fun listAnswers(
                 label = UiText.Verbatim(state.activityRules.label),
                 identity = state.activityRules.presentation(),
                 value = activity.frequency.answer(FrequencyWords.Days, ListRange).value,
-                picture = { colors, size -> MiniBars(activity.frequency.weeks.map { it.amount.toDouble() }, colors, size) },
+                picture = activity.frequency.goalShares { monday -> state.activityRules.weekAsks(monday, daysOff) }?.let { shares -> { colors, size -> GoalBars(shares, colors, size) } },
             ))
         }
         summary.consistency.forEach { row ->
@@ -185,7 +185,7 @@ private fun listAnswers(
                 label = UiText.Verbatim(row.label),
                 identity = identityOf(row.ref),
                 value = when {
-                    // An older value under "the last 4 weeks" would read as one of them.
+                    // An older value among answers over four weeks would read as one of them.
                     measurement != null && measurement.last != null && !measurement.loggedInRange -> nothingIn(ListRange)
                     measurement != null -> measurement.answer(measurement.configuration.words(), today).value
                     timer != null -> timer.answer(ListRange).value
@@ -194,8 +194,7 @@ private fun listAnswers(
                 picture = { colors, size ->
                     when {
                         measurement != null -> MiniLine(if (measurement.loggedInRange) measurement.window.trendPoints.map { it.value } else emptyList(), colors, size)
-                        timer != null -> MiniBars(timer.weeks.map { it.amount.toDouble() }, colors, size)
-                        else -> WeekBars(row.weeks, colors, reveal = { 1f }, modifier = size)
+                        else -> GoalBars(row.weeks.map { week -> week.fill.takeIf { week.started } }, colors, size)
                     }
                 },
             ))

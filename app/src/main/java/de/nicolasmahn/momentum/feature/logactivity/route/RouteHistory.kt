@@ -11,12 +11,10 @@ import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.route.Route
 import de.nicolasmahn.momentum.domain.activity.route.RouteSplit
-import de.nicolasmahn.momentum.domain.activity.route.fastest
 import de.nicolasmahn.momentum.domain.activity.route.secondsPerKilometer
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.abs
-import kotlin.math.roundToLong
 
 /** One recorded route with the entry it belongs to. Its numbers are walked once, however many places show them. */
 internal class RecordedRoute(val entry: ActivityEntry, val route: Route) {
@@ -99,6 +97,3 @@ internal fun RouteComparison.reference(): UiText =
 /** "6 s" below a minute, and "1:05 min" from one on. */
 private fun secondsText(seconds: Long): UiText =
     if (seconds < 60) uiText(R.string.activity_route_seconds, seconds.toInt()) else uiText(R.string.activity_route_pace, formatClock(seconds))
-
-/** The fastest [count] whole kilometres or miles in a row, in seconds, or null for a route with fewer. */
-internal fun RecordedRoute.fastestSeconds(count: Int, unit: DistanceUnit): Long? = splits(unit).fastest(count, unit.meters)?.roundToLong()

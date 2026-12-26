@@ -1097,15 +1097,13 @@ private fun ActivityHistorySpecimen() {
 
 @Composable
 private fun ActivityTimelineSpecimen() {
-    var expandedItemId by remember { mutableStateOf<String?>(null) }
     ActivityTimeline(
         items = fixtureActivityTimeline,
         configuration = fixtureAppState.activityRules,
         dayLabel = dateText(FixtureTimelineDateKey).resolve(),
-        expandedItemId = expandedItemId,
-        onExpandedItemChange = { expandedItemId = it },
         onRemove = { true },
         onOpenRoute = {},
+        onOpenWorkout = {},
     )
 }
 

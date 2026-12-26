@@ -5,12 +5,13 @@ import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.activityRules
 import de.nicolasmahn.momentum.domain.activity.routine.LoggedSet
-import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
+import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordedRoute
-import de.nicolasmahn.momentum.feature.logactivity.route.fastestSeconds
 import de.nicolasmahn.momentum.feature.logactivity.route.recordedRoutesOf
+import de.nicolasmahn.momentum.feature.logactivity.gym.WorkoutHistory
 import de.nicolasmahn.momentum.feature.logactivity.route.shownDistance
 import java.math.BigDecimal
+import java.time.LocalDate
 
 /** What the records of one activity say. Which parts there are depends on what it records: routes, sets, or only that it was done. */
 internal data class OneActivityStatistics(
@@ -18,25 +19,48 @@ internal data class OneActivityStatistics(
     val days: List<ActivityCalendarDay>,
     /** Null for an activity that never recorded a route. */
     val routes: RouteStatistics?,
-    /** The exercises done in the range, in the routine's order. */
+    /** The exercises of the range's workouts, in the routine's order. */
     val exercises: List<ExerciseProgress>,
-)
+    /** What a week plans of it, where every week of the range planned the same; null while they differ or plan none. */
+    val goal: Int?,
+) {
+    /** The exercise the routine still asks for that was left out most often, once that was more than a single time. */
+    val mostSkipped: ExerciseProgress? = exercises.filter { it.asked && it.skipped.days > 1 }.maxByOrNull { it.skipped.days }
+}
 
 internal fun AppState.oneActivityStatistics(activityId: String, window: CalendarWeeksWindow): OneActivityStatistics {
     val own = activityRecords().filter { it.kind.activityId == activityId }
     val byDate = own.groupBy({ it.dateKey }) { it.kind }
+    val frequency = weeklyFrequency(own.map { it.dateKey }, window)
     return OneActivityStatistics(
-        frequency = weeklyFrequency(own.map { it.dateKey }, window),
+        frequency = frequency,
         days = window.dateKeys.map { key ->
             val happened = key in window.visibleDateKeys
             ActivityCalendarDay(key, if (happened) byDate[key].orEmpty().distinct() else emptyList(), upcoming = !happened)
         },
         routes = recordedRoutesOf(activityId).takeIf { it.isNotEmpty() }?.let { routeStatistics(it, activityRules.distanceUnit, window) },
         exercises = exerciseProgress(activityId, window),
+        goal = frequency.weeks.map { activityRules.timesPlanned(activityId, LocalDate.parse(it.mondayKey)) }.distinct().singleOrNull()?.takeIf { it > 0 },
     )
 }
 
-/** An activity's recorded routes: how far each week, and the best of the range. */
+/**
+ * How much of what each week asked was done, for the bars of a card: null for a week before the
+ * first record and for one that asked nothing. A year's weeks are too fine for a card, so there
+ * several stand together in one bar. Null altogether where the week today is in asks nothing.
+ */
+internal fun WeeklyFrequency.goalShares(asked: (LocalDate) -> Int): List<Float?>? {
+    if (asked(LocalDate.parse(weeks.last().mondayKey)) == 0) return null
+    return weeks.chunked((weeks.size + MostGoalBars - 1) / MostGoalBars).map { group ->
+        val counted = group.filter { it.started }
+        val goal = counted.sumOf { asked(LocalDate.parse(it.mondayKey)) }
+        if (goal == 0) null else counted.sumOf { it.amount }.toFloat() / goal
+    }
+}
+
+private const val MostGoalBars = 13
+
+/** An activity's recorded routes: how far each week, and how fast each one was. */
 internal data class RouteStatistics(
     /** Every recording there is, newest first. */
     val all: List<RecordedRoute>,
@@ -44,36 +68,16 @@ internal data class RouteStatistics(
     val inRange: List<RecordedRoute>,
     /** The distance of each week, in the unit it is shown in: the sum of what each recording shows. */
     val weeks: List<WeekAmount<BigDecimal>>,
-    val longest: RecordedRoute?,
-    val fastestOne: RouteBest?,
-    val fastestFew: RouteBest?,
 ) {
     val thisWeek: BigDecimal get() = weeks.last().amount
     val lastWeek: WeekAmount<BigDecimal> get() = weeks[weeks.lastIndex - 1]
 }
 
-/** A recording with the time of its fastest kilometre or miles. */
-internal data class RouteBest(val recorded: RecordedRoute, val seconds: Long)
-
-/** How many whole kilometres or miles in a row the longer best covers: about half an hour of running in either. */
-internal val DistanceUnit.fewInARow: Int
-    get() = when (this) {
-        DistanceUnit.Kilometers -> 5
-        DistanceUnit.Miles -> 3
-    }
-
-private fun routeStatistics(routes: List<RecordedRoute>, unit: DistanceUnit, window: CalendarWeeksWindow): RouteStatistics {
-    val inRange = routes.filter { it.entry.dateKey in window.visibleDateKeys && it.secondsPerKilometer != null }.reversed()
-    fun fastest(count: Int) = inRange.mapNotNull { recorded -> recorded.fastestSeconds(count, unit)?.let { RouteBest(recorded, it) } }.minByOrNull { it.seconds }
-    return RouteStatistics(
-        all = routes,
-        inRange = inRange,
-        weeks = weekAmounts(routes, { it.entry.dateKey }, window) { week -> week.sumOf { shownDistance(it.meters, unit) } },
-        longest = inRange.maxByOrNull { it.meters },
-        fastestOne = fastest(1),
-        fastestFew = fastest(unit.fewInARow),
-    )
-}
+private fun routeStatistics(routes: List<RecordedRoute>, unit: DistanceUnit, window: CalendarWeeksWindow) = RouteStatistics(
+    all = routes,
+    inRange = routes.filter { it.entry.dateKey in window.visibleDateKeys && it.secondsPerKilometer != null }.reversed(),
+    weeks = weekAmounts(routes, { it.entry.dateKey }, window) { week -> week.sumOf { shownDistance(it.meters, unit) } },
+)
 
 /** One workout's sets of one exercise. */
 internal data class ExerciseWorkout(val dateKey: String, val sets: List<LoggedSet>) {
@@ -89,54 +93,44 @@ internal data class ExerciseWorkout(val dateKey: String, val sets: List<LoggedSe
 internal data class ExerciseProgress(
     val exerciseId: String,
     val label: String,
-    /** Every workout of the range it was done in, oldest first, one whose sets kept no weight too. */
-    val all: List<ExerciseWorkout>,
-    /** Those of them that say that number; at least one. */
+    /** The routine day it is done on, or was; null for one no routine knows. */
+    val day: RoutineDay?,
+    /** Whether the routine still asks for it. */
+    val asked: Boolean,
+    /** Every workout of the range that says that number, oldest first; none for an exercise that was always skipped. */
     val workouts: List<ExerciseWorkout>,
-    /** The last such workout before the range, which a single one inside it is compared with. */
-    private val before: ExerciseWorkout?,
     val byWeight: Boolean,
+    /** The workouts that went without it, of those that asked for it. */
+    val skipped: DaysOf,
 ) {
-    val latest: ExerciseWorkout get() = workouts.last()
-
-    /** What the latest workout is compared with: the first of the range, or the last before it. Null for the only one ever. */
-    val baseline: ExerciseWorkout? get() = workouts.first().takeIf { workouts.size > 1 } ?: before
-
     fun valueOf(workout: ExerciseWorkout): Double = if (byWeight) requireNotNull(workout.heaviest) else workout.mostReps
-
-    val change: Double? get() = baseline?.let { valueOf(latest) - valueOf(it) }
 }
 
+/** Every exercise a workout of the range did or left out, in the routine's order. */
 internal fun AppState.exerciseProgress(activityId: String, window: CalendarWeeksWindow): List<ExerciseProgress> {
     val routine = activityRules.activity(activityId)?.routine
-    val logged = sessions
-        .filter { it.activityId == activityId }
-        .sortedWith(WorkoutSession.ByDate)
-        .flatMap { session -> session.exerciseLogs.filter { it.sets.isNotEmpty() }.map { session.dateKey to it } }
-        .groupBy { (_, log) -> log.exerciseId }
-    val start = window.dateKeys.first()
-    val progress = logged.mapNotNull { (exerciseId, logs) ->
-        val workouts = logs.map { (dateKey, log) -> ExerciseWorkout(dateKey, log.sets) }
-        val shown = workouts.filter { it.dateKey in window.visibleDateKeys }
-        // Nothing on the bar every time says nothing about progress, but its reps do.
-        val byWeight = shown.any { (it.heaviest ?: 0.0) != 0.0 }
-        val telling = if (byWeight) workouts.filter { it.heaviest != null } else workouts
-        telling.filter { it.dateKey in window.visibleDateKeys }.takeIf { it.isNotEmpty() }?.let { inRange ->
-            val recordedName = logs.last().second.exerciseName
+    val history = WorkoutHistory(this, activityId)
+    val order = routine?.days.orEmpty().flatMap { it.exercises }.withIndex().associate { (index, exercise) -> exercise.id to index }
+    return history.sessions
+        .filter { it.dateKey in window.visibleDateKeys }
+        .flatMap { session -> history.exercisesOf(session).map { session.dateKey to it } }
+        .groupBy { (_, exercise) -> exercise.id }
+        .mapNotNull { (exerciseId, asked) ->
+            val day = routine?.dayOf(exerciseId)
+            val stillAsked = day?.takeUnless { it.removed }?.retainedExercises.orEmpty().any { it.id == exerciseId }
+            val done = asked.filterNot { (_, exercise) -> exercise.skipped }.map { (dateKey, exercise) -> ExerciseWorkout(dateKey, exercise.sets) }
+            if (done.isEmpty() && !stillAsked) return@mapNotNull null
+            // Nothing on the bar every time says nothing about progress, but its reps do.
+            val byWeight = done.any { (it.heaviest ?: 0.0) != 0.0 }
             ExerciseProgress(
                 exerciseId = exerciseId,
-                label = routine?.exerciseLabel(exerciseId, recordedName) ?: recordedName,
-                all = shown,
-                workouts = inRange,
-                before = telling.lastOrNull { it.dateKey < start },
+                label = asked.last().second.label,
+                day = day,
+                asked = stillAsked,
+                workouts = if (byWeight) done.filter { it.heaviest != null } else done,
                 byWeight = byWeight,
+                skipped = DaysOf(asked.size - done.size, asked.size),
             )
         }
-    }
-    val order = routine?.days.orEmpty().flatMap { it.exercises }.withIndex().associate { (index, exercise) -> exercise.id to index }
-    val twice = progress.groupingBy { it.label }.eachCount().filterValues { it > 1 }.keys
-    return progress
-        // One name on two days is two exercises, which only their day tells apart.
-        .map { one -> if (one.label in twice) one.copy(label = listOfNotNull(one.label, routine?.dayOf(one.exerciseId)?.label).joinToString(" · ")) else one }
         .sortedBy { order[it.exerciseId] ?: Int.MAX_VALUE }
 }

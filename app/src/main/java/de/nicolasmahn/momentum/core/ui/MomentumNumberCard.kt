@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.core.ui
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,10 +23,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -72,27 +75,38 @@ internal fun MomentumNumberCard(
     }
 }
 
-/** A few amounts in a row as small bars, the tallest as tall as the picture; nothing at all is a tick on the ground. */
+/**
+ * How much of a goal was done, time after time: each bar is as full as its share, over a ground
+ * that is the whole goal, so a full bar needs no number. Null is a time before anything was asked,
+ * which is only a tick on the ground and never looks like nothing done.
+ */
 @Composable
-internal fun MiniBars(values: List<Double>, colors: ViewColors, modifier: Modifier = Modifier) {
+internal fun GoalBars(shares: List<Float?>, colors: ViewColors, modifier: Modifier = Modifier) {
     val idle = MaterialTheme.colorScheme.outlineVariant
     Canvas(modifier) {
-        val top = values.maxOrNull()?.takeIf { it > 0.0 }
-        val slot = size.width / values.size.coerceAtLeast(MiniSlots)
-        val width = slot * 0.66f
-        val corner = CornerRadius(minOf(width / 2f, 3.dp.toPx()))
-        // Fewer than the picture has room for stand at its right end, where the newest always is.
-        val from = size.width - slot * values.size
-        values.forEachIndexed { index, value ->
-            val height = if (top == null) 0f else (size.height * (value / top)).toFloat()
-            val drawn = height.coerceAtLeast((if (value > 0.0) 4.dp else 2.dp).toPx())
-            drawRoundRect(
-                color = if (value > 0.0) colors.accent else idle,
-                topLeft = Offset(from + slot * index + (slot - width) / 2f, size.height - drawn),
-                size = Size(width, drawn),
-                cornerRadius = corner,
-            )
+        if (shares.isEmpty()) return@Canvas
+        val slot = size.width / shares.size
+        val width = (slot * GoalBarFraction).coerceAtLeast(1f)
+        val corner = CornerRadius(minOf(width / 2f, 4.dp.toPx()))
+        shares.forEachIndexed { index, share ->
+            val left = slot * index + (slot - width) / 2f
+            fun bar(color: Color, height: Float) = drawRoundRect(color, Offset(left, size.height - height), Size(width, height), corner)
+            if (share == null) return@forEachIndexed bar(idle, 3.dp.toPx())
+            bar(colors.container, size.height)
+            // Even a little of the goal stays visible as more than a hairline.
+            if (share > 0f) bar(colors.accent, (size.height * share.coerceAtMost(1f)).coerceAtLeast(minOf(4.dp.toPx(), size.height)))
         }
+    }
+}
+
+/** A share of a whole as a thin bar over the whole's ground. The number beside it says the same, so it is silent. */
+@Composable
+internal fun ShareBar(share: Float, color: Color, modifier: Modifier = Modifier, height: Dp = ShareBarHeight) {
+    val ground = MaterialTheme.colorScheme.surfaceVariant
+    Canvas(modifier.fillMaxWidth().height(height)) {
+        val corner = CornerRadius(size.height / 2f)
+        drawRoundRect(ground, cornerRadius = corner)
+        if (share > 0f) drawRoundRect(color, size = Size((size.width * share.coerceAtMost(1f)).coerceAtLeast(size.height), size.height), cornerRadius = corner)
     }
 }
 
@@ -122,6 +136,7 @@ internal fun MiniLine(values: List<Double>, colors: ViewColors, modifier: Modifi
 }
 
 private const val PictureUpToFontScale = 1.5f
-private const val MiniSlots = 4
+private const val GoalBarFraction = 0.72f
 private val PictureWidth = 72.dp
 private val PictureHeight = 32.dp
+private val ShareBarHeight = 6.dp

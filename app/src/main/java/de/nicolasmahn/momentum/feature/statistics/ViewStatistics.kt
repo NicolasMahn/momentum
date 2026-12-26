@@ -20,7 +20,9 @@ import de.nicolasmahn.momentum.domain.time.TimeConfiguration
 import java.time.LocalDate
 
 /** Some of the days that could have been: "25 of 26 days". */
-internal data class DaysOf(val days: Int, val of: Int)
+internal data class DaysOf(val days: Int, val of: Int) {
+    val share: Float get() = if (of == 0) 0f else days.toFloat() / of
+}
 
 internal fun AppState.measurementRecords(measurementId: String): List<MeasurementRecord> =
     measurementLogs.filter { it.measurementId == measurementId }.map { MeasurementRecord(it.dateKey, it.timestampMillis, it.value) }
@@ -37,47 +39,58 @@ internal fun recordedDays(dateKeys: Collection<String>, window: CalendarWeeksWin
     return DaysOf(days.count { it in recorded }, days.size)
 }
 
+/** A checklist over the range, item by item and day by day. */
+internal data class ChecklistStatistics(
+    /** The one left out most often first. */
+    val items: List<ChecklistItemDays>,
+    /** How much of what each day asked was done, by the day's date key; a day that asked nothing is not in it. */
+    val shares: Map<String, Float>,
+)
+
 /** One item of a checklist, at one of its checkpoints where it has several: how often it was done of how often it was due. */
 internal data class ChecklistItemDays(
     val item: String,
     val checkpoint: String?,
-    val done: DaysOf,
+    /** The days it was due, each with whether it was done. */
+    val days: Map<String, Boolean>,
     /** Whether only its misses are logged: it was then never ticked, so it is told by its misses. */
     val onlyMisses: Boolean,
 ) {
+    val done: DaysOf = DaysOf(days.values.count { it }, days.size)
     val missed: Int get() = done.of - done.days
 }
 
 /**
- * How each item went over the range, the one left out most often first. The days are those whose
- * records the range's own days ask for, so an item's days are the days the view was judged on. A
- * day only counts what was due on it; one that is not over, or was spent sick, only what was done
- * anyway.
+ * How each item went over the range. The days are those whose records the range's own days ask
+ * for, so an item's days are the days the view was judged on. A day only counts what was due on
+ * it; one that is not over, or was spent sick, only what was done anyway.
  */
-internal fun AppState.checklistItemDays(
+internal fun AppState.checklistStatistics(
     checklist: ChecklistConfiguration,
     window: CalendarWeeksWindow,
     today: LocalDate,
     daysOff: HolidaySchedule,
     /** The first day the checklist asked for anything. */
     firstDay: LocalDate?,
-): List<ChecklistItemDays> {
-    if (firstDay == null) return emptyList()
+): ChecklistStatistics {
+    if (firstDay == null) return ChecklistStatistics(emptyList(), emptyMap())
     val recorded = checklistDays.filter { it.checklistId == checklist.id }.associate { it.dateKey to it.record }
     val records = ChecklistRecords { recorded[it.toString()] ?: DayRecord() }
 
     data class Place(val itemId: String, val checkpointId: String?)
-    val due = mutableMapOf<Place, Int>()
-    val done = mutableMapOf<Place, Int>()
+    val places = mutableMapOf<Place, MutableMap<String, Boolean>>()
     val onlyMisses = mutableSetOf<Place>()
+    val shares = mutableMapOf<String, Float>()
     window.visibleDateKeys.mapNotNull(::parseDateKey).forEach { dueDay ->
         val day = checklist.recordJudgedOn(dueDay)?.takeIf { it >= firstDay } ?: return@forEach
         val progress = checklist.progressOn(day, records, daysOff)
         val settled = dueDay < today && !daysOff.isSick(day) && !daysOff.isSick(dueDay)
+        var asked = 0
+        var done = 0
         fun count(place: Place, kept: Boolean) {
-            if (!kept && !settled) return
-            due.merge(place, 1, Int::plus)
-            if (kept) done.merge(place, 1, Int::plus)
+            asked++
+            if (kept) done++
+            if (kept || settled) places.getOrPut(place, ::mutableMapOf)[day.toString()] = kept
         }
         val ofTheWeek = progress.weekItems.associateBy { it.item.id }
         progress.checkpoints.forEach { point ->
@@ -90,22 +103,22 @@ internal fun AppState.checklistItemDays(
         }
         // An item due some days a week is answered at any one of its checkpoints.
         ofTheWeek.values.filter { it.countsToday }.forEach { week -> count(Place(week.item.id, null), kept = week.standing == WeekStanding.Done) }
+        if (done > 0 || (settled && asked > 0)) shares[day.toString()] = done.toFloat() / asked
     }
     val itemOrder = checklist.items.withIndex().associate { (index, item) -> item.id to index }
-    val several = due.keys.groupingBy { it.itemId }.eachCount()
-    return due.entries
-        .sortedWith(
-            compareBy<Map.Entry<Place, Int>> { (place, asked) -> (done[place] ?: 0).toDouble() / asked }
-                .thenBy { itemOrder[it.key.itemId] ?: Int.MAX_VALUE },
-        )
-        .map { (place, asked) ->
-            ChecklistItemDays(
+    val several = places.keys.groupingBy { it.itemId }.eachCount()
+    val items = places.entries
+        .map { (place, days) ->
+            place.itemId to ChecklistItemDays(
                 item = checklist.items.first { it.id == place.itemId }.label,
                 checkpoint = checklist.checkpoints.firstOrNull { it.id == place.checkpointId }?.label?.takeIf { several.getValue(place.itemId) > 1 },
-                done = DaysOf(done[place] ?: 0, asked),
+                days = days,
                 onlyMisses = place in onlyMisses,
             )
         }
+        .sortedWith(compareBy({ (_, item) -> item.done.share }, { (id, _) -> itemOrder[id] ?: Int.MAX_VALUE }))
+        .map { it.second }
+    return ChecklistStatistics(items, shares)
 }
 
 /** Whether the range has a day on which the list logs misses. Such a day can be kept without anything done, so its days are not said to be "done". */
@@ -117,6 +130,8 @@ internal data class TimerStatistics(
     val weeks: List<WeekAmount<Int>>,
     /** What a week asks, where every week of the range asked the same; null while they differ. */
     val goal: Int?,
+    /** The days with any time on them, whenever they were. */
+    val days: Set<String>,
 ) {
     val total: Int = weeks.sumOf { it.amount }
     val thisWeek: Int get() = weeks.last().amount
@@ -126,28 +141,33 @@ internal data class TimerStatistics(
 }
 
 internal fun AppState.timerStatistics(view: TimeConfiguration, window: CalendarWeeksWindow, daysOff: HolidaySchedule): TimerStatistics {
-    val weeks = weekAmounts(timeLogs.filter { it.viewId == view.id }, { it.dateKey }, window) { logs -> logs.sumOf { it.minutes ?: 0 } }
+    val logs = timeLogs.filter { it.viewId == view.id }
+    val weeks = weekAmounts(logs, { it.dateKey }, window) { week -> week.sumOf { it.minutes ?: 0 } }
     val goals = weeks.filter { it.started || it.running }.map { view.weekAsks(LocalDate.parse(it.mondayKey), daysOff) }.distinct()
-    return TimerStatistics(weeks, goals.singleOrNull())
+    return TimerStatistics(weeks, goals.singleOrNull(), days = logs.filter { (it.minutes ?: 0) > 0 }.mapTo(mutableSetOf()) { it.dateKey })
 }
 
-/** How often each answer of one question was given. */
-internal data class AnswerCounts(
+/** What one question was answered, day by day. */
+internal data class QuestionAnswers(
     val questionId: String,
-    /** One count for each answer, in the question's order. */
-    val answers: List<Int>,
-    /** The entries that left it open. An answer the question no longer has is neither that nor one of [answers]. */
-    val notSure: Int,
+    /** The answered days, each with the answer's place in the question's order, or null where the question was left open. */
+    val days: Map<String, Int?>,
 ) {
-    val total: Int get() = answers.sum() + notSure
+    fun countOf(answer: Int?): Int = days.values.count { it == answer }
 }
 
-/** The answers of the entries the range's days ask for, which are the days the view was judged on. */
-internal fun AppState.answerCounts(view: QuestionsConfiguration, window: CalendarWeeksWindow): List<AnswerCounts> {
-    val days = window.visibleDateKeys.mapNotNull(::parseDateKey).mapNotNullTo(mutableSetOf()) { view.recordJudgedOn(it)?.toString() }
-    val entries = questionEntries.filter { it.viewId == view.id && it.dateKey in days }
+/**
+ * The answers of the entries the range's days ask for, which are the days the view was judged on.
+ * An answer the question no longer has is none of its days.
+ */
+internal fun AppState.questionAnswers(view: QuestionsConfiguration, window: CalendarWeeksWindow): List<QuestionAnswers> {
+    val asked = window.visibleDateKeys.mapNotNull(::parseDateKey).mapNotNullTo(mutableSetOf()) { view.recordJudgedOn(it)?.toString() }
+    val entries = questionEntries.filter { it.viewId == view.id && it.dateKey in asked }
     return view.scales.map { scale ->
-        val given = entries.map { it.answerOn(scale) }
-        AnswerCounts(scale.questionId, answers = scale.answerIds.map { id -> given.count { it == id } }, notSure = entries.count { scale.questionId !in it.answers })
+        QuestionAnswers(
+            questionId = scale.questionId,
+            days = entries.filter { scale.questionId !in it.answers || it.answerOn(scale) != null }
+                .associate { entry -> entry.dateKey to entry.answerOn(scale)?.let(scale.answerIds::indexOf) },
+        )
     }
 }

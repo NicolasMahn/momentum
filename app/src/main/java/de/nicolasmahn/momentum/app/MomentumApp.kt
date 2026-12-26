@@ -51,14 +51,12 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -236,7 +234,6 @@ import de.nicolasmahn.momentum.feature.statistics.shows
 import de.nicolasmahn.momentum.feature.substances.SubstanceScreen
 import de.nicolasmahn.momentum.domain.checklist.progressOf
 import de.nicolasmahn.momentum.domain.checklist.recordDayFor
-import de.nicolasmahn.momentum.domain.checklist.checklist
 import de.nicolasmahn.momentum.domain.checklist.checklistRecordedDates
 import de.nicolasmahn.momentum.domain.checklist.starterChecklist
 import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit
@@ -583,7 +580,7 @@ internal fun MomentumApp(
     fun StatisticsPage?.isOpenable(): Boolean = when (this) {
         null -> false
         is StatisticsPage.View -> hasStatistics(ref)
-        is StatisticsPage.Activity, is StatisticsPage.Exercise, is StatisticsPage.Recording -> hasStatistics(ActivityTrackerRef) && state.shows(this)
+        is StatisticsPage.Activity, is StatisticsPage.Recording, is StatisticsPage.Workout -> hasStatistics(ActivityTrackerRef) && state.shows(this)
     }
     fun canOpen(target: NavigationTarget): Boolean = target.normalized().let { current ->
         shownVisibility.canOpen(current.screen) && when (current.screen) {
@@ -659,7 +656,11 @@ internal fun MomentumApp(
         selectedSettingsPage = target.pageKey
         val screen = if (canOpen(target)) target.screen else AppDestination.Home
         // Back from a recording opens Activity on the day it is of, which is not always today.
-        val recordedOn = (target.statisticsPage as? StatisticsPage.Recording)?.let { page -> state.recordedRoute(page.entryId)?.entry?.dateKey }
+        val recordedOn = when (val page = target.statisticsPage) {
+            is StatisticsPage.Recording -> state.recordedRoute(page.entryId)?.entry?.dateKey
+            is StatisticsPage.Workout -> state.sessions.firstOrNull { it.id == page.sessionId }?.dateKey
+            else -> null
+        }
         val left = here().copy(loggedDateKey = recordedOn)
         val trail = if (screen == target.screen) statisticsTrail.going(left, target) else StatisticsTrail()
         // A page that is no longer on the way starts at its top the next time.
@@ -1089,35 +1090,25 @@ internal fun MomentumApp(
                                 IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.testTag("settings_search")) {
                                     Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search))
                                 }
-                            }) else standingRef?.takeIf { bank != null || restDays != null || mood.canQuiet(it) || hasStatistics(it) }?.let { ref ->
+                            }) else standingRef?.takeIf { bank != null || restDays != null || mood.canQuiet(it) }?.let { ref ->
                                 {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        // In a narrow pane the view's name needs this place; the list of statistics leads there too.
-                                        if (hasStatistics(ref) && !narrowPane) {
-                                            IconButton(onClick = { openStatistics(StatisticsPage.View(ref)) }, modifier = Modifier.testTag("view_statistics")) {
-                                                Icon(Icons.Rounded.BarChart, contentDescription = stringResource(R.string.feature_statistics))
-                                            }
-                                        }
-                                        if (bank != null || restDays != null || mood.canQuiet(ref)) {
-                                            val command = reservationCommand(ref)
-                                            MoTaskStanding(
-                                                ref = ref,
-                                                label = shownTracker?.label?.let(UiText::Verbatim)
-                                                    ?: shownActivity?.label?.let(UiText::Verbatim)
-                                                    ?: shownSubstances?.viewLabel()
-                                                    ?: mood.label(ref),
-                                                tokens = bank?.let { mood.tokensLeft(ref) },
-                                                restDays = restDays,
-                                                reserved = ref in mood.chosenTrackersToday,
-                                                onReserve = command?.takeIf { mood.canSetAside(ref) },
-                                                thisWeek = ref in mood.weekJudgedTrackers,
-                                                resting = ref in mood.restChosenTrackers,
-                                                onRest = command?.takeIf { mood.canChooseRest(ref) },
-                                                quiet = ref in mood.quietTrackersToday,
-                                                onQuiet = command?.takeIf { mood.canQuiet(ref) },
-                                            )
-                                        }
-                                    }
+                                    val command = reservationCommand(ref)
+                                    MoTaskStanding(
+                                        ref = ref,
+                                        label = shownTracker?.label?.let(UiText::Verbatim)
+                                            ?: shownActivity?.label?.let(UiText::Verbatim)
+                                            ?: shownSubstances?.viewLabel()
+                                            ?: mood.label(ref),
+                                        tokens = bank?.let { mood.tokensLeft(ref) },
+                                        restDays = restDays,
+                                        reserved = ref in mood.chosenTrackersToday,
+                                        onReserve = command?.takeIf { mood.canSetAside(ref) },
+                                        thisWeek = ref in mood.weekJudgedTrackers,
+                                        resting = ref in mood.restChosenTrackers,
+                                        onRest = command?.takeIf { mood.canChooseRest(ref) },
+                                        quiet = ref in mood.quietTrackersToday,
+                                        onQuiet = command?.takeIf { mood.canQuiet(ref) },
+                                    )
                                 }
                             },
                             onBack = { backDispatcher?.onBackPressed() ?: goBack() },
@@ -1194,15 +1185,8 @@ internal fun MomentumApp(
                             onInitialDateConsumed = { requestedActivityDateKey = null },
                             onOpenRoute = { entryId, justFinished -> openStatistics(StatisticsPage.Recording(entryId, justFinished)) },
                             recordingPage = recordingPage,
-                            onWorkoutFinished = { savedSetCount ->
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        resources.getString(
-                                            if (savedSetCount > 0) R.string.app_workout_saved else R.string.app_workout_finished,
-                                        ),
-                                    )
-                                }
-                            },
+                            onOpenWorkout = { sessionId, justFinished -> openStatistics(StatisticsPage.Workout(sessionId, justFinished)) },
+                            onEmptyWorkoutFinished = { coroutineScope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.app_workout_finished)) } },
                         )
 
                         AppDestination.Tracker -> openTracker?.let { view ->

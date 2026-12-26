@@ -411,21 +411,6 @@ internal fun RouteHeadline(meters: Double, seconds: Long, unit: DistanceUnit) {
     }
 }
 
-/**
- * How fast a finished route was, each number under its name: the time a kilometre took, on
- * average, and its fastest whole kilometre, which evens out what GPS is off by for a moment. One
- * a route too short cannot say is left out.
- */
-@Composable
-internal fun RouteStats(recorded: RecordedRoute, unit: DistanceUnit, modifier: Modifier = Modifier) {
-    RouteStatRow(
-        RouteStat(unit.words.timePer, recorded.secondsPerKilometer?.let { paceText(it, unit) }),
-        RouteStat(R.string.activity_route_stat_average, speedText(recorded.route.kilometersPerHour(), unit)),
-        RouteStat(unit.words.fastestOne, recorded.fastestSeconds(1, unit)?.let { stringResource(R.string.activity_route_pace, formatClock(it)) }),
-        modifier = modifier,
-    )
-}
-
 /** One number of a route under the word that says what it is; without a [value] it is not shown. */
 private class RouteStat(@param:StringRes val label: Int, val value: String?)
 

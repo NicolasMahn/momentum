@@ -1427,9 +1427,10 @@ class LaunchpadNavigationTest {
         }
         composeRule.onNodeWithTag("finish_workout").performScrollTo().performClick()
 
-        composeRule.onNodeWithTag("gym_plan_a").assertExists().performScrollTo().assertIsDisplayed()
+        // A finished workout opens its own page, and Done leads back to the day it is on.
+        composeRule.onNodeWithTag("workout_page").assertIsDisplayed()
+        composeRule.onNodeWithTag("workout_done").performScrollTo().performClick()
         composeRule.onNodeWithTag("activity_history").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(appString(R.string.app_workout_saved)).assertIsDisplayed()
         composeRule.runOnIdle {
             assertEquals(1, persistedState.sessions.single().totalLoggedSets)
             // Finishing had nothing new to store, so it must not rewrite the same state.
@@ -1503,8 +1504,7 @@ class LaunchpadNavigationTest {
             assertEquals(11.0, session.exerciseLogs.first { it.exerciseId == bench.id }.sets.single().reps, 0.0)
             assertEquals(9.0, session.exerciseLogs.first { it.exerciseId == squat.id }.sets.single().reps, 0.0)
         }
-        composeRule.onNodeWithTag("gym_plan_a").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(appString(R.string.app_workout_saved)).assertIsDisplayed()
+        composeRule.onNodeWithTag("workout_page").assertIsDisplayed()
     }
 
     @Test
@@ -1540,8 +1540,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("finish_workout").performScrollTo().performClick()
 
         composeRule.runOnIdle { assertEquals(0, saveCalls) }
-        composeRule.onNodeWithTag("gym_plan_a").assertIsDisplayed()
-        composeRule.onNodeWithText(appString(R.string.app_workout_saved)).assertIsDisplayed()
+        composeRule.onNodeWithTag("workout_page").assertIsDisplayed()
     }
 
     @Test
@@ -1772,22 +1771,18 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("home_log_activity").performClick()
         composeRule.onNodeWithTag("activity_history_$pastDate").performScrollTo().performClick()
 
-        val timelineItem = "workout:$pastDate-${"B"}"
+        val openWorkout = "activity_open_workout_$pastDate-B"
         // The legend names the day too, so the row's own title is found through its container.
         composeRule.onNode(
-            hasText("Gym · Day B") and hasAnyAncestor(hasTestTag("activity_timeline_item_$timelineItem")),
+            hasText("Gym · Day B") and hasAnyAncestor(hasTestTag(openWorkout)),
             useUnmergedTree = true,
         ).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("activity_entry_expand_$timelineItem")
-            .performScrollTo()
-            .performClick()
+        composeRule.onNodeWithTag(openWorkout).performClick()
 
-        composeRule.onNodeWithText("Pull Ups").performScrollTo().assertIsDisplayed()
-        val pullUpsReview = hasAnyAncestor(hasTestTag("workout_review_exercise_pull_ups"))
-        composeRule.onNode(hasText("20 kg × 8") and pullUpsReview, useUnmergedTree = true)
-            .performScrollTo()
-            .assertIsDisplayed()
+        composeRule.onNodeWithTag("workout_exercise_pull_ups").performScrollTo().assertTextContains("× 8", substring = true)
         composeRule.onNodeWithTag("workout_pull_ups_reps_0").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("top_back").performClick()
 
         // The session opens again from its day on the plan, which stands under Gym's tile.
         composeRule.onNodeWithTag("activity_choice_gym").performScrollTo().performClick()
@@ -1864,10 +1859,8 @@ class LaunchpadNavigationTest {
 
         composeRule.onNodeWithTag("home_log_activity").performClick()
         composeRule.onNodeWithTag("activity_history_$targetDate").performScrollTo().performClick()
-        val timelineItem = "workout:$targetSessionId"
-        composeRule.onNodeWithTag("activity_entry_remove_$timelineItem")
-            .performScrollTo()
-            .performClick()
+        composeRule.onNodeWithTag("activity_open_workout_$targetSessionId").performScrollTo().performClick()
+        composeRule.onNodeWithTag("workout_remove").performClick()
 
         // The first tap only arms the button.
         composeRule.runOnIdle {
@@ -1875,9 +1868,11 @@ class LaunchpadNavigationTest {
             assertEquals(initial, savedState)
         }
 
-        composeRule.onNodeWithTag("activity_entry_remove_$timelineItem").performClick()
+        composeRule.onNodeWithTag("workout_remove").performClick()
 
-        composeRule.onNodeWithTag("activity_timeline_item_$timelineItem").assertDoesNotExist()
+        // Removing it leaves its page for the day it was on.
+        composeRule.onNodeWithTag("workout_page").assertDoesNotExist()
+        composeRule.onNodeWithTag("activity_open_workout_$targetSessionId").assertDoesNotExist()
         composeRule.runOnIdle {
             assertEquals(1, saveCalls)
             assertEquals(listOf("$otherDate-${"A"}"), savedState.sessions.map { it.id })

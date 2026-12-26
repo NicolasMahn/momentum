@@ -125,7 +125,8 @@ internal fun measurementHistoryWindow(
         .filter { it.dayIndex <= dateKeys.lastIndex }
         .sortedBy { it.dayIndex }
     val trendSeries = measurementTrendSeries(measurements, measurementTrendSmoothing(trendDays))
-    val smoothed = measurements.size >= MinimumTrendMeasurements
+    // A trend over one day is the values themselves.
+    val smoothed = measurements.size >= MinimumTrendMeasurements && trendDays > 1
 
     var cursor = 0
     var carriedTrend: Double? = null
@@ -169,6 +170,40 @@ internal fun measurementHistoryWindow(
 
     return MeasurementHistoryWindow(days = days, trendPoints = trendPoints, smoothed = smoothed)
 }
+
+/** Where a measurement would be [days] from now if it went on moving as it has lately. A guess, and always shown as one. */
+internal data class MeasurementProjection(val days: Int, val value: Double)
+
+/**
+ * Carries the line on from where it ends today, by the slope of the records of the last four weeks.
+ * Null where those are too few or too close together to have a slope worth following, and where it
+ * would lead to a value the measurement cannot have.
+ */
+internal fun measurementProjection(
+    logs: List<MeasurementRecord>,
+    window: MeasurementHistoryWindow,
+    daysAhead: Int,
+    valuePolicy: MeasurementValuePolicy,
+): MeasurementProjection? {
+    val from = window.trendPoints.lastOrNull()?.value ?: return null
+    val today = LocalDate.parse(window.days.last().dateKey)
+    val recent = logs
+        .filter { valuePolicy.accepts(it.value) }
+        .mapNotNull { log -> parseDateKey(log.dateKey)?.let { daysBetween(it, today) to log } }
+        .filter { (ago, _) -> ago in 0 until ProjectionDays }
+        .groupBy({ (ago, _) -> ago }) { (_, log) -> log }
+        .map { (ago, sameDay) -> -ago.toDouble() to sameDay.maxBy { it.timestampMillis }.value }
+    if (recent.size < ProjectionRecords || recent.maxOf { it.first } - recent.minOf { it.first } < ProjectionSpan) return null
+    val meanDay = recent.map { it.first }.average()
+    val meanValue = recent.map { it.second }.average()
+    val slope = recent.sumOf { (day, value) -> (day - meanDay) * (value - meanValue) } / recent.sumOf { (day, _) -> (day - meanDay) * (day - meanDay) }
+    return (from + slope * daysAhead).takeIf(valuePolicy::accepts)?.let { MeasurementProjection(daysAhead, it) }
+}
+
+/** The days whose records say how a measurement is moving now, and how many of them over how long that takes. */
+private const val ProjectionDays = 28
+private const val ProjectionRecords = 5
+private const val ProjectionSpan = 10
 
 private fun historyDayCount(logs: List<MeasurementRecord>, today: LocalDate, range: MeasurementHistoryRange): Int =
     when (range) {

@@ -293,11 +293,6 @@ class RouteTest {
         assertEquals(300.0, splits[1].seconds, 3.0)
         // The minute standing at the end belongs to no kilometre, so the last one is as fast as it was run.
         assertEquals(300.0, splits[2].secondsPerKilometer, 6.0)
-
-        assertEquals(300.0, splits.fastest(1, 1_000.0)!!, 3.0)
-        assertEquals(700.0, splits.fastest(2, 1_000.0)!!, 4.0)
-        // Only whole kilometres make a best: there are not three of them.
-        assertNull(splits.fastest(3, 1_000.0))
     }
 
     @Test

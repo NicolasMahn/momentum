@@ -28,14 +28,14 @@ import java.time.LocalDate
 internal val statisticsPageSpecimens: List<GallerySpecimen> by lazy {
     val newestRun = fixtureAppState.activityEntries.filter { it.route != null }.maxBy { it.timestampMillis }.id
     val oldestRun = fixtureAppState.activityEntries.filter { it.route != null }.minBy { it.timestampMillis }.id
-    val exercise = fixtureAppState.sessions.last { it.totalLoggedSets > 0 }.exerciseLogs.first { it.sets.isNotEmpty() }.exerciseId
+    val newestWorkout = fixtureAppState.sessions.filter { it.totalLoggedSets > 0 }.maxBy { it.dateKey }.id
     listOf(
         GallerySpecimen("A recording, just finished") { PageSpecimen(StatisticsPage.Recording(newestRun, justFinished = true), height = 1000.dp) },
         GallerySpecimen("The first recording") { PageSpecimen(StatisticsPage.Recording(oldestRun), height = 900.dp) },
         GallerySpecimen("Activity") { PageSpecimen(StatisticsPage.View(ActivityTrackerRef)) },
         GallerySpecimen("Jogging, with routes") { PageSpecimen(StatisticsPage.Activity(JoggingActivityId), height = 1100.dp) },
         GallerySpecimen("Gym, with weights") { PageSpecimen(StatisticsPage.Activity(GymActivityId), StatisticsRange.ThreeMonths, height = 1000.dp) },
-        GallerySpecimen("One exercise") { PageSpecimen(StatisticsPage.Exercise(GymActivityId, exercise), StatisticsRange.ThreeMonths) },
+        GallerySpecimen("A workout, just finished") { PageSpecimen(StatisticsPage.Workout(newestWorkout, justFinished = true), height = 1000.dp) },
         GallerySpecimen("A measurement") { PageSpecimen(StatisticsPage.View(DemoTask.Weight.view.trackerRef)) },
         GallerySpecimen("A checklist") { PageSpecimen(StatisticsPage.View(DemoTask.Care.view.trackerRef)) },
         GallerySpecimen("A timer") { PageSpecimen(StatisticsPage.View(DemoTask.Reading.view.trackerRef), StatisticsRange.ThreeMonths) },

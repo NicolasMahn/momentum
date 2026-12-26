@@ -1,18 +1,12 @@
 package de.nicolasmahn.momentum.feature.logactivity
 
+import de.nicolasmahn.momentum.feature.logactivity.gym.countText
+import de.nicolasmahn.momentum.core.ui.GoalBars
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -24,9 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -57,24 +48,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.resolve
-import de.nicolasmahn.momentum.core.ui.MomentumButton
-import de.nicolasmahn.momentum.core.ui.MomentumButtonDefaults
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
-import de.nicolasmahn.momentum.core.ui.MomentumPopOut
-import de.nicolasmahn.momentum.core.ui.MomentumPopOutGroup
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.MomentumCard
 import de.nicolasmahn.momentum.core.ui.MomentumCardDefaults
 import de.nicolasmahn.momentum.core.ui.MomentumNumberCard
 import de.nicolasmahn.momentum.core.ui.MomentumTileGrid
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
-import de.nicolasmahn.momentum.core.ui.platformAnimationsEnabled
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
-import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import de.nicolasmahn.momentum.domain.activity.activityNameKey
-import de.nicolasmahn.momentum.feature.logactivity.gym.formatExerciseSets
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteOutline
 import de.nicolasmahn.momentum.feature.logactivity.route.text
 
@@ -348,60 +332,59 @@ internal fun LogStartCard(
 internal val LogStartCardSpacing = 14.dp
 
 /**
- * What the chosen day holds. Every row carries its one act, remove, at the right, where the thumb
- * already is. A record is corrected by removing it and logging it again on its day; a gym session
- * opens again from its day on the plan. A gym session additionally unfolds, because its sets are
- * worth seeing here. A recorded route is a card that opens a page of its own, which shows it,
- * compares it and removes it.
+ * What the chosen day holds. A recorded route and a workout are cards, for each opens a page of
+ * its own, which shows it, compares it and removes it. Anything else is a bare row with its one
+ * act, remove, at the right, where the thumb already is; it is corrected by removing it and
+ * logging it again on its day.
  */
 @Composable
 internal fun ActivityTimeline(
     items: List<ActivityTimelineItem>,
     configuration: ActivityConfiguration,
     dayLabel: String,
-    expandedItemId: String?,
-    onExpandedItemChange: (String?) -> Unit,
     onRemove: (ActivityTimelineItem) -> Boolean,
     onOpenRoute: (entryId: String) -> Unit,
+    onOpenWorkout: (sessionId: String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
 
-    // One row is unfolded at a time, and Back folds it before it leaves the screen.
-    MomentumPopOutGroup {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("activity_timeline"),
-        ) {
-            // The list sits under a calendar of 28 days, so it has to say which one it is showing.
-            Text(
-                text = dayLabel,
-                modifier = Modifier.testTag("activity_timeline_day"),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            items.forEach { item ->
-                val recorded = item.source as? ActivityTimelineSource.Recorded
-                if (recorded != null) {
+    Column(modifier = modifier.fillMaxWidth().testTag("activity_timeline")) {
+        // The list sits under a calendar of 28 days, so it has to say which one it is showing.
+        Text(
+            text = dayLabel,
+            modifier = Modifier.testTag("activity_timeline_day"),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        items.forEach { item ->
+            when (val source = item.source) {
+                is ActivityTimelineSource.Logged -> ActivityTimelineRow(item = item, configuration = configuration, onRemove = { onRemove(item) })
+                is ActivityTimelineSource.Recorded -> {
+                    val identity = configuration.identityOf(source.recorded.entry.activityId)
                     MomentumNumberCard(
                         title = item.title.resolve(),
                         value = item.detail?.resolve().orEmpty(),
-                        line = recorded.comparison?.text()?.resolve(),
-                        onClick = { onOpenRoute(recorded.recorded.entry.id) },
-                        testTag = "activity_open_route_${recorded.recorded.entry.id}",
+                        line = source.comparison?.text()?.resolve(),
+                        onClick = { onOpenRoute(source.recorded.entry.id) },
+                        testTag = "activity_open_route_${source.recorded.entry.id}",
                         modifier = Modifier.padding(vertical = 6.dp),
-                        identity = configuration.identityOf(recorded.recorded.entry.activityId),
-                        picture = { size -> RouteOutline(recorded.recorded.route, configuration.identityOf(recorded.recorded.entry.activityId).colors, size) },
+                        identity = identity,
+                        picture = { size -> RouteOutline(source.recorded.route, identity.colors, size) },
                     )
-                } else {
-                    ActivityTimelineRow(
-                        item = item,
-                        configuration = configuration,
-                        expanded = item.id == expandedItemId,
-                        onExpandedChange = { expanded ->
-                            onExpandedItemChange(if (expanded) item.id else null)
-                        },
-                        onRemove = { onRemove(item) },
+                }
+                is ActivityTimelineSource.Workout -> {
+                    val identity = configuration.identityOf(source.session.activityId)
+                    MomentumNumberCard(
+                        title = item.title.resolve(),
+                        value = source.exercises.countText().resolve(),
+                        line = item.detail?.resolve(),
+                        onClick = { onOpenWorkout(source.session.id) },
+                        testTag = "activity_open_workout_${source.session.id}",
+                        modifier = Modifier.padding(vertical = 6.dp),
+                        identity = identity,
+                        // One bar for each exercise, as full as its sets were done.
+                        picture = { size -> GoalBars(source.exercises.map { it.share }, identity.colors, size) },
                     )
                 }
             }
@@ -409,85 +392,33 @@ internal fun ActivityTimeline(
     }
 }
 
-/**
- * Every entry is the same bare row on the background, whatever it holds: a ledge would promise a
- * press, and the row itself is not the pressable thing; its buttons are. One that unfolds has a
- * chevron in the slot the others leave empty, so the trash cans line up down the day, and while
- * it is unfolded it pops out of the page with what it shows ([MomentumPopOut]). Each row keeps
- * the pop-out's room, unfolding or not, so the rows stand evenly apart.
- */
+/** A bare row on the background: a ledge would promise a press, and only its button is pressable. */
 @Composable
-private fun ActivityTimelineRow(
-    item: ActivityTimelineItem,
-    configuration: ActivityConfiguration,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onRemove: () -> Boolean,
-) {
-    var removeError by remember(item.id) { mutableStateOf<Int?>(null) }
-    val workout = item.source as? ActivityTimelineSource.Workout
-    val title = item.title.resolve()
-    val motionEnabled = platformAnimationsEnabled()
-
-    MomentumPopOut(open = workout != null && expanded, onClose = { onExpandedChange(false) }) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("activity_timeline_item_${item.id}"),
-        ) {
-            TimelineRowHeader(item = item, configuration = configuration) {
-                if (workout != null) {
-                    QuietIconButton(
-                        icon = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        description = stringResource(if (expanded) R.string.activity_entry_hide_sets else R.string.activity_entry_show_sets, title),
-                        onClick = {
-                            removeError = null
-                            onExpandedChange(!expanded)
-                        },
-                        testTag = "activity_entry_expand_${item.id}",
-                    )
-                } else {
-                    // The empty slot is kept, so the button every row has stays in one column.
-                    Spacer(modifier = Modifier.width(MomentumButtonDefaults.QuietMinHeight))
-                }
-                MomentumRemoveButton(
-                    description = stringResource(R.string.activity_entry_remove, title),
-                    onRemove = {
-                        removeError = if (onRemove()) null else R.string.activity_entry_remove_failed
-                    },
-                    testTag = "activity_entry_remove_${item.id}",
-                    resetKey = item.id,
-                    variant = MomentumButtonVariant.Quiet,
-                )
-            }
-            ReservedMessage(
-                text = removeError?.let { stringResource(it) },
-                testTag = "activity_entry_message_${item.id}",
+private fun ActivityTimelineRow(item: ActivityTimelineItem, configuration: ActivityConfiguration, onRemove: () -> Boolean) {
+    var removeFailed by remember(item.id) { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("activity_timeline_item_${item.id}"),
+    ) {
+        TimelineRowHeader(item = item, configuration = configuration) {
+            MomentumRemoveButton(
+                description = stringResource(R.string.activity_entry_remove, item.title.resolve()),
+                onRemove = { removeFailed = !onRemove() },
+                testTag = "activity_entry_remove_${item.id}",
+                resetKey = item.id,
+                variant = MomentumButtonVariant.Quiet,
             )
-            if (workout != null) {
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = if (motionEnabled) expandVertically() + fadeIn() else EnterTransition.None,
-                    exit = if (motionEnabled) shrinkVertically() + fadeOut() else ExitTransition.None,
-                ) {
-                    // Indented under the row's text, not under its icon, so the sets read as the record's own detail.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = RowTextInset, bottom = 8.dp)
-                            .testTag("activity_timeline_detail_${item.id}"),
-                    ) {
-                        WorkoutSetReview(workout, configuration.weightUnit)
-                    }
-                }
-            }
         }
+        ReservedMessage(
+            text = if (removeFailed) stringResource(R.string.activity_entry_remove_failed) else null,
+            testTag = "activity_entry_message_${item.id}",
+        )
     }
 }
 
 private val RowIconSize = 28.dp
 private val RowSpacing = 8.dp
-private val RowTextInset = RowIconSize + RowSpacing
 
 @Composable
 private fun TimelineRowHeader(
@@ -526,61 +457,5 @@ private fun TimelineRowHeader(
             }
         }
         actions()
-    }
-}
-
-/** A chevron beside a trash can needs no caption, and a caption would not fit the row. */
-@Composable
-private fun QuietIconButton(
-    icon: ImageVector,
-    description: String,
-    onClick: () -> Unit,
-    testTag: String,
-) {
-    MomentumButton(
-        onClick = onClick,
-        modifier = Modifier.width(MomentumButtonDefaults.QuietMinHeight),
-        variant = MomentumButtonVariant.Quiet,
-        contentPadding = PaddingValues(0.dp),
-        testTag = testTag,
-        faceModifier = Modifier.semantics { contentDescription = description },
-    ) {
-        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp))
-    }
-}
-
-/**
- * What a finished workout logged: one line per exercise, its sets condensed by
- * [formatExerciseSets]. A line per set filled the screen for a four-exercise workout and said the
- * same load four times over.
- */
-@Composable
-private fun WorkoutSetReview(source: ActivityTimelineSource.Workout, unit: WeightUnit) {
-    val loggedExercises = source.session.exerciseLogs.filter { it.sets.isNotEmpty() }
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        loggedExercises.forEach { exerciseLog ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("workout_review_exercise_${exerciseLog.exerciseId}"),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Text(
-                    text = source.exerciseLabels[exerciseLog.exerciseId] ?: exerciseLog.exerciseName,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                )
-                Text(
-                    text = formatExerciseSets(exerciseLog.sets, unit).resolve(),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                )
-            }
-        }
     }
 }

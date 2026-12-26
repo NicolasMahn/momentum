@@ -51,7 +51,8 @@ class StatisticsTrailTest {
         listOf(
             StatisticsPage.View(TrackerRef(TrackerTypeId("checklist"), "chk/one two")),
             StatisticsPage.Activity("act_a/b"),
-            StatisticsPage.Exercise("gym", "bench press/1"),
+            StatisticsPage.Workout("2026-12-22-a/1"),
+            StatisticsPage.Workout("2026-12-22-a/1", justFinished = true),
             StatisticsPage.Recording("1763366400000"),
             StatisticsPage.Recording("1763366400000", justFinished = true),
         ).forEach { page -> assertEquals(page, StatisticsPage.fromKey(page.key)) }

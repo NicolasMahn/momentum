@@ -84,7 +84,8 @@ internal fun GymWorkoutEditor(
     durationIsValid: Boolean,
     state: AppState,
     onStateChange: (AppState) -> Boolean,
-    onFinished: (Int) -> Unit,
+    /** The finished session's ID, or null where it holds no set. */
+    onFinished: (sessionId: String?) -> Unit,
 ) {
     val day = activity.day(selectedDay) ?: return
     val locale = currentLocale()
@@ -160,11 +161,7 @@ internal fun GymWorkoutEditor(
         }.withWorkoutDuration(activity, day, dateKey, durationMinutes)
         if (updatedState == state || onStateChange(updatedState)) {
             finishError = null
-            val savedSetCount = updatedState.sessions
-                .firstOrNull { it.dateKey == dateKey && it.activityId == activity.id && it.day == selectedDay }
-                ?.totalLoggedSets
-                ?: 0
-            onFinished(savedSetCount)
+            onFinished(updatedState.sessionFor(activity, day, dateKey)?.takeIf { it.totalLoggedSets > 0 }?.id)
         } else {
             finishError = R.string.activity_gym_finish_failed
             isFinishing = false

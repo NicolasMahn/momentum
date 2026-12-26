@@ -162,13 +162,6 @@ data class RouteSplit(val meters: Double, val seconds: Double) {
     val secondsPerKilometer: Double get() = seconds * 1_000 / meters
 }
 
-/**
- * The seconds of the fastest [count] whole splits in a row, or null for a route with fewer. Read
- * from the splits a person sees as bars, so the fastest kilometre is always one of those bars.
- */
-fun List<RouteSplit>.fastest(count: Int, every: Double): Double? =
-    filter { it.meters >= every }.windowed(count).minOfOrNull { row -> row.sumOf(RouteSplit::seconds) }
-
 /** A route's speed as bars, each over [sliceSeconds] in a row and in km/h, in the order they were run. */
 data class SpeedBars(val sliceSeconds: Long, val kilometersPerHour: List<Double>) {
     /** The tallest bar, or 0 where nothing moved. */

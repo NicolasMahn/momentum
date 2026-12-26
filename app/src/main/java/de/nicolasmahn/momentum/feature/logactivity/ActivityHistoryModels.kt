@@ -1,9 +1,9 @@
 package de.nicolasmahn.momentum.feature.logactivity
 
+import de.nicolasmahn.momentum.feature.logactivity.gym.amountText
+import de.nicolasmahn.momentum.feature.logactivity.gym.WorkoutHistory
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.UiText
-import de.nicolasmahn.momentum.core.text.joinedBy
-import de.nicolasmahn.momentum.core.text.pluralText
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.time.CalendarWeekCount
 import de.nicolasmahn.momentum.core.time.calendarWeeksWindow
@@ -15,19 +15,20 @@ import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordedRoute
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteComparison
 import de.nicolasmahn.momentum.feature.logactivity.route.comparisonOf
+import de.nicolasmahn.momentum.feature.logactivity.gym.WorkoutExercise
 import de.nicolasmahn.momentum.feature.logactivity.route.summary
 
 /**
  * What a timeline row stands for. A row is the unit of action now, so it carries the record it
- * would edit or remove instead of an id another lookup has to resolve. A workout carries the names
- * of its exercises as its activity's routine calls them now, falling back on the name each log keeps.
+ * would open or remove instead of an id another lookup has to resolve. A workout carries its
+ * exercises, those it left out included.
  */
 internal sealed interface ActivityTimelineSource {
     data class Logged(val entry: ActivityEntry) : ActivityTimelineSource
 
     /** A recorded route, beside the recording before it where there is one. */
     data class Recorded(val recorded: RecordedRoute, val comparison: RouteComparison?) : ActivityTimelineSource
-    data class Workout(val session: WorkoutSession, val exerciseLabels: Map<String, String>) : ActivityTimelineSource
+    data class Workout(val session: WorkoutSession, val exercises: List<WorkoutExercise>) : ActivityTimelineSource
 }
 
 internal data class ActivityTimelineItem(
@@ -82,18 +83,10 @@ internal fun activityTimelineForDate(
             ActivityTimelineItem(
                 id = "workout:${session.id}",
                 title = rules.labelOf(session.mark),
-                detail = buildList {
-                    session.durationMinutes?.let { add(uiText(R.string.activity_duration_minutes, it)) }
-                    session.totalLoggedSets.takeIf { it > 0 }?.let { count ->
-                        add(pluralText(R.plurals.activity_sets, count))
-                    }
-                }.takeIf { it.isNotEmpty() }?.joinedBy(" · "),
+                detail = session.amountText(),
                 timestampMillis = session.timestampMillis,
                 mark = session.mark,
-                source = ActivityTimelineSource.Workout(
-                    session,
-                    session.exerciseLogs.associate { it.exerciseId to (rules.activity(session.activityId)?.routine?.exerciseLabel(it.exerciseId, it.exerciseName) ?: it.exerciseName) },
-                ),
+                source = ActivityTimelineSource.Workout(session, WorkoutHistory(state, session.activityId).exercisesOf(session)),
             )
         }
 }.sortedByDescending { it.timestampMillis }

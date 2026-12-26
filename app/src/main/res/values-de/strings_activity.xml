@@ -11,9 +11,6 @@
         <item quantity="one">%d Satz</item>
         <item quantity="other">%d Sätze</item>
     </plurals>
-    <!-- %s: the record's title, for example "Gym · Day A" or "Bowling". -->
-    <string name="activity_entry_show_sets">Sätze für %s einblenden</string>
-    <string name="activity_entry_hide_sets">Sätze für %s ausblenden</string>
     <string name="activity_entry_remove">%s entfernen</string>
     <string name="activity_entry_remove_failed">Der Eintrag konnte nicht entfernt werden. Versuch es noch einmal.</string>
 
@@ -226,27 +223,27 @@
     <!-- %1$s: the date of the recording before; %2$s: its distance. -->
     <string name="activity_route_compared">Verglichen mit %1$s, %2$s</string>
     <string name="activity_route_first">Die erste Aufzeichnung. Die nächste wird hier mit ihr verglichen.</string>
-    <string name="activity_route_fastest_one">Schnellster km</string>
-    <string name="activity_route_fastest_one_miles">Schnellste Meile</string>
-    <!-- %d: whole kilometres or miles in a row. -->
-    <string name="activity_route_fastest_few">Schnellste %d km</string>
-    <string name="activity_route_fastest_few_miles">Schnellste %d Meilen</string>
-    <string name="activity_route_splits">Minuten für jeden km. Ein höherer Balken ist schneller.</string>
-    <string name="activity_route_splits_miles">Minuten für jede Meile. Ein höherer Balken ist schneller.</string>
-    <!-- One of those bars, spoken. %1$s: which one, or how long the last was; %2$s: its time. -->
-    <string name="activity_route_split">km %1$s: %2$s</string>
-    <string name="activity_route_split_miles">Meile %1$s: %2$s</string>
     <!-- %2$s: the date of the first. -->
+    <!-- A route's time per kilometre or mile in full, on its own. %s: a clock, for example "7:05". -->
+    <string name="activity_route_pace_kilometer">%s min pro km</string>
+    <string name="activity_route_pace_mile">%s min pro Meile</string>
+    <!-- A workout: %1$d of %2$d exercises were done. -->
+    <plurals name="activity_exercises_of">
+        <item quantity="one">%1$d von %2$d Übung</item>
+        <item quantity="other">%1$d von %2$d Übungen</item>
+    </plurals>
+    <!-- In place of the sets of an exercise a workout went without. -->
+    <string name="activity_exercise_skipped">Ausgelassen</string>
+    <plurals name="activity_workouts_since">
+        <item quantity="one">%1$d Training seit %2$s</item>
+        <item quantity="other">%1$d Trainings seit %2$s</item>
+    </plurals>
     <plurals name="activity_route_recordings_since">
         <item quantity="one">%1$d Aufzeichnung seit %2$s</item>
         <item quantity="other">%1$d Aufzeichnungen seit %2$s</item>
     </plurals>
     <!-- Closes the page of a recording that was just finished. -->
     <string name="activity_route_done">Fertig</string>
-    <!-- Above the tiles on a day with nothing logged. %1$s: the weekday; %2$s: the activity the week plans. -->
-    <string name="activity_planned">Geplant für %1$s: %2$s</string>
-    <!-- Above the tiles on a day that holds something already. -->
-    <string name="activity_log_more">Noch etwas eintragen</string>
     <string name="activity_route_channel_name">Streckenaufzeichnung</string>
     <string name="activity_route_channel_description">Erscheint, während Momentum eine Strecke per GPS aufzeichnet.</string>
     <string name="activity_route_notification_title">Deine Strecke wird aufgezeichnet</string>

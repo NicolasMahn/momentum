@@ -10,8 +10,6 @@
     <string name="statistics_all_hidden">Every feature Statistics reads is hidden in Settings.</string>
     <string name="statistics_axis_this_week">This week</string>
 
-    <!-- The one range the list of statistics covers. -->
-    <string name="statistics_last_four_weeks">The last 4 weeks</string>
     <string name="statistics_nothing_yet">Nothing logged yet</string>
     <!-- %s: the range, for example "in the last 4 weeks". -->
     <string name="statistics_nothing_in_range">Nothing logged %s</string>
@@ -56,48 +54,67 @@
     <string name="statistics_distance_this_week">%s this week</string>
     <string name="statistics_distance_last_week">Last week %s</string>
     <string name="statistics_nothing_this_week">Nothing yet this week</string>
-    <string name="statistics_kilometers_a_week">km a week</string>
-    <string name="statistics_miles_a_week">Miles a week</string>
-    <string name="statistics_time_per_kilometer">Time per km. Higher is faster.</string>
-    <string name="statistics_time_per_mile">Time per mile. Higher is faster.</string>
-    <string name="statistics_how_often">How often</string>
-    <string name="statistics_longest">Longest distance</string>
-    <string name="statistics_all_recordings">All recordings, newest first</string>
     <!-- %d: how many there are. -->
     <string name="statistics_show_all">Show all %d</string>
-    <!-- Above the exercises of a routine. -->
-    <string name="statistics_exercises">The heaviest set of each exercise, and how it changed</string>
-    <!-- Above the line of one exercise. -->
-    <string name="statistics_heaviest_sets">Heaviest set of each workout</string>
-    <string name="statistics_most_reps">Most reps of each workout</string>
     <!-- %1$s: how much, with its unit; %2$s: the date it is compared with. -->
     <string name="statistics_more_than_on">%1$s more than on %2$s</string>
     <string name="statistics_less_than_on">%1$s less than on %2$s</string>
-    <!-- An exercise done with a band or a machine that helps. -->
-    <string name="statistics_more_help_than_on">%1$s more help than on %2$s</string>
-    <string name="statistics_less_help_than_on">%1$s less help than on %2$s</string>
     <string name="statistics_same_as_on">Same as on %s</string>
-    <!-- An exercise done only once. %s: when. -->
-    <string name="statistics_once_on">Once, on %s</string>
     <!-- Under a measurement not logged in the range. %s: the day of the value shown. -->
     <string name="statistics_last_logged_on">Last logged on %s</string>
-    <string name="statistics_trend">The line is the trend, the dots are what you logged.</string>
     <!-- %1$d of %2$d: days that hold a record, of those since the first. -->
     <plurals name="statistics_logged_on">
         <item quantity="one">Logged on %1$d of %2$d day</item>
         <item quantity="other">Logged on %1$d of %2$d days</item>
+    </plurals>
+    <!-- Beside a chart, at the dashed line of a week's goal. %s: the goal, for example "60". -->
+    <string name="statistics_axis_goal">Goal %s</string>
+    <!-- What the line of a measurement follows: each value, or a trend over some days. -->
+    <string name="statistics_every_value">Every value</string>
+    <plurals name="statistics_trend_of_days">
+        <item quantity="one">%d-day trend</item>
+        <item quantity="other">%d-day trend</item>
+    </plurals>
+    <!-- A checkbox that draws the line on past today. %1$s: the value it would reach; %2$s: the day. -->
+    <string name="statistics_goes_on">If this continues: %1$s on %2$s</string>
+    <!-- %1$s: the exercise; %2$d of %3$d: the workouts that went without it, of those that asked for it. -->
+    <plurals name="statistics_most_skipped">
+        <item quantity="one">Most often skipped: %1$s, %2$d of %3$d time</item>
+        <item quantity="other">Most often skipped: %1$s, %2$d of %3$d times</item>
+    </plurals>
+    <plurals name="statistics_skipped">
+        <item quantity="one">Skipped %1$d of %2$d time</item>
+        <item quantity="other">Skipped %1$d of %2$d times</item>
+    </plurals>
+    <!-- A tab beside a routine's days: exercises that are on none of them. -->
+    <string name="statistics_other_exercises">Other</string>
+    <!-- A tab beside "Time per km". -->
+    <string name="statistics_distance">Distance</string>
+    <!-- %1$d: the goal in minutes; %2$d of %3$d: the weeks that reached it, of those that are over. -->
+    <plurals name="statistics_weeks_at_goal_of">
+        <item quantity="one">Goal of %1$d min reached in %2$d of %3$d week</item>
+        <item quantity="other">Goal of %1$d min reached in %2$d of %3$d weeks</item>
+    </plurals>
+    <plurals name="statistics_answered_on">
+        <item quantity="one">%1$d of %2$d day answered</item>
+        <item quantity="other">%1$d of %2$d days answered</item>
+    </plurals>
+    <!-- Beside the substances: the days logged with none of them. -->
+    <string name="statistics_none_used">None</string>
+    <!-- %1$d: days; %2$s: the substances a person stays away from, for example "Alcohol". -->
+    <plurals name="statistics_days_without_these">
+        <item quantity="one">%1$d day without %2$s</item>
+        <item quantity="other">%1$d days without %2$s</item>
     </plurals>
     <plurals name="statistics_days_of">
         <item quantity="one">%1$d of %2$d day</item>
         <item quantity="other">%1$d of %2$d days</item>
     </plurals>
     <!-- Under "21 of 26 days", for a checklist and for questions. -->
-    <string name="statistics_everything_done">everything done</string>
+    <string name="statistics_everything_done">Everything done</string>
     <!-- The same for a checklist that logs its misses. -->
-    <string name="statistics_nothing_missed">nothing missed</string>
-    <string name="statistics_answered">answered</string>
+    <string name="statistics_nothing_missed">Nothing missed</string>
     <string name="statistics_kept">kept</string>
-    <string name="statistics_week_bars">One bar per week. Full means every day that counted.</string>
     <!-- An item that logs only misses, in place of the days it was done. -->
     <plurals name="statistics_missed_on">
         <item quantity="one">missed on %1$d of %2$d day</item>
@@ -107,15 +124,10 @@
     <string name="statistics_duration_a_week">%s a week</string>
     <string name="statistics_duration_this_week">%s this week</string>
     <string name="statistics_duration_so_far">%s so far this week</string>
-    <string name="statistics_minutes_of_weeks">Minutes in each week</string>
-    <!-- Over the bars of each week, where every week had the same goal. %d: the goal in minutes. -->
-    <string name="statistics_minutes_of_weeks_with_goal">Minutes in each week. The dashed line is the goal of %d.</string>
     <plurals name="statistics_weeks_at_goal">
         <item quantity="one">Goal reached in %1$d of %2$d week</item>
         <item quantity="other">Goal reached in %1$d of %2$d weeks</item>
     </plurals>
-    <!-- An answer and how often it was given. -->
-    <string name="statistics_answer_count">%1$s %2$d</string>
     <!-- Days logged without what counts, and days with a use of it. -->
     <plurals name="statistics_days_without">
         <item quantity="one">%d day without</item>
@@ -125,15 +137,7 @@
         <item quantity="one">%d day with a use</item>
         <item quantity="other">%d days with a use</item>
     </plurals>
-    <plurals name="statistics_of_logged_days">
-        <item quantity="one">of %d logged day</item>
-        <item quantity="other">of %d logged days</item>
-    </plurals>
-    <string name="statistics_key_without">%d without</string>
-    <string name="statistics_key_with_use">%d with a use</string>
     <string name="statistics_key_not_logged">%d not logged</string>
-    <!-- Which substances those days are about, when it is not all of them. -->
-    <string name="statistics_counted">Counted: %s</string>
     <plurals name="statistics_days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>

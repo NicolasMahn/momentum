@@ -13,13 +13,17 @@ internal sealed interface StatisticsPage {
     /** One activity over time: jogging, or the gym. */
     data class Activity(val activityId: String) : StatisticsPage
 
-    /** One exercise of an activity's routine: whether its weight has been going up. */
-    data class Exercise(val activityId: String, val exerciseId: String) : StatisticsPage
-
     /** One recorded route, as it was and beside the one before it. */
     data class Recording(
         val entryId: String,
         /** Whether it was opened by finishing the recording, which the page then lets a person close with Done. */
+        val justFinished: Boolean = false,
+    ) : StatisticsPage
+
+    /** One workout of a routine, exercise by exercise beside the one before it. */
+    data class Workout(
+        val sessionId: String,
+        /** As for a [Recording]: whether finishing the workout opened it. */
         val justFinished: Boolean = false,
     ) : StatisticsPage
 
@@ -28,8 +32,8 @@ internal sealed interface StatisticsPage {
         get() = when (this) {
             is View -> listOf(ViewKey, ref.type.value, ref.id)
             is Activity -> listOf(ActivityKey, activityId)
-            is Exercise -> listOf(ExerciseKey, activityId, exerciseId)
             is Recording -> listOf(if (justFinished) FinishedKey else RecordingKey, entryId)
+            is Workout -> listOf(if (justFinished) FinishedWorkoutKey else WorkoutKey, sessionId)
         }.joinToString("/") { URLEncoder.encode(it, "UTF-8") }
 
     companion object {
@@ -39,17 +43,19 @@ internal sealed interface StatisticsPage {
             return when (parts.first() to parts.size) {
                 ViewKey to 3 -> runCatching { View(TrackerRef(TrackerTypeId(parts[1]), parts[2])) }.getOrNull()
                 ActivityKey to 2 -> Activity(parts[1])
-                ExerciseKey to 3 -> Exercise(parts[1], parts[2])
                 RecordingKey to 2 -> Recording(parts[1])
                 FinishedKey to 2 -> Recording(parts[1], justFinished = true)
+                WorkoutKey to 2 -> Workout(parts[1])
+                FinishedWorkoutKey to 2 -> Workout(parts[1], justFinished = true)
                 else -> null
             }
         }
 
         private const val ViewKey = "view"
         private const val ActivityKey = "activity"
-        private const val ExerciseKey = "exercise"
         private const val RecordingKey = "recording"
         private const val FinishedKey = "finished"
+        private const val WorkoutKey = "workout"
+        private const val FinishedWorkoutKey = "finished_workout"
     }
 }

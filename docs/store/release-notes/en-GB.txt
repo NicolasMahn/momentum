@@ -1,11 +1,13 @@
-Statistics is now a list: tap a view to see its own page. New there: your runs, your gym weights and Substances.
+Statistics is now a list: tap a view for its own page, with a chart and a calendar. New there: your runs, your gym exercises and Substances.
 
-After a recorded run you see how it compares with the one before, and each kilometre.
+After a run or a workout you see how it compares with the one before.
 
-Activity no longer starts on Gym: nothing is chosen unless you planned it.
+Weight: choose the trend you want to see, and where it leads.
 
-On holiday, Weight can be optional: Zz skips a day for free.
+Activity no longer starts on Gym: only a planned activity is chosen.
 
-Questions: give each answer its own colour under “Answer colours”.
+Mo’s animations are clearer.
 
-GPS (beta) for runs and rides. To fix a route, delete and re-log it.
+Weight can be optional on holiday: Zz skips a day.
+
+Questions: give each answer its own colour.

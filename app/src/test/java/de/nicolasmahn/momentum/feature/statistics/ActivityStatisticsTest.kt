@@ -13,6 +13,7 @@ import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
 import de.nicolasmahn.momentum.domain.activity.route.straightRoute
 import de.nicolasmahn.momentum.domain.activity.withActivity
 import java.math.BigDecimal
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -48,10 +49,8 @@ class ActivityStatisticsTest {
         val routes = requireNotNull(statistics.routes)
 
         assertEquals(listOf("0.00", "0.00", "13.25", "2.00").map(::BigDecimal), routes.weeks.map { it.amount.setScale(2) })
-        assertEquals("long", routes.longest?.entry?.id)
-        // The fastest kilometre is of any recording, the fastest five only of one that went that far.
-        assertEquals("short", routes.fastestOne?.recorded?.entry?.id)
-        assertEquals("quick", routes.fastestFew?.recorded?.entry?.id)
+        assertEquals(listOf("long", "quick", "short"), routes.inRange.map { it.entry.id })
+        assertEquals(listOf("short", "quick", "long"), routes.all.map { it.entry.id })
         assertEquals(4, statistics.frequency.total)
     }
 
@@ -69,7 +68,6 @@ class ActivityStatisticsTest {
 
         assertTrue(bench.byWeight)
         assertEquals(listOf(45.0, 50.0), bench.workouts.map(bench::valueOf))
-        assertEquals(5.0, bench.change!!, 0.0)
     }
 
     @Test
@@ -79,32 +77,14 @@ class ActivityStatisticsTest {
             workout("2026-12-22", "pull_ups" to listOf(LoggedSet(-12.5, 8.0)), "leg_raises" to listOf(LoggedSet(0.0, 12.0))),
         ).associateBy { it.exerciseId }
 
-        assertEquals(7.5, done.getValue("pull_ups").change!!, 0.0)
+        assertEquals(listOf(-20.0, -12.5), done.getValue("pull_ups").let { pulls -> pulls.workouts.map(pulls::valueOf) })
         assertEquals(false, done.getValue("leg_raises").byWeight)
         assertEquals(listOf(10.0, 12.0), done.getValue("leg_raises").let { raises -> raises.workouts.map(raises::valueOf) })
     }
 
-    /** One workout in the range is still an answer: it is compared with the last one before the range. */
+    /** A warm-up nobody wrote a weight for says nothing about the heaviest set, and was no skip either. */
     @Test
-    fun oneWorkoutInTheRangeIsComparedWithTheLastBeforeIt() {
-        val once = progress(
-            workout("2026-10-01", "bench_press" to listOf(LoggedSet(40.0, 8.0))),
-            workout("2026-11-02", "bench_press" to listOf(LoggedSet(42.5, 8.0))),
-            workout("2026-12-22", "bench_press" to listOf(LoggedSet(50.0, 8.0))),
-        ).single()
-        assertEquals("2026-11-02", once.baseline?.dateKey)
-        assertEquals(7.5, once.change!!, 0.0)
-
-        val first = progress(workout("2026-12-22", "bench_press" to listOf(LoggedSet(50.0, 8.0)))).single()
-        assertNull(first.baseline)
-        assertNull(first.change)
-        // An exercise not done in the range is not in it.
-        assertTrue(progress(workout("2026-10-01", "bench_press" to listOf(LoggedSet(40.0, 8.0)))).isEmpty())
-    }
-
-    /** A warm-up nobody wrote a weight for says nothing about the heaviest set, and was a workout all the same. */
-    @Test
-    fun aWorkoutWithoutAWeightIsListedThoughItSaysNothingOfTheHeaviest() {
+    fun aWorkoutWithoutAWeightIsNotOnTheLineAndNotASkip() {
         val bench = progress(
             workout("2026-12-01", "bench_press" to listOf(LoggedSet(45.0, 6.0))),
             workout("2026-12-08", "bench_press" to listOf(LoggedSet(null, 15.0))),
@@ -112,7 +92,39 @@ class ActivityStatisticsTest {
         ).single()
 
         assertEquals(listOf(45.0, 50.0), bench.workouts.map(bench::valueOf))
-        assertEquals(listOf("2026-12-01", "2026-12-08", "2026-12-22"), bench.all.map { it.dateKey })
+        assertEquals(DaysOf(0, 3), bench.skipped)
+    }
+
+    /** What a workout went without is counted against the workouts that asked for it, those of the range alone. */
+    @Test
+    fun theExerciseLeftOutMostIsNamedOnceItWasMoreThanOneTime() {
+        val set = listOf(LoggedSet(40.0, 8.0))
+        val workouts = listOf(
+            workout("2026-10-01", "bench_press" to set, "leg_raises" to emptyList()),
+            workout("2026-12-01", "bench_press" to set, "leg_raises" to emptyList()),
+            workout("2026-12-08", "bench_press" to emptyList(), "leg_raises" to set),
+            workout("2026-12-15", "bench_press" to set, "leg_raises" to emptyList()),
+        )
+        fun gym(sessions: List<WorkoutSession>) = AppState(sessions = sessions).withActivity().oneActivityStatistics(GymActivityId, window)
+
+        val statistics = gym(workouts)
+        assertEquals(mapOf("bench_press" to DaysOf(1, 3), "leg_raises" to DaysOf(2, 3)), statistics.exercises.associate { it.exerciseId to it.skipped })
+        assertEquals("leg_raises", statistics.mostSkipped?.exerciseId)
+        assertNull(gym(workouts.dropLast(1)).mostSkipped)
+    }
+
+    /** A week is measured against what it was asked, so an activity the week plans nothing of has no full bar to show. */
+    @Test
+    fun aCardsBarsAreSharesOfWhatEachWeekAsked() {
+        val frequency = weeklyFrequency(listOf("2026-12-07", "2026-12-09", "2026-12-15", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"), window)
+
+        assertEquals(listOf(null, 1f, 0.5f, 2f), frequency.goalShares { 2 })
+        assertNull(frequency.goalShares { 0 })
+        // One week asked nothing: it has no bar, and the others keep theirs.
+        assertEquals(listOf(null, 1f, null, 2f), frequency.goalShares { monday -> if (monday == LocalDate.parse("2026-12-14")) 0 else 2 })
+
+        val year = weeklyFrequency(listOf("2026-01-01", "2026-12-21"), calendarWeeksWindow(today, StatisticsRange.Year.weekCount)).goalShares { 1 }
+        assertTrue(requireNotNull(year).size <= 13)
     }
 
     /** The list of recordings is reached through its activity, so the activity stays while there are any. */

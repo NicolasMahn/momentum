@@ -397,12 +397,13 @@ internal fun measurementSummary(
     configuration: MeasurementConfiguration,
     todayKey: String,
     window: CalendarWeeksWindow,
+    trendDays: Int = configuration.trendDays,
 ): MeasurementSummary {
     val history = measurementHistoryWindow(
         logs = records,
         todayKey = todayKey,
         dayCount = window.visibleDateKeys.size,
-        trendDays = configuration.trendDays,
+        trendDays = trendDays,
         valuePolicy = configuration.valuePolicy,
     )
     val line = history.trendPoints

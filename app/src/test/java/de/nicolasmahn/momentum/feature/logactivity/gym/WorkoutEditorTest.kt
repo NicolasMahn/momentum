@@ -57,7 +57,7 @@ class WorkoutEditorTest {
 
     private var state by mutableStateOf(AppState())
     private var writes = 0
-    private var finishedWith: Int? = null
+    private var finishedWith: String? = null
 
     private fun show(sessions: List<WorkoutSession> = emptyList(), exercises: List<RoutineExercise> = session.exercises) {
         val sport = bouldering.copy(routine = Routine(listOf(session.copy(exercises = exercises))))

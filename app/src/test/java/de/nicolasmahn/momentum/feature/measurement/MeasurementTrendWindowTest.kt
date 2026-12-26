@@ -54,6 +54,34 @@ class MeasurementTrendWindowTest {
         assertEquals(100.0, window.trendPoints.first().value, 0.0)
     }
 
+    /** Over one day nothing is smoothed: the line runs through the values themselves. */
+    @Test
+    fun aTrendOverOneDayIsTheValues() {
+        val logs = listOf(record(1, 80.0), record(2, 82.0), record(3, 79.0))
+        assertEquals(listOf(80.0, 82.0, 79.0), measurementHistoryWindow(logs, "2026-09-03", trendDays = 1).trendPoints.map { it.value })
+    }
+
+    /** Half a kilo a week less goes on as half a kilo a week less, from where the line stands. */
+    @Test
+    fun theLineGoesOnAsTheLastWeeksWent() {
+        val logs = (1..28).map { day -> record(day, 80.0 - day * 0.5 / 7) }
+        val window = measurementHistoryWindow(logs, "2026-09-28", trendDays = 1)
+        val ahead = requireNotNull(measurementProjection(logs, window, daysAhead = 28, MeasurementValuePolicy.Positive))
+        assertEquals(28, ahead.days)
+        assertEquals(window.trendPoints.last().value - 2.0, ahead.value, 0.001)
+    }
+
+    @Test
+    fun aFewValuesSayNothingOfWhereTheyGo() {
+        fun ahead(logs: List<MeasurementRecord>) = measurementProjection(logs, measurementHistoryWindow(logs, "2026-09-28"), daysAhead = 28, MeasurementValuePolicy.Positive)
+        assertNull(ahead(emptyList()))
+        // Four are too few, five within a week are too close together, and older ones are not how it goes now.
+        assertNull(ahead(listOf(1, 10, 20, 28).map { record(it, 80.0 + it) }))
+        assertNull(ahead((22..28).map { record(it, 80.0 + it) }))
+        assertNull(measurementProjection((1..20).map { record(it, 80.0 + it) }, measurementHistoryWindow((1..20).map { record(it, 80.0 + it) }, "2026-11-28"), 28, MeasurementValuePolicy.Positive))
+        assertNotNull(ahead(listOf(1, 8, 15, 22, 28).map { record(it, 80.0 + it) }))
+    }
+
     private fun record(day: Int, value: Double, timestamp: Long = day.toLong()) =
         MeasurementRecord("2026-09-${day.toString().padStart(2, '0')}", timestamp, value)
 }

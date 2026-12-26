@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,10 +20,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.format.DateStyle
@@ -32,22 +36,20 @@ import de.nicolasmahn.momentum.core.text.joinedBy
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.LocalViewColors
-import de.nicolasmahn.momentum.core.ui.MiniBars
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumNumberCard
 import de.nicolasmahn.momentum.core.ui.MomentumPanes
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
-import de.nicolasmahn.momentum.core.ui.ValueBar
-import de.nicolasmahn.momentum.core.ui.ValueBars
+import de.nicolasmahn.momentum.core.ui.ShareBar
 import de.nicolasmahn.momentum.core.ui.ViewColors
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.activityRules
 import de.nicolasmahn.momentum.domain.activity.route.Route
 import de.nicolasmahn.momentum.domain.activity.route.RouteSplit
-import java.util.Locale
+import de.nicolasmahn.momentum.domain.activity.route.kilometersPerHour
 import kotlin.math.cos
 import kotlin.math.roundToLong
 
@@ -126,17 +128,25 @@ internal fun RoutePage(
                     )
                 }
             }
-            RouteStats(recorded = recorded, unit = unit)
+            recorded.secondsPerKilometer?.let { pace ->
+                Text(
+                    text = listOf(
+                        uiText(unit.words.pace, formatClock(secondsPer(unit, pace))),
+                        uiText(unit.words.speed, formatSpeed(recorded.route.kilometersPerHour(), unit, locale)),
+                    ).joinedBy(" · ").resolve(),
+                    modifier = Modifier.testTag("route_pace"),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
             RouteMap(route = recorded.route, finished = true)
         },
     ) {
-        RouteSplitBars(recorded.splits(unit), unit, locale)
+        RouteSplitBars(recorded.splits(unit), unit)
         MomentumNumberCard(
             title = label,
             value = pluralStringResource(R.plurals.activity_route_recordings_since, all.size, all.size, dateText(all.last().entry.dateKey, DateStyle.DayMonth).resolve()),
             onClick = onOpenActivity,
             testTag = "route_open_activity",
-            picture = { size -> MiniBars(all.take(RecentRecordings).reversed().map { it.meters }, LocalViewColors.current, size) },
         )
         if (onDone != null) {
             MomentumButton(text = stringResource(R.string.activity_route_done), onClick = onDone, modifier = Modifier.fillMaxWidth(), testTag = "route_done")
@@ -145,29 +155,44 @@ internal fun RoutePage(
 }
 
 /**
- * How each kilometre or mile went, the last bar what was left at the end. A taller bar is a
- * faster one; the bars start a little below the slowest, or every one of them would look alike.
+ * How long each kilometre or mile took, one under another: a longer bar is a longer time, and the
+ * last is what was left at the end. On a long route a few stand together, so it stays a list one reads.
  */
 @Composable
-private fun RouteSplitBars(splits: List<RouteSplit>, unit: DistanceUnit, locale: Locale) {
+private fun RouteSplitBars(splits: List<RouteSplit>, unit: DistanceUnit) {
     if (splits.none { it.meters >= unit.meters }) return
-    // Rounded once: a mile's seconds by way of rounded seconds per kilometre would miss the fastest mile's by one.
-    fun paceOf(split: RouteSplit) = formatClock((split.secondsPerKilometer * unit.meters / 1_000).roundToLong())
-    fun nameOf(index: Int, split: RouteSplit) = if (split.meters < unit.meters) formatDistance(split.meters, unit, locale) else "${index + 1}"
-    val spoken = splits.mapIndexed { index, split -> uiText(unit.words.split, nameOf(index, split), paceOf(split)) }.joinedBy(", ").resolve()
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = stringResource(unit.words.splits),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ValueBars(
-            bars = splits.mapIndexed { index, split -> ValueBar(value = 1_000 / split.secondsPerKilometer, valueText = paceOf(split), label = nameOf(index, split)) },
-            description = spoken,
-            modifier = Modifier.testTag("route_splits"),
-            height = 64.dp,
-            floor = splits.minOf { 1_000 / it.secondsPerKilometer } * SlowestShare,
-        )
+    val together = if (splits.size > MostSplits) SplitsTogether else 1
+    val pieces = splits.chunked(together).mapIndexed { index, few ->
+        val from = index * together + 1
+        val whole = few.count { it.meters >= unit.meters }
+        val name = when {
+            // The rest at the end is named by its own length.
+            whole == 0 -> distanceText(few.sumOf { it.meters }, unit)
+            together == 1 -> uiText(unit.words.distance, "$from")
+            else -> uiText(unit.words.distance, "$from–${from + few.size - 1}")
+        }
+        name.resolve() to few.sumOf { it.seconds }
+    }
+    val longest = pieces.maxOf { (_, seconds) -> seconds }
+    val colors = LocalViewColors.current
+    Column(Modifier.testTag("route_splits"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        pieces.forEach { (name, seconds) ->
+            Row(
+                modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text = name, modifier = Modifier.weight(SplitNameShare * LocalDensity.current.fontScale), style = MaterialTheme.typography.bodyLarge)
+                ShareBar((seconds / longest).toFloat(), colors.accent, Modifier.weight(1f - SplitNameShare), height = SplitBarHeight)
+                Text(
+                    text = formatClock(seconds.roundToLong()),
+                    modifier = Modifier.widthIn(min = SplitTimeWidth),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.End,
+                )
+            }
+        }
     }
 }
 
@@ -199,6 +224,8 @@ internal fun RouteOutline(route: Route, colors: ViewColors, modifier: Modifier =
     }
 }
 
-/** How much of the slowest split's speed lies under the bars' ground. */
-private const val SlowestShare = 0.7
-private const val RecentRecordings = 6
+private const val MostSplits = 15
+private const val SplitsTogether = 5
+private const val SplitNameShare = 0.3f
+private val SplitBarHeight = 16.dp
+private val SplitTimeWidth = 44.dp

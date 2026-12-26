@@ -18,7 +18,12 @@ internal enum class SubstanceDayMark {
     Nothing,
 }
 
-internal data class SubstanceCalendarDay(val dateKey: String, val mark: SubstanceDayMark, val upcoming: Boolean)
+internal data class SubstanceCalendarDay(
+    val dateKey: String,
+    val mark: SubstanceDayMark,
+    /** The IDs of everything used that day, whether it counts or not. */
+    val used: Set<String>,
+)
 
 /** One substance's days with a use, beside the same number of days before the range. */
 internal data class SubstanceUse(
@@ -40,6 +45,9 @@ internal data class SubstanceStatistics(
     val withUse: Int = days.count { it.mark == SubstanceDayMark.WithUse }
     val notLogged: Int = days.count { it.mark == SubstanceDayMark.NotLogged }
     val logged: Int get() = without + withUse
+
+    /** The logged days with nothing at all, where [without] is only about what counts. */
+    val none: Int = days.count { it.mark == SubstanceDayMark.Without && it.used.isEmpty() }
 }
 
 /**
@@ -50,6 +58,7 @@ internal fun AppState.substanceStatistics(window: CalendarWeeksWindow): Substanc
     val awayFrom = substances.trackedSubstances.filter { substances.isStayingAway(it.id) }
     // By ID even where these are all that are tracked: the log may still hold one tracked before.
     val counted = awayFrom.takeIf { it.isNotEmpty() }?.mapTo(mutableSetOf()) { it.id }
+    val usedOn = substanceLogs.groupBy({ it.dateKey }) { it.substanceId }.mapValues { (_, ids) -> ids.toSet() }
     val used = substanceLogs.filter { counted == null || it.substanceId in counted }.mapTo(mutableSetOf()) { it.dateKey }
     val logged = substanceLogs.mapTo(mutableSetOf()) { it.dateKey } + substanceNoneDays.map { it.dateKey }
     val first = logged.filter(::isValidDateKey).minOrNull()
@@ -70,7 +79,7 @@ internal fun AppState.substanceStatistics(window: CalendarWeeksWindow): Substanc
                     first == null || key < first || key == today -> SubstanceDayMark.Nothing
                     else -> SubstanceDayMark.NotLogged
                 },
-                upcoming = !happened,
+                used = usedOn[key].orEmpty(),
             )
         },
         only = awayFrom.takeIf { it.isNotEmpty() && it.size < substances.trackedSubstances.size },

@@ -82,7 +82,6 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.launch
 
@@ -90,14 +89,17 @@ import kotlinx.coroutines.launch
 internal fun ActivityLogScreen(
     state: AppState,
     onStateChange: (AppState) -> Boolean,
-    onWorkoutFinished: (Int) -> Unit,
+    /** A workout that was finished without a single set, which leaves nothing to open. */
+    onEmptyWorkoutFinished: () -> Unit,
     /** Opens the page of a recorded route; [Boolean] says whether its recording was finished just now. */
     onOpenRoute: (entryId: String, justFinished: Boolean) -> Unit,
+    /** The same for a workout. */
+    onOpenWorkout: (sessionId: String, justFinished: Boolean) -> Unit,
     todayKey: String,
     /** The activity a reminder's tap asked for, chosen on arrival while a retained activity has the ID, and consumed either way. */
     requestedActivityId: String? = null,
     onActivityRequestConsumed: () -> Unit = {},
-    /** The day to come back to, from one of its recordings; it is selected once, and consumed. */
+    /** The day to come back to, from one of its recordings or workouts; it is selected once, its records in view, and consumed. */
     initialDateKey: String? = null,
     onInitialDateConsumed: () -> Unit = {},
     /** The week as the streak counts it: active days kept so far, and the days it asks for. */
@@ -122,13 +124,9 @@ internal fun ActivityLogScreen(
     var selectedDateKey by rememberSaveable { mutableStateOf(initialDateKey?.takeIf(::isValidDateKey) ?: todayKey) }
     var durationText by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf<ActivityFormMessage?>(null) }
-    var expandedTimelineItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val timeline = remember(state.activityEntries, state.sessions, rules, selectedDateKey) {
         activityTimelineForDate(state, selectedDateKey)
     }
-    // What is there comes before logging more: a visit that begins on a day with records shows the
-    // day first. It is decided once, so nothing changes places under a person who logs something.
-    var dayFirst by rememberSaveable { mutableStateOf(requestedActivityId == null && timeline.isNotEmpty()) }
 
     fun tileOf(activity: ListedActivity): ActivityMark = tiles.firstOrNull { it is ActivityMark.Listed && it.activityId == activity.id } ?: ActivityMark.Other
 
@@ -231,8 +229,8 @@ internal fun ActivityLogScreen(
         if (unsaved) closeDayAsked = true else closeDay()
     }
 
-    // The form can stand under the calendar and the day's records, so choosing brings it into view.
-    val form = remember { BringIntoViewRequester() }
+    // The day's records stand last, under the form and the calendar.
+    val records = remember { BringIntoViewRequester() }
 
     fun selectActivity(mark: ActivityMark) {
         tappedChoice = mark.choice
@@ -267,18 +265,14 @@ internal fun ActivityLogScreen(
         }
     }
 
-    fun openForm(mark: ActivityMark) {
-        selectActivity(mark)
-        if (dayFirst) coroutineScope.launch {
-            // Once the form has been laid out.
-            repeat(2) { withFrameNanos { } }
-            form.bringIntoView()
-        }
-    }
-
     LaunchedEffect(initialDateKey) {
         val day = initialDateKey ?: return@LaunchedEffect
-        if (isValidDateKey(day) && openDay == null && !unsaved) selectedDateKey = day
+        if (isValidDateKey(day) && openDay == null && !unsaved) {
+            selectedDateKey = day
+            // Coming back from a record leads to where it was opened, once the day has been laid out.
+            repeat(2) { withFrameNanos { } }
+            records.bringIntoView()
+        }
         onInitialDateConsumed()
     }
 
@@ -293,7 +287,6 @@ internal fun ActivityLogScreen(
             chooseActivity(activity)
             durationText = ""
             selectedDateKey = todayKey
-            dayFirst = false
             coroutineScope.launch { screenScrollState.animateScrollTo(0) }
         }
         onActivityRequestConsumed()
@@ -305,9 +298,7 @@ internal fun ActivityLogScreen(
             is ActivityTimelineSource.Recorded -> deleteActivity(state, source.recorded.entry.id)
             is ActivityTimelineSource.Workout -> deleteWorkoutSession(state, source.session.id)
         }
-        if (result !is DeleteActivityResult.Success || !onStateChange(result.state)) return false
-        expandedTimelineItemId = null
-        return true
+        return result is DeleteActivityResult.Success && onStateChange(result.state)
     }
 
     var saveCelebrationSignal by remember { mutableIntStateOf(0) }
@@ -322,6 +313,13 @@ internal fun ActivityLogScreen(
     var routeMessage by remember { mutableStateOf<Int?>(null) }
     // The route a recording just became. Its page opens once the records handed to this screen hold it.
     var finishedEntryId by remember { mutableStateOf<String?>(null) }
+    // The workout that was just finished, whose page opens in the same way.
+    var finishedWorkoutId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(finishedWorkoutId, state.sessions) {
+        val finished = finishedWorkoutId?.takeIf { id -> state.sessions.any { it.id == id } } ?: return@LaunchedEffect
+        finishedWorkoutId = null
+        onOpenWorkout(finished, true)
+    }
     // The entry of a recording GPS never found. It has no page to open, so its row says why.
     var entryWithoutGps by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(finishedEntryId, state.activityEntries) {
@@ -388,7 +386,7 @@ internal fun ActivityLogScreen(
             // under the panel: leaving would close it.
             if (openDay == null) {
                 selectedDateKey = dateKey
-                if (hasRoute) finishedEntryId = result.entry.id else dayFirst = true
+                if (hasRoute) finishedEntryId = result.entry.id
             }
         } else {
             // Kept, paused, so nothing of the run is lost: Finish can be tried again, or the recording discarded.
@@ -487,7 +485,7 @@ internal fun ActivityLogScreen(
             modifier = modifier,
             scroll = screenScrollState,
             verticalPadding = 12.dp,
-            detailFirst = !dayFirst,
+            detailFirst = true,
             leading = {
                 ActivityHistory(
                     grid = history,
@@ -499,7 +497,6 @@ internal fun ActivityLogScreen(
                         if (openDay != null) durationText = ""
                         selectedDateKey = day.dateKey
                         selectedRoutineDayId = null
-                        expandedTimelineItemId = null
                         message = null
                     },
                 )
@@ -517,10 +514,10 @@ internal fun ActivityLogScreen(
                     dayLabel = parseDateKey(selectedDateKey)
                         ?.let { formatDate(it, DateStyle.WeekdayDayMonth, locale) }
                         .orEmpty(),
-                    expandedItemId = expandedTimelineItemId,
-                    onExpandedItemChange = { expandedTimelineItemId = it },
                     onRemove = ::removeTimelineItem,
                     onOpenRoute = { entryId -> onOpenRoute(entryId, false) },
+                    onOpenWorkout = { sessionId -> onOpenWorkout(sessionId, false) },
+                    modifier = Modifier.bringIntoViewRequester(records),
                 )
             },
         ) {
@@ -541,33 +538,15 @@ internal fun ActivityLogScreen(
                     modifier = Modifier.testTag("activity_week_days"),
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val aboveTiles = when {
-                    planned != null -> stringResource(R.string.activity_planned, LocalDate.parse(selectedDateKey).dayOfWeek.getDisplayName(TextStyle.FULL, locale), planned.label)
-                    dayFirst && timeline.isNotEmpty() -> stringResource(R.string.activity_log_more)
-                    else -> null
-                }
-                if (aboveTiles != null) {
-                    Text(
-                        text = aboveTiles,
-                        modifier = Modifier.testTag("activity_tiles_line"),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                ActivityTileRow(
-                    tiles = tiles,
-                    configuration = rules,
-                    selected = selectedMark,
-                    onSelect = ::openForm,
-                )
-            }
+            ActivityTileRow(
+                tiles = tiles,
+                configuration = rules,
+                selected = selectedMark,
+                onSelect = ::selectActivity,
+            )
 
             // Until something is chosen there is nothing to fill in.
-            if (openDay != null || selectedMark != null) Column(
-                modifier = Modifier.bringIntoViewRequester(form),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            if (openDay != null || selectedMark != null) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (openDay == null && (selectedMark == ActivityMark.Other || !hasRoutine)) {
                     // Other owns the overflow picker, including activities with a routine.
                     val other = selectedMark == ActivityMark.Other
@@ -676,10 +655,11 @@ internal fun ActivityLogScreen(
                             durationIsValid = durationIsValid,
                             state = state,
                             onStateChange = onStateChange,
-                            onFinished = { savedSetCount ->
+                            onFinished = { sessionId ->
                                 selectedRoutineDayId = null
                                 durationText = ""
-                                onWorkoutFinished(savedSetCount)
+                                finishedWorkoutId = sessionId
+                                if (sessionId == null) onEmptyWorkoutFinished()
                             },
                         )
                     }

@@ -10,8 +10,6 @@
     <string name="statistics_all_hidden">Alles, was die Statistik auswertet, ist in den Einstellungen ausgeblendet.</string>
     <string name="statistics_axis_this_week">Diese Woche</string>
 
-    <!-- The one range the list of statistics covers. -->
-    <string name="statistics_last_four_weeks">Die letzten 4 Wochen</string>
     <string name="statistics_nothing_yet">Noch nichts erfasst</string>
     <!-- %s: the range, for example "in the last 4 weeks". -->
     <string name="statistics_nothing_in_range">Nichts erfasst %s</string>
@@ -56,48 +54,67 @@
     <string name="statistics_distance_this_week">%s diese Woche</string>
     <string name="statistics_distance_last_week">Letzte Woche %s</string>
     <string name="statistics_nothing_this_week">Diese Woche noch nichts</string>
-    <string name="statistics_kilometers_a_week">km pro Woche</string>
-    <string name="statistics_miles_a_week">Meilen pro Woche</string>
-    <string name="statistics_time_per_kilometer">Zeit pro km. Weiter oben ist schneller.</string>
-    <string name="statistics_time_per_mile">Zeit pro Meile. Weiter oben ist schneller.</string>
-    <string name="statistics_how_often">Wie oft</string>
-    <string name="statistics_longest">Längste Strecke</string>
-    <string name="statistics_all_recordings">Alle Aufzeichnungen, die neueste zuerst</string>
     <!-- %d: how many there are. -->
     <string name="statistics_show_all">Alle %d anzeigen</string>
-    <!-- Above the exercises of a routine. -->
-    <string name="statistics_exercises">Der schwerste Satz jeder Übung und wie er sich verändert hat</string>
-    <!-- Above the line of one exercise. -->
-    <string name="statistics_heaviest_sets">Schwerster Satz in jedem Training</string>
-    <string name="statistics_most_reps">Meiste Wdh. in jedem Training</string>
     <!-- %1$s: how much, with its unit; %2$s: the date it is compared with. -->
     <string name="statistics_more_than_on">%1$s mehr als am %2$s</string>
     <string name="statistics_less_than_on">%1$s weniger als am %2$s</string>
-    <!-- An exercise done with a band or a machine that helps. -->
-    <string name="statistics_more_help_than_on">%1$s mehr Hilfe als am %2$s</string>
-    <string name="statistics_less_help_than_on">%1$s weniger Hilfe als am %2$s</string>
     <string name="statistics_same_as_on">Gleich wie am %s</string>
-    <!-- An exercise done only once. %s: when. -->
-    <string name="statistics_once_on">Einmal, am %s</string>
     <!-- Under a measurement not logged in the range. %s: the day of the value shown. -->
     <string name="statistics_last_logged_on">Zuletzt am %s erfasst</string>
-    <string name="statistics_trend">Die Linie ist der Trend, die Punkte sind deine Einträge.</string>
     <!-- %1$d of %2$d: days that hold a record, of those since the first. -->
     <plurals name="statistics_logged_on">
         <item quantity="one">An %1$d von %2$d Tag erfasst</item>
         <item quantity="other">An %1$d von %2$d Tagen erfasst</item>
+    </plurals>
+    <!-- Beside a chart, at the dashed line of a week's goal. %s: the goal, for example "60". -->
+    <string name="statistics_axis_goal">Ziel %s</string>
+    <!-- What the line of a measurement follows: each value, or a trend over some days. -->
+    <string name="statistics_every_value">Jeder Wert</string>
+    <plurals name="statistics_trend_of_days">
+        <item quantity="one">Trend %d Tag</item>
+        <item quantity="other">Trend %d Tage</item>
+    </plurals>
+    <!-- A checkbox that draws the line on past today. %1$s: the value it would reach; %2$s: the day. -->
+    <string name="statistics_goes_on">Wenn es so weitergeht: %1$s am %2$s</string>
+    <!-- %1$s: the exercise; %2$d of %3$d: the workouts that went without it, of those that asked for it. -->
+    <plurals name="statistics_most_skipped">
+        <item quantity="one">Am häufigsten ausgelassen: %1$s, %2$d von %3$d Mal</item>
+        <item quantity="other">Am häufigsten ausgelassen: %1$s, %2$d von %3$d Mal</item>
+    </plurals>
+    <plurals name="statistics_skipped">
+        <item quantity="one">%1$d von %2$d Mal ausgelassen</item>
+        <item quantity="other">%1$d von %2$d Mal ausgelassen</item>
+    </plurals>
+    <!-- A tab beside a routine's days: exercises that are on none of them. -->
+    <string name="statistics_other_exercises">Andere</string>
+    <!-- A tab beside "Time per km". -->
+    <string name="statistics_distance">Strecke</string>
+    <!-- %1$d: the goal in minutes; %2$d of %3$d: the weeks that reached it, of those that are over. -->
+    <plurals name="statistics_weeks_at_goal_of">
+        <item quantity="one">Ziel von %1$d min in %2$d von %3$d Woche erreicht</item>
+        <item quantity="other">Ziel von %1$d min in %2$d von %3$d Wochen erreicht</item>
+    </plurals>
+    <plurals name="statistics_answered_on">
+        <item quantity="one">%1$d von %2$d Tag beantwortet</item>
+        <item quantity="other">%1$d von %2$d Tagen beantwortet</item>
+    </plurals>
+    <!-- Beside the substances: the days logged with none of them. -->
+    <string name="statistics_none_used">Nichts</string>
+    <!-- %1$d: days; %2$s: the substances a person stays away from, for example "Alcohol". -->
+    <plurals name="statistics_days_without_these">
+        <item quantity="one">%1$d Tag ohne %2$s</item>
+        <item quantity="other">%1$d Tage ohne %2$s</item>
     </plurals>
     <plurals name="statistics_days_of">
         <item quantity="one">%1$d von %2$d Tag</item>
         <item quantity="other">%1$d von %2$d Tagen</item>
     </plurals>
     <!-- Under "21 of 26 days", for a checklist and for questions. -->
-    <string name="statistics_everything_done">alles erledigt</string>
+    <string name="statistics_everything_done">Alles erledigt</string>
     <!-- The same for a checklist that logs its misses. -->
-    <string name="statistics_nothing_missed">nichts verpasst</string>
-    <string name="statistics_answered">beantwortet</string>
+    <string name="statistics_nothing_missed">Nichts verpasst</string>
     <string name="statistics_kept">geschafft</string>
-    <string name="statistics_week_bars">Ein Balken pro Woche. Voll heißt: jeden Tag, der zählte.</string>
     <!-- An item that logs only misses, in place of the days it was done. -->
     <plurals name="statistics_missed_on">
         <item quantity="one">an %1$d von %2$d Tag verpasst</item>
@@ -107,14 +124,10 @@
     <string name="statistics_duration_a_week">%s pro Woche</string>
     <string name="statistics_duration_this_week">%s diese Woche</string>
     <string name="statistics_duration_so_far">Diese Woche bisher %s</string>
-    <string name="statistics_minutes_of_weeks">Minuten in jeder Woche</string>
-    <string name="statistics_minutes_of_weeks_with_goal">Minuten in jeder Woche. Die gestrichelte Linie ist das Ziel von %d.</string>
     <plurals name="statistics_weeks_at_goal">
         <item quantity="one">Ziel in %1$d von %2$d Woche erreicht</item>
         <item quantity="other">Ziel in %1$d von %2$d Wochen erreicht</item>
     </plurals>
-    <!-- An answer and how often it was given. -->
-    <string name="statistics_answer_count">%1$s %2$d</string>
     <!-- Days logged without what counts, and days with a use of it. -->
     <plurals name="statistics_days_without">
         <item quantity="one">%d Tag ohne</item>
@@ -124,15 +137,7 @@
         <item quantity="one">%d Tag mit Konsum</item>
         <item quantity="other">%d Tage mit Konsum</item>
     </plurals>
-    <plurals name="statistics_of_logged_days">
-        <item quantity="one">von %d erfassten Tag</item>
-        <item quantity="other">von %d erfassten Tagen</item>
-    </plurals>
-    <string name="statistics_key_without">%d ohne</string>
-    <string name="statistics_key_with_use">%d mit Konsum</string>
     <string name="statistics_key_not_logged">%d nicht erfasst</string>
-    <!-- Which substances those days are about, when it is not all of them. -->
-    <string name="statistics_counted">Gezählt: %s</string>
     <plurals name="statistics_days">
         <item quantity="one">%d Tag</item>
         <item quantity="other">%d Tage</item>

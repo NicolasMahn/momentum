@@ -35,12 +35,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.core.format.DateStyle
 import de.nicolasmahn.momentum.core.format.formatDate
 import de.nicolasmahn.momentum.core.locale.currentLocale
+import de.nicolasmahn.momentum.core.time.CalendarWeeksWindow
 import de.nicolasmahn.momentum.core.time.parseDateKey
 import de.nicolasmahn.momentum.core.ui.CalendarWeekdayHeader
 import de.nicolasmahn.momentum.core.ui.ViewColors
@@ -48,6 +50,8 @@ import de.nicolasmahn.momentum.domain.mo.MoDayMark
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.core.ui.LocalTrackerIdentity
+import de.nicolasmahn.momentum.core.ui.LocalViewColors
+import de.nicolasmahn.momentum.core.ui.theme.MomentumRampStep
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.feature.logactivity.lookOf
 import de.nicolasmahn.momentum.feature.mo.drawFreezeCube
@@ -161,62 +165,122 @@ internal fun ActivityCalendarGrid(
     }
 }
 
+/** What a day of a [DayCalendarGrid] looks like. */
+internal sealed interface DayLook {
+    /** The day asked nothing, came before the first record or is still to come. */
+    data object Nothing : DayLook
+
+    /** The day passed without a record, which is neither done nor not done. */
+    data object NotLogged : DayLook
+
+    /** How much of what the day asked was done: the cell is full up to that share. */
+    data class Done(val share: Float) : DayLook
+
+    /** The one answer of several the day was given, in that answer's color. */
+    data class Answered(val step: MomentumRampStep) : DayLook
+
+    /** A logged day with a dot in the color of each thing logged, or a dash for a day logged with none. */
+    data class Logged(val dots: List<Color>, val none: Boolean = false) : DayLook
+}
+
+internal data class DayOfCalendar(val dateKey: String, val look: DayLook, val upcoming: Boolean)
+
+/** The window's days, each looking as [lookOn] says of its date key; the days after today look like nothing. */
+internal fun CalendarWeeksWindow.calendarDays(lookOn: (String) -> DayLook): List<DayOfCalendar> =
+    dateKeys.map { key -> (key in visibleDateKeys).let { happened -> DayOfCalendar(key, if (happened) lookOn(key) else DayLook.Nothing, upcoming = !happened) } }
+
 /**
- * What each day says of the substances that count: a full cell for a day logged without, a dot on
- * a dark one for a day with a use, and an outline alone for a day nobody logged, so the three are
- * told apart by their shape as well.
+ * One thing over the range, day by day, in the grounds and marks the view's own calendar uses. A
+ * month's cells are large enough to say their dates, as every other calendar's do.
  */
 @Composable
-internal fun SubstanceCalendarGrid(
-    days: List<SubstanceCalendarDay>,
-    colors: ViewColors,
-    rowHeight: Dp,
+internal fun DayCalendarGrid(
+    days: List<DayOfCalendar>,
+    range: StatisticsRange,
     description: String,
-    reveal: () -> Float,
+    testTag: String,
     modifier: Modifier = Modifier,
+    rowHeight: Dp = range.calendarRowHeight,
+    colors: ViewColors = LocalViewColors.current,
 ) {
     val outline = MaterialTheme.colorScheme.outline
     val ghost = outline.copy(alpha = GhostAlpha)
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val logged = MaterialTheme.colorScheme.surfaceVariant
+    val measurer = rememberTextMeasurer()
+    val numberStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+    val numbers = remember(numberStyle, range) { if (range == StatisticsRange.FourWeeks) List(31) { measurer.measure("${it + 1}", numberStyle) } else null }
+
     WeekGrid(
         days = days,
-        dateKey = SubstanceCalendarDay::dateKey,
-        upcoming = SubstanceCalendarDay::upcoming,
+        dateKey = DayOfCalendar::dateKey,
+        upcoming = DayOfCalendar::upcoming,
         rowHeight = rowHeight,
         description = description,
-        reveal = reveal,
-        modifier = modifier.testTag("statistics_substance_calendar"),
-    ) { day -> drawSubstanceDay(day.mark, colors, outline, ghost) }
-}
-
-internal fun DrawScope.drawSubstanceDay(mark: SubstanceDayMark, colors: ViewColors, outline: Color, ghost: Color) = when (mark) {
-    SubstanceDayMark.Without -> drawCell(colors.accent)
-    SubstanceDayMark.WithUse -> {
-        drawCell(colors.container)
-        drawCircle(colors.accent, radius = size.minDimension * 0.18f)
+        reveal = rememberReveal(range),
+        modifier = modifier.testTag(testTag),
+    ) { day ->
+        val number = numbers?.get(day.dateKey.takeLast(2).toInt() - 1)
+        fun say(color: Color, centre: Float = 0.5f) {
+            if (number != null) drawText(number, color, Offset((size.width - number.size.width) / 2f, size.height * centre - number.size.height / 2f))
+        }
+        when (val look = day.look) {
+            DayLook.Nothing -> {
+                drawGhost(ghost)
+                say(quiet.copy(alpha = GhostAlpha))
+            }
+            DayLook.NotLogged -> {
+                drawGhost(outline)
+                say(quiet)
+            }
+            is DayLook.Done -> {
+                drawCell(colors.container)
+                say(colors.onContainer)
+                // Drawn over itself in the ink of the fill, so the number reads on either side of its edge.
+                if (look.share > 0f) clipRect(top = size.height * (1f - look.share.coerceAtMost(1f))) {
+                    drawCell(colors.accent)
+                    say(colors.onAccent)
+                }
+            }
+            is DayLook.Answered -> {
+                drawCell(look.step.fill)
+                say(look.step.ink)
+            }
+            is DayLook.Logged -> {
+                drawCell(logged)
+                val marked = look.none || look.dots.isNotEmpty()
+                say(quiet, centre = if (marked) 0.4f else 0.5f)
+                val foot = if (number == null) size.height / 2f else size.height * 0.8f
+                if (look.none) {
+                    val dash = Size(DashWidth.toPx(), DashHeight.toPx())
+                    drawRoundRect(quiet, Offset((size.width - dash.width) / 2f, foot - dash.height / 2f), dash, CornerRadius(dash.height / 2f))
+                }
+                val radius = minOf(DotRadius.toPx(), size.height * 0.3f)
+                val step = minOf(radius * 2.6f, size.width / look.dots.size.coerceAtLeast(1))
+                look.dots.forEachIndexed { index, color ->
+                    drawCircle(color, radius, Offset(size.width / 2f + step * (index - (look.dots.size - 1) / 2f), foot))
+                }
+            }
+        }
     }
-    SubstanceDayMark.NotLogged -> drawGhost(outline)
-    SubstanceDayMark.Nothing -> drawGhost(ghost)
 }
 
-/** The same days as a small picture of four rows, for a button. */
+/** The days of the substances as a small picture of four rows, for a button: a dot is a day with a use. */
 @Composable
 internal fun MiniDays(days: List<SubstanceCalendarDay>, colors: ViewColors, modifier: Modifier = Modifier) {
     val outline = MaterialTheme.colorScheme.outline
+    val logged = MaterialTheme.colorScheme.surfaceVariant
     Canvas(modifier) {
         val gap = 2.dp.toPx()
         val rows = days.chunked(DaysPerWeek)
         val cell = Size((size.width - gap * (DaysPerWeek - 1)) / DaysPerWeek, (size.height - gap * (rows.size - 1)) / rows.size)
         rows.forEachIndexed { row, week ->
             week.forEachIndexed { column, day ->
+                if (day.mark == SubstanceDayMark.Nothing) return@forEachIndexed
                 val at = Offset(column * (cell.width + gap), row * (cell.height + gap))
-                // Too small for a dot in a cell: a use is the dark cell alone.
-                val color = when (day.mark) {
-                    SubstanceDayMark.Without -> colors.accent
-                    SubstanceDayMark.WithUse -> colors.ledge
-                    SubstanceDayMark.NotLogged -> outline.copy(alpha = GhostAlpha)
-                    SubstanceDayMark.Nothing -> return@forEachIndexed
-                }
-                drawRoundRect(color, topLeft = at, size = cell, cornerRadius = CornerRadius(2.dp.toPx()))
+                val ground = if (day.mark == SubstanceDayMark.NotLogged) outline.copy(alpha = GhostAlpha) else logged
+                drawRoundRect(ground, topLeft = at, size = cell, cornerRadius = CornerRadius(2.dp.toPx()))
+                if (day.mark == SubstanceDayMark.WithUse) drawCircle(colors.accent, radius = cell.minDimension * 0.36f, center = Offset(at.x + cell.width / 2f, at.y + cell.height / 2f))
             }
         }
     }
@@ -356,7 +420,7 @@ private inline fun DrawScope.inObjectSquare(scale: Float = 1f, draw: DrawScope.(
     inset(horizontal = (size.width - side) / 2f, vertical = (size.height - side) / 2f) { draw() }
 }
 
-private fun DrawScope.drawGhost(color: Color) = drawRoundRect(
+internal fun DrawScope.drawGhost(color: Color) = drawRoundRect(
     color = color,
     cornerRadius = CornerRadius(CellCorner.toPx()),
     style = Stroke(width = 1.dp.toPx()),
@@ -411,3 +475,6 @@ private val CompactRowGap = 3.dp
 private val CompactRow = 20.dp
 private val CellCorner = 6.dp
 private val MinimumStampedToken = 22.dp
+private val DotRadius = 3.5.dp
+private val DashWidth = 10.dp
+private val DashHeight = 3.dp

@@ -47,7 +47,7 @@ class ActivitySelectedDayTest {
                 ActivityLogScreen(
                     state = state,
                     onStateChange = { state = it; true },
-                    onWorkoutFinished = {},
+                    onEmptyWorkoutFinished = {}, onOpenWorkout = { _, _ -> },
                     onOpenRoute = { _, _ -> },
                     todayKey = todayKey,
                     requestedActivityId = requested,

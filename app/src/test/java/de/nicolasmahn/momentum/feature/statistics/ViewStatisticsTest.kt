@@ -52,6 +52,20 @@ class ViewStatisticsTest {
         assertEquals(listOf("Vitamin" to DaysOf(1, 3), "Floss" to DaysOf(2, 3), "Brush" to DaysOf(4, 4)), items.map { it.item to it.done })
         assertEquals(listOf(false, true, false), items.map { it.onlyMisses })
         assertEquals(1, items.single { it.onlyMisses }.missed)
+        assertEquals(mapOf("2026-12-23" to true, "2026-12-24" to false, "2026-12-25" to false), items.first().days)
+    }
+
+    /** The calendar fills a day by how much of it was done, and leaves a day blank that nothing is known of yet. */
+    @Test
+    fun aDayIsAsFullAsWhatWasDoneOfIt() {
+        val days = listOf(ticked("2026-12-23", "brush", "vitamin"), ticked("2026-12-24", "brush", misses = setOf("floss")))
+        val shares = statistics(checklist, days, firstDay = "2026-12-23").shares
+
+        assertEquals(setOf("2026-12-23", "2026-12-24", "2026-12-25"), shares.keys)
+        assertEquals(1f, shares.getValue("2026-12-23"), 0f)
+        assertEquals(1f / 3f, shares.getValue("2026-12-24"), 0.001f)
+        // Nothing ticked, and nothing logged as missed.
+        assertEquals(1f / 3f, shares.getValue("2026-12-25"), 0.001f)
     }
 
     @Test
@@ -102,10 +116,11 @@ class ViewStatisticsTest {
             entry("2026-12-25", "a_retired"),
         ))
 
-        val counts = state.answerCounts(asked, window).single()
+        val answers = state.questionAnswers(asked, window).single()
 
-        assertEquals(listOf(0, 1, 0, 0, 0), counts.answers)
-        assertEquals(1, counts.notSure)
+        assertEquals(mapOf("2026-11-29" to 1, "2026-12-24" to null), answers.days)
+        assertEquals(listOf(0, 1, 0), listOf(0, 1, 2).map(answers::countOf))
+        assertEquals(1, answers.countOf(null))
     }
 
     /** An older weight is told with its day; over a range that holds none it is not how things stand. */
@@ -118,7 +133,10 @@ class ViewStatisticsTest {
     }
 
     private fun items(checklist: ChecklistConfiguration, days: List<ChecklistDay>, firstDay: String, daysOff: HolidaySchedule = HolidaySchedule()) =
-        AppState(checklists = listOf(checklist), checklistDays = days).checklistItemDays(checklist, window, today, daysOff, LocalDate.parse(firstDay))
+        statistics(checklist, days, firstDay, daysOff).items
+
+    private fun statistics(checklist: ChecklistConfiguration, days: List<ChecklistDay>, firstDay: String, daysOff: HolidaySchedule = HolidaySchedule()) =
+        AppState(checklists = listOf(checklist), checklistDays = days).checklistStatistics(checklist, window, today, daysOff, LocalDate.parse(firstDay))
 
     private fun ticked(day: String, vararg items: String, misses: Set<String> = emptySet()) =
         ChecklistDay(checklist.id, day, 1, items.mapTo(mutableSetOf()) { "morning/$it" }, misses.mapTo(mutableSetOf()) { "morning/$it" })
