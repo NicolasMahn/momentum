@@ -86,6 +86,9 @@ class ViewStatisticsTest {
         assertEquals(emptyList<ChecklistItemDays>(), items(misses, emptyList(), firstDay = today.toString()))
         assertTrue(misses.logsMissesIn(window, HolidaySchedule()))
         assertFalse(checklist.copy(items = checklist.items.take(2)).logsMissesIn(window, HolidaySchedule()))
+        // Monday asks one about yesterday for the Sunday before the range.
+        val untilSunday = misses.copy(about = Dated.always(AboutDay.Yesterday), items = misses.items.map { it.copy(exceptionsOnly = Dated(listOf(Dated.Revision(true), Dated.Revision(false, LocalDate.parse("2026-11-30"))))) })
+        assertTrue(untilSunday.logsMissesIn(window, HolidaySchedule()))
     }
 
     @Test

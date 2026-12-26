@@ -110,7 +110,7 @@ internal fun AppState.checklistItemDays(
 
 /** Whether the range has a day on which the list logs misses. Such a day can be kept without anything done, so its days are not said to be "done". */
 internal fun ChecklistConfiguration.logsMissesIn(window: CalendarWeeksWindow, daysOff: HolidaySchedule): Boolean =
-    window.visibleDateKeys.mapNotNull(::parseDateKey).any { dueOn(it, daysOff).exceptionsOnlyTicks.isNotEmpty() }
+    window.visibleDateKeys.mapNotNull { key -> parseDateKey(key)?.let { recordJudgedOn(it) } }.any { dueOn(it, daysOff).exceptionsOnlyTicks.isNotEmpty() }
 
 /** The minutes of each week of a time view. */
 internal data class TimerStatistics(
