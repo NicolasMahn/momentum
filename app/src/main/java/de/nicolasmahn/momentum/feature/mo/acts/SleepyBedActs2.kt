@@ -135,7 +135,11 @@ private object SleepyDreamOfTomorrow : MoAct("sleepy_bed_dream_of_tomorrow", MoO
             withTransform({ scale(scale, scale, at) }) {
                 when (index) {
                     0 -> toothbrush(at + Offset(10f, 3f), 1f, v, salt = 2, angle = -12f, size = 0.60f, alpha = showing)
-                    1 -> book(at, v, showing)
+                    1 -> fading(showing, Rect(at, 26f)) {
+                        withTransform({ translate(at.x, at.y); scale(0.42f, 0.42f, Offset.Zero) }) {
+                            openBook(v.of(listOf(MoPropRed, MoPropBlue, MoPropGreen), salt = 3))
+                        }
+                    }
                     else -> fading(showing, Rect(at, 26f)) {
                         withTransform({ scale(0.46f, 0.46f, at) }) { dumbbell(at, MoPropCharcoal to MoPropInk, double = false) }
                     }
@@ -143,20 +147,6 @@ private object SleepyDreamOfTomorrow : MoAct("sleepy_bed_dream_of_tomorrow", MoO
             }
         }
         bedBehind()
-    }
-
-    private fun DrawScope.book(at: Offset, v: MoVariant, alpha: Float) {
-        val cover = v.of(listOf(MoPropRed, MoPropBlue, MoPropGreen), salt = 3).copy(alpha = alpha)
-        // Lying open towards us, both halves falling away from the spine: two flat pages are a window.
-        for (side in listOf(-1f, 1f)) {
-            fun leaf(out: Float, y: Float) = Offset(at.x + side * out, at.y + y + 0.28f * (10f - out))
-            val half = listOf(leaf(0f, -7f), leaf(20f, -7f), leaf(20f, 12f), leaf(0f, 12f))
-            shape(cover, *half.map { it.x to it.y }.toTypedArray())
-            val page = listOf(leaf(0f, -10f), leaf(17f, -10f), leaf(17f, 7f), leaf(0f, 7f))
-            shape(MoPropCream.copy(alpha = alpha), *page.map { it.x to it.y }.toTypedArray())
-            for (line in listOf(-5f, -1f, 3f)) limb(leaf(4f, line), leaf(13f, line), MoPropGrey.copy(alpha = alpha), 2f)
-        }
-        limb(at + Offset(0f, -6f), at + Offset(0f, 11f), MoPropSand.copy(alpha = alpha), 2f)
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
