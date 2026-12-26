@@ -273,6 +273,32 @@ class ActivityRouteTest {
         }
     }
 
+    /** Without a route there is no page to open. The entry says why, whichever activity is chosen after it. */
+    @Test
+    fun aRecordingThatFoundNoGpsStaysOnItsDayAndSaysWhy() {
+        val recorder = RouteRecorder.of(RuntimeEnvironment.getApplication())
+        recorder.clear()
+        recorder.start(CyclingActivityId, started)
+        recorder.pause(started + 12 * 60_000)
+        var state by mutableStateOf(AppState(activity = configuration))
+        var opened: String? = null
+        try {
+            compose.setContent {
+                WorkoutTrackerTheme {
+                    ActivityLogScreen(state = state, onStateChange = { state = it; true }, onWorkoutFinished = {}, onOpenRoute = { id, _ -> opened = id }, todayKey = today)
+                }
+            }
+            click("activity_route_finish")
+            assertNull(opened)
+            assertEquals(1, state.activityEntries.size)
+            compose.onNodeWithText("12 min · Saved without a route: the phone found no GPS.").assertIsDisplayed()
+            click("activity_choice_$GymActivityId")
+            compose.onNodeWithText("12 min · Saved without a route: the phone found no GPS.").assertExists()
+        } finally {
+            recorder.clear()
+        }
+    }
+
     @Test
     fun aRecordedRideShowsHowFarAndHowLongInTheDaysList() {
         val state = (recordRoute(AppState(activity = configuration), recording, today) as RecordActivityResult.Success).state

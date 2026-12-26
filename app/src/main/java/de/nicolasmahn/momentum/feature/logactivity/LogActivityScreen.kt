@@ -43,6 +43,8 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.format.DateStyle
 import de.nicolasmahn.momentum.core.format.formatDate
 import de.nicolasmahn.momentum.core.locale.currentLocale
+import de.nicolasmahn.momentum.core.text.joinedBy
+import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.time.habitDate
 import de.nicolasmahn.momentum.core.time.isValidDateKey
 import de.nicolasmahn.momentum.core.time.parseDateKey
@@ -320,6 +322,8 @@ internal fun ActivityLogScreen(
     var routeMessage by remember { mutableStateOf<Int?>(null) }
     // The route a recording just became. Its page opens once the records handed to this screen hold it.
     var finishedEntryId by remember { mutableStateOf<String?>(null) }
+    // The entry of a recording GPS never found. It has no page to open, so its row says why.
+    var entryWithoutGps by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(finishedEntryId, state.activityEntries) {
         val finished = finishedEntryId?.takeIf { id -> state.activityEntries.any { it.id == id } } ?: return@LaunchedEffect
         finishedEntryId = null
@@ -377,14 +381,14 @@ internal fun ActivityLogScreen(
         val result = recordRoute(state, finished, dateKey)
         if (result is RecordActivityResult.Success && onStateChange(result.state)) {
             recorder.clear()
-            // Without a route there is no page to open: the day shows the entry, and the card why it has no more.
+            routeMessage = null
             val hasRoute = result.entry.route != null
-            routeMessage = if (hasRoute) null else R.string.activity_route_none_recorded
+            if (!hasRoute) entryWithoutGps = result.entry.id
             // What was recorded is shown at once, unless a session opened before it still waits
             // under the panel: leaving would close it.
             if (openDay == null) {
                 selectedDateKey = dateKey
-                if (hasRoute) finishedEntryId = result.entry.id
+                if (hasRoute) finishedEntryId = result.entry.id else dayFirst = true
             }
         } else {
             // Kept, paused, so nothing of the run is lost: Finish can be tried again, or the recording discarded.
@@ -501,7 +505,14 @@ internal fun ActivityLogScreen(
                 )
 
                 ActivityTimeline(
-                    items = timeline,
+                    items = timeline.map { item ->
+                        val logged = item.source as? ActivityTimelineSource.Logged
+                        if (logged != null && logged.entry.id == entryWithoutGps) {
+                            item.copy(detail = listOfNotNull(item.detail, uiText(R.string.activity_route_none_recorded)).joinedBy(" · "))
+                        } else {
+                            item
+                        }
+                    },
                     configuration = rules,
                     dayLabel = parseDateKey(selectedDateKey)
                         ?.let { formatDate(it, DateStyle.WeekdayDayMonth, locale) }

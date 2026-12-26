@@ -79,12 +79,14 @@ internal fun ValueBars(
         val highest = maxOf(bars.maxOf { it.value }, goal ?: 0.0)
         val range = (highest - floor).takeIf { it > 0.0 } ?: 1.0
         fun heightOf(value: Double) = (room * ((value - floor) / range)).toFloat().coerceIn(0f, room)
-
+        val goalLine = goal?.let { ground - heightOf(it) }
         val slot = size.width / bars.size
         val barWidth = minOf(slot * BarFraction, MaximumBarWidth.toPx()).coerceAtLeast(1f)
         val corner = CornerRadius(minOf(barWidth / 2f, BarCorner.toPx()))
         val valuesFit = values.all { it == null || it.size.width + ValueGap.toPx() <= slot }
         val ink = colors.accent
+        // An empty week is a tick on the ground, so it reads as a week and not as a gap in the chart.
+        fun drawnHeightOf(bar: ValueBar) = if (bar.value > floor) heightOf(bar.value).coerceAtLeast(MinimumBar.toPx()) else IdleBar.toPx()
 
         bars.forEachIndexed { index, bar ->
             val centre = slot * index + slot / 2f
@@ -93,8 +95,7 @@ internal fun ValueBars(
                 drawRoundRect(colors.container, Offset(left, top), Size(barWidth, room), corner)
                 drawRunningStripes(Offset(left, top), Size(barWidth, room), corner, colors.ledge)
             }
-            // An empty week is a tick on the ground, so it reads as a week and not as a gap in the chart.
-            val drawn = if (bar.value > floor) heightOf(bar.value).coerceAtLeast(MinimumBar.toPx()) else IdleBar.toPx()
+            val drawn = drawnHeightOf(bar)
             drawRoundRect(
                 color = if (bar.value > floor) ink else idle,
                 topLeft = Offset(left, ground - drawn),
@@ -108,14 +109,16 @@ internal fun ValueBars(
             }
         }
         if (!valuesFit && scale != null) {
-            // At the tallest bar it names, which a higher goal leaves below the top.
-            val y = ground - heightOf(bars.maxOf { it.value })
+            // At the tallest bar it names, which a higher goal leaves below the top. Its number stands
+            // over the goal's line where that would run through it.
+            val y = ground - bars.maxOf(::drawnHeightOf)
+            val textRoom = scale.size.height + 1.dp.toPx()
+            val under = goalLine?.takeIf { it < y && it > y - textRoom } ?: y
             drawLine(guide, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx(), alpha = GuideAlpha)
-            drawText(scale, topLeft = Offset(0f, y - scale.size.height - 1.dp.toPx()))
+            drawText(scale, topLeft = Offset(0f, under - textRoom))
         }
-        if (goal != null) {
-            val y = ground - heightOf(goal)
-            drawLine(guide, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+        if (goalLine != null) {
+            drawLine(guide, Offset(0f, goalLine), Offset(size.width, goalLine), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
         }
         drawLabels(labels, y = ground + LabelGap.toPx()) { slot * it + slot / 2f }
     }

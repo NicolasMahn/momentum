@@ -24,6 +24,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The parts under a view's headline count the same days the headline does. */
@@ -69,6 +70,22 @@ class ViewStatisticsTest {
         assertEquals(DaysOf(2, 27), items(lookBack, days, firstDay = "2026-11-28").single().done)
         // The 25th stays open until today is over.
         assertEquals(DaysOf(1, 26), items(lookBack, days.dropLast(1), firstDay = "2026-11-28").single().done)
+    }
+
+    /** The day it turns to yesterday asks for no record of its own, and leaves the day before as settled as Mo has it. */
+    @Test
+    fun aMissStaysOneOnTheDayTheChecklistTurnsToYesterday() {
+        val turned = checklist.copy(items = checklist.items.take(1), about = Dated(listOf(Dated.Revision(AboutDay.Today), Dated.Revision(AboutDay.Yesterday, today))))
+        assertEquals(DaysOf(1, 2), items(turned, listOf(ticked("2026-12-24", "brush")), firstDay = "2026-12-24").single().done)
+    }
+
+    /** On its first day nothing on it is settled, and it is a list of misses all the same. */
+    @Test
+    fun aListThatLogsMissesIsOneFromItsFirstDay() {
+        val misses = checklist.copy(items = checklist.items.takeLast(1))
+        assertEquals(emptyList<ChecklistItemDays>(), items(misses, emptyList(), firstDay = today.toString()))
+        assertTrue(misses.logsMissesIn(window, HolidaySchedule()))
+        assertFalse(checklist.copy(items = checklist.items.take(2)).logsMissesIn(window, HolidaySchedule()))
     }
 
     @Test

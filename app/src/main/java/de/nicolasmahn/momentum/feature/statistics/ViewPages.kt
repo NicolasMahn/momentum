@@ -99,12 +99,12 @@ internal fun ChecklistPage(
     choice: @Composable () -> Unit,
 ) {
     val items = remember(state.checklistDays, view, period.window, daysOff, firstDay) { state.checklistItemDays(view, period.window, period.today, daysOff, firstDay) }
+    val logsMisses = remember(view, period.window, daysOff) { view.logsMissesIn(period.window, daysOff) }
     StatisticsPanes(
         testTag = "statistics_page_checklist",
         choice = choice,
         leading = {
-            // Where misses are what is logged, a good day is one nobody touched, and nothing on it was "done".
-            AnswerHeadline(consistency.answer(uiText(if (items.any { it.onlyMisses }) R.string.statistics_nothing_missed else R.string.statistics_everything_done)))
+            AnswerHeadline(consistency.answer(uiText(if (logsMisses) R.string.statistics_nothing_missed else R.string.statistics_everything_done)))
             if (consistency.countedSoFar > 0) KeptWeeks(consistency, period)
         },
     ) {

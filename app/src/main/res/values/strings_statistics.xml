@@ -97,7 +97,7 @@
     <string name="statistics_nothing_missed">nothing missed</string>
     <string name="statistics_answered">answered</string>
     <string name="statistics_kept">kept</string>
-    <string name="statistics_week_bars">One bar for each week. A full bar means every day that counted.</string>
+    <string name="statistics_week_bars">One bar per week. Full means every day that counted.</string>
     <!-- An item that logs only misses, in place of the days it was done. -->
     <plurals name="statistics_missed_on">
         <item quantity="one">missed on %1$d of %2$d day</item>

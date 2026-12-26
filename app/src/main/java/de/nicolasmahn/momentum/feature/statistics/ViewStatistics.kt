@@ -7,8 +7,9 @@ import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ChecklistRecords
 import de.nicolasmahn.momentum.domain.checklist.DayRecord
+import de.nicolasmahn.momentum.domain.checklist.dueOn
+import de.nicolasmahn.momentum.domain.checklist.exceptionsOnlyTicks
 import de.nicolasmahn.momentum.domain.checklist.progressOn
-import de.nicolasmahn.momentum.domain.checklist.recordDayFor
 import de.nicolasmahn.momentum.domain.checklist.recordJudgedOn
 import de.nicolasmahn.momentum.domain.checklist.WeekStanding
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
@@ -64,7 +65,6 @@ internal fun AppState.checklistItemDays(
     if (firstDay == null) return emptyList()
     val recorded = checklistDays.filter { it.checklistId == checklist.id }.associate { it.dateKey to it.record }
     val records = ChecklistRecords { recorded[it.toString()] ?: DayRecord() }
-    val openFrom = checklist.recordDayFor(today)
 
     data class Place(val itemId: String, val checkpointId: String?)
     val due = mutableMapOf<Place, Int>()
@@ -73,7 +73,7 @@ internal fun AppState.checklistItemDays(
     window.visibleDateKeys.mapNotNull(::parseDateKey).forEach { dueDay ->
         val day = checklist.recordJudgedOn(dueDay)?.takeIf { it >= firstDay } ?: return@forEach
         val progress = checklist.progressOn(day, records, daysOff)
-        val settled = day < openFrom && !daysOff.isSick(day) && !daysOff.isSick(dueDay)
+        val settled = dueDay < today && !daysOff.isSick(day) && !daysOff.isSick(dueDay)
         fun count(place: Place, kept: Boolean) {
             if (!kept && !settled) return
             due.merge(place, 1, Int::plus)
@@ -107,6 +107,10 @@ internal fun AppState.checklistItemDays(
             )
         }
 }
+
+/** Whether the range has a day on which the list logs misses. Such a day can be kept without anything done, so its days are not said to be "done". */
+internal fun ChecklistConfiguration.logsMissesIn(window: CalendarWeeksWindow, daysOff: HolidaySchedule): Boolean =
+    window.visibleDateKeys.mapNotNull(::parseDateKey).any { dueOn(it, daysOff).exceptionsOnlyTicks.isNotEmpty() }
 
 /** The minutes of each week of a time view. */
 internal data class TimerStatistics(

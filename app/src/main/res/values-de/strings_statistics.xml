@@ -97,7 +97,7 @@
     <string name="statistics_nothing_missed">nichts verpasst</string>
     <string name="statistics_answered">beantwortet</string>
     <string name="statistics_kept">geschafft</string>
-    <string name="statistics_week_bars">Ein Balken für jede Woche. Ein voller Balken heißt: jeden Tag, der zählte.</string>
+    <string name="statistics_week_bars">Ein Balken pro Woche. Voll heißt: jeden Tag, der zählte.</string>
     <!-- An item that logs only misses, in place of the days it was done. -->
     <plurals name="statistics_missed_on">
         <item quantity="one">an %1$d von %2$d Tag verpasst</item>
