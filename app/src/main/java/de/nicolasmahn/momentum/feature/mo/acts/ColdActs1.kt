@@ -17,9 +17,11 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
+import de.nicolasmahn.momentum.core.ui.theme.MoPropLeaf
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
@@ -38,6 +40,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
+import de.nicolasmahn.momentum.core.ui.theme.MoSmoke
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
@@ -67,6 +70,7 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
@@ -372,6 +376,18 @@ private object SneezeScare : MoAct("cold_sneeze_scare", MoOccasion.Cold, droplet
             drop(at, 6f + index % 2 * 2.5f, MoPropWater.copy(alpha = k * ease(flight * 6f) * (1f - flight * flight * flight)))
         }
     }
+
+    /**
+     * His own smoke, knocked off his tip in one piece and drifting away: this is what he checks his
+     * core for. It is not his any more, so it does not come back upright with him.
+     */
+    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+        val dir = dir(v)
+        // Where his tip is at the height of the sneeze, leaning over with all of him.
+        val brokeOff = Offset(if (dir > 0f) 200f else 62f, 160f)
+        val gone = (s(t, v) - 0.805f).mod(1f) / 0.24f
+        puffAway(brokeOff, brokeOff + Offset(dir * 46f, -96f), gone, size = 20f, colour = MoSmoke)
+    }
 }
 
 /** A thought puff floats above him with something warm in it, a fire, the sun or a hot drink; he gazes up at it, still. */
@@ -485,6 +501,15 @@ private object UnlitCampfire : MoAct("cold_unlit_campfire", MoOccasion.Cold, dro
             limb(from, to, MoPropWood, 16f)
             drawCircle(MoPropSand, 7f, to)
             drawCircle(MoPropWood, 3f, to)
+        }
+        // Nobody has lit this wood for so long that it has a leaf again. Green, because an orange fleck would be an ember.
+        if (v.chance(40, salt = 4)) {
+            val twig = Offset(cx - 34f, 372f)
+            limb(twig, twig + Offset(-5f, -13f), MoPropGreen, 4f)
+            for ((out, turn) in listOf(-1f to -34f, 1f to 28f)) {
+                val leaf = twig + Offset(-5f, -13f)
+                rotate(turn, leaf) { oval(leaf + Offset(out * 10f, -2f), 11f, 5.5f, MoPropLeaf) }
+            }
         }
         val stones = 5 + v.pick(2, salt = 3)
         for (index in 0 until stones) {
