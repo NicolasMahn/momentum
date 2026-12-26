@@ -76,20 +76,13 @@ data class Route(val stretches: List<List<RoutePoint>>, val seconds: Long = 0) {
      * person stands.
      */
     fun speedBars(maxBars: Int = SpeedBars.Most, seconds: Long = this.seconds): SpeedBars? {
-        // Each moving step with when it began and ended, on a clock that skips the pauses.
-        var offset = 0L
-        val timed = stretches.flatMap { stretch ->
-            val start = stretch.first().secondsIn
-            stretch.zipWithNext { from, to ->
-                Triple(offset + from.secondsIn - start, offset + to.secondsIn - start, Step(metersBetween(from, to), to.secondsIn - from.secondsIn))
-            }.also { offset += stretch.last().secondsIn - start }
-        }
-        val total = maxOf(offset, seconds)
+        val timed = timedSteps()
+        val total = maxOf(timed.lastOrNull()?.ends ?: 0L, seconds)
         val slice = SpeedSliceSeconds.firstOrNull { total <= it * maxBars } ?: SpeedSliceSeconds.last()
         val count = ((total + slice - 1) / slice).toInt()
         if (count < 2) return null
         val meters = DoubleArray(count)
-        for ((begins, ends, step) in timed) {
+        for ((step, begins, ends) in timed) {
             if (!step.isMoving) continue
             // A step that crosses a slice's end gives each slice its share of the metres, by time.
             for (index in (begins / slice).toInt()..((ends - 1) / slice).toInt()) {
@@ -100,6 +93,44 @@ data class Route(val stretches: List<List<RoutePoint>>, val seconds: Long = 0) {
         // The last slice may be cut short by the route's end, and is measured over what there was of it.
         return SpeedBars(slice, meters.mapIndexed { index, covered -> covered / minOf(slice, total - index * slice) * 3.6 })
     }
+
+    /**
+     * The route cut every [every] metres, in order: whole splits, then what was left at the end if
+     * it is far enough to measure. A split takes the time from one mark to the next, standing still
+     * included and pauses not. The wait for the first position and after the last belongs to none.
+     */
+    fun splits(every: Double): List<RouteSplit> {
+        require(every >= MeasurableMeters) { "A split is long enough to measure." }
+        val splits = mutableListOf<RouteSplit>()
+        var covered = 0.0
+        var splitBegan = 0.0
+        val timed = timedSteps()
+        for ((step, begins, ends) in timed) {
+            if (!step.isMoving) continue
+            // A long step can hold several marks; each is passed at its share of the step's time.
+            while (covered + step.meters >= (splits.size + 1) * every) {
+                val passed = begins + (ends - begins) * ((splits.size + 1) * every - covered) / step.meters
+                splits += RouteSplit(every, passed - splitBegan)
+                splitBegan = passed
+            }
+            covered += step.meters
+        }
+        val rest = covered - splits.size * every
+        return if (rest >= MeasurableMeters) splits + RouteSplit(rest, timed.last().ends - splitBegan) else splits
+    }
+
+    /** Every step with when it began and ended, on a clock that skips the pauses. */
+    private fun timedSteps(): List<TimedStep> {
+        var offset = 0L
+        return stretches.flatMap { stretch ->
+            val start = stretch.first().secondsIn
+            stretch.zipWithNext { from, to ->
+                TimedStep(Step(metersBetween(from, to), to.secondsIn - from.secondsIn), offset + from.secondsIn - start, offset + to.secondsIn - start)
+            }.also { offset += stretch.last().secondsIn - start }
+        }
+    }
+
+    private data class TimedStep(val step: Step, val begins: Long, val ends: Long)
 
     private fun steps(): List<Step> = stretches.flatMap(::steps)
 
@@ -125,6 +156,18 @@ data class Route(val stretches: List<List<RoutePoint>>, val seconds: Long = 0) {
         const val LongestGapSeconds = 120L
     }
 }
+
+/** One piece of a route: how far it went and the seconds it took. */
+data class RouteSplit(val meters: Double, val seconds: Double) {
+    val secondsPerKilometer: Double get() = seconds * 1_000 / meters
+}
+
+/**
+ * The seconds of the fastest [count] whole splits in a row, or null for a route with fewer. Read
+ * from the splits a person sees as bars, so the fastest kilometre is always one of those bars.
+ */
+fun List<RouteSplit>.fastest(count: Int, every: Double): Double? =
+    filter { it.meters >= every }.windowed(count).minOfOrNull { row -> row.sumOf(RouteSplit::seconds) }
 
 /** A route's speed as bars, each over [sliceSeconds] in a row and in km/h, in the order they were run. */
 data class SpeedBars(val sliceSeconds: Long, val kilometersPerHour: List<Double>) {
@@ -182,25 +225,6 @@ fun Route.kilometersPerHourAt(secondsIn: Long): Double {
     val seconds = window.last().secondsIn - window.first().secondsIn
     return if (seconds > 0) window.zipWithNext(::metersBetween).sum() / seconds * 3.6 else 0.0
 }
-
-/**
- * The fastest the route went over [SpeedWindowSeconds] in a row within one stretch, or null where
- * no stretch lasted that long. A single step can be a GPS spike; ten seconds are a speed someone
- * held.
- */
-fun Route.topKilometersPerHour(): Double? = stretches.mapNotNull { stretch ->
-    // Metres along the stretch up to each point, so any window's distance is a difference.
-    val metersTo = stretch.zipWithNext(::metersBetween).runningFold(0.0) { sum, step -> sum + step }
-    var from = 0
-    var best: Double? = null
-    for (to in stretch.indices) {
-        // The shortest window ending here that still lasts long enough.
-        while (from + 1 <= to && stretch[to].secondsIn - stretch[from + 1].secondsIn >= SpeedWindowSeconds) from++
-        val seconds = stretch[to].secondsIn - stretch[from].secondsIn
-        if (seconds >= SpeedWindowSeconds) best = maxOf(best ?: 0.0, (metersTo[to] - metersTo[from]) / seconds * 3.6)
-    }
-    best
-}.maxOrNull()
 
 /** Long enough to smooth a GPS spike away, short enough to follow a sprint. */
 const val SpeedWindowSeconds = 10L

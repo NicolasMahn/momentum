@@ -21,12 +21,13 @@ are `null`, `pills`, `teeth`, `food`, `running`, `reading` and `scale`; `MoMotif
 Recorded facts and reward outcomes are separate. A pass, freeze, excused day or exception-only
 assumption may protect a goal; it never creates a tick, answer, measurement, use, none-day or
 minute. Statistics count what was completed by each view's own rule, the rule Mo and the export
-read; a protected day counts as not completed. A day off the view does not ask for is never a miss,
-and counts as completed when it was done anyway. A timer is judged by the week: a week's bar is its
-recorded minutes against what the week asks, and its number is the share of finished weeks that
-reached the goal, or this week's progress until one has finished. Measurement direction and question-answer quality do
-not earn rewards. A timer completion mark without minutes records completion without inventing
-a duration. Habit dates run from 04:00 local time to the next 04:00; stored date keys stay ISO.
+read; a protected day counts as not completed. A day off the view does not ask for is never a
+miss, and counts as completed when it was done anyway. A timer is judged by the week: its page
+says how many of the finished weeks reached what they asked. A substance day is one with a use,
+one logged without, or one nobody logged, and the last is never counted as either of the others.
+Measurement direction and question-answer quality do not earn rewards. A timer completion mark
+without minutes records completion without inventing a duration. Habit dates run from 04:00 local
+time to the next 04:00; stored date keys stay ISO.
 
 ## Storage and strictness
 

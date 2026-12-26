@@ -13,6 +13,7 @@ import de.nicolasmahn.momentum.domain.time.addTimeMinutes
 import de.nicolasmahn.momentum.domain.time.TimeConfiguration
 import de.nicolasmahn.momentum.domain.substance.SubstanceKind
 import de.nicolasmahn.momentum.domain.substance.SubstanceLog
+import de.nicolasmahn.momentum.domain.substance.SubstanceNoneDay
 import de.nicolasmahn.momentum.domain.substance.SubstanceSettings
 import de.nicolasmahn.momentum.domain.substance.saveSubstanceLog
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
@@ -22,7 +23,12 @@ import de.nicolasmahn.momentum.domain.checklist.setDayRecord
 import de.nicolasmahn.momentum.domain.checklist.tickOf
 import de.nicolasmahn.momentum.feature.logactivity.RecordActivityResult
 import de.nicolasmahn.momentum.domain.activity.activityRules
+import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.GymActivityId
+import de.nicolasmahn.momentum.domain.activity.JoggingActivityId
+import de.nicolasmahn.momentum.domain.activity.SeededActivityRules
+import de.nicolasmahn.momentum.domain.activity.route.Route
+import de.nicolasmahn.momentum.domain.activity.route.RoutePoint
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
 import de.nicolasmahn.momentum.feature.logactivity.gym.planned
 import de.nicolasmahn.momentum.feature.logactivity.gym.withSavedWorkoutSet
@@ -31,7 +37,11 @@ import de.nicolasmahn.momentum.feature.logactivity.recordActivity
 import de.nicolasmahn.momentum.feature.measurement.replaceMeasurementDay
 import java.time.DayOfWeek
 import java.time.LocalDate
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.round
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -91,6 +101,12 @@ internal val DemoEatingQuestions = sampleEatingQuestions(label = "Eating")
 /** A timer with an explicitly configured book motif and weekly goal. */
 internal val DemoReadingTime = sampleReadingTime(label = "Reading")
 
+/** The activities a new installation starts with, jogging among the first and recorded with GPS. */
+internal val DemoActivity = SeededActivityRules.let { rules ->
+    val (jogging, others) = rules.activities.partition { it.id == JoggingActivityId }
+    rules.copy(activities = others.take(1) + jogging.map { it.copy(recordsRoute = true) } + others.drop(1))
+}
+
 internal fun demoHistory(
     todayKey: String,
     dayCount: Int = DemoHistoryDayCount,
@@ -102,10 +118,11 @@ internal fun demoHistory(
 ): AppState {
     val clock = DemoDayClock(todayKey)
     val days = (dayCount - 1) downTo 0
-    return AppState(checklists = listOf(supplements, care), measurements = listOf(weight), questions = listOf(eating), time = listOf(reading), substances = SubstanceSettings.Legacy)
+    return AppState(checklists = listOf(supplements, care), measurements = listOf(weight), questions = listOf(eating), time = listOf(reading), activity = DemoActivity, substances = SubstanceSettings.Legacy)
         .withDemoWeights(clock, days)
         .withDemoGymSessions(clock, days)
         .withDemoActivities(clock, days)
+        .withDemoRuns(clock, days)
         .withDemoReading(clock, days)
         .withDemoCare(clock, days)
         .withDemoSupplements(clock, days)
@@ -260,7 +277,6 @@ private data class DemoActivityHabit(
 private val DemoActivityHabits = listOf(
     DemoActivityHabit("Bouldering", DayOfWeek.SATURDAY, chance = 0.85, minMinutes = 80, maxMinutes = 130),
     DemoActivityHabit("Cycling", DayOfWeek.TUESDAY, chance = 0.4, minMinutes = 35, maxMinutes = 75),
-    DemoActivityHabit("Jogging", DayOfWeek.THURSDAY, chance = 0.35, minMinutes = 22, maxMinutes = 45),
     DemoActivityHabit("Yoga", dayOfWeek = null, chance = 0.05, minMinutes = 20, maxMinutes = 40),
     DemoActivityHabit("Swimming", dayOfWeek = null, chance = 0.03, minMinutes = 30, maxMinutes = 55),
 )
@@ -296,6 +312,68 @@ private fun AppState.withDemoActivities(clock: DemoDayClock, days: IntProgressio
         }
     }
     return state
+}
+
+// ---------------------------------------------------------------- recorded runs
+
+private const val RunHour = 18
+
+/** The middle of Stuttgart: an invented loop around a public square, never a route anyone ran. */
+private const val DemoRunLatitude = 48.7758
+private const val DemoRunLongitude = 9.1829
+private const val MetersPerDegree = 111_195.0
+private const val DemoRunPoints = 240
+
+/**
+ * A run each Friday and one now and then on a Tuesday, recorded with GPS: slowly further and
+ * faster over the months, with a short fast one and a week without between them.
+ */
+private fun AppState.withDemoRuns(clock: DemoDayClock, days: IntProgression): AppState {
+    val random = Random(seed = 71)
+    val oldest = days.first.coerceAtLeast(1)
+    val runs = days.mapNotNull { daysAgo ->
+        val friday = clock.dayOfWeek(daysAgo) == DayOfWeek.FRIDAY && random.nextDouble() < 0.88
+        val extra = clock.dayOfWeek(daysAgo) == DayOfWeek.TUESDAY && random.nextDouble() < 0.2
+        if (daysAgo in DemoHolidayGap || !(friday || extra)) return@mapNotNull null
+        val progress = 1.0 - daysAgo.toDouble() / oldest
+        val meters = if (extra) random.nextDouble(3_200.0, 5_100.0) else 5_800 + progress * 3_600 + random.nextDouble(-700.0, 700.0)
+        val secondsPerKilometer = (if (extra) 445 else 480) - progress * 48 + random.nextDouble(-9.0, 9.0)
+        val seconds = (meters / 1_000 * secondsPerKilometer).toLong()
+        ActivityEntry(
+            id = "demo-run-${clock.dateKey(daysAgo)}",
+            activityId = JoggingActivityId,
+            name = "Jogging",
+            dateKey = clock.dateKey(daysAgo),
+            timestampMillis = clock.millis(daysAgo, RunHour),
+            durationMinutes = (seconds / 60).toInt(),
+            route = demoRunRoute(meters, seconds, turn = random.nextDouble(0.0, 2 * PI)),
+        )
+    }
+    return copy(activityEntries = activityEntries + runs)
+}
+
+/** A bent loop of about [meters], run a little slower uphill in its middle. */
+private fun demoRunRoute(meters: Double, seconds: Long, turn: Double): Route {
+    fun shapeAt(share: Double): Pair<Double, Double> {
+        val angle = 2 * PI * share
+        val reach = 1 + 0.28 * sin(2 * angle + turn) + 0.12 * cos(5 * angle)
+        return reach * cos(angle + turn) to reach * sin(angle + turn)
+    }
+    // Evenly spaced along the way, not along the angle, or the bends would read as sprints.
+    val fine = List(2_001) { shapeAt(it / 2_000.0) }
+    val lengths = fine.zipWithNext { a, b -> hypot(b.first - a.first, b.second - a.second) }.runningFold(0.0, Double::plus)
+    val scale = meters / lengths.last()
+    val points = List(DemoRunPoints + 1) { index ->
+        val time = index.toDouble() / DemoRunPoints
+        val covered = lengths.last() * (time + 0.012 * sin(2 * PI * time) + 0.003 * sin(14 * PI * time))
+        val place = fine[lengths.binarySearch(covered).let { if (it < 0) (-it - 1) else it }.coerceIn(0, fine.lastIndex)]
+        RoutePoint.of(
+            latitude = DemoRunLatitude + place.second * scale / MetersPerDegree,
+            longitude = DemoRunLongitude + place.first * scale / (MetersPerDegree * cos(Math.toRadians(DemoRunLatitude))),
+            secondsIn = (seconds * time).toLong(),
+        )
+    }
+    return Route(stretches = listOf(points), seconds = seconds)
 }
 
 // ---------------------------------------------------------------- reading
@@ -445,6 +523,7 @@ private fun demoEatingAmount(random: Random): String = when (random.nextInt(10))
 
 private const val SubstanceHour = 20
 
+/** Uses on some evenings, most other days logged as days without, and now and then a day nobody logged. */
 private fun AppState.withDemoSubstances(clock: DemoDayClock, days: IntProgression): AppState {
     val random = Random(seed = 88)
     var state = this
@@ -472,7 +551,10 @@ private fun AppState.withDemoSubstances(clock: DemoDayClock, days: IntProgressio
             )
         }
     }
-    return state
+    val used = state.substanceLogs.mapTo(mutableSetOf()) { it.dateKey }
+    val lookBack = Random(seed = 89)
+    val without = days.filter { it > 0 && clock.dateKey(it) !in used && lookBack.nextDouble() < 0.88 }
+    return state.copy(substanceNoneDays = without.map { SubstanceNoneDay(clock.dateKey(it), clock.millis(it, SubstanceHour)) })
 }
 
 private fun demoSubstanceAmount(kind: SubstanceKind, random: Random): Double = when (kind) {

@@ -119,10 +119,8 @@ internal data class MeasurementWords(
     fun stepButton(delta: Double, locale: Locale): UiText =
         withUnit(UiText.Verbatim((if (delta > 0) "+" else "−") + formatMetricNumber(abs(delta), locale)), isolated(unit))
 
-    fun statisticsChange(change: Double) = shown(change, signed = true)
-
-    fun statisticsCaption(latest: Double?) =
-        latest?.let { uiText(R.string.measurement_statistics_caption, name, shown(it)) } ?: uiText(R.string.measurement_statistics_caption_nothing, name)
+    /** A value or how far it moved, alone on screen with its unit, as Statistics shows it. */
+    fun value(value: Double): UiText = shown(value)
 
     /** A value as a sentence on screen shows it. */
     private fun shown(value: Double, signed: Boolean = false): UiText = withUnit(UiText.Number(value, signed), isolated(unit))

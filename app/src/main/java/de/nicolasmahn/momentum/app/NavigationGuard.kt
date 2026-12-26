@@ -7,6 +7,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.TrackerTypeId
+import de.nicolasmahn.momentum.feature.statistics.StatisticsPage
 
 /**
  * Where the app is or is going: a screen, with the checklist, the logged view or the page of
@@ -20,10 +21,13 @@ internal data class NavigationTarget(
     /** The logged view that [screen] shows; the screen says which kind. */
     val loggedViewId: String? = null,
     val pageKey: String? = null,
+    /** The page an [AppDestination.StatisticsPage] shows. */
+    val statisticsPage: StatisticsPage? = null,
     val startSession: Boolean = false,
     val activityTarget: ActivityLaunchTarget? = null,
     val checklistDateKey: String? = null,
     val substanceDateKey: String? = null,
+    /** The day a logged view opens on, or Activity, on the way back from one of that day's recordings. */
     val loggedDateKey: String? = null,
     val tracker: TrackerRef? = null,
     /**
@@ -38,7 +42,7 @@ internal data class NavigationTarget(
     fun isAt(other: NavigationTarget): Boolean =
         normalized().place() == other.normalized().place()
 
-    private fun place() = listOf(screen, pageKey, tracker)
+    private fun place() = listOf(screen, pageKey, statisticsPage, tracker)
 }
 
 /**
@@ -94,7 +98,10 @@ internal class NavigationGuard(unsavedWork: Boolean = false, pending: Navigation
                     way?.substanceDateKey.orEmpty(),
                     way?.loggedViewId.orEmpty(),
                     way?.loggedDateKey.orEmpty(),
-                ) + (way?.tracker?.let { listOf(it.type.value, it.id) } ?: emptyList())
+                    way?.tracker?.type?.value.orEmpty(),
+                    way?.tracker?.id.orEmpty(),
+                    way?.statisticsPage?.key.orEmpty(),
+                )
             },
             restore = { values ->
                 NavigationGuard(
@@ -117,6 +124,8 @@ internal class NavigationGuard(unsavedWork: Boolean = false, pending: Navigation
                                     runCatching { TrackerRef(TrackerTypeId(type), id) }.getOrNull()
                                 }
                             },
+                            // Nor has one saved before Statistics had pages a fourteenth.
+                            statisticsPage = (values.getOrNull(13) as? String)?.ifEmpty { null }?.let(StatisticsPage::fromKey),
                         )
                         runCatching { saved.at(screen) }.getOrNull()
                     },

@@ -10,53 +10,136 @@
     <string name="statistics_all_hidden">Every feature Statistics reads is hidden in Settings.</string>
     <string name="statistics_axis_this_week">This week</string>
 
-    <!-- A consistency row's big number. %d: a whole percentage. -->
-    <string name="statistics_percent">%d%%</string>
-    <!-- %s: the feature's name. -->
-    <string name="statistics_caption_nothing">%s · nothing yet</string>
-    <string name="statistics_caption_days_a_week">%s · days a week</string>
-    <!-- A view whose first week has not finished: the big number is how far this week is. -->
-    <string name="statistics_caption_this_week">%s · this week</string>
-
-    <!-- A consistency row, spoken. %1$s: the feature; the last %s: the range, for example "in the last 4 weeks". -->
-    <string name="statistics_consistency_nothing">%1$s: nothing logged %2$s.</string>
-    <!-- %2$d of %3$d: days the view's rule was kept on, of the days it asked or that were done anyway; %5$d: the same as a percentage. -->
-    <plurals name="statistics_consistency_rate">
-        <item quantity="one">%1$s kept on %2$d of %3$d day %4$s, %5$d percent.</item>
-        <item quantity="other">%1$s kept on %2$d of %3$d days %4$s, %5$d percent.</item>
+    <!-- The one range the list of statistics covers. -->
+    <string name="statistics_last_four_weeks">The last 4 weeks</string>
+    <string name="statistics_nothing_yet">Nothing logged yet</string>
+    <!-- %s: the range, for example "in the last 4 weeks". -->
+    <string name="statistics_nothing_in_range">Nothing logged %s</string>
+    <!-- %s: an average, for example "3.7". -->
+    <plurals name="statistics_days_a_week">
+        <item quantity="one">%s day a week</item>
+        <item quantity="other">%s days a week</item>
     </plurals>
-    <!-- A timer's row. %2$d: the average share of the weekly goal reached, in percent; %3$d: the weeks that are over; %5$d: those of them that reached the whole goal. -->
-    <plurals name="statistics_consistency_weeks_share">
-        <item quantity="one">%1$s reached %2$d percent of its weekly goal on average over %3$d week %4$s, the whole goal in %5$d.</item>
-        <item quantity="other">%1$s reached %2$d percent of its weekly goal on average over %3$d weeks %4$s, the whole goal in %5$d.</item>
+    <plurals name="statistics_times_a_week">
+        <item quantity="one">%s time a week</item>
+        <item quantity="other">%s times a week</item>
     </plurals>
-    <!-- %5$s: the average days a week, for example "2.4". -->
-    <string name="statistics_consistency_days_a_week">%1$s logged on %2$d of %3$d days %4$s, about %5$s days a week.</string>
-    <!-- After a daily view's row sentence, for the week that is not over. %d: the share of the week's goal done so far, in percent. -->
-    <string name="statistics_consistency_this_week_share">This week so far: %d percent of its goal.</string>
-    <!-- A view whose first week has not finished. %2$d: the share of the week's goal done so far, in percent. -->
-    <string name="statistics_consistency_first_week_share">%1$s: %2$d percent of this week\'s goal so far.</string>
-    <!-- After a timer's row sentence. %1$d of %2$d: minutes recorded this week of the minutes it asks. -->
-    <plurals name="statistics_consistency_this_week">
-        <item quantity="one">This week so far: %1$d of %2$d minute.</item>
-        <item quantity="other">This week so far: %1$d of %2$d minutes.</item>
+    <plurals name="statistics_days_this_week">
+        <item quantity="one">%d day this week</item>
+        <item quantity="other">%d days this week</item>
     </plurals>
-    <!-- A timer whose first week has not finished. %2$d of %3$d: minutes recorded this week of the minutes it asks; %4$d: the same as a percentage. -->
-    <plurals name="statistics_consistency_first_week">
-        <item quantity="one">%1$s: %2$d of %3$d minute this week so far, %4$d percent.</item>
-        <item quantity="other">%1$s: %2$d of %3$d minutes this week so far, %4$d percent.</item>
+    <plurals name="statistics_times_this_week">
+        <item quantity="one">%d time this week</item>
+        <item quantity="other">%d times this week</item>
     </plurals>
-    <!-- After the activity row's sentence: each kind with its days, joined with ", ". -->
-    <string name="statistics_activity_kinds">%s.</string>
-    <!-- %1$s: an activity, for example "Gym"; %2$d: the days it was recorded on. -->
-    <plurals name="statistics_activity_kind_days">
-        <item quantity="one">%1$s on %2$d day</item>
-        <item quantity="other">%1$s on %2$d days</item>
+    <!-- Under an average of the weeks before: the week that is not over. -->
+    <plurals name="statistics_days_so_far">
+        <item quantity="one">%d day so far this week</item>
+        <item quantity="other">%d days so far this week</item>
     </plurals>
-    <!-- The key under the activity calendar. %1$s: an activity; %2$d: its days. -->
-    <string name="statistics_activity_key">%1$s %2$d</string>
-
-    <!-- The weight block. %s: a weight already formatted for the locale. -->
+    <plurals name="statistics_times_so_far">
+        <item quantity="one">%d time so far this week</item>
+        <item quantity="other">%d times so far this week</item>
+    </plurals>
+    <plurals name="statistics_times">
+        <item quantity="one">%d time</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+    <!-- The calendar of active days, spoken. %2$s: the range. -->
+    <plurals name="statistics_active_days">
+        <item quantity="one">%1$d active day %2$s.</item>
+        <item quantity="other">%1$d active days %2$s.</item>
+    </plurals>
+    <!-- A week of a chart, spoken. %s: the date of its Monday. -->
+    <string name="statistics_week_of">Week of %s</string>
+    <!-- %s: a distance with its unit. -->
+    <string name="statistics_distance_this_week">%s this week</string>
+    <string name="statistics_distance_last_week">Last week %s</string>
+    <string name="statistics_nothing_this_week">Nothing yet this week</string>
+    <string name="statistics_kilometers_a_week">km a week</string>
+    <string name="statistics_miles_a_week">Miles a week</string>
+    <string name="statistics_time_per_kilometer">Time per km. Higher is faster.</string>
+    <string name="statistics_time_per_mile">Time per mile. Higher is faster.</string>
+    <string name="statistics_how_often">How often</string>
+    <string name="statistics_longest">Longest distance</string>
+    <string name="statistics_all_recordings">All recordings, newest first</string>
+    <!-- %d: how many there are. -->
+    <string name="statistics_show_all">Show all %d</string>
+    <!-- Above the exercises of a routine. -->
+    <string name="statistics_exercises">The heaviest set of each exercise, and how it changed</string>
+    <!-- Above the line of one exercise. -->
+    <string name="statistics_heaviest_sets">Heaviest set of each workout</string>
+    <string name="statistics_most_reps">Most reps of each workout</string>
+    <!-- %1$s: how much, with its unit; %2$s: the date it is compared with. -->
+    <string name="statistics_more_than_on">%1$s more than on %2$s</string>
+    <string name="statistics_less_than_on">%1$s less than on %2$s</string>
+    <!-- An exercise done with a band or a machine that helps. -->
+    <string name="statistics_more_help_than_on">%1$s more help than on %2$s</string>
+    <string name="statistics_less_help_than_on">%1$s less help than on %2$s</string>
+    <string name="statistics_same_as_on">Same as on %s</string>
+    <!-- An exercise done only once. %s: when. -->
+    <string name="statistics_once_on">Once, on %s</string>
+    <!-- Under a measurement not logged in the range. %s: the day of the value shown. -->
+    <string name="statistics_last_logged_on">Last logged on %s</string>
+    <string name="statistics_trend">The line is the trend, the dots are what you logged.</string>
+    <!-- %1$d of %2$d: days that hold a record, of those since the first. -->
+    <plurals name="statistics_logged_on">
+        <item quantity="one">Logged on %1$d of %2$d day</item>
+        <item quantity="other">Logged on %1$d of %2$d days</item>
+    </plurals>
+    <plurals name="statistics_days_of">
+        <item quantity="one">%1$d of %2$d day</item>
+        <item quantity="other">%1$d of %2$d days</item>
+    </plurals>
+    <!-- Under "21 of 26 days", for a checklist and for questions. -->
+    <string name="statistics_everything_done">everything done</string>
+    <!-- The same for a checklist that logs its misses. -->
+    <string name="statistics_nothing_missed">nothing missed</string>
+    <string name="statistics_answered">answered</string>
+    <string name="statistics_kept">kept</string>
+    <string name="statistics_week_bars">One bar per week. Full means every day that counted.</string>
+    <!-- An item that logs only misses, in place of the days it was done. -->
+    <plurals name="statistics_missed_on">
+        <item quantity="one">missed on %1$d of %2$d day</item>
+        <item quantity="other">missed on %1$d of %2$d days</item>
+    </plurals>
+    <!-- %s: an average time, for example "2 h 10 min". -->
+    <string name="statistics_duration_a_week">%s a week</string>
+    <string name="statistics_duration_this_week">%s this week</string>
+    <string name="statistics_duration_so_far">%s so far this week</string>
+    <string name="statistics_minutes_of_weeks">Minutes in each week</string>
+    <!-- Over the bars of each week, where every week had the same goal. %d: the goal in minutes. -->
+    <string name="statistics_minutes_of_weeks_with_goal">Minutes in each week. The dashed line is the goal of %d.</string>
+    <plurals name="statistics_weeks_at_goal">
+        <item quantity="one">Goal reached in %1$d of %2$d week</item>
+        <item quantity="other">Goal reached in %1$d of %2$d weeks</item>
+    </plurals>
+    <!-- An answer and how often it was given. -->
+    <string name="statistics_answer_count">%1$s %2$d</string>
+    <!-- Days logged without what counts, and days with a use of it. -->
+    <plurals name="statistics_days_without">
+        <item quantity="one">%d day without</item>
+        <item quantity="other">%d days without</item>
+    </plurals>
+    <plurals name="statistics_days_with_use">
+        <item quantity="one">%d day with a use</item>
+        <item quantity="other">%d days with a use</item>
+    </plurals>
+    <plurals name="statistics_of_logged_days">
+        <item quantity="one">of %d logged day</item>
+        <item quantity="other">of %d logged days</item>
+    </plurals>
+    <string name="statistics_key_without">%d without</string>
+    <string name="statistics_key_with_use">%d with a use</string>
+    <string name="statistics_key_not_logged">%d not logged</string>
+    <!-- Which substances those days are about, when it is not all of them. -->
+    <string name="statistics_counted">Counted: %s</string>
+    <plurals name="statistics_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <!-- %1$d: days with a use; %2$d: how many days before the range that covers. -->
+    <string name="statistics_days_before">%1$d in the %2$d days before</string>
 
     <!--
     The streak calendar, spoken. It speaks of protection, never of anything done: a day is kept,

@@ -1,11 +1,11 @@
-Weekly substance goals count on the recorded day. Logging yesterday checks Substances off on Home again.
+Statistics is now a list: tap a view to see its own page. New there: your runs, your gym weights and Substances.
 
-Mo’s teeth only turn bad while brushing is overdue.
+After a recorded run you see how it compares with the one before, and each kilometre.
+
+Activity no longer starts on Gym: nothing is chosen unless you planned it.
+
+On holiday, Weight can be optional: Zz skips a day for free.
 
 Questions: give each answer its own colour under “Answer colours”.
 
-On holiday, Weight can be optional: Zz skips a day for free. Statistics count what you do on days off.
-
-Tablets and foldables get a Settings sidebar.
-
-GPS (beta) for runs and rides. To fix a route, delete and re-log it. ⓘ explains miles and pounds in Activity settings.
+GPS (beta) for runs and rides. To fix a route, delete and re-log it.

@@ -6,14 +6,11 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.time.CalendarWeeksWindow
 import de.nicolasmahn.momentum.core.time.calendarWeeksWindow
 import de.nicolasmahn.momentum.core.time.parseDateKey
-import de.nicolasmahn.momentum.domain.ActivityTrackerRef
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.TrackerStatistics
 import de.nicolasmahn.momentum.domain.trackerStatisticsContributions
 import de.nicolasmahn.momentum.domain.TrackerStatisticsContribution
-import de.nicolasmahn.momentum.domain.TrackerStatisticsUnit
-import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.activityRules
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
@@ -27,10 +24,8 @@ import de.nicolasmahn.momentum.domain.mo.TrackerObservation
 import de.nicolasmahn.momentum.domain.mo.monday
 import de.nicolasmahn.momentum.domain.mo.statuses
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
-import de.nicolasmahn.momentum.domain.trackerRef
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
-import de.nicolasmahn.momentum.domain.settings.ViewRef
 import de.nicolasmahn.momentum.domain.ref
 import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
 import de.nicolasmahn.momentum.feature.measurement.MeasurementHistoryWindow
@@ -85,7 +80,7 @@ internal data class WeekConsistency(
     val fill: Float = if (counted == 0) 0f else kept.toFloat() / counted,
     /** For a weekly amount, the minutes recorded in the week and the minutes it asked. */
     val minutes: WeekMinutes? = null,
-    /** The week today is in. It is drawn apart and left out of the row's number. */
+    /** The week today is in. It is drawn apart, and what is still to come in it counts for nothing yet. */
     val running: Boolean = false,
     /** Whether the week has anything to draw; a week before the view's first record has nothing. */
     val started: Boolean = counted > 0 || fill > 0f || minutes != null,
@@ -93,18 +88,6 @@ internal data class WeekConsistency(
 
 /** A week of a weekly amount: what was recorded against what the week [asked]. */
 internal data class WeekMinutes(val recorded: Int, val asked: Int)
-
-/** What a consistency row counts in. */
-internal enum class ConsistencyUnit {
-    /** Days the rule was kept on, of the days it asked and the ones done without being asked. */
-    Days,
-
-    /** Recorded days, told as days a week: Activity, whose goal is not every day. */
-    DaysPerWeek,
-
-    /** A weekly amount: each week that is over is judged once, by how much of its goal it reached. */
-    Weeks,
-}
 
 /**
  * How well one view's own rule was kept. These are facts: a day a token or a freeze protected was
@@ -115,7 +98,6 @@ internal enum class ConsistencyUnit {
 internal data class FeatureConsistency(
     val ref: TrackerRef,
     val label: String,
-    val unit: ConsistencyUnit = ConsistencyUnit.Days,
     val weeks: List<WeekConsistency>,
 ) {
     private val finished: List<WeekConsistency> = weeks.filterNot { it.running }
@@ -124,31 +106,23 @@ internal data class FeatureConsistency(
     val kept: Int = finished.sumOf { it.kept }
     val counted: Int = finished.sumOf { it.counted }
 
-    /** The week that is not over, once the view has begun. */
-    val thisWeek: WeekConsistency? = weeks.lastOrNull()?.takeIf { it.running && it.started }
-
-    /**
-     * The row's number: how much of their goal the finished weeks reached, the average of their
-     * bars. A day weighs the same in every daily week, so a short first week does not weigh as
-     * much as a whole one; a weekly amount is one goal a week. Until a week is over, it is how far
-     * this week is once something is done, so a new habit shows its progress instead of nothing.
-     */
-    val rate: Double? = when {
-        counted > 0 && unit == ConsistencyUnit.Weeks -> finished.filter { it.counted > 0 }.map { it.fill.toDouble() }.average()
-        counted > 0 -> kept.toDouble() / counted
-        else -> thisWeek?.fill?.takeIf { it > 0f }?.toDouble()
-    }
-
-    val daysPerWeek: Double? = rate?.let { it * DaysPerWeek }
+    /** The same with the days of this week that are settled, as "24 of 26 days" says it. */
+    val keptSoFar: Int = weeks.sumOf { it.kept }
+    val countedSoFar: Int = weeks.sumOf { it.counted }
 }
 
 internal data class MeasurementSummary(
     val configuration: MeasurementConfiguration,
     val window: MeasurementHistoryWindow,
+    /** The newest record, in the range or before it. */
+    val last: MeasurementRecord?,
+    /** Where the drawn line ends: the trend once there is one. */
     val latestValue: Double?,
     /** The trend's movement across the range; null until two values exist to compare. */
     val change: Double?,
-)
+) {
+    val loggedInRange: Boolean get() = window.recordedDays.isNotEmpty()
+}
 
 /**
  * One day of the streak calendar: what the streak made of it. This is the game's reading of the
@@ -203,9 +177,10 @@ internal data class ActivityCalendarDay(
     val upcoming: Boolean = false,
 )
 
-internal data class ActivityKindCount(
+internal data class ActivityKindSummary(
     val kind: ActivityKind,
-    val days: Int,
+    /** How often it was done each week; twice on one day is two times. */
+    val frequency: WeeklyFrequency,
 )
 
 /**
@@ -214,13 +189,16 @@ internal data class ActivityKindCount(
  */
 internal data class ActivitySummary(
     val days: List<ActivityCalendarDay>,
-    /** How regularly, measured from the first record on like every other feature. */
-    val consistency: FeatureConsistency,
-    /** Each kind with the days it was recorded on, most frequent first. */
-    val kinds: List<ActivityKindCount>,
+    /** On how many days of each week, whatever was done on them. */
+    val frequency: WeeklyFrequency,
+    /**
+     * Each kind with how often it was done, most frequent first. One not done in the range is there
+     * only while it has recordings, whose list is reached through it.
+     */
+    val kinds: List<ActivityKindSummary>,
 )
 
-/** Everything the Statistics screen draws. A hidden feature has no entry, so it has no block. */
+/** Everything the list of statistics answers with. A hidden feature has no entry, so it has no button. */
 internal data class StatisticsSummary(
     val range: StatisticsRange,
     /** The Monday every block's time axis starts on. */
@@ -276,7 +254,7 @@ internal fun statisticsSummary(
     )
 }
 
-private fun featureConsistency(
+internal fun featureConsistency(
     facts: TrackerStatistics,
     ref: TrackerRef,
     label: String,
@@ -295,10 +273,6 @@ private fun featureConsistency(
     return FeatureConsistency(
         ref = ref,
         label = label,
-        unit = when (facts.unit) {
-            TrackerStatisticsUnit.RecordedDays -> ConsistencyUnit.Days
-            TrackerStatisticsUnit.DaysPerWeek -> ConsistencyUnit.DaysPerWeek
-        },
         weeks = window.dateKeys.chunked(DaysPerWeek).mapIndexed { index, week ->
             val ownDays = week.filter { key -> firstCountedKey != null && key >= firstCountedKey }
             val counted = ownDays.filter { it in window.visibleDateKeys }
@@ -320,7 +294,7 @@ private fun featureConsistency(
  * A view's row as its own rule judges it, the rule Mo and the export read. Today counts once it is
  * kept: until then it is not over, and not yet a miss.
  */
-private fun keptConsistency(
+internal fun keptConsistency(
     rule: TrackerObservation,
     label: String,
     window: CalendarWeeksWindow,
@@ -386,7 +360,6 @@ private fun keptConsistency(
     return FeatureConsistency(
         ref = rule.ref,
         label = label,
-        unit = if (target is ObservationTarget.WeeklyAmount) ConsistencyUnit.Weeks else ConsistencyUnit.Days,
         weeks = weeks,
     )
 }
@@ -419,7 +392,7 @@ private fun TrackerObservation.daysAskedIn(
     return (asking - target.freeDaysOn(today, firstWeek)).coerceAtLeast(0)
 }
 
-private fun measurementSummary(
+internal fun measurementSummary(
     records: List<MeasurementRecord>,
     configuration: MeasurementConfiguration,
     todayKey: String,
@@ -443,16 +416,18 @@ private fun measurementSummary(
     return MeasurementSummary(
         configuration = configuration,
         window = history,
+        last = records.filter { it.dateKey <= todayKey }.maxWithOrNull(compareBy({ it.dateKey }, { it.timestampMillis })),
         latestValue = line.lastOrNull()?.value,
         change = if (comparable) line.last().value - line.first().value else null,
     )
 }
 
-private fun activitySummary(
+internal fun activitySummary(
     state: AppState,
     window: CalendarWeeksWindow,
 ): ActivitySummary {
-    val kindsByDate = activityKindsByDate(state)
+    val records = state.activityRecords()
+    val kindsByDate = records.groupBy({ it.dateKey }) { it.kind }.mapValues { (_, kinds) -> kinds.distinct() }
     val days = window.dateKeys.map { key ->
         if (key in window.visibleDateKeys) {
             ActivityCalendarDay(key, kindsByDate[key].orEmpty())
@@ -463,46 +438,40 @@ private fun activitySummary(
     // Most frequent first; among equals the activities in the configuration's order, which is the
     // person's with Gym first at the start, then one the configuration never knew, by its name.
     val order = state.activityRules.activities.withIndex().associate { (index, activity) -> activity.id to index }
-    val kinds = days
-        .flatMap { day -> day.kinds }
-        .groupingBy { it }
-        .eachCount()
-        .map { (kind, count) -> ActivityKindCount(kind, count) }
+    val recorded = state.activityEntries.filter { it.route != null }.mapTo(mutableSetOf()) { it.activityId }
+    val kinds = records
+        .groupBy { it.kind }
+        .map { (kind, own) -> ActivityKindSummary(kind, weeklyFrequency(own.map { it.dateKey }, window)) }
+        .filter { it.frequency.total > 0 || it.kind.activityId in recorded }
         .sortedWith(
-            compareByDescending<ActivityKindCount> { it.days }
+            compareByDescending<ActivityKindSummary> { it.frequency.total }
                 .thenBy { order[it.kind.activityId] ?: Int.MAX_VALUE }
                 .thenBy { it.kind.label },
         )
 
-    return ActivitySummary(
-        days = days,
-        consistency = featureConsistency(
-            TrackerStatistics(kindsByDate.keys, TrackerStatisticsUnit.DaysPerWeek),
-            ActivityTrackerRef,
-            state.activityRules.label,
-            window,
-        ),
-        kinds = kinds,
-    )
+    return ActivitySummary(days = days, frequency = weeklyFrequency(kindsByDate.keys, window), kinds = kinds)
 }
 
+/** One time something active was done: a workout or an entry, on its day. */
+internal data class ActivityRecord(val dateKey: String, val kind: ActivityKind)
+
 /**
- * A session opened and left without a set is not a workout, and an entry without a name names
- * nothing, so neither makes a day active. A day holds each activity once, its sessions' first.
+ * Every time something active was done, workouts first, each in the order it was logged. A session
+ * opened and left without a set is not a workout, and an entry without a name names nothing, so
+ * neither is one.
  */
-private fun activityKindsByDate(state: AppState): Map<String, List<ActivityKind>> {
-    val rules = state.activityRules
+internal fun AppState.activityRecords(): List<ActivityRecord> {
+    val rules = activityRules
     val kindById = mutableMapOf<String, ActivityKind>()
     fun kindOf(activityId: String, recordedName: String) = kindById.getOrPut(activityId) { ActivityKind(activityId, rules.activityLabel(activityId, recordedName)) }
-    val sessionKinds = state.sessions
+    return sessions
         .filter { it.totalLoggedSets > 0 }
         .sortedBy { it.timestampMillis }
-        .groupBy({ it.dateKey }) { session -> kindOf(session.activityId, session.activityId) }
-    val entryKinds = state.activityEntries
-        .filter { it.name.isNotBlank() }
-        .sortedBy(ActivityEntry::timestampMillis)
-        .groupBy(ActivityEntry::dateKey) { entry -> kindOf(entry.activityId, entry.name.trim()) }
-    return (sessionKinds.keys + entryKinds.keys).associateWith { key -> (sessionKinds[key].orEmpty() + entryKinds[key].orEmpty()).distinct() }
+        .map { ActivityRecord(it.dateKey, kindOf(it.activityId, it.activityId)) } +
+        activityEntries
+            .filter { it.name.isNotBlank() }
+            .sortedBy(ActivityEntry::timestampMillis)
+            .map { ActivityRecord(it.dateKey, kindOf(it.activityId, it.name.trim())) }
 }
 
 private fun streakCalendar(
@@ -540,7 +509,7 @@ private fun streakCalendar(
     )
 }
 
-private const val DaysPerWeek = 7
+internal const val DaysPerWeek = 7
 
 /** Attribution uses the same tracker identity as banks and reservations. */
 private fun MoDayRecord.tokenTrackers(): List<TrackerRef> =

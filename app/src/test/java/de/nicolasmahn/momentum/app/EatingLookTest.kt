@@ -1,21 +1,16 @@
 package de.nicolasmahn.momentum.app
 
-import de.nicolasmahn.momentum.domain.settings.hidingTasks
 import android.view.View
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
-import de.nicolasmahn.momentum.core.time.currentHabitDate
-import de.nicolasmahn.momentum.domain.compatibility.MoNeed
-import de.nicolasmahn.momentum.domain.mo.only
-import de.nicolasmahn.momentum.domain.mo.reflectionAbout
-import org.robolectric.annotation.GraphicsMode
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -23,18 +18,25 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
+import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.core.ui.viewColors
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.activity.withActivity
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.domain.compatibility.MoNeed
 import de.nicolasmahn.momentum.domain.measurement.withWeight
+import de.nicolasmahn.momentum.domain.mo.only
+import de.nicolasmahn.momentum.domain.mo.reflectionAbout
 import de.nicolasmahn.momentum.domain.questions.testEatingQuestions
 import de.nicolasmahn.momentum.domain.questions.withEating
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.settings.hidingTasks
+import de.nicolasmahn.momentum.domain.time.withReading
 import de.nicolasmahn.momentum.feature.checklist.momentumHue
-import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.checklist.presentation
+import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.weight.transcript
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,8 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import de.nicolasmahn.momentum.domain.time.withReading
-import de.nicolasmahn.momentum.domain.activity.withActivity
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Eating wears the name and the look its configuration holds, wherever it shows. The configuration
@@ -96,7 +97,7 @@ class EatingLookTest {
         click("top_back")
 
         click("home_statistics")
-        compose.onNodeWithTag("statistics_consistency_questions_eating").assert(hasContentDescription("Food", substring = true))
+        compose.onNodeWithTag("statistics_open_questions_eating").assertTextContains("Food")
         click("top_back")
 
         click("home_settings")

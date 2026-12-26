@@ -2,10 +2,6 @@ package de.nicolasmahn.momentum.feature.weight
 
 import de.nicolasmahn.momentum.domain.measurement.MeasurementValuePolicy
 
-import de.nicolasmahn.momentum.feature.measurement.MeasurementScreen
-import de.nicolasmahn.momentum.feature.measurement.MeasurementScreenError
-import de.nicolasmahn.momentum.feature.measurement.MeasurementWords
-import de.nicolasmahn.momentum.feature.measurement.words
 import android.content.Context
 import android.content.res.Resources
 import androidx.compose.runtime.getValue
@@ -24,18 +20,27 @@ import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.changingDay
+import de.nicolasmahn.momentum.domain.compatibility.WeightMeasurementId
+import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
 import de.nicolasmahn.momentum.domain.measurement.MeasurementLog
 import de.nicolasmahn.momentum.domain.measurement.MeasurementStep
-import de.nicolasmahn.momentum.domain.compatibility.WeightMeasurementId
 import de.nicolasmahn.momentum.domain.measurement.recordsOf
 import de.nicolasmahn.momentum.domain.measurement.testMadeMeasurement
 import de.nicolasmahn.momentum.domain.measurement.testWeightMeasurement
 import de.nicolasmahn.momentum.domain.measurement.withWeight
+import de.nicolasmahn.momentum.domain.ref
+import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.domain.trackerStatisticsContributions
+import de.nicolasmahn.momentum.feature.measurement.MeasurementScreen
+import de.nicolasmahn.momentum.feature.measurement.MeasurementScreenError
+import de.nicolasmahn.momentum.feature.measurement.MeasurementWords
+import de.nicolasmahn.momentum.feature.measurement.words
+import de.nicolasmahn.momentum.feature.statistics.StatisticsPage
+import de.nicolasmahn.momentum.feature.statistics.StatisticsPageScreen
 import de.nicolasmahn.momentum.feature.statistics.StatisticsRange
-import de.nicolasmahn.momentum.feature.statistics.StatisticsScreen
-import de.nicolasmahn.momentum.feature.statistics.caption
-import de.nicolasmahn.momentum.feature.statistics.headline
+import de.nicolasmahn.momentum.feature.statistics.answer
 import de.nicolasmahn.momentum.feature.statistics.statisticsSummary
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -107,10 +112,7 @@ class WeightInAnotherUnitTest {
         words.selectedWithTrend(saturday, 181.5, 181.25),
         words.replyPrompt,
         words.replyInvalid,
-        words.statisticsChange(-2.0),
-        words.statisticsChange(0.5),
-        words.statisticsCaption(181.5),
-        words.statisticsCaption(null),
+        words.value(181.5),
     ).map { it.read() } + listOfNotNull(words.unitBesideTheNumber)
 
     private fun assertNoKilograms(what: List<String>) {
@@ -156,11 +158,8 @@ class WeightInAnotherUnitTest {
         // The reply to its reminder asks and refuses in the field's words.
         assertEquals("Weight in ⁨lb⁩", inPounds.words().replyPrompt.read())
         assertEquals("Enter a number above zero.", inPounds.words().replyInvalid.read())
-        // Statistics: the change, and the caption under it.
-        assertEquals("-2 ⁨lb⁩", inPounds.words().statisticsChange(-2.0).read())
-        assertEquals("+0.5 ⁨lb⁩", inPounds.words().statisticsChange(0.5).read())
-        assertEquals("Weight trend · now 181.5 ⁨lb⁩", inPounds.words().statisticsCaption(181.5).read())
-        assertEquals("Weight · nothing logged yet", inPounds.words().statisticsCaption(null).read())
+        // Statistics: the number.
+        assertEquals("181.5 ⁨lb⁩", inPounds.words().value(181.5).read())
     }
 
     @Test
@@ -172,9 +171,7 @@ class WeightInAnotherUnitTest {
         assertEquals("Gewicht in ⁨lb⁩", said.first())
         assertTrue(said.toString(), "Gib eine Zahl über null ein." in said)
         assertEquals("Gewicht in ⁨lb⁩", weight.words().replyPrompt.read())
-        assertEquals("-2 ⁨lb⁩", weight.words().statisticsChange(-2.0).read())
-        assertEquals("Trend für Gewicht · jetzt 181,5 ⁨lb⁩", weight.words().statisticsCaption(181.5).read())
-        assertEquals("Gewicht · noch nichts erfasst", weight.words().statisticsCaption(null).read())
+        assertEquals("181,5 ⁨lb⁩", weight.words().value(181.5).read())
     }
 
     /** Without a unit a value is its number alone, and no sentence is left with a stray space or a dangling "in". */
@@ -184,8 +181,7 @@ class WeightInAnotherUnitTest {
         assertNoKilograms(said)
         assertEquals("Weight", said.first())
         assertEquals("Weight", withoutAUnit.words().replyPrompt.read())
-        assertEquals("-2", withoutAUnit.words().statisticsChange(-2.0).read())
-        assertEquals("Weight trend · now 181.5", withoutAUnit.words().statisticsCaption(181.5).read())
+        assertEquals("181.5", withoutAUnit.words().value(181.5).read())
         said.forEach { sentence -> assertFalse("\"$sentence\"", sentence.endsWith(" ") || sentence.contains("  ") || sentence.endsWith(" in")) }
     }
 
@@ -201,9 +197,7 @@ class WeightInAnotherUnitTest {
         assertEquals("Enter a number above zero.", words.error(MeasurementScreenError.Invalid).read())
         assertEquals("Weight in ⁨kg⁩", words.replyPrompt.read())
         assertEquals("Enter a number above zero.", words.replyInvalid.read())
-        assertEquals("-2 ⁨kg⁩", words.statisticsChange(-2.0).read())
-        assertEquals("Weight trend · now 78 ⁨kg⁩", words.statisticsCaption(78.0).read())
-        assertEquals("Weight · nothing logged yet", words.statisticsCaption(null).read())
+        assertEquals("78 ⁨kg⁩", words.value(78.0).read())
     }
 
     @Test
@@ -214,9 +208,7 @@ class WeightInAnotherUnitTest {
         assertEquals("82,5 kg", words.spoken(82.5).read())
         assertEquals("Weight in ⁨kg⁩", words.replyPrompt.read())
         assertEquals("Gib eine Zahl über null ein.", words.replyInvalid.read())
-        assertEquals("-2 ⁨kg⁩", words.statisticsChange(-2.0).read())
-        assertEquals("Trend für Weight · jetzt 78 ⁨kg⁩", words.statisticsCaption(78.0).read())
-        assertEquals("Weight · noch nichts erfasst", words.statisticsCaption(null).read())
+        assertEquals("78 ⁨kg⁩", words.value(78.0).read())
     }
 
     private var state by mutableStateOf(AppState())
@@ -346,21 +338,39 @@ class WeightInAnotherUnitTest {
     /** Two records four weeks apart: with fewer than three the chart draws them as they are, so the change is theirs. */
     private val twoRecords = listOf(MeasurementLog(WeightMeasurementId, today, 9, 181.5), MeasurementLog(WeightMeasurementId, "2026-09-15", 1, 183.5))
 
+    /** Weight's own page of Statistics, over the last four weeks. */
     private fun showStatistics(weight: MeasurementConfiguration) {
         state = AppState(measurementLogs = twoRecords).withWeight(weight)
-        compose.setContent { WorkoutTrackerTheme { StatisticsScreen(state = state, todayKey = today, initialRange = StatisticsRange.FourWeeks) } }
+        val contribution = state.trackerStatisticsContributions(FeatureVisibilitySettings()).single { it.ref == weight.ref.trackerRef }
+        compose.setContent {
+            WorkoutTrackerTheme {
+                StatisticsPageScreen(
+                    page = StatisticsPage.View(weight.ref.trackerRef),
+                    state = state,
+                    todayKey = today,
+                    range = StatisticsRange.FourWeeks,
+                    onRangeChange = {},
+                    contribution = contribution,
+                    observations = null,
+                    daysOff = HolidaySchedule(),
+                    onOpen = {},
+                    onStateChange = { false },
+                    onLeave = {},
+                )
+            }
+        }
         compose.waitForIdle()
     }
 
-    /** Statistics in pounds shows the configured unit in its change, caption and spoken summary. */
+    /** Statistics in pounds shows the configured unit in its answer, its changes and its spoken chart. */
     @Test
     fun statisticsSaysWeightInItsUnitAndNoKilograms() {
         showStatistics(inPounds)
 
         val shownInPounds = said()
         assertNoKilograms(shownInPounds)
-        assertTrue(shownInPounds.toString(), "text=\"-2 ⁨lb⁩\"" in shownInPounds)
-        assertTrue(shownInPounds.toString(), "text=\"Weight trend · now 181.5 ⁨lb⁩\"" in shownInPounds)
+        assertTrue(shownInPounds.toString(), shownInPounds.any { "181.5 ⁨lb⁩" in it })
+        assertTrue(shownInPounds.toString(), shownInPounds.any { "2 ⁨lb⁩ less than on 15 Sept" in it || "2 ⁨lb⁩ less than on Sep 15" in it })
         assertTrue(shownInPounds.toString(), shownInPounds.any { "spoken=\"Weight for the last" in it && "ending at 181.5 lb, records between 181.5 and 183.5 lb" in it })
     }
 
@@ -371,17 +381,8 @@ class WeightInAnotherUnitTest {
 
         val shownInPounds = said()
         assertNoKilograms(shownInPounds)
-        assertTrue(shownInPounds.toString(), "text=\"Trend für Gewicht · jetzt 181,5 ⁨lb⁩\"" in shownInPounds)
-    }
-
-    /** Statistics uses generic units in its spoken summary as well. */
-    @Test
-    fun statisticsInKilogramsUsesGenericWording() {
-        showStatistics(inKilograms)
-
-        assertTrue(said().toString(), "text=\"-2 ⁨kg⁩\"" in said())
-        assertTrue(said().toString(), "text=\"Weight trend · now 181.5 ⁨kg⁩\"" in said())
-        assertTrue(said().toString(), said().any { "spoken=\"Weight for the last" in it && "ending at 181.5 kg, records between 181.5 and 183.5 kg" in it })
+        assertTrue(shownInPounds.toString(), shownInPounds.any { "181,5 ⁨lb⁩" in it })
+        assertTrue(shownInPounds.toString(), shownInPounds.any { "2 ⁨lb⁩ weniger als am 15. Sept" in it })
     }
 
     /** The numbers Statistics works out are the records', whatever Weight's unit and step are: nothing is converted and nothing rounded by the step. */
@@ -393,9 +394,8 @@ class WeightInAnotherUnitTest {
         assertEquals(inKilogramsSummary.measurements.single().window, inPoundsSummary.measurements.single().window)
         assertEquals(inKilogramsSummary.measurements.single().latestValue, inPoundsSummary.measurements.single().latestValue)
         assertEquals(inKilogramsSummary.measurements.single().change, inPoundsSummary.measurements.single().change)
-        assertEquals("-2 ⁨kg⁩", inKilogramsSummary.measurements.single().headline(inKilograms.words()).read())
-        assertEquals("Weight trend · now 181.5 ⁨kg⁩", inKilogramsSummary.measurements.single().caption(inKilograms.words()).read())
-        assertEquals("-2 ⁨lb⁩", inPoundsSummary.measurements.single().headline(inPounds.words()).read())
-        assertEquals("Weight trend · now 181.5 ⁨lb⁩", inPoundsSummary.measurements.single().caption(inPounds.words()).read())
+        val day = LocalDate.parse(today)
+        assertEquals("181.5 ⁨kg⁩", inKilogramsSummary.measurements.single().answer(inKilograms.words(), day).value.read())
+        assertEquals("181.5 ⁨lb⁩", inPoundsSummary.measurements.single().answer(inPounds.words(), day).value.read())
     }
 }

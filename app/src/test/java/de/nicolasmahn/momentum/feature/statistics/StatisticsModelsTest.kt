@@ -60,12 +60,12 @@ class StatisticsModelsTest {
 
         val fourWeeks = state.consistencyOf(MoNeed.Weight, StatisticsRange.FourWeeks)
         assertEquals(listOf(7, 7, 7, 3), fourWeeks.weeks.map { it.counted })
-        assertEquals(1.0, fourWeeks.rate!!, 0.0)
+        assertEquals(DaysOf(24, 24), DaysOf(fourWeeks.keptSoFar, fourWeeks.countedSoFar))
         // This week's bar is measured against the whole week, so three good days of seven read as three sevenths.
         assertEquals(listOf(false, false, false, true), fourWeeks.weeks.map { it.running })
         assertEquals(3f / 7, fourWeeks.weeks.last().fill, 1e-6f)
 
-        // The row's number counts the weeks that are over.
+        // The weeks that are over, without the one under way.
         val threeMonths = state.consistencyOf(MoNeed.Weight, StatisticsRange.ThreeMonths)
         assertEquals(13, threeMonths.weeks.size)
         assertEquals(12 * 7, threeMonths.counted)
@@ -100,7 +100,7 @@ class StatisticsModelsTest {
 
         // Only the weeks that are over count; this week waits for its Sunday.
         assertEquals(21, reading.counted)
-        assertEquals(0.0, reading.rate!!, 0.0)
+        assertEquals(0, reading.kept)
     }
 
     @Test
@@ -114,10 +114,9 @@ class StatisticsModelsTest {
         val week = eating.weeks.last()
         assertEquals(1 to 1, week.kept to week.counted)
         assertTrue(week.running)
-        // The first week is not over, so the number is how far it is.
+        // The first week is not over, and its one settled day already counts.
         assertEquals(0, eating.counted)
-        assertEquals(week.fill.toDouble(), eating.rate!!, 1e-6)
-        assertEquals("Eating · this week", eating.caption().text())
+        assertEquals("1 of 1 day", eating.answer().value.text())
     }
 
     @Test
@@ -132,7 +131,7 @@ class StatisticsModelsTest {
         // Counted from 2026-09-14 on, not from the emptied 2026-09-01; creatine alone keeps no day.
         assertEquals(2 to 0, supplements.weeks.last().counted to supplements.weeks.last().kept)
         assertTrue(supplements.weeks.dropLast(1).none { it.started })
-        assertNull(supplements.rate)
+        assertEquals("0 of 2 days", supplements.answer().value.text())
     }
 
     @Test
@@ -142,12 +141,12 @@ class StatisticsModelsTest {
             timeLogs = listOf(TimeLog(ReadingTimeId, "2026-09-18", 0L)),
         )
 
-        val activity = state.consistencyOf(MoNeed.Activity, StatisticsRange.FourWeeks)
-        assertEquals(1 to 3, activity.weeks.last().kept to activity.weeks.last().counted)
-        // One active day this week reads as one day a week, not as seven from three days that have happened.
-        assertEquals(1.0, activity.daysPerWeek!!, 1e-6)
+        val activity = historicalSummary(state, Today, StatisticsRange.FourWeeks).activity!!
+        // One active day in a first week is one day, not the average of a week that is not over.
+        assertNull(activity.frequency.aWeek)
+        assertEquals("1 day this week", activity.frequency.answer(FrequencyWords.Days, StatisticsRange.FourWeeks).value.text())
 
-        assertNull(state.consistencyOf(MoNeed.Reading, StatisticsRange.FourWeeks).rate)
+        assertEquals(0, state.consistencyOf(MoNeed.Reading, StatisticsRange.FourWeeks).countedSoFar)
     }
 
     @Test
@@ -182,14 +181,14 @@ class StatisticsModelsTest {
     fun `with nothing logged every block is empty instead of zero`() {
         val summary = historicalSummary(AppState(), Today, StatisticsRange.ThreeMonths)
 
-        assertTrue(summary.consistency.all { it.rate == null && it.headline().text() == "—" })
+        assertTrue(summary.consistency.all { it.answer().value.text() == "Nothing logged yet" })
         assertNull(summary.measurements.single().change)
         assertNull(summary.measurements.single().latestValue)
-        assertEquals("—", summary.measurements.single().headline(summary.measurements.single().configuration.words()).text())
+        assertEquals("Nothing logged yet", summary.measurements.single().answer().text())
         val activity = summary.activity!!
         assertTrue(activity.days.all { it.kinds.isEmpty() })
         assertTrue(activity.kinds.isEmpty())
-        assertEquals("Activity: nothing logged in the last 3 months.", activity.spokenSummary(summary.range).text())
+        assertEquals("Nothing logged in the last 3 months", activity.frequency.answer(FrequencyWords.Days, summary.range).value.text())
         assertNull(summary.streak)
     }
 
@@ -207,8 +206,8 @@ class StatisticsModelsTest {
         assertEquals(24, weight.window.days.size)
         assertEquals("2026-08-24", weight.window.days.first().dateKey)
         assertEquals(-2.0, weight.change!!, 1e-9)
-        assertEquals("-2 ⁨kg⁩", weight.headline(weight.configuration.words()).text())
-        assertEquals("Weight trend · now 78 ⁨kg⁩", weight.caption(weight.configuration.words()).text())
+        assertEquals("78 ⁨kg⁩", weight.answer().text())
+        assertEquals("2 ⁨kg⁩ less than on Aug 24", weight.answer(weight.configuration.words(), LocalDate.parse(Today)).line!!.text())
     }
 
     @Test
@@ -249,10 +248,11 @@ class StatisticsModelsTest {
         // Named by the configuration, whatever spelling an entry kept.
         assertEquals(
             listOf("Gym" to 2, "Jogging" to 2, "Bouldering" to 1),
-            activity.kinds.map { it.kind.label to it.days },
+            activity.kinds.map { it.kind.label to it.frequency.total },
         )
-        assertEquals(3, activity.consistency.kept)
-        assertEquals(1, activity.consistency.weeks.last().kept)
+        // Four things on four days, two of them on one: three days last week, one so far this week.
+        assertEquals(listOf(0, 0, 3, 1), activity.frequency.weeks.map { it.amount })
+        assertEquals(3.0, activity.frequency.aWeek!!, 0.0)
     }
 
     /** Kinds with the same number of days stand in the configuration's order, Gym first, as the fixed Gym kind did. */
@@ -265,7 +265,7 @@ class StatisticsModelsTest {
 
         val activity = historicalSummary(state, Today, StatisticsRange.FourWeeks).activity!!
 
-        assertEquals(listOf("Gym" to 1, "Bouldering" to 1, "Cycling" to 1, "Jogging" to 1), activity.kinds.map { it.kind.label to it.days })
+        assertEquals(listOf("Gym" to 1, "Bouldering" to 1, "Cycling" to 1, "Jogging" to 1), activity.kinds.map { it.kind.label to it.frequency.total })
     }
 
     @Test
@@ -332,33 +332,19 @@ class StatisticsModelsTest {
     }
 
     @Test
-    fun `a row says in words what its bars show`() {
-        val state = AppState(
-            measurementLogs = weightEveryDay(from = "2026-08-24", to = "2026-09-13"),
-            sessions = listOf(
-                session("s1", "A", "2026-08-24", "bench_press" to 20.0),
-                session("s2", "B", "2026-09-02", "dips" to 0.0),
-            ),
-        )
+    fun `active days a week are averaged over whole weeks since the first`() {
+        val state = AppState(sessions = listOf(
+            session("s1", "A", "2026-08-28", "bench_press" to 20.0),
+            session("s2", "B", "2026-09-02", "dips" to 0.0),
+            session("s3", "A", "2026-09-04", "bench_press" to 20.0),
+            session("s4", "A", Today, "bench_press" to 20.0),
+        ))
 
-        val reading = state.consistencyOf(MoNeed.Weight, StatisticsRange.FourWeeks)
-        assertEquals("100%", reading.headline().text())
-        assertEquals("Weight", reading.caption().text())
-        // A feature that runs on a stored configuration is called by its stored name.
-        assertEquals("Gewicht", reading.copy(label = "Gewicht").caption().text())
-        assertEquals(
-            "Weight kept on 21 of 21 days in the last 4 weeks, 100 percent. This week so far: 0 percent of its goal.",
-            reading.spokenSummary(StatisticsRange.FourWeeks).text(),
-        )
+        val answer = historicalSummary(state, Today, StatisticsRange.ThreeMonths).activity!!.frequency.answer(FrequencyWords.Days, StatisticsRange.ThreeMonths)
 
-        val activity = state.consistencyOf(MoNeed.Activity, StatisticsRange.FourWeeks)
-        assertEquals("0.7", activity.headline().text())
-        assertEquals("Activity · days a week", activity.caption().text())
-        assertEquals(
-            "Activity logged on 2 of 21 days in the last 4 weeks, about 0.7 days a week. Gym on 2 days.",
-            historicalSummary(state, Today, StatisticsRange.FourWeeks).activity!!
-                .spokenSummary(StatisticsRange.FourWeeks).text(),
-        )
+        // One day begun on a Friday, two, and a week without: three weeks, and none of the ten before them.
+        assertEquals("1 day a week", answer.value.text())
+        assertEquals("1 day so far this week", answer.line!!.text())
     }
 
     /**
@@ -379,33 +365,25 @@ class StatisticsModelsTest {
         assertEquals(3f / 5, thisWeek(sickWeekend).fill, 1e-6f)
     }
 
-    /** The week that is not over never moves the number; only its bar shows how it goes. */
+    /** What is still to come this week is never missed: only its settled days join the finished weeks. */
     @Test
-    fun `this week stays out of the number until it is over`() {
+    fun `this week adds only its settled days`() {
         val throughSunday = AppState(measurementLogs = weightOn("2026-09-07", "2026-09-09", "2026-09-11", "2026-09-13"))
         val withThisWeek = throughSunday.copy(measurementLogs = throughSunday.measurementLogs + weightOn("2026-09-14", "2026-09-15", Today))
 
         val before = throughSunday.consistencyOf(MoNeed.Weight, StatisticsRange.FourWeeks)
         val after = withThisWeek.consistencyOf(MoNeed.Weight, StatisticsRange.FourWeeks)
 
-        assertEquals(4.0 / 7, before.rate!!, 1e-9)
-        assertEquals(before.rate, after.rate)
-        assertEquals(before.headline().text(), after.headline().text())
+        assertEquals(4 to 7, before.kept to before.counted)
+        assertEquals(before.kept to before.counted, after.kept to after.counted)
+        assertEquals("7 of 10 days", after.answer().value.text())
         assertEquals(3f / 7, after.weeks.last().fill, 1e-6f)
     }
 
-    /** Activity's rate rides with its calendar; every other feature has a row of its own. */
-    private fun AppState.consistencyOf(
-        feature: MoNeed,
-        range: StatisticsRange,
-    ): FeatureConsistency {
-        val summary = historicalSummary(this, Today, range)
-        return if (feature == MoNeed.Activity) {
-            summary.activity!!.consistency
-        } else {
-            summary.consistency.single { it.ref == feature.view.trackerRef }
-        }
-    }
+    private fun AppState.consistencyOf(feature: MoNeed, range: StatisticsRange): FeatureConsistency =
+        historicalSummary(this, Today, range).consistency.single { it.ref == feature.view.trackerRef }
+
+    private fun MeasurementSummary.answer(): UiText = answer(configuration.words(), LocalDate.parse(Today)).value
 
     private fun weightEveryDay(from: String, to: String) =
         weightOn(*generateSequence(LocalDate.parse(from)) { it.plusDays(1) }

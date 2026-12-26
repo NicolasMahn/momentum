@@ -56,7 +56,6 @@ class StatisticsKeptTest {
 
         val row = statisticsSummary(state, today, StatisticsRange.FourWeeks).consistency.single()
 
-        assertEquals(ConsistencyUnit.Weeks, row.unit)
         assertEquals(
             listOf(
                 WeekConsistency(kept = 0, counted = 1, fill = 20f / 60, minutes = WeekMinutes(20, 60)),
@@ -67,8 +66,6 @@ class StatisticsKeptTest {
             ),
             row.weeks,
         )
-        // The average of the judged bars: 20 of 60 minutes, then two whole goals.
-        assertEquals((20.0 / 60 + 2) / 3, row.rate!!, 1e-6)
     }
 
     /** Away from Wednesday 2026-11-04 on, with the scale not due: weighing in anyway shows, skipping it is no miss. */

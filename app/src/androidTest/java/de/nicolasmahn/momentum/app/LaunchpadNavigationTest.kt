@@ -1190,9 +1190,12 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("home_statistics").performClick()
 
-        composeRule.onNodeWithTag("statistics_range_threemonths").assertIsDisplayed()
-        composeRule.onNodeWithTag("statistics_consistency_measurement_weight").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("statistics_measurement_weight").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("statistics_open_measurement_weight").performScrollTo().performClick()
+        composeRule.onNodeWithTag("statistics_page_measurement").assertIsDisplayed()
+        composeRule.onNodeWithTag("statistics_range_fourweeks").performClick()
+        // Back from a page is the list it was opened from.
+        composeRule.onNodeWithTag("top_back").performClick()
+        composeRule.onNodeWithTag("statistics_screen").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(0, saveCalls) }
     }
 
@@ -1786,7 +1789,8 @@ class LaunchpadNavigationTest {
             .assertIsDisplayed()
         composeRule.onNodeWithTag("workout_pull_ups_reps_0").assertDoesNotExist()
 
-        // The session opens again from its day on the plan.
+        // The session opens again from its day on the plan, which stands under Gym's tile.
+        composeRule.onNodeWithTag("activity_choice_gym").performScrollTo().performClick()
         composeRule.onNodeWithTag("gym_plan_b")
             .performScrollTo()
             .performClick()

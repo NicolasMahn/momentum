@@ -162,7 +162,7 @@ class NavigationGuardTest {
         val saved = requireNotNull(with(NavigationGuard.Saver) { SaverScope { true }.save(guard) }) as List<*>
         assertEquals(
             listOf(true, "Checklist", "chk_night", "", false, "", "", "2026-10-13", "", "", ""),
-            saved,
+            saved.take(11),
         )
 
         val restored = requireNotNull(NavigationGuard.Saver.restore(saved))

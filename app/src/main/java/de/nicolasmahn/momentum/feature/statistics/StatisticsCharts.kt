@@ -7,14 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.core.ui.ViewColors
+import de.nicolasmahn.momentum.core.ui.drawRunningStripes
 
 /**
  * One bar per week, oldest on the left: its height is how much of the week's goal was done. A
@@ -58,7 +54,7 @@ internal fun WeekBars(
                 cornerRadius = corner,
             )
             if (week.running) {
-                drawStripes(left, barWidth, corner, colors.ledge, StripeGap.toPx(), StripeWidth.toPx())
+                drawRunningStripes(Offset(left, 0f), Size(barWidth, size.height), corner, colors.ledge)
             }
             if (week.fill > 0f) {
                 // Even one day in a week stays visible as more than a hairline. The floor is a fixed
@@ -77,23 +73,7 @@ internal fun WeekBars(
     }
 }
 
-/** Diagonal stripes over one bar's ground, clipped to its rounded shape. */
-private fun DrawScope.drawStripes(left: Float, width: Float, corner: CornerRadius, color: Color, gap: Float, stroke: Float) {
-    val shape = Path().apply {
-        addRoundRect(RoundRect(left, 0f, left + width, size.height, corner))
-    }
-    clipPath(shape) {
-        var x = left - size.height
-        while (x < left + width) {
-            drawLine(color, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = stroke)
-            x += gap
-        }
-    }
-}
-
 private const val BarWidthFraction = 0.72f
 private val MaximumBarCorner = 4.dp
 private val IdleTickHeight = 3.dp
 private val MinimumFillHeight = 4.dp
-private val StripeGap = 5.dp
-private val StripeWidth = 1.5.dp

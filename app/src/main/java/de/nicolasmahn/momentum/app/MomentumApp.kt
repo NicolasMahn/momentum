@@ -51,12 +51,14 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -97,6 +99,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -175,6 +178,7 @@ import de.nicolasmahn.momentum.feature.logactivity.ActivityLogScreen
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordingBanner
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordingPage
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
+import de.nicolasmahn.momentum.feature.logactivity.route.recordedRoute
 import de.nicolasmahn.momentum.feature.mo.moPicture
 import de.nicolasmahn.momentum.feature.mo.MoNewsSeen
 import de.nicolasmahn.momentum.feature.mo.TrackerBankPresentation
@@ -222,7 +226,13 @@ import de.nicolasmahn.momentum.persistence.isUntouched
 import de.nicolasmahn.momentum.feature.settings.Example
 import de.nicolasmahn.momentum.feature.settings.ExamplePreview
 import de.nicolasmahn.momentum.feature.settings.SettingsScreen
+import de.nicolasmahn.momentum.feature.statistics.StatisticsPage
+import de.nicolasmahn.momentum.feature.statistics.StatisticsPageScreen
+import de.nicolasmahn.momentum.feature.statistics.StatisticsRange
 import de.nicolasmahn.momentum.feature.statistics.StatisticsScreen
+import de.nicolasmahn.momentum.feature.statistics.defaultStatisticsRange
+import de.nicolasmahn.momentum.feature.statistics.headingOf
+import de.nicolasmahn.momentum.feature.statistics.shows
 import de.nicolasmahn.momentum.feature.substances.SubstanceScreen
 import de.nicolasmahn.momentum.domain.checklist.progressOf
 import de.nicolasmahn.momentum.domain.checklist.recordDayFor
@@ -374,6 +384,13 @@ internal fun MomentumApp(
     var requestedSubstanceDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedLoggedDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var correctionDateKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var requestedActivityDateKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedStatisticsPage by rememberSaveable { mutableStateOf<String?>(null) }
+    var statisticsTrail by rememberSaveable(stateSaver = StatisticsTrail.Saver) { mutableStateOf(StatisticsTrail()) }
+    // One range for every page of Statistics, so going deeper keeps looking at the same stretch of time.
+    var statisticsRange by rememberSaveable { mutableStateOf<StatisticsRange?>(null) }
+    // Going deeper replaces the page, and Back should find it scrolled where it was left.
+    val statisticsPlaces = rememberSaveableStateHolder()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val resources = LocalResources.current
@@ -544,6 +561,9 @@ internal fun MomentumApp(
     val freeDays = remember(moEvaluation, additionalViews) {
         moFreeDayKeys(moEvaluation.trackerFreeDays(), ::recordDateForJudgmentDay)
     }
+    val statisticsContributions = modules.views.filter { it.visible && it.usable }.mapNotNull { view ->
+        view.statistics?.let { TrackerStatisticsContribution(view.ref, view.label, it) }
+    }
     val settingsPage = selectedSettingsPage?.let(SettingsPage::fromKey)
     fun SettingsPage?.isOpenable(): Boolean = when (this) {
         null -> false
@@ -552,19 +572,39 @@ internal fun MomentumApp(
         else -> trackerRef?.let { modules.view(it) != null }
             ?: trackerCreationType?.let { modules.creation(it, trackerCreationVariant) != null } ?: true
     }
+    // Every view with statistics to show, in the order the list and the export have them.
+    val statisticsViews: List<TrackerRef> = buildList {
+        if (shownVisibility.isVisible(DashboardFeature.Activity) && state.activity != null) add(ActivityTrackerRef)
+        addAll(modules.views.filter { it.visible && it.usable }.sortedBy { it.homeOrder }.map { it.ref })
+        if (shownVisibility.isVisible(DashboardFeature.Substances)) add(SubstancesTrackerRef)
+    }
+    fun hasStatistics(ref: TrackerRef): Boolean = ref in statisticsViews && (ref == ActivityTrackerRef || ref == SubstancesTrackerRef || modules.view(ref)?.statistics != null)
+    /** Whether what the page is about is still there to show: its view is on, and its records exist. */
+    fun StatisticsPage?.isOpenable(): Boolean = when (this) {
+        null -> false
+        is StatisticsPage.View -> hasStatistics(ref)
+        is StatisticsPage.Activity, is StatisticsPage.Exercise, is StatisticsPage.Recording -> hasStatistics(ActivityTrackerRef) && state.shows(this)
+    }
     fun canOpen(target: NavigationTarget): Boolean = target.normalized().let { current ->
         shownVisibility.canOpen(current.screen) && when (current.screen) {
             AppDestination.Tracker -> current.tracker?.let(modules::view)?.let { it.visible && it.usable } == true
+            AppDestination.StatisticsPage -> current.statisticsPage.isOpenable()
             AppDestination.SettingsPage -> current.pageKey?.let(SettingsPage::fromKey).isOpenable()
             else -> true
         }
     }
-    // These slots decode a destination saved before tracker routes shared one reference.
-    val storedTarget = NavigationTarget(
+    /**
+     * Where the app is, read from what is stored when it is asked for: an effect or the system
+     * back handler can run with a callback from an earlier composition, whose place is an old one.
+     */
+    fun here(): NavigationTarget = NavigationTarget(
         AppDestination.Home,
+        // These slots decode a destination saved before tracker routes shared one reference.
         checklistId = selectedChecklistId, loggedViewId = selectedLoggedViewId,
         pageKey = selectedSettingsPage, tracker = selectedTracker(),
+        statisticsPage = selectedStatisticsPage?.let(StatisticsPage::fromKey),
     ).atSavedScreen(selectedScreenName)
+    val storedTarget = here()
     val selectedScreen = storedTarget.screen.takeIf { canOpen(storedTarget) } ?: AppDestination.Home
     val inSettings = selectedScreen == AppDestination.Settings || selectedScreen == AppDestination.SettingsPage
     // A built-in can have saved its configuration before the final visibility write.
@@ -617,9 +657,18 @@ internal fun MomentumApp(
             settingsStart = SettingsStart()
         }
         selectedSettingsPage = target.pageKey
+        val screen = if (canOpen(target)) target.screen else AppDestination.Home
+        // Back from a recording opens Activity on the day it is of, which is not always today.
+        val recordedOn = (target.statisticsPage as? StatisticsPage.Recording)?.let { page -> state.recordedRoute(page.entryId)?.entry?.dateKey }
+        val left = here().copy(loggedDateKey = recordedOn)
+        val trail = if (screen == target.screen) statisticsTrail.going(left, target) else StatisticsTrail()
+        // A page that is no longer on the way starts at its top the next time.
+        val kept = trail.places.mapNotNull { it.statisticsKey } + listOfNotNull(target.statisticsKey)
+        (statisticsTrail.places.mapNotNull { it.statisticsKey } + listOfNotNull(left.statisticsKey)).filterNot { it in kept }.forEach(statisticsPlaces::removeState)
+        statisticsTrail = trail
+        selectedStatisticsPage = target.statisticsPage?.key
         selectedTrackerType = target.tracker?.type?.value
         selectedTrackerId = target.tracker?.id
-        val screen = if (canOpen(target)) target.screen else AppDestination.Home
         selectedScreenName = screen.name
         // Pinned Home can ask to leave a draft. Keeping the draft also keeps the backup offer.
         if (screen == AppDestination.SettingsPage && target.pageKey == SettingsPage.Backups.key) {
@@ -634,6 +683,7 @@ internal fun MomentumApp(
         if (target.substanceDateKey != null && screen == AppDestination.Substances) requestedSubstanceDateKey = target.substanceDateKey
         val opensOnReminderDate = screen == AppDestination.Tracker && target.tracker?.let(modules::view)?.opensOnReminderDate == true
         requestedLoggedDateKey = target.loggedDateKey?.takeIf { opensOnReminderDate }
+        requestedActivityDateKey = target.loggedDateKey?.takeIf { screen == AppDestination.Activity }
         // Only the screen it was asked for shows it; any other way there leaves it behind.
         correctionDateKey = target.correctionDateKey?.takeIf { screen == AppDestination.Activity || screen == AppDestination.Tracker }
         requestedChecklistDateKey = null
@@ -641,17 +691,13 @@ internal fun MomentumApp(
 
     fun openTarget(target: NavigationTarget) {
         val normalized = target.normalized()
-        // Where the app is now, read when the way is asked for: the system back handler can hold a
-        // callback from an earlier composition, whose place would let a page be left unasked.
-        val here = NavigationTarget(
-            AppDestination.Home,
-            checklistId = selectedChecklistId, loggedViewId = selectedLoggedViewId, pageKey = selectedSettingsPage, tracker = selectedTracker(),
-        ).atSavedScreen(selectedScreenName)
-        if (!guard.holds(normalized, here)) go(normalized)
+        if (!guard.holds(normalized, here())) go(normalized)
     }
 
     fun open(screen: AppDestination, checklistId: String? = null, loggedViewId: String? = null, page: SettingsPage? = null) =
         openTarget(NavigationTarget(screen, checklistId = checklistId, loggedViewId = loggedViewId, pageKey = page?.key))
+
+    fun openStatistics(page: StatisticsPage) = openTarget(NavigationTarget(AppDestination.StatisticsPage, statisticsPage = page))
 
     fun returnFromEdit(): NavigationTarget? =
         if (createdPageKey != null && createdPageKey == selectedSettingsPage) NavigationTarget(AppDestination.Home) else null
@@ -680,6 +726,7 @@ internal fun MomentumApp(
             val parent = selectedSettingsPage?.let(SettingsPage::fromKey)?.parentPage ?: SettingsPage.Views
             return NavigationTarget(AppDestination.SettingsPage, pageKey = parent.key)
         }
+        if (selectedScreenName == AppDestination.StatisticsPage.name) return statisticsTrail.back(::canOpen)
         if (selectedScreenName != AppDestination.SettingsPage.name) return NavigationTarget(AppDestination.Home)
         returnFromEdit()?.let { return it }
         holidayFor?.let { return NavigationTarget(AppDestination.Tracker, tracker = it) }
@@ -692,11 +739,6 @@ internal fun MomentumApp(
     /** The whole history as Markdown, offered to the share sheet for an agent to reason with. */
     fun exportStatistics(context: android.content.Context): Boolean {
         val today = LocalDate.parse(todayKey)
-        val views = buildList {
-            if (shownVisibility.isVisible(DashboardFeature.Activity) && state.activity != null) add(ActivityTrackerRef)
-            addAll(modules.views.filter { it.visible && it.usable }.sortedBy { it.homeOrder }.map { it.ref })
-            if (shownVisibility.isVisible(DashboardFeature.Substances)) add(SubstancesTrackerRef)
-        }
         val resources = context.withAppLanguage().resources
         val markdown = statisticsExport(
             StatisticsExportInput(
@@ -708,7 +750,7 @@ internal fun MomentumApp(
                 observations = moEvaluation.observations,
                 history = mood.streak.history,
                 currentStreak = mood.streak.days,
-                views = views,
+                views = statisticsViews,
             ),
             text = { it.resolve(resources) },
             locale = resources.configuration.locales[0],
@@ -834,12 +876,8 @@ internal fun MomentumApp(
     // Reads the stored name when it runs, not the screen this composition resolved: on a cold
     // start a reminder's destination is stored before this effect's first run, and a comparison
     // against the composed screen would send that launch straight back to Home.
-    LaunchedEffect(shownVisibility, selectedScreenName, selectedSettingsPage, modules.views.map { it.ref to it.visible }) {
-        val current = NavigationTarget(
-            AppDestination.Home,
-            checklistId = selectedChecklistId, loggedViewId = selectedLoggedViewId, pageKey = selectedSettingsPage, tracker = selectedTracker(),
-        ).atSavedScreen(selectedScreenName)
-        if (!canOpen(current)) go(backTarget())
+    LaunchedEffect(shownVisibility, selectedScreenName, selectedSettingsPage, modules.views.map { it.ref to it.visible }, canOpen(storedTarget)) {
+        if (!canOpen(here())) go(backTarget())
     }
 
     // A session always belongs to its view's screen, including one resumed after the process
@@ -955,7 +993,13 @@ internal fun MomentumApp(
                 show = pinnedPane != null,
                 leading = { Dashboard(dayTracker) },
             ) {
-                val destination = DestinationContent(selectedScreen, setupOverview = selectedScreen == AppDestination.Settings && reviewingSetup)
+                val statisticsPage = storedTarget.statisticsPage.takeIf { selectedScreen == AppDestination.StatisticsPage }
+                val destination = DestinationContent(
+                    selectedScreen,
+                    setupOverview = selectedScreen == AppDestination.Settings && reviewingSetup,
+                    statisticsPage = statisticsPage,
+                    depth = statisticsTrail.places.size,
+                )
                 val query = settingsQuery.takeIf { selectedScreen == AppDestination.Settings }
                 val shownPage = settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }
                 val trackerCreation = shownPage?.trackerCreationType?.let { modules.creation(it, shownPage.trackerCreationVariant) }
@@ -989,8 +1033,14 @@ internal fun MomentumApp(
                     } else if (selectedScreen != AppDestination.Home && !firstPicker && !draftHeader &&
                         !destination.setupOverview
                     ) {
-                        val shownTracker = if (selectedScreen == AppDestination.Tracker) openTracker
-                            else settingsPage?.trackerRef?.takeIf { selectedScreen == AppDestination.SettingsPage }?.let(modules::view)
+                        val shownTracker = when (selectedScreen) {
+                            AppDestination.Tracker -> openTracker
+                            AppDestination.SettingsPage -> settingsPage?.trackerRef?.let(modules::view)
+                            AppDestination.StatisticsPage -> (statisticsPage as? StatisticsPage.View)?.ref?.let(modules::view)
+                            else -> null
+                        }
+                        // A page about one activity is called and looks as that activity does.
+                        val pageActivity = statisticsPage?.let { state.headingOf(it) }
                         val standingRef = dayTracker
                         // A checklist with several checkpoints shows its tokens on them, not here.
                         val bank = standingRef?.takeUnless(mood::tokensOnCheckpoints)?.let { mood.streak.standings[it] }
@@ -1000,8 +1050,9 @@ internal fun MomentumApp(
                             SettingsPage.Substances -> DashboardFeature.Substances
                             else -> null
                         }
-                        val shownActivity = state.activity.takeIf { selectedScreen == AppDestination.Activity || pageFeature == DashboardFeature.Activity }
-                        val shownSubstances = state.substances.takeIf { selectedScreen == AppDestination.Substances || pageFeature == DashboardFeature.Substances }
+                        val statisticsOf = (statisticsPage as? StatisticsPage.View)?.ref
+                        val shownActivity = state.activity.takeIf { selectedScreen == AppDestination.Activity || pageFeature == DashboardFeature.Activity || statisticsOf == ActivityTrackerRef }
+                        val shownSubstances = state.substances.takeIf { selectedScreen == AppDestination.Substances || pageFeature == DashboardFeature.Substances || statisticsOf == SubstancesTrackerRef }
                         val pageTitle = when (shownPage) {
                             SettingsPage.Backups -> R.string.settings_backups_title
                             SettingsPage.Holidays -> R.string.settings_holidays_title
@@ -1023,10 +1074,12 @@ internal fun MomentumApp(
                         // The arrow is the system's back, so a page that guards unsaved work meets
                         // both the same way; without a dispatcher, as in a preview, it goes back itself.
                         val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                        val narrowPane = pinnedPane != null && pinnedPane.trailingSize < 360.dp
                         TopNavigation(
-                            compact = sidebar || (pinnedPane != null && pinnedPane.trailingSize < 360.dp),
-                            screenLabel = shownTracker?.label ?: trackerCreation?.pageTitle?.resolve() ?: shownActivity?.label ?: shownSubstances?.viewLabel()?.resolve() ?: (pageFeature?.titleRes ?: pageTitle ?: selectedScreen.label).let { stringResource(it) },
-                            identity = shownTracker?.identity()
+                            compact = sidebar || narrowPane,
+                            screenLabel = pageActivity?.first ?: shownTracker?.label ?: trackerCreation?.pageTitle?.resolve() ?: shownActivity?.label ?: shownSubstances?.viewLabel()?.resolve() ?: (pageFeature?.titleRes ?: pageTitle ?: selectedScreen.label).let { stringResource(it) },
+                            identity = pageActivity?.second
+                                ?: shownTracker?.identity()
                                 ?: trackerCreation?.icon?.let { selectedScreen.viewIdentity().copy(icon = it) }
                                 ?: shownActivity?.presentation()
                                 ?: shownSubstances?.viewIdentity()
@@ -1036,25 +1089,35 @@ internal fun MomentumApp(
                                 IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.testTag("settings_search")) {
                                     Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search))
                                 }
-                            }) else standingRef?.takeIf { bank != null || restDays != null || mood.canQuiet(it) }?.let { ref ->
+                            }) else standingRef?.takeIf { bank != null || restDays != null || mood.canQuiet(it) || hasStatistics(it) }?.let { ref ->
                                 {
-                                    val command = reservationCommand(ref)
-                                    MoTaskStanding(
-                                        ref = ref,
-                                        label = shownTracker?.label?.let(UiText::Verbatim)
-                                            ?: shownActivity?.label?.let(UiText::Verbatim)
-                                            ?: shownSubstances?.viewLabel()
-                                            ?: mood.label(ref),
-                                        tokens = bank?.let { mood.tokensLeft(ref) },
-                                        restDays = restDays,
-                                        reserved = ref in mood.chosenTrackersToday,
-                                        onReserve = command?.takeIf { mood.canSetAside(ref) },
-                                        thisWeek = ref in mood.weekJudgedTrackers,
-                                        resting = ref in mood.restChosenTrackers,
-                                        onRest = command?.takeIf { mood.canChooseRest(ref) },
-                                        quiet = ref in mood.quietTrackersToday,
-                                        onQuiet = command?.takeIf { mood.canQuiet(ref) },
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        // In a narrow pane the view's name needs this place; the list of statistics leads there too.
+                                        if (hasStatistics(ref) && !narrowPane) {
+                                            IconButton(onClick = { openStatistics(StatisticsPage.View(ref)) }, modifier = Modifier.testTag("view_statistics")) {
+                                                Icon(Icons.Rounded.BarChart, contentDescription = stringResource(R.string.feature_statistics))
+                                            }
+                                        }
+                                        if (bank != null || restDays != null || mood.canQuiet(ref)) {
+                                            val command = reservationCommand(ref)
+                                            MoTaskStanding(
+                                                ref = ref,
+                                                label = shownTracker?.label?.let(UiText::Verbatim)
+                                                    ?: shownActivity?.label?.let(UiText::Verbatim)
+                                                    ?: shownSubstances?.viewLabel()
+                                                    ?: mood.label(ref),
+                                                tokens = bank?.let { mood.tokensLeft(ref) },
+                                                restDays = restDays,
+                                                reserved = ref in mood.chosenTrackersToday,
+                                                onReserve = command?.takeIf { mood.canSetAside(ref) },
+                                                thisWeek = ref in mood.weekJudgedTrackers,
+                                                resting = ref in mood.restChosenTrackers,
+                                                onRest = command?.takeIf { mood.canChooseRest(ref) },
+                                                quiet = ref in mood.quietTrackersToday,
+                                                onQuiet = command?.takeIf { mood.canQuiet(ref) },
+                                            )
+                                        }
+                                    }
                                 }
                             },
                             onBack = { backDispatcher?.onBackPressed() ?: goBack() },
@@ -1106,10 +1169,10 @@ internal fun MomentumApp(
                     targetState = destination,
                     // Compose restores child drafts by this key. An enum nested in a data class
                     // hashes by process identity, whereas a direct enum key uses its stable ordinal.
-                    contentKey = { if (it.setupOverview) "setup_overview" else it.screen },
+                    contentKey = { if (it.setupOverview) "setup_overview" else it.statisticsPage?.key ?: it.screen },
                     transitionSpec = { destinationTransform(motionEnabled) },
                     label = "destination",
-                ) { (screen, setupOverview) ->
+                ) { (screen, setupOverview, shownStatistics) ->
                     when (screen) {
                         AppDestination.Home -> Dashboard()
 
@@ -1127,6 +1190,9 @@ internal fun MomentumApp(
                             week = mood.trackerWeekProgress[ActivityTrackerRef],
                             requestedActivityId = requestedActivityId,
                             onActivityRequestConsumed = { requestedActivityId = null },
+                            initialDateKey = requestedActivityDateKey,
+                            onInitialDateConsumed = { requestedActivityDateKey = null },
+                            onOpenRoute = { entryId, justFinished -> openStatistics(StatisticsPage.Recording(entryId, justFinished)) },
                             recordingPage = recordingPage,
                             onWorkoutFinished = { savedSetCount ->
                                 coroutineScope.launch {
@@ -1195,19 +1261,35 @@ internal fun MomentumApp(
                             )
                         }
 
-                        AppDestination.Statistics -> {
+                        AppDestination.Statistics -> statisticsPlaces.SaveableStateProvider(StatisticsListKey) {
                             val context = LocalContext.current
                             StatisticsScreen(
                                 state = state,
                                 todayKey = todayKey,
                                 featureVisibility = shownVisibility,
+                                views = statisticsViews,
                                 streak = mood.streak,
-                                statisticsContributions = modules.views.filter { it.visible && it.usable }.mapNotNull { view ->
-                                    view.statistics?.let { TrackerStatisticsContribution(view.ref, view.label, it) }
-                                },
+                                statisticsContributions = statisticsContributions,
                                 observations = moEvaluation.observations,
                                 daysOff = holidaySchedule,
+                                onOpen = ::openStatistics,
                                 onExport = { exportStatistics(context) },
+                            )
+                        }
+
+                        AppDestination.StatisticsPage -> if (shownStatistics != null) statisticsPlaces.SaveableStateProvider(shownStatistics.key) {
+                            StatisticsPageScreen(
+                                page = shownStatistics,
+                                state = state,
+                                todayKey = todayKey,
+                                range = statisticsRange ?: remember(todayKey) { defaultStatisticsRange(state, LocalDate.parse(todayKey)) },
+                                onRangeChange = { statisticsRange = it },
+                                contribution = (shownStatistics as? StatisticsPage.View)?.let { view -> statisticsContributions.firstOrNull { it.ref == view.ref } },
+                                observations = moEvaluation.observations,
+                                daysOff = holidaySchedule,
+                                onOpen = ::openStatistics,
+                                onStateChange = onStateChange,
+                                onLeave = ::goBack,
                             )
                         }
 
@@ -1316,8 +1398,22 @@ internal fun MomentumApp(
 /** What a host without a store or alarms makes of a write, a preview, the gallery or a test: stored or not. */
 private fun viewWrite(stored: Boolean): ViewWrite = if (stored) ViewWrite.Stored else ViewWrite.NotStored
 
-/** The setup list and full Settings can both be on screen if Settings opens while the list is leaving. */
-private data class DestinationContent(val screen: AppDestination, val setupOverview: Boolean)
+/**
+ * What fills the window. The setup list and full Settings can both be on screen if Settings opens
+ * while the list is leaving, and so can two pages of Statistics, whose [depth] says which of the
+ * two is the way back.
+ */
+private data class DestinationContent(val screen: AppDestination, val setupOverview: Boolean, val statisticsPage: StatisticsPage?, val depth: Int)
+
+/** Under which a place of Statistics keeps its scroll, or null for a place that is not one. */
+private val NavigationTarget.statisticsKey: String?
+    get() = when (screen) {
+        AppDestination.Statistics -> StatisticsListKey
+        AppDestination.StatisticsPage -> statisticsPage?.key
+        else -> null
+    }
+
+private const val StatisticsListKey = "statistics"
 
 /**
  * Opening a view pushes it in from just behind the launchpad; going back pulls it away again. The
@@ -1331,7 +1427,7 @@ private fun AnimatedContentTransitionScope<DestinationContent>.destinationTransf
     if (!motionEnabled) {
         return (EnterTransition.None togetherWith ExitTransition.None) using keepSize
     }
-    val opening = targetState.screen != AppDestination.Home
+    val opening = targetState.screen != AppDestination.Home && targetState.depth >= initialState.depth
     val entering = if (opening) EnteringScale else LeavingScale
     val leaving = if (opening) LeavingScale else EnteringScale
     val enter = fadeIn(tween(NavigationDurationMillis)) +

@@ -282,16 +282,36 @@ class RouteTest {
     }
 
     @Test
-    fun theTopSpeedIsTheFastestTenSecondsNotASingleStep() {
-        val jog = (0..60).map { north(it * 2.0, it.toLong()) }
-        val sprint = (1..10).map { north(120.0 + it * 6.0, 60L + it) }
-        // One step of 25 m in a second, 90 km/h, as a GPS spike would be: it lifts ten seconds a little, not to itself.
-        val spike = listOf(north(205.0, 71), north(207.0, 72), north(209.0, 73))
-        val route = recorded(*(jog + sprint + spike).toTypedArray()).route
-        val top = requireNotNull(route.topKilometersPerHour())
-        assertTrue(top > 21.0 && top < 30.0)
-        // A stretch shorter than the window has no top speed to give.
-        assertNull(recorded(north(0.0, 0), north(20.0, 4)).route.topKilometersPerHour())
+    fun theSplitsAreWholeKilometresAndWhatWasLeft() {
+        // A kilometre in 400 s, one in 300 s, and 400 m more at that speed. Finished a minute later, standing.
+        val slow = (0..100).map { north(it * 10.0, it * 4L) }
+        val fast = (1..140).map { north(1000.0 + it * 10.0, 400L + it * 3L) }
+        val splits = recorded(*(slow + fast).toTypedArray()).finished(at(880)).splits(1_000.0)
+
+        assertEquals(listOf(1000.0, 1000.0, 400.0), splits.map { Math.round(it.meters / 10) * 10.0 })
+        assertEquals(400.0, splits[0].seconds, 3.0)
+        assertEquals(300.0, splits[1].seconds, 3.0)
+        // The minute standing at the end belongs to no kilometre, so the last one is as fast as it was run.
+        assertEquals(300.0, splits[2].secondsPerKilometer, 6.0)
+
+        assertEquals(300.0, splits.fastest(1, 1_000.0)!!, 3.0)
+        assertEquals(700.0, splits.fastest(2, 1_000.0)!!, 4.0)
+        // Only whole kilometres make a best: there are not three of them.
+        assertNull(splits.fastest(3, 1_000.0))
+    }
+
+    @Test
+    fun aPauseCostsASplitNothingAndAShortRestIsNoSplit() {
+        val before = (0..50).map { north(it * 10.0, it * 3L) }
+        // Paused at 500 m for ten minutes, then on for 520 m from the same place.
+        val paused = recorded(*before.toTypedArray()).pausing(at(150)).resuming(at(750))
+        val after = (0..52).map { north(500.0 + it * 10.0, 750L + it * 3L) }
+        val splits = after.fold(paused) { recording, fix -> recording.taking(fix) }.finished(at(906)).splits(1_000.0)
+
+        // Twenty metres over the kilometre are too few to say how fast they were.
+        assertEquals(1, splits.size)
+        assertEquals(300.0, splits.single().seconds, 4.0)
+        assertTrue(Route.Empty.splits(1_000.0).isEmpty())
     }
 
     @Test

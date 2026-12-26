@@ -90,7 +90,7 @@ class ActivitySessionDurationTest {
     private fun show() {
         restoration.setContent {
             WorkoutTrackerTheme {
-                ActivityLogScreen(state = state, onStateChange = { state = it; true }, onWorkoutFinished = {}, todayKey = today)
+                ActivityLogScreen(state = state, onStateChange = { state = it; true }, onWorkoutFinished = {}, onOpenRoute = { _, _ -> }, todayKey = today)
             }
         }
         compose.waitForIdle()
