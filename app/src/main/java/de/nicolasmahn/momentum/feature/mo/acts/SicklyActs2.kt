@@ -51,7 +51,6 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -63,6 +62,7 @@ import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
+import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -89,6 +89,13 @@ private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
 
 /** Rises from 0 to 1 over [start]..[end]; the ends may not coincide, so the division is guarded. */
 private fun ramp(x: Float, start: Float, end: Float): Float = ease((x - start) / max(end - start, 0.0001f))
+
+/** One sigh: a puff that leaves his [lips], grows and drifts off to [side]. It is there while [gone] runs from 0 to 1. */
+private fun DrawScope.sigh(lips: Offset, side: Float, gone: Float) {
+    if (gone <= 0f || gone >= 1f) return
+    val way = 1f - (1f - gone) * (1f - gone)
+    puff(lips + Offset(side * (12f + 58f * way), 6f + 12f * way), 5f + 9f * way, MoPropWhite.copy(alpha = 0.95f * min(1f, 8f * gone) * min(1f, 2.5f * (1f - gone))))
+}
 
 /** Sickly: he keeps a tissue in the air with his breath, and his tired eyes ride up and down with it. */
 private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sickly, intensity = MoIntensity.Mild) {
@@ -255,7 +262,7 @@ private object SlowTopple : MoAct("sickly_slow_topple", MoOccasion.Sickly, inten
         val q = (h * 2f).mod(1f)
         if (q > 0.9f) {
             val k = (q - 0.9f) / 0.1f
-            breath(rig.mouth + Offset(0f, 5f), rig.mouth + Offset(-side * 74f, 8f), t, sin(PI.toFloat() * k))
+            sigh(rig.mouth, -side, k)
         }
     }
 
@@ -394,18 +401,18 @@ private object SnailCourier : MoAct("sickly_snail_courier", MoOccasion.Sickly, i
         val d = direction(v)
         val u = round(t)
         // Once it is gone he sighs at the viewer, then looks to the side it comes round from.
-        val sigh = ramp(u, 0.76f, 0.79f) * (1f - ramp(u, 0.86f, 0.89f))
+        val sigh = ramp(u, 0.80f, 0.83f) * (1f - ramp(u, 0.90f, 0.93f))
         val following = (3f * across(u) - 1.6f).coerceIn(-1f, 1f)
-        val lookX = d * 0.9f * mix(following, -1f, ramp(u, 0.88f, 0.98f))
+        val lookX = d * 0.9f * mix(following, -1f, ramp(u, 0.92f, 1f))
         val eye = MoEye(lidDrop = 0.35f - 0.05f * sigh, gaze = mix(Offset(lookX, 0.9f), Offset(0f, -0.2f), sigh))
-        // He starts after it once it is past him and arrives over empty floor.
-        val reach = ramp(u, 0.49f, 0.64f) * (1f - ramp(u, 0.68f, 0.77f))
+        // He starts after it once the cart is as good as gone, and arrives over empty floor.
+        val reach = ramp(u, 0.62f, 0.73f) * (1f - ramp(u, 0.76f, 0.82f))
         val after = mix(MoArm.Down, MoArm(Offset(40f, 50f), bend = 0.1f), reach)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Worried),
-            mouth = if (sigh > 0.5f) MoMouth.Oh(5f) else MoMouth.Wavy,
+            mouth = if (sigh > 0.5f) MoMouth.Oh(5f) else MoMouth.Flat(10f),
             leftArm = if (d < 0f) after else MoArm.Down,
             rightArm = if (d > 0f) after else MoArm.Down,
             squash = idle.squash - 0.04f * reach - 0.02f * sigh,
@@ -415,9 +422,7 @@ private object SnailCourier : MoAct("sickly_snail_courier", MoOccasion.Sickly, i
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val u = round(t)
-        val sigh = ramp(u, 0.78f, 0.80f) * (1f - ramp(u, 0.84f, 0.86f))
-        breath(rig.mouth + Offset(0f, 5f), rig.mouth + Offset(direction(v) * 70f, 22f), t, sigh)
+        sigh(rig.mouth, direction(v), (round(t) - 0.82f) / 0.09f)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
@@ -476,7 +481,6 @@ private object SnailCourier : MoAct("sickly_snail_courier", MoOccasion.Sickly, i
     }
 
     override val ownsTheFloor get() = true
-    override val sparkles get() = false
 }
 
 /** Sickly: too hot, with his tongue out and a mitten fanning; one hopeful beat; then too cold, hugging himself. */
@@ -570,7 +574,7 @@ private object TooHotTooCold : MoAct("sickly_too_hot_too_cold", MoOccasion.Sickl
 /** Sickly: a spoonful of medicine creeps toward a mouth clamped shut, and every time he loses his nerve. */
 private object TheSpoonful : MoAct("sickly_the_spoonful", MoOccasion.Sickly) {
     /** From the mitten to the bowl. A spoon is one rigid thing: only the hand brings it closer. */
-    private val Handle = Offset(74f, -26f)
+    private val Handle = Offset(74f, -4f)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -593,10 +597,11 @@ private object TheSpoonful : MoAct("sickly_the_spoonful", MoOccasion.Sickly) {
         val p = turn(t)
         val a = approach(p, v)
         val sheepish = ramp(p, 0.78f, 0.82f) * (1f - ramp(p, 0.94f, 1f))
-        // The spoon rises to his mouth from below on either body, which keeps it clear of the eye.
+        // The spoon comes at the height of his mouth on either body. That keeps it under his eye, and
+        // his mitten over the cap of the bottle: on the cap it would be opening it.
         // The mitten stays outside his silhouette, where it does not vanish into his own colour.
-        val low = MoBodies.of(body).let { it.mouth.y + 15f - Handle.y - it.shoulderY }
-        val spoonArm = MoArm(Offset(42f - 25f * a, low), bend = 0.4f)
+        val height = MoBodies.of(body).let { it.mouth.y + 6f - Handle.y - it.shoulderY }
+        val spoonArm = MoArm(Offset(42f - 25f * a, height), bend = 0.7f)
         val bracing = mix(MoArm.Down, MoArm(Offset(36f, 4f), bend = 0.1f), a)
         val eyeing = MoEye(iris = mix(0.55f, 0.76f, sheepish), gaze = mix(Offset(-s * 0.3f, 0.9f), Offset(0f, -0.2f), sheepish))
         val squeezed = MoEye(open = 0.15f + 0.85f * (1f - a), gaze = mix(Offset(s * 0.3f, 0.5f), Offset(0f, -0.2f), sheepish))
@@ -625,7 +630,7 @@ private object TheSpoonful : MoAct("sickly_the_spoonful", MoOccasion.Sickly) {
         val bowl = hand + Offset(-s * Handle.x, Handle.y)
         val syrup = syrup(v)
         val wobble = wave(t, 0.3f) * (1f + 2f * tremble(turn(t)))
-        limb(hand + Offset(s * 12f, 5f), bowl + Offset(s * 14f, 2f), MoPropSteel, 7f)
+        limb(hand + Offset(s * 15f, 1f), bowl + Offset(s * 14f, 2f), MoPropSteel, 7f)
         if (v.chance(40, salt = 4)) drop(bowl + Offset(0f, 9f), 3.5f + pulse(t, 1.8f) * 1.5f, syrup.first)
         // Seen a little from above, so the bowl is a bowl and the medicine lies in it.
         oval(bowl + Offset(0f, 4f), 20f, 11f, MoPropSteel)
