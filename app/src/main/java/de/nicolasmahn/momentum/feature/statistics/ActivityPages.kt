@@ -8,7 +8,6 @@ import kotlin.math.roundToLong
 import kotlin.math.roundToInt
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.alpha
 import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Row
@@ -30,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.format.DateStyle
@@ -157,7 +157,7 @@ private fun TimesAWeek(activity: OneActivityStatistics, period: Period) {
         Text(
             text = pluralStringResource(R.plurals.statistics_most_skipped, exercise.skipped.of, exercise.label, exercise.skipped.days, exercise.skipped.of),
             modifier = Modifier.testTag("statistics_most_skipped"),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading),
         )
     }
 }

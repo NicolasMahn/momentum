@@ -108,7 +108,12 @@ internal fun MeasurementPage(state: AppState, view: MeasurementConfiguration, pe
     ) {
         if (measurement.loggedInRange && records.size >= MinimumTrendMeasurements) {
             val choices = trendChoices(view.trendDays)
-            MomentumTileGrid(items = choices, columns = if (choices.size > MostTilesInARow) 3 else choices.size) { days, modifier ->
+            val columns = when {
+                LocalDensity.current.fontScale > LargeText -> 2
+                choices.size > MostTilesInARow -> 3
+                else -> choices.size
+            }
+            MomentumTileGrid(items = choices, columns = columns) { days, modifier ->
                 MomentumChoiceTile(
                     label = if (days == 1) stringResource(R.string.statistics_every_value) else pluralStringResource(R.plurals.statistics_trend_of_days, days, days),
                     selected = days == trendDays,
@@ -430,3 +435,6 @@ private val CountWidth = 28.dp
 private val RowSpacing = 8.dp
 private val MeasurementChartHeight = 180.dp
 private val AnswerBarHeight = 16.dp
+
+/** From here on a third of the row no longer holds "Trend 14 Tage". */
+private const val LargeText = 1.3f

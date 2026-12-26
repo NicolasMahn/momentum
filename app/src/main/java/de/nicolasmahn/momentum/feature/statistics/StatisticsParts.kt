@@ -1,7 +1,6 @@
 package de.nicolasmahn.momentum.feature.statistics
 
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +26,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.core.text.UiText
@@ -81,7 +81,7 @@ private fun Answer(answer: StatisticsAnswer, modifier: Modifier) {
             fontWeight = FontWeight.Bold,
             color = LocalViewColors.current.label,
         )
-        answer.line?.let { MutedText(it.resolve(), MaterialTheme.typography.bodyLarge) }
+        answer.line?.let { MutedText(it.resolve(), MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading)) }
     }
 }
 
