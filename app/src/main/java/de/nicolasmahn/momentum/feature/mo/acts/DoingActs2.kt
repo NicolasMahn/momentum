@@ -35,6 +35,8 @@ import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -47,6 +49,7 @@ import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.max
@@ -55,7 +58,9 @@ import kotlin.math.sin
 /** He spoons peas out of a bowl, and shuts his eyes over every mouthful. */
 private object SpoonfulOfPeas : MoAct("doing_eating_spoonful_of_peas", MoOccasion.Doing, saveAct = MoSaveAct.Eating) {
     private fun lap(t: Float) = cycle(t + 0.5f, 3.2f)
-    private fun lift(t: Float) = ease(pulse(t + 0.5f, 3.2f) * 1.2f)
+
+    /** How far up the spoon is, from 0 to 1. It is down again before he has chewed, so that his chewing shows. */
+    private fun lift(t: Float) = track(lap(t), 0f to 0f, 0.05f to 0f, 0.31f to 1f, 0.42f to 1f, 0.64f to 0f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val lift = lift(t)
@@ -185,7 +190,9 @@ private object DailyTablet : MoAct("doing_pills_daily_tablet", MoOccasion.Doing,
                 else -> MoMouth.Smile(width = 14f, depth = 11f)
             },
             tilt = 3f * flex,
-            offset = Offset(0f, -7f * flex),
+            // Up on his toes with every flex.
+            hips = Offset(0f, -8f * flex),
+            legs = MoLeg(roll = -28f * flex).let { MoLegs(it, it) },
             armsInFront = true,
         ).eyes(
             when {
@@ -250,18 +257,32 @@ private val PillColours = listOf(
     MoPropPurple to MoPropPurpleDark,
 )
 
+/** On the scale, he leans over to read the dial at his feet, and looks up again: done for today. */
 private object StandOnTheScale : MoAct("doing_weighing_stand_on_the_scale", MoOccasion.Doing, saveAct = MoSaveAct.Weighing) {
     override val ownsTheFloor get() = true
 
-    override fun pose(t: Float, v: MoVariant, body: MoBodyKind) = moIdle(t, 0.55f).copy(
-        // His toes point at us, so he stands behind the dial he reads.
-        offset = Offset(0f, -24f),
-        mouth = MoMouth.Smile(width = 12f, depth = 10f),
-    ).eyes(MoEye(gaze = Offset(0f, 0.8f * pulse(t + 0.8f, 4.6f))))
+    private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) -1f else 1f
+
+    /** How far over the dial he is leaning, from 0 to 1. */
+    private fun reading(t: Float) = ease((pulse(t + 0.8f, 4.6f) - 0.2f) / 0.6f)
+
+    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
+        val side = side(v)
+        val reading = reading(t)
+        return moIdle(t, 0.55f).copy(
+            // His toes point at us, so he stands behind the dial he reads.
+            offset = Offset(0f, -24f),
+            legs = MoLeg(toe = 0f).let { MoLegs(it, it) },
+            hips = Offset(side * 6f * reading, 0f),
+            tilt = side * 5f * reading,
+            mouth = MoMouth.Smile(width = 15f - 3f * reading, depth = 13f - 3f * reading),
+        ).eyes(MoEye(gaze = Offset(-side * 0.4f * reading, 0.9f * reading)))
+    }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        // The needle comes to rest in the first moment and only trembles after it.
-        bathroomScale(CENTRE, v.of(ScaleColours), width = 156f, press = 0.6f, needle = 0.5f + 0.03f * wave(t, 0.9f))
+        // The needle stands still but for a tremble, and follows his weight a little as he leans.
+        val needle = 0.5f + 0.03f * wave(t, 0.9f) + 0.06f * side(v) * reading(t)
+        bathroomScale(CENTRE, v.of(ScaleColours), width = 156f, press = 0.6f, needle = needle)
     }
 }
 

@@ -36,12 +36,14 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
+import de.nicolasmahn.momentum.feature.mo.toWorld
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.abs
@@ -113,12 +115,16 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
 
         stinkWhiff(Offset(CENTRE - h * 108f, rig.body.shoulderY - 50f), t, rise = cycle(t, PERIOD / 2f, offset = 0.2f), climb = 100f)
 
-        val end = Offset(CENTRE + h * 122f, rig.body.top + 34f)
-        val bow = Offset(nozzle.x + h * 6f, (nozzle.y + end.y) / 2f)
+        // What he has sprayed is in the still world, and he slumps beside it without taking it along.
+        val pose = pose(t, v, rig.body.kind)
+        val start = pose.toWorld(nozzle, rig.body)
+        val end = Offset(CENTRE + h * 100f, rig.body.top + 34f)
+        val bow = Offset(start.x + h * 6f, (start.y + end.y) / 2f)
         val total = clouds(v)
         for (index in 0 until total) {
             val along = life(t, index, total)
-            val at = bend(nozzle, bow, end, along) + Offset(sin(along * 7f + index) * 3f, 0f)
+            val drifting = Offset(sin(along * 7f + index) * 3f, 0f)
+            val at = pose.fromWorld(bend(start, bow, end, along) + drifting, rig.body)
             val size = (5f + 16f * ease(along / 0.7f)) * (1f - ease((along - 0.9f) / 0.1f))
             // Pink going in, green coming out: the story reads by colour alone, bottom to top. The
             // green opens up while the pink closes, because every mixture of the two is a brown smudge.
@@ -212,7 +218,7 @@ private object ScentedTrees : MoAct("stinky_scented_trees", MoOccasion.Stinky, i
             val (front, back) = v.of(colours, salt = 3 + index)
             withTransform({ rotate(swing, anchor) }) {
                 threadFromAbove(top, MoPropGrey, 2f)
-                withTransform({ scale(0.22f + 0.78f * abs(turn), 1f, anchor) }) {
+                withTransform({ scale(0.1f + 0.9f * abs(turn), 1f, anchor) }) {
                     tree(top, if (near) 0.8f else 1f, if (turn < 0f) back else front)
                 }
             }

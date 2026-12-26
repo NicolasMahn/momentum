@@ -45,6 +45,7 @@ import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
@@ -120,7 +121,11 @@ private object OutFirefliesAnswerTheSpark : MoAct("out_fireflies_answer_the_spar
         if (!perched(v)) return
         // One has settled on his shoulder, wings folded, and only its light still answers him.
         val side = v.outSide(salt = 5)
-        firefly(Offset(CENTRE + side * 60f, 246f), Offset(-side * 26f, 0f), flap = 0f, lit = lit(t, count(v) - 1), light = light(v), folded = true)
+        val at = Offset(CENTRE + side * 60f, 248f)
+        // His shoulder slopes, and it sits along the slope with its head uphill.
+        withTransform({ rotate(side * 42f, at) }) {
+            firefly(at, Offset(-side * 26f, 0f), flap = 0f, lit = lit(t, count(v) - 1), light = light(v), folded = true)
+        }
     }
 
     private fun DrawScope.firefly(at: Offset, heading: Offset, flap: Float, lit: Float, light: Color, folded: Boolean = false) {
@@ -139,7 +144,8 @@ private object OutFirefliesAnswerTheSpark : MoAct("out_fireflies_answer_the_spar
             oval(at + Offset(6f, 0f), 12f, 9f, MoPropGreyDark)
             drawCircle(MoPropOrange, 7f, at + Offset(18f, 1f))
             drawCircle(MoPropInk, 2.2f, at + Offset(20.5f, -0.5f))
-            limb(at + Offset(20f, -5f), at + Offset(27f, -13f), MoPropGreyDark, 2.5f)
+            // Settled, it lays its feeler out ahead of it: raised, it would stand on the slope like a hook.
+            limb(at + Offset(20f, -5f), at + if (folded) Offset(30f, -7f) else Offset(27f, -13f), MoPropGreyDark, 2.5f)
             if (folded) {
                 oval(at + Offset(-4f, -8f), 16f, 5.5f, MoPropSky)
             } else {
@@ -239,7 +245,7 @@ private object OutTumbleweedAndLittleOne : MoAct("out_tumbleweed_and_its_little_
     private fun DrawScope.tumbleweed(travelled: Float, dir: Float, radius: Float, hop: Float, light: Color, dark: Color) {
         val x = if (dir > 0f) travelled else 2f * CENTRE - travelled
         val centre = Offset(x, GROUND - radius - hop)
-        oval(Offset(x, GROUND + 2f), radius * 0.9f * (1f - 0.45f * (hop / (radius * 0.7f)).coerceIn(0f, 1f)), 3.5f, MoPropShadow.copy(alpha = 0.85f))
+        oval(Offset(x, GROUND + 2f), radius * 0.9f * (1f - 0.45f * (hop / (radius * 0.7f)).coerceIn(0f, 1f)), 3.5f, MoPropShadow)
         val turn = dir * travelled / radius * 180f / PI.toFloat()
         withTransform({ rotate(turn, centre) }) {
             // A ball of dry twigs with the night showing between them. Filled in, it is a biscuit.
@@ -304,7 +310,7 @@ private object OutBirdWaitingForAnAnswer : MoAct("out_bird_that_waits_for_an_ans
         val x = CENTRE + side * (129f - 10f * closer)
         val lift = 4f * hop * (1f - hop) * 14f
         val foot = Offset(x, FEET - lift)
-        floorShadow(x, 20f, MoPropShadow.copy(alpha = 1f - 0.4f * (lift / 14f)))
+        floorShadow(x, 20f, MoPropShadow.copy(alpha = MoPropShadow.alpha * (1f - 0.4f * (lift / 14f))))
         val body = foot + Offset(0f, -21f - 3f * voice)
         for (leg in listOf(-6f, 6f)) limb(body + Offset(leg, 8f), Offset(x + leg, foot.y), MoPropOrange, 2.5f)
         val flick = twitch(t, 3.5f, beat = 0.3f, offset = 0.4f)
@@ -327,14 +333,19 @@ private object OutBirdWaitingForAnAnswer : MoAct("out_bird_that_waits_for_an_ans
         val colour = v.of(listOf(MoPropTeal, MoPropPink, MoPropYellow, MoPropSky, MoPropMint), salt = 4)
         val beak = body + Offset(facing * 29f, -23f)
         for (index in 0 until notes(v)) {
-            val age = (w - 0.2f - index * 0.42f) / 1.9f
+            val age = (w - 0.2f - index * 0.5f) / 1.9f
             if (age < 0f || age >= 1f) continue
             // They rise away from him, not toward his face: the song is for him, the notes are not.
-            val head = beak + Offset(side * (6f + 30f * age + 5f * sin(age * 7f + index)), -(6f + 118f * age))
-            val fade = colour.copy(alpha = 1f - age * age)
-            oval(head, 7f, 5.5f, fade)
-            limb(head + Offset(6f, 0f), head + Offset(6f, -22f), fade, 3.5f)
-            limb(head + Offset(6f, -22f), head + Offset(15f, -17f), fade, 3.5f)
+            val head = beak + Offset(side * (6f + 30f * age + 5f * sin(age * 7f + index)), -(6f + 150f * age))
+            // Each one swells out of the open beak.
+            val size = ease(age / 0.14f)
+            fading(1f - age * age, Rect(head, 26f)) {
+                withTransform({ scale(size, size, head) }) {
+                    oval(head, 7f, 5.5f, colour)
+                    limb(head + Offset(6f, 0f), head + Offset(6f, -22f), colour, 3.5f)
+                    limb(head + Offset(6f, -22f), head + Offset(15f, -17f), colour, 3.5f)
+                }
+            }
         }
     }
 

@@ -40,6 +40,7 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.BOX_WIDTH
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
+import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -124,12 +125,19 @@ private object FrozenFeatherBetweenHisEyes : MoAct("frozen_feather_between_his_e
     /** Between his eyes on every body, whose eyes are level within twenty units of each other, and clear of his mouth. */
     private val stuck = Offset(CENTRE - 2f, 283f)
 
-    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = frozenRest(body).copy(
-        leftEye = MoEye(gaze = Offset(1.1f, 0.1f), iris = 0.6f),
-        rightEye = MoEye(gaze = Offset(-1.1f, 0.1f), iris = 0.6f),
-        brows = MoBrows(MoBrowKind.Raised, lift = 4f),
-        mouth = MoMouth.Oh(size = 5f),
-    )
+    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
+        val shape = MoBodies.of(body)
+        fun squint(eyeX: Float): MoEye {
+            val toFeather = stuck - Offset(eyeX, shape.eyeY)
+            return MoEye(gaze = toFeather / toFeather.getDistance() * 1.1f, iris = 0.6f)
+        }
+        return frozenRest(body).copy(
+            leftEye = squint(shape.leftEyeX),
+            rightEye = squint(shape.rightEyeX),
+            brows = MoBrows(MoBrowKind.Raised, lift = 4f),
+            mouth = MoMouth.Oh(size = 5f),
+        )
+    }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
         // Bright ones only, and no red: a white feather between two white eyes is a nose, a red one a cut.
@@ -489,8 +497,9 @@ private object FrozenStaringContest : MoAct("frozen_staring_contest", MoOccasion
 
         val period = hold + 3f
         val p = cycle(t, period) * period
-        // It leans in to stare, and beaten it sags forward or falls back.
-        val leanIn = -8f
+        // It leans in closer and closer to stare, and beaten it sags forward or falls back.
+        val start = -4f
+        val leanIn = lerp(start, -9f, ease(p / hold))
         val leanOut = if (forward) -13f else 7f
         var lean = leanIn
         var squash = 0f
@@ -515,13 +524,15 @@ private object FrozenStaringContest : MoAct("frozen_staring_contest", MoOccasion
             }
             else -> {
                 val back = ease((p - hold - 2.1f) / 0.9f)
-                lean = lerp(leanOut, leanIn, back)
+                lean = lerp(leanOut, start, back)
                 squash = 0.08f * (1f - back)
             }
         }
 
         besideTheIce(ice, v.side(), half = 44f) {
             oval(Offset.Zero, 32f, 5f, MoPropShadow)
+            // Its feet stay flat on the floor, whichever way it leans.
+            for (dx in listOf(-11f, 11f)) oval(Offset(dx, -3f), 9f, 5f, MoPropOrange)
             withTransform({ rotate(lean, Offset.Zero); scale(1f + squash * 0.5f, 1f - squash, Offset.Zero) }) {
                 owl(feathers, shade, open, sag, jitter)
             }
@@ -530,7 +541,6 @@ private object FrozenStaringContest : MoAct("frozen_staring_contest", MoOccasion
 
     /** Its eyes are [open] from 0 to 1; once they are shut, the lids [sag] into the curve of sleep. */
     private fun DrawScope.owl(feathers: Color, shade: Color, open: Float, sag: Float, jitter: Float) {
-        for (dx in listOf(-11f, 11f)) oval(Offset(dx, -3f), 9f, 5f, MoPropOrange)
         for (side in listOf(-1f, 1f)) shape(shade, side * 10f to -80f, side * 25f to -95f, side * 28f to -72f)
         oval(Offset(0f, -41f), 32f, 38f, shade)
         oval(Offset(0f, -45f), 32f, 38f, feathers)

@@ -85,9 +85,9 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
 
     /**
      * Where the bar is: how hard the last blow still rings, how far the spoon is up between two
-     * blows, and how far it is raised over the rest.
+     * blows, how far it is raised over the rest, and the [foot] that comes up with the spoon.
      */
-    private class Bar(val hit: Float, val lift: Float, val raise: Float)
+    private class Bar(val hit: Float, val lift: Float, val raise: Float, val foot: Float)
 
     private fun bar(t: Float, v: MoVariant): Bar {
         val bangs = 3 + v.pick(2, salt = 3)
@@ -96,14 +96,16 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
         val lastBang = (bangs - 1) * BEAT
         val sinceBang = if (at < lastBang) at.mod(BEAT) else at - lastBang
         val hit = if (sinceBang < ATTACK) ease(sinceBang / ATTACK) else 1f - ease((sinceBang - ATTACK) / RINGING)
+        // One foot and then the other: he stamps his beat as well as banging it.
+        val foot = if ((at / BEAT).toInt() % 2 == 0) -1f else 1f
         if (at < lastBang) {
             // It rests on the rim for a moment, comes up slowly and goes down fast: a whack, not a wave.
             val up = ((sinceBang / BEAT - 0.15f) / 0.85f).coerceIn(0f, 1f)
-            return Bar(hit, lift = sin(PI.toFloat() * up.pow(1.5f)), raise = 0f)
+            return Bar(hit, lift = sin(PI.toFloat() * up.pow(1.5f)), raise = 0f, foot)
         }
         val through = sinceBang / (length - lastBang)
         val down = ((through - 0.82f) / 0.18f).coerceIn(0f, 1f)
-        return Bar(hit, lift = 0f, raise = ease((through - 0.06f) / 0.36f) * (1f - down * down))
+        return Bar(hit, lift = 0f, raise = ease((through - 0.06f) / 0.36f) * (1f - down * down), foot)
     }
 
     private fun panOnLeft(v: MoVariant) = v.chance(50, salt = 2)
@@ -139,13 +141,18 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
             rightArm = if (panOnLeft(v)) spoonArm else panArm,
             armsInFront = true,
             flare = 6f + 9f * now.hit,
-            // He hops with the spoon, lands with the blow, and breathes in under the raised spoon.
-            offset = Offset(0f, -5f * now.lift),
+            // A foot goes up with the spoon and comes down with the blow. Under the raised spoon he
+            // breathes in and stands on his toes.
+            legs = MoLegs(left = foot(now, -1f), right = foot(now, 1f)),
+            hips = Offset(-3f * now.foot * now.lift, -4f * now.lift - 7f * now.raise),
             squash = idle.squash - 0.035f * now.hit + 0.03f * now.raise,
             shake = wave(t, 0.07f) * 1.3f * now.hit,
             blinks = false,
         )
     }
+
+    private fun foot(now: Bar, side: Float) =
+        MoLeg(lift = if (side == now.foot) 13f * now.lift else 0f, roll = -26f * now.raise)
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val now = bar(t, v)
@@ -220,11 +227,19 @@ private object HisTemperMarches : MoAct("angry_his_temper_marches", MoOccasion.A
     /** Where marcher [index] is on the ring; the sine of it is how near the viewer he is. */
     private fun angle(t: Float, v: MoVariant, index: Int): Float {
         // The runt cannot quite keep its place in the file.
-        val lag = if (index == 0 && hasRunt(v)) -0.04f else 0f
-        // Twelve steps to a lap, so his stamping and the ring come round together.
-        val lap = cycle(t, 12f * step(v), offset = index.toFloat() / count(v) + lag)
-        return start + direction(v) * lap * 2f * PI.toFloat()
+        val lag = if (isRunt(v, index)) -0.04f else 0f
+        // Twelve steps to a lap, so his stamping and the ring come round together. They get on only
+        // while they are in the air, and are still for the moment they touch the floor.
+        val steps = t / stepOf(v, index)
+        val landed = steps - sin(2f * PI.toFloat() * steps) / (2f * PI.toFloat())
+        val lap = landed * stepOf(v, index) / (12f * step(v)) + index.toFloat() / count(v) + lag
+        return start + direction(v) * lap.mod(1f) * 2f * PI.toFloat()
     }
+
+    /** How long one step of marcher [index] takes. The runt takes two to everyone else's one. */
+    private fun stepOf(v: MoVariant, index: Int) = if (isRunt(v, index)) step(v) / 2f else step(v)
+
+    private fun isRunt(v: MoVariant, index: Int) = index == 0 && hasRunt(v)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val tempo = step(v)
@@ -243,24 +258,30 @@ private object HisTemperMarches : MoAct("angry_his_temper_marches", MoOccasion.A
             mouth = if (shouting) MoMouth.Oh(size = 11f) else MoMouth.Gritted,
             leftArm = if (direction(v) > 0f) fist else MoArm.Hip,
             rightArm = if (direction(v) > 0f) MoArm.Hip else fist,
-            legs = MoLegs(MoLeg(lift = 7f * max(march, 0f)), MoLeg(lift = 7f * max(-march, 0f))),
-            offset = Offset(0f, -2f * abs(march)),
+            legs = MoLegs(stamp(t / (2f * tempo)), stamp(t / (2f * tempo) + 0.5f)),
+            // Over the foot he stands on, and up with the other one.
+            hips = Offset(4f * march, -3f * abs(march)),
             squash = idle.squash - 0.02f * twitch(t, tempo, beat = 0.14f),
             flare = 3f + 3f * pulse(t, tempo),
         )
     }
 
+    /** One foot at [phase] of two steps: up in the first half and slowly, down much faster. */
+    private fun stamp(phase: Float): MoLeg {
+        val up = sin(PI.toFloat() * (2f * phase.mod(1f)).coerceAtMost(1f).pow(1.4f))
+        return MoLeg(lift = 15f * up, roll = -12f * up)
+    }
+
     private fun DrawScope.marchers(t: Float, v: MoVariant, near: Boolean) {
-        val tempo = step(v)
         for (index in 0 until count(v)) {
             val at = angle(t, v, index)
             val depth = sin(at)
             // They change layers at the ends of the ring, which lie outside his silhouette, so nothing pops.
             if ((depth >= 0f) != near) continue
-            val runt = index == 0 && hasRunt(v)
+            val runt = isRunt(v, index)
             val size = (if (runt) 19f else 26f) * (0.92f + 0.08f * depth)
-            // In step with him, except for the runt, who takes two hops to everyone else's one.
-            val stride = wave(t, if (runt) tempo else 2f * tempo)
+            // In step with him, all but the runt.
+            val stride = wave(t, 2f * stepOf(v, index))
             val floor = Offset(CENTRE + cos(at) * RING_HALF_WIDTH, RING_Y + depth * RING_DEPTH)
             val base = floor - Offset(0f, 6f * abs(stride))
             // Positive when he is heading to the viewer's right.

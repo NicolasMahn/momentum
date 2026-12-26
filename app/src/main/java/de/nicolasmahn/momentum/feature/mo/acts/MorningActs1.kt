@@ -411,11 +411,13 @@ private object CatchingYawn : MoAct("morning_catching_yawn", MoOccasion.Morning)
             },
             leftArm = stretch,
             rightArm = stretch,
-            legs = MoLegs(MoLeg(swing = 4f * y), MoLeg(swing = 4f * y)),
+            // The stretch takes him all the way up onto his toes.
+            legs = MoLeg(roll = -34f * y).let { MoLegs(it, it) },
+            hips = Offset(0f, -8f * y),
             squash = idle.squash + 0.06f * y,
             flare = 12f * y,
             // Half a step away from the bird, so it has room to stand.
-            offset = Offset(-s * 14f, -4f * y),
+            offset = Offset(-s * 14f, 0f),
             tilt = -s * 3f * y,
             blinks = y <= 0.5f,
         )
@@ -500,12 +502,15 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
 
     /** How far the foot has come up to the mitten; with two taps it dips away once and comes back. */
     private fun foot(h: Float, v: MoVariant): Float {
-        val up = span(h, 0.45f, 0.60f) * (1f - span(h, 0.72f, 0.84f))
+        val up = span(h, 0.50f, 0.62f) * (1f - span(h, 0.72f, 0.84f))
         return if (v.pick(2, salt = 2) == 1) up * (1f - 0.5f * bell((h - 0.66f) / 0.035f)) else up
     }
 
-    /** Out and up until the toes are under the mitten: the swing brings the foot clear of his body. */
-    private fun leg(g: Float) = MoLeg(lift = 28f * g, swing = 85f * g)
+    /** Out to the side and up, toes first, until they are under the mitten and clear of his body. */
+    private fun raised(g: Float) = MoLeg(lift = 46f * g, swing = 60f * g, roll = 62f * g)
+
+    /** The foot he leans away from comes off the mat, for all the good it does him. */
+    private fun dangling(e: Float, bounce: Float) = MoLeg(lift = (11f + 4f * bounce) * e, swing = 8f * e, roll = -16f * e)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val h = cycle(t, HALF)
@@ -523,12 +528,14 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
         val low = 362f - MoBodies.of(body).shoulderY
         val bounce = wave(t, 0.55f)
         val tremble = 1.5f * wave(t, 0.11f)
-        val balance = MoArm(Offset(44f, -4f + 4f * wave(t, 0.9f)), bend = 0.1f)
+        // The free arm goes up as the foot does, to keep him from falling over the other way.
+        val balance = MoArm(lerp(Offset(44f, -4f), Offset(32f, -42f), g) + Offset(0f, 4f * wave(t, 0.9f)), bend = 0.1f)
         val reaching = MoArm(Offset(31f + 3f * e, low + (6f + 3f * bounce + tremble) * e), bend = 0.05f)
         val nextReaching = MoArm(Offset(34f, low + 6f + (3f * bounce + tremble) * next), bend = 0.05f)
         val working = mix(reaching, balance, span(h, 0.78f, 0.90f))
         val other = mix(balance, nextReaching, next)
-        val leg = leg(g)
+        val outer = if (g > 0f) raised(g) else dangling(next, bounce)
+        val inner = dangling(e, bounce)
 
         val glance = lean * 0.7f + d * 0.7f * span(h, 0.45f, 0.55f) * (1f - span(h, 0.78f, 0.86f))
         val down = MoEye(lid = -0.2f * effort, gaze = Offset(glance, 0.9f * max(effort, g)))
@@ -545,10 +552,11 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
             },
             leftArm = if (d < 0f) working else other,
             rightArm = if (d > 0f) working else other,
-            legs = if (d < 0f) MoLegs(left = leg) else MoLegs(right = leg),
-            offset = Offset(-6f * lean, -6f * effort),
+            legs = if (d < 0f) MoLegs(left = outer, right = inner) else MoLegs(left = inner, right = outer),
+            // A raised foot costs him his balance: he sinks back over the one he stands on.
+            hips = Offset(-6f * lean - d * 5f * g, -4f * effort),
             // With no waist to bend, he has to throw all of himself over to that side.
-            tilt = lean * (15f + 1.5f * bounce) + d * 3f * g,
+            tilt = lean * (13f + bounce) - d * 5f * g,
             squash = wave(t, 3.2f) * 0.014f - 0.07f * effort,
             shake = wave(t, 0.07f) * 1.2f * effort,
             blinks = effort < 0.5f,
@@ -619,9 +627,12 @@ private object SomebodysSunrise : MoAct("morning_somebodys_sunrise", MoOccasion.
             mouth = MoMouth.Smile(width = 13f + 4f * near, depth = 9f + 5f * near),
             leftArm = if (s > 0f) far else MoArm.Down,
             rightArm = if (s > 0f) MoArm.Down else far,
+            // He leans over to it on the near foot, and the heel of the other comes up behind him.
+            legs = if (s > 0f) MoLegs(left = MoLeg(roll = -22f * near)) else MoLegs(right = MoLeg(roll = -22f * near)),
+            hips = Offset(s * 6f * near, 0f),
             tilt = s * (0.5f + 4f * near),
             // He stands a step aside, so the flower has room between them.
-            offset = Offset(s * (-26f + 4f * near), 0f),
+            offset = Offset(-s * 26f, 0f),
         )
     }
 

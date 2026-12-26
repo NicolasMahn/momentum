@@ -162,7 +162,8 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
             flare = 10f * jolt,
             squash = squash,
             tilt = -s * lean,
-            offset = Offset(-s * 6f * away, -14f * jolt),
+            hips = Offset(-s * 6f * away, 0f),
+            offset = Offset(0f, -14f * jolt),
             shake = wave(t, 0.07f) * 1.4f * dread,
             blinks = false,
         )
@@ -343,6 +344,8 @@ private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasio
         val out = span(c, 0.5f, 0.58f) * (1f - span(c, 0.88f, 0.97f))
         val flick = bump(c, 0.78f, 0.88f)
         val hop = if (c in 0.88f..0.97f) abs(sin((c - 0.88f) / 0.09f * TURN)) else 0f
+        // Both leaps start and end in his knees, or they are no more than a flicker.
+        val knees = bump(c, 0.86f, 0.89f) + bump(c, 0.91f, 0.94f) + bump(c, 0.96f, 0.99f)
         val holding = MoArm(Offset(18f, -16f - 6f * lift), bend = 0.2f)
         val idleFree = if (v.chance(50, salt = 4)) MoArm.Hip else MoArm(Offset(30f, -40f + 6f * wave(t, 0.9f)), bend = 0.5f)
         val free = mix(idleFree, MoArm.Down, out)
@@ -384,7 +387,8 @@ private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasio
             flare = 14f * flick,
             squash = -0.025f * out,
             tilt = s * 2f * wave(t, 1.7f) * (1f - out) + s * 3f * flick,
-            offset = Offset(0f, -5f * hop),
+            hips = Offset(0f, 5f * knees),
+            offset = Offset(0f, -14f * hop),
         )
     }
 

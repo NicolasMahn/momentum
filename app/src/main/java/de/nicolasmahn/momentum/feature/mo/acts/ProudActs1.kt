@@ -35,6 +35,7 @@ import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
+import de.nicolasmahn.momentum.feature.mo.FOOTING
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBody
@@ -57,6 +58,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -71,6 +73,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -111,6 +114,9 @@ private fun reachToWorld(body: MoBody, side: Float, world: Offset, tilt: Float):
     val y = world.y - FEET
     return reachTo(body, side, Offset(CENTRE + x * cos(angle) - y * sin(angle), FEET + x * sin(angle) + y * cos(angle)))
 }
+
+/** Up on his toes by [amount], for a joy that lifts him and leaves him where he stands. */
+private fun onHisToes(amount: Float) = MoLeg(roll = -22f * amount).let { MoLegs(it, it) }
 
 /** He bites his gold medal like a champion in a press photo, and the hard metal makes him ring. */
 private object BitingTheMedal : MoAct("proud_biting_the_medal", MoOccasion.Proud) {
@@ -174,7 +180,7 @@ private object BitingTheMedal : MoAct("proud_biting_the_medal", MoOccasion.Proud
             armsInFront = true,
             tilt = side * 2f * (1f - bite - daze).coerceIn(0f, 1f) + wave(t, 0.18f) * 3f * shakeOff,
             squash = wave(t, 3.2f) * 0.014f - 0.02f * chomp,
-            offset = Offset(0f, 2f * chomp),
+            hips = Offset(0f, 3f * chomp),
             shake = wave(t, 0.05f) * 2.2f * ring,
             flare = 6f * pulse(t, 0.1f) * ring,
             blinks = ring < 0.05f,
@@ -201,8 +207,11 @@ private object BitingTheMedal : MoAct("proud_biting_the_medal", MoOccasion.Proud
         )
         for (shoulder in listOf(-1f, 1f)) {
             val from = Offset(CENTRE + shoulder * (rig.body.shoulderHalf - 4f), rig.body.shoulderY - 8f)
-            // The wider a strand spans, the deeper it sags, which is what keeps it under his mouth.
-            val sag = (10f + 0.7f * abs(medal.x - from.x)).coerceAtMost(80f + 2f * (rig.mouth.y - from.y))
+            // The wider a strand spans, the deeper it sags, which is what keeps it under his mouth. Held
+            // away from him it is taut, and it never hangs lower than his belly, or it lies across his legs.
+            val taut = 80f + 2f * (rig.mouth.y - from.y)
+            val lowest = 2f * (rig.body.bottom - 10f) - (from.y + medal.y) / 2f - max(from.y, medal.y)
+            val sag = (10f + 0.7f * abs(medal.x - from.x)).coerceAtMost(min(taut, lowest))
             val control = Offset((from.x + medal.x) / 2f, max(from.y, medal.y) + sag)
             curve(from, control, medal, ribbon, 14f)
             curve(from, control, medal, stripe, 5f)
@@ -267,8 +276,9 @@ private object LaurelHulaHoop : MoAct("proud_laurel_hula_hoop", MoOccasion.Proud
             // kit's full reach would leave the frame on the big wiggle that saves the wreath.
             leftArm = MoArm(Offset(40f, armY + 5f * hips), bend = 0.1f),
             rightArm = MoArm(Offset(40f, armY - 5f * hips), bend = 0.1f),
-            legs = MoLegs(MoLeg(lift = 4f * max(hips, 0f)), MoLeg(lift = 4f * max(-hips, 0f))),
-            offset = Offset(9f * hips * (1f + 0.5f * s), 0f),
+            // His weight goes from one foot to the other, and the heel of the free one comes up.
+            legs = MoLegs(MoLeg(roll = -24f * max(hips, 0f)), MoLeg(roll = -24f * max(-hips, 0f))),
+            hips = Offset(9f * hips * (1f + 0.5f * s), 0f),
             tilt = -3f * hips,
             squash = wave(t, 3.2f) * 0.014f + 0.015f * pulse(t, SWING / 2f),
         )
@@ -374,7 +384,10 @@ private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Pr
             rightArm = hands,
             squash = wave(t, 3.2f) * 0.01f + 0.02f * (1f - k),
             flare = 13f * k,
-            offset = Offset(0f, -STEP - 3f * k),
+            offset = Offset(0f, -STEP),
+            // When it gets out, it lifts him onto his toes.
+            hips = Offset(0f, -5f * k),
+            legs = onHisToes(k),
             // Holding it in makes him tremble, more and more until it gets out.
             shake = wave(t, 0.09f) * (0.4f + 1.1f * building) * (1f - k),
         )
@@ -497,7 +510,8 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
             armsInFront = true,
             tilt = hold * 2f * rubbing(c),
             flare = 16f * g,
-            offset = Offset(0f, -4f * g),
+            hips = Offset(0f, -5f * g),
+            legs = onHisToes(g),
             squash = wave(t, 3.2f) * 0.014f - 0.03f * bump(h, 0f, 1f),
         )
     }
@@ -560,9 +574,12 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
 
     private fun slide(u: Float) = 6f * span(u, 0f, 0.22f) * (1f - span(u, 0.62f, 0.72f))
 
-    /** Leaning on it, tipping over it, a small overshoot the other way on the catch, and back. */
+    /** Leaning on it as far as his feet hold him, a small overshoot the other way on the catch, and back. */
     private fun lean(u: Float) =
-        14f + 6f * span(u, 0.02f, 0.3f) - 24f * span(u, 0.38f, 0.5f) + 4f * span(u, 0.5f, 0.6f) + 14f * span(u, 0.88f, 1f)
+        FOOTING - (FOOTING + 4f) * span(u, 0.38f, 0.5f) + 4f * span(u, 0.5f, 0.6f) + FOOTING * span(u, 0.88f, 1f)
+
+    /** How far he goes on after the cup, with his weight past the foot that is nearest to it. */
+    private fun tipping(u: Float) = span(u, 0.02f, 0.3f) * (1f - span(u, 0.38f, 0.5f))
 
     private fun bowl(v: MoVariant): Pair<Float, Float> = when (v.pick(3, salt = 2)) {
         0 -> 56f to 72f
@@ -586,13 +603,14 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
         val side = side(v)
         val shape = MoBodies.of(body)
         val tilt = lean(u)
-        val tipping = span(u, 0.05f, 0.3f) * (1f - span(u, 0.4f, 0.52f))
+        val tipping = tipping(u)
+        val hips = Offset(side * 12f * tipping, 3f * tipping)
 
         val pats = if (u in 0.72f..0.88f) pulse(u - 0.72f, 0.08f) else 0f
         // The cup is drawn where he is not, so the reach is taken back through his own shift and lean.
-        val onCup = Offset(cupX(u, side) + side * ASIDE + side * 10f, rim(v) - 8f - 8f * pats)
+        val onCup = Offset(cupX(u, side) + side * ASIDE + side * 10f, rim(v) - 8f - 8f * pats) - hips
         val onTheCup = MoArm(reachToWorld(shape, side, onCup, side * tilt), bend = -0.3f)
-        val slipped = MoArm(Offset(46f, 4f + 12f * wave(t, 0.3f)), bend = 0.1f)
+        val slipped = MoArm(Offset(44f, 16f + 12f * wave(t, 0.3f)), bend = 0.1f)
         val leaning = mix(slipped, onTheCup, (1f - span(u, 0.02f, 0.1f)) + span(u, 0.52f, 0.62f))
 
         val flail = span(u, 0.03f, 0.1f) * (1f - span(u, 0.4f, 0.5f))
@@ -607,7 +625,8 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
             u < 0.62f -> MoEye(gaze = Offset(0f, 0.1f))
             else -> MoEye(gaze = Offset(side * 0.8f, 0.5f))
         }
-        val farLeg = MoLeg(lift = 14f * tipping, swing = -8f + 16f * tipping)
+        val farLeg = MoLeg(lift = 16f * tipping, swing = -8f + 18f * tipping)
+        val nearLeg = MoLeg(roll = -20f * tipping)
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
@@ -624,8 +643,9 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
             },
             leftArm = if (side < 0f) leaning else other,
             rightArm = if (side < 0f) other else leaning,
-            legs = if (side < 0f) MoLegs(right = farLeg) else MoLegs(left = farLeg),
+            legs = if (side < 0f) MoLegs(nearLeg, farLeg) else MoLegs(farLeg, nearLeg),
             tilt = side * tilt,
+            hips = hips,
             offset = Offset(-side * ASIDE, 0f),
             blinks = u <= 0f || u >= 0.4f,
         )
@@ -666,12 +686,18 @@ private object HisOwnFireworks : MoAct("proud_his_own_fireworks", MoOccasion.Pro
     private const val CLIMB = 0.3f
     private val corners = listOf(Offset(210f, 92f), Offset(18f, 100f))
 
+    /** An arm that flies up as he leaves the floor. */
+    private val FLUNG = MoArm(Offset(36f, -8f), bend = 0.3f)
+
     /** Where a corner is between one of its launches and the next: it climbs until [CLIMB], then bursts. */
     private fun timeline(t: Float, v: MoVariant, corner: Int): Float {
         val leftFirst = v.chance(50, salt = 5)
         val climbingAtRest = (corner == 1) == leftFirst
         return cycle(t, 2f * LAUNCH, offset = if (climbingAtRest) 0.15f else 0.65f)
     }
+
+    /** Off the floor with every launch and down again. */
+    private fun hop(u: Float) = ((u - 0.19f) / 0.22f).coerceIn(0f, 1f).let { 4f * it * (1f - it) }
 
     private fun latestSide(t: Float, v: MoVariant) = if (timeline(t, v, 0) < 0.5f) 1f else -1f
 
@@ -680,7 +706,8 @@ private object HisOwnFireworks : MoAct("proud_his_own_fireworks", MoOccasion.Pro
         val u = cycle(t, LAUNCH, offset = 0.5f)
         val shape = MoBodies.of(body)
         val crouch = span(u, 0.05f, 0.12f) * (1f - span(u, 0.19f, 0.22f))
-        val pop = span(u, 0.19f, 0.23f) * (1f - span(u, 0.26f, 0.42f))
+        val hop = hop(u)
+        val landing = span(u, 0.38f, 0.43f) * (1f - span(u, 0.43f, 0.6f))
         val clap = if (u < 0.5f) 1f - span(u, 0f, 0.06f) else span(u, 0.72f, 0.78f)
         val beat = pulse(t, 0.22f)
         // The mittens meet in front of his belly, under the beam of his smile.
@@ -697,12 +724,15 @@ private object HisOwnFireworks : MoAct("proud_his_own_fireworks", MoOccasion.Pro
                 u in 0.2f..0.75f -> MoMouth.Oh(10f)
                 else -> MoMouth.Beam
             },
-            leftArm = mix(MoArm.Down, clapping(-1f), clap),
-            rightArm = mix(MoArm.Down, clapping(1f), clap),
+            leftArm = mix(mix(MoArm.Down, FLUNG, hop), clapping(-1f), clap),
+            rightArm = mix(mix(MoArm.Down, FLUNG, hop), clapping(1f), clap),
             armsInFront = clap > 0.05f,
-            squash = wave(t, 3.2f) * 0.014f - 0.06f * crouch + 0.05f * pop,
+            squash = wave(t, 3.2f) * 0.014f - 0.06f * crouch + 0.05f * hop - 0.05f * landing,
             flare = 22f * span(u, 0.19f, 0.22f) * (1f - span(u, 0.24f, 0.5f)),
-            offset = Offset(0f, -6f * pop - 3f * beat * clap),
+            // The launch throws him off the floor, and he bounces with each clap.
+            offset = Offset(0f, -18f * hop),
+            hips = Offset(0f, -4f * hop - 3f * beat * clap),
+            legs = onHisToes(hop),
             blinks = false,
         )
     }
@@ -756,11 +786,7 @@ private object HisOwnFireworks : MoAct("proud_his_own_fireworks", MoOccasion.Pro
             val q = timeline(t, v, corner)
             if (q >= CLIMB) continue
             // The burst hangs in the world and he does not, so its corner is taken back into his space.
-            val still = centre - pose.offset
-            val target = Offset(
-                CENTRE + (still.x - CENTRE) / (1f - pose.squash / 2f),
-                FEET + (still.y - FEET) / (1f + pose.squash),
-            )
+            val target = pose.fromWorld(centre, rig.body)
             val from = rig.tip + Offset(0f, -8f)
             fun onPath(e: Float) = mix(from, target, ease(e)) + Offset(0f, -26f * sin(e * PI.toFloat()))
             val e = q / CLIMB

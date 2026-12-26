@@ -39,6 +39,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoGait
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -63,6 +64,7 @@ import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sin
@@ -225,8 +227,12 @@ private object SleepyToothbrushLastThing : MoAct("sleepy_toothbrush_last_thing",
 
 /** Trudging off to bed, dragging a fat pillow along behind him by its edge: it bumps along, and he yawns. */
 private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoOccasion.Sleepy) {
-    private const val STEP = 1.6f
-    private const val PERIOD = 4f * STEP
+    private const val PERIOD = 6.4f
+    private const val STRIDES = 4f
+
+    /** Where in the loop the yawn is at its widest, and how much of his pace it takes. */
+    private const val YAWN = 0.695f
+    private const val SLACK = 0.6f
 
     /** Where the dragging hand hangs on every body, so the world can lay the pillow's edge in it. */
     private const val HAND_Y = 370f
@@ -239,27 +245,33 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
 
     private val PILLOW = Size(82f, 48f)
 
+    /** He is too tired to pick his feet up: they stay down for long and hardly leave the floor. */
+    private val Trudge = MoGait(reach = 15f, grounded = 0.66f, tuck = 4f, bounce = 2.5f, push = 16f, spring = 2f)
+
     private fun dir(v: MoVariant) = v.side(salt = 1)
 
-    // Shifted so the still frame already has a foot in the air.
-    private fun step(t: Float) = wave(t + 0.4f, STEP)
+    /**
+     * The strides he has done, from a still frame with the far foot in the air, which is the moment
+     * both are seen. He trudges on through his yawn, but it slows him down.
+     */
+    private fun strides(t: Float, v: MoVariant): Float {
+        val slack = SLACK / (2f * PI.toFloat()) * wave(t / PERIOD - YAWN, 1f)
+        return STRIDES * (t / PERIOD - slack) + if (dir(v) < 0f) 1.26f else 1.76f
+    }
 
-    private fun yawn(p: Float) = ramp(p, 0.55f, 0.63f) * (1f - ramp(p, 0.76f, 0.84f))
-
-    /** The trudge slows while he yawns, and so does everything that rides on it. */
-    private fun bob(t: Float, p: Float) = -2f * abs(step(t)) * (1f - 0.7f * yawn(p))
+    private fun yawn(p: Float) = ramp(p, YAWN - 0.145f, YAWN - 0.065f) * (1f - ramp(p, YAWN + 0.065f, YAWN + 0.145f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val dir = dir(v)
         val p = cycle(t, PERIOD)
         val yawn = yawn(p)
-        val step = step(t) * (1f - 0.7f * yawn)
+        val strides = strides(t, v)
         val shape = MoBodies.of(body)
         val eye = if (yawn > 0.55f) shutEye else MoEye(lidDrop = 0.66f + 0.08f * wave(t, 2.7f), gaze = Offset(dir * 0.3f, 0.55f))
         val dragging = MoArm(Offset(HAND_OUT, HAND_Y - shape.shoulderY), bend = 0.1f)
-        val hanging = MoArm(Offset(2f + 3f * step, 30f), bend = 0.15f)
+        val hanging = MoArm(Offset(2f + 5f * Trudge.arm(strides, dir), 30f), bend = 0.15f)
         // A mitten comes up beside the yawn, politely missing it.
-        val toMouth = MoArm(Offset(-(shape.shoulderHalf - 34f), shape.mouth.y + 10f - shape.shoulderY), bend = 0.5f)
+        val toMouth = MoArm(Offset(-(shape.shoulderHalf - 46f), shape.mouth.y + 10f - shape.shoulderY), bend = 0.5f)
         val leading = mix(hanging, toMouth, yawn).copy(warm = yawn)
         val idle = moIdle(t, energy = 0.4f)
         return idle.copy(
@@ -269,27 +281,30 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
             leftArm = if (dir > 0f) dragging else leading,
             rightArm = if (dir > 0f) leading else dragging,
             armsInFront = true,
-            legs = MoLegs(MoLeg(lift = 7f * max(step, 0f)), MoLeg(lift = 7f * max(-step, 0f))),
+            legs = Trudge.legs(strides, dir),
+            hips = Trudge.hips(strides),
+            facing = dir * 0.8f,
             // The tip trails behind the walk and hangs; only the yawn lifts it.
             sway = idle.sway - dir * 12f,
             flare = -16f + 10f * yawn,
             squash = idle.squash - 0.015f + 0.04f * yawn,
             // No tilt: the pillow is drawn in the world, where it has to meet a mitten it cannot see.
-            offset = Offset(dir * ASIDE, bob(t, p)),
+            offset = Offset(dir * ASIDE, 0f),
             blinks = yawn < 0.5f,
         )
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val out = -dir(v)
-        val hand = Offset(CENTRE + out * (MoBodies.Tall.shoulderHalf + HAND_OUT - ASIDE), HAND_Y)
-        val bump = twitch(t + 0.4f, STEP, beat = 0.45f)
+        val strides = strides(t, v)
+        val hand = Offset(CENTRE + out * (MoBodies.Tall.shoulderHalf + HAND_OUT - ASIDE), HAND_Y) + Trudge.hips(strides)
+        val bump = twitch(strides, 1f, beat = 0.3f)
         val (cloth, clothDark) = v.of(
             listOf(MoPropCream to MoPropSand, MoPropSky to MoPropBlueDark, MoPropPink to MoPropPinkDark, MoPropMint to MoPropTealDark),
             salt = 2,
         )
         // He has it by one ear, and the rest trails after him along the floor. Its far end lifts a
-        // little with every step, which is the bump.
+        // little with every stride, which is the bump.
         floorShadow(hand.x + out * 42f, 40f, MoPropShadow)
         withTransform({
             translate(hand.x, hand.y)
@@ -301,32 +316,62 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
         }
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) = passingFloor(t, dir(v), 2f * STEP)
+    override fun DrawScope.foreground(t: Float, v: MoVariant) = passingFloor(strides(t, v) * Trudge.length, dir(v))
 
     override val ownsTheFloor get() = true
 }
 
 /** A blanket round his shoulders like a cape, held shut under his chin: he shuffles, rests, and hums to himself. */
 private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
-    private const val STEP = 1.5f
     private const val PERIOD = 9f
 
     /** The hem, high enough that his feet show under it while he shuffles. */
     private const val HEM = FEET - 18f
 
-    // 0.1 into the loop he is mid-shuffle, which is the picture that explains it.
-    private fun progress(t: Float) = cycle(t, PERIOD, offset = 0.1f)
+    /** He shuffles over in this many steps, one foot after the other, and each takes its foot so far. */
+    private const val STEPS = 4
+    private const val PACE = 12f
+    private const val LIFT = 5f
 
-    /** 1 while he shuffles, 0 while he stands still and hums in the middle of the loop. */
-    private fun shuffling(p: Float) = 1f - ramp(p, 0.42f, 0.50f) * (1f - ramp(p, 0.68f, 0.76f))
+    /** How much of the loop one way takes. */
+    private const val WAY = 0.34f
 
+    private const val HUM_FROM = 0.37f
+    private const val BACK_FROM = 0.64f
+
+    // 0.05 into the loop he is mid-shuffle, which is the picture that explains it.
+    private fun progress(t: Float) = cycle(t, PERIOD, offset = 0.05f)
+
+    private fun resting(p: Float) = ramp(p, 0.32f, 0.40f) * (1f - ramp(p, 0.60f, 0.68f))
+
+    /** The note rises on the side he has come from, where there is room for it. */
     private fun humSide(v: MoVariant) = v.side(salt = 3)
+
+    private class Foot(val at: Float, val lift: Float)
+
+    /** The foot on [side], measured from the middle of his way. He first shuffles over to [goes] and then back. */
+    private fun foot(p: Float, side: Float, goes: Float): Foot {
+        val back = p > BACK_FROM
+        val heading = if (back) -goes else goes
+        val steps = ((if (back) p - BACK_FROM else p) / WAY * STEPS).coerceIn(0f, STEPS.toFloat())
+        // Every second step is this foot's: the one on the side he heads for begins, the other comes after.
+        val first = if (side == heading) 0 else 1
+        val far = (first until STEPS step 2).fold(0f) { sum, step -> sum + PACE * ease(steps - step) }
+        val stepping = (steps.toInt() - first) % 2 == 0
+        return Foot(at = heading * (far - PACE), lift = if (stepping) LIFT * sin(steps % 1f * PI.toFloat()) else 0f)
+    }
+
+    private fun between(p: Float, goes: Float) = (foot(p, -1f, goes).at + foot(p, 1f, goes).at) / 2f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val p = progress(t)
-        val shuffling = shuffling(p)
-        val rest = 1f - shuffling
-        val step = wave(t, STEP) * shuffling
+        val rest = resting(p)
+        val goes = -humSide(v)
+        val left = foot(p, side = -1f, goes)
+        val right = foot(p, side = 1f, goes)
+        val between = between(p, goes)
+        // He waddles: his weight is over the foot that stays.
+        val weight = (left.lift - right.lift) / LIFT
         val shape = MoBodies.of(body)
         // Both mittens meet under his chin and draw the cape a little closer while he rests.
         val hold = MoArm(Offset(-(shape.shoulderHalf - 17f) + 3f * rest, shape.mouth.y + 22f - shape.shoulderY), bend = 0.4f)
@@ -339,9 +384,10 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
             leftArm = hold,
             rightArm = hold,
             armsInFront = true,
-            legs = MoLegs(MoLeg(lift = 3f * max(step, 0f), swing = 2f * max(step, 0f)), MoLeg(lift = 3f * max(-step, 0f), swing = 2f * max(-step, 0f))),
-            offset = Offset(3f * wave(t, 2f * STEP) * shuffling, -1.5f * abs(step)),
-            tilt = 2f * wave(t, 2f * STEP) * shuffling,
+            legs = MoLegs(MoLeg(left.lift, swing = between - left.at), MoLeg(right.lift, swing = right.at - between)),
+            offset = Offset(between, 0f),
+            hips = Offset(4f * weight, 0f),
+            tilt = 2.5f * weight,
             squash = idle.squash + 0.02f * rest,
             flare = -6f * rest,
         )
@@ -355,8 +401,9 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
         )
         val top = rig.body.shoulderY - 26f
         val collar = rig.body.mouth.y + 20f
-        // The hem trails the steps by a beat.
-        val swing = 5f * wave(t + 0.25f, STEP) * shuffling(p)
+        // The hem is where he was a beat ago, which for the first beat is the end of the loop before.
+        val goes = -humSide(v)
+        val swing = 1.6f * (between((p + 0.96f) % 1f, goes) - between(p, goes))
         // Two halves, each gathered in the mitten that has it, and the later one laps over the first.
         for (side in listOf(-1f, 1f)) {
             fun at(out: Float, y: Float) = Offset(CENTRE + side * out, y)
@@ -382,7 +429,7 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
 
         // A hummed note floats up beside his cheek while he stands still, clear of the eye.
         val side = humSide(v)
-        val rise = (p - 0.47f) / 0.24f
+        val rise = (p - HUM_FROM) / 0.24f
         if (rise in 0f..1f) {
             val colour = v.of(listOf(MoPropMoon, MoPropYellow, MoPropSky), salt = 4)
             val fade = colour.copy(alpha = ramp(rise, 0f, 0.15f) * (1f - ramp(rise, 0.7f, 1f)))
@@ -411,6 +458,9 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
     /** How far the mug travels to reach his lips, which sit lower on the low body. */
     private fun sipLift(body: MoBodyKind) = if (body == MoBodyKind.Low) 20f else 38f
 
+    /** How high the steam climbs: it is gone before it reaches his eye, which is closer to the mug on the low body. */
+    private fun steamHeight(body: MoBodyKind) = if (body == MoBodyKind.Low) 24f else 36f
+
     private fun handleSide(v: MoVariant) = v.side(salt = 2)
 
     private fun sip(p: Float) = sips.maxOf { c -> ramp(p, c - 0.07f, c - 0.02f) * (1f - ramp(p, c + 0.03f, c + 0.09f)) }
@@ -432,7 +482,7 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
         val drowse = drowse(p)
         val start = start(p)
         val side = handleSide(v)
-        val eye = if (sip > 0.5f) shutEye else MoEye(lidDrop = mix(lid(p), 0.08f, start), gaze = Offset(0f, 0.6f * (1f - start)), iris = mix(0.76f, 0.6f, start))
+        val eye = if (sip > 0.5f) shutEye else MoEye(lidDrop = mix(mix(lid(p), 0.95f, 2f * sip), 0.08f, start), gaze = Offset(0f, 0.6f * (1f - start)), iris = mix(0.76f, 0.6f, start))
         val shape = MoBodies.of(body)
         val hold = MoArm(Offset(30f * mugScale(body) - shape.shoulderHalf, mugY(body) + 2f - shape.shoulderY - sipLift(body) * sip), bend = 0.3f)
         val idle = moIdle(t, energy = 0.45f)
@@ -451,7 +501,9 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
             tilt = 2.5f * wave(t, 3.4f) * (1f - sip) * (1f - drowse) + side * 7f * drowse,
             flare = -6f * drowse + 6f * start,
             squash = idle.squash - 0.02f * drowse + 0.02f * start,
-            offset = Offset(0f, -2f * drowse - 3f * start),
+            // Drowsing he sinks into his legs, and the start brings him up on his toes.
+            hips = Offset(0f, 3f * drowse - 5f * start),
+            legs = MoLegs(MoLeg(roll = -22f * start), MoLeg(roll = -22f * start)),
             blinks = sip < 0.5f && start < 0.5f,
         )
     }
@@ -493,7 +545,8 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
         grippingMitten(rig, 1f)
 
         // Off the far end of the drink, beside his mouth and not over it.
-        steam(rim + Offset(-handleSide * width * 0.42f, -4f), t, strength = 1f - sip, height = 40f * scale)
+        // It sinks as the mug comes up, or it would cross his eye.
+        steam(rim + Offset(-handleSide * width * 0.42f, -4f), t, strength = 1f - sip, height = steamHeight(rig.body.kind) * (1f - 0.6f * sip))
     }
 
     override val sparkles get() = false

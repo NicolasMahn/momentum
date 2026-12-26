@@ -34,6 +34,8 @@ import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
+import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -157,6 +159,9 @@ private object ColdWindAndLeaves : MoAct("cold_wind_and_leaves", MoOccasion.Cold
     private const val GUST = 2.4f
     private const val CHECK = 0.8f
 
+    /** How long he takes to put a foot out, or to put it back. */
+    private const val STEP = 0.35f
+
     // Seconds into the beat at which the wind has died down enough (gust under 0.2) for tears; two
     // of them fit in the lull before it is back.
     private const val CRY_START = 2.2f
@@ -207,10 +212,19 @@ private object ColdWindAndLeaves : MoAct("cold_wind_and_leaves", MoOccasion.Cold
             armsInFront = true,
             sway = dir * 26f * push + wave(t, 0.23f) * 4f * gust,
             tilt = -dir * 4f * push,
-            offset = Offset(dir * 3f * gust, 0f),
+            hips = Offset(dir * 5f * gust, 0f),
+            legs = if (dir < 0f) MoLegs(left = bracing(t)) else MoLegs(right = bracing(t)),
             squash = -0.03f * gust,
             shake = wave(t, 0.11f) * (1.6f + 1.2f * gust),
         )
+    }
+
+    /** The foot on the lee side: it steps out as the wind gets hold of him and is back as it lets go. */
+    private fun bracing(t: Float): MoLeg {
+        val beat = beat(t)
+        val out = ease((beat - 0.25f) / STEP)
+        val back = ease((beat - (GUST - STEP)) / STEP)
+        return MoLeg(lift = 9f * sin(PI.toFloat() * (out - back)), swing = 13f * (out - back))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {

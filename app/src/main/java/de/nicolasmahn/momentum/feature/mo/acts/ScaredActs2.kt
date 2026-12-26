@@ -126,7 +126,9 @@ private object CoinTower : MoAct("scared_the_coin_tower", MoOccasion.Scared, int
             leftArm = if (s < 0f) hover else cheek,
             rightArm = if (s < 0f) cheek else hover,
             armsInFront = true,
-            tilt = s * 3f,
+            // He shrinks back as it comes at him, and goes after it as it leaves.
+            tilt = s * (3f - 2.5f * ease(toward)),
+            hips = Offset(-s * 6f * lean, 0f),
             // He stands well over, both to make room for the tower and because he wants no part of it.
             offset = Offset(-s * 38f, 0f),
             squash = idle.squash - 0.125f * max(0f, abs(lean) - 0.8f),
@@ -169,8 +171,8 @@ private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared)
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val b = MoBodies.of(body)
         val beat = beat(t, v)
-        // The mitten lies on the lower edge of the heart, and every thump knocks it away.
-        val pressed = chest(b, 1f) + Offset(15f + 5f * beat, 16f + 6f * beat)
+        // The mitten lies on the outer edge of the heart, and every thump knocks it away.
+        val pressed = chest(b, 1f) + Offset(21f + 5f * beat, 8f + 4f * beat)
         val clutch = MoArm(Offset(pressed.x - CENTRE - b.shoulderHalf, pressed.y - b.shoulderY), bend = 0.45f)
         val loose = MoArm(MoArm.Down.reach + Offset(wave(t, 0.12f), 0f), bend = 0.1f)
         val eye = MoEye(iris = 0.42f, scale = 1.05f + 0.03f * beat)
@@ -203,6 +205,8 @@ private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared)
         // Pink, because a red one is lost between his mitten and his flame. That he sweats says it is no crush.
         heart(at + Offset(0f, 4f), z + 1f, MoPropPinkDark)
         heart(at, z, MoPropPink)
+        // The mitten's own edge, or a mitten the colour of his fire is a bite out of the heart.
+        drawCircle(rig.palette.limbLedge, 13f, (if (s < 0f) rig.leftHand else rig.rightHand) + Offset(0f, 3.5f))
         grippingMitten(rig, s)
         coldSweat(if (s > 0f) rig.leftEye else rig.rightEye, -s, cycle(t, rate(v), offset = 0.3f))
         if (v.chance(70, salt = 4) && beat > 0.3f) {
@@ -228,6 +232,10 @@ private object TheCuckoo : MoAct("scared_the_cuckoo", MoOccasion.Scared) {
     // A second pop, so soon that he is barely back on the floor.
     private const val SECOND = 0.26f
 
+    // He leaves the floor a moment after the door opens: it takes that long to reach him.
+    private const val LEAPS = 0.02f
+    private const val LANDS = 0.16f
+
     private fun side(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
 
     private fun twice(v: MoVariant) = v.chance(30, salt = 4)
@@ -240,9 +248,8 @@ private object TheCuckoo : MoAct("scared_the_cuckoo", MoOccasion.Scared) {
         return if (twice(v)) max(pop(0f), pop(SECOND)) else pop(0f)
     }
 
-    // He leaves the floor a moment after the door opens: it takes that long to reach him.
     private fun hop(c: Float, v: MoVariant): Float {
-        fun leap(start: Float) = if (c - start in 0.02f..0.22f) sin((c - start - 0.02f) / 0.2f * PI.toFloat()) else 0f
+        fun leap(start: Float) = sin(((c - start - LEAPS) / (LANDS - LEAPS)).coerceIn(0f, 1f) * PI.toFloat())
         return if (twice(v)) max(leap(0f), 0.55f * leap(SECOND)) else leap(0f)
     }
 
@@ -251,11 +258,12 @@ private object TheCuckoo : MoAct("scared_the_cuckoo", MoOccasion.Scared) {
         val c = at(t)
         val late = if (twice(v)) SECOND else 0f
         val hop = hop(c, v)
-        fun flung(start: Float) = ease((c - start - 0.02f) / 0.05f) * (1f - ease((c - start - 0.2f) / 0.14f))
+        fun flung(start: Float) = ease((c - start - LEAPS) / 0.05f) * (1f - ease((c - start - LANDS) / 0.14f))
         val up = if (twice(v)) max(flung(0f), 0.7f * flung(SECOND)) else flung(0f)
         // Back on the floor he trembles with his eyes on the door, and lets go of it before the next pop.
-        val tense = ease((c - 0.2f - late) / 0.08f) * (1f - ease((c - 0.72f) / 0.14f))
-        val landing = (c - 0.22f - late).let { if (it in 0f..0.08f) sin(it / 0.08f * PI.toFloat()) else 0f }
+        val tense = ease((c - LANDS - late) / 0.08f) * (1f - ease((c - 0.72f) / 0.14f))
+        fun landed(start: Float) = sin(((c - start - LANDS) / 0.06f).coerceIn(0f, 1f) * PI.toFloat())
+        val landing = if (twice(v)) landed(0f) + 0.7f * landed(SECOND) else landed(0f)
 
         val arm = mix(
             mix(MoArm(Offset(-14f, 30f), bend = 0.5f), MoArm(Offset(-26f, 24f), bend = 0.5f), tense),
@@ -280,11 +288,12 @@ private object TheCuckoo : MoAct("scared_the_cuckoo", MoOccasion.Scared) {
             leftArm = arm,
             rightArm = arm,
             armsInFront = true,
-            legs = MoLegs(MoLeg(lift = 8f * hop, swing = 10f * hop), MoLeg(lift = 8f * hop, swing = 10f * hop)),
+            legs = MoLeg(lift = 8f * hop, swing = 10f * hop, roll = -24f * hop).let { MoLegs(it, it) },
             offset = Offset(-s * 6f * hop, -26f * hop),
+            hips = Offset(0f, 7f * landing),
             flare = 32f * hop,
             squash = idle.squash + 0.05f * hop - 0.06f * landing,
-            shake = wave(t, 0.06f) * 1.6f * tense * (1f - ease((c - 0.3f - late) / 0.4f)),
+            shake = wave(t, 0.06f) * 1.6f * tense * (1f - ease((c - LANDS - 0.08f - late) / 0.4f)),
             blinks = false,
         )
     }
@@ -352,7 +361,11 @@ private object Draught : MoAct("scared_draught", MoOccasion.Scared, intensity = 
         val shield = MoArm(Offset(28f, -50f - 8f * g), bend = 0.6f)
         // The other arm comes across his chest, below the mouth on either body.
         val across = MoArm(Offset(-60f, b.mouth.y + 30f - b.shoulderY), bend = 0.4f)
-        val windward = if (g > 0.5f) MoEye(shape = MoEyeShape.Shut) else MoEye(iris = 0.35f, lidDrop = 0.2f, gaze = Offset(-d * 0.6f, -0.1f))
+        val windward = if (g > 0.5f) {
+            MoEye(shape = MoEyeShape.Shut)
+        } else {
+            MoEye(open = 1f - 0.85f * ease((g - 0.25f) / 0.25f), iris = 0.35f, lidDrop = 0.2f, gaze = Offset(-d * 0.6f, -0.1f))
+        }
         val leeward = MoEye(iris = 0.3f, open = 0.6f + 0.4f * (1f - g), lidDrop = 0.35f * g, gaze = Offset(-d * 0.8f, -0.2f))
         val idle = moIdle(t, energy = 0.4f)
         return idle.copy(
@@ -511,14 +524,29 @@ private object BraveFace : MoAct("scared_brave_face", MoOccasion.Scared, intensi
         val c = cycle(t, period(v))
         val slip = ease((c - 0.6f) / 0.08f) * (1f - ease((c - 0.84f) / 0.05f))
         val lead = if (v.chance(50, salt = 4)) 1f else -1f
-        val knock = wave(t, 0.16f) * 3f * slip * lead
         // He catches himself and pulls the pose back on a little too hard.
         val pulledTogether = twitch(t, period(v), beat = 0.3f, offset = 0.13f)
         // The bend is what makes the pose read: it throws the elbow clear of his silhouette.
         val arm = mix(MoArm(Offset(-16f, 30f), bend = 1.35f), MoArm(Offset(6f, 38f), bend = 0.25f), slip)
         val eye = MoEye(iris = 0.62f - 0.2f * slip, gaze = if (v.chance(40, salt = 3)) Offset(0.6f, -0.2f) else Offset(0.15f, -0.1f))
         val idle = moIdle(t, energy = 0.8f)
-        val leg = MoLeg(swing = -6f * slip + knock)
+
+        // His feet creep together one after the other, toes in, knock against each other in turn, and
+        // stamp back out the way they came.
+        val knock = wave(t, 0.32f) * slip
+        fun leg(side: Float): MoLeg {
+            val wait = if (side == lead) 0f else 0.05f
+            val creep = ((c - 0.58f - wait) / 0.06f).coerceIn(0f, 1f)
+            val stamp = ((c - 0.82f - wait) / 0.05f).coerceIn(0f, 1f)
+            val turnedIn = ease(creep) - ease(stamp)
+            val up = max(0f, -side * knock)
+            return MoLeg(
+                lift = 5f * sin(creep * PI.toFloat()) + 12f * sin(stamp * PI.toFloat()) + 4f * up,
+                swing = 4f * turnedIn - 6f * up,
+                toe = side * (1f - 2f * turnedIn),
+                roll = -12f * up,
+            )
+        }
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -528,7 +556,8 @@ private object BraveFace : MoAct("scared_brave_face", MoOccasion.Scared, intensi
             leftArm = arm,
             rightArm = arm,
             armsInFront = true,
-            legs = MoLegs(leg, leg),
+            legs = MoLegs(leg(-1f), leg(1f)),
+            hips = Offset(2.5f * knock, 0f),
             squash = idle.squash + 0.025f * (1f - slip) - 0.03f * slip + 0.04f * pulledTogether,
             shake = wave(t, 0.07f) * 0.8f * slip,
         )
@@ -540,7 +569,8 @@ private object BraveFace : MoAct("scared_brave_face", MoOccasion.Scared, intensi
         // Down his temple on the side without the gloss, and gone before it reaches his eye. Beside or
         // below the eye it is a tear.
         val temple = rig.rightEye + Offset(27f, -84f + 44f * fall)
-        drop(temple, 10f, MoPropWater.copy(alpha = if (fall < 0.75f) ease(fall / 0.08f) else (1f - fall) * 4f))
+        // It dwindles and never fades: half gone over his fire, blue water is grey.
+        drop(temple, 10f * ease(fall / 0.08f) * ease((1f - fall) / 0.25f), MoPropWater)
     }
 }
 

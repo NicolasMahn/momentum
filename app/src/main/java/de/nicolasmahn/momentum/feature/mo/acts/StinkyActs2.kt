@@ -52,17 +52,18 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
-import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.sin
 
@@ -95,6 +96,12 @@ private fun MoPose.arms(s: Float, near: MoArm, far: MoArm): MoPose =
 
 private fun MoPose.legs(s: Float, near: MoLeg, far: MoLeg): MoPose =
     copy(legs = if (s > 0f) MoLegs(left = far, right = near) else MoLegs(left = near, right = far))
+
+/** A foot that has come [gone] of the way to a spot [swing] further out, in one step. */
+private fun stepping(gone: Float, swing: Float) = MoLeg(lift = 8f * upInAStep(gone), swing = swing * gone)
+
+/** How high a foot is that has come [gone] of its step: on the floor at 0 and 1, and highest halfway. */
+private fun upInAStep(gone: Float) = 4f * gone * (1f - gone)
 
 private fun DrawScope.heart(centre: Offset, size: Float, colour: Color) {
     val heart = Path().apply {
@@ -150,8 +157,9 @@ private object FlyThatFainted : MoAct("stinky_fly_that_fainted", MoOccasion.Stin
         val s = side(v)
         val awake = awake(v)
         val haze = haze(body, s)
-        // Beside his foot, not on it.
+        // Beside his foot, not on it. On its legs it stands higher than it lies on its back.
         val floor = Offset(CENTRE + 122f * s, FEET - 10f)
+        val standing = Offset(floor.x, FEET - 19f)
         return when {
             f < ARRIVED -> {
                 val k = f / ARRIVED
@@ -163,14 +171,17 @@ private object FlyThatFainted : MoAct("stinky_fly_that_fainted", MoOccasion.Stin
                 Offset(mix(haze.x, floor.x, k), mix(haze.y, floor.y, k * k))
             }
             f < awake -> floor
-            f < awake + FLIP -> floor + Offset(0f, -6f * sin((f - awake) / FLIP * PI.toFloat()))
+            f < awake + FLIP -> {
+                val k = (f - awake) / FLIP
+                mix(floor, standing, k) - Offset(0f, 14f * sin(k * PI.toFloat()))
+            }
             else -> {
                 // A dizzy curl that starts on the floor spot, widens, and drifts out. Low, because the
                 // next fly comes in at the height of his mouth.
                 val k = ((f - awake - FLIP) / (gone(v) - awake - FLIP)).coerceAtMost(1f)
                 val radius = 4f + 10f * k
                 val angle = k * 4f * PI.toFloat()
-                mix(floor, Offset(CENTRE + (EDGE - 6f) * s, FEET - 34f), ease(1.6f * k)) + Offset(s * sin(angle) * radius, (cos(angle) - 1f) * radius * 0.8f)
+                mix(standing, Offset(CENTRE + (EDGE - 18f) * s, FEET - 34f), ease(1.6f * k)) + Offset(s * sin(angle) * radius, (cos(angle) - 1f) * radius * 0.8f)
             }
         }
     }
@@ -270,14 +281,26 @@ private object FlyThatFainted : MoAct("stinky_fly_that_fainted", MoOccasion.Stin
     override val sparkles get() = false
 }
 
-/** A skunk at the edge thinks he smells wonderful and sends him hearts; he leans politely away. */
+/** A skunk at the edge thinks he smells wonderful and sends him hearts; he leans politely away, and shuffles after his lean. */
 private object SmittenSkunk : MoAct("stinky_smitten_skunk", MoOccasion.Stinky) {
+    private const val ROUND = 4f
+
+    /** How far his two steps take him from it. */
+    private const val ROOM = 9f
+
+    /** Where the skunk is in its round, which begins and ends with it furthest off. The first frame has it as close as it dares. */
+    private fun round(t: Float) = cycle(t, ROUND, offset = 0.46f)
+
     /** The skunk's half step closer and back, which his lean answers. */
-    private fun shuffle(t: Float) = pulse(t + 1f, 4f)
+    private fun shuffle(t: Float) = pulse(round(t), 1f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val u = shuffle(t)
+        val c = round(t)
+        // The foot away from it goes first and the other one follows; back again it is the other way round.
+        val far = ramp(c, 0.20f, 0.31f) - ramp(c, 0.84f, 0.95f)
+        val near = ramp(c, 0.33f, 0.44f) - ramp(c, 0.70f, 0.81f)
         val look = MoEye(gaze = Offset(0.95f * s, 0.3f), iris = 0.58f, scale = 1.05f)
         return moIdle(t, energy = 0.8f).copy(
             leftEye = look,
@@ -285,10 +308,11 @@ private object SmittenSkunk : MoAct("stinky_smitten_skunk", MoOccasion.Stinky) {
             brows = MoBrows(MoBrowKind.Worried, lift = 3f),
             mouth = MoMouth.Wavy,
             tilt = -s * (3f + 4f * u),
-            offset = Offset(-s * (9f + 5f * u), 0f),
+            offset = Offset(-s * 6f, 0f),
+            hips = Offset(-s * ROOM * (far + near) / 2f, 0f),
         )
             .arms(s, near = MoArm(Offset(22f, -12f - 6f * u), bend = 0.6f), far = MoArm.Down)
-            .legs(s, near = MoLeg(), far = MoLeg(swing = 4f * u))
+            .legs(s, near = stepping(near, -ROOM), far = stepping(far, ROOM))
     }
 
     private fun skunkX(t: Float, s: Float) = CENTRE + s * (126f - 8f * shuffle(t))
@@ -299,7 +323,7 @@ private object SmittenSkunk : MoAct("stinky_smitten_skunk", MoOccasion.Stinky) {
         val fur = MoPropGreyDark
         val x = skunkX(t, s)
         // Its feet only patter while it is actually moving.
-        val moving = abs(wave(t + 1f, 4f))
+        val moving = abs(wave(round(t), 1f))
         floorShadow(x, 28f, MoPropShadow)
 
         // The plume stands beside the body on the outer side, or the body would hide what makes it a skunk.
@@ -389,7 +413,7 @@ private object BrushOutOfReach : MoAct("stinky_brush_out_of_reach", MoOccasion.S
         val balancing = MoArm(Offset(30f, -16f - 8f * lunge), bend = 0.2f)
         val eye = MoEye(
             gaze = Offset(0.95f * s, 0.35f),
-            iris = if (lunge > 0.5f) 0.62f else 0.7f,
+            iris = 0.7f - 0.08f * lunge,
             lid = -0.35f * (1f - held),
         )
         return moIdle(t, energy = 0.8f).copy(
@@ -402,11 +426,13 @@ private object BrushOutOfReach : MoAct("stinky_brush_out_of_reach", MoOccasion.S
                 else -> MoMouth.Frown(9f)
             },
             tilt = s * (6f * stretch + 2f * lunge),
-            offset = Offset(-s * (34f - 4f * lunge), 0f),
+            offset = Offset(-s * 34f, 0f),
+            hips = Offset(s * (3f * held + 4f * lunge), -4f * lunge),
             squash = -0.03f * sigh,
         )
             .arms(s, near = mix(MoArm.Down, reaching, held), far = mix(MoArm.Down, balancing, held))
-            .legs(s, near = MoLeg(), far = MoLeg(lift = 12f * held, swing = 7f * held))
+            // All of him is on the one foot, and up on its toes for every try.
+            .legs(s, near = MoLeg(roll = -18f * lunge), far = MoLeg(lift = 12f * held + 3f * lunge, swing = 7f * held, roll = -20f * held))
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
@@ -461,7 +487,7 @@ private object FlowerLeansAway : MoAct("stinky_flower_leans_away", MoOccasion.St
         val base = moIdle(t, energy = 0.8f).copy(
             tilt = s * 8f * lean,
             offset = Offset(-s * 34f, 0f),
-        )
+        ).legs(s, near = MoLeg(), far = MoLeg(roll = -18f * lean))
         return when {
             // Still smiling at the scent with his eyes shut when the flower has long gone under.
             p < 0.38f -> base.eyes(MoEye(shape = MoEyeShape.Happy)).copy(
@@ -536,70 +562,104 @@ private object FlowerLeansAway : MoAct("stinky_flower_leans_away", MoOccasion.St
 
 /** A cloud of his own smell hangs beside his flame; he sidesteps away from it, and it drifts after him. */
 private object CloudFollowsHim : MoAct("stinky_cloud_follows_him", MoOccasion.Stinky, intensity = MoIntensity.Mild) {
-    private const val STEP = 26f
+    private const val ROUND = 6f
+
+    /** How long he takes to cross, and in how many steps or hops. He rests for the remainder of each half round. */
+    private const val CROSSING = 1.3f
+    private const val STEPS = 2
+
+    /** How far from the middle he rests, on either side of it. */
+    private const val ASIDE = 26f
 
     /** Where the cloud rests beside him, as a distance from his middle. */
     private const val BESIDE = 102f
 
-    /** Positive while he crosses away from the cloud, negative on the way back; he rests beyond +-0.55. */
-    private fun stride(t: Float) = wave(t + 0.55f, 6f)
+    /** How much closer than it rests a cloud lets him come before he shoves it along. */
+    private const val GIVE = 8f
 
-    /** Where he stands, as steps away from the cloud's side: he rests at each end and crosses in a second. */
-    private fun away(t: Float) = STEP * (2f * ease(0.5f + 0.9f * stride(t)) - 1f)
+    /** A round begins as he sets off, away from the cloud. The first frame has him just arrived there. */
+    private fun round(t: Float) = cycle(t, ROUND, offset = 0.225f)
+
+    /** How much of the way across is behind him: 0 on the cloud's side, 1 clear of it. */
+    private fun across(t: Float): Float {
+        val into = round(t) * ROUND
+        return (into / CROSSING).coerceAtMost(1f) - ((into - ROUND / 2f) / CROSSING).coerceIn(0f, 1f)
+    }
+
+    /** A spot [share] of the way across, as its distance from the middle, away from the cloud. */
+    private fun spot(share: Float) = ASIDE * (2f * share - 1f)
 
     private fun lagOf(v: MoVariant) = v.between(0.7f, 1.1f, salt = 2)
 
-    /**
-     * Where a thing that follows him sits in the frame: beside the spot he stood on [lag] seconds
-     * ago. Written in frame coordinates, so however far he steps it stays inside the view box.
-     */
-    private fun trailing(t: Float, lag: Float, rest: Float) =
-        (rest - away(t - lag)).coerceIn(rest - STEP, rest + STEP)
+    /** Where a thing that follows him is, from the middle: beside the spot he was on [lag] seconds ago. */
+    private fun trailing(t: Float, lag: Float, rest: Float) = rest - spot(ease(across(t - lag)))
+
+    private fun hops(v: MoVariant) = v.chance(50, salt = 4)
+
+    /** One moment of his crossing: how far each foot has come, how high each is, and how far he is up in a hop. */
+    private class Crossing(val far: Float, val near: Float, val farUp: Float = 0f, val nearUp: Float = 0f, val hop: Float = 0f, val crouch: Float = 0f) {
+        val body = (far + near) / 2f
+    }
+
+    private fun crossing(t: Float, v: MoVariant): Crossing {
+        val steps = across(t) * STEPS
+        val done = floor(steps).coerceAtMost(STEPS - 1f)
+        val step = steps - done
+        if (hops(v)) {
+            val air = ((step - 0.24f) / 0.52f).coerceIn(0f, 1f)
+            val place = (done + air) / STEPS
+            return Crossing(place, place, hop = sin(air * PI.toFloat()), crouch = bump(step, 0f, 0.34f) + bump(step, 0.66f, 1f))
+        }
+        // Away from the cloud the far foot goes first and the near one closes up to it. The way back
+        // is the same steps in reverse, so there the near one goes first.
+        val far = ease(step * 2f)
+        val near = ease(step * 2f - 1f)
+        return Crossing((done + far) / STEPS, (done + near) / STEPS, farUp = upInAStep(far), nearUp = upInAStep(near))
+    }
 
     /** How far the cloud is from him now. Larger than [BESIDE] means it is still catching up. */
-    private fun apart(t: Float, v: MoVariant) = trailing(t, lagOf(v), BESIDE) + away(t)
+    private fun apart(t: Float, v: MoVariant) = trailing(t, lagOf(v), BESIDE) + spot(crossing(t, v).body)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
-        val moving = 1f - ramp(abs(stride(t)), 0.45f, 0.6f)
-        val hops = v.chance(50, salt = 4)
+        val now = crossing(t, v)
         val hopeful = apart(t, v) > BESIDE + 3f
-        // Just before he sets off again he checks where he could go.
-        val planning = cycle(t, 6f, offset = 0.55f / 6f) in 0.82f..0.91f
-        val look = when {
-            planning -> MoEye(gaze = Offset(-0.8f * s, 0.1f))
-            hopeful -> MoEye(gaze = Offset(0.6f * s, -0.8f))
-            else -> MoEye(gaze = Offset(0.8f * s, -0.7f), lidDrop = 0.25f)
-        }
+        // Just before he sets off again he checks where he could go, and is all for it until the gap opens.
+        val glance = ramp(round(t), 0.89f, 0.91f) * (1f - ramp(round(t), 0.98f, 1f))
+        val keen = hopeful || round(t) !in 0.04f..0.9f
+        val atCloud = if (hopeful) Offset(0.6f * s, -0.8f) else Offset(0.8f * s, -0.7f)
+        val look = MoEye(gaze = mix(atCloud, Offset(-0.8f * s, 0.1f), glance), lidDrop = if (keen) 0f else 0.25f)
         val arm = if (hopeful) MoArm.Down else MoArm(MoArm.Down.reach + Offset(0f, 4f), MoArm.Down.bend)
-        return moIdle(t).copy(
+        val spread = ASIDE * (now.far - now.near)
+        val toes = -26f * now.hop
+        val idle = moIdle(t)
+        return idle.copy(
             leftEye = look,
             rightEye = look,
-            brows = if (hopeful || planning) MoBrows(MoBrowKind.Raised, lift = 3f) else MoBrows(MoBrowKind.Flat),
+            brows = if (keen) MoBrows(MoBrowKind.Raised, lift = 3f) else MoBrows(MoBrowKind.Flat),
             mouth = if (hopeful) MoMouth.Smile(10f, 6f) else MoMouth.Flat(10f),
             leftArm = arm,
             rightArm = arm,
-            legs = if (hops) MoLegs() else MoLegs(
-                MoLeg(lift = 7f * moving * twitch(t, 0.4f, beat = 0.2f)),
-                MoLeg(lift = 7f * moving * twitch(t, 0.4f, beat = 0.2f, offset = 0.5f)),
-            ),
-            offset = Offset(-s * away(t), if (hops) -6f * moving * abs(wave(t, 0.4f)) else 0f),
-        )
+            offset = Offset(-s * spot(now.body), -14f * now.hop),
+            squash = idle.squash + 0.04f * now.hop - 0.07f * now.crouch,
+        ).legs(s, near = MoLeg(8f * now.nearUp, swing = spread, roll = toes), far = MoLeg(8f * now.farUp, swing = spread, roll = toes))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
         val size = v.between(19f, 25f, salt = 5)
-        // He is drawn shifted by his sidestep, so it is taken back out: the cloud keeps its own place.
-        val apart = apart(t, v)
+        val pose = pose(t, v, rig.body.kind)
+        val him = spot(crossing(t, v).body)
+        // It hangs in the still world whatever he does, until he walks into it and shoves it along.
+        fun hanging(lag: Float, rest: Float, y: Float) =
+            pose.fromWorld(Offset(CENTRE + s * max(trailing(t, lag, rest), rest - GIVE - him), y), rig.body)
         // Beside a shoulder tongue on either body, near his face, never as high as his tip.
-        val height = rig.body.top + if (rig.body.kind == MoBodyKind.Tall) 116f else 96f
-        val centre = Offset(CENTRE + s * max(apart, BESIDE - 8f), height + 3f * wave(t, 2.1f))
-        val bumped = ((BESIDE - 8f - apart) / 6f).coerceIn(0f, 1f)
+        val height = rig.body.top + (if (rig.body.kind == MoBodyKind.Tall) 116f else 96f) + 3f * wave(t, 2.1f)
+        val centre = hanging(lagOf(v), BESIDE, height)
+        val bumped = ((BESIDE - GIVE - apart(t, v)) / 6f).coerceIn(0f, 1f)
         if (v.chance(35, salt = 3)) {
             // On some days a small one trots after the big one.
-            val tail = trailing(t, 2f * lagOf(v), BESIDE + 14f) + away(t)
-            stinkCloud(Offset(CENTRE + s * tail, centre.y + 26f), size * 0.42f, t + 1f)
+            stinkCloud(hanging(2f * lagOf(v), BESIDE + 14f, height + 26f), size * 0.42f, t + 1f)
         }
         withTransform({ scale(1f - 0.1f * bumped, 1f + 0.06f * bumped, centre) }) {
             stinkLines(centre - Offset(0f, size * 0.95f), t, height = 34f, strands = 2 + v.pick(2, salt = 3), gap = 13f)

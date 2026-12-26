@@ -63,10 +63,11 @@ import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
-import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stance
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -261,7 +262,9 @@ private object SunflowerSun : MoAct("happy_sunflower_sun", MoOccasion.Happy, int
             // His tip barely follows the lean: at full sway it would hide the flower's face.
             sway = idle.sway + side * 2f * lean,
             tilt = side * 3f * lean,
-            offset = Offset(side * 4f * lean, 0f),
+            // The heel his weight has left comes up.
+            legs = MoLegs(MoLeg(roll = -14f * max(0f, side * lean)), MoLeg(roll = -14f * max(0f, -side * lean))),
+            hips = Offset(side * 4f * lean, 0f),
             flare = 6f * max(0f, lean),
         )
     }
@@ -333,6 +336,7 @@ private object TippyTaps : MoAct("happy_tippy_taps", MoOccasion.Happy) {
         val shape = MoBodies.of(body)
         val chin = shape.mouth.y + 8f - shape.shoulderY
         val tucked = MoArm(Offset(-34f, chin - 2f * abs(step) * tapping - 3f * hold), bend = 0.6f)
+        fun tap(up: Float) = MoLeg(lift = 12f * up * tapping, roll = -16f * up * tapping)
         return moIdle(t, energy = 1.6f).copy(
             // The low body keeps the cold at his feet, however happy he is.
             palette = MoPalettes.Golden.takeIf { body == MoBodyKind.Tall && v.chance(25, salt = 4) },
@@ -343,8 +347,9 @@ private object TippyTaps : MoAct("happy_tippy_taps", MoOccasion.Happy) {
             leftArm = tucked,
             rightArm = tucked,
             armsInFront = true,
-            legs = MoLegs(MoLeg(lift = 12f * max(0f, -step) * tapping), MoLeg(lift = 12f * max(0f, step) * tapping)),
-            offset = Offset(0f, -2.5f * abs(step) * tapping),
+            legs = MoLegs(tap(max(0f, -step)), tap(max(0f, step))),
+            // Over the foot that is down, and a little up with every tap.
+            hips = Offset(-2.5f * step, -2.5f * abs(step)) * tapping,
             squash = 0.012f * wave(t, STEP / 2f) * tapping + 0.03f * hold,
             flare = 12f * hold,
             shake = wave(t, 0.05f) * 1.4f * hold,
@@ -355,13 +360,16 @@ private object TippyTaps : MoAct("happy_tippy_taps", MoOccasion.Happy) {
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val tapping = 1f - hold(t, v)
         val lead = lead(v)
-        // Each foot comes down half a step after the other, and kicks up a little dust as it lands.
+        val pose = pose(t, v, rig.body.kind)
+        val stance = stance(rig.body, pose)
+        // Each foot comes down half a step after the other, and kicks a little dust up past its toes as it lands.
         val beat = cycle(t + STEP / 4f, STEP)
         for (side in listOf(-1f, 1f)) {
-            val foot = if (side < 0f) rig.leftFoot else rig.rightFoot
+            val foot = if (side < 0f) stance.left else stance.right
             val since = if (side == lead) (beat + 0.5f).mod(1f) else beat
-            val at = Offset(foot.x + side * (18f + 16f * since), FEET - 4f - 7f * since)
-            puff(at, 11f * (1f - since), MoPropSand.copy(alpha = 0.6f * (1f - since) * tapping))
+            val from = pose.fromWorld(Offset(foot.at.x + side * 22f, FEET - 5f), rig.body)
+            val to = pose.fromWorld(Offset(foot.at.x + side * 38f, FEET - 24f), rig.body)
+            puffAway(from, to, since, size = 7f, MoPropSand.copy(alpha = 0.6f * tapping))
         }
     }
 }
@@ -457,7 +465,7 @@ private object SeriousTriangle : MoAct("happy_serious_triangle", MoOccasion.Happ
     override val sparkles get() = false
 }
 
-/** A kite tugs high in the corner, and every gust pulls him and his whole flame a little its way. */
+/** A kite tugs high in the corner, and every gust all but lifts him off his feet and streams his whole flame its way. */
 private object FlyingAKite : MoAct("happy_flying_a_kite", MoOccasion.Happy) {
     private fun side(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
 
@@ -472,19 +480,20 @@ private object FlyingAKite : MoAct("happy_flying_a_kite", MoOccasion.Happy) {
         val idle = moIdle(t)
         val string = MoArm(Offset(21f + 6f * pull, -58f - 6f * pull), bend = 0.25f)
         val balance = MoArm(Offset(46f, 4f + 8f * pull), bend = 0.2f)
-        // The foot away from the kite comes off the floor as he is pulled over.
-        val lifted = MoLeg(lift = 4f * pull)
+        // It pulls him up on the toes of the foot under the kite, and the other one off the floor.
+        val tiptoe = MoLeg(roll = -22f * pull)
+        val dangling = MoLeg(lift = 9f * pull, swing = 9f * pull, roll = -16f * pull)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             mouth = MoMouth.Grin(open = 0.6f + 0.3f * gust),
             leftArm = if (side < 0f) string else balance,
             rightArm = if (side > 0f) string else balance,
-            legs = MoLegs(left = if (side > 0f) lifted else MoLeg(), right = if (side < 0f) lifted else MoLeg()),
+            legs = MoLegs(left = if (side > 0f) dangling else tiptoe, right = if (side < 0f) dangling else tiptoe),
             // The wind that carries the kite streams his flame the same way.
             sway = idle.sway + side * (6f + 10f * pull),
             tilt = side * (1.5f + 3f * pull),
-            offset = Offset(side * 5f * pull, 0f),
+            hips = Offset(side * 9f * pull, -6f * pull),
             flare = 4f * pull,
         )
     }

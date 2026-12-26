@@ -1,10 +1,12 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
@@ -32,6 +34,7 @@ import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
+import de.nicolasmahn.momentum.feature.mo.FOOTING
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
@@ -63,6 +66,10 @@ import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -116,10 +123,13 @@ private object NoddingOff : MoAct("sleepy_nodding_off", MoOccasion.Sleepy) {
         )
         val idle = moIdle(t, energy = 0.5f)
         val propped = v.chance(35, salt = 4)
-        val prop = if (propped) ramp(nod, 0.05f, 0.25f) else 0f
+        // On the clock and not on the nod: a false dip would throw the mitten up and let it drop.
+        val prop = if (propped) ramp(p, 0.08f, 0.20f) * (1f - ramp(p, SINK_END, SINK_END + 0.025f)) else 0f
         // Out on the edge of his face: beside the eye, below it, and far enough that the mitten
         // breaks his outline instead of sitting orange on orange inside it.
-        val onCheek = mix(MoArm.Down, MoArm(Offset(14f, -28f), bend = 0.6f), prop).copy(warm = prop)
+        val onCheek = swung(MoArm.Down, MoArm(Offset(14f, -28f), bend = 0.6f), prop).copy(warm = prop)
+        // Asleep he hangs over one leg and the other foot tips up. The jerk has him off the floor, toes last.
+        fun leg(on: Float) = MoLeg(roll = (if (on == side) 0f else 22f * ramp(nod, 0.6f, 1f)) * (1f - jerk) - 36f * jerk)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -134,12 +144,13 @@ private object NoddingOff : MoAct("sleepy_nodding_off", MoOccasion.Sleepy) {
             rightArm = if (side > 0f) onCheek else MoArm.Down,
             // For the whole loop on a propped day: switching layers as the mitten rises would pop.
             armsInFront = propped,
-            tilt = side * (2f + 15f * nod),
-            sway = idle.sway + side * 24f * nod,
+            legs = MoLegs(leg(-1f), leg(1f)),
+            tilt = side * (2f + (FOOTING - 2f) * nod),
+            sway = idle.sway + side * 28f * nod,
             flare = -14f * nod + 12f * jerk,
             squash = idle.squash - 0.05f * nod + 0.04f * jerk,
-            // The squash sinks his head. The offset keeps the low foot planted as he tilts.
-            offset = Offset(0f, -9f * nod - 8f * jerk),
+            offset = Offset(0f, -16f * jerk),
+            hips = Offset(0f, -6f * nod),
             blinks = alert < 0.1f,
         )
     }
@@ -182,7 +193,7 @@ private object CandleHolderBed : MoAct("sleepy_candle_holder_bed", MoOccasion.Sl
             flare = v.between(-34f, -24f, salt = 4) + 8f * breath,
             squash = 0.02f * breath - 0.01f,
             tilt = 2f + 3f * squirm * sin(t * 9f + 1f),
-            offset = Offset(4f * squirm * sin(t * 9f), 0f),
+            hips = Offset(4f * squirm * sin(t * 9f), 0f),
             blinks = false,
         )
     }
@@ -216,11 +227,9 @@ private object CandleHolderBed : MoAct("sleepy_candle_holder_bed", MoOccasion.Sl
 
 /** Sheep hop a tiny fence at his feet, and his lids sink a little further with every landing. */
 private object CountingSheep : MoAct("sleepy_counting_sheep", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
-    private const val CROSSING = 6f
-    // A full-size sheep is about 31 wide either side of its middle, and the visible box ends at -45 and 275.
-    private const val FROM = -40f
-    private const val TRAVEL = 310f
-    private const val HOP_FROM = 60f
+    /** The line of sheep repeats after so many seconds, in which it has moved on by [LINE]. */
+    private const val ROUND = 6f
+    private const val LINE = 310f
     private const val HOP_WIDTH = 110f
     private const val HOP_HEIGHT = 26f
     private const val GROUND = 404f
@@ -228,29 +237,29 @@ private object CountingSheep : MoAct("sleepy_counting_sheep", MoOccasion.Sleepy,
     // As big as they can be while the top of a hop still passes under the low body's mouth.
     private const val SHEEP_SCALE = 1.4f
 
+    /** From the middle of a sheep to its nose: this far outside the picture, none of it shows. */
+    private const val HALF_A_SHEEP = 32f
+
     private fun dir(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
     private fun count(v: MoVariant) = 2 + v.pick(2, salt = 2)
+    private fun gap(v: MoVariant) = LINE / count(v)
 
-    // Sheep 0 starts half way across, which is the top of its hop over the fence.
-    private fun along(t: Float, v: MoVariant, index: Int) = cycle(t, CROSSING, offset = 0.5f + index.toFloat() / count(v))
+    /** How far the line has come. Sheep 0 is on top of its hop over the fence at 0, and the others follow a [gap] apart. */
+    private fun gone(t: Float) = LINE * cycle(t, ROUND)
 
-    private fun x(along: Float, dir: Float) = if (dir > 0f) FROM + TRAVEL * along else FROM + TRAVEL * (1f - along)
-
-    private fun hop(x: Float): Float {
-        val over = (x - HOP_FROM) / HOP_WIDTH
-        return if (over in 0f..1f) sin(over * PI.toFloat()) else 0f
-    }
+    /** How high a sheep is that is this far [past] the fence. */
+    private fun hop(past: Float): Float = if (abs(past) < HOP_WIDTH / 2f) cos(past / HOP_WIDTH * PI.toFloat()) else 0f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val dir = dir(v)
-        val n = count(v)
-        val watched = (0 until n).map { x(along(t, v, it), dir) }.minBy { abs(it - CENTRE) }
-        // The share of the crossing at which a sheep touches down, the same in either direction.
-        val landing = (HOP_FROM + HOP_WIDTH - FROM) / TRAVEL
-        val since = (n * (t / CROSSING + 0.5f - landing)).mod(1f)
+        val gap = gap(v)
+        // From one sheep over the fence, at 0, to the next one there, at 1. Half way he looks back for it.
+        val between = (gone(t) / gap).mod(1f)
+        val watched = gap * (between - ramp(between, 0.44f, 0.56f))
+        val over = max(hop(gap * between), hop(gap * (between - 1f)))
+        val since = (between - HOP_WIDTH / 2f / gap).mod(1f)
         val dip = if (since < 0.08f) ease(since / 0.08f) else 1f - ease((since - 0.08f) / 0.6f)
         val eye = MoEye(
-            gaze = Offset(((watched - CENTRE) / 150f).coerceIn(-1f, 1f), 0.95f - 0.35f * hop(watched)),
+            gaze = Offset((dir(v) * watched / 150f).coerceIn(-1f, 1f), 0.95f - 0.35f * over),
             lidDrop = 0.45f + 0.3f * dip,
         )
         return moIdle(t, energy = 0.5f).copy(
@@ -262,9 +271,10 @@ private object CountingSheep : MoAct("sleepy_counting_sheep", MoOccasion.Sleepy,
         )
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+    override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
         val dir = dir(v)
         val n = count(v)
+        val gap = gap(v)
         val (wood, woodLedge) = v.of(listOf(MoPropWood to MoPropWoodDark, MoPropCream to MoPropGrey), salt = 3)
         val dark = if (v.chance(40, salt = 4)) n - 1 else -1
         // Never sheep 0: that is the one over the fence at t = 0, and the still frame wants it whole.
@@ -279,36 +289,41 @@ private object CountingSheep : MoAct("sleepy_counting_sheep", MoOccasion.Sleepy,
             limb(Offset(CENTRE - 33f, rail), Offset(CENTRE + 33f, rail), wood, 5f)
         }
 
-        for (index in 0 until n) {
-            val along = along(t, v, index)
-            // They grow out of nothing at the edges, slowly enough to stay inside the box, so the wrap can never show.
-            val size = SHEEP_SCALE * (if (index == lamb) 0.6f else 1f) * ramp(along, 0f, 0.10f) * (1f - ramp(along, 0.90f, 1f))
-            if (size <= 0.01f) continue
-            val x = x(along, dir)
-            val wool = if (index == dark) MoPropGreyDark else MoPropCream
-            val skin = if (index == dark) MoPropCream else MoPropCharcoal
-            sheep(t + index * 0.11f, x, hop(x), dir, size, wool, skin)
+        val gone = gone(t)
+        val outside = max(CENTRE - picture.left, picture.right - CENTRE) + HALF_A_SHEEP
+        clipRect(picture.left, picture.top, picture.right, picture.bottom) {
+            for (place in ceil((gone - outside) / gap).toInt()..floor((gone + outside) / gap).toInt()) {
+                val index = place.mod(n)
+                val size = SHEEP_SCALE * if (index == lamb) 0.6f else 1f
+                val wool = if (index == dark) MoPropGreyDark else MoPropCream
+                val skin = if (index == dark) MoPropCream else MoPropCharcoal
+                sheep(past = gone - place * gap, dir, size, wool, skin)
+            }
         }
     }
 
-    private fun DrawScope.sheep(t: Float, x: Float, hop: Float, dir: Float, size: Float, wool: Color, skin: Color) {
+    private fun DrawScope.sheep(past: Float, dir: Float, size: Float, wool: Color, skin: Color) {
+        val x = CENTRE + dir * past
+        val hop = hop(past)
+        val air = ease(hop / 0.3f)
+        // How far through the jump it is, counted from take-off.
+        val through = (past / HOP_WIDTH + 0.5f).coerceIn(0f, 1f)
+        // A leg swings 4 either way, so a stride takes it 16 along.
+        val stride = past / size / 16f * 2f * PI.toFloat()
         floorShadow(x, 17f * size * (1f - 0.4f * hop), MoPropShadow)
-        val air = if (hop > 0f) 1f else 0f
-        // How far through the jump he is, counted from take-off, whichever way the line runs.
-        val over = ((x - HOP_FROM) / HOP_WIDTH).coerceIn(0f, 1f)
-        val through = if (dir > 0f) over else 1f - over
         withTransform({
             translate(0f, -HOP_HEIGHT * hop)
             scale(size, size, Offset(x, FEET - 3f))
             // Nose up on the way over, nose down on the way back to the grass.
             rotate(-dir * 14f * sin(through * 2f * PI.toFloat()), Offset(x, GROUND))
         }) {
-            val body = Offset(x, GROUND - 2f * abs(wave(t, 0.3f)) * (1f - air))
+            val body = Offset(x, GROUND - 2f * abs(sin(stride)) * (1f - air))
             for ((legX, lead) in listOf(-9f to -1f, -4f to 1f, 4f to -1f, 9f to 1f)) {
                 // Trotting on the ground; in the air the front pair reaches forward and the back pair trails.
-                val trot = lead * 4f * wave(t, 0.3f) * (1f - air)
-                val leap = (if (legX * dir > 0f) 1f else -1f) * dir * 7f * hop
-                limb(body + Offset(legX, 8f), Offset(x + legX + trot + leap, FEET - 3f - 4f * hop), skin, 3.5f)
+                val trot = dir * lead * 4f * sin(stride) * (1f - air)
+                val step = 3f * max(lead * cos(stride), 0f) * (1f - air)
+                val leap = (if (legX > 0f) 1f else -1f) * 7f * hop
+                limb(body + Offset(legX, 8f), Offset(x + legX + trot + leap, FEET - 3f - step - 4f * hop), skin, 3.5f)
             }
             puff(body, 15f, wool)
             drawCircle(wool, 5f, body + Offset(-dir * 15f, -2f))
@@ -462,7 +477,7 @@ private object SleepyCatchingYawn : MoAct("sleepy_catching_yawn", MoOccasion.Sle
             tear = if (left == tearOnLeft) tear else null,
         )
         // High and wide of his own silhouette: an arm reaching straight up would be orange on orange.
-        val stretch = mix(MoArm.Down, MoArm(Offset(40f, -76f), bend = 0.25f), yawn)
+        val stretch = swung(MoArm.Down, MoArm(Offset(40f, -76f), bend = 0.25f), yawn)
         // Some days only the arm away from the sleeper goes up, and the other mitten goes to his hip.
         val oneArmed = v.chance(40, salt = 3)
         val lazy = if (oneArmed) mix(MoArm.Down, MoArm.Hip, yawn) else stretch
@@ -477,6 +492,9 @@ private object SleepyCatchingYawn : MoAct("sleepy_catching_yawn", MoOccasion.Sle
             },
             leftArm = if (side < 0f) lazy else stretch,
             rightArm = if (side > 0f) lazy else stretch,
+            // The stretch goes all the way through him, up on his toes.
+            legs = MoLeg(roll = -28f * yawn).let { MoLegs(it, it) },
+            hips = Offset(0f, -8f * yawn),
             flare = 16f * yawn,
             squash = 0.05f * yawn - 0.01f,
             tilt = -side * 2f * yawn,
@@ -551,8 +569,7 @@ private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sl
         val peeking = MoEye(lidDrop = mix(0.6f, 0.35f, up) + heavier, gaze = Offset(0f, mix(0.8f, 1f, up)))
         val drooping = MoEye(lidDrop = mix(0.6f, 0.78f, up) + heavier, gaze = Offset(0f, mix(0.8f, 1f, up)))
         val wiggle = ramp(up, 0.5f, 1f)
-        fun leg(big: Boolean, phase: Float) =
-            MoLeg(swing = (if (big) 8f else 4f) * wiggle * wave(t + phase, 0.4f))
+        fun leg(big: Boolean, phase: Float) = MoLeg(roll = (if (big) 30f else 14f) * wiggle * pulse(t + phase, 0.5f))
         val onTheEdge = MoArm(Offset(-22f, top(body, up) - MoBodies.of(body).shoulderY), bend = 0.5f)
         return moIdle(t, energy = 0.5f).copy(
             leftEye = if (leftFoot) peeking else drooping,

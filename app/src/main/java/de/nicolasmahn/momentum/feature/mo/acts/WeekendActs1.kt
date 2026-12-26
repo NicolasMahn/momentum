@@ -80,6 +80,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -214,7 +215,7 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
         val eye = if (glee > 0.5f && p < 0.88f) {
             MoEye(shape = MoEyeShape.Happy)
         } else {
-            MoEye(gaze = Offset(s * (0.9f - 0.4f * k), 0f), iris = 0.76f - 0.34f * k, scale = 1f + 0.12f * k, lidDrop = 0.3f * lean)
+            MoEye(gaze = Offset(s * (0.9f - 0.4f * k), 0f), iris = 0.76f - 0.34f * k, scale = 1f + 0.12f * k, lidDrop = 0.3f * lean * (1f - k))
         }
         val free = mix(gripping, MoArm(Offset(40f, -40f), bend = 0.3f), k)
         val idle = moIdle(t, energy = 1.1f)
@@ -229,8 +230,8 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
             legs = MoLegs(MoLeg(lift = 8f * k), MoLeg(lift = 8f * k)),
             sway = idle.sway + wave(t, 0.09f) * 5f * ring,
             flare = 26f * k,
-            squash = idle.squash + 0.04f * k,
-            offset = Offset(-s * 4f * k, -v.between(12f, 20f, salt = 4) * k - 3f * glee * pulse(t, 0.24f)),
+            squash = idle.squash + 0.04f * k + 0.02f * glee * pulse(t, 0.24f),
+            offset = Offset(-s * 4f * k, -v.between(12f, 20f, salt = 4) * k),
             tilt = s * 1.5f * lean + glee * wave(t, 0.35f) * 2.5f,
             blinks = k < 0.05f,
         )
@@ -297,14 +298,39 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
 private object WeekendSunflower : MoAct("weekend_sunflower_thinks_he_is_the_sun", MoOccasion.Weekend, intensity = MoIntensity.Mild) {
     private const val PERIOD = 6.4f
 
+    /** How far he goes from it, and in how many sidesteps. */
+    private const val DISTANCE = 33f
+    private const val STEPS = 2
+
     /** 0 while they rest together, 1 while he holds himself away, and it rests at both ends. */
     private fun away(t: Float) = ease((pulse(t, PERIOD) - 0.25f) / 0.5f)
+
+    /** How much of the way he has walked, over the same moments in which [away] turns from 0 to 1 and back. */
+    private fun walked(t: Float): Float {
+        val c = cycle(t, PERIOD)
+        return ((if (c < 0.5f) c - 1f / 6f else 5f / 6f - c) * 6f).coerceIn(0f, 1f)
+    }
+
+    /** One of his feet: how much of the way it has [come], and how far [up] it is in the middle of a step. */
+    private class Foot(val come: Float, val up: Float)
+
+    /** The far foot takes the first half of every sidestep and the near one follows in the second. */
+    private fun foot(walked: Float, near: Boolean): Foot {
+        val step = (walked * STEPS).toInt().coerceAtMost(STEPS - 1)
+        val q = ((walked * STEPS - step) * 2f - if (near) 1f else 0f).coerceIn(0f, 1f)
+        return Foot(come = (step + ease(q)) / STEPS, up = sin(q * PI.toFloat()))
+    }
 
     private fun potSide(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = potSide(v)
         val a = away(t)
+        val far = foot(walked(t), near = false)
+        val near = foot(walked(t), near = true)
+        val between = (far.come + near.come) / 2f
+        val farLeg = MoLeg(lift = 8f * far.up, swing = DISTANCE * (far.come - between))
+        val nearLeg = MoLeg(lift = 8f * near.up, swing = DISTANCE * (between - near.come))
         val idle = moIdle(t, energy = 0.8f)
         val eye = if (a > 0.12f) MoEye(gaze = Offset(s * 0.9f, -0.15f)) else MoEye(shape = MoEyeShape.Happy)
         val lowered = span(a, 0.05f, 0.20f)
@@ -318,17 +344,19 @@ private object WeekendSunflower : MoAct("weekend_sunflower_thinks_he_is_the_sun"
             leftArm = if (s < 0f) cheek else MoArm.Down,
             rightArm = if (s > 0f) cheek else MoArm.Down,
             armsInFront = true,
+            legs = if (s > 0f) MoLegs(farLeg, nearLeg) else MoLegs(nearLeg, farLeg),
             squash = idle.squash + 0.015f * (1f - a),
+            offset = Offset(s * (3f - DISTANCE * between), 0f),
             // At rest he leans a little into it, which is what makes pulling away read as a test.
-            offset = Offset(s * (3f - 33f * a), 0f),
             tilt = s * (2f - 8f * a),
         )
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val s = potSide(v)
-        // Half a second behind him, which is what makes it look like it is following and not posing.
-        val lag = away(t - 0.5f)
+        // Half a second behind him, which is what makes it look like it is following and not posing. It
+        // makes room as soon as he turns back, or he would walk his eye into it.
+        val lag = min(away(t - 0.5f), away(t - 0.12f))
         val px = CENTRE + s * 124f
         val petal = v.of(listOf(MoPropYellow, MoPropGold, MoPropOrange), salt = 2)
         val (pot, potLedge) = v.of(
@@ -526,6 +554,9 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
         val shiver = span(p, 0.86f, 0.90f) * (1f - span(p, 0.94f, 1f))
         val figure = MoBodies.of(body)
         val grip = centre(figure.mouth, f, spin) + Offset(radius(f) * 0.55f, radius(f) * squeeze(f) * 0.55f)
+        // Dizzy, he staggers from one foot to the other, less and less, until his head clears.
+        val reeling = ((p - 0.60f) / 0.30f).coerceIn(0f, 1f)
+        val stagger = wobble * sin(reeling * 4f * PI.toFloat()) * (1f - reeling * reeling * reeling) * spin
         val idle = moIdle(t)
         val eye = if (spin > 0.5f) MoEyeShape.Spiral else MoEyeShape.Round
         return idle.copy(
@@ -542,7 +573,9 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
             armsInFront = true,
             squash = idle.squash - 0.05f * out + 0.04f * breath,
             flare = -8f * out + 12f * breath,
-            tilt = wobble * 5f * wave(t, 1.1f) * spin,
+            legs = MoLegs(MoLeg(lift = 10f * max(stagger, 0f)), MoLeg(lift = 10f * max(-stagger, 0f))),
+            hips = Offset(9f * stagger, 0f),
+            tilt = 5f * stagger,
             shake = wave(t, 0.08f) * 2f * shiver,
         )
     }
@@ -690,6 +723,9 @@ private object WeekendTheFlip : MoAct("weekend_the_flip", MoOccasion.Weekend, bo
         val watching = Offset(s * 0.8f, 0.5f - 1.3f * h)
         val gaze = mix(if (h > 0f) watching else onTheGrate, Offset.Zero, max(atUs, proud))
         val idle = moIdle(t, energy = 1.1f)
+        // Rocking on his toes while he holds it up for us.
+        val toes = proud * pulse(t, 0.7f)
+        val foot = MoLeg(roll = -24f * toes)
         return idle.copy(
             leftEye = MoEye(gaze = gaze),
             rightEye = MoEye(gaze = gaze),
@@ -708,8 +744,9 @@ private object WeekendTheFlip : MoAct("weekend_the_flip", MoOccasion.Weekend, bo
             sway = idle.sway + s * 6f * h,
             flare = 10f * h,
             squash = idle.squash + 0.03f * bell((p - 0.33f) / 0.03f) - 0.02f * bell((p - 0.73f) / 0.03f),
-            // Rocking on his toes while he holds it up for us.
-            offset = Offset(-s * STANDS_ASIDE, -4f * proud * pulse(t, 0.7f)),
+            legs = MoLegs(foot, foot),
+            offset = Offset(-s * STANDS_ASIDE, 0f),
+            hips = Offset(0f, -6f * toes),
         )
     }
 

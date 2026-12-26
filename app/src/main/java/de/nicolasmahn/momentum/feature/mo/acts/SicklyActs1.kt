@@ -63,6 +63,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -84,6 +85,13 @@ private fun mix(a: Float, b: Float, f: Float): Float = a + (b - a) * f
 
 private fun mix(a: MoArm, b: MoArm, f: Float): MoArm =
     MoArm(Offset(mix(a.reach.x, b.reach.x, f), mix(a.reach.y, b.reach.y, f)), mix(a.bend, b.bend, f))
+
+/**
+ * [mix] for an arm that goes from hanging to raised: the mitten swings round his shoulder. The
+ * straight way leads right past it, and half way up his arm would be a stump.
+ */
+internal fun swung(a: MoArm, b: MoArm, f: Float): MoArm =
+    mix(a, b, f).let { it.copy(reach = it.reach + Offset(24f * bump(f, 0f, 1f), 0f)) }
 
 /**
  * His medicine: a bottle standing on [foot], as tall as 50 at [size] 1. The cross on its label is
@@ -132,6 +140,10 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
     // The second, smaller sneeze of a double.
     private const val AGAIN = 0.62f
 
+    // One foot goes home and then the other, and his body comes over with them.
+    private const val HOME = 0.72f
+    private const val STEP = 0.08f
+
     private fun p(t: Float) = cycle(t, PERIOD, offset = 0.2f)
 
     /** The way the flame is blown; the tissue waits in the mitten on the other side. */
@@ -147,6 +159,11 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
 
     private fun blast(p: Float, v: MoVariant): Float = bump(p, BLAST, BLAST + 0.07f) + again(v) * bump(p, AGAIN, AGAIN + 0.06f)
 
+    /** How far back the sneezes have thrown him by now: each one takes both feet off the floor. */
+    private fun thrown(p: Float, v: MoVariant) = 14f * (ease(span(p, BLAST, BLAST + 0.05f)) + again(v) * ease(span(p, AGAIN, AGAIN + 0.04f)))
+
+    private fun hop(p: Float, v: MoVariant) = 12f * (bump(p, BLAST, BLAST + 0.05f) + again(v) * bump(p, AGAIN, AGAIN + 0.04f))
+
     /** The tissue comes up beside the mouth only once it is all over. */
     private fun tooLate(p: Float) = ease(span(p, 0.60f, 0.76f)) * (1f - ease(span(p, 0.86f, 1f)))
 
@@ -156,13 +173,13 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
         val tickle = ease(span(p, 0f, BLAST)) * (1f - span(p, BLAST, BLAST + 0.015f))
         val blast = blast(p, v)
         val whip = boing(p, BLAST) + again(v) * boing(p, AGAIN)
-        val slid = span(p, BLAST, BLAST + 0.015f) * (1f - ease(span(p, 0.58f, 0.80f)))
         val shut = blast > 0.05f
-        val dazed = p >= BLAST && p < 0.80f
+        // Only once his eyes are shut: a moment earlier they would fly open before the sneeze.
+        val dazed = p >= BLAST + 0.01f && p < 0.80f
 
         val eye = when {
             shut -> MoEye(shape = MoEyeShape.Shut)
-            dazed -> MoEye(iris = 0.55f, tear = mix(0.12f, 1f, span(p, BLAST, 0.80f)))
+            dazed -> MoEye(iris = mix(0.55f, 0.76f, ease(span(p, 0.75f, 0.80f))), tear = mix(0.12f, 1f, span(p, BLAST, 0.80f)))
             // The spent tear fades back in as the next one wells up.
             p >= 0.80f -> MoEye(lidDrop = 0.2f * ease(span(p, 0.80f, 0.9f)), tear = mix(1f, 0.12f, ease(span(p, 0.80f, 1f))))
             else -> MoEye(lidDrop = 0.2f + 0.55f * tickle, gaze = Offset(0f, -0.3f * tickle), tear = 0.12f)
@@ -175,8 +192,17 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
         val flung = span(p, BLAST, BLAST + 0.015f) * (1f - ease(span(p, 0.52f, 0.74f)))
         // Straight out, under what leaves his mouth.
         val freeArm = mix(MoArm.Down, MoArm(Offset(46f, 12f), bend = 0.1f), flung)
-        val step = 6f * bump(p, 0.58f, 0.69f)
-        val otherStep = 6f * bump(p, 0.69f, 0.80f)
+        val away = -dir * thrown(p, v)
+        val hop = hop(p, v)
+        fun leg(side: Float): MoLeg {
+            // The foot on the side of home leads.
+            val from = if (side == dir) HOME else HOME + STEP
+            return MoLeg(
+                lift = 8f * bump(p, from, from + STEP),
+                swing = side * away * (1f - ease(span(p, from, from + STEP))),
+                roll = -2f * hop,
+            )
+        }
 
         return moIdle(t, energy = 0.8f).copy(
             palette = MoPalettes.Queasy,
@@ -191,13 +217,13 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
             leftArm = if (dir > 0f) tissueArm else freeArm,
             rightArm = if (dir > 0f) freeArm else tissueArm,
             armsInFront = true,
-            // He slides away from the blast, so the first step home is taken by the far foot.
-            legs = if (dir > 0f) MoLegs(MoLeg(lift = step), MoLeg(lift = otherStep)) else MoLegs(MoLeg(lift = otherStep), MoLeg(lift = step)),
+            legs = MoLegs(leg(-1f), leg(1f)),
             sway = moIdle(t, 0.8f).sway * (1f - tickle) - dir * 10f * tickle + dir * 85f * whip,
             flare = 14f * tickle - 12f * blast,
             squash = moIdle(t, 0.8f).squash + 0.05f * tickle - 0.10f * blast,
             tilt = -dir * 3f * tickle + dir * 5f * blast,
-            offset = Offset(-dir * 12f * slid, 0f),
+            offset = Offset(0f, -hop),
+            hips = Offset(away * (1f - ease(span(p, HOME, HOME + 2f * STEP))), 0f),
             blinks = !shut,
         )
     }
@@ -272,7 +298,9 @@ private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", Mo
         // says a sneeze is on its way.
         val holding = MoArm(Offset(-32f - 14f * wound, figure.mouth.y + 26f - 10f * wound - figure.shoulderY), bend = 0.5f)
         // Out past his silhouette and up to eye height, where a mitten reads against the background.
-        val risen = mix(MoArm.Down, MoArm(Offset(34f, figure.eyeY - 10f - figure.shoulderY), bend = 0.35f), mitten)
+        val risen = swung(MoArm.Down, MoArm(Offset(34f, figure.eyeY - 10f - figure.shoulderY), bend = 0.35f), mitten)
+        // Every gasp takes him a little further up on his toes, and the squeak drops him flat again.
+        val tiptoe = MoLeg(roll = -26f * wound)
 
         val eye = when {
             squeak > 0.05f -> MoEye(shape = MoEyeShape.Shut)
@@ -296,6 +324,8 @@ private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", Mo
             leftArm = if (tissueSide(v) < 0f) holding else risen,
             rightArm = if (tissueSide(v) > 0f) holding else risen,
             armsInFront = true,
+            legs = MoLegs(tiptoe, tiptoe),
+            hips = Offset(0f, -8f * wound),
             sway = moIdle(t, 0.7f).sway * (1f - wound) + rear * (36f * wound - 8f * squeak),
             flare = 20f * wound,
             squash = 0.02f + 0.07f * wound - 0.03f * squeak - 0.04f * bump(p, 0.86f, 1f),
@@ -386,7 +416,7 @@ private object ThermometerTopsOut : MoAct("sickly_thermometer_tops_out", MoOccas
     }
 }
 
-/** His pill bottle stands on a shelf he cannot reach: three hops, each weaker, and a pleading look. */
+/** His pill bottle stands on a shelf he cannot reach: hops, each weaker, or one last stretch on his toes, and a pleading look. */
 private object TopShelf : MoAct("sickly_top_shelf", MoOccasion.Sickly) {
     private const val PERIOD = 5.6f
 
@@ -409,16 +439,19 @@ private object TopShelf : MoAct("sickly_top_shelf", MoOccasion.Sickly) {
         val second = bump(p, 0.16f, 0.28f)
         val last = bump(p, 0.30f, 0.40f) * third
         val hop = first * 30f + second * 18f + last * 7f
+        // On the days without a third hop he tries it from the tips of his toes.
+        val tiptoe = ease(span(p, 0.28f, 0.33f)) * (1f - ease(span(p, 0.40f, 0.45f))) * (1f - third)
         val crouch = bump(p, 0.14f, 0.16f) + bump(p, 0.28f, 0.30f) * third + bump(p, 0.88f, 1f) * 1.25f
         val spent = ease(span(p, 0.40f, 0.50f)) * (1f - ease(span(p, 0.80f, 0.88f)))
-        val pleading = p >= 0.58f && p < 0.78f
-
-        val eye = if (pleading) {
-            MoEye(gaze = Offset(0f, -0.2f), lid = -0.3f, scale = 1.05f)
-        } else {
-            MoEye(gaze = Offset(s * 0.8f, -0.9f), lid = -0.2f * spent)
-        }
-        val reaching = MoArm(Offset(mix(10f, 26f, r), mix(36f, -63f, r)), bend = 0.15f)
+        // He looks away from the bottle, at you, and back up again.
+        val pleading = ease(span(p, 0.57f, 0.59f)) * (1f - ease(span(p, 0.77f, 0.79f)))
+        val eye = MoEye(
+            gaze = Offset(s * 0.8f * (1f - pleading), mix(-0.9f, -0.2f, pleading)),
+            lid = mix(-0.2f * spent, -0.3f, pleading),
+            scale = 1f + 0.05f * pleading,
+        )
+        // Out of breath he still holds it out to the bottle, only not up any more.
+        val reaching = mix(MoArm(Offset(40f, 2f), bend = 0.2f), MoArm(Offset(26f, -63f), bend = 0.15f), (r - 0.35f) / 0.65f)
         // The free arm throws itself up with each hop, the way anyone reaching for a top shelf does.
         val free = MoArm(Offset(44f, -2f - 18f * hop / 30f), bend = 0.1f + 0.2f * hop / 30f)
         val balancing = mix(MoArm.Down, free, (r - 0.35f) / 0.65f)
@@ -427,18 +460,20 @@ private object TopShelf : MoAct("sickly_top_shelf", MoOccasion.Sickly) {
             palette = MoPalettes.Queasy,
             leftEye = eye,
             rightEye = eye,
-            brows = MoBrows(MoBrowKind.Worried, lift = if (pleading) 5f else 3f),
+            brows = MoBrows(MoBrowKind.Worried, lift = 3f + 2f * pleading),
             mouth = if (spent > 0.5f) MoMouth.Oh(size = 6f + 3f * pulse(t, 0.5f)) else MoMouth.Flat(width = 10f),
             leftArm = if (s < 0f) reaching else balancing,
             rightArm = if (s < 0f) balancing else reaching,
-            legs = MoLegs(MoLeg(lift = hop * 0.4f), MoLeg(lift = hop * 0.4f)),
+            // His toes hang down in the air and are the last to leave the floor when he stretches.
+            legs = MoLeg(roll = -34f * max(ease(hop / 10f), tiptoe)).let { MoLegs(it, it) },
             // The tip bends toward the bottle like a third hand, and further at the top of a hop.
             sway = moIdle(t, 0.8f).sway * (1f - r) + s * (18f * r + 8f * (first + second * 0.6f)),
             flare = mix(-8f, 10f, (r - 0.35f) / 0.65f),
             squash = 0.06f * (first + second * 0.7f + last * 0.4f) - 0.04f * crouch - 0.03f * spent,
             tilt = s * 1.5f * r,
             offset = Offset(0f, -hop),
-            shake = wave(t, 1.1f) * 1.5f * spent,
+            hips = Offset(0f, 7f * crouch - 9f * tiptoe),
+            shake = wave(t, 1.1f) * 1.5f * spent + wave(t, 0.09f) * 1.2f * tiptoe,
         )
     }
 
@@ -494,7 +529,7 @@ private object SicklyBraveFace : MoAct("sickly_brave_face", MoOccasion.Sickly) {
         )
         val hip = mix(MoArm.Down, MoArm.Hip, b)
         // As high as his eyes and swinging: any lower it is a fist held out.
-        val greeting = mix(MoArm.Down, MoArm(Offset(33f + wave(t + 0.1f, 0.6f) * 10f, -50f), bend = 0.4f), b)
+        val greeting = swung(MoArm.Down, MoArm(Offset(33f + wave(t + 0.1f, 0.6f) * 10f, -50f), bend = 0.4f), b)
 
         return moIdle(t, energy = 0.6f).copy(
             palette = MoPalettes.Queasy,

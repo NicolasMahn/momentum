@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBrown
@@ -69,6 +70,7 @@ import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
 import de.nicolasmahn.momentum.feature.mo.steam
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -88,6 +90,10 @@ import kotlin.math.sin
 private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
 
 private fun mix(from: Offset, to: Offset, amount: Float): Offset = Offset(mix(from.x, to.x, amount), mix(from.y, to.y, amount))
+
+/** His legs, each foot taken from the spot it stands on: over the floor with x, and off it with a negative y. */
+private fun feetMoved(left: Offset, right: Offset) =
+    MoLegs(MoLeg(lift = -left.y, swing = -left.x), MoLeg(lift = -right.y, swing = right.x))
 
 /** How far up his flame the rig's tip sits, squared: the share of a flare that reaches it. */
 private fun tipShare(rig: MoRig): Float {
@@ -443,6 +449,9 @@ private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, int
 
     private fun simmer(c: Float) = (1f - windUp(c) - lunge(c)).coerceIn(0f, 1f)
 
+    /** How high a foot is that takes one step [from] one moment [to] another. */
+    private fun step(c: Float, from: Float, to: Float) = if (c in from..to) sin((c - from) / (to - from) * PI.toFloat()) else 0f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val c = at(t, v)
@@ -454,9 +463,20 @@ private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, int
             reach = MoArm.Hip.reach * rest + windUp.reach * wind + roaring.reach * lunge,
             bend = MoArm.Hip.bend * rest + windUp.bend * wind + roaring.bend * lunge,
         )
+        // He backs off to make room for the fire, the foot on the side he roars at comes up as he rears
+        // and stamps down in front of him with the roar, and he steps back home while he simmers.
+        val far = Offset(
+            -s * track(c, 0f to 0f, 0.05f to 32f, 0.68f to 32f, 0.74f to 0f),
+            -9f * (step(c, 0f, 0.05f) + step(c, 0.68f, 0.74f)),
+        )
+        val near = Offset(
+            -s * track(c, 0.045f to 0f, 0.09f to 28f, 0.14f to 28f, 0.18f to 12f, 0.61f to 12f, 0.67f to 0f),
+            -track(c, 0.045f to 0f, 0.09f to 16f, 0.14f to 18f, 0.18f to 0f) - 8f * step(c, 0.61f, 0.67f),
+        )
+        val back = track(c, 0f to 0f, 0.1f to 32f, 0.15f to 32f, 0.2f to 26f, 0.6f to 26f, 0.74f to 0f)
         val pulledBack = MoArm(Offset(-2f, 22f), bend = 0.7f)
-        val near = arm(pulledBack, MoArm.Down)
-        val far = arm(pulledBack, MoArm(Offset(24f, -22f), bend = 0.7f))
+        val nearArm = arm(pulledBack, MoArm.Down)
+        val farArm = arm(pulledBack, MoArm(Offset(24f, -22f), bend = 0.7f))
         val eye = MoEye(
             lid = 0.9f - 0.3f * wind + 0.1f * lunge,
             iris = 0.6f - 0.1f * lunge,
@@ -474,10 +494,10 @@ private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, int
                 wind > 0.5f -> MoMouth.Pout
                 else -> MoMouth.Gritted
             },
-            leftArm = if (s < 0f) near else far,
-            rightArm = if (s > 0f) near else far,
-            // He rears away from the side he roars at, which also leaves the fire room inside the frame.
-            offset = Offset(-s * (30f * wind + 26f * lunge), 0f),
+            leftArm = if (s < 0f) nearArm else farArm,
+            rightArm = if (s > 0f) nearArm else farArm,
+            legs = if (s > 0f) feetMoved(left = far, right = near) else feetMoved(left = near, right = far),
+            hips = Offset(-s * back, 0f),
             tilt = s * (-4f * wind + 10f * lunge),
             squash = base.squash + 0.09f * wind - 0.03f * lunge,
             flare = 8f + 14f * lunge,
@@ -595,37 +615,38 @@ private object TooHotToCry : MoAct("angry_too_hot_to_cry", MoOccasion.Angry) {
 
 /** Mildly cross: arms crossed, lids low, foot tapping, he watches a cheerful snail take forever. */
 private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity = MoIntensity.Mild) {
-    private const val FROM = -5f
-    private const val TO = 235f
-    private const val STEPS = 20
-    private const val FADE = 35f
+    private const val STEPS = 32
     private const val TAP = 0.24f
+
+    // From the middle of the snail to its ends, and how far past the picture's edge all of it is gone.
+    private const val HALF_A_SNAIL = 26f
+    private const val PAST_THE_EDGE = 42f
+    private const val TRAIL = 60f
 
     private fun heading(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
     /**
-     * How far its rear and its front have come. It moves like an inchworm: the front stretches out
-     * for half a step, then the rear catches up. At t = 0 it is mid-stretch beside him, fully faded
-     * in and just short of his feet, so the first frame shows the whole snail and his raised foot.
+     * How far its rear and its front have come, in steps. It moves like an inchworm: the front
+     * stretches out for half a step, then the rear catches up. At t = 0 it is mid-stretch beside
+     * him and just short of his feet, so the first frame shows the whole snail and his raised foot.
      */
     private fun ends(t: Float, v: MoVariant): Pair<Float, Float> {
-        val steps = cycle(t, v.between(40f, 55f, salt = 5), offset = 3.25f / STEPS) * STEPS
+        val steps = cycle(t, v.between(60f, 80f, salt = 5), offset = 9.25f / STEPS) * STEPS
         val step = floor(steps)
         val into = steps - step
-        val stride = (TO - FROM) / STEPS
-        return (step + ease(into * 2f - 1f)) * stride to (step + ease(into * 2f)) * stride
+        return step + ease(into * 2f - 1f) to step + ease(into * 2f)
     }
 
-    private fun place(along: Float, v: MoVariant) = if (heading(v) > 0f) FROM + along else TO - along
+    /** How far from his middle it is after so many [steps], from -1 on the side it comes from to 1. */
+    private fun across(steps: Float) = 2f * steps / STEPS - 1f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val (rear, front) = ends(t, v)
-        val snail = place((rear + front) / 2f, v)
-        val eye = MoEye(lid = 0.5f, lidDrop = 0.42f, iris = 0.6f, gaze = Offset(((snail - CENTRE) / 150f).coerceIn(-1f, 1f), 0.9f))
+        val eye = MoEye(lid = 0.5f, lidDrop = 0.42f, iris = 0.6f, gaze = Offset((heading(v) * 1.35f * across((rear + front) / 2f)).coerceIn(-1f, 1f), 0.9f))
         // Five quick taps, then the foot rests. The first frame catches it in the air.
         val since = cycle(t, 2f, offset = 0.03f) * 2f
         val tap = if (since < TAP * 5f) max(0f, sin(since / TAP * 2f * PI.toFloat())) else 0f
-        val tapping = MoLeg(lift = 7f * tap)
+        val tapping = MoLeg(roll = 26f * tap)
         val leftTaps = v.chance(50, salt = 4)
         // Folded under his mouth, one a little above the other, and low enough to leave a mouthful of bad teeth in view.
         val shape = MoBodies.of(body)
@@ -651,24 +672,22 @@ private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity =
         angerMark(rig.temple(), 0.6f + 0.1f * pulse(t, 2f))
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+    override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
         val h = heading(v)
         val (shell, shellDark) = v.of(
             listOf(MoPropPink to MoPropPinkDark, MoPropTeal to MoPropTealDark, MoPropYellow to MoPropYellowDark, MoPropPurple to MoPropPurpleDark),
             salt = 1,
         )
         val (rear, front) = ends(t, v)
-        val stretch = front - rear
-        val middle = (rear + front) / 2f
-        // It fades in at one edge and out at the other, so starting over happens unseen.
-        val alpha = ease(middle / FADE) * (1f - ease((middle - (TO - FROM - FADE)) / FADE))
-        val tail = place(rear - 26f, v)
-        val nose = place(front + 26f, v)
-        // Shell, eye stalks and trail fade together as the snail leaves the floor.
-        fading(alpha, Rect(FROM - 40f, FEET - 60f, TO + 40f, FEET + 8f)) {
+        val edge = picture.right - CENTRE + PAST_THE_EDGE
+        fun place(steps: Float) = CENTRE + h * edge * across(steps)
+        val tail = place(rear) - h * HALF_A_SNAIL
+        val nose = place(front) + h * HALF_A_SNAIL
+        clipRect(picture.left, picture.top, picture.right, picture.bottom) {
             oval(Offset((tail + nose) / 2f, FEET + 2f), abs(nose - tail) / 2f + 4f, 5f, MoPropShadow.copy(alpha = 0.28f))
             if (v.chance(50, salt = 3)) {
-                val length = min(60f, rear)
+                // The trail dries up behind it, and is out of the picture together with it.
+                val length = min(TRAIL, edge * (1f - across(rear)) + PAST_THE_EDGE - HALF_A_SNAIL)
                 limb(Offset(tail, FEET - 2f), Offset(tail - h * length, FEET - 2f), MoPropWhite.copy(alpha = 0.25f), 3.5f)
             }
             block(Offset((tail + nose) / 2f, FEET - 7.5f), abs(nose - tail), 15f, MoPropSand, corner = 7.5f)
@@ -685,8 +704,7 @@ private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity =
             curve(head + Offset(h * 1f, 1f), head + Offset(h * 5f, 7f), head + Offset(h * 9f, 0f), MoPropInk, 3f)
 
             // The shell rides on the rear half and lifts a little each time it is dragged along.
-            val drag = stretch / ((TO - FROM) / STEPS)
-            val centre = Offset(place(rear + 2f, v), FEET - 29f - 2f * sin(drag * PI.toFloat()))
+            val centre = Offset(place(rear) + h * 2f, FEET - 29f - 2f * sin((front - rear) * PI.toFloat()))
             drawCircle(shellDark, 20f, centre)
             drawCircle(shell, 16.5f, centre + Offset(0f, -1.5f))
             drawCircle(shellDark, 8f, centre + Offset(0f, -1.5f))

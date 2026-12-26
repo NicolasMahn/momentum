@@ -48,6 +48,8 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -59,6 +61,7 @@ import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -68,7 +71,6 @@ import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -83,6 +85,9 @@ private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - 
 
 private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
     MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
+
+/** Both feet on their toes by [amount], for hips that rise by up to 8, and for toes that hang in a hop. */
+private fun onHisToes(amount: Float) = MoLeg(roll = -26f * amount).let { MoLegs(it, it) }
 
 /** A prop colour with the darker ledge that belongs to it. */
 private class PropColours(val face: Color, val ledge: Color)
@@ -131,12 +136,15 @@ private object NearlyAnIdea : MoAct("dumb_nearly_an_idea", MoOccasion.Dumb, inte
                 hope > 0.25f -> MoMouth.Flat(width = 10f)
                 else -> MoMouth.TongueOut
             },
+            // Hope has him up on his toes, and he comes down with it.
+            legs = onHisToes(hope),
+            hips = Offset(side(v) * 3f * hope, -8f * hope),
         )
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        // Placed from the body and not from his tip, so the bulb hangs still while the flame sways.
-        val c = Offset(CENTRE + side(v) * 88f, rig.body.top - 15f)
+        // The bulb hangs still while he sways under it and rises to it.
+        val c = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE + side(v) * 88f, rig.body.top - 15f), rig.body)
         val on = lit(t, v)
         val glass = if (on) v.of(listOf(MoPropYellow, MoPropMoon, MoPropMint), salt = 3) else MoPropGrey
         if (on) {
@@ -271,6 +279,7 @@ private object WhoDidThat : MoAct("dumb_who_did_that", MoOccasion.Dumb) {
             leftArm = arm,
             rightArm = arm,
             squash = idle.squash - 0.06f * dip + 0.05f * pop,
+            legs = onHisToes(pop),
             offset = Offset(0f, -10f * pop),
             flare = 14f * pop,
             tilt = 2.5f * hunt(f) * suspicious,
@@ -311,6 +320,8 @@ private object WhoDidThat : MoAct("dumb_who_did_that", MoOccasion.Dumb) {
 
 /** He hides behind mittens far too small for his eyes, peeks, is thrilled we are still here, and hides again. */
 private object YouCannotSeeMe : MoAct("dumb_you_cannot_see_me", MoOccasion.Dumb) {
+    private const val HOP = 0.27f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val b = MoBodies.of(body)
         val hiddenFor = v.between(1f, 1.6f, salt = 3)
@@ -321,7 +332,9 @@ private object YouCannotSeeMe : MoAct("dumb_you_cannot_see_me", MoOccasion.Dumb)
         val recheck = if (v.chance(30, salt = 4) && s > 0.6f && s < 1f) sin((s - 0.6f) / 0.4f * PI.toFloat()) else 0f
         val slide = (down * (1f - recheck)).coerceIn(0f, 1f)
         val delight = ease((s - 1.4f) / 0.15f) * (1f - ease((s - 2.05f) / 0.15f))
+        // His delight is three little hops or a wiggle.
         val hops = v.chance(50, salt = 2)
+        val hop = if (hops && s > 1.4f && s < 1.4f + 3f * HOP) sin((s - 1.4f).mod(HOP) / HOP * PI.toFloat()) else 0f
         // He is startled to find us again the moment the mitten clears his eye, and the loop starts
         // on that same beat: without this the grin and the brows would jump at the seam.
         val seeing = s < 1.4f || s > 2.4f + hiddenFor
@@ -356,7 +369,8 @@ private object YouCannotSeeMe : MoAct("dumb_you_cannot_see_me", MoOccasion.Dumb)
             sway = idle.sway * (0.3f + 0.7f * down),
             squash = idle.squash + 0.02f * (1f - down),
             tilt = if (hops) 0f else 4f * wave(t, 0.28f) * delight,
-            offset = if (hops) Offset(0f, -7f * abs(wave(t, 0.4f)) * delight) else Offset.Zero,
+            legs = onHisToes(hop),
+            offset = Offset(0f, -10f * hop),
             blinks = false,
         )
     }
@@ -382,7 +396,9 @@ private object TheBookworm : MoAct("dumb_the_bookworm", MoOccasion.Dumb, intensi
         val left = gaze(if (worm < 0f) 0f else 0.1f)
         val right = gaze(if (worm > 0f) 0f else 0.1f)
         val amazed = ease((u - 0.65f) / 0.05f) * (1f - ease((u - 0.92f) / 0.08f))
-        val greeting = mix(MoArm.Down, MoArm(Offset(40f, -30f + 6f * wave(t, 0.5f)), bend = 0.5f), amazed)
+        // Up before it goes out, and nearly straight, or his arm wipes over the worm he greets.
+        val waving = MoArm(Offset(40f, 296f - MoBodies.of(body).shoulderY + 6f * wave(t, 0.5f)), bend = 0.1f)
+        val greeting = mix(MoArm.Down, waving, amazed).let { it.copy(reach = it.reach - Offset(30f * amazed * (1f - amazed), 0f)) }
         return moIdle(t, energy = 0.8f).copy(
             leftEye = MoEye(gaze = left, iris = 0.7f - 0.2f * amazed, lidDrop = 0.15f * (1f - amazed)),
             rightEye = MoEye(gaze = right, iris = 0.7f - 0.2f * amazed, lidDrop = 0.15f * (1f - amazed)),
@@ -442,7 +458,8 @@ private object WateringTheBook : MoAct("dumb_watering_the_book", MoOccasion.Dumb
         val pour = pour(t)
         val leanIn = progress(t).let { ease((it - 0.68f) / 0.1f) * (1f - ease((it - 0.9f) / 0.1f)) }
         val eye = MoEye(gaze = Offset(side * 0.9f, 0.8f), scale = 1f + 0.05f * leanIn, iris = 0.74f)
-        val canArm = MoArm(Offset(-8f, -12f - 6f * pour), bend = 0.5f)
+        // High enough on both of his bodies for the spout to clear what grows there.
+        val canArm = MoArm(Offset(-8f, 314f - MoBodies.of(body).shoulderY - 6f * pour), bend = 0.5f)
         return moIdle(t, energy = 0.9f).copy(
             leftEye = eye,
             rightEye = eye,

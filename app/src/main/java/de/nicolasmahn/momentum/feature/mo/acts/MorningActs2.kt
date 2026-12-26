@@ -37,6 +37,8 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -47,6 +49,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -235,6 +238,9 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
         else -> 1f - ramp(p, 0.92f, 1f)
     }
 
+    /** How far the falling sun has him off the floor: it is heavier than he is, until he digs in again. */
+    private fun hoisted(p: Float): Float = ramp(p, 0.63f, 0.73f) * (1f - ramp(p, 0.80f, 0.86f))
+
     /** How high the sun is, from 0 at the foot of the pole to 1 under the pulley. */
     private fun sunHeight(p: Float, n: Int): Float = when {
         p < HAULING -> haul(p, n).let { (index, x) -> 0.5f + 0.5f * (index + pulled(x)) / n }
@@ -251,6 +257,9 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
         val effort = effort(p, n)
         val yawn = ramp(p, 0.47f, 0.53f) * (1f - ramp(p, 0.57f, 0.62f))
         val startled = p >= 0.62f && p < 0.80f
+        val hoisted = hoisted(p)
+        // High on the rope he stands on his toes for it, as he does for the yawn.
+        val tiptoe = max(1f - ramp(hand(p, n), 0f, 0.6f), yawn)
 
         val bleary = MoEye(lidDrop = 0.28f, gaze = Offset(s * 0.9f, -1f))
         val eye = when {
@@ -281,12 +290,13 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
             rightArm = if (s < 0f) free else hauling,
             armsInFront = true,
             flare = 5f * effort + 10f * yawn,
-            // The rope is drawn from the pulley to his mitten, so his transform has to be the identity:
-            // a lean, a sink or even his breath would carry the end drawn at the pulley off the pulley.
-            // The pull reads in the arm, the flare and the gritted teeth instead.
-            offset = Offset.Zero,
-            squash = 0f,
-            tilt = 0f,
+            // Each pull is all of his weight: up on his toes for the grip, then back and down with the rope.
+            legs = MoLeg(roll = -28f * tiptoe, swing = -4f * hoisted).let { MoLegs(it, it) },
+            hips = Offset(-s * 5f * effort, 4f * effort - 6f * tiptoe),
+            squash = idle.squash - 0.03f * effort + 0.03f * yawn,
+            // Off the floor he swings in under the hand he hangs by.
+            tilt = -s * (4f * effort + 7f * hoisted),
+            offset = Offset(0f, -16f * hoisted),
             blinks = p < 0.58f || p >= 0.82f,
         )
     }
@@ -311,7 +321,8 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
         val p = cycle(t, PERIOD)
         val s = side(v)
         val mitten = if (s < 0f) rig.leftHand else rig.rightHand
-        val top = Offset(ropeX(v), PULLEY_Y + 4f)
+        // The pulley stays where it is, whatever he does at the other end of the rope.
+        val top = pose(t, v, rig.body.kind).fromWorld(Offset(ropeX(v), PULLEY_Y + 4f), rig.body)
         val grip = mitten + Offset(0f, -7f)
         limb(top, grip, MoPropSand, 5f)
         chunk(mitten, 38f, 11f, MoPropWood, MoPropWoodDark, corner = 5f, drop = 4f)

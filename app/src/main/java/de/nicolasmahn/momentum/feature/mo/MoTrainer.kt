@@ -22,7 +22,7 @@ internal class MoTrainer(val upper: Color, val trim: Color, val laces: Color = M
  * the foot sideways moves the foot twice as far as the leg and takes the leg out of the shoe.
  *
  * [toeUp] lifts the toe by that many degrees with the heel on the floor. [behind] darkens the shoe,
- * for the far one of a pair that stands half hidden by the near one.
+ * from 0 to 1, for the far one of a pair that stands half hidden by the near one.
  */
 internal fun DrawScope.trainer(
     foot: Offset,
@@ -30,7 +30,7 @@ internal fun DrawScope.trainer(
     trainer: MoTrainer,
     size: Float = 1f,
     toeUp: Float = 0f,
-    behind: Boolean = false,
+    behind: Float = 0f,
 ) {
     withTransform({
         translate(foot.x, foot.y)
@@ -43,7 +43,7 @@ internal fun DrawScope.trainer(
         limb(Offset(-16.5f, -8f), Offset(-14f, -3.5f), trainer.laces, 2.8f)
         limb(Offset(-10.5f, -10.5f), Offset(-8f, -6f), trainer.laces, 2.8f)
         limb(Offset(-4.5f, -13f), Offset(-2f, -8.5f), trainer.laces, 2.8f)
-        if (behind) drawPath(Whole, MoPropShadow)
+        if (behind > 0f) drawPath(Whole, MoPropShadow.copy(alpha = MoPropShadow.alpha * behind))
     }
 }
 

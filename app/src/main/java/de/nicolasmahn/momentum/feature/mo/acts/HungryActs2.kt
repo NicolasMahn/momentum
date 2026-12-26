@@ -344,7 +344,8 @@ private object PleaseSomeMore : MoAct("hungry_please_some_more", MoOccasion.Hung
             leftArm = arm,
             rightArm = arm,
             armsInFront = true,
-            offset = Offset(0f, -6f * ask),
+            legs = MoLeg(roll = -24f * ask).let { MoLegs(it, it) },
+            hips = Offset(0f, -8f * ask),
             squash = 0.025f * ask,
             flare = -6f * (1f - ask),
             shake = wave(t, 0.09f) * 1.3f * rattle,
@@ -398,7 +399,9 @@ private object CarriedByASmell : MoAct("hungry_carried_by_a_smell", MoOccasion.H
         val idle = moIdle(t, energy = 0.8f)
         val eye = if (peeking) MoEye(gaze = Offset(s * 0.9f, 0.6f), lidDrop = 0.3f) else MoEye(shape = MoEyeShape.Shut)
         val arm = MoArm(Offset(14f, 26f + 3f * pulse(t, 3.2f)), bend = 0.3f)
-        // The low face sits lower, and floats higher for it, so the scent ends at his mouth on both bodies.
+        // His feet trail behind him, toes hanging.
+        fun trailing(swing: Float) = MoLeg(swing = swing, toe = s, roll = -38f)
+        // The low face sits lower, and floats higher for it, so the scent ends beside his mouth on both bodies.
         val lower = MoBodies.of(body).mouth.y - MoBodies.Tall.mouth.y
         return idle.copy(
             leftEye = eye,
@@ -407,8 +410,7 @@ private object CarriedByASmell : MoAct("hungry_carried_by_a_smell", MoOccasion.H
             mouth = if (v.chance(50, salt = 4)) MoMouth.Drool else MoMouth.TongueOut,
             leftArm = arm,
             rightArm = arm,
-            // His feet trail behind him.
-            legs = MoLegs(MoLeg(swing = 7f * s + 3f * wave(t, 1.6f)), MoLeg(swing = -7f * s - 3f * wave(t + 0.5f, 1.6f))),
+            legs = MoLegs(trailing(7f * s + 3f * wave(t, 1.6f)), trailing(-7f * s - 3f * wave(t + 0.5f, 1.6f))),
             offset = Offset(-s * 12f, -(rise(t, v) + lower)),
             squash = 0.02f + 0.02f * sniff,
             sway = idle.sway + s * (24f + 6f * sniff),
@@ -434,11 +436,11 @@ private object CarriedByASmell : MoAct("hungry_carried_by_a_smell", MoOccasion.H
         }
     }
 
-    /** A ribbon from the soup up past his shoulder to the corner of his mouth, clear of his arm and his eyes. */
+    /** A ribbon from the soup up past his shoulder to his cheek beside his mouth, clear of his arm and his eyes. */
     private fun DrawScope.scent(t: Float, v: MoVariant, width: Float, apart: Float, lag: Float) {
         val s = from(v)
         val foot = Offset(CENTRE + s * SOUP, FEET - 34f)
-        val end = Offset(CENTRE + s * 58f, 324f - rise(t, v))
+        val end = Offset(CENTRE + s * 70f, 331f - rise(t, v))
         val last = 27
         val drift = (0..last).map { i ->
             val along = i / last.toFloat()
@@ -491,7 +493,7 @@ private object OnePea : MoAct("hungry_one_pea", MoOccasion.Hungry, intensity = M
             rightArm = arm,
             armsInFront = true,
             tilt = 6f * lean,
-            offset = Offset(3f * lean, 0f),
+            hips = Offset(3f * lean, 0f),
         )
     }
 
@@ -558,8 +560,9 @@ private object JarOnTheHighShelf : MoAct("hungry_jar_on_the_high_shelf", MoOccas
             mouth = if (stretch > 0.5f) MoMouth.TongueOut else MoMouth.Oh(5f + 2f * pant),
             leftArm = if (s < 0f) near else far,
             rightArm = if (s < 0f) far else near,
-            legs = MoLegs(MoLeg(lift = 8f * hop), MoLeg(lift = 8f * hop)),
-            offset = Offset(-s * ASIDE, -8f * stretch - 18f * hop),
+            legs = MoLeg(lift = 8f * hop, roll = -24f * stretch - 8f * hop).let { MoLegs(it, it) },
+            hips = Offset(0f, -8f * stretch),
+            offset = Offset(-s * ASIDE, -18f * hop),
             squash = idle.squash + 0.05f * stretch + 0.03f * hop - 0.04f * landing + 0.015f * pant,
             tilt = s * 3f * stretch,
             sway = idle.sway + s * 10f * stretch,

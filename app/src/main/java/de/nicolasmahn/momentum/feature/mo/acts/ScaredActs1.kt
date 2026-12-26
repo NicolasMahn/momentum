@@ -39,6 +39,7 @@ import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
+import de.nicolasmahn.momentum.feature.mo.FOOTING
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBody
@@ -67,10 +68,10 @@ import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.turnedBy
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -145,8 +146,6 @@ private object ScaredOneEyeAtATime : MoAct("scared_one_eye_at_a_time", MoOccasio
         } else {
             MoEye(shape = MoEyeShape.Shut)
         }
-        val knock = wave(t, 0.17f) * 2.5f
-        val leg = MoLeg(swing = -7f + knock)
         return moIdle(t, energy = 0.6f).copy(
             leftEye = if (leftPeeks) peeking else MoEye(shape = MoEyeShape.Shut),
             rightEye = if (leftPeeks) MoEye(shape = MoEyeShape.Shut) else peeking,
@@ -155,7 +154,9 @@ private object ScaredOneEyeAtATime : MoAct("scared_one_eye_at_a_time", MoOccasio
             leftArm = arm(left = true),
             rightArm = arm(left = false),
             armsInFront = true,
-            legs = MoLegs(leg, leg),
+            // His toes turn in, and he trembles over feet that do not dare to move.
+            legs = MoLegs(MoLeg(swing = 3f, toe = 1f), MoLeg(swing = 3f, toe = -1f)),
+            hips = Offset(wave(t, 0.17f) * 1.5f, 0f),
             // His tip stands on end each time a mitten comes down; the offset lines it up with the peeks.
             flare = 20f * twitch(t, LOOP / 2f, beat = 0.5f, offset = 0.2f),
             shake = wave(t, 0.07f),
@@ -178,8 +179,7 @@ private object HaulingTimeOver : MoAct("scared_holding_time_level", MoOccasion.S
     private const val GLASS = HALF_HEIGHT - 7f
     private const val STANDS_ASIDE = 34f
 
-    // The sand is through a moment before he turns it over. What was below is above then, so the
-    // loop ends on the picture it began with.
+    // The sand is through a moment before he turns it over, and runs again as soon as the glass stands.
     private const val RUN_OUT = 0.7f
     private const val HAULS = 0.74f
     private const val HAULED = 0.86f
@@ -190,6 +190,9 @@ private object HaulingTimeOver : MoAct("scared_holding_time_level", MoOccasion.S
     private fun at(t: Float, v: MoVariant) = cycle(t, v.between(4.4f, 5.6f, salt = 4), offset = 0.56f)
 
     private fun haul(c: Float) = ease(span(c, HAULS, HAULED))
+
+    /** How much of the sand is through. */
+    private fun run(c: Float) = span((c - HAULED).mod(1f), 0f, RUN_OUT - HAULED + 1f)
 
     private fun dread(c: Float) = ease(span(c, 0.16f, 0.45f)) * (1f - ease(span(c, 0.83f, 0.92f)))
 
@@ -250,12 +253,14 @@ private object HaulingTimeOver : MoAct("scared_holding_time_level", MoOccasion.S
         val s = side(v)
         val c = at(t, v)
         val at = middle(s, c)
-        val run = span(c, 0f, RUN_OUT)
+        val run = run(c)
+        // Turned all the way round it is the glass it was, with the full bulb above again.
+        val turned = if (c < HAULED) -s * 180f * haul(c) else 0f
 
         floorShadow(at.x, 30f, MoPropShadow)
         withTransform({
             translate(at.x, at.y)
-            rotate(-s * 180f * haul(c), Offset.Zero)
+            rotate(turned, Offset.Zero)
         }) {
             for (side in listOf(-1f, 1f)) drawPath(bulb(side), MoPropGlass.copy(alpha = 0.9f))
             // The bulbs are cones, so the last sand goes fast and the first hardly shows. That is the fright of it.
@@ -320,6 +325,8 @@ private object TheShapeBehindHim : MoAct("scared_the_shape_behind_him", MoOccasi
             flare = -8f * loom,
             squash = -0.03f,
             shake = wave(t, 0.06f) * 1.4f * loom,
+            // Not a glance but a look: it takes his whole face round to send the shape back down.
+            facing = side(v) * 0.7f * look,
             blinks = false,
         )
     }
@@ -360,7 +367,8 @@ private object TheShapeBehindHim : MoAct("scared_the_shape_behind_him", MoOccasi
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
-        val brow = if (s > 0f) rig.leftEye else rig.rightEye
+        // Beside where his eye is when he looks front: as his face turns away, the sweat stays off his fire.
+        val brow = Offset(if (s > 0f) rig.body.leftEyeX else rig.body.rightEyeX, rig.body.eyeY)
         for (index in 0..1) {
             val fly = cycle(t, 1.1f, offset = index * 0.5f)
             coldSweat(brow, -s, fly)
@@ -390,6 +398,10 @@ private object BlowingTheCloudBack : MoAct("scared_blowing_the_cloud_back", MoOc
         val near = near(c)
         val blow = blow(c)
         val inhale = ease(span(c, 0.6f, 0.68f)) * (1f - ease(span(c, 0.7f, 0.74f)))
+        // One step away from it, and back again once the coast is clear.
+        val away = span(c, 0.14f, 0.21f)
+        val back = span(c, 0.86f, 0.93f)
+        val stepping = MoLeg(lift = 9f * (sin(away * PI.toFloat()) + sin(back * PI.toFloat())), swing = 15f * (ease(away) - ease(back)))
         val eye = MoEye(iris = 0.62f - 0.24f * near, gaze = Offset(0.9f, -0.8f))
         val idle = moIdle(t, energy = 0.8f)
         return idle.copy(
@@ -406,30 +418,36 @@ private object BlowingTheCloudBack : MoAct("scared_blowing_the_cloud_back", MoOc
             // own outline it read as a wart on his side, so it holds it out at arm's length.
             rightArm = mix(MoArm.Down, MoArm(Offset(40f, -42f), bend = 0.3f), near * (1f - blow)),
             armsInFront = true,
-            legs = MoLegs(left = MoLeg(lift = 5f * near, swing = 6f * near)),
+            // The nearer it comes, the more he hangs on the far foot, until the other has only its heel down.
+            legs = MoLegs(left = stepping, right = MoLeg(roll = 16f * near * (1f - blow))),
             tilt = -7f * near * (1f - 0.7f * inhale) * (1f - blow) + 3f * blow,
             sway = idle.sway - 12f * near + 10f * blow,
             squash = idle.squash + 0.06f * inhale + 0.02f * blow,
-            offset = Offset(-8f * near, 0f),
+            hips = Offset(-12f * near * (1f - blow) + 6f * blow, 0f),
         )
+    }
+
+    private fun cloudX(t: Float, v: MoVariant): Float {
+        val c = at(t)
+        val wobble = sin(t * 14f) * 4f * ease(span(c, 0.7f, 0.74f)) * (1f - ease(span(c, 0.82f, 0.92f)))
+        // Leave room at the right for the wobble. The cloud creeps far enough
+        // that the step back reads as a retreat, and still never close enough to rain on him.
+        return 228f - v.between(30f, 40f, salt = 3) * near(c) + wobble
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val (light, dark) = v.of(listOf(MoPropGrey to MoPropGreyDark, MoPropSteel to MoPropCharcoal, MoPropGreyDark to MoPropCharcoal), salt = 1)
-        val c = at(t)
-        val near = near(c)
-        val wobble = sin(t * 14f) * 4f * ease(span(c, 0.7f, 0.74f)) * (1f - ease(span(c, 0.82f, 0.92f)))
-        // Leave room at the right for the wobble. The cloud creeps far enough
-        // that the scoot back reads as a retreat, and still never close enough to rain on him.
-        val cloud = Offset(228f - v.between(30f, 40f, salt = 3) * near + wobble, 118f)
+        val cloud = Offset(cloudX(t, v), 118f)
 
         val drops = 3 + v.pick(2, salt = 2)
         for (index in 0 until drops) {
             val fall = cycle(t, 0.9f, offset = index * 0.37f)
+            // A drop falls from where the cloud was as it let go of it, whatever the cloud does since.
+            val released = t - 0.9f * fall
             // The closer it is, the more the rain slants away from him, so it lands beside him and
             // not on him. The spread is what keeps the far drop and its splash inside x = 275.
-            val x = cloud.x + 12f + index * 16f / (drops - 1)
-            val slant = 22f * near
+            val x = cloudX(released, v) + 12f + index * 16f / (drops - 1)
+            val slant = 22f * near(at(released))
             drop(Offset(x + slant * fall, 144f + fall * (FEET - 161f)), 7f, MoPropWater.copy(alpha = 1f - fall * fall * fall * fall))
             if (fall < 0.35f) {
                 val splash = fall / 0.35f
@@ -533,6 +551,9 @@ private object TheSwoon : MoAct("scared_the_swoon", MoOccasion.Scared) {
     /** Where in the loop his eyes fall shut. */
     private const val OUT = 0.47f
 
+    /** How far out from between his feet he tips over: the middle of the foot he falls onto. */
+    private const val HINGE = 32f
+
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
     private fun at(t: Float, v: MoVariant) = cycle(t, v.between(4.6f, 6f, salt = 3), offset = 0.42f)
@@ -555,13 +576,13 @@ private object TheSwoon : MoAct("scared_the_swoon", MoOccasion.Scared) {
         // The back of a mitten to his brow, on the far side from the fall. Beside his head it would be
         // a wave. It goes up outside of his open eye, and leaves straight for the catch.
         val headSide = -s
-        val out = MoArm(Offset(46f, -8f), bend = 0.1f)
+        val spread = MoArm(Offset(42f, -8f), bend = 0.1f)
         val woe = MoArm(Offset(-34f, b.eyeY - b.eyeRadius - 20f - b.shoulderY), bend = 0.5f, warm = 1f)
         val beside = MoArm(Offset(28f, -66f), bend = 0.4f)
         val up = ease(span(c, 0.03f, 0.14f))
         val swooning = if (c < 0.66f) mix(mix(MoArm.Down, beside, up), mix(beside, woe, up), up) else MoArm.Down
-        val headArm = mix(swooning, out, flung)
-        val otherArm = mix(MoArm.Down, out, flung)
+        val headArm = mix(swooning, spread, flung)
+        val otherArm = mix(MoArm.Down, spread, flung)
 
         // His eyes roll up under heavy lids all the way down, and only at the deepest he is out.
         val woozy = ease(span(c, 0.02f, 0.14f))
@@ -571,7 +592,15 @@ private object TheSwoon : MoAct("scared_the_swoon", MoOccasion.Scared) {
             c >= OUT -> MoEye(shape = MoEyeShape.Shut)
             else -> MoEye(gaze = Offset(0f, -woozy), iris = mix(0.5f, 0.6f, woozy), lidDrop = 0.5f * woozy + 0.4f * ease(span(c, OUT - 0.03f, OUT)))
         }
-        val foot = MoLeg(swing = 20f * flung, lift = 5f * flung)
+        // Far out for the catch, and a small step home when he trusts his legs again.
+        val out = span(c, 0.57f, 0.62f)
+        val home = span(c, 0.82f, 0.89f)
+        val foot = MoLeg(swing = 26f * (ease(out) - ease(home)), lift = 16f * sin(out * PI.toFloat()) + 8f * sin(home * PI.toFloat()))
+        // All of his weight lands on it.
+        val caught = ease(span(c, 0.6f, 0.65f)) * (1f - ease(span(c, 0.68f, 0.8f)))
+        // With his feet no longer flat he goes over like a felled tree, about the foot on that side.
+        val hinge = Offset(s * HINGE, 0f)
+        val felled = tilt - tilt.coerceIn(-FOOTING, FOOTING)
         val idle = moIdle(t, energy = 0.6f)
         return idle.copy(
             leftEye = eye,
@@ -589,8 +618,9 @@ private object TheSwoon : MoAct("scared_the_swoon", MoOccasion.Scared) {
             armsInFront = true,
             legs = if (s > 0f) MoLegs(right = foot) else MoLegs(left = foot),
             tilt = tilt,
-            // He tips over the edge of his base, so lift him by the little the low side would sink.
-            offset = Offset(-0.7f * tilt, -22f * abs(sin(tilt * PI.toFloat() / 180f))),
+            // He stands a little to the other side, or the fall takes him out of the picture.
+            offset = Offset(-s * 12f, 0f) + hinge - hinge.turnedBy(felled),
+            hips = Offset(s * 14f, 8f) * caught,
             flare = 14f * flung,
             squash = idle.squash - 0.05f * flung,
             shake = wave(t, 0.07f) * ease(span(c, 0.63f, 0.7f)) * (1f - ease(span(c, 0.85f, 0.97f))),

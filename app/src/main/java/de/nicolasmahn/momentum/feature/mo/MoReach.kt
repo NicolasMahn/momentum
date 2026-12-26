@@ -1,0 +1,48 @@
+package de.nicolasmahn.momentum.feature.mo
+
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.PI
+import kotlin.math.sin
+
+/*
+ * Getting his hands and his feet from one place to another, for every act that moves them.
+ */
+
+/** [from] at 0 and [to] at 1. */
+internal fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
+
+internal fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
+
+/** An arm on its way from one place to another. It changes from behind him to before him half way. */
+internal fun mix(from: MoArm, to: MoArm, amount: Float): MoArm = MoArm(
+    reach = mix(from.reach, to.reach, amount),
+    bend = mix(from.bend, to.bend, amount),
+    inFront = if (amount < 0.5f) from.inFront else to.inFront,
+    warm = mix(from.warm, to.warm, amount),
+)
+
+/**
+ * [mix] for an arm that goes from hanging to raised: the mitten swings round his shoulder. The
+ * straight way leads right past it, and half way up his arm would be a stump.
+ */
+internal fun swung(from: MoArm, to: MoArm, amount: Float): MoArm {
+    val arc = sin(amount.coerceIn(0f, 1f) * PI.toFloat())
+    return mix(from, to, amount).let { it.copy(reach = it.reach + Offset(SWING_ROUND * arc, 0f)) }
+}
+
+/** The [MoArm.reach] that puts the hand on his [side] on a [point] of him, his cheek or his belly, on any body. */
+internal fun MoBody.reachTo(point: Offset, side: Float): Offset =
+    Offset((point.x - CENTRE) * side - shoulderHalf, point.y - shoulderY)
+
+/** The [MoArm.reach] that puts the hand on his [side] on a [point] of the still world, however he leans and wherever he stands. */
+internal fun MoPose.reachTo(point: Offset, side: Float, body: MoBody): Offset = body.reachTo(fromWorld(point, body), side)
+
+/**
+ * Both feet on their toes by [amount], from 0 to 1. It goes with [MoPose.hips] that rise by
+ * [ON_HIS_TOES] at 1: a stretch leaves him standing, and only a hop is an offset.
+ */
+internal fun onHisToes(amount: Float): MoLegs = MoLeg(roll = -26f * amount).let { MoLegs(it, it) }
+
+internal const val ON_HIS_TOES = 8f
+
+private const val SWING_ROUND = 24f

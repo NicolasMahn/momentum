@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
@@ -23,25 +24,30 @@ import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
+import de.nicolasmahn.momentum.feature.mo.MoBody
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drawWorldRestToken
 import de.nicolasmahn.momentum.feature.mo.drawWorldToken
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import kotlin.math.PI
 import kotlin.math.sin
-
 
 /*
  * Mo with his tokens on an ordinary day: the passes and rest days he banks are things he owns and
@@ -58,6 +64,10 @@ private val TokenHues = listOf(
     MoPropPink to MoPropPinkDark,
 )
 
+/** The reach that puts his right hand at the [point] of the still world, however he leans and breathes. */
+private fun MoPose.reachTo(point: Offset, body: MoBody): Offset =
+    fromWorld(point, body) - Offset(CENTRE + body.shoulderHalf, body.shoulderY)
+
 /** Proud of his bank: he lifts the top token to admire it, then lays it back on the tower. */
 private object TokenTower : MoAct("proud_token_tower", MoOccasion.Proud, intensity = MoIntensity.Mild) {
     private const val LOOP = 3.6f
@@ -71,18 +81,18 @@ private object TokenTower : MoAct("proud_token_tower", MoOccasion.Proud, intensi
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val b = MoBodies.of(body)
         val up = lift(t)
         val hand = Offset(TOWER_X - 17f, towerTop(v) - 40f * up)
-        val reach = MoArm(hand - Offset(CENTRE + b.shoulderHalf, b.shoulderY), bend = 0.2f)
         val look = Offset(0.8f, 0.35f - 0.3f * up)
-        return moIdle(t).copy(
+        val onHisToes = MoLeg(roll = -26f * up)
+        // The token takes him up onto his toes with it.
+        val stance = moIdle(t).copy(legs = MoLegs(onHisToes, onHisToes), hips = Offset(-3f * up, -8f * up))
+        return stance.copy(
             leftEye = MoEye(gaze = look),
             rightEye = MoEye(gaze = look),
             mouth = MoMouth.Smile(width = 14f, depth = 10f + 4f * up),
             leftArm = MoArm.Hip,
-            rightArm = reach,
-            squash = 0f,
+            rightArm = MoArm(stance.reachTo(hand, MoBodies.of(body)), bend = 0.2f),
         )
     }
 
@@ -118,9 +128,12 @@ private object TokenTower : MoAct("proud_token_tower", MoOccasion.Proud, intensi
 private object PolishingAToken : MoAct("idle_polishing_a_token", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     private const val LOOP = 3.4f
 
+    private fun clock(t: Float) = cycle(t, LOOP, offset = 0.15f)
+
+    private fun huff(t: Float) = clock(t).let { if (it < 0.3f) sin(it / 0.3f * PI.toFloat()) else 0f }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val c = cycle(t, LOOP, offset = 0.15f)
-        val huff = if (c < 0.3f) sin(c / 0.3f * 3.14f) else 0f
+        val huff = huff(t)
         val look = Offset(-0.9f, 0.1f)
         return moIdle(t, energy = 0.8f).copy(
             leftEye = MoEye(gaze = look, lidDrop = 0.2f * (1f - huff)),
@@ -136,13 +149,16 @@ private object PolishingAToken : MoAct("idle_polishing_a_token", MoOccasion.Idle
         val (face, ledge) = v.of(TokenHues, salt = 1)
         val token = rig.leftHand + Offset(-4f, -19f)
         drawWorldToken(token, 27f, face, ledge, MoPropWhite.copy(alpha = 0.45f))
-        val c = cycle(t, LOOP, offset = 0.15f)
+        val lips = rig.mouth + Offset(-8f, 4f)
+        // Below his eye on the way.
+        breathOverHisFace(t, huff(t)) { lerp(lips, token, it) + Offset(0f, 40f * it * (1f - it)) }
+        val c = clock(t)
         // The breath fogs the token, and as it clears the token catches the light.
         if (c < 0.45f) {
             val fog = ease(c / 0.15f) * (1f - ease((c - 0.15f) / 0.3f))
             oval(token + Offset(0f, 2f), 20f, 14f, MoPropWhite.copy(alpha = 0.45f * fog))
         } else {
-            val gleam = sin((c - 0.45f) / 0.55f * 3.14f)
+            val gleam = sin((c - 0.45f) / 0.55f * PI.toFloat())
             sparkle(token + Offset(-12f, -16f), 10f, gleam, MoPropWhite)
             sparkle(token + Offset(14f, 10f), 6f, gleam * 0.8f, MoPropWhite)
         }
@@ -153,16 +169,15 @@ private object PolishingAToken : MoAct("idle_polishing_a_token", MoOccasion.Idle
 /** A day off: he leans on a rest token as big as a pillow and dozes in the sun. */
 private object LeaningOnTheRestToken : MoAct("weekend_leaning_on_the_rest_token", MoOccasion.Weekend, intensity = MoIntensity.Mild) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val b = MoBodies.of(body)
         val breath = pulse(t, v.between(3.6f, 4.8f))
-        return moIdle(t, energy = 0.5f).copy(
+        val stance = moIdle(t, energy = 0.5f).copy(tilt = 7f + 1.5f * breath, offset = Offset(-16f, 0f))
+        return stance.copy(
             leftEye = MoEye(shape = MoEyeShape.Shut),
             rightEye = MoEye(shape = MoEyeShape.Shut),
             mouth = MoMouth.Smile(width = 12f, depth = 7f + 2f * breath),
             leftArm = MoArm(Offset(2f, 30f), bend = 0.2f),
             // Along the top of the token, clear of the moon: that is the face it is known by.
-            rightArm = MoArm(Offset(TOKEN.x - (b.shoulderHalf + CENTRE) + 12f, TOKEN.y - 50f - b.shoulderY), bend = 0.05f),
-            tilt = 7f + 1.5f * breath,
+            rightArm = MoArm(stance.reachTo(TOKEN + Offset(4f, -48f), MoBodies.of(body)), bend = 0f),
             blinks = false,
         )
     }

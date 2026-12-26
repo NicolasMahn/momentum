@@ -120,7 +120,7 @@ private fun DrawScope.patMarks(at: Offset, strength: Float, lean: Float = 0f) {
 /** One eye opens on the viewer, heavy and reproachful, and a mitten pats the empty half of the pillow twice: bed, now. */
 private object BedOneEyeOpen : MoAct("sleepy_bed_one_eye_open", MoOccasion.Sleepy, intensity = MoIntensity.Strong) {
     /** He lies over on his own side of the pillow, which leaves the other half empty to pat. */
-    private const val ASIDE = 40f
+    private const val ASIDE = 35f
     private const val PAT_X = 105f
 
     /** High on the pillow, so there is a stretch of it between his arm and the blanket. */
@@ -574,7 +574,7 @@ private object BedBlanketHeldOpen : MoAct("sleepy_bed_blanket_held_open", MoOcca
     private fun patLift(p: Float) = listOf(0.05f, 0.13f, 0.60f, 0.68f).maxOf { hump(p, it, 0.08f) }
 
     /** The moment after each landing. */
-    private fun landed(p: Float) = listOf(0.11f, 0.20f, 0.66f, 0.75f).maxOf { hump(p, it, 0.05f) }
+    private fun landed(p: Float) = listOf(0.12f, 0.20f, 0.67f, 0.75f).maxOf { hump(p, it, 0.05f) }
 
     private fun holdingHand(t: Float, v: MoVariant): Offset {
         val p = progress(t, v)

@@ -19,6 +19,8 @@ import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoGait
+import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -31,7 +33,6 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
-import kotlin.math.abs
 
 /** He runs on the spot in his trainers, the way his flame leans back from, fists pumping. */
 private object MorningJog : MoAct("doing_running_morning_jog", MoOccasion.Doing, saveAct = MoSaveAct.Running) {
@@ -47,7 +48,7 @@ private object MorningJog : MoAct("doing_running_morning_jog", MoOccasion.Doing,
             legs = MoGait.Run.legs(phase, HEADING),
             hips = MoGait.Run.hips(phase),
             leftArm = fist(-1f, ahead = Offset(24f, -26f), behind = Offset(-6f, 22f)),
-            rightArm = fist(1f, ahead = Offset(-44f, -10f), behind = Offset(16f, 20f)),
+            rightArm = fist(1f, ahead = Offset(-44f, -1f), behind = Offset(16f, 20f)),
             facing = HEADING * 0.8f,
             tilt = HEADING * 6f,
             sway = 16f + 6f * wave(t, STRIDE / 2f),
@@ -96,12 +97,15 @@ private object DumbbellGoesUp : MoAct("doing_running_dumbbell_goes_up", MoOccasi
         val up = lifted(sec)
         val strain = straining(sec)
         val lifting = MoArm(lerp(Offset(30f, 26f), Offset(28f, -64f), up), bend = 0.75f, inFront = true)
+        // He throws himself against the weight, and the heel on that side comes off the floor.
+        val straining = MoLeg(roll = -24f * strain * (1f - up))
         val idle = moIdle(t)
         val base = idle.copy(
             leftArm = if (s < 0f) lifting else MoArm.Hip,
             rightArm = if (s < 0f) MoArm.Hip else lifting,
             // He stands off to the other side: the dumbbell is as wide as half of him.
             offset = Offset(-s * 16f, 0f),
+            legs = if (s < 0f) MoLegs(left = straining) else MoLegs(right = straining),
             tilt = -s * (3f + 3f * strain),
             squash = idle.squash - 0.05f * strain * (1f - up),
             shake = wave(t, 0.08f) * 1.6f * strain,
@@ -142,7 +146,9 @@ private object LittleVictory : MoAct("doing_generic_little_victory", MoOccasion.
             armsInFront = true,
             mouth = MoMouth.Grin(open = 0.43f + 0.2f * pump),
             tilt = (if (right) -1f else 1f) * (1.5f + 1.5f * pump),
-            offset = Offset(0f, -8f * pump),
+            // Up on his toes with the fist.
+            hips = Offset(0f, -8f * pump),
+            legs = MoLeg(roll = -28f * pump).let { MoLegs(it, it) },
         ).eyes(MoEye(shape = MoEyeShape.Happy))
     }
 }
