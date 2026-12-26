@@ -43,6 +43,7 @@ class MeasurementEditJsonTest {
             MeasurementEdit.LeaveRewards,
             MeasurementEdit.SetWhenAway(WhenAway.Due),
             MeasurementEdit.SetWhenAway(WhenAway.Excused),
+            MeasurementEdit.SetWhenAway(WhenAway.Optional),
             MeasurementEdit.SetRemind(true),
             MeasurementEdit.SetRemind(false),
             MeasurementEdit.SetReminderTime(CheckpointTime.Fixed(LocalTime.of(21, 30))),

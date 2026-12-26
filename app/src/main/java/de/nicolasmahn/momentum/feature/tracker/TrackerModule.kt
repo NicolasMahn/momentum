@@ -99,6 +99,8 @@ internal data class TrackerScreenHost(
     val checkpointTokens: CheckpointTokens? = null,
     /** How the screen is left while it holds unsaved work. */
     val leave: LeaveGuard = LeaveGuard.None,
+    /** Opens the Holidays page with a holiday starting today; null where nothing can be planned, as in an example. */
+    val onPlanHoliday: (() -> Unit)? = null,
     val onInitialDateConsumed: () -> Unit,
 )
 
@@ -169,9 +171,10 @@ internal sealed interface TrackerHomeStatus {
     data object Kept : TrackerHomeStatus
     /** A free day covers today and nothing is asked of the task, as Activity on a rest day its week names. */
     data object Rest : TrackerHomeStatus
-    /** A week's amount Mo was asked not to ask for today: settled for the day, though the week is still short. */
+    /** Mo was asked not to ask for it today, which costs nothing: a week still short, or an optional day. */
     data object Quiet : TrackerHomeStatus
     /** A token is set aside for today, so the task is settled without a record. */
     data object Covered : TrackerHomeStatus
-    data class Open(val done: Int, val parts: Int, val optional: Boolean = false) : TrackerHomeStatus
+    /** [optional] while a free day would cover it, [onHoliday] while it is only asked for because it is optional on a holiday. */
+    data class Open(val done: Int, val parts: Int, val optional: Boolean = false, val onHoliday: Boolean = false) : TrackerHomeStatus
 }

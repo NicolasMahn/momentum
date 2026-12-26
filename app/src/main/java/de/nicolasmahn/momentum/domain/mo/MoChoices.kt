@@ -5,7 +5,8 @@ import de.nicolasmahn.momentum.domain.TrackerRef
 
 /**
  * What a person said ahead of a close: leave this as it is. [tasks] names whole tasks for today:
- * one judged by its week's amount is covered on its Sunday and quieted for the day before it;
+ * one judged by its week's amount is covered on its Sunday and quieted for the day before it, and
+ * one optional today is quieted;
  * [checkpoints] names single checkpoints of a checklist that has several, for today.
  *
  * A choice decides nothing. The close does what it would have done anyway: it deals the rest day
@@ -79,9 +80,9 @@ fun MoMood.checkpointsToSetAside(ref: TrackerRef): Set<String> {
 internal val MoMood.settledByToken: Set<TrackerRef>
     get() = chosenTrackersToday - missingTrackersToday
 
-/** Tasks a person has quieted for today by reserving tokens, choosing rest or quieting a weekly goal. */
+/** Tasks a person has quieted for today by reserving tokens, choosing rest or quieting what costs nothing today. */
 val MoMood.settledByChoice: Set<TrackerRef>
     get() = settledByToken + restChosenTrackers + quietTrackersToday
 
-/** Whether [ref], a week's amount, can be quieted today, or was and can be asked again. */
+/** Whether [ref] can be quieted today at no cost, or was and can be asked again. */
 fun MoMood.canQuiet(ref: TrackerRef): Boolean = ref in quietTrackersToday || ref in quietOfferedTrackers

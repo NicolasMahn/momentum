@@ -37,6 +37,8 @@ internal class MoDay(private val statuses: Map<TrackerRef, MoStatus>) {
 internal class MoLedger private constructor(
     val catalogue: TrackerRewardCatalogue,
     private val tasks: Map<TrackerRef, Map<LocalDate, MoStatus>>,
+    /** The day Mo began to watch each view: the day it joined the streak, or its first record. */
+    val watchedFrom: Map<TrackerRef, LocalDate?>,
     val today: LocalDate,
     val rewardStart: LocalDate,
     val featureVisibility: FeatureVisibilitySettings,
@@ -77,13 +79,11 @@ internal class MoLedger private constructor(
             // Before the reward rules began, the older walk reads this ledger for the streak itself,
             // and it knew only the views the stored flag enrolled.
             val banks = if (today < rewardStart) emptyMap() else catalogue.entries.associateBy { it.ref }
+            val watched = catalogue.observations.mapNotNull { it.watchedBy(banks[it.ref], today) }
             return MoLedger(
                 catalogue,
-                catalogue.observations.mapNotNull { observation ->
-                    observation.watchedBy(banks[observation.ref], today)?.let { watched ->
-                        observation.ref to watched.statuses(today, holidays)
-                    }
-                }.toMap(),
+                tasks = watched.associate { it.ref to it.statuses(today, holidays) },
+                watchedFrom = watched.associate { it.ref to it.firstDay },
                 today, rewardStart, featureVisibility,
             )
         }

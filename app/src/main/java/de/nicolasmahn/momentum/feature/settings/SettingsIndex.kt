@@ -104,7 +104,7 @@ internal fun MeasurementConfiguration.settingsSections() = listOf(
         names = (SuggestedMeasurementUnits + unit).filter { it.isNotBlank() }.map { UiText.Verbatim(it) },
     ),
     reminders(),
-    streak(R.string.checklist_editor_every_kept_days),
+    streak(R.string.view_settings_away_optional, R.string.checklist_editor_every_kept_days),
     Delete,
 )
 
@@ -121,7 +121,7 @@ internal fun QuestionsConfiguration.settingsSections() = listOf(
         },
     ),
     reminders(),
-    streak(R.string.checklist_editor_every_kept_days),
+    streak(R.string.view_settings_away_optional, R.string.checklist_editor_every_kept_days),
     Delete,
 )
 

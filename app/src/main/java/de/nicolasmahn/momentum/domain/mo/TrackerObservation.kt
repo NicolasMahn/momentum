@@ -36,6 +36,11 @@ data class TrackerObservation(
      * already be done, and then an open day is nothing to wait for. A missed day is always asked.
      */
     val asksWhileFreeOn: (LocalDate) -> Boolean = { true },
+    /**
+     * Whether the day is asked for though nothing is lost if it stays open, as on a holiday a view
+     * is optional on. Its [target] excuses such a day until it holds a record.
+     */
+    val optionalOn: (LocalDate) -> Boolean = { false },
     /** Whether the shared workout reminder asks for this task on the day, for a task with no checkpoint of its own. */
     val workoutReminderOn: (LocalDate) -> Boolean = { false },
     val partialActionRelief: Boolean = false,

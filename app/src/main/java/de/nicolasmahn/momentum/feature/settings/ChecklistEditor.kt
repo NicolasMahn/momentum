@@ -1364,7 +1364,8 @@ internal fun fewerTimesEdits(item: ChecklistItem, target: ChecklistTarget, optio
 private val WhenAway.labelRes: Int
     get() = when (this) {
         WhenAway.Due -> R.string.checklist_editor_away_due
-        WhenAway.Excused -> R.string.checklist_editor_away_excused
+        // An item's row never offers it: an item is ticked, not logged.
+        WhenAway.Optional, WhenAway.Excused -> R.string.checklist_editor_away_excused
         WhenAway.LowerTarget -> R.string.checklist_editor_away_lower
     }
 

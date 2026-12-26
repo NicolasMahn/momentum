@@ -57,6 +57,10 @@ class ReadingTokenReserveTest {
         // Before Sunday the week can still be made up: no token is set aside, and the day can be quieted.
         assertFalse(sunday(read(1 to 45), day = 5).canSetAside(reading))
         assertTrue(sunday(read(1 to 45), day = 5).canQuiet(reading))
+        // Quieting takes no token, so an empty bank does not stand in its way.
+        val emptyBank = sunday(read(1 to 45), day = 11)
+        assertEquals(0, emptyBank.streak.standings.getValue(reading).passes)
+        assertTrue(emptyBank.canQuiet(reading))
     }
 
     /** With two hours a week a gap is thirty minutes: two tokens cover an hour missing, three of them an hour and a half. */

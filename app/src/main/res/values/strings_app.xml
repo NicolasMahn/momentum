@@ -12,6 +12,7 @@
     <!-- %1$d: parts done; %2$d: all parts, always more than one. -->
     <string name="app_home_task_parts_done">%1$d of %2$d done today</string>
     <string name="app_home_task_optional">Open today, a free day would cover it</string>
+    <string name="app_home_task_optional_holiday">Optional, you\'re on holiday</string>
     <string name="app_home_task_open">Still open today</string>
     <!-- A day kept without being done: Substances' under either goal, or a checklist's kept only by items that log only misses. Never "done". -->
     <string name="app_home_task_kept">Kept today</string>
