@@ -91,7 +91,7 @@ private object Tantrum : MoAct("angry_tantrum", MoOccasion.Angry, intensity = Mo
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val side = if (v.chance(50)) 1f else -1f
-        angerMark(rig.body.top, 0.85f + 0.15f * pulse(t, 0.62f), side)
+        angerMark(rig.temple(side), 0.85f + 0.15f * pulse(t, 0.62f))
         // Tongues of fire spit off his tip and burn away, over and over.
         for (index in 0..2) {
             val rise = cycle(t, 1.3f, offset = index * 0.33f)

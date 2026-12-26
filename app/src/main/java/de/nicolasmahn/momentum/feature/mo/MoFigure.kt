@@ -490,6 +490,8 @@ private class FlameBody(
     val mouth: Offset,
     val shoulderY: Float,
     val legTop: Float,
+    /** Where the vein of [angerMark] stands. */
+    val temple: Offset,
 )
 
 /**
@@ -543,7 +545,7 @@ private fun DrawScope.drawAngry(body: FlameBody, look: MoLook, seconds: Float) {
         }
         look.teethNeglect?.let { teeth(body.mouth, it, seconds) } ?: grittedTeeth(body.mouth)
 
-        angerMark(body.top, 0.85f + 0.15f * surge)
+        angerMark(body.temple, 0.85f + 0.15f * surge)
     }
 
     // Tongues of fire spit off the tip and burn away, over and over.
@@ -597,17 +599,17 @@ internal fun DrawScope.grittedTeeth(centre: Offset) {
 }
 
 /**
- * The four little arcs that mean "fuming" in every cartoon, at the shoulder of his flame; [side] -1
- * puts them on the left. They stand in the dark beside him, all of them: red on his red flame they
- * are lost, and half on it they are a smudge on its edge. While they are still too small to be told from a ring, they fade.
+ * The four little arcs that mean "fuming" in every cartoon: a vein on his temple, around [at]. They
+ * are in the ink of his face, so they belong to him as his brows do, and they stay wholly on his
+ * flame, because on the dark ground that ink is lost. While they are still too small to be told from
+ * a ring, they fade.
  */
-internal fun DrawScope.angerMark(flameTop: Float, size: Float, side: Float = 1f) {
-    val ink = MoRageMiddle.copy(alpha = ease((size - 0.25f) / 0.25f))
+internal fun DrawScope.angerMark(at: Offset, size: Float) {
+    val ink = MoInk.copy(alpha = ease((size - 0.25f) / 0.25f))
     if (ink.alpha == 0f) return
-    val centre = Offset(CENTRE + side * 105f, flameTop + 64f)
     val reach = 17f * size
     for ((dx, dy) in listOf(-1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f)) {
-        val corner = centre + Offset(dx * reach * 0.42f, dy * reach * 0.42f)
+        val corner = at + Offset(dx * reach * 0.42f, dy * reach * 0.42f)
         curve(
             from = corner + Offset(dx * reach, 0f),
             control = corner + Offset(dx * reach * 0.12f, dy * reach * 0.12f),
@@ -1190,5 +1192,5 @@ internal val ASH_COLD = listOf(30f to 6f, 48f to 3.5f, 196f to 5f, 212f to 3f)
 internal val ASH_HUSK = listOf(22f to 7f, 40f to 4f, 56f to 2.5f, 180f to 3f, 200f to 6f, 216f to 3.5f)
 
 // These read the outlines above, so they have to come after them.
-private val TALL_FLAME = FlameBody(OUTER_FLAME, MIDDLE_FLAME, BELLY_FLAME, 82f, 250f, 284f, 71f, 155f, 27f, Offset(113f, 328f), 326f, 378f)
-private val LOW_FLAME = FlameBody(LOW_OUTER, LOW_MIDDLE, LOW_BELLY, 150f, 262f, 304f, 74f, 152f, 25f, Offset(113f, 346f), 340f, 384f)
+private val TALL_FLAME = FlameBody(OUTER_FLAME, MIDDLE_FLAME, BELLY_FLAME, 82f, 250f, 284f, 71f, 155f, 27f, Offset(113f, 328f), 326f, 378f, Offset(161f, 206f))
+private val LOW_FLAME = FlameBody(LOW_OUTER, LOW_MIDDLE, LOW_BELLY, 150f, 262f, 304f, 74f, 152f, 25f, Offset(113f, 346f), 340f, 384f, Offset(151f, 229f))

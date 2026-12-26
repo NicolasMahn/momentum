@@ -157,8 +157,8 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
             listOf(MoPropSteel to MoPropGreyDark, MoPropTeal to MoPropTealDark, MoPropBlue to MoPropBlueDark),
             salt = 1,
         )
-        // On the pan's side, because the spoon goes up on the other one.
-        angerMark(rig.body.top, 0.75f + 0.1f * now.hit, side = -inward)
+        // On the pan's side, because the spoon swings past the other temple.
+        angerMark(rig.temple(side = -inward), 0.75f + 0.1f * now.hit)
 
         val pan = panHand + Offset(inward * panFromHand.x, panFromHand.y)
         // The far end dips under the blow, turning about the hand that holds it.
@@ -196,6 +196,8 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
         drawCircle(rig.palette.limbLedge, 13f, at + Offset(0f, 3.5f))
         mitten(rig, at, side)
     }
+
+    override val sparkles get() = false
 }
 
 /** Impatient: his temper has small copies of him marching round his feet, and he stamps and pumps his fist in time with them. */
@@ -289,12 +291,13 @@ private object HisTemperMarches : MoAct("angry_his_temper_marches", MoOccasion.A
     override fun DrawScope.world(t: Float, v: MoVariant) = marchers(t, v, near = false)
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        angerMark(rig.body.top, 0.65f, side = direction(v))
+        angerMark(rig.temple(), 0.65f)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) = marchers(t, v, near = true)
 
     override val ownsTheFloor get() = true
+    override val sparkles get() = false
 }
 
 internal val angryActs4: List<MoAct> = listOf(

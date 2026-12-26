@@ -358,7 +358,17 @@ internal class MoRig(
      * his squash, where straight down is no longer the way back to the floor.
      */
     val lift: Float = 0f,
-)
+) {
+    /**
+     * Where the vein of [angerMark] stands on a burning body, right by default; [side] -1 is his
+     * left, where it stands nearer the middle, clear of the gloss.
+     */
+    fun temple(side: Float = 1f): Offset {
+        val tall = body.kind == MoBodyKind.Tall
+        val out = if (side < 0f) -28f else if (tall) 46f else 36f
+        return Offset(CENTRE + out, if (tall) 206f else 229f)
+    }
+}
 
 /**
  * Draws Mo in [pose] on [body] and hands the result to [held], inside his own transform. A neglected
@@ -814,6 +824,20 @@ internal fun DrawScope.puff(centre: Offset, size: Float, colour: Color) {
     drawCircle(colour, size * 0.62f, centre + Offset(-size * 0.55f, size * 0.12f))
     drawCircle(colour, size * 0.8f, centre)
     drawCircle(colour, size * 0.58f, centre + Offset(size * 0.6f, size * 0.16f))
+}
+
+/**
+ * A [puff] on its way: it leaves [from] small, swells as it drifts to [to] and is gone there, with
+ * [gone] running from 0 to 1. It is one event, a sigh or a temper bursting. What stands there hot
+ * has [steam].
+ */
+internal fun DrawScope.puffAway(from: Offset, to: Offset, gone: Float, size: Float, colour: Color = MoPropWhite) {
+    if (gone <= 0f || gone >= 1f) return
+    // It shoots out and then hangs in the air. It starts as a small one and not as a faint one: half
+    // see-through on the dark ground, white is a grey smudge.
+    val at = from + (to - from) * (1f - (1f - gone) * (1f - gone))
+    val swollen = size * min(1f, 7f * gone) * (0.7f + 0.7f * gone)
+    fading(1f - gone * gone * gone, Rect(at, swollen * 1.3f)) { puff(at, swollen, colour) }
 }
 
 /**

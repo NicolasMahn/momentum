@@ -42,7 +42,6 @@ import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.block
-import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -54,6 +53,7 @@ import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -168,22 +168,19 @@ private object HoldingItIn : MoAct("angry_holding_it_in", MoOccasion.Angry, inte
         val puffs = 2 + v.pick(2, salt = 2)
         val first = if (v.chance(50, salt = 3)) 1f else -1f
 
-        // Higher than anywhere else: beside his shoulders is where the steam goes.
-        angerMark(rig.body.top - 66f, 0.7f + 0.3f * pressure)
+        angerMark(rig.temple(), 0.7f + 0.3f * pressure)
         for (side in listOf(-1f, 1f)) {
             val vent = rig.body.onFlame(vent(rig.body, side), now)
             // A thin leak while he holds, more of it the fuller he is.
             steam(vent + Offset(side * 6f, -2f), t + side * 0.4f, strength = pressure, height = 34f, strands = 1)
-            breath(vent, vent + Offset(side * 70f, -34f), t, strength = ease(span(c, BLOWS, BLOWS + 0.03f)) * (1f - ease(span(c, SAGS - 0.06f, SAGS))))
             for (index in 0 until puffs) {
                 val from = BLOWS + (if (side == first) 0f else 0.05f) + index * 0.04f
-                val out = span(c, from, from + 0.12f)
-                if (out <= 0f || out >= 1f) continue
-                val reach = 1f - (1f - out) * (1f - out)
-                puff(vent + Offset(side * 58f * reach, -6f - 22f * out), 8f + 7f * out, MoPropWhite.copy(alpha = ease(out / 0.1f) * (1f - out * out)))
+                puffAway(vent + Offset(0f, -6f), vent + Offset(side * 58f, -28f), span(c, from, from + 0.12f), size = 11f)
             }
         }
     }
+
+    override val sparkles get() = false
 }
 
 /** He means to stand there with his arms crossed, but they are too short: the mittens spring apart and will not meet, until he hunches and forces them. */
@@ -201,6 +198,12 @@ private object ArmsTooShort : MoAct("angry_arms_too_short", MoOccasion.Angry, in
     private fun at(t: Float, v: MoVariant): Float {
         val period = hold(v) + SPRING + STRETCH + REFOLD
         return cycle(t, period) * period
+    }
+
+    /** The huff that says they are staying there now, from 0 to 1. It sets off as he hunches and is gone in the hold. */
+    private fun huff(t: Float, v: MoVariant): Float {
+        val period = hold(v) + SPRING + STRETCH + REFOLD
+        return span((at(t, v) + REFOLD - 0.2f).mod(period), 0f, 0.7f)
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
@@ -241,6 +244,7 @@ private object ArmsTooShort : MoAct("angry_arms_too_short", MoOccasion.Angry, in
             mouth = when {
                 startled -> MoMouth.Oh(size = 7f)
                 at >= stretchAt && at < refoldAt + 0.2f -> MoMouth.Gritted
+                huff(t, v) in 0f..0.8f -> MoMouth.Pout
                 else -> MoMouth.Flat(width = 12f)
             },
             leftArm = arm(-1f),
@@ -255,7 +259,8 @@ private object ArmsTooShort : MoAct("angry_arms_too_short", MoOccasion.Angry, in
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         // The kit draws his right arm last, which would always put that mitten on top.
         if (upper(v) < 0f) grippingMitten(rig, -1f)
-        angerMark(rig.body.top, 0.7f)
+        puffAway(rig.mouth + Offset(upper(v) * 30f, 2f), rig.mouth + Offset(upper(v) * 108f, -20f), huff(t, v), size = 11f)
+        angerMark(rig.temple(), 0.7f)
     }
 }
 
@@ -266,9 +271,6 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
     private fun away(v: MoVariant): Float = if (v.chance(50, salt = 1)) 1f else -1f
 
     private fun period(v: MoVariant): Float = v.between(4.5f, 6f, salt = 2)
-
-    /** The short breath out through his lips, [seconds] into a loop of [period]. */
-    private fun huff(seconds: Float, period: Float): Float = sin(PI.toFloat() * span(seconds, HUFFS * period, HUFFS * period + 0.6f))
 
     // Leaning turns him about the point between his feet, which alone would lift one foot and sink the other.
     private fun planted(shape: MoBody, tilt: Float): MoLegs {
@@ -301,7 +303,7 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
             leftEye = if (away > 0f) peeking else shut,
             rightEye = if (away > 0f) shut else peeking,
             brows = MoBrows(MoBrowKind.Angry, lift = 4f),
-            mouth = if (huff(c * period, period) > 0.1f) MoMouth.Oh(size = 6f) else MoMouth.Pout,
+            mouth = MoMouth.Pout,
             leftArm = MoArm(Offset(0f, 40f), bend = 0f),
             rightArm = MoArm(Offset(0f, 40f), bend = 0f),
             legs = planted(MoBodies.of(body), tilt),
@@ -318,7 +320,8 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val period = period(v)
-        breath(rig.mouth + Offset(0f, 4f), rig.mouth + Offset(away(v) * 78f, 26f), t, strength = huff(cycle(t, period) * period, period))
+        val huff = span(cycle(t, period) * period, HUFFS * period, HUFFS * period + 0.8f)
+        puffAway(rig.mouth + Offset(away(v) * 32f, 2f), rig.mouth + Offset(away(v) * 112f, -22f), huff, size = 12f)
     }
 }
 
@@ -333,7 +336,7 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
 
     // They meet low in the middle, so each arm only has half his belly to cross.
     private val resting = MoArm(Offset(-88f, 46f), bend = RESTING_BEND)
-    private val lift = Offset(22f, -8f)
+    private val lift = Offset(34f, -18f)
 
     /** Where a watch sits on an arm the kit bends from [shoulder] to [hand]: on the forearm, short of the mitten. */
     private fun wrist(shoulder: Offset, hand: Offset, side: Float): Offset {
@@ -363,17 +366,14 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
         val down = when {
             at < taps * SLOW -> strike((at / SLOW).mod(1f), LANDS)
             at >= second && at < second + taps * FAST -> strike(((at - second) / FAST).mod(1f), LANDS)
-            // While he looks at you the mitten stays on the watch: that is what he wants you to look at.
-            else -> resting(at - taps * SLOW) + resting(at - second - taps * FAST)
+            // While he looks at you the mitten hangs over the watch, ready to go on.
+            else -> 0f
         }
         return Beat(down, glance(at - taps * SLOW) + glance(at - second - taps * FAST))
     }
 
     /** Up to the viewer and back down, over one wait that began [since] seconds ago. */
     private fun glance(since: Float): Float = ease(span(since, 0f, 0.15f)) * (1f - ease(span(since, WAIT - 0.15f, WAIT)))
-
-    /** Down on the watch and up again in time for the next tap, over one wait that began [since] seconds ago. */
-    private fun resting(since: Float): Float = ease(span(since, 0f, 0.12f)) * (1f - ease(span(since, WAIT - 0.15f, WAIT)))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val beat = beat(t, v)
@@ -414,7 +414,13 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
         polyline(MoPropCharcoal, 3.5f, listOf(watch - Offset(0f, 9f), watch, watch + Offset(6f, 3f)))
         // The watch lies on both arms as the kit drew them, and the mitten that taps it belongs on top.
         mitten(rig, tapHand, tapper)
-        angerMark(rig.body.top, 0.7f)
+        val down = beat(t, v).down
+        for (degrees in listOf(62f, 98f, 134f)) {
+            val angle = degrees * PI.toFloat() / 180f
+            val out = Offset(tapper * cos(angle), -sin(angle))
+            limb(watch + out * 25f, watch + out * (27f + 10f * down), MoPropWhite.copy(alpha = down), 5f)
+        }
+        angerMark(rig.temple(), 0.7f)
     }
 }
 
@@ -516,7 +522,7 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
         chunk(Offset(x, BELL_BASE + 6f), 58f, 8f, MoPropGreyDark, MoPropCharcoal, corner = 4f, drop = 4f)
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = angerMark(rig.body.top, 0.8f, side = -side(v))
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = angerMark(rig.temple(), 0.8f)
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         // The ding: ticks flying off both sides of the dome, in front of the arm that would hide them.
@@ -608,6 +614,8 @@ private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) 
         val crackle = twitch(t, period = 0.7f, beat = 0.2f, offset = 0.1f) * charge
         sparkle(cloud + Offset(-s * size * 0.35f, size * 0.75f), 6f, 1f, MoPropYellow.copy(alpha = crackle))
     }
+
+    override val sparkles get() = false
 }
 
 internal val angryActs1: List<MoAct> = listOf(

@@ -45,7 +45,6 @@ import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.block
-import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
@@ -53,9 +52,9 @@ import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
-import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
@@ -104,7 +103,7 @@ private fun Color.faded(share: Float): Color = copy(alpha = alpha * share.coerce
 // Both burning bodies stand on the same feet, so the floor can know where they are without a rig.
 private fun footX(side: Float): Float = if (side < 0f) MoBodies.Tall.leftFootX else MoBodies.Tall.rightFootX
 
-/** Impatient: he has paced the same few steps for so long that the floor has a rut, and glares out from its ends, steaming. */
+/** Impatient: he has paced the same few steps for so long that the floor has a rut, and glares out from its ends, steam bursting from his temples. */
 private object PacingARut : MoAct("angry_pacing_a_rut", MoOccasion.Angry, intensity = MoIntensity.Mild) {
     private const val WALK = 2.2f
 
@@ -185,12 +184,16 @@ private object PacingARut : MoAct("angry_pacing_a_rut", MoOccasion.Angry, intens
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val pace = pace(t, v)
+        angerMark(rig.temple(), 0.6f + 0.2f * glare(pace))
         if (!pace.glares || pace.walked != null) return
-        // The mark stands on the side he came from. On the other one he has run out of picture as well as floor.
-        angerMark(rig.body.top, 0.8f * window(pace.stood, 0.02f, 0.14f, pace.stay - 0.12f, pace.stay), side = -pace.end)
-        // It is gone just before he walks on, however short the stop: cut off mid-air it would vanish.
-        val strength = window(pace.stood, 0.05f, 0.25f, pace.stay - 0.3f, pace.stay - 0.05f)
-        steam(Offset(CENTRE + pace.end * 92f, rig.body.eyeY - 56f), t, strength, height = 52f)
+        // Out of both temples at once. The one on the side where he has run out of floor goes straight
+        // up, because there he has run out of picture too. They are gone just before he walks on,
+        // however short the stop: cut off mid-air they would vanish.
+        val gone = span(pace.stood, 0.1f, pace.stay - 0.05f)
+        for (side in listOf(-1f, 1f)) {
+            val temple = Offset(CENTRE + side * 90f, rig.body.eyeY - 58f)
+            puffAway(temple, temple + Offset(side * (if (side == pace.end) 2f else 34f), -44f), gone, size = 12f)
+        }
     }
 
     override val ownsTheFloor get() = true
@@ -239,7 +242,7 @@ private object CountingToTen : MoAct("angry_counting_to_ten", MoOccasion.Angry) 
                 leftEye = shut,
                 rightEye = shut,
                 brows = MoBrows(MoBrowKind.Angry, lift = 2f),
-                mouth = if (breathingIn) MoMouth.Oh(9f) else MoMouth.Oh(5f),
+                mouth = if (breathingIn) MoMouth.Oh(9f) else MoMouth.Pout,
                 leftArm = mix(raised, pressed, down),
                 rightArm = mix(raised, pressed, down),
                 armsInFront = true,
@@ -274,11 +277,13 @@ private object CountingToTen : MoAct("angry_counting_to_ten", MoOccasion.Angry) 
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val count = count(t, v)
-        angerMark(rig.body.top, mix(0.55f + 0.1f * pulse(t, 0.9f) + 0.25f * simmer(count), 0.95f, fury(count)))
-        // One long breath out, down between the mittens that press it away.
+        angerMark(rig.temple(), mix(0.55f + 0.1f * pulse(t, 0.9f) + 0.25f * simmer(count), 0.95f, fury(count)))
+        // One long breath out of his pursed mouth, drifting off over the mitten and into the dark, where it shows.
         val passed = count.breath ?: return
-        breath(rig.mouth + Offset(0f, 6f), rig.mouth + Offset(0f, 66f), t, strength = window(passed, 0.03f, 0.12f, 0.68f, 0.79f))
+        puffAway(rig.mouth + Offset(24f, 2f), rig.mouth + Offset(132f, -16f), span(passed, 0.04f, 0.8f), size = 12f)
     }
+
+    override val sparkles get() = false
 }
 
 /** Furious: fire roars out of his soles and lifts him off the floor, until he looks down and drops with a plop. */
@@ -377,11 +382,12 @@ private object LiftOff : MoAct("angry_lift_off", MoOccasion.Angry, intensity = M
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val c = loop(t)
-        angerMark(rig.body.top, 0.85f * if (c < 0.60f) 1f - ease(span(c, 0.48f, 0.50f)) else ease(span(c, 0.80f, 0.83f)))
+        angerMark(rig.temple(), 0.85f * if (c < 0.60f) 1f - ease(span(c, 0.48f, 0.50f)) else ease(span(c, 0.80f, 0.83f)))
     }
 
     // The smoke of his jets rolls over where his neglected things would lie.
     override val ownsTheFloor get() = true
+    override val sparkles get() = false
 }
 
 /** Annoyed: he glares with gritted teeth until a hiccup of fire escapes, claps a mitten over his mouth, and glares harder. */
@@ -446,32 +452,46 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val hic = hiccup(t, v)
         // It pops up with the glare and is gone with the next hiccup.
-        angerMark(rig.body.top, (0.6f + 0.25f * hic.glare) * window(hic.now, hic.glares, hic.glares + 0.12f, hic.period - 0.1f, hic.period))
+        angerMark(rig.temple(), (0.6f + 0.25f * hic.glare) * window(hic.now, hic.glares, hic.glares + 0.12f, hic.period - 0.1f, hic.period))
         burpOfFire(rig, -hic.hand, hic.now, size = 1f)
         if (hic.double) burpOfFire(rig, -hic.hand, hic.now - SECOND, size = 0.75f)
     }
 
     /**
-     * One hiccup, [since] seconds old: a jet that shoots out of his mouth, away from the hand that
-     * is coming, far enough to stand in the dark beside him, and is swallowed again. It stays on his
-     * lips all the while. A flame that floats on his cheek belongs to nobody.
+     * One hiccup, [since] seconds old: a lick of fire that stabs out of his mouth, away from the hand
+     * that is coming, and is swallowed again. The tip of it breaks off, and hangs in the dark beside
+     * him for as long as the mitten is on his mouth: it gives him away.
      */
     private fun DrawScope.burpOfFire(rig: MoRig, side: Float, since: Float, size: Float) {
-        val out = size * ease(span(since, 0f, 0.09f)) * (1f - ease(span(since, 0.2f, 0.36f)))
-        if (out < 0.02f) return
         val lips = rig.mouth + Offset(side * 2f, 6f)
-        // Red round orange round yellow: three tiers read as fire on his belly, on his orange and on the ground alike.
-        for ((colour, share) in listOf(MoRageOuter to 1f, MoPropOrange to 0.72f, MoPropYellow to 0.4f)) {
-            // Three licks out of one root are a flame. One alone is a chilli in his mouth.
-            for ((turn, reach) in listOf(-15f to 0.74f, 17f to 0.7f, 0f to 1f)) {
-                withTransform({
-                    // Just below level, so it passes under his eye.
-                    rotate(side * 94f + turn, lips)
-                    scale(1f, 1.7f, lips)
-                }) { flameTongue(lips, 30f * out * share * reach, colour) }
+        val out = size * ease(span(since, 0f, 0.09f)) * (1f - ease(span(since, 0.16f, 0.3f)))
+        if (out > 0.02f) {
+            // Red round orange round yellow: three tiers read as fire on his belly, on his orange and on the ground alike.
+            for ((colour, share) in tiers) {
+                // Three licks out of one root are a flame. One alone is a chilli in his mouth.
+                for ((turn, reach) in listOf(-15f to 0.74f, 17f to 0.7f, 0f to 1f)) {
+                    withTransform({
+                        // Just below level, so it passes under his eye.
+                        rotate(side * 94f + turn, lips)
+                        scale(1f, 1.7f, lips)
+                    }) { flameTongue(lips, 21f * out * share * reach, colour) }
+                }
             }
         }
+        val stray = span(since, 0.12f, 1.15f)
+        if (stray <= 0f || stray >= 1f) return
+        val flown = 1f - (1f - stray) * (1f - stray) * (1f - stray)
+        val at = lips + Offset(side * (52f + 76f * flown), -58f * stray * stray)
+        val fade = min(1f, 8f * stray) * (1f - ease(span(stray, 0.75f, 1f)))
+        // It leaves lying on its side, and stands up as it slows down.
+        rotate(side * 90f * (1f - ease(stray * 1.6f)), at) {
+            for ((colour, share) in tiers) flameTongue(at, 15f * size * share * fade, colour)
+        }
     }
+
+    private val tiers = listOf(MoRageOuter to 1f, MoPropOrange to 0.72f, MoPropYellow to 0.4f)
+
+    override val sparkles get() = false
 }
 
 /** Sulking: he boots a pebble off one side of the picture, and it rolls back in from the other and bumps his foot. */
@@ -538,7 +558,7 @@ private object PebbleComesBack : MoAct("angry_pebble_comes_back", MoOccasion.Ang
         )
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = angerMark(rig.body.top, 0.55f + 0.35f * kick(t, v).outrage)
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = angerMark(rig.temple(), 0.55f + 0.35f * kick(t, v).outrage)
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
         val kick = kick(t, v)
@@ -699,10 +719,11 @@ private object ShoutingHimselfEmpty : MoAct("angry_shouting_himself_empty", MoOc
                 }
             }
         }
-        // The last of his air.
-        val sigh = bump(shout.now, shout.bellow + 0.55f, shout.bellow + 1.15f)
-        breath(rig.mouth + Offset(0f, 4f), rig.mouth + Offset(46f, 34f), t, strength = sigh)
+        // The last of his air, blown out under his eye.
+        puffAway(rig.mouth + Offset(20f, 4f), rig.mouth + Offset(112f, 6f), span(shout.now, shout.bellow + 0.5f, shout.bellow + BREATHES_IN), size = 11f)
     }
+
+    override val sparkles get() = false
 }
 
 internal val angryActs2: List<MoAct> = listOf(
