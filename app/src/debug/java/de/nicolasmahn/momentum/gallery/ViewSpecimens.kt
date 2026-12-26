@@ -120,7 +120,6 @@ import de.nicolasmahn.momentum.domain.holiday.DayOff
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.checklist.progressOn
 import de.nicolasmahn.momentum.domain.checklist.DayRecord
-import de.nicolasmahn.momentum.feature.statistics.StatisticsRange
 import de.nicolasmahn.momentum.feature.statistics.StatisticsScreen
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.substance.OwnSubstance
@@ -546,17 +545,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
     AppDestination.Statistics -> listOf(
         GallerySpecimen("StatisticsScreen") {
             ScreenFrame(height = 860.dp) {
-                StatisticsScreen(fixtureAppState, FixtureTodayKey, streak = fixtureStreak)
-            }
-        },
-        GallerySpecimen("One year") {
-            ScreenFrame(height = 860.dp) {
-                StatisticsScreen(
-                    state = fixtureAppState,
-                    todayKey = FixtureTodayKey,
-                    streak = fixtureStreak,
-                    initialRange = StatisticsRange.Year,
-                )
+                StatisticsScreen(fixtureAppState, FixtureTodayKey, onOpen = {}, streak = fixtureStreak)
             }
         },
         // Kept, frozen, a token, several tokens, a restart and rest days, all in one month.
@@ -569,14 +558,14 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                         disabledFeatures = DashboardFeature.entries.toSet() - DashboardFeature.Statistics,
                     ),
                     streak = fixtureEveryStreakDay,
-                    initialRange = StatisticsRange.FourWeeks,
+                    onOpen = {},
                 )
             }
         },
         // The first-record rule at work: ten days of history must not read as 3% of three months.
         GallerySpecimen("Taken up ten days ago") {
             ScreenFrame(height = 860.dp) {
-                StatisticsScreen(fixtureRecentStartState, FixtureTodayKey)
+                StatisticsScreen(fixtureRecentStartState, FixtureTodayKey, onOpen = {})
             }
         },
         // Piano asks 90 minutes a week: one week reached it, one fell short with a mark and no
@@ -589,7 +578,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                     state = TimerWeeksState,
                     todayKey = FixtureMidWeekTodayKey,
                     featureVisibility = visibility,
-                    initialRange = StatisticsRange.FourWeeks,
+                    onOpen = {},
                     daysOff = HolidaySchedule().withSickDays(DayRange(sunday, sunday)),
                 )
             }
@@ -603,6 +592,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                     todayKey = FixtureTodayKey,
                     featureVisibility = FeatureVisibilitySettings(disabledFeatures = emptySet()).withVisibility(DemoTask.Weight.view, visible = false, today = today.minusWeeks(1)),
                     streak = fixtureStreak,
+                    onOpen = {},
                 )
             }
         },
@@ -611,11 +601,14 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                 StatisticsScreen(
                     state = AppState(activity = SeededActivityRules),
                     todayKey = FixtureTodayKey,
+                    onOpen = {},
                     featureVisibility = FeatureVisibilitySettings(disabledFeatures = emptySet()),
                 )
             }
         },
     )
+
+    AppDestination.StatisticsPage -> statisticsPageSpecimens
 
     AppDestination.Settings -> listOf(
         GallerySpecimen("BackupWarning") { BackupWarningsSpecimen() },
@@ -1112,6 +1105,7 @@ private fun ActivityTimelineSpecimen() {
         expandedItemId = expandedItemId,
         onExpandedItemChange = { expandedItemId = it },
         onRemove = { true },
+        onOpenRoute = {},
     )
 }
 

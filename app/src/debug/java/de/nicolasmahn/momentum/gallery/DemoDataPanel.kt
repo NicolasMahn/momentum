@@ -27,6 +27,10 @@ import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.persistence.AndroidConfigurationDefaults
 import de.nicolasmahn.momentum.persistence.PreferencesTrackerRepository
 import de.nicolasmahn.momentum.persistence.rows.SqliteRowStore
+import de.nicolasmahn.momentum.domain.activity.JoggingActivityId
+import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.persistence.FeatureVisibilityRepository
+import de.nicolasmahn.momentum.persistence.PreferencesFeatureVisibilityRepository
 import de.nicolasmahn.momentum.persistence.SharedPreferencesTrackerStringStore
 import de.nicolasmahn.momentum.persistence.TrackerRepository
 import kotlinx.coroutines.Dispatchers
@@ -90,7 +94,7 @@ internal fun DemoDataPanel(modifier: Modifier = Modifier) {
             onConfirm = {
                 pendingAction = null
                 // Building and writing a full history is disk and CPU work; the gallery stays live.
-                scope.launch { outcome = withContext(Dispatchers.IO) { action.run(repository) } }
+                scope.launch { outcome = withContext(Dispatchers.IO) { action.run(repository, PreferencesFeatureVisibilityRepository(context)) } }
             },
         )
     }
@@ -101,7 +105,7 @@ private enum class DemoDataAction {
     Clear,
     ;
 
-    fun run(repository: TrackerRepository): DemoDataOutcome {
+    fun run(repository: TrackerRepository, visibility: FeatureVisibilityRepository): DemoDataOutcome {
         // The configurations stay: only records are invented or cleared.
         val current = repository.load()
         val state = when (this) {
@@ -114,7 +118,8 @@ private enum class DemoDataAction {
                 reading = current.readingTime ?: DemoReadingTime,
             ).let { demo ->
                 demo.copy(
-                    activity = current.activity,
+                    // The runs belong to jogging, which a person's own list of activities may not hold.
+                    activity = current.activity?.takeIf { it.activity(JoggingActivityId) != null } ?: DemoActivity,
                     checklists = demo.checklists + DemoSecondChecklist,
                     checklistDays = demo.checklistDays + demoSecondChecklistDays(currentDateKey(), DemoHistoryDayCount),
                 )
@@ -122,6 +127,8 @@ private enum class DemoDataAction {
             Clear -> AppState(activity = current.activity, checklists = current.checklists, measurements = current.measurements, questions = current.questions, time = current.time)
         }
         val saved = runCatching { repository.save(state) }.getOrDefault(false)
+        // What was filled is there to be looked at, also where the first start left a view hidden.
+        if (saved && this == Fill) visibility.save(FeatureVisibilitySettings())
         return DemoDataOutcome(
             succeeded = saved,
             message = when {

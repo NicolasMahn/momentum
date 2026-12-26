@@ -58,6 +58,13 @@ import de.nicolasmahn.momentum.core.time.calendarWeekdayShortLabel
 import de.nicolasmahn.momentum.core.ui.CalendarWeekdayHeader
 import de.nicolasmahn.momentum.core.ui.CompletionButton
 import de.nicolasmahn.momentum.core.ui.CompletionButtonColors
+import de.nicolasmahn.momentum.core.ui.MiniBars
+import de.nicolasmahn.momentum.core.ui.MiniLine
+import de.nicolasmahn.momentum.core.ui.MomentumNumberCard
+import de.nicolasmahn.momentum.core.ui.ValueBar
+import de.nicolasmahn.momentum.core.ui.ValueBars
+import de.nicolasmahn.momentum.core.ui.ValueLine
+import de.nicolasmahn.momentum.core.ui.ValuePoint
 import de.nicolasmahn.momentum.core.ui.DayCover
 import de.nicolasmahn.momentum.core.ui.DayCoverMark
 import de.nicolasmahn.momentum.core.ui.DayCoverSeal
@@ -193,6 +200,9 @@ internal val genericSpecimens: List<GallerySpecimen> = homeRowSpecimens + listOf
             testTag = "gallery_momentary",
         )
     },
+    GallerySpecimen("MomentumNumberCard, with bars, a line and nothing yet") { NumberCardSpecimen() },
+    GallerySpecimen("ValueBars, a few weeks with a goal, and a year") { ValueBarsSpecimen() },
+    GallerySpecimen("ValueLine") { ValueLineSpecimen() },
     GallerySpecimen("RecentDayCalendar, today mid-week") {
         RecentDayCalendarSpecimen(FixtureMidWeekTodayKey)
     },
@@ -1044,6 +1054,45 @@ private fun RewardBadgeSpecimen() {
 @Composable
 private fun CardBody(text: String) {
     Text(text = text, modifier = Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun NumberCardSpecimen() {
+    val colors = LocalViewColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        MomentumNumberCard("Jogging", "3 times a week", onClick = {}, testTag = "gallery_number_bars") { MiniBars(listOf(2.0, 4.0, 3.0, 1.0), colors, it) }
+        MomentumNumberCard("Bench press", "62.5 kg", onClick = {}, testTag = "gallery_number_line", line = "7.5 kg more than on 2 Nov") { MiniLine(listOf(55.0, 57.5, 57.5, 62.5), colors, it) }
+        MomentumNumberCard("Reading", "Nothing logged yet", onClick = {}, testTag = "gallery_number_empty")
+    }
+}
+
+/** With room for every number, and with so many bars that a line at the tallest says the scale. */
+@Composable
+private fun ValueBarsSpecimen() {
+    val amounts = listOf(45, 90, 60, 75, 20)
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        ValueBars(
+            bars = amounts.mapIndexed { week, minutes -> ValueBar(minutes.toDouble(), minutes.toString(), label = "W${week + 1}", running = week == amounts.lastIndex) },
+            description = "Minutes in five weeks",
+            goal = 60.0,
+        )
+        ValueBars(
+            bars = List(52) { week -> amounts[week % amounts.size].let { ValueBar(it.toDouble(), "$it min", label = if (week % 13 == 0) "W${week + 1}" else null, running = week == 51) } },
+            description = "Minutes in a year",
+        )
+    }
+}
+
+@Composable
+private fun ValueLineSpecimen() {
+    ValueLine(
+        points = listOf(55.0, 57.5, 57.5, 60.0, 62.5).mapIndexed { index, value -> ValuePoint(index / 4f, value) },
+        firstText = "55",
+        lastText = "62.5",
+        firstLabel = "2 Nov",
+        lastLabel = "14 Dec",
+        description = "From 55 to 62.5 kilograms",
+    )
 }
 
 @Composable

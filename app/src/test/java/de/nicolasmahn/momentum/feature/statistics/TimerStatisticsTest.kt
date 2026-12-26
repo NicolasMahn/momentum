@@ -3,6 +3,7 @@ package de.nicolasmahn.momentum.feature.statistics
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.core.text.UiText
+import de.nicolasmahn.momentum.core.time.calendarWeeksWindow
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.holiday.DayRange
@@ -39,12 +40,7 @@ class TimerStatisticsTest {
         assertEquals(3, row.counted)
         assertEquals(3, row.kept)
         assertEquals(listOf(1f, 1f, 1f, 1f), row.weeks.map { it.fill.takeIf { _ -> it.started } })
-        assertEquals("100%", row.headline().text())
-        assertEquals("Piano", row.caption().text())
-        assertEquals(
-            "Piano reached 100 percent of its weekly goal on average over 3 weeks in the last 4 weeks, the whole goal in 3. This week so far: 140 of 60 minutes.",
-            row.spokenSummary(StatisticsRange.FourWeeks).text(),
-        )
+        assertEquals("2 h 20 min a week" to "2 h 20 min so far this week", answerOf(mondays.flatMap { listOf(log(it, 70), log(it.plusDays(1), 70)) }))
     }
 
     @Test
@@ -58,7 +54,7 @@ class TimerStatisticsTest {
 
         assertEquals(listOf(1f, 0f, 1f, 0f), row.weeks.map { it.fill.takeIf { _ -> it.started } })
         assertEquals(WeekMinutes(0, 60), row.weeks[1].minutes)
-        assertEquals("67%", row.headline().text())
+        assertEquals(2 to 3, row.kept to row.counted)
     }
 
     /** The unfinished week fills its bar but waits for Sunday before the share counts it. */
@@ -68,20 +64,18 @@ class TimerStatisticsTest {
 
         assertEquals(listOf(null, null, 1f, 0.25f), row.weeks.map { it.fill.takeIf { _ -> it.started } })
         assertEquals(1, row.counted)
-        assertEquals("100%", row.headline().text())
-        assertEquals(WeekMinutes(15, 60), row.thisWeek?.minutes)
+        assertEquals(WeekMinutes(15, 60), row.weeks.last().minutes)
+        assertEquals("1 h a week" to "15 min so far this week", answerOf(listOf(log("2026-09-07", 60), log("2026-09-14", 15))))
         assertTrue(row.weeks.last().running)
     }
 
-    /** No week has finished yet: the honest number is how far this one is, and the caption says so. */
+    /** No week has finished yet: the honest number is how far this one is, and it says so. */
     @Test
     fun `a timer taken up this week shows this week's progress`() {
         val row = rowOf(listOf(log("2026-09-15", 45)))
 
         assertEquals(0, row.counted)
-        assertEquals("75%", row.headline().text())
-        assertEquals("Piano · this week", row.caption().text())
-        assertEquals("Piano: 45 of 60 minutes this week so far, 75 percent.", row.spokenSummary(StatisticsRange.FourWeeks).text())
+        assertEquals("45 min this week" to null, answerOf(listOf(log("2026-09-15", 45))))
     }
 
     @Test
@@ -102,8 +96,6 @@ class TimerStatisticsTest {
         assertFalse(row.weeks[2].started)
         assertEquals(2, row.counted)
         assertEquals(1, row.kept)
-        // The number is the average of the two judged bars: the whole goal, and 45 of 60 minutes.
-        assertEquals("88%", row.headline().text())
     }
 
     @Test
@@ -119,6 +111,11 @@ class TimerStatisticsTest {
     private fun rowOf(logs: List<TimeLog>, daysOff: HolidaySchedule = HolidaySchedule()): FeatureConsistency =
         statisticsSummary(AppState(time = listOf(timer), timeLogs = logs), Today, StatisticsRange.FourWeeks, daysOff = daysOff)
             .consistency.single()
+
+    /** The number the timer's page leads with, and the line under it. */
+    private fun answerOf(logs: List<TimeLog>): Pair<String, String?> =
+        AppState(time = listOf(timer), timeLogs = logs).timerStatistics(timer, calendarWeeksWindow(Today, 4)).answer(StatisticsRange.FourWeeks)
+            .let { it.value.text() to it.line?.text() }
 
     private fun log(date: LocalDate, minutes: Int) = log(date.toString(), minutes)
 

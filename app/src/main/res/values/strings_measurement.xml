@@ -63,11 +63,6 @@
     <string name="measurement_chart_selected">Selected %1$s: %2$s</string>
     <string name="measurement_chart_selected_with_trend">Selected %1$s: %2$s, trend %3$s</string>
 
-    <!-- Statistics, under how far the trend moved. %1$s: the measurement's name; %2$s: where the trend stands now, with the unit. Weight says this in any unit but kilograms. -->
-    <string name="measurement_statistics_caption">%1$s trend · now %2$s</string>
-    <!-- %s: the measurement's name. -->
-    <string name="measurement_statistics_caption_nothing">%s · nothing logged yet</string>
-
     <!-- Settings: making a measurement, and the page of one a person made. This is the title of its setup. -->
     <!-- The name a new measurement starts with until one is typed. -->
     <string name="measurement_new_label">Measurement</string>

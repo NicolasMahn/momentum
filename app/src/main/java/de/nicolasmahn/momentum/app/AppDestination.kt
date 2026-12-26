@@ -36,6 +36,9 @@ internal enum class AppDestination(@param:StringRes val label: Int) {
 
     /** A page below the Settings list, such as one view's settings; which one travels beside it. */
     SettingsPage(R.string.destination_settings),
+
+    /** A page below Statistics; which one travels beside it, and names itself in the header. */
+    StatisticsPage(R.string.feature_statistics),
 }
 
 /** Where a logged view of this kind lives; which one it is travels beside the destination. */

@@ -118,7 +118,7 @@ class ActivityRouteTest {
         var state by mutableStateOf(AppState(activity = configuration))
         compose.setContent {
             WorkoutTrackerTheme {
-                ActivityLogScreen(state = state, onStateChange = { state = it; true }, onWorkoutFinished = {}, todayKey = today)
+                ActivityLogScreen(state = state, onStateChange = { state = it; true }, onWorkoutFinished = {}, onOpenRoute = { _, _ -> }, todayKey = today)
             }
         }
         click("activity_choice_$CyclingActivityId")
@@ -142,7 +142,7 @@ class ActivityRouteTest {
         val both = configuration.applyingEdits(listOf(ActivityEdit.SetActivityRecordsRoute(GymActivityId, true)), LocalDate.parse(today))
         compose.setContent {
             WorkoutTrackerTheme {
-                ActivityLogScreen(state = AppState(activity = both), onStateChange = { true }, onWorkoutFinished = {}, todayKey = today)
+                ActivityLogScreen(state = AppState(activity = both), onStateChange = { true }, onWorkoutFinished = {}, onOpenRoute = { _, _ -> }, todayKey = today)
             }
         }
         click("activity_choice_$GymActivityId")
@@ -171,7 +171,7 @@ class ActivityRouteTest {
             compose.setContent {
                 back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                 WorkoutTrackerTheme {
-                    ActivityLogScreen(state = AppState(activity = configuration), onStateChange = { true }, onWorkoutFinished = {}, todayKey = today, recordingPage = page)
+                    ActivityLogScreen(state = AppState(activity = configuration), onStateChange = { true }, onWorkoutFinished = {}, onOpenRoute = { _, _ -> }, todayKey = today, recordingPage = page)
                 }
             }
             compose.onNodeWithTag("activity_route_panel").assertIsDisplayed()
@@ -213,6 +213,7 @@ class ActivityRouteTest {
                                 state = AppState(activity = configuration),
                                 onStateChange = { true },
                                 onWorkoutFinished = {},
+                                onOpenRoute = { _, _ -> },
                                 todayKey = today,
                             )
                         }
@@ -254,7 +255,7 @@ class ActivityRouteTest {
             compose.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
                     WorkoutTrackerTheme {
-                        ActivityLogScreen(state = AppState(activity = configuration), onStateChange = { true }, onWorkoutFinished = {}, todayKey = today)
+                        ActivityLogScreen(state = AppState(activity = configuration), onStateChange = { true }, onWorkoutFinished = {}, onOpenRoute = { _, _ -> }, todayKey = today)
                     }
                 }
             }
@@ -277,7 +278,7 @@ class ActivityRouteTest {
         val state = (recordRoute(AppState(activity = configuration), recording, today) as RecordActivityResult.Success).state
         compose.setContent {
             WorkoutTrackerTheme {
-                ActivityLogScreen(state = state, onStateChange = { true }, onWorkoutFinished = {}, todayKey = today)
+                ActivityLogScreen(state = state, onStateChange = { true }, onWorkoutFinished = {}, onOpenRoute = { _, _ -> }, todayKey = today)
             }
         }
         compose.onNodeWithText("2.00 km · 8:00", substring = true).assertIsDisplayed()
@@ -291,7 +292,7 @@ class ActivityRouteTest {
         assertEquals(state.activityEntries, inMiles.activityEntries)
         compose.setContent {
             WorkoutTrackerTheme {
-                ActivityLogScreen(state = inMiles, onStateChange = { true }, onWorkoutFinished = {}, todayKey = today)
+                ActivityLogScreen(state = inMiles, onStateChange = { true }, onWorkoutFinished = {}, onOpenRoute = { _, _ -> }, todayKey = today)
             }
         }
         compose.onNodeWithText("1.24 mi · 8:00", substring = true).assertIsDisplayed()

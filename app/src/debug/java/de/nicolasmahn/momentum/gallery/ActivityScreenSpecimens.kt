@@ -124,6 +124,7 @@ private fun RoutineOnScreenSpecimen(initial: AppState, activityId: String) {
             state = state,
             onStateChange = { state = it; true },
             onWorkoutFinished = {},
+            onOpenRoute = { _, _ -> },
             todayKey = FixtureTodayKey,
             requestedActivityId = requested,
             onActivityRequestConsumed = { requested = null },

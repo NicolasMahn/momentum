@@ -1190,9 +1190,12 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("home_statistics").performClick()
 
-        composeRule.onNodeWithTag("statistics_range_threemonths").assertIsDisplayed()
-        composeRule.onNodeWithTag("statistics_consistency_measurement_weight").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("statistics_measurement_weight").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("statistics_open_measurement_weight").performScrollTo().performClick()
+        composeRule.onNodeWithTag("statistics_page_measurement").assertIsDisplayed()
+        composeRule.onNodeWithTag("statistics_range_fourweeks").performClick()
+        // Back from a page is the list it was opened from.
+        composeRule.onNodeWithTag("top_back").performClick()
+        composeRule.onNodeWithTag("statistics_screen").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(0, saveCalls) }
     }
 

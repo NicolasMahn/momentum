@@ -202,7 +202,6 @@
     <string name="activity_route_stat_now">Jetzt</string>
     <string name="activity_route_stat_average">Schnitt</string>
     <string name="activity_route_stat_pace">Zeit pro km</string>
-    <string name="activity_route_stat_top">Spitze</string>
     <string name="activity_route_bars_seconds">Geschwindigkeit, ein Balken je %d s</string>
     <string name="activity_route_bars_minutes">Geschwindigkeit, ein Balken je %d min</string>
     <string name="activity_route_bars_top">bis %s km/h</string>
@@ -210,8 +209,42 @@
     <string name="activity_route_location_off">Schalte den Standort ein, um die Strecke aufzuzeichnen.</string>
     <string name="activity_route_unsaved">Diese Aufzeichnung lässt sich gerade nicht auf dem Handy festhalten. Beende sie, um sie zu speichern.</string>
     <string name="activity_route_map_attribution">©\u00a0OpenStreetMap-\u200bMitwirkende</string>
-    <string name="activity_entry_show_route">Strecke von %s einblenden</string>
-    <string name="activity_entry_hide_route">Strecke von %s ausblenden</string>
+    <!-- A recording beside the one before it. %s: how much, with its unit. -->
+    <string name="activity_route_further">%s weiter</string>
+    <string name="activity_route_shorter">%s kürzer</string>
+    <string name="activity_route_same_distance">Gleich weit</string>
+    <!-- %s: seconds or a clock time, for example "6 s". -->
+    <string name="activity_route_faster">%s pro km schneller</string>
+    <string name="activity_route_slower">%s pro km langsamer</string>
+    <string name="activity_route_same_pace">gleiche Zeit pro km</string>
+    <string name="activity_route_faster_miles">%s pro Meile schneller</string>
+    <string name="activity_route_slower_miles">%s pro Meile langsamer</string>
+    <string name="activity_route_same_pace_miles">gleiche Zeit pro Meile</string>
+    <string name="activity_route_seconds">%d s</string>
+    <!-- %1$s: the date of the recording before; %2$s: its distance. -->
+    <string name="activity_route_compared">Verglichen mit %1$s, %2$s</string>
+    <string name="activity_route_first">Die erste Aufzeichnung. Die nächste wird hier mit ihr verglichen.</string>
+    <string name="activity_route_fastest_one">Schnellster km</string>
+    <string name="activity_route_fastest_one_miles">Schnellste Meile</string>
+    <!-- %d: whole kilometres or miles in a row. -->
+    <string name="activity_route_fastest_few">Schnellste %d km</string>
+    <string name="activity_route_fastest_few_miles">Schnellste %d Meilen</string>
+    <string name="activity_route_splits">Minuten für jeden km. Ein höherer Balken ist schneller.</string>
+    <string name="activity_route_splits_miles">Minuten für jede Meile. Ein höherer Balken ist schneller.</string>
+    <!-- One of those bars, spoken. %1$s: which one, or how long the last was; %2$s: its time. -->
+    <string name="activity_route_split">km %1$s: %2$s</string>
+    <string name="activity_route_split_miles">Meile %1$s: %2$s</string>
+    <!-- %2$s: the date of the first. -->
+    <plurals name="activity_route_recordings_since">
+        <item quantity="one">%1$d Aufzeichnung seit %2$s</item>
+        <item quantity="other">%1$d Aufzeichnungen seit %2$s</item>
+    </plurals>
+    <!-- Closes the page of a recording that was just finished. -->
+    <string name="activity_route_done">Fertig</string>
+    <!-- Above the tiles on a day with nothing logged. %1$s: the weekday; %2$s: the activity the week plans. -->
+    <string name="activity_planned">Geplant für %1$s: %2$s</string>
+    <!-- Above the tiles on a day that holds something already. -->
+    <string name="activity_log_more">Noch etwas eintragen</string>
     <string name="activity_route_channel_name">Streckenaufzeichnung</string>
     <string name="activity_route_channel_description">Erscheint, während Momentum eine Strecke per GPS aufzeichnet.</string>
     <string name="activity_route_notification_title">Deine Strecke wird aufgezeichnet</string>

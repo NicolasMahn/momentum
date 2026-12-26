@@ -48,6 +48,7 @@ class ActivitySelectedDayTest {
                     state = state,
                     onStateChange = { state = it; true },
                     onWorkoutFinished = {},
+                    onOpenRoute = { _, _ -> },
                     todayKey = todayKey,
                     requestedActivityId = requested,
                     onActivityRequestConsumed = { requested = null },

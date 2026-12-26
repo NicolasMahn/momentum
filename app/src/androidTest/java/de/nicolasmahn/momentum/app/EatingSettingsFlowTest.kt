@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -28,16 +29,16 @@ import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.TestWeightMeasurement
+import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
-import de.nicolasmahn.momentum.testfixtures.defaultEatingQuestions
-import de.nicolasmahn.momentum.testfixtures.eatingQuestions
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
-import de.nicolasmahn.momentum.core.time.currentHabitDate
+import de.nicolasmahn.momentum.testfixtures.defaultEatingQuestions
+import de.nicolasmahn.momentum.testfixtures.eatingQuestions
 import de.nicolasmahn.momentum.testing.appString
 import de.nicolasmahn.momentum.testing.assertInputEquals
 import org.junit.Assert.assertEquals
@@ -205,7 +206,7 @@ class EatingSettingsFlowTest {
         composeRule.onNodeWithTag("top_back").performClick()
 
         composeRule.onNodeWithTag("home_statistics").performClick()
-        composeRule.onNodeWithTag("statistics_consistency_questions_eating").performScrollTo().assert(hasContentDescription(name, substring = true))
+        composeRule.onNodeWithTag("statistics_open_questions_eating").performScrollTo().assertTextContains(name)
         composeRule.onNodeWithTag("top_back").performClick()
 
         // Opened again, the page shows what was stored and has nothing left to save.

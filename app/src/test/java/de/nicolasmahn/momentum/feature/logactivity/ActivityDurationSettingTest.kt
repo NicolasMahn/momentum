@@ -54,7 +54,7 @@ class ActivityDurationSettingTest {
     private fun show() {
         compose.setContent {
             WorkoutTrackerTheme {
-                ActivityLogScreen(state = state, onStateChange = { state = it; true }, onWorkoutFinished = {}, todayKey = "2026-10-21")
+                ActivityLogScreen(state = state, onStateChange = { state = it; true }, onWorkoutFinished = {}, onOpenRoute = { _, _ -> }, todayKey = "2026-10-21")
             }
         }
         compose.waitForIdle()

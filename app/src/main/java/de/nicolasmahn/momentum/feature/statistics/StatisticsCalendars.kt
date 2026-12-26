@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.vector.VectorPainter
 import de.nicolasmahn.momentum.core.ui.LocalDaysOff
 import de.nicolasmahn.momentum.core.ui.daysOffText
@@ -115,20 +114,21 @@ internal fun StreakCalendarGrid(
 }
 
 /**
- * The days something active was recorded, in Activity's own colour, each marked with what it was:
- * the dumbbell for gym, the activity's own icon for anything else, and a dot when there was more.
+ * The days something active was recorded, each in the color of what was done first and marked with
+ * its icon, as the Activity screen's own calendar has it, and a dot when there was more. The
+ * activities listed under it wear the same color and icon, so they are its key.
  */
 @Composable
 internal fun ActivityCalendarGrid(
     days: List<ActivityCalendarDay>,
     configuration: ActivityConfiguration,
-    colors: ViewColors,
     rowHeight: Dp,
     description: String,
     reveal: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    val glyphs = activityGlyphs(days.flatMap { it.kinds }.distinct(), configuration)
+    val looks = days.flatMap { it.kinds }.distinct().associateWith { configuration.lookOf(it.mark) }
+    val glyphs = looks.mapValues { (_, look) -> rememberVectorPainter(look.icon) }
     val empty = MaterialTheme.colorScheme.surfaceVariant
     val ghost = MaterialTheme.colorScheme.outline.copy(alpha = GhostAlpha)
 
@@ -146,11 +146,12 @@ internal fun ActivityCalendarGrid(
             day.upcoming -> drawGhost(ghost)
             kind == null -> drawCell(empty)
             else -> {
-                drawCell(colors.accent)
-                drawGlyph(glyphs.getValue(kind), colors.onAccent)
+                val look = looks.getValue(kind)
+                drawCell(look.containerColor)
+                drawGlyph(glyphs.getValue(kind), look.contentColor)
                 if (day.kinds.size > 1) {
                     drawCircle(
-                        colors.onAccent,
+                        look.contentColor,
                         radius = size.height * 0.08f,
                         center = Offset(size.width - size.height * 0.2f, size.height * 0.2f),
                     )
@@ -160,13 +161,64 @@ internal fun ActivityCalendarGrid(
     }
 }
 
-/** A small picture of an activity kind, the same as its calendar cell, for the key under the grid. */
+/**
+ * What each day says of the substances that count: a full cell for a day logged without, a dot on
+ * a dark one for a day with a use, and an outline alone for a day nobody logged, so the three are
+ * told apart by their shape as well.
+ */
 @Composable
-internal fun ActivityKindSwatch(kind: ActivityKind, configuration: ActivityConfiguration, colors: ViewColors, modifier: Modifier = Modifier) {
-    val glyph = rememberVectorPainter(configuration.lookOf(kind.mark).icon)
+internal fun SubstanceCalendarGrid(
+    days: List<SubstanceCalendarDay>,
+    colors: ViewColors,
+    rowHeight: Dp,
+    description: String,
+    reveal: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    val outline = MaterialTheme.colorScheme.outline
+    val ghost = outline.copy(alpha = GhostAlpha)
+    WeekGrid(
+        days = days,
+        dateKey = SubstanceCalendarDay::dateKey,
+        upcoming = SubstanceCalendarDay::upcoming,
+        rowHeight = rowHeight,
+        description = description,
+        reveal = reveal,
+        modifier = modifier.testTag("statistics_substance_calendar"),
+    ) { day -> drawSubstanceDay(day.mark, colors, outline, ghost) }
+}
+
+internal fun DrawScope.drawSubstanceDay(mark: SubstanceDayMark, colors: ViewColors, outline: Color, ghost: Color) = when (mark) {
+    SubstanceDayMark.Without -> drawCell(colors.accent)
+    SubstanceDayMark.WithUse -> {
+        drawCell(colors.container)
+        drawCircle(colors.accent, radius = size.minDimension * 0.18f)
+    }
+    SubstanceDayMark.NotLogged -> drawGhost(outline)
+    SubstanceDayMark.Nothing -> drawGhost(ghost)
+}
+
+/** The same days as a small picture of four rows, for a button. */
+@Composable
+internal fun MiniDays(days: List<SubstanceCalendarDay>, colors: ViewColors, modifier: Modifier = Modifier) {
+    val outline = MaterialTheme.colorScheme.outline
     Canvas(modifier) {
-        drawCell(colors.accent)
-        drawGlyph(glyph, colors.onAccent)
+        val gap = 2.dp.toPx()
+        val rows = days.chunked(DaysPerWeek)
+        val cell = Size((size.width - gap * (DaysPerWeek - 1)) / DaysPerWeek, (size.height - gap * (rows.size - 1)) / rows.size)
+        rows.forEachIndexed { row, week ->
+            week.forEachIndexed { column, day ->
+                val at = Offset(column * (cell.width + gap), row * (cell.height + gap))
+                // Too small for a dot in a cell: a use is the dark cell alone.
+                val color = when (day.mark) {
+                    SubstanceDayMark.Without -> colors.accent
+                    SubstanceDayMark.WithUse -> colors.ledge
+                    SubstanceDayMark.NotLogged -> outline.copy(alpha = GhostAlpha)
+                    SubstanceDayMark.Nothing -> return@forEachIndexed
+                }
+                drawRoundRect(color, topLeft = at, size = cell, cornerRadius = CornerRadius(2.dp.toPx()))
+            }
+        }
     }
 }
 
@@ -298,10 +350,6 @@ private fun tokenLooks(refs: List<TrackerRef>, identityOf: @Composable (TrackerR
     }
 }
 
-@Composable
-private fun activityGlyphs(kinds: List<ActivityKind>, configuration: ActivityConfiguration): Map<ActivityKind, VectorPainter> =
-    kinds.associateWith { kind -> rememberVectorPainter(configuration.lookOf(kind.mark).icon) }
-
 /** The objects are square; the cell may be wider, so they stand in its middle at its full height. */
 private inline fun DrawScope.inObjectSquare(scale: Float = 1f, draw: DrawScope.() -> Unit) {
     val side = size.minDimension * scale
@@ -350,7 +398,6 @@ private fun DrawScope.drawExtraTokens(colors: List<Color>, ring: Color) {
     }
 }
 
-private const val DaysPerWeek = 7
 private const val GhostAlpha = 0.28f
 private const val GlyphFraction = 0.62f
 private const val StayedColdScale = 0.55f

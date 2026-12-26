@@ -1,11 +1,11 @@
-Bei Wochenzielen für Substanzen gilt der Konsumtag. Trägst du gestern ein, ist Substanzen wieder abgehakt.
+Die Statistik ist jetzt eine Liste: Tippe auf etwas, um seine Seite zu sehen. Neu: deine Läufe, deine Gewichte im Gym und Substanzen.
 
-Mos Zähne sind nur noch schlecht, solange das Putzen überfällig ist.
+Nach einer Aufzeichnung siehst du den Vergleich mit der davor und jeden Kilometer.
 
-Fragen: Gib jeder Antwort ihre eigene Farbe, unter „Antwortfarben“.
+In Aktivität ist nichts mehr vorausgewählt, außer du hast es geplant.
 
-Die Statistik zählt, was du an freien Tagen trotzdem machst.
+Substanzen: Wochenziele zählen am Konsumtag.
 
-Tablets und Faltgeräte haben eine Seitenleiste.
+Fragen: Gib jeder Antwort ihre Farbe unter „Antwortfarben“.
 
-GPS (Beta) für Läufe und Fahrten. Zum Ändern löschen und neu erfassen. ⓘ zu Meilen und Pfund unter Einstellungen › Aktivität.
+GPS (Beta) für Läufe und Fahrten. Zum Ändern löschen und neu erfassen.
