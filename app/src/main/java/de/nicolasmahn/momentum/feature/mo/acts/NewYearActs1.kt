@@ -314,7 +314,8 @@ private object NewYearStayingUpForMidnight : MoAct("newyear_staying_up_for_midni
 
 /** His sparkler fizzes out and wilts; he pouts, looks up at his own tip, flicks a spark onto the stick, and it is back. */
 private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasion.NewYear, setOf(MoBodyKind.Tall)) {
-    private val colours = listOf(MoPropGold, MoPropYellow, MoPropOrange)
+    // Pink for the odd one out: in pale blue a star of needles is a snowflake.
+    private val colours = listOf(MoPropGold, MoPropYellow, MoPropOrange, MoPropPink)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 

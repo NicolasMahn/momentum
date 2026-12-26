@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
@@ -44,6 +45,7 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
@@ -66,7 +68,7 @@ import kotlin.math.sin
 /** Eased progress of [p] through the window from [from] to [to]: 0 before it, 1 after it. */
 private fun ramp(p: Float, from: Float, to: Float): Float = ease((p - from) / max(to - from, 0.001f))
 
-/** He hugs a mug to his belly to heat it himself, sips when it steams, and warms it up again. */
+/** He hugs a mug to his belly until it boils, sips, finds it cooling, and warms it up again. */
 private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning, intensity = MoIntensity.Mild) {
     private const val PERIOD = 6f
 
@@ -126,7 +128,7 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
             salt = 1,
         )
         val handleSide = if (v.chance(50, salt = 2)) 1f else -1f
-        val tagSide = -handleSide
+        val awaySide = -handleSide
         val c = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, -2f)
         val scale = mugScale(rig.body.kind)
         val width = 62f * scale
@@ -150,8 +152,8 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
             // The tag hangs over the lip and down the outside, away from the handle. Drawn across the
             // mug's face it would read as a label painted on the cup instead of a tea bag.
             val swing = wave(t, 3f) * 1.5f
-            val tag = c + Offset(tagSide * (width * 0.5f + 8f * scale) + swing, -height * 0.12f)
-            limb(rim + Offset(tagSide * width * 0.4f, 0f), tag, MoPropCream, 2.5f)
+            val tag = c + Offset(awaySide * (width * 0.5f + 8f * scale) + swing, -height * 0.12f)
+            limb(rim + Offset(awaySide * width * 0.4f, 0f), tag, MoPropCream, 2.5f)
             block(tag + Offset(0f, 6f * scale), 9f * scale, 11f * scale, MoPropCream, corner = 2f)
         }
 
@@ -161,6 +163,16 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
         // It stands on the mug itself, too short to reach his mouth, and is gone while he sips.
         val rising = if (rig.body.kind == MoBodyKind.Low) 19f else 30f
         steam(rim, t, strength = w * (1f - sip(p)), height = rising, strands = 2 + v.pick(2, salt = 3))
+
+        // His flare brings it to the boil, and two puffs get away: they swing wide of his cheek and climb
+        // beside his face, where they are seen against the night.
+        for (index in 0..1) {
+            val boil = ((p - 0.84f).mod(1f) - 0.09f * index) / 0.36f
+            if (boil <= 0f || boil >= 1f) continue
+            val at = rim + Offset(awaySide * (20f + 92f * ease(boil * 2.4f) + 14f * boil), -8f - 135f * boil)
+            val size = (12f + 11f * boil) * (1f - 0.25f * index) * scale
+            fading(ramp(boil, 0f, 0.1f) * (1f - ramp(boil, 0.7f, 1f)), Rect(at, size * 2f)) { puff(at, size, MoPropWhite) }
+        }
     }
 
     override val sparkles get() = false

@@ -11,6 +11,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
+import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
@@ -29,7 +30,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
@@ -130,11 +130,11 @@ private object OutFirefliesAnswerTheSpark : MoAct("out_fireflies_answer_the_spar
         // It noses along its path, but only a little: a full turn on a small body looks like a tumble.
         val tilt = Math.toDegrees(atan2(heading.y, abs(heading.x)).toDouble()).toFloat() * 0.4f
         withTransform({ rotate(facing * tilt, at); scale(facing, 1f, at) }) {
-            // The lamp is most of the insect. Out, it is a dull shell of the same colour, so the
-            // firefly is still one while it waits for its turn.
+            // The lamp is most of the insect. Out, it is as dark as the night allows, so that nothing but
+            // the answer to his spark is bright.
             val lamp = at + Offset(-15f, 1f)
-            oval(lamp, 15f, 12f, MoPropSteel)
-            oval(lamp, 15f, 12f, light.copy(alpha = 0.25f + 0.75f * lit))
+            oval(lamp, 15f, 12f, MoPropCharcoal)
+            oval(lamp, 15f, 12f, light.copy(alpha = lit))
             if (lit > 0.02f) oval(lamp + Offset(-3f, -3f), 6f, 4.5f, MoPropWhite.copy(alpha = 0.8f * lit))
             oval(at + Offset(6f, 0f), 12f, 9f, MoPropGreyDark)
             drawCircle(MoPropOrange, 7f, at + Offset(18f, 1f))

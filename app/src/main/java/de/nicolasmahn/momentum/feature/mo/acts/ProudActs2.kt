@@ -64,11 +64,13 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.elbow
+import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
+import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.quadTo
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -473,8 +475,14 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
                 sparkle(rig.tip + Offset(side * (20f + 30f * k), -8f - 10f * k), 9f, ramp(k, 0f, 0.2f) * (1f - k), colour)
             }
         }
-        val out = during(c, 0.68f, 0.85f, edge = 0.03f)
-        breath(rig.mouth + Offset(0f, 4f), rig.mouth + Offset(112f, 26f), t, out)
+        // One big sigh as he lets go. It drifts off past his side, where it shows against the night.
+        val sigh = (c - 0.68f) / 0.22f
+        if (sigh > 0f && sigh < 1f) {
+            val at = rig.mouth + Offset(26f + 106f * ease(sigh * 1.2f), 6f - 26f * sigh)
+            val size = 9f + 11f * sigh
+            val seen = 0.9f * ramp(sigh, 0f, 0.12f) * (1f - ramp(sigh, 0.65f, 1f))
+            fading(seen, Rect(at, size * 2f)) { puff(at, size, MoPropWhite) }
+        }
     }
 
     /** The muscle on top of a raised upper arm. It is what makes two fists in the air a flex. */
@@ -580,29 +588,35 @@ private object TheUnbrokenChain : MoAct("proud_the_unbroken_chain", MoOccasion.P
 /** He holds the hero pose of the gold statue of himself on its column, and keeps peeking to check it. */
 private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOccasion.Proud, intensity = MoIntensity.Mild) {
     /** How big the cast is next to him. A third of his height still leaves it plainly a statue of him. */
-    private const val CAST = 0.36f
+    private const val CAST = 0.33f
 
     /**
-     * Where the statue's feet are. Up here he is narrow, so there is room for all of it
-     * beside him; on the floor it would stand half behind his belly.
+     * Where the statue's feet are. Beside his flame he is narrow enough to leave room for both of its
+     * arms; any lower, the inner one stands behind him, and that they match is the joke.
      */
-    private const val PLINTH = 290f
+    private const val PLINTH = 226f
 
     /** What one arm does in the day's hero pose. The statue holds the same one. */
-    private enum class Hero { Up, Hip }
+    private enum class Hero { Up, Flex, Hip }
 
     /** -1 when the statue stands on the viewer's left, 1 on the right. */
     private fun statueSide(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
     /**
-     * The two stand like a picture and its mirror image, so what one of them raises is always the
-     * [outer] arm: between them it would be lost against the other one.
+     * The hero pose of the day, the same arm for both of them: one fist up and one on the hip, a double
+     * flex, or both fists up. The single fist is the one away from the statue, where nothing is behind it.
      */
-    private fun hero(v: MoVariant, outer: Boolean): Hero = if (outer && v.chance(65, salt = 1)) Hero.Up else Hero.Hip
+    private fun hero(v: MoVariant, armSide: Float): Hero = when (v.pick(3, salt = 1)) {
+        0 -> if (armSide == statueSide(v)) Hero.Hip else Hero.Up
+        1 -> Hero.Flex
+        else -> Hero.Up
+    }
 
-    // Straighter than MoArm.Up: he stands aside for the statue, so his box ends just past this mitten.
+    // Straighter than MoArm.Up and tighter than MoArm.Flex: he stands aside for the statue, so his box
+    // ends just past the far arm and the column begins just past the near one.
     private fun moArm(hero: Hero): MoArm = when (hero) {
         Hero.Up -> MoArm(Offset(25f, -72f))
+        Hero.Flex -> MoArm(Offset(26f, -56f), bend = 0.5f)
         Hero.Hip -> AKIMBO
     }
 
@@ -614,11 +628,11 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
         val since = cycle(t, period, offset = 0.6f - 0.5f / period) * period
         val nudge = if (since < 0.3f) ease(since / 0.3f) else 1f - ease((since - 0.3f) / 1.5f)
         fun arm(armSide: Float): MoArm {
-            val base = moArm(hero(v, outer = armSide != side))
-            val k = if (armSide == side) nudge else 0f
-            return MoArm(base.reach + Offset(4f * k, -8f * k), base.bend + 0.15f * k)
+            val base = moArm(hero(v, armSide))
+            val k = if (armSide == side) 0f else nudge
+            return MoArm(base.reach + Offset(0f, -9f * k), base.bend)
         }
-        val eye = MoEye(gaze = lerp(Offset(-side * 0.3f, -0.45f), Offset(side, -0.35f), ramp(peek, 0.1f, 0.5f)))
+        val eye = MoEye(gaze = lerp(Offset(-side * 0.3f, -0.45f), Offset(side, -0.6f), ramp(peek, 0.1f, 0.5f)))
         val idle = moIdle(t, energy = 0.7f)
         return idle.copy(
             leftEye = eye,
@@ -635,7 +649,7 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val side = statueSide(v)
-        val x = CENTRE + side * 107f
+        val x = CENTRE + side * 112f
         val (stone, dark) = v.of(listOf(MoPropGrey to MoPropGreyDark, MoPropSilver to MoPropSteel, MoPropSand to MoPropWood), salt = 3)
         floorShadow(x, 32f, MoPropShadow)
         // Foot, shaft and cap: three stones, or the column reads as a box he has been stood in.
@@ -654,8 +668,9 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
             for (armSide in listOf(-1f, 1f)) {
                 val shoulder = Offset(CENTRE + armSide * 88f, 332f)
                 // Longer and thicker than his own arm: at a third his size a tucked-in arm says nothing.
-                val joints = when (hero(v, outer = armSide == side)) {
+                val joints = when (hero(v, armSide)) {
                     Hero.Up -> listOf(shoulder + Offset(armSide * 42f, -92f))
+                    Hero.Flex -> listOf(shoulder + Offset(armSide * 32f, 2f), shoulder + Offset(armSide * 22f, -62f))
                     Hero.Hip -> listOf(shoulder + Offset(armSide * 28f, 16f), shoulder + Offset(armSide * 2f, 42f))
                 }
                 var from = shoulder

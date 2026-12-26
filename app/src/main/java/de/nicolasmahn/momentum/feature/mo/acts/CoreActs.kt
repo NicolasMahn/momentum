@@ -355,6 +355,9 @@ private object HuggingTheCore : MoAct("cold_hugging_the_core", MoOccasion.Cold, 
 private object MothAtTheSpark : MoAct("out_moth_at_the_spark", MoOccasion.Out, setOf(MoBodyKind.Husk)) {
     private val spark = Offset(CENTRE, 390f)
 
+    /** As big as fits between his shut mouth and the spark, so that it covers neither. */
+    private const val SIZE = 0.66f
+
     /** One fore wing: narrow at the shoulder and wide at the tip, as a moth's is. */
     private fun foreWing() = Path().apply {
         moveTo(2f, -9f)
@@ -368,14 +371,16 @@ private object MothAtTheSpark : MoAct("out_moth_at_the_spark", MoOccasion.Out, s
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val (wing, marking) = v.of(listOf(MoPropCream to MoPropSand, MoPropSand to MoPropWood, MoPropMoon to MoPropGold), salt = 1)
-        // Back and forth in an arc over the hollow, so that it circles the spark and never covers it.
-        val swing = cos(t * 1.1f + if (v.chance(50)) PI.toFloat() else 0f)
-        val at = Offset(CENTRE + swing * 78f, 336f + 40f * swing * swing + 5f * wave(t, 0.9f))
+        // Round the hollow in a narrow figure of eight that passes just above the spark: it cannot leave
+        // it alone. Any wider or higher, and it is a moth that has landed on his face.
+        val angle = t * 1.3f + if (v.chance(50)) PI.toFloat() else 0f
+        val swing = cos(angle)
+        val at = Offset(CENTRE + swing * 52f, 366f + 22f * swing * swing + 6f * sin(2f * angle) + 2f * wave(t, 0.9f))
         val spread = 0.55f + 0.45f * abs(wave(t, 0.22f))
         // A moth always has its head toward the light.
         val toSpark = spark - at
         val facing = Math.toDegrees(atan2(toSpark.y, toSpark.x).toDouble()).toFloat() + 90f
-        withTransform({ translate(at.x, at.y); rotate(facing, Offset.Zero) }) {
+        withTransform({ translate(at.x, at.y); rotate(facing, Offset.Zero); scale(SIZE, SIZE, Offset.Zero) }) {
             for (side in listOf(-1f, 1f)) {
                 withTransform({ scale(side * spread, 1f, Offset.Zero) }) {
                     oval(Offset(12f, 12f), 12f, 12f, marking)
