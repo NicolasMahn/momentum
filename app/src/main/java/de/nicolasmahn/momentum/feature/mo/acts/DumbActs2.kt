@@ -307,8 +307,6 @@ private object WhoDidThat : MoAct("dumb_who_did_that", MoOccasion.Dumb) {
             )
         }
     }
-
-    override val sparkles get() = false
 }
 
 /** He hides behind mittens far too small for his eyes, peeks, is thrilled we are still here, and hides again. */

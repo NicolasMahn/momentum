@@ -240,21 +240,24 @@ private object LodgerInHisTip : MoAct("dumb_lodger_in_his_tip", MoOccasion.Dumb,
     /** Modelled small and drawn this much larger, so its legs still count at the size of a thumbnail. */
     private const val SPIDER = 1.35f
 
+    /** Seconds into its way down at t = 0, so that the still picture has it nearly between his eyes. */
+    private const val ON_ITS_WAY = 1.1f
+
     private fun tempo(v: MoVariant) = v.between(2.6f, 3.6f, salt = 3)
 
     private fun lingers(v: MoVariant) = v.chance(30, salt = 6)
 
     /** How far down its thread the spider is, from 0 to 1. Some days it lingers at the bottom. */
     private fun bob(t: Float, v: MoVariant): Float {
-        if (!lingers(v)) return pulse(t + 0.8f, tempo(v))
-        val p = cycle(t + 0.8f, tempo(v))
+        if (!lingers(v)) return pulse(t + ON_ITS_WAY, tempo(v))
+        val p = cycle(t + ON_ITS_WAY, tempo(v))
         return ease(p / 0.36f) * (1f - ease((p - 0.62f) / 0.38f))
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = moIdle(t, energy = 0.5f).copy(
         // Each eye follows a little late, and not equally late, so they are never quite in step.
-        leftEye = MoEye(gaze = Offset(0.95f, -1f + 0.6f * bob(t - 0.15f, v)), iris = 0.6f),
-        rightEye = MoEye(gaze = Offset(-0.95f, -1f + 0.6f * bob(t - 0.4f, v)), iris = 0.6f),
+        leftEye = MoEye(gaze = Offset(1.15f, -1f + 0.9f * bob(t - 0.15f, v)), iris = 0.6f),
+        rightEye = MoEye(gaze = Offset(-1.15f, -1f + 0.9f * bob(t - 0.4f, v)), iris = 0.6f),
         brows = MoBrows(MoBrowKind.Raised),
         mouth = MoMouth.Oh(7f),
         tilt = 1.5f * wave(t, tempo(v)),
@@ -265,14 +268,15 @@ private object LodgerInHisTip : MoAct("dumb_lodger_in_his_tip", MoOccasion.Dumb,
 
         val colour = v.of(listOf(MoPropInk, MoPropPurpleDark, MoPropNavy), salt = 1)
         val down = bob(t, v)
-        val depth = v.between(22f, 30f, salt = 2)
-        // It stays above his eyes: between them it is the bridge of a pair of glasses.
-        val sp = Offset((rig.leftEye.x + rig.rightEye.x) / 2f + (rig.tip.x - 128f) * 0.3f, rig.leftEye.y - 94f + depth * down)
+        val depth = v.between(68f, 76f, salt = 2)
+        // From over his brows all the way down between his pupils, which is what crosses them. It has
+        // to travel: a dark thing that only ever sits there is the bridge of a pair of glasses.
+        val sp = Offset((rig.leftEye.x + rig.rightEye.x) / 2f + (rig.tip.x - 128f) * 0.3f, rig.leftEye.y - 90f + depth * down)
         limb(rig.tip, sp + Offset(0f, -7f), MoPropSilver, 2f)
 
         // The legs draw in while it climbs and spread while it lets itself down.
         val curl = ((bob(t - 0.1f, v) - down) * 10f).coerceIn(-1f, 1f)
-        val p = cycle(t + 0.8f, tempo(v))
+        val p = cycle(t + ON_ITS_WAY, tempo(v))
         val hello = if (lingers(v)) ease((p - 0.4f) / 0.05f) * (1f - ease((p - 0.56f) / 0.05f)) else 0f
         withTransform({ scale(SPIDER, SPIDER, sp) }) {
             for (legSide in listOf(-1f, 1f)) {
@@ -351,9 +355,9 @@ private object TheBowHeTied : MoAct("dumb_the_bow_he_tied", MoOccasion.Dumb, int
         return moIdle(t, energy = 0.8f).copy(
             leftEye = eye,
             rightEye = eye,
-            // Puzzled and not sad, or the ribbon belongs to a present that made him so.
-            brows = MoBrows(MoBrowKind.Raised, lift = 6f * ask, skew = 8f * (1f - ask)),
-            mouth = if (ask < 0.5f) MoMouth.Flat(9f) else MoMouth.Oh(6f),
+            // It is on the tip of his tongue: he screws up his whole face to get at it.
+            brows = MoBrows(MoBrowKind.Worried, lift = 5f * ask, skew = 6f * (1f - ask)),
+            mouth = if (ask < 0.5f) MoMouth.Pout else MoMouth.Oh(6f),
             leftArm = if (side(v) < 0f) bowArm else chinArm,
             rightArm = if (side(v) > 0f) bowArm else chinArm,
             armsInFront = true,
