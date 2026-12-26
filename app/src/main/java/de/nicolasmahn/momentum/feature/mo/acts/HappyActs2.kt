@@ -63,6 +63,7 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
@@ -228,10 +229,7 @@ private object Squeezebox : MoAct("happy_squeezebox", MoOccasion.Happy, intensit
         for (button in -1..1) drawCircle(MoPropCream, 3f, right + Offset(0f, -2.5f + button * 11f))
 
         // He is the bellows himself: every squeeze lets a little puff out of his tip.
-        val rise = cycle(t, tempo(v), offset = -0.3f) / 0.6f
-        if (rise < 1f) {
-            puff(rig.tip + Offset(8f + 8f * rise, -18f - rise * 36f), 7f + 7f * rise, MoPropWhite.copy(alpha = 0.85f * (1f - rise) * ease(rise * 8f)))
-        }
+        puffAway(rig.tip + Offset(8f, -18f), rig.tip + Offset(16f, -54f), cycle(t, tempo(v), offset = -0.3f) / 0.6f, size = 10f)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {

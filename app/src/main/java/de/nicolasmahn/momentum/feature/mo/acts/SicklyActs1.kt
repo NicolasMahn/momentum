@@ -55,6 +55,7 @@ import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
@@ -313,10 +314,7 @@ private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", Mo
             blown = 5f * bump(p, SQUEAK, 0.80f) * wave(t, 0.16f),
         )
         grippingMitten(rig, side)
-        val out = span(p, SQUEAK, 0.82f)
-        if (out <= 0f || out >= 1f) return
-        val away = 1f - (1f - out) * (1f - out)
-        puff(rig.mouth + Offset(-side * (12f + 26f * away), 8f + 4f * away), 5f + 3f * away, MoPropWhite.copy(alpha = 0.95f * min(1f, 3f * (1f - out))))
+        puffAway(rig.mouth + Offset(-side * 12f, 8f), rig.mouth + Offset(-side * 38f, 12f), span(p, SQUEAK, 0.82f), size = 7f)
     }
 }
 

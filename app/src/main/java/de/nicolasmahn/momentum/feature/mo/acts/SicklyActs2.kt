@@ -62,7 +62,7 @@ import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -89,13 +89,6 @@ private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
 
 /** Rises from 0 to 1 over [start]..[end]; the ends may not coincide, so the division is guarded. */
 private fun ramp(x: Float, start: Float, end: Float): Float = ease((x - start) / max(end - start, 0.0001f))
-
-/** One sigh: a puff that leaves his [lips], grows and drifts off to [side]. It is there while [gone] runs from 0 to 1. */
-private fun DrawScope.sigh(lips: Offset, side: Float, gone: Float) {
-    if (gone <= 0f || gone >= 1f) return
-    val way = 1f - (1f - gone) * (1f - gone)
-    puff(lips + Offset(side * (12f + 58f * way), 6f + 12f * way), 5f + 9f * way, MoPropWhite.copy(alpha = 0.95f * min(1f, 8f * gone) * min(1f, 2.5f * (1f - gone))))
-}
 
 /** Sickly: he keeps a tissue in the air with his breath, and his tired eyes ride up and down with it. */
 private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sickly, intensity = MoIntensity.Mild) {
@@ -262,7 +255,7 @@ private object SlowTopple : MoAct("sickly_slow_topple", MoOccasion.Sickly, inten
         val q = (h * 2f).mod(1f)
         if (q > 0.9f) {
             val k = (q - 0.9f) / 0.1f
-            sigh(rig.mouth, -side, k)
+            puffAway(rig.mouth + Offset(-side * 12f, 6f), rig.mouth + Offset(-side * 70f, 18f), k, size = 10f)
         }
     }
 
@@ -422,7 +415,7 @@ private object SnailCourier : MoAct("sickly_snail_courier", MoOccasion.Sickly, i
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        sigh(rig.mouth, direction(v), (round(t) - 0.82f) / 0.09f)
+        puffAway(rig.mouth + Offset(direction(v) * 12f, 6f), rig.mouth + Offset(direction(v) * 70f, 18f), (round(t) - 0.82f) / 0.09f, size = 10f)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {

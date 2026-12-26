@@ -64,13 +64,12 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.elbow
-import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.quadTo
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -476,13 +475,7 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
             }
         }
         // One big sigh as he lets go. It drifts off past his side, where it shows against the night.
-        val sigh = (c - 0.68f) / 0.22f
-        if (sigh > 0f && sigh < 1f) {
-            val at = rig.mouth + Offset(26f + 106f * ease(sigh * 1.2f), 6f - 26f * sigh)
-            val size = 9f + 11f * sigh
-            val seen = 0.9f * ramp(sigh, 0f, 0.12f) * (1f - ramp(sigh, 0.65f, 1f))
-            fading(seen, Rect(at, size * 2f)) { puff(at, size, MoPropWhite) }
-        }
+        puffAway(rig.mouth + Offset(26f, 6f), rig.mouth + Offset(132f, -20f), (c - 0.68f) / 0.22f, size = 15f)
     }
 
     /** The muscle on top of a raised upper arm. It is what makes two fists in the air a flex. */
