@@ -6,7 +6,6 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
@@ -101,9 +100,6 @@ private fun during(c: Float, from: Float, to: Float, edge: Float = 0.04f): Float
 private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
 
 private fun mix(a: MoArm, b: MoArm, k: Float): MoArm = MoArm(lerp(a.reach, b.reach, k), mix(a.bend, b.bend, k))
-
-private fun quad(from: Offset, control: Offset, to: Offset, u: Float): Offset =
-    lerp(lerp(from, control, u), lerp(control, to, u), u)
 
 /** Hands on the hips. [MoArm.Hip] tucks the mitten inside his silhouette, where no pose can be read. */
 private val AKIMBO = MoArm(Offset(2f, 32f), bend = 0.9f)
@@ -525,7 +521,7 @@ private object EveryDayTicked : MoAct("proud_every_day_ticked", MoOccasion.Proud
         val counting = counting(sec)
         val showing = 1f - counting
         val along = (day(sec).coerceIn(0f, DAYS - 0.01f) % COLUMNS) / COLUMNS
-        val hold = MoArm(Offset(if (body == MoBodyKind.Low) -21f else -14f, 47f - 5f * showing), bend = 0.3f)
+        val hold = MoArm(Offset(if (body == MoBodyKind.Low) -21f else -14f, 48f - 3f * showing), bend = 0.3f)
         val idle = moIdle(t)
         return idle.copy(
             brows = if (showing > 0.5f) MoBrows(MoBrowKind.Raised, lift = 4f * showing) else MoBrows(),

@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -48,6 +49,7 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
@@ -134,7 +136,9 @@ private object SleepyDreamOfTomorrow : MoAct("sleepy_bed_dream_of_tomorrow", MoO
                 when (index) {
                     0 -> toothbrush(at + Offset(10f, 3f), 1f, v, salt = 2, angle = -12f, size = 0.60f, alpha = showing)
                     1 -> book(at, v, showing)
-                    else -> dumbbell(at, showing)
+                    else -> fading(showing, Rect(at, 26f)) {
+                        withTransform({ scale(0.46f, 0.46f, at) }) { dumbbell(at, MoPropCharcoal to MoPropInk, double = false) }
+                    }
                 }
             }
         }
@@ -153,13 +157,6 @@ private object SleepyDreamOfTomorrow : MoAct("sleepy_bed_dream_of_tomorrow", MoO
             for (line in listOf(-5f, -1f, 3f)) limb(leaf(4f, line), leaf(13f, line), MoPropGrey.copy(alpha = alpha), 2f)
         }
         limb(at + Offset(0f, -6f), at + Offset(0f, 11f), MoPropSand.copy(alpha = alpha), 2f)
-    }
-
-    private fun DrawScope.dumbbell(at: Offset, alpha: Float) {
-        limb(at + Offset(-22f, 0f), at + Offset(22f, 0f), MoPropGrey.copy(alpha = alpha), 6f)
-        for (plate in listOf(-16f, 16f)) {
-            chunk(at + Offset(plate, 0f), 11f, 26f, MoPropCharcoal.copy(alpha = alpha), MoPropInk.copy(alpha = alpha), corner = 3f, drop = 3f)
-        }
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {

@@ -59,8 +59,8 @@ class MoActBookTest {
                 assertEquals("$state $activity", activity, scene?.act?.saveAct)
                 assertTrue(state.bodyKind() in scene!!.act.bodies)
                 if (activity in frequent) {
-                    val next = moDoingScene(activity, state.bodyKind(), turn = 1)
-                    assertTrue("only one $activity on $state", next?.act != scene.act)
+                    val days = (0..1).map { day -> moDoingScene(activity, state.bodyKind(), turn = day)?.act }
+                    assertTrue("only one $activity on $state", days[0] != days[1])
                 }
             }
         }

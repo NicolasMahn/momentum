@@ -10,12 +10,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
@@ -25,7 +23,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
-import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
@@ -36,6 +33,7 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
+import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -44,7 +42,6 @@ import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
@@ -336,14 +333,15 @@ private object LodgerInHisTip : MoAct("dumb_lodger_in_his_tip", MoOccasion.Dumb,
     }
 }
 
-/** A task with the book motif is open: he points the television remote at it, and it will not start. */
+/** A task with the book motif is open: he points the television remote at the book on its stand, and it will not start. */
 private object RemoteForTheBook : MoAct("dumb_remote_for_the_book", MoOccasion.Dumb, intensity = MoIntensity.Mild) {
     private const val PERIOD = 7.2f
     private const val PRESS = 0.6f
     private const val AGAIN = 3.2f
-    private const val ASIDE = 24f
-    private const val BOOK_WIDE = 56f
-    private const val BOOK_TALL = 70f
+    private const val ASIDE = 28f
+
+    /** How high he holds the remote: high enough on either body to point down at the book. */
+    private const val AIM_FROM = 268f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
@@ -367,7 +365,7 @@ private object RemoteForTheBook : MoAct("dumb_remote_for_the_book", MoOccasion.D
         val ask = asking(sec)
         val shake = shaking(sec)
         val push = press(sec)?.let { sin(it * PI.toFloat()) } ?: 0f
-        val aiming = Offset(28f + 4f * push, -60f + 6f * push)
+        val aiming = Offset(28f + 4f * push, AIM_FROM - MoBodies.of(body).shoulderY + 6f * push)
         val remoteArm = MoArm(aiming + Offset(0f, -10f * shake + 7f * shake * wave(t, 0.17f)), bend = 0.5f, inFront = true)
         // On the belly flame beside his mouth, where an arm in his own colour still shows.
         val tap = abs(sin((sec - 4.9f) / 1.8f * 3f * PI.toFloat()))
@@ -385,18 +383,11 @@ private object RemoteForTheBook : MoAct("dumb_remote_for_the_book", MoOccasion.D
         ).eyes(MoEye(gaze = lerp(lerp(atTheBook, atTheRemote, shake), Offset.Zero, ask), scale = 1f + 0.06f * ask, iris = 0.7f + 0.1f * ask))
     }
 
-    override fun DrawScope.world(t: Float, v: MoVariant) {
-        val s = side(v)
-        // It stands there and faces him like a television.
-        val (cover, ledge) = v.of(BookColours, salt = 1)
-        val book = Offset(CENTRE + s * 122f, FEET - BOOK_TALL / 2f)
-        floorShadow(book.x, BOOK_WIDE / 2f + 6f, MoPropShadow)
-        block(book + Offset(6f, 0f), BOOK_WIDE, BOOK_TALL, ledge, corner = 5f)
-        block(book + Offset(4f, 0f), BOOK_WIDE - 2f, BOOK_TALL - 7f, MoPropCream, corner = 3f)
-        block(book, BOOK_WIDE, BOOK_TALL, cover, corner = 5f)
-        block(book + Offset(-BOOK_WIDE / 2f + 6f, 0f), 12f, BOOK_TALL, ledge, corner = 5f)
-        block(book + Offset(6f, -14f), 28f, 16f, MoPropCream, corner = 3f)
-        limb(book + Offset(14f, BOOK_TALL / 2f - 12f), book + Offset(14f, BOOK_TALL / 2f + 1f), v.of(listOf(MoPropYellow, MoPropPink), salt = 4), 7f)
+    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+        val spine = Offset(CENTRE + side(v) * 100f, FEET - BOOK_UP)
+        floorShadow(spine.x, 34f, MoPropShadow)
+        bookStand(spine)
+        withTransform({ translate(spine.x, spine.y) }) { openBook(v.of(BookCovers, salt = 1)) }
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -422,13 +413,6 @@ private object RemoteForTheBook : MoAct("dumb_remote_for_the_book", MoOccasion.D
 
     override val ownsTheFloor get() = true
 }
-
-private val BookColours = listOf(
-    MoPropGreen to MoPropGreenDark,
-    MoPropPurple to MoPropPurpleDark,
-    MoPropBlue to MoPropBlueDark,
-    MoPropRed to MoPropRedDark,
-)
 
 internal val dumbActs3: List<MoAct> = listOf(
     WalkingTheRock,

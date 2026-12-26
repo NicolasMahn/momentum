@@ -2,22 +2,13 @@ package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
-import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
-import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.domain.mo.MoSaveAct
 import de.nicolasmahn.momentum.feature.mo.CENTRE
@@ -29,18 +20,15 @@ import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
-import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.wave
-import kotlin.math.abs
 
 private class BrushTeeth(id: String, private val showSmile: Boolean) : MoAct(id, MoOccasion.Doing, saveAct = MoSaveAct.Brushing) {
     private fun lowered(t: Float) = if (showSmile) ease((pulse(t, 4.8f) - 0.62f) / 0.36f) else 0f
@@ -105,12 +93,12 @@ private object FollowTheLine : MoAct("doing_reading_follow_the_line", MoOccasion
 /** He shows us a picture book on a stand, catching the corner and folding the whole leaf across. */
 private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doing, saveAct = MoSaveAct.Reading) {
     override val ownsTheFloor get() = true
-    private val spine = Offset(CENTRE + 96f, FEET - 55f)
+    private val spine = Offset(CENTRE + 96f, FEET - BOOK_UP)
     private const val STAND_ASIDE = 28f
 
     private fun phase(t: Float) = cycle(t, 4.6f, offset = 0.22f)
     private fun turn(t: Float) = ease((phase(t) - 0.12f) / 0.46f)
-    private fun corner(p: Float) = Offset(43f * (1f - 2f * p), -20f - 22f * 4f * p * (1f - p))
+    private fun corner(p: Float) = Offset(BOOK_PAGE * (1f - 2f * p), -20f - 22f * 4f * p * (1f - p))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val frame = MoBodies.of(body)
@@ -129,20 +117,14 @@ private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doi
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        block(spine + Offset(0f, 32f), 12f, 43f, MoPropWoodDark)
-        block(spine + Offset(0f, 52f), 58f, 6f, MoPropWoodDark)
+        bookStand(spine)
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         // The book is drawn here so that his mitten can lie on the page, but it stands on its
         // stand: when a hop takes him off the floor, his hand comes away and the book stays.
         withTransform({ translate(spine.x + STAND_ASIDE, spine.y + rig.lift) }) {
-            for (side in listOf(-1f, 1f)) withTransform({ scale(side, 1f, Offset.Zero) }) {
-                shape(v.of(BookCovers), 0f to -16f, 46f to -26f, 49f to 17f, 0f to 26f)
-                shape(MoPropCream, 0f to -20f, 43f to -27f, 46f to 12f, 0f to 21f)
-            }
-            printed(corner(0f))
-            printed(corner(1f))
+            openBook(v.of(BookCovers))
             val p = turn(t)
             val edge = corner(p)
             val arch = 4f * p * (1f - p)
@@ -165,45 +147,7 @@ private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doi
         limb(elbow, rig.rightHand, rig.palette.limb, 20f)
         grippingMitten(rig, 1f)
     }
-
-    /**
-     * What is printed on the leaf whose free corner is at [edge]: a picture on the left of the book
-     * and lines on the right, which is what makes it a book and not a painting on an easel.
-     */
-    private fun DrawScope.printed(edge: Offset) {
-        val side = edge.x / corner(0f).x
-        // Edge-on there is nothing of the page to see, and it comes into view as the leaf opens.
-        val seen = ease((abs(side) - 0.1f) / 0.25f)
-        if (seen == 0f) return
-        fun at(across: Float, down: Float) = lerp(
-            Offset(edge.x * across, -20f + (edge.y + 13f) * across),
-            Offset((edge.x + 3f * side) * across, 21f + (edge.y + 11f) * across),
-            down,
-        )
-        if (side > 0f) {
-            for ((line, end) in listOf(0.86f, 0.80f, 0.86f, 0.52f).withIndex()) {
-                val down = 0.22f + 0.19f * line
-                limb(at(0.16f, down), at(end, down), MoPropGrey.copy(alpha = seen), 3.5f)
-            }
-            return
-        }
-        fun area(colour: Color, vararg corners: Pair<Float, Float>) = drawPath(
-            Path().apply {
-                corners.forEachIndexed { index, (across, down) ->
-                    val corner = at(across, down)
-                    if (index == 0) moveTo(corner.x, corner.y) else lineTo(corner.x, corner.y)
-                }
-                close()
-            },
-            colour.copy(alpha = seen),
-        )
-        area(MoPropSky, 0.12f to 0.14f, 0.88f to 0.14f, 0.88f to 0.84f, 0.12f to 0.84f)
-        oval(at(0.62f, 0.36f), -7f * side, 7f, MoPropYellow.copy(alpha = seen))
-        area(MoPropGrass, 0.12f to 0.70f, 0.38f to 0.52f, 0.62f to 0.66f, 0.88f to 0.60f, 0.88f to 0.84f, 0.12f to 0.84f)
-    }
 }
-
-private val BookCovers = listOf(MoPropBlueDark, MoPropPurpleDark, MoPropTealDark)
 
 internal val doingActs1: List<MoAct> = listOf(
     BrushTeeth("doing_brushing_little_circles", showSmile = false),

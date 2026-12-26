@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
@@ -15,7 +15,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
-import de.nicolasmahn.momentum.core.ui.theme.MoPropNavy
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
@@ -440,11 +439,12 @@ private object FrozenPenguinSled : MoAct("frozen_penguin_sled", MoOccasion.Froze
                 val up = 7f * kick * max(0f, wave(t + index * 0.15f, 0.3f))
                 limb(Offset(-44f, -12f), Offset(-59f, -8f - index * 8f - up), MoPropOrange, 8f)
             }
-            block(Offset(-8f, -14f), 86f, 28f, MoPropBlueDark, corner = 14f)
-            block(Offset(-1f, -5f), 74f, 10f, belly, corner = 5f)
+            // The grey back and black head of an emperor penguin: all black it is lost in the night, and blue it is a duck.
+            block(Offset(-8f, -14f), 86f, 28f, MoPropGreyDark, corner = 14f)
+            block(Offset(-1f, -6f), 76f, 12f, belly, corner = 6f)
             // A flipper laid back along its side, as they do on a slide.
-            limb(Offset(13f, -14f), Offset(-17f, -17f - 3f * wave(t, 0.8f)), MoPropNavy, 10f)
-            drawCircle(MoPropBlueDark, 17f, Offset(41f, -21f))
+            limb(Offset(13f, -14f), Offset(-17f, -17f - 3f * wave(t, 0.8f)), MoPropCharcoal, 10f)
+            drawCircle(MoPropCharcoal, 17f, Offset(41f, -21f))
             oval(Offset(46f, -18f), 11f, 10f, belly)
             triangle(MoPropOrange, Offset(54f, -24f), Offset(66f, -18f), Offset(54f, -13f))
             curve(Offset(41f, -22f), Offset(45.5f, -29f), Offset(50f, -22f), MoPropInk, 3.4f)
