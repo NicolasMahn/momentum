@@ -36,6 +36,11 @@ shoulders down, both several times larger than a sheet shows them. A mouth, a to
 prop or an arm against his body can only be judged that close. Four frames of a close-up are as
 wide as a sheet.
 
+`--teeth Mild|Severe|Dire` gives him the teeth of a neglected care task. They replace the mouth the
+act draws, so an act that brings something to his mouth, or that tells its story with it, has to
+work with them too. They show only while the task is overdue, so they meet the acts of an angry,
+scared, sleeping, cold, frozen or burnt-out Mo and no others.
+
 `audit` takes about ten minutes for all acts and writes `audit.tsv`, one line per finding, worst
 first: `still` (the first moment, which the widget shows, reaches past his box), `overflow` (any
 moment does), `pop` (something jumps from one instant to the next), `face` (the only large pose change
@@ -94,6 +99,10 @@ def main():
     def close_up(added):
         added.add_argument("--close", choices=["face", "body"], help="fill each cell with that part of him")
 
+    def sore_mouth(added):
+        added.add_argument("--teeth", choices=["Mild", "Severe", "Dire"],
+                           help="give him neglected teeth, which take the place of the mouth the act draws")
+
     def stretch(added, end, frames):
         added.add_argument("--from", dest="start", type=float, default=None if end is None else 0.0, help="first moment, in seconds")
         added.add_argument("--to", dest="end", type=float, default=end, help="last moment, in seconds")
@@ -110,10 +119,12 @@ def main():
     sheets = command("sheets", "one review sheet per act")
     sheets.add_argument("ids", nargs="*", help="id prefixes; all acts without one")
     close_up(sheets)
+    sore_mouth(sheets)
 
     variants = command("variants", "two dozen variants of each act on one sheet")
     variants.add_argument("ids", nargs="*", help="id prefixes; all acts without one")
     close_up(variants)
+    sore_mouth(variants)
 
     film = command("film", "one stretch of an act, frame by frame")
     film.add_argument("ids", nargs="+", help="id prefixes")
@@ -121,6 +132,7 @@ def main():
     film.add_argument("--seed", type=int, default=1, help="the variant; sheets show 1 above and 7 below")
     film.add_argument("--state", choices=["Blazing", "Steady", "Dimming", "Cold", "Husk"])
     close_up(film)
+    sore_mouth(film)
 
     classic = command("classic", "his looks without an act")
     classic.add_argument("ids", nargs="*", help="name prefixes, such as plain or teeth; all sets without one")
@@ -137,7 +149,7 @@ def main():
     poses.add_argument("ids", nargs="*", help="id prefixes; all acts without one")
 
     args = parser.parse_args()
-    properties = {"only": ",".join(args.ids), "close": getattr(args, "close", None)}
+    properties = {"only": ",".join(args.ids), "close": getattr(args, "close", None), "teeth": getattr(args, "teeth", None)}
     if args.command == "moments":
         if args.step_ms < 16 or args.step_ms % 16:
             parser.error("--step-ms must be a positive multiple of 16")

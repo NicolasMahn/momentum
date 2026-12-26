@@ -12,7 +12,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
@@ -37,6 +36,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
+import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
@@ -216,84 +216,87 @@ private object OneBigEye : MoAct("dumb_one_big_eye", MoOccasion.Dumb, intensity 
     }
 }
 
-/** He hiccups a little flame off his tip, hunts left, right and up for whoever did that, and forgets. */
+/** A little flame hiccups off his tip. He jumps, watches it go, glares left and right for whoever did that, and forgets. */
 private object WhoDidThat : MoAct("dumb_who_did_that", MoOccasion.Dumb) {
+    private const val AGAIN = 0.4f
+    private const val STARTLED = 1.1f
+
     private fun double(v: MoVariant) = v.chance(30, salt = 2)
 
-    /** Seconds since the hiccup. It starts 0.7 s in, with the little flame already in the air. */
+    private fun again(v: MoVariant) = if (double(v)) AGAIN else 0f
+
+    /** Seconds since the hiccup. It starts 0.42 s in, with the little flame just off his tip. */
     private fun since(t: Float, v: MoVariant): Float {
-        val gap = v.between(3.2f, 4f, salt = 3) + if (double(v)) 0.4f else 0f
-        return cycle(t, gap, offset = 0.7f / gap) * gap
+        val gap = v.between(4f, 4.8f, salt = 3) + again(v)
+        return cycle(t, gap, offset = 0.42f / gap) * gap
     }
 
     private fun dip(s: Float) = if (s > 0f && s < 0.1f) sin(s / 0.1f * PI.toFloat()) else 0f
 
     private fun pop(s: Float) = if (s > 0.1f && s < 0.3f) sin((s - 0.1f) / 0.2f * PI.toFloat()) else 0f
 
-    private fun again(v: MoVariant) = if (double(v)) 0.4f else 0f
-
-    private fun kick(s: Float, v: MoVariant) = pop(s) + if (double(v)) pop(s - again(v)) else 0f
+    private fun kick(s: Float, v: MoVariant) = pop(s) + if (double(v)) pop(s - AGAIN) else 0f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = since(t, v)
-        val again = again(v)
-        val dip = dip(s) + if (again > 0f) dip(s - again) else 0f
+        val dip = dip(s) + if (double(v)) dip(s - AGAIN) else 0f
         val pop = kick(s, v)
         // The face runs on its own clock, which a second hiccup holds back.
-        val f = s - again
-        val startled = s >= 0.1f && f < 0.5f
-        val relaxed = if (s < 0.1f) 1f else ease((f - 2.3f) / 0.3f)
+        val f = s - again(v)
+        val alarm = ease((s - 0.1f) / 0.08f) * (1f - ease((f - STARTLED) / 0.15f))
+        val startled = alarm > 0.5f
+        val relaxed = if (s < 0.1f) 1f else ease((f - 2.9f) / 0.3f)
         val first = if (v.chance(50, salt = 1)) 1f else -1f
-        fun hunt(at: Float) = first * (ease((at - 0.5f) / 0.15f) - 2f * ease((at - 1.2f) / 0.18f) + ease((at - 1.9f) / 0.15f))
-        val up = mix(0.1f, -0.9f, ease((f - 1.9f) / 0.15f))
-        val narrowed = if (startled) 0f else 0.3f * ease((f - 0.5f) / 0.1f) * (1f - relaxed)
-        val iris = if (startled) 0.45f else mix(mix(0.45f, 0.7f, ease((f - 0.5f) / 0.15f)), 0.62f, relaxed)
+        fun hunt(at: Float) = first * (ease((at - 1.2f) / 0.15f) - 2f * ease((at - 2f) / 0.18f) + ease((at - 2.8f) / 0.15f))
+        fun gaze(lag: Float, drift: Offset) = mix(mix(Offset(0.9f * hunt(f - lag), 0.1f), Offset(0.25f, -1f), alarm), drift, relaxed * (1f - alarm))
+        val suspicious = ease((f - STARTLED) / 0.2f) * (1f - relaxed)
+        val iris = mix(mix(0.76f, 0.5f, alarm), 0.62f, relaxed * (1f - alarm))
         val idle = moIdle(t, energy = 0.8f)
-        val b = MoBodies.of(body)
-        val hushed = MoArm(Offset(CENTRE - b.shoulderHalf - b.mouth.x, b.mouth.y - b.shoulderY + 2f), bend = 0.8f)
-        val hush = if (v.chance(40, salt = 5)) ease((s - 0.25f) / 0.15f) * (1f - ease((s - 1f) / 0.25f)) else 0f
+        val thrown = MoArm(Offset(38f, -34f), bend = 0.5f)
+        val arm = mix(mix(MoArm.Down, thrown, alarm), MoArm.Hip, suspicious)
         return idle.copy(
-            leftEye = MoEye(
-                gaze = if (startled) Offset.Zero else mix(Offset(hunt(f), up), Offset(-0.7f, -0.2f), relaxed),
-                iris = iris,
-                lidDrop = narrowed,
-            ),
+            leftEye = MoEye(gaze = gaze(0f, Offset(-0.7f, -0.2f)), iris = iris, lidDrop = 0.35f * suspicious),
             // The right eye arrives a moment after the left.
-            rightEye = MoEye(
-                gaze = if (startled) Offset.Zero else mix(Offset(hunt(f - 0.12f), up), Offset(0.8f, 0.3f), relaxed),
-                iris = iris,
-                lidDrop = narrowed,
-            ),
+            rightEye = MoEye(gaze = gaze(0.12f, Offset(0.8f, 0.3f)), iris = iris, lidDrop = 0.35f * suspicious),
             brows = when {
                 startled -> MoBrows(MoBrowKind.Raised, lift = 7f)
                 relaxed > 0.5f -> MoBrows()
                 else -> MoBrows(MoBrowKind.Flat)
             },
             mouth = when {
-                startled -> MoMouth.Oh(size = 7f)
+                startled -> MoMouth.Oh(size = 8f)
                 relaxed > 0.5f -> MoMouth.TongueOut
                 else -> MoMouth.Flat(width = 10f)
             },
-            leftArm = mix(MoArm.Down, hushed, hush).copy(inFront = true, warm = hush),
+            leftArm = arm,
+            rightArm = arm,
             squash = idle.squash - 0.06f * dip + 0.05f * pop,
             offset = Offset(0f, -10f * pop),
             flare = 14f * pop,
-            tilt = if (startled) 0f else 2f * hunt(f) * (1f - relaxed),
+            tilt = 2.5f * hunt(f) * suspicious,
         )
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val size = v.between(15f, 19f, salt = 4)
+        val size = v.between(17f, 20f, salt = 4)
         val s = since(t, v)
         // His pop lifts and stretches everything drawn here, so the little flame may come no nearer
         // the top of the frame than that lift still leaves room for.
         val pop = kick(s, v)
         val ceiling = FEET - (FEET - 3f - 10f * pop) / (1.014f + 0.05f * pop)
-        for (start in if (double(v)) listOf(0f, again(v)) else listOf(0f)) {
-            val rise = (s - start) / 1.3f
+        for (start in if (double(v)) listOf(0f, AGAIN) else listOf(0f)) {
+            val rise = (s - start) / 1.5f
             if (rise <= 0f || rise >= 1f) continue
+            // The burst it leaves behind on his tip is what says that it came off him.
+            val burst = MoPropYellow.copy(alpha = ease(rise / 0.1f) * (1f - ease((rise - 0.35f) / 0.2f)))
+            for (degrees in floatArrayOf(-172f, -142f, -38f, -8f)) {
+                val out = degrees * PI.toFloat() / 180f
+                val ray = Offset(cos(out), sin(out))
+                val from = rig.tip + ray * (20f + 16f * rise)
+                limb(from, from + ray * 12f, burst, 5f)
+            }
             val now = size * (1f - rise * 0.4f)
-            val base = rig.tip + Offset(6f + 5f * sin(rise * 5f), -12f - rise * 40f)
+            val base = rig.tip + Offset(6f + 5f * sin(rise * 5f), -14f - rise * 40f)
             // It stays whole for the first frame and only fades over the last of its rise.
             val alpha = 1f - ease((rise - 0.6f) / 0.4f)
             flameTongue(
@@ -424,7 +427,7 @@ private object TheBookworm : MoAct("dumb_the_bookworm", MoOccasion.Dumb, intensi
     override val ownsTheFloor get() = true
 }
 
-/** He waters a closed book and leans in, full of hope, to see whether anything has grown. */
+/** The book has lain there so long that something grows out of it. He waters it and leans in, full of hope. */
 private object WateringTheBook : MoAct("dumb_watering_the_book", MoOccasion.Dumb, intensity = MoIntensity.Strong) {
     private const val BOOK_TOP = FEET - 28f
 
@@ -460,14 +463,22 @@ private object WateringTheBook : MoAct("dumb_watering_the_book", MoOccasion.Dumb
         val x = CENTRE + side(v) * 123f
         val covers = listOf(bookCovers[1], bookCovers[2], bookCovers[3])
         lyingBook(Offset(x, FEET - 13f), 70f, 26f, v.of(covers, salt = 3))
-        if (v.chance(40, salt = 4)) {
-            // The sprout stands right under the spout: it is what he is watering.
-            val root = Offset(x + side(v) * 16f, BOOK_TOP)
-            val top = root + Offset(3f * wave(t, 2.1f), -22f)
-            curve(root, root + Offset(-side(v) * 4f, -12f), top, MoPropLeaf, 4f)
-            oval(top + Offset(-8f, -1f), 8f, 4.5f, MoPropGrass)
-            oval(top + Offset(8f, -3f), 8f, 4.5f, MoPropGrass)
-            if (v.chance(50, salt = 5)) oval(top + Offset(0f, -8f), 4.5f, 7f, MoPropGrass)
+        // The sprout stands right under the spout: it is what he is watering, and it perks up for it.
+        val root = Offset(x + side(v) * 13f, BOOK_TOP)
+        val perk = pour(t)
+        val top = root + Offset(3f * wave(t, 2.1f), -24f - 3f * perk)
+        curve(root, root + Offset(-side(v) * 4f, -12f), top, MoPropLeaf, 5f)
+        oval(top + Offset(-10f, 1f - 3f * perk), 10.5f, 5.5f, MoPropGreen)
+        oval(top + Offset(10f, -1f - 3f * perk), 10.5f, 5.5f, MoPropGreen)
+        when (v.pick(3, salt = 4)) {
+            0 -> oval(top + Offset(0f, -8f), 5f, 8f, MoPropLeaf)
+            1 -> {
+                for (petal in 0..4) {
+                    val turn = (petal * 72f - 90f) * PI.toFloat() / 180f
+                    drawCircle(MoPropPink, 4.5f, top + Offset(cos(turn) * 6f, -10f + sin(turn) * 6f))
+                }
+                drawCircle(MoPropYellow, 3.5f, top + Offset(0f, -10f))
+            }
         }
     }
 
@@ -475,14 +486,10 @@ private object WateringTheBook : MoAct("dumb_watering_the_book", MoOccasion.Dumb
         val side = side(v)
         val pour = pour(t)
         val hand = if (side > 0f) rig.rightHand else rig.leftHand
-        val can = if (rig.body.kind == MoBodyKind.Low) {
-            PropColours(MoPropSteel, MoPropCharcoal)
-        } else {
-            v.of(
-                listOf(PropColours(MoPropTeal, MoPropTealDark), PropColours(MoPropBlue, MoPropBlueDark), PropColours(MoPropGreen, MoPropGreenDark), PropColours(MoPropPink, MoPropPinkDark)),
-                salt = 2,
-            )
-        }
+        val can = v.of(
+            listOf(PropColours(MoPropTeal, MoPropTealDark), PropColours(MoPropBlue, MoPropBlueDark), PropColours(MoPropYellow, MoPropYellowDark), PropColours(MoPropPink, MoPropPinkDark)),
+            salt = 2,
+        )
         val degrees = side * (8f + 22f * pour)
         val spout = Offset(side * 56f, -12f)
 

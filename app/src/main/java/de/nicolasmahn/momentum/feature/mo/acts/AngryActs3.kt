@@ -49,7 +49,6 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
@@ -57,16 +56,19 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.fading
+import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
+import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -100,7 +102,10 @@ private object KettleInHisFist : MoAct("angry_kettle_in_his_fist", MoOccasion.An
     private const val BURST_LASTS = 0.7f
     private const val PUFF_LIVES = 1.1f
 
-    // A tenth of the way into the loop at t = 0, so the first frame already has steam in the air.
+    // How far he stands aside. The kettle and the steam from its spout need that much of the floor.
+    private const val STANDS_ASIDE = 44f
+
+    // A tenth of the way into the loop at t = 0, so the first frame is at the height of a burst.
     private const val START = 0.1f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
@@ -120,8 +125,7 @@ private object KettleInHisFist : MoAct("angry_kettle_in_his_fist", MoOccasion.An
             mouth = if (burst > 0.3f) MoMouth.Gritted else MoMouth.Flat(12f),
             leftArm = if (s < 0f) holding else free,
             rightArm = if (s > 0f) holding else free,
-            // He stands a little aside, so the kettle hangs clear of him and its steam stays in the picture.
-            offset = Offset(-s * 32f, 0f),
+            offset = Offset(-s * STANDS_ASIDE, 0f),
             flare = 3f + 10f * burst,
             shake = wave(t, 0.085f) * (0.3f + 0.9f * burst),
         )
@@ -135,33 +139,43 @@ private object KettleInHisFist : MoAct("angry_kettle_in_his_fist", MoOccasion.An
         )
         val burst = burst(t)
         val hand = if (s > 0f) rig.rightHand else rig.leftHand
-        val kettle = hand + Offset(wave(t, 0.09f) * 0.8f, 40f)
-        val spout = kettle + Offset(s * 31f, -17f)
-        val lidHop = 2f * abs(wave(t, 0.09f)) + 5f * burst
+        // The middle of its base. It hangs from the handle and rattles as it boils.
+        val base = hand + Offset(wave(t, 0.09f) * (0.6f + burst), 66f)
+        val lidHop = 2f * abs(wave(t, 0.09f)) + 8f * burst
+        fun at(x: Float, y: Float) = Offset(base.x + s * x, base.y - y)
+        fun corner(x: Float, y: Float) = at(x, y).let { it.x to it.y }
 
-        limb(kettle + Offset(s * 16f, -1f), spout, colour, 10f)
-        chunk(kettle, 46f, 34f, colour, dark, corner = 15f)
-        block(kettle + Offset(0f, -20f - lidHop), 30f, 7f, dark, corner = 3.5f)
-        drawCircle(MoPropCharcoal, 4f, kettle + Offset(0f, -26f - lidHop))
-        curve(kettle + Offset(-17f, -15f), hand + Offset(0f, -14f), kettle + Offset(17f, -15f), MoPropCharcoal, 5.5f)
+        // A stovetop kettle: a low dome, wide at the foot, with a stout spout and an arched handle.
+        curve(at(-23f, 34f), at(0f, 96f), at(23f, 34f), MoPropSand, 7f)
+        shape(dark, corner(20f, 6f), corner(22f, 24f), corner(42f, 45f), corner(48f, 38f), corner(34f, 6f))
+        shape(colour, corner(18f, 11f), corner(20f, 27f), corner(41f, 46f), corner(47f, 41f), corner(32f, 11f))
+        chunk(at(0f, 5f), 66f, 12f, colour, dark, corner = 5f, drop = 6f)
+        val dome = Path().apply {
+            moveTo(base.x - 31f, base.y - 6f)
+            cubicTo(base.x - 33f, base.y - 34f, base.x - 18f, base.y - 42f, base.x, base.y - 42f)
+            cubicTo(base.x + 18f, base.y - 42f, base.x + 33f, base.y - 34f, base.x + 31f, base.y - 6f)
+            close()
+        }
+        drawPath(dome, colour)
+        curve(at(-20f, 16f), at(-22f, 28f), at(-11f, 34f), MoPropWhite.copy(alpha = 0.7f), 5f)
+        block(at(0f, 42f + lidHop), 34f, 8f, dark, corner = 4f)
+        drawCircle(MoPropSand, 5.5f, at(0f, 49f + lidHop))
         // His mitten closes over the handle, so the kettle hangs from his fist and not in front of it.
         grippingMitten(rig, s)
 
+        // It simmers between his bursts, and every one of his is one of the kettle's.
         val since = cycle(t, BURST_EVERY, offset = START) * BURST_EVERY
+        val simmers = ease((since - 0.9f) / 0.4f) * ease((BURST_EVERY - since) / 0.2f)
+        steam(at(46f, 48f), t, strength = 0.65f * simmers, height = 46f, strands = 1)
         for (index in 0 until 2 + v.pick(2, salt = 3)) {
-            val u = (since - index * 0.2f) / PUFF_LIVES
-            if (u in 0f..1f) {
-                val at = spout + Offset(s * (3f - 10f * u) + sin(u * 5f + index) * 3f, -8f - 76f * u)
-                puff(at, 7f + 10f * u, MoPropWhite.copy(alpha = 1f - u * u))
-            }
+            puffAway(at(45f, 54f), at(30f - 8f * index, 142f), (since - index * 0.2f) / PUFF_LIVES, size = 14f)
         }
-        // Between bursts it still simmers.
-        val wisp = cycle(t, 1.1f)
-        puff(spout + Offset(s * 3f, -6f - 26f * wisp), 5f, MoPropWhite.copy(alpha = 0.5f * (1f - wisp)))
 
-        fumingMark(rig, 0.6f + 0.15f * burst, -s)
+        angerMark(rig.temple(), 0.6f + 0.15f * burst)
     }
 
+    // He stands so far aside that his foot would be on his neglected things.
+    override val ownsTheFloor get() = true
     override val sparkles get() = false
 }
 
@@ -259,7 +273,7 @@ private object LookAtThatClock : MoAct("angry_look_at_that_clock", MoOccasion.An
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        fumingMark(rig, 0.8f + 0.2f * jab(t), -side(v))
+        angerMark(rig.temple(), 0.8f + 0.2f * jab(t))
     }
 
     override val ownsTheFloor get() = true
@@ -325,7 +339,7 @@ private object LittleVolcano : MoAct("angry_little_volcano", MoOccasion.Angry, i
         // The vent he rises from, which the rim in the foreground closes.
         oval(Offset(CENTRE, RIM), 102f, 12f, MoPropInk)
 
-        // Pebbles shake loose down one flank; a run of lava has long since found the other.
+        // Pebbles shake loose down one flank, and a run of lava has long since found the other.
         val pebbleSide = if (v.chance(50, salt = 4)) 1f else -1f
         fun onFlank(x: Float, y: Float, side: Float) = Offset(CENTRE - side * (x - CENTRE), y)
         val pebbles = 3 + v.pick(2, salt = 7)
@@ -335,8 +349,7 @@ private object LittleVolcano : MoAct("angry_little_volcano", MoOccasion.Angry, i
             val at = onFlank(down.x, down.y - 5f * abs(sin(u * 9f)), pebbleSide)
             drawCircle(MoPropGrey.copy(alpha = min(1f, u * 8f) * (1f - u)), 3.5f, at)
         }
-        val ooze = 4f * pulse(t, 2.6f)
-        val drip = onFlank(-21f, 374f + ooze, -pebbleSide)
+        val drip = onFlank(-21f, 374f + 4f * pulse(t, 2.6f), -pebbleSide)
         curve(onFlank(6f, 324f, -pebbleSide), onFlank(-8f, 346f, -pebbleSide), drip, MoRageMiddle, 10f)
         drawCircle(MoRageMiddle, 6.5f, drip)
         drawCircle(MoRageBelly, 2.5f, drip)
@@ -361,7 +374,7 @@ private object LittleVolcano : MoAct("angry_little_volcano", MoOccasion.Angry, i
         if (ash in 0f..1f) {
             puff(vent + Offset(34f + 10f * ash, 4f - 30f * ash), 9f + 6f * ash, MoPropGrey.copy(alpha = 0.8f * min(1f, ash * 8f) * (1f - ash)))
         }
-        angerMark(Offset(CENTRE + 74f, rig.body.top + 96f), 0.85f + 0.15f * erupt(since))
+        angerMark(rig.temple(), 0.85f + 0.15f * erupt(since))
     }
 
     /** One blob of his own fire, [u] of the way along its arc. It fades out high in the air, so nothing lands. */
@@ -376,14 +389,27 @@ private object LittleVolcano : MoAct("angry_little_volcano", MoOccasion.Angry, i
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         // The near wall of the crater stands up to his knees: he is in the mountain, not in front of it.
         shape(rock(v), -42f to 425f, -42f to 416f, -26f to 398f, 14f to RIM, 216f to RIM, 256f to 398f, 272f to 416f, 272f to 425f)
-        // Lava has slopped over the rim on the side the run is on, and creeps down the front.
+        // On the side of that run lava wells over the rim as well: one thick sheet of it, with a long
+        // tongue and a short one. Separate runs side by side are a comb, or fingers.
         val side = if (v.chance(50, salt = 4)) -1f else 1f
-        val lip = Offset(CENTRE + side * 66f, RIM - 1f)
-        val drip = lip + Offset(side * 9f, 16f + 4f * pulse(t, 2.6f))
-        oval(lip, 17f, 6f, MoRageMiddle)
-        limb(lip + Offset(side * 5f, 0f), drip, MoRageMiddle, 11f)
-        drawCircle(MoRageMiddle, 7.5f, drip)
-        drawCircle(MoRageBelly, 3f, drip)
+        val long = 21f + 3f * pulse(t, 2.6f)
+        val short = 9f + 2f * pulse(t + 1f, 2.6f)
+        val sheet = Path().apply {
+            fun bend(ax: Float, ay: Float, bx: Float, by: Float, x: Float, y: Float) =
+                cubicTo(CENTRE + side * ax, RIM + ay, CENTRE + side * bx, RIM + by, CENTRE + side * x, RIM + y)
+            moveTo(CENTRE + side * 26f, RIM)
+            bend(44f, -8f, 86f, -8f, 101f, 0f)
+            bend(108f, 3f, 108f, 6f, 108f, short)
+            bend(108f, short + 8f, 94f, short + 8f, 94f, short)
+            bend(94f, 5f, 84f, 5f, 84f, 14f)
+            bend(84f, 16f, 84f, 18f, 84f, long)
+            bend(84f, long + 11f, 65f, long + 11f, 65f, long)
+            bend(65f, 6f, 52f, 6f, 26f, 0f)
+            close()
+        }
+        drawPath(sheet, MoRageMiddle)
+        drawCircle(MoRageBelly, 4f, Offset(CENTRE + side * 74.5f, RIM + long))
+        drawCircle(MoRageBelly, 2.5f, Offset(CENTRE + side * 101f, RIM + short))
         limb(Offset(-39f, 428f), Offset(269f, 428f), MoPropInk, 6f)
     }
 
@@ -499,7 +525,7 @@ private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, int
             val at = rig.mouth + Offset(s * (30f + 85f * u), 8f - 22f * u)
             puff(at, 7f + 9f * u, MoSmoke.copy(alpha = 0.9f * rest * min(1f, u * 6f) * (1f - u * u)))
         }
-        fumingMark(rig, 0.8f, -s)
+        angerMark(rig.temple(), 0.8f)
     }
 
     override val sparkles get() = false
@@ -534,35 +560,34 @@ private object TooHotToCry : MoAct("angry_too_hot_to_cry", MoOccasion.Angry) {
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val period = every(v)
         val leftFirst = v.chance(50, salt = 1)
-        val steam = if (v.chance(50, salt = 3)) 10f else 14f
+        val cloud = if (v.chance(50, salt = 3)) 13f else 17f
         val r = rig.body.eyeRadius
         for ((eye, side) in listOf(rig.leftEye to -1f, rig.rightEye to 1f)) {
             // The eyes take turns, so a tear and a puff are on screen at every moment, the first frame included.
             val u = cycle(t, period, offset = if ((side < 0f) == leftFirst) 0.2f else 0.7f)
             val wells = eye + Offset(side * r * 0.5f, r * 0.72f)
-            val fizzes = wells + Offset(side * 3f, 26f)
+            val fizzes = wells + Offset(side * 8f, 26f)
             // The eye it came from stays brimful the whole time. The water lies along the bottom
             // of it, inside its rim and deepest in the middle, so it is in his eye and not across it.
             val rim = Path().apply { addOval(Rect(eye, r)) }
             val dry = Path().apply { addOval(Rect(eye.x - r * 1.49f, eye.y - r * 1.46f, eye.x + r * 1.49f, eye.y + r * 0.66f)) }
             drawPath(Path.combine(PathOperation.Difference, rim, dry), MoTear)
             if (u < ROLLS) {
-                drop(mix(wells, fizzes, ease(u / ROLLS)), 7f * min(1f, u * 8f), MoTear)
+                drop(mix(wells, fizzes, ease(u / ROLLS)), 9f * min(1f, u * 8f), MoTear)
             } else {
                 val w = (u - ROLLS) / (1f - ROLLS)
                 val spit = (1f - w * 8f).coerceIn(0f, 1f)
-                for (tick in listOf(-1f, 1f)) {
-                    val from = fizzes + Offset(tick * 9f, 10f)
-                    limb(from, from + Offset(tick * 7f, -7f), MoPropWhite.copy(alpha = spit), 3.5f)
+                for (tick in listOf(-1f, 0f, 1f)) {
+                    val from = fizzes + Offset(tick * 9f, 12f - 5f * abs(tick))
+                    limb(from, from + Offset(tick * 8f, -7f), MoPropWhite.copy(alpha = spit), 3.5f)
                 }
                 // It swings out round the eye before it rises, so it never crosses it.
-                val at = fizzes + Offset(side * (30f * ease(w * 2f) + 12f * w), 6f - 86f * w)
-                val size = steam * (0.6f + 0.6f * w)
-                // As one shape: three circles each at their own alpha show where they overlap.
-                fading(1f - w * w, Rect(at, size * 1.3f)) { puff(at, size, MoPropWhite) }
+                val at = fizzes + Offset(side * (28f * ease(w * 2f) + 14f * w), 6f - 88f * w)
+                val size = cloud * (0.6f + 0.6f * w)
+                fading(1f - w * w * w, Rect(at, size * 1.3f)) { puff(at, size, MoPropWhite) }
             }
         }
-        angerMark(Offset(CENTRE + 74f, rig.body.top + 96f), 0.75f)
+        angerMark(rig.temple(), 0.75f)
     }
 
     override val sparkles get() = false
@@ -602,10 +627,11 @@ private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity =
         val tap = if (since < TAP * 5f) max(0f, sin(since / TAP * 2f * PI.toFloat())) else 0f
         val tapping = MoLeg(lift = 7f * tap)
         val leftTaps = v.chance(50, salt = 4)
-        // Folded over his belly, where they show against the yellow, one a little above the other.
-        val fold = if (body == MoBodyKind.Low) 20f else 16f
+        // Folded under his mouth, one a little above the other, and low enough to leave a mouthful of bad teeth in view.
+        val shape = MoBodies.of(body)
+        val fold = shape.mouth.y + 34f - shape.shoulderY
         val upper = MoArm(Offset(-88f, fold), bend = 0.3f)
-        val lower = MoArm(Offset(-88f, fold + 13f), bend = 0.3f)
+        val lower = MoArm(Offset(-88f, fold + 12f), bend = 0.3f)
         val base = moIdle(t, energy = 0.9f)
         return base.copy(
             leftEye = eye,
@@ -622,7 +648,7 @@ private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity =
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        angerMark(Offset(CENTRE + 74f, rig.body.top + 96f), 0.6f + 0.1f * pulse(t, 2f))
+        angerMark(rig.temple(), 0.6f + 0.1f * pulse(t, 2f))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {

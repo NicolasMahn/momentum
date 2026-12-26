@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -8,13 +9,17 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.util.lerp
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropLeaf
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
@@ -50,14 +55,14 @@ import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
-import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.polyline
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
@@ -138,15 +143,18 @@ private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy,
         val hand = if (side < 0f) rig.leftHand else rig.rightHand
         val hub = Offset(hand.x + side * 3f, rig.body.top + 30f)
 
-        // The warm air off his tip, on its way to the wheel.
+        // The warm air off his tip, on its way to the wheel: long level waves, because a short
+        // bent stroke in the air is a bird. He slopes away further on his left, so there it starts further out.
+        val clear = if (side < 0f) 34f else 22f
         for (index in 0..1) {
-            val drift = cycle(t, 1.7f, offset = index * 0.5f)
-            val from = rig.tip + Offset(side * (20f + 30f * drift), 8f + index * 16f - 26f * drift)
-            val air = MoPropWhite.copy(alpha = (0.25f + 0.45f * b) * sin(drift * PI.toFloat()))
-            curve(from, from + Offset(side * 10f, -12f), from + Offset(side * 22f, -6f), air, 4f)
+            val drift = cycle(t, 1.7f, offset = 0.2f + index * 0.5f)
+            val from = rig.tip + Offset(side * (clear + 16f * drift), 1f + index * 13f)
+            val air = MoPropWhite.copy(alpha = (0.45f + 0.4f * b) * sin(drift * PI.toFloat()))
+            polyline(air, 4f, List(9) { step -> from + Offset(side * 4f * step, 4f * sin(step * 0.8f + drift * TURN)) })
         }
 
-        limb(hand + Offset(-side, 16f), hub, MoPropWood, 5f)
+        // The stick comes out under his mitten too, as one he has hold of does.
+        limb(hand + Offset(-side * 2f, 30f), hub, MoPropWood, 5f)
         grippingMitten(rig, side)
 
         val colours = listOf(MoPropRed, MoPropSky, MoPropYellow, MoPropMint, MoPropPink)
@@ -220,10 +228,7 @@ private object Squeezebox : MoAct("happy_squeezebox", MoOccasion.Happy, intensit
         for (button in -1..1) drawCircle(MoPropCream, 3f, right + Offset(0f, -2.5f + button * 11f))
 
         // He is the bellows himself: every squeeze lets a little puff out of his tip.
-        val rise = cycle(t, tempo(v), offset = -0.3f) / 0.5f
-        if (rise < 1f) {
-            puff(rig.tip + Offset(10f, -14f - rise * 26f), 5f + 4f * rise, MoPropWhite.copy(alpha = 0.6f * (1f - rise) * ease(rise * 8f)))
-        }
+        puffAway(rig.tip + Offset(8f, -18f), rig.tip + Offset(16f, -54f), cycle(t, tempo(v), offset = -0.3f) / 0.6f, size = 10f)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -247,7 +252,7 @@ private object SparklerDrawing : MoAct("happy_sparkler_drawing", MoOccasion.Happ
     /** How much of the figure stays lit behind the sparkler, in radians of its turn. */
     private const val TRAIL = 5.2f
     private const val BANDS = 16
-    private const val STEPS = 4
+    private const val STEPS = 6
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
 
@@ -256,9 +261,17 @@ private object SparklerDrawing : MoAct("happy_sparkler_drawing", MoOccasion.Happ
     /** The figure as one smooth closed stroke, from -1 to 1 on both axes: a heart, a star or a flower. */
     private fun figure(u: Float, v: MoVariant): Offset = when (v.pick(3, salt = 1)) {
         0 -> Offset(sin(u).pow(3), -(13f * cos(u) - 5f * cos(2f * u) - 2f * cos(3f * u) - cos(4f * u)) / 16f - 0.15f)
-        // Two turns one way and three the other meet in a point five times: a star in one stroke.
-        1 -> Offset(1.7f * sin(3f * u) - 3f * sin(2f * u), -3f * cos(2f * u) - 1.7f * cos(3f * u)) / 4.7f
-        else -> (0.68f + 0.32f * cos(5f * u)).let { Offset(it * sin(u), -it * cos(u)) }
+        1 -> star(u)
+        // Five round petals that meet in a notch: with a wavy edge it is a star again.
+        else -> (0.4f + 0.6f * abs(cos(2.5f * u))).let { Offset(it * sin(u), -it * cos(u)) }
+    }
+
+    /** Straight from point to notch to point: a star whose sides bend is a flower. */
+    private fun star(u: Float): Offset {
+        val along = (u / TURN).mod(1f) * 10f
+        val corner = along.toInt()
+        fun at(index: Int) = (index * TURN / 10f).let { Offset(sin(it), -cos(it)) * if (index % 2 == 0) 1f else 0.42f }
+        return lerp(at(corner), at(corner + 1), along - corner)
     }
 
     /** Where the light is in the still air beside his tip, clear of his face on either body. */
@@ -329,6 +342,9 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
     private const val ROPE_HALF = 104f
     private const val SEAT_Y = 392f
 
+    /** The leaves on the branch, clear of his tip: where along it, and how far off straight down each hangs. */
+    private val Leaves = listOf(-146f to 30f, -122f to -28f, -78f to 24f, -52f to -36f, 64f to 34f, 86f to -20f, 126f to 26f, 148f to -34f)
+
     /** How far the ropes swing out, in degrees. */
     private fun reach(v: MoVariant) = v.between(3.4f, 4.6f, salt = 3)
 
@@ -360,11 +376,21 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
         )
     }
 
-    override fun DrawScope.world(t: Float, v: MoVariant) {
-        // A whole swing set, so the ropes hang from something however much room there is above him.
-        limb(Offset(-34f, BEAM), Offset(-40f, FEET - 4f), MoPropWoodDark, 8f)
-        limb(Offset(264f, BEAM), Offset(270f, FEET - 4f), MoPropWoodDark, 8f)
-        chunk(Offset(CENTRE, BEAM), 310f, 15f, MoPropWood, MoPropWoodDark, corner = 7f)
+    /**
+     * The branch the ropes are tied to, right across the [picture]. It has no posts: his world
+     * breathes a little with him, and a frame between the floor and the top of the picture would be
+     * seen to stretch.
+     */
+    override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) =
+        clipRect(picture.left, picture.top, picture.right, picture.bottom) {
+            for ((x, turn) in Leaves) leaf(Offset(CENTRE + x, BEAM), turn + 5f * wave(t + x * 0.02f, 3.4f), MoPropGrass)
+            chunk(Offset(picture.center.x, BEAM), picture.width, 15f, MoPropWood, MoPropWoodDark, corner = 0f)
+            for ((x, turn) in Leaves) leaf(Offset(CENTRE + x + 9f, BEAM + 2f), turn * 0.6f + 5f * wave(t + x * 0.03f, 2.9f), MoPropLeaf)
+        }
+
+    /** One leaf hanging from [stem], turned by [degrees] off straight down. */
+    private fun DrawScope.leaf(stem: Offset, degrees: Float, colour: Color) = withTransform({ rotate(degrees, stem) }) {
+        oval(stem + Offset(0f, 15f), 7f, 13f, colour)
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -484,7 +510,7 @@ private object PomPoms : MoAct("happy_pom_poms", MoOccasion.Happy) {
     private const val BEAT = 0.8f
     private const val LAG = 0.018f
     private val High = MoArm(Offset(26f, -70f), bend = 0.3f)
-    private val Low = MoArm(Offset(26f, 26f), bend = 0.6f)
+    private val Low = MoArm(Offset(30f, 28f), bend = 0.3f)
 
     // A little into beat three, so the first frame is the cheer itself: both up, looking at you.
     private fun routine(t: Float) = cycle(t, 4f * BEAT, offset = 0.59f) * 4f
@@ -535,7 +561,10 @@ private object PomPoms : MoAct("happy_pom_poms", MoOccasion.Happy) {
             // Each pom-pom trails its mitten by a moment, which is what makes it look soft.
             val reach = arm(t - LAG, v, side).reach
             val hand = Offset(CENTRE + side * (rig.body.shoulderHalf + reach.x), rig.body.shoulderY + reach.y)
-            pomPom(hand + Offset(0f, -10f), one, other, t + side)
+            // It is always at the far end of his arm: over a raised mitten, hanging under a lowered
+            // one. On top of a lowered mitten it hides the arm and floats beside him.
+            val up = (Low.reach.y - reach.y) / (Low.reach.y - High.reach.y)
+            pomPom(hand + lerp(Offset(side * 2f, 21f), Offset(0f, -10f), up), one, other, t + side)
         }
     }
 
@@ -551,8 +580,8 @@ private object PomPoms : MoAct("happy_pom_poms", MoOccasion.Happy) {
                 limb(centre, centre + Offset(cos(angle), sin(angle)) * length, colour, width)
             }
         }
-        ring(strands = 18, reach = 22f, ragged = 6.5f, width = 7f, turned = 0f, accent = 0)
-        ring(strands = 11, reach = 15f, ragged = 3f, width = 8f, turned = 0.3f, accent = 1)
+        ring(strands = 20, reach = 24f, ragged = 6.5f, width = 7f, turned = 0f, accent = 0)
+        ring(strands = 11, reach = 16f, ragged = 3f, width = 8f, turned = 0.3f, accent = 1)
         drawCircle(one, 8f, centre)
     }
 }

@@ -1,7 +1,10 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
@@ -10,7 +13,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
@@ -25,7 +27,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
@@ -48,6 +49,7 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
@@ -58,11 +60,11 @@ import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -133,25 +135,18 @@ private object SleepyDreamOfTomorrow : MoAct("sleepy_bed_dream_of_tomorrow", MoO
             withTransform({ scale(scale, scale, at) }) {
                 when (index) {
                     0 -> toothbrush(at + Offset(10f, 3f), 1f, v, salt = 2, angle = -12f, size = 0.60f, alpha = showing)
-                    1 -> book(at, v, showing)
-                    else -> dumbbell(at, showing)
+                    1 -> fading(showing, Rect(at, 26f)) {
+                        withTransform({ translate(at.x, at.y); scale(0.42f, 0.42f, Offset.Zero) }) {
+                            openBook(v.of(listOf(MoPropRed, MoPropBlue, MoPropGreen), salt = 3))
+                        }
+                    }
+                    else -> fading(showing, Rect(at, 26f)) {
+                        withTransform({ scale(0.46f, 0.46f, at) }) { dumbbell(at, MoPropCharcoal to MoPropInk, double = false) }
+                    }
                 }
             }
         }
         bedBehind()
-    }
-
-    private fun DrawScope.book(at: Offset, v: MoVariant, alpha: Float) {
-        val cover = v.of(listOf(MoPropRed, MoPropBlue, MoPropGreen), salt = 3).copy(alpha = alpha)
-        block(at + Offset(0f, 1f), 40f, 28f, cover, corner = 3f)
-        for (page in listOf(-9f, 9f)) block(at + Offset(page, -1f), 15f, 22f, MoPropCream.copy(alpha = alpha), corner = 2f)
-    }
-
-    private fun DrawScope.dumbbell(at: Offset, alpha: Float) {
-        limb(at + Offset(-22f, 0f), at + Offset(22f, 0f), MoPropGrey.copy(alpha = alpha), 6f)
-        for (plate in listOf(-16f, 16f)) {
-            chunk(at + Offset(plate, 0f), 11f, 26f, MoPropCharcoal.copy(alpha = alpha), MoPropInk.copy(alpha = alpha), corner = 3f, drop = 3f)
-        }
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -239,6 +234,11 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
     // The arm hangs almost straight: any further out and the pillow beside it would leave the view.
     private const val HAND_OUT = 4f
 
+    /** He walks ahead of the middle, which is the room a whole pillow needs behind him. */
+    private const val ASIDE = 24f
+
+    private val PILLOW = Size(82f, 48f)
+
     private fun dir(v: MoVariant) = v.side(salt = 1)
 
     // Shifted so the still frame already has a foot in the air.
@@ -275,49 +275,33 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
             flare = -16f + 10f * yawn,
             squash = idle.squash - 0.015f + 0.04f * yawn,
             // No tilt: the pillow is drawn in the world, where it has to meet a mitten it cannot see.
-            offset = Offset(0f, bob(t, p)),
+            offset = Offset(dir * ASIDE, bob(t, p)),
             blinks = yawn < 0.5f,
         )
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val out = -dir(v)
-        val hand = Offset(CENTRE + out * (MoBodies.Tall.shoulderHalf + HAND_OUT), HAND_Y)
+        val hand = Offset(CENTRE + out * (MoBodies.Tall.shoulderHalf + HAND_OUT - ASIDE), HAND_Y)
         val bump = twitch(t + 0.4f, STEP, beat = 0.45f)
         val (cloth, clothDark) = v.of(
             listOf(MoPropCream to MoPropSand, MoPropSky to MoPropBlueDark, MoPropPink to MoPropPinkDark, MoPropMint to MoPropTealDark),
             salt = 2,
         )
-        // The pillow lies on the floor behind him: its inner end is under his base, where his body
-        // hides it, and the rest trails out beside him with his mitten gripping its top edge. The
-        // outer end lifts a little with every step, which is the bump.
-        val heel = Offset(hand.x - out * 66f, FEET - 3f)
-        floorShadow(hand.x + out * 4f, 44f, MoPropShadow)
+        // He has it by one ear, and the rest trails after him along the floor. Its far end lifts a
+        // little with every step, which is the bump.
+        floorShadow(hand.x + out * 42f, 40f, MoPropShadow)
         withTransform({
-            translate(heel.x, heel.y)
+            translate(hand.x, hand.y)
             scale(out, 1f, Offset.Zero)
-            rotate(-(4f + 4f * bump), Offset.Zero)
+            rotate(6f - 7f * bump, Offset.Zero)
         }) {
-            chunk(Offset(50f, -22f), 100f, 44f, cloth, clothDark, corner = 18f, drop = 5f)
-            when (v.pick(3, salt = 3)) {
-                0 -> block(Offset(72f, -24f), 10f, 30f, clothDark.copy(alpha = 0.55f), corner = 5f)
-                1 -> for (dot in listOf(Offset(24f, -32f), Offset(50f, -16f), Offset(78f, -32f))) drawCircle(clothDark.copy(alpha = 0.55f), 4.5f, dot)
-                else -> Unit
-            }
+            val middle = PILLOW / 2f
+            pillow(Offset(middle.width - 3f, middle.height - 2f), PILLOW, cloth, clothDark, dent = 0.55f)
         }
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
-        val dir = dir(v)
-        // The ground sliding past is what says he is walking rather than standing.
-        for (index in 0..5) {
-            // Each dash fades in at one edge of the view and out at the other, so none ever pops.
-            val along = cycle(t, 2f * STEP, offset = index / 6f)
-            val x = if (dir > 0f) 240f - 280f * along else -40f + 280f * along
-            val alpha = 0.8f * ramp(along, 0f, 0.12f) * (1f - ramp(along, 0.88f, 1f))
-            limb(Offset(x, 428f), Offset(x + 30f, 428f), MoPropGreyDark.copy(alpha = alpha), 5.5f)
-        }
-    }
+    override fun DrawScope.foreground(t: Float, v: MoVariant) = passingFloor(t, dir(v), 2f * STEP)
 
     override val ownsTheFloor get() = true
 }
@@ -365,41 +349,34 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val p = progress(t)
-        val rest = 1f - shuffling(p)
         val (cloth, clothDark) = v.of(
             listOf(MoPropBlue to MoPropBlueDark, MoPropPurple to MoPropPurpleDark, MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark),
             salt = 1,
         )
-        val top = rig.body.shoulderY - 6f
-        val collar = rig.body.mouth.y + 18f
+        val top = rig.body.shoulderY - 26f
+        val collar = rig.body.mouth.y + 20f
         // The hem trails the steps by a beat.
         val swing = 5f * wave(t + 0.25f, STEP) * shuffling(p)
-        val squeeze = 4f * rest
-        fun outline(dy: Float): Array<Pair<Float, Float>> = arrayOf(
-            CENTRE - 108f to top + dy,
-            CENTRE - 30f + squeeze to collar + dy,
-            CENTRE + 30f - squeeze to collar + dy,
-            CENTRE + 108f to top + dy,
-            CENTRE + 122f + swing to HEM + dy,
-            CENTRE + 81f + swing to HEM - 7f + dy,
-            CENTRE + 41f + swing to HEM + dy,
-            CENTRE + swing to HEM - 7f + dy,
-            CENTRE - 41f + swing to HEM + dy,
-            CENTRE - 81f + swing to HEM - 7f + dy,
-            CENTRE - 122f + swing to HEM + dy,
-        )
-        shape(clothDark, *outline(5f))
-        shape(cloth, *outline(0f))
-        when (v.pick(3, salt = 2)) {
-            0 -> {
-                val middle = (collar + HEM) / 2f
-                for (row in listOf(-1f, 1f)) for (column in -2..2) {
-                    drawCircle(MoPropCream, 5f, Offset(CENTRE + column * 40f + row * 10f + swing * 0.5f, middle + row * 14f))
-                }
+        // Two halves, each gathered in the mitten that has it, and the later one laps over the first.
+        for (side in listOf(-1f, 1f)) {
+            fun at(out: Float, y: Float) = Offset(CENTRE + side * out, y)
+            val drag = Offset(swing, 0f)
+            val hem = hem(right = at(if (side > 0f) 126f else -8f, HEM) + drag, left = at(if (side > 0f) -8f else 126f, HEM) + drag)
+            val inner = listOf(at(-8f, collar + 8f), at(6f, collar - 8f), at(40f, collar + 3f), at(82f, collar - 10f))
+            val outer = listOf(at(98f, top - 8f), at(110f, top + 12f), at(116f, (top + HEM) / 2f))
+            fringe(hem, clothDark)
+            val half = softOutline(if (side > 0f) inner + outer + hem else (inner + outer).reversed() + hem)
+            drawPath(half, cloth)
+            for (out in listOf(34f, 66f, 96f)) {
+                fold(at(14f + 0.2f * out, collar + 10f), at(out, HEM - 10f) + drag, clothDark)
             }
-            1 -> for (column in listOf(-64f, 64f)) block(Offset(CENTRE + column + swing * 0.5f, (collar + HEM) / 2f + 4f), 10f, HEM - collar - 24f, clothDark.copy(alpha = 0.5f), corner = 5f)
-            else -> Unit
+            when (v.pick(3, salt = 2)) {
+                0 -> for (out in listOf(50f, 84f)) drawCircle(MoPropCream, 5f, at(out, mix(collar, HEM, 0.62f)) + drag * 0.5f)
+                1 -> clipPath(half) { band(hem, above = 13f, MoPropCream) }
+                else -> Unit
+            }
         }
+        fold(Offset(CENTRE - 4f, collar + 14f), Offset(CENTRE - 4f + swing, HEM - 2f), clothDark)
         mitten(rig, rig.leftHand, -1f)
         mitten(rig, rig.rightHand, 1f)
 
@@ -488,7 +465,6 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
             salt = 1,
         )
         val handleSide = handleSide(v)
-        val steamSide = -handleSide
         val c = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, -2f)
         val scale = mugScale(rig.body.kind)
         val width = 66f * scale
@@ -516,12 +492,8 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
         grippingMitten(rig, -1f)
         grippingMitten(rig, 1f)
 
-        for (wisp in 0..1) {
-            val rise = cycle(t, 2.6f, offset = 0.5f * wisp + 0.07f)
-            val at = rim + Offset(steamSide * (width * 0.32f + 98f * ease(rise * 2.8f)), -3f - 130f * rise * rise)
-            val size = (12f + 9f * rise) * min(1f, rise * 13f) * (1f - ramp(rise, 0.62f, 1f))
-            puff(at, size * (1f - sip), MoPropWhite)
-        }
+        // Off the far end of the drink, beside his mouth and not over it.
+        steam(rim + Offset(-handleSide * width * 0.42f, -4f), t, strength = 1f - sip, height = 40f * scale)
     }
 
     override val sparkles get() = false

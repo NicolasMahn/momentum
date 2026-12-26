@@ -1,10 +1,10 @@
 Weekly substance goals count on the recorded day. Logging yesterday checks Substances off on Home again.
 
-Mo’s teeth only turn bad while brushing is overdue.
+Mo’s animations are clearer. Bad teeth only if brushing is late.
 
 Questions: give each answer its own colour under “Answer colours”.
 
-On holiday, Weight can be optional: Zz skips a day for free. Statistics count what you do on days off.
+Weight can be optional on holiday: Zz skips a day. Statistics count what you do on days off.
 
 Tablets and foldables get a Settings sidebar.
 

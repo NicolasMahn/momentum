@@ -1,11 +1,10 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -15,8 +14,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGlass
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
@@ -26,12 +23,13 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
+import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
@@ -41,6 +39,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
+import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
@@ -87,7 +86,7 @@ private fun mix(from: MoArm, to: MoArm, f: Float): MoArm = MoArm(mix(from.reach,
 private fun arc(g: Float, from: Float, to: Float): Float =
     if (g <= from || g >= to) 0f else sin((g - from) / (to - from) * PI.toFloat())
 
-/** He chews air with his eyes shut while bites vanish from the vegetable pictured in his thought cloud. */
+/** He chews air with his eyes shut while bites vanish from the food pictured in his thought cloud. */
 private object DreamDinner : MoAct("hungry_dream_dinner", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
     private const val PERIOD = 6f
     private const val LAST_BITE = 0.55f
@@ -147,7 +146,7 @@ private object DreamDinner : MoAct("hungry_dream_dinner", MoOccasion.Hungry, int
         if (shown <= 0f) return
         val bites = 3 + v.pick(2, salt = 3)
         val eaten = if (g < GONE) (0 until bites).count { g >= (it + 1) * LAST_BITE / bites } else 0
-        // The vegetables are drawn about 45 wide; the cloud has room for a third more.
+        // The food is drawn about 45 wide; the cloud has room for a third more.
         withTransform({ scale(shown * 1.35f, shown * 1.35f, c) }) {
             val meal = v.pick(3, salt = 1)
             val bitesTaken = Path().apply {
@@ -155,7 +154,7 @@ private object DreamDinner : MoAct("hungry_dream_dinner", MoOccasion.Hungry, int
             }
             clipPath(bitesTaken, ClipOp.Difference) {
                 when (meal) {
-                    0 -> kale(c)
+                    0 -> watermelon(c)
                     1 -> carrot(c)
                     else -> broccoli(c)
                 }
@@ -163,25 +162,22 @@ private object DreamDinner : MoAct("hungry_dream_dinner", MoOccasion.Hungry, int
         }
     }
 
-    // Bite centres follow the edge of each vegetable from the first mouthful to the last.
+    // Bite centres follow the edge of each food from the first mouthful to the last.
     private val biteCentres = listOf(
-        listOf(Offset(14f, -26f), Offset(20f, -8f), Offset(8f, 8f), Offset(-6f, 18f)),
+        listOf(Offset(17f, -11f), Offset(6f, -9f), Offset(-6f, -9f), Offset(-17f, -11f)),
         listOf(Offset(-20f, 18f), Offset(-10f, 4f), Offset(2f, -6f), Offset(18f, -10f)),
         listOf(Offset(-20f, -14f), Offset(-6f, -26f), Offset(8f, -26f), Offset(21f, -12f)),
     )
 
-    /** A curly leaf on its rib, the ruffles a darker green around a lighter face. */
-    private fun DrawScope.kale(c: Offset) {
-        val lobes = listOf(Offset(-10f, 10f) to 12f, Offset(-2f, 0f) to 12f, Offset(6f, -9f) to 11f, Offset(12f, -17f) to 8f)
-        for ((at, r) in lobes) {
-            for (k in 0 until 6) {
-                val a = k * PI.toFloat() / 3f
-                drawCircle(MoPropGreenDark, 4.5f, c + at + Offset(r * cos(a), r * sin(a)))
-            }
+    /** A slice of watermelon, flat side up. */
+    private fun DrawScope.watermelon(c: Offset) {
+        val top = c + Offset(0f, -12f)
+        for ((r, colour) in listOf(27f to MoPropGreenDark, 23.5f to MoPropMint, 20.5f to MoPropRed)) {
+            drawArc(colour, 0f, 180f, useCenter = true, topLeft = top - Offset(r, r), size = Size(2f * r, 2f * r))
         }
-        for ((at, r) in lobes) drawCircle(MoPropGreenDark, r, c + at)
-        for ((at, r) in lobes) drawCircle(MoPropGreen, r - 3f, c + at)
-        limb(c + Offset(-22f, 22f), c + Offset(10f, -14f), MoPropMint, 3.5f)
+        for (seed in listOf(Offset(-11f, 5f), Offset(0f, 5f), Offset(11f, 5f), Offset(-5.5f, 12f), Offset(5.5f, 12f))) {
+            oval(top + seed, 1.4f, 2.2f, MoPropInk)
+        }
     }
 
     /** A fat carrot lying aslant, its leafy top up at the right. */
@@ -217,7 +213,7 @@ private object DreamDinner : MoAct("hungry_dream_dinner", MoOccasion.Hungry, int
     override val sparkles get() = false
 }
 
-/** He chews absent-mindedly on his spoon, pulls it out, finds the bite marks in it, and sighs. */
+/** Hungry enough to eat the spoon: he finds a bite missing from it, sighs, and goes on chewing. */
 private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
     private const val PERIOD = 5.4f
     private val chewingLever = Offset(-40f, -32f)
@@ -225,33 +221,37 @@ private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, int
     private const val SIGH = 0.72f
     private const val BACK = 0.88f
 
-    /** The heads are modelled small and drawn this much larger, so the bites still read at thumbnail size. */
-    private const val HEAD = 1.5f
+    /** The bowl is modelled small and drawn this much larger, so the bite still reads at thumbnail size. */
+    private const val HEAD = 1.7f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
 
     /** Where in the loop he stops chewing and looks: fewer or more chews before he checks. */
     private fun check(v: MoVariant) = v.between(0.45f, 0.6f, salt = 5)
 
+    // It starts on the look, because a spoon in his mouth does not show yet what is wrong with it.
+    private fun moment(t: Float) = cycle(t, PERIOD, offset = 0.69f)
+
     private fun out(g: Float, v: MoVariant) = ease((g - check(v)) / 0.08f) * (1f - ease((g - BACK) / 0.1f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val side = side(v)
-        val g = cycle(t, PERIOD)
+        val g = moment(t)
         val out = out(g, v)
         val chomp = pulse(t, CHOMP)
         val shape = MoBodies.of(body)
-        val bite = shape.mouth + Offset(side * 31f, 5f)
+        val bite = shape.mouth + Offset(side * 25f, 5f)
         val shoulder = Offset(CENTRE + side * shape.shoulderHalf, shape.shoulderY)
         val chewingReach = Offset(side * (bite.x - shoulder.x), bite.y - shoulder.y) - chewingLever
         // Pull sideways below the eye before lifting the spoon to look at it.
         val spoonArm = MoArm(
-            Offset(mix(chewingReach.x, 15f, ease(out / 0.55f)), mix(chewingReach.y, -12f, ease((out - 0.42f) / 0.58f))),
+            Offset(mix(chewingReach.x, 28f, ease(out / 0.55f)), mix(chewingReach.y, -14f, ease((out - 0.42f) / 0.58f))),
             bend = 0.65f,
         )
         val eye = if (out > 0.5f) {
             MoEye(gaze = Offset(side * 0.9f, -0.15f), lid = -0.45f)
         } else {
+            // Heavy lids: he has long stopped expecting anything better.
             MoEye(gaze = Offset(0.5f * sin(t * 0.6f), -0.2f), lidDrop = 0.4f)
         }
         return moIdle(t, energy = 0.7f).copy(
@@ -273,52 +273,47 @@ private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, int
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val side = side(v)
-        val out = out(cycle(t, PERIOD), v)
+        val out = out(moment(t), v)
         val hand = if (side < 0f) rig.leftHand else rig.rightHand
         val wag = 3f * PI.toFloat() / 180f * pulse(t, CHOMP) * (1f - out)
         val pitch = mix(atan2(chewingLever.y, chewingLever.x), -PI.toFloat() / 2f, out) + wag
         val head = hand + Offset(side * cos(pitch), sin(pitch)) * chewingLever.getDistance()
 
-        val material = v.pick(3, salt = 4)
-        val face = if (material == 1) MoPropWood else MoPropSilver
-        val ledge = if (material == 1) MoPropWoodDark else MoPropSteel
-        val handle = when (material) {
-            1 -> MoPropWood
-            2 -> MoPropTeal
-            else -> MoPropSilver
-        }
+        // Never steel: a grey spoon with a bite out of it is a wrench.
+        val (face, ledge) = v.of(
+            listOf(MoPropSand to MoPropWood, MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark),
+            salt = 4,
+        )
         val along = head - hand
         val angle = atan2(along.y, along.x) * 180f / PI.toFloat()
-        limb(hand, head, handle, 8f)
-        val outline = if (v.chance(25, salt = 2)) forkHead() else spoonHead(notches = 2 + v.pick(2, salt = 1))
+        limb(hand - along * 0.35f, head, ledge, 9f)
         for ((drop, colour) in listOf(3f to ledge, 0f to face)) {
             withTransform({
                 translate(head.x, head.y + drop)
                 rotate(angle, Offset.Zero)
-                scale(HEAD, HEAD, Offset.Zero)
-            }) { drawPath(outline, colour) }
+                scale(HEAD, side * HEAD, Offset.Zero)
+            }) { drawPath(bittenBowl, colour) }
         }
+        withTransform({
+            translate(head.x, head.y)
+            rotate(angle, Offset.Zero)
+            scale(HEAD, side * HEAD, Offset.Zero)
+        }) { drawPath(hollow, ledge) }
         mitten(rig, hand, side)
     }
 
-    // Both heads are drawn around the origin with the far end along +x. The notches are cut out of
-    // the path, so whatever is behind the spoon shows through them like a real bite.
-
-    private fun spoonHead(notches: Int): Path {
-        val bowl = Path().apply { addOval(Rect(-14f, -10.5f, 14f, 10.5f)) }
-        val bitten = Path().apply {
-            listOf(Offset(12f, -7.5f), Offset(9f, 9.5f), Offset(16f, 1f)).take(notches).forEach { addOval(Rect(it, 5.6f)) }
-        }
-        return Path.combine(PathOperation.Difference, bowl, bitten)
-    }
-
-    private fun forkHead(): Path = Path().apply {
-        addRoundRect(RoundRect(Rect(-9f, -9f, 3f, 9f), CornerRadius(4f)))
-        // The last prong has been bitten short.
-        listOf(-9f to 16f, -2.25f to 16f, 4.5f to 8f).forEach { (top, end) ->
-            addRoundRect(RoundRect(Rect(0f, top, end, top + 4.5f), CornerRadius(2.2f)))
+    // The spoon's bowl lies around the origin with its far end along +x. The bite is cut out of the
+    // path, so whatever is behind the spoon shows through it, and its scallops are his teeth. The
+    // paths wait for the first drawing, because the act book is also read where no graphics exist.
+    private val bite by lazy {
+        Path().apply {
+            listOf(Offset(17f, 1f), Offset(11f, -5f), Offset(4f, -11f), Offset(14f, -12f)).forEach { addOval(Rect(it, 5f)) }
         }
     }
+    private val bittenBowl by lazy { bitten(Rect(-15f, -11f, 15f, 11f)) }
+    private val hollow by lazy { bitten(Rect(-10f, -7f, 10f, 7f)) }
+
+    private fun bitten(oval: Rect) = Path.combine(PathOperation.Difference, Path().apply { addOval(oval) }, bite)
 }
 
 /** He holds his empty bowl out to you in both mittens, on tiptoe, with the biggest eyes he has. */
@@ -381,72 +376,96 @@ private object PleaseSomeMore : MoAct("hungry_please_some_more", MoOccasion.Hung
     }
 }
 
-/** A ribbon of scent curls up under his face, and he floats along it off the floor, tip first. */
+/** The smell of a bowl of soup curls up to his nose, and he floats after it off the floor, tip first. */
 private object CarriedByASmell : MoAct("hungry_carried_by_a_smell", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
     private const val SNIFF = 6.4f
 
+    // Where the soup stands, out from the middle of the picture.
+    private const val SOUP = 122f
+
     private fun from(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
+
+    // The deep sniff sits in the middle of its period and the peek before it, so t = 0 is plain bliss.
+    private fun sniff(t: Float) = ease(twitch(t, SNIFF, beat = 1.6f, offset = 0.5f))
+
+    /** How high he floats. */
+    private fun rise(t: Float, v: MoVariant) = v.between(14f, 20f, salt = 6) + 5f * pulse(t, 3.2f) + 6f * sniff(t)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = from(v)
-        val bob = pulse(t, 3.2f)
-        // The deep sniff sits in the middle of its period and the peek before it, so t = 0 is plain bliss.
-        val sniff = ease(twitch(t, SNIFF, beat = 1.6f, offset = 0.5f))
+        val sniff = sniff(t)
         val peeking = v.chance(50, salt = 5) && twitch(t, SNIFF, beat = 0.8f, offset = 0.75f) > 0f
         val idle = moIdle(t, energy = 0.8f)
-        val eye = if (peeking) MoEye(gaze = Offset(s * 0.9f, 0.3f), lidDrop = 0.3f) else MoEye(shape = MoEyeShape.Shut)
-        val arm = MoArm(Offset(14f, 26f + 3f * bob), bend = 0.3f)
+        val eye = if (peeking) MoEye(gaze = Offset(s * 0.9f, 0.6f), lidDrop = 0.3f) else MoEye(shape = MoEyeShape.Shut)
+        val arm = MoArm(Offset(14f, 26f + 3f * pulse(t, 3.2f)), bend = 0.3f)
+        // The low face sits lower, and floats higher for it, so the scent ends at his mouth on both bodies.
+        val lower = MoBodies.of(body).mouth.y - MoBodies.Tall.mouth.y
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Raised, lift = 3f + 4f * sniff),
-            mouth = if (v.chance(35, salt = 4)) MoMouth.Drool else MoMouth.Smile(width = 13f, depth = 9f),
+            mouth = if (v.chance(50, salt = 4)) MoMouth.Drool else MoMouth.TongueOut,
             leftArm = arm,
             rightArm = arm,
-            legs = MoLegs(MoLeg(swing = 3f * wave(t, 1.6f)), MoLeg(swing = -3f * wave(t + 0.5f, 1.6f))),
-            offset = Offset(s * 4f, -(v.between(8f, 14f, salt = 6) + 5f * bob + 6f * sniff)),
-            squash = 0.02f + 0.04f * sniff,
+            // His feet trail behind him.
+            legs = MoLegs(MoLeg(swing = 7f * s + 3f * wave(t, 1.6f)), MoLeg(swing = -7f * s - 3f * wave(t + 0.5f, 1.6f))),
+            offset = Offset(-s * 12f, -(rise(t, v) + lower)),
+            squash = 0.02f + 0.02f * sniff,
             sway = idle.sway + s * (24f + 6f * sniff),
-            tilt = s * 3f,
+            tilt = s * 4f,
             blinks = false,
         )
     }
 
+    override fun DrawScope.world(t: Float, v: MoVariant) {
+        val foot = Offset(CENTRE + from(v) * SOUP, FEET)
+        val (bowl, ledge) = v.of(listOf(MoPropTeal to MoPropTealDark, MoPropSky to MoPropBlueDark, MoPropPink to MoPropPinkDark), salt = 2)
+        val (soup, bits) = v.of(listOf(MoPropOrange to MoPropGreen, MoPropGreen to MoPropCream), salt = 7)
+        standingBowl(foot, bowl, ledge, soup)
+        for ((x, y) in listOf(-15f to -31f, -2f to -28f, 12f to -32f)) oval(foot + Offset(x, y), 4f, 2f, bits)
+    }
+
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
-        val colour = v.of(listOf(MoPropCream, MoPropMint, MoPropPink), salt = 2)
         if (v.chance(40, salt = 3)) {
-            ribbon(t, from(v), colour, width = 7f, lower = 0f, lag = 0f)
-            ribbon(t, from(v), colour, width = 7f, lower = 17f, lag = 0.9f)
+            scent(t, v, width = 7f, apart = -8f, lag = 0f)
+            scent(t, v, width = 7f, apart = 8f, lag = 0.9f)
         } else {
-            ribbon(t, from(v), colour, width = 12f, lower = 0f, lag = 0f)
+            scent(t, v, width = 11f, apart = 0f, lag = 0f)
         }
     }
 
-    // It stays below his mouth on both bodies, so his face and tip are never crossed.
-    private fun DrawScope.ribbon(t: Float, s: Float, colour: Color, width: Float, lower: Float, lag: Float) {
+    /** A ribbon from the soup up past his shoulder to the corner of his mouth, clear of his arm and his eyes. */
+    private fun DrawScope.scent(t: Float, v: MoVariant, width: Float, apart: Float, lag: Float) {
+        val s = from(v)
+        val foot = Offset(CENTRE + s * SOUP, FEET - 34f)
+        val end = Offset(CENTRE + s * 58f, 324f - rise(t, v))
         val last = 27
         val drift = (0..last).map { i ->
             val along = i / last.toFloat()
-            // A travelling wave has no beginning or end, so it can run forever; it calms down toward the curl.
-            val swell = 12f * sin(i * 0.55f - t * 2.4f + lag) * min(1f, (last - i) / 6f)
-            Offset(mix(CENTRE + s * 158f, CENTRE - s * 4f, along), mix(336f, 372f, ease(along)) + lower * (1f - along) + swell)
+            val risen = mix(foot, Offset(CENTRE + s * 156f, end.y + 6f), along)
+            val bent = mix(Offset(CENTRE + s * 156f, end.y + 6f), end, along)
+            // A travelling wave has no beginning or end, so it can run forever; it calms down toward either end.
+            val calm = min(1f, min(i / 4f, (last - i) / 8f))
+            val swell = (7f * sin(i * 0.6f - t * 2.4f + lag) + apart * 0.6f) * calm
+            mix(risen, bent, along) + Offset(swell * (1f - along), swell * along)
         }
         // The end curls up toward his face like a beckoning finger, and beckons.
         val beckon = 0.5f + 0.05f * wave(t + lag, 1.6f)
         var at = drift.last()
         val curl = (1..9).map { j ->
             val heading = (if (s < 0f) 0f else PI.toFloat()) + s * beckon * j
-            at += Offset(cos(heading), sin(heading)) * (mix(15f, 5f, j / 9f) * 0.55f)
+            at += Offset(cos(heading), sin(heading)) * (mix(13f, 5f, j / 9f) * 0.55f)
             at
         }
-        // It thins out to nothing at the far end, so it comes out of thin air and not from a cut edge.
         (drift + curl).zipWithNext().forEachIndexed { index, (from, to) ->
-            limb(from, to, colour, width * (0.15f + 0.85f * ease(index / 7f)))
+            limb(from, to, MoPropCream, width * (0.4f + 0.6f * ease(index / 9f)))
         }
     }
+
+    override val ownsTheFloor get() = true
 }
 
-/** One pea on a big plate: he tips it from side to side and watches his whole dinner roll. */
+/** One pea on a big plate, or one cherry or one grape: he tips it from side to side and watches his whole dinner roll. */
 private object OnePea : MoAct("hungry_one_pea", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
     private const val LAG = 0.45f
 
@@ -499,8 +518,9 @@ private object OnePea : MoAct("hungry_one_pea", MoOccasion.Hungry, intensity = M
                 drawCircle(MoPropPink, 2.4f, at + Offset(-3f, -3.2f))
             }
             else -> {
-                drawCircle(MoPropGoldDark, 7.5f, at + Offset(0f, 2.5f))
-                drawCircle(MoPropGold, 7.5f, at)
+                limb(at + Offset(0f, -7f), at + Offset(-1f, -13f), MoPropWood, 3f)
+                drawCircle(MoPropPurpleDark, 8.5f, at)
+                drawCircle(MoPropPurple, 2.6f, at + Offset(-3f, -3.2f))
             }
         }
     }
@@ -510,6 +530,9 @@ private object OnePea : MoAct("hungry_one_pea", MoOccasion.Hungry, intensity = M
 private object JarOnTheHighShelf : MoAct("hungry_jar_on_the_high_shelf", MoOccasion.Hungry, intensity = MoIntensity.Medium) {
     private const val PERIOD = 5.6f
     private const val SHELF_TOP = 180f
+
+    /** He stands this far from the shelf, so it hangs beside his flame and not off his head. */
+    private const val ASIDE = 18f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -525,7 +548,7 @@ private object JarOnTheHighShelf : MoAct("hungry_jar_on_the_high_shelf", MoOccas
         val pant = pulse(t, 0.5f) * (1f - stretch)
         // Even at the top of a hop the mitten has to end a hand short of the shelf, on the Tall body too.
         val near = mix(MoArm.Down, MoArm.Up, stretch)
-        val far = mix(MoArm.Down, MoArm(Offset(50f, 4f + 6f * wave(t, 0.5f)), bend = 0.1f), stretch)
+        val far = mix(MoArm.Down, MoArm(Offset(34f, 4f + 6f * wave(t, 0.5f)), bend = 0.1f), stretch)
         val eye = MoEye(gaze = Offset(s * 0.8f, -0.9f), lidDrop = 0.25f * (1f - stretch))
         val idle = moIdle(t)
         return idle.copy(
@@ -536,7 +559,7 @@ private object JarOnTheHighShelf : MoAct("hungry_jar_on_the_high_shelf", MoOccas
             leftArm = if (s < 0f) near else far,
             rightArm = if (s < 0f) far else near,
             legs = MoLegs(MoLeg(lift = 8f * hop), MoLeg(lift = 8f * hop)),
-            offset = Offset(0f, -8f * stretch - 18f * hop),
+            offset = Offset(-s * ASIDE, -8f * stretch - 18f * hop),
             squash = idle.squash + 0.05f * stretch + 0.03f * hop - 0.04f * landing + 0.015f * pant,
             tilt = s * 3f * stretch,
             sway = idle.sway + s * 10f * stretch,
@@ -545,7 +568,7 @@ private object JarOnTheHighShelf : MoAct("hungry_jar_on_the_high_shelf", MoOccas
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        // Short and far out, so the shelf ends beside his flame and never appears to pass through it.
+        // Short and far out, so the shelf ends before his flame begins.
         val x = CENTRE + side(v) * 126f
         for (bracket in listOf(x - 23f, x + 23f)) {
             shape(MoPropWoodDark, bracket - 7f to SHELF_TOP + 12f, bracket + 7f to SHELF_TOP + 12f, bracket to SHELF_TOP + 22f)

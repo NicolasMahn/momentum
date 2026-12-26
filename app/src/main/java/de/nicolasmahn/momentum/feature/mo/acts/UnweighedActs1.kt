@@ -4,9 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
+import androidx.compose.ui.graphics.lerp
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
@@ -14,18 +12,13 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
-import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
-import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
-import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
-import de.nicolasmahn.momentum.core.ui.theme.MoSlateGloss
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
@@ -42,41 +35,32 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.block
-import de.nicolasmahn.momentum.feature.mo.chunk
+import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.cobweb
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
-import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 
 /*
  * A task with the scale motif is still open: the bathroom scale and Mo, who would rather do anything than step on it.
- * The scale is always the same chunky slab with a blank window, and it never shows a number.
+ * The scale is always [bathroomScale], and it never shows a number.
  */
 
-/** Leaves room for the slab and its shadow on either side as the Blazing body breathes. */
-private const val BESIDE = 116f
+/** Leaves room for the scale and its shadow on either side as the Blazing body breathes. */
+private const val BESIDE = 113f
 
-private const val SLAB_TOP = FEET - 22f
-
-private val slabColours = listOf(
-    MoPropTeal to MoPropTealDark,
-    MoPropBlue to MoPropBlueDark,
-    MoPropPink to MoPropPinkDark,
-    MoPropPurple to MoPropPurpleDark,
-)
+/** The middle of the scale's top, where a thing on it stands. */
+private const val SCALE_TOP = (SCALE_FRONT + SCALE_BACK) / 2f
 
 private fun side(v: MoVariant, salt: Int): Float = if (v.chance(50, salt)) 1f else -1f
 
@@ -93,13 +77,6 @@ private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - fro
 
 private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
 
-/** The bathroom scale lying flat, with its blank window. [lift] raises it off the floor. */
-private fun DrawScope.slab(x: Float, colours: Pair<Color, Color>, lift: Float = 0f, alpha: Float = 1f) {
-    floorShadow(x, 42f - lift, MoPropShadow.copy(alpha = MoPropShadow.alpha * alpha))
-    chunk(Offset(x, FEET - 11f - lift), 72f, 16f, colours.first.copy(alpha = alpha), colours.second.copy(alpha = alpha), corner = 7f, drop = 6f)
-    block(Offset(x, FEET - 15f - lift), 22f, 6f, MoPropCream.copy(alpha = alpha), corner = 3f)
-}
-
 /**
  * Draws something that belongs to the room from inside [MoAct.held], by undoing what [pose] does to
  * him. The web stretches between a foot that moves with him and a scale that stays in the room.
@@ -111,6 +88,23 @@ private fun DrawScope.inTheRoom(pose: MoPose, draw: DrawScope.() -> Unit) {
         rotate(-pose.tilt, feet)
         translate(-pose.offset.x - pose.shake, -pose.offset.y)
     }, draw)
+}
+
+/** A small round spider with friendly eyes, seen from the front, its legs out to both sides. */
+private fun DrawScope.spider(at: Offset, size: Float, colour: Color, look: Float, wiggle: (leg: Int, side: Float) -> Float = { _, _ -> 0f }) {
+    val unit = size / 9.5f
+    for (leg in 0..3) {
+        for (side in floatArrayOf(-1f, 1f)) {
+            val knee = at + Offset(side * 16f, -8f + leg * 4f + wiggle(leg, side)) * unit
+            limb(at + Offset(side * 6f, -3f + leg * 2f) * unit, knee, colour, 2.5f)
+            limb(knee, knee + Offset(side * 3.5f, 6f) * unit, colour, 2.5f)
+        }
+    }
+    drawCircle(colour, size, at)
+    for (side in floatArrayOf(-1f, 1f)) {
+        drawCircle(MoPropWhite, 3.1f * unit, at + Offset(side * 3.8f, -1.5f) * unit)
+        drawCircle(MoPropInk, 1.6f * unit, at + Offset(side * 3.8f + look * 0.7f, -1f) * unit)
+    }
 }
 
 /** The scale sneaks up on him while he looks away, and freezes the moment his eyes snap back. */
@@ -155,11 +149,12 @@ private object ScaleCreepsUp : MoAct("unweighed_scale_creeps_up", MoOccasion.Unw
         for (landing in floatArrayOf(0.60f, 0.78f)) {
             if (p < landing || p > landing + 0.07f) continue
             val settle = along(p, landing, landing + 0.07f)
-            puff(Offset(x + s * 34f, FEET - 6f - settle * 5f), 7f + settle * 3f, MoPropGrey.copy(alpha = 0.8f * (1f - settle)))
+            // Behind it, but out past its side: the scale is wide enough to hide a puff of dust.
+            puff(Offset(x + s * 44f, FEET - 7f - settle * 5f), 7f + settle * 3f, MoPropGrey.copy(alpha = 0.8f * (1f - settle)))
         }
         // Each hop tips it toward him, the way anything sneaking leans into its step.
         withTransform({ rotate(teeter + waddle - s * 7f * hop, Offset(x, FEET)) }) {
-            slab(x, v.of(slabColours, salt = 2), lift = 8f * hop)
+            bathroomScale(x, v.of(ScaleColours, salt = 2), lift = 8f * hop)
         }
     }
 
@@ -181,7 +176,7 @@ private object SpiderGoesFirst : MoAct("unweighed_spider_goes_first", MoOccasion
     private fun spiderY(p: Float, v: MoVariant): Float {
         val hops = 2 + v.pick(2, salt = 5)
         val hop = abs(sin(along(p, 0.44f, 0.56f) * hops * PI.toFloat())) * 5f
-        return HANG_TOP + descent(p) * (SLAB_TOP - SPIDER + 1.5f - HANG_TOP) + 4f * press(p) - hop
+        return HANG_TOP + descent(p) * (SCALE_TOP - SPIDER + 1.5f - HANG_TOP) + 4f * press(p) - hop
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
@@ -201,14 +196,9 @@ private object SpiderGoesFirst : MoAct("unweighed_spider_goes_first", MoOccasion
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val x = CENTRE + side(v, salt = 1) * (BESIDE - 2f)
         val press = press(phase(t))
-        val (face, ledge) = v.of(slabColours.take(3) + (MoPropSteel to MoPropGreyDark), salt = 3)
-        floorShadow(x, 42f, MoPropShadow)
-        // A chunk taken apart, so the face can sink onto its ledge like a pressed button.
-        block(Offset(x, FEET - 8f), 72f, 16f, ledge, corner = 7f)
-        block(Offset(x, FEET - 14f + 4f * press), 72f, 16f, face, corner = 7f)
-        val window = Offset(x, FEET - 15f + 4f * press)
-        block(window, 22f, 6f, MoPropCharcoal, corner = 3f)
-        block(window, 22f, 6f, v.of(listOf(MoPropMint, MoPropSky, MoPropGold), salt = 4).copy(alpha = press), corner = 3f)
+        val light = v.of(listOf(MoPropMint, MoPropSky, MoPropGold), salt = 4)
+        val colours = v.of(ScaleColours.take(3) + (MoPropSteel to MoPropGreyDark), salt = 3)
+        bathroomScale(x, colours, press = press, needle = 0.5f * press, dial = lerp(MoPropCream, light, press))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -217,20 +207,7 @@ private object SpiderGoesFirst : MoAct("unweighed_spider_goes_first", MoOccasion
         val colour = v.of(listOf(MoPropPurple, MoPropTeal, MoPropPink, MoPropYellow), salt = 2)
         val at = Offset(CENTRE + s * (BESIDE + 8f), spiderY(p, v))
         threadFromAbove(at - Offset(0f, SPIDER - 1f), MoPropSilver.copy(alpha = 0.8f), 1.5f)
-        val climbing = 1f - press(p)
-        for (leg in 0..3) {
-            for (legSide in floatArrayOf(-1f, 1f)) {
-                val wiggle = wave(t + leg * 0.11f, 0.42f) * 1.6f * climbing * legSide
-                val knee = at + Offset(legSide * 16f, -8f + leg * 4f + wiggle)
-                limb(at + Offset(legSide * 6f, -3f + leg * 2f), knee, colour, 2.5f)
-                limb(knee, knee + Offset(legSide * 3.5f, 6f), colour, 2.5f)
-            }
-        }
-        drawCircle(colour, SPIDER, at)
-        for (eyeSide in floatArrayOf(-1f, 1f)) {
-            drawCircle(MoPropWhite, 3.1f, at + Offset(eyeSide * 3.8f, -1.5f))
-            drawCircle(MoPropInk, 1.6f, at + Offset(eyeSide * 3.8f - s * 0.7f, -1f))
-        }
+        spider(at, SPIDER, colour, look = -s, wiggle = { leg, side -> wave(t + leg * 0.11f, 0.42f) * 1.6f * (1f - press(p)) * side })
     }
 
     override val ownsTheFloor get() = true
@@ -311,9 +288,7 @@ private object DustSneeze : MoAct("unweighed_dust_sneeze", MoOccasion.Unweighed)
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val x = CENTRE + SIDE * X
         val p = phase(t)
-        slab(x, v.of(slabColours, salt = 2))
-        val coat = 1f - 0.65f * span(p, 0f, 0.15f) + 0.65f * span(p, 0.78f, 0.97f)
-        block(Offset(x, SLAB_TOP - 1f), 66f, 6f, MoPropGrey.copy(alpha = coat), corner = 3f)
+        bathroomScale(x, v.of(ScaleColours, salt = 2), dust = 0.7f - 0.6f * span(p, 0f, 0.15f) + 0.6f * span(p, 0.78f, 0.97f))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -324,16 +299,8 @@ private object DustSneeze : MoAct("unweighed_dust_sneeze", MoOccasion.Unweighed)
         val lips = rig.mouth + if (blow(p) > 0f) Offset(9f, 4f) else Offset.Zero
         // The scale stands so close that his own belly lies between his lips and the dust, so the
         // breath only reads as breath by leaving his lips in a fan and reaching most of the way there.
-        val aim = Offset(CENTRE + SIDE * (X - 28f), SLAB_TOP - 8f) - lips
-        val far = aim.getDistance()
-        for (streak in 0..2) {
-            val turn = (streak - 1) * 9f * PI.toFloat() / 180f
-            val dir = Offset(aim.x * cos(turn) - aim.y * sin(turn), aim.x * sin(turn) + aim.y * cos(turn)) / far
-            val travel = cycle(t, 0.42f, offset = streak / 3f)
-            val from = lips + dir * (10f + 0.53f * far * travel)
-            val strength = sin(travel * PI.toFloat()) * gust
-            limb(from, from + dir * (6f + 13f * strength), MoPropCream.copy(alpha = 0.8f * strength), 3f)
-        }
+        val aim = Offset(CENTRE + SIDE * (X - 28f), SCALE_BACK) - lips
+        breath(lips, lips + aim, t, gust, MoPropCream)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -350,7 +317,7 @@ private object DustSneeze : MoAct("unweighed_dust_sneeze", MoOccasion.Unweighed)
         val afloat = span(p, 0.01f, 0.40f) - span(p, 0.78f, 0.96f)
         for (mote in 0 until 3 + v.pick(3, salt = 3)) {
             val drift = sin(t * 1.7f + mote * 2.1f) * 5f * afloat
-            val at = Offset(x - 26f + mote * 11f + drift, SLAB_TOP - 5f - afloat * (16f + mote % 3 * 13f) - sneeze * 9f)
+            val at = Offset(x - 26f + mote * 11f + drift, SCALE_BACK - afloat * (16f + mote % 3 * 13f) - sneeze * 9f)
             drawCircle(MoPropGreyDark.copy(alpha = 0.9f), 2.5f, at)
         }
     }
@@ -407,22 +374,15 @@ private object WebbedFoot : MoAct("unweighed_webbed_foot", MoOccasion.Unweighed)
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val s = side(v, salt = 1)
         val x = CENTRE + s * BESIDE
-        slab(x, v.of(slabColours, salt = 3))
+        bathroomScale(x, v.of(ScaleColours, salt = 3))
         // The kit's web fans up and to the left of its anchor; mirrored, it always fans back over the slab.
         withTransform({
-            translate(x + s * 44f, SLAB_TOP + 17f)
+            translate(x + s * 44f, SCALE_FRONT + 6f)
             scale(s, 1f, Offset.Zero)
         }) { cobweb() }
         if (v.chance(35, salt = 4)) {
-            val spider = Offset(x + s * 10f, SLAB_TOP - 13f)
-            for (side in listOf(-1f, 1f)) {
-                for (leg in 0..3) {
-                    val foot = spider + Offset(side * (11f + leg), -6f + leg * 4f)
-                    curve(spider, foot - Offset(0f, 9f), foot, MoPropPurple, 2f)
-                }
-            }
-            drawCircle(MoPropPurple, 6.5f, spider)
-            for (side in listOf(-1f, 1f)) drawCircle(MoPropWhite, 1.5f, spider + Offset(side * 2.5f, -2f))
+            // Yellow is the one colour no scale comes in.
+            spider(Offset(x + s * 18f, SCALE_TOP - 9f), 8f, MoPropYellow, look = -s)
         }
     }
 
@@ -435,18 +395,33 @@ private object WebbedFoot : MoAct("unweighed_webbed_foot", MoOccasion.Unweighed)
         val twang = wave(t, 0.1f) * 4f * span(p, 0.64f, 0.66f) * (1f - along(p, 0.66f, 0.82f))
         val sag = 10f * (1f - pull) + twang
         inTheRoom(pose) {
-            val corner = Offset(CENTRE + s * (BESIDE - 33f), SLAB_TOP + 2f)
             // The foot is his, so his squash and his lean are put back into it before the strands reach.
             val squash = pose.squash
             val toe = Offset(CENTRE + (foot.x - CENTRE) * (1f - squash / 2f), FEET + (foot.y - FEET) * (1f + squash)) + pose.offset
-            // Several thin threads fanning from the slab and gathering on the foot: a web reads as a
-            // web only while its strands stay apart, and a thick bundle of them is a hose.
-            for (strand in 0 until 4 + v.pick(3, salt = 2)) {
-                val from = corner + Offset(s * strand * 4f, strand * 3.2f)
-                val to = toe + Offset(s * (16f - strand * 6f), -10f - strand * 1.5f)
-                curve(from, (from + to) / 2f + Offset(0f, sag + strand * 2.5f * (1f - pull)), to, MoSlateGloss.copy(alpha = 0.95f), 2.8f - 1f * pull)
+            // The leg stands inside of the middle of the foot, and half as far out as the foot when it swings.
+            val stretched = if (s > 0f) pose.legs.right.swing else pose.legs.left.swing
+            val ankle = toe + Offset(-s * (6f + stretched / 2f), -15f)
+            // Thin threads from all along the scale's side, tied across to each other: that is what
+            // makes them a web. Side by side and untied they are a broom or a hose. They all gather on
+            // his ankle and go round it, or it is a net that hangs beside him.
+            val count = 4 + v.pick(2, salt = 2)
+            val threads = List(count) { strand ->
+                val share = strand / (count - 1f)
+                val from = Offset(CENTRE + s * (BESIDE - 33f - 6f * share), SCALE_BACK + 2f + 30f * share)
+                Thread(from, ankle + Offset(s * 13f, -5f + 10f * share), sag = (sag + 4f * (1f - pull)) * (0.5f + share))
             }
+            val silk = MoPropSilver.copy(alpha = 0.95f)
+            threads.forEach { curve(it.from, it.bow, it.to, silk, 2.2f) }
+            for (tie in floatArrayOf(0.12f, 0.36f, 0.62f)) polyline(silk, 1.8f, threads.map { it.at(tie) })
+            for (y in floatArrayOf(-4f, 3f)) curve(ankle + Offset(s * 14f, y), ankle + Offset(0f, y + 5f), ankle + Offset(-s * 10f, y - 1f), silk, 2.2f)
         }
+    }
+
+    /** One thread of the web, which [sag]s between its ends. */
+    private class Thread(val from: Offset, val to: Offset, sag: Float) {
+        val bow = (from + to) / 2f + Offset(0f, sag)
+
+        fun at(share: Float): Offset = mix(mix(from, bow, share), mix(bow, to, share), share)
     }
 
     override val ownsTheFloor get() = true

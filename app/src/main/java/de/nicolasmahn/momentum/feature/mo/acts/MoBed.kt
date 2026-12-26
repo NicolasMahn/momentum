@@ -89,7 +89,8 @@ internal fun moInBed(
     )
 }
 
-private fun Color.atNight(night: Float) = if (night == 0f) this else lerp(this, MoPropNight, night)
+/** This colour with the lamp out: [night] runs from 0 in its light to 1 in the dark. */
+internal fun Color.atNight(night: Float) = if (night == 0f) this else lerp(this, MoPropNight, night)
 
 /** The frame, sheet-covered mattress and pillow, for the act's world. */
 internal fun DrawScope.bedBehind(night: Float = 0f) {

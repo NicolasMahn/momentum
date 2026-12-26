@@ -27,12 +27,14 @@ import de.nicolasmahn.momentum.core.ui.theme.MoGoldenBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoGoldenLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoGoldenMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoGoldenOuter
+import de.nicolasmahn.momentum.core.ui.theme.MoHuskLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoQueasyBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoQueasyLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoQueasyMiddle
@@ -52,6 +54,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -102,30 +105,32 @@ internal data class MoPalette(
     val ledge: Color,
     val gloss: Color,
     val limb: Color,
+    /** The lower edge of an arm that lies over his body, which has the arm's own colour. */
+    val limbLedge: Color,
     val feet: Color,
     val ink: Color,
 )
 
 internal object MoPalettes {
-    val Warm = MoPalette(MoFlameOuter, MoFlameMiddle, MoFlameBelly, MoFlameLedge, MoGloss, MoFlameOuter, MoFlameOuter, MoInk)
+    val Warm = MoPalette(MoFlameOuter, MoFlameMiddle, MoFlameBelly, MoFlameLedge, MoGloss, MoFlameOuter, MoFlameLedge, MoFlameOuter, MoInk)
 
     /** Dimming: the cold has reached his feet and the band at his base. */
     val Fading = Warm.copy(ledge = MoSlateLedge, feet = MoSlateLedge)
 
     /** Anger: his fire pushed from orange into red. */
-    val Rage = MoPalette(MoRageOuter, MoRageMiddle, MoRageBelly, MoRageLedge, MoGloss, MoRageOuter, MoRageOuter, MoInk)
+    val Rage = MoPalette(MoRageOuter, MoRageMiddle, MoRageBelly, MoRageLedge, MoGloss, MoRageOuter, MoRageLedge, MoRageOuter, MoInk)
 
     /** Fear: washed out, as if the blood had left his face. */
-    val Pale = MoPalette(MoPaleOuter, MoPaleMiddle, MoPaleBelly, MoPaleLedge, MoGloss, MoPaleOuter, MoPaleOuter, MoInk)
+    val Pale = MoPalette(MoPaleOuter, MoPaleMiddle, MoPaleBelly, MoPaleLedge, MoGloss, MoPaleOuter, MoPaleLedge, MoPaleOuter, MoInk)
 
     /** Unwell or queasy: off-colour, with a greenish belly. */
-    val Queasy = MoPalette(MoQueasyOuter, MoQueasyMiddle, MoQueasyBelly, MoQueasyLedge, MoGloss, MoQueasyOuter, MoQueasyOuter, MoInk)
+    val Queasy = MoPalette(MoQueasyOuter, MoQueasyMiddle, MoQueasyBelly, MoQueasyLedge, MoGloss, MoQueasyOuter, MoQueasyLedge, MoQueasyOuter, MoInk)
 
     /** A celebration: brighter and more golden than an ordinary day. */
-    val Golden = MoPalette(MoGoldenOuter, MoGoldenMiddle, MoGoldenBelly, MoGoldenLedge, MoGloss, MoGoldenOuter, MoGoldenOuter, MoInk)
+    val Golden = MoPalette(MoGoldenOuter, MoGoldenMiddle, MoGoldenBelly, MoGoldenLedge, MoGloss, MoGoldenOuter, MoGoldenLedge, MoGoldenOuter, MoInk)
 
     /** Cold: all slate. Only the Droplet wears it. */
-    val Slate = MoPalette(MoSlate, MoSlate, MoSlate, MoSlateLedge, MoSlateGloss, MoSlateLedge, MoSlateLedge, MoColdInk)
+    val Slate = MoPalette(MoSlate, MoSlate, MoSlate, MoSlateLedge, MoSlateGloss, MoSlateLedge, MoHuskLedge, MoSlateLedge, MoColdInk)
 }
 
 internal object MoBodies {
@@ -353,7 +358,17 @@ internal class MoRig(
      * his squash, where straight down is no longer the way back to the floor.
      */
     val lift: Float = 0f,
-)
+) {
+    /**
+     * Where the vein of [angerMark] stands on a burning body, right by default; [side] -1 is his
+     * left, where it stands nearer the middle, clear of the gloss.
+     */
+    fun temple(side: Float = 1f): Offset {
+        val tall = body.kind == MoBodyKind.Tall
+        val out = if (side < 0f) -28f else if (tall) 46f else 36f
+        return Offset(CENTRE + out, if (tall) 206f else 229f)
+    }
+}
 
 /**
  * Draws Mo in [pose] on [body] and hands the result to [held], inside his own transform. A neglected
@@ -373,9 +388,7 @@ internal fun DrawScope.drawPosed(
         Offset(point.x + pose.sway * height * height, point.y - pose.flare * height * height)
     }
     val feet = Offset(CENTRE, FEET)
-
-    // Sitting, he comes down until his body rests on the floor, and his feet stick out in front of it.
-    val seat = if (pose.legs.sitting) FEET - SEAT_GAP - body.bottom else 0f
+    val seat = pose.seat(body)
 
     withTransform({
         translate(pose.offset.x + pose.shake, pose.offset.y + seat)
@@ -428,7 +441,7 @@ internal fun DrawScope.drawPosed(
             drawCircle(MoSpark, 17f * glow, Offset(115f, 366f))
             drawCircle(MoFlameBelly, 8f * glow, Offset(115f, 368f))
         }
-        front.forEach { (arm, side) -> arm(body, arm, side, palette) }
+        front.forEach { (arm, side) -> arm(body, arm, side, palette, overHim = true) }
 
         held(
             MoRig(
@@ -450,6 +463,22 @@ internal fun DrawScope.drawPosed(
 
 // How far above the floor his body rests when he sits: the ledge at its base still shows.
 private const val SEAT_GAP = 3f
+
+/** Sitting, he comes down this far, until his body rests on the floor and his feet stick out in front of it. */
+private fun MoPose.seat(body: MoBody) = if (legs.sitting) FEET - SEAT_GAP - body.bottom else 0f
+
+/**
+ * Where a [point] of the still world lies in the space [MoAct.held] draws in, which sits, leans,
+ * shifts and stretches with him. It lets something held, such as a string, reach a thing that must
+ * not move with his body.
+ */
+internal fun MoPose.fromWorld(point: Offset, body: MoBody): Offset {
+    val feet = Offset(CENTRE, FEET)
+    val moved = point - offset - Offset(shake, seat(body)) - feet
+    val angle = -tilt * PI.toFloat() / 180f
+    val turned = Offset(moved.x * cos(angle) - moved.y * sin(angle), moved.x * sin(angle) + moved.y * cos(angle))
+    return feet + Offset(turned.x / (1f - squash / 2f), turned.y / (1f + squash))
+}
 
 private fun shoulder(body: MoBody, side: Float) = Offset(CENTRE + side * body.shoulderHalf, body.shoulderY)
 
@@ -473,15 +502,27 @@ internal fun elbow(body: MoBody, arm: MoArm, side: Float): Offset {
     return (from + to) / 2f + Offset(side * arm.bend * length * 0.5f, abs(arm.bend) * length * hang)
 }
 
+private const val LIMB_LEDGE = 3.5f
+
 // How far below the middle of his arm the elbow is, as a share of the arm's length at full bend:
 // a slight sag on any arm, and a real hang on a level one.
 private const val ELBOW_SAG = 0.12f
 private const val ELBOW_HANG = 0.5f
 
-private fun DrawScope.arm(body: MoBody, arm: MoArm, side: Float, palette: MoPalette) {
+/**
+ * One arm. [overHim] is an arm in front of his body: his body has the arm's own colour, so it gets
+ * a ledge, as everything solid in his world has one, or it melts into him hand and all.
+ */
+private fun DrawScope.arm(body: MoBody, arm: MoArm, side: Float, palette: MoPalette, overHim: Boolean = false) {
     val from = shoulder(body, side)
     val to = hand(body, arm, side)
     val elbow = elbow(body, arm, side)
+    if (overHim) {
+        val down = Offset(0f, LIMB_LEDGE)
+        limb(from + down, elbow + down, palette.limbLedge, 20f)
+        limb(elbow + down, to + down, palette.limbLedge, 20f)
+        drawCircle(palette.limbLedge, 12.5f, to + down)
+    }
     limb(from, elbow, palette.limb, 21f)
     limb(elbow, to, palette.limb, 20f)
     mitten(palette, to, side, arm.warm)
@@ -792,11 +833,76 @@ internal fun DrawScope.flameTongue(base: Offset, size: Float, colour: Color, cor
     core?.let { drawPath(tongue(base, size * 0.5f), it) }
 }
 
-/** A puff of cloud, steam, dust or thought, as three overlapping circles. */
-internal fun DrawScope.puff(centre: Offset, size: Float, colour: Color) {
-    drawCircle(colour, size * 0.62f, centre + Offset(-size * 0.55f, size * 0.12f))
-    drawCircle(colour, size * 0.8f, centre)
-    drawCircle(colour, size * 0.58f, centre + Offset(size * 0.6f, size * 0.16f))
+/** A puff of cloud, dust or thought: three overlapping circles that fade as one, however see-through [colour] is. */
+internal fun DrawScope.puff(centre: Offset, size: Float, colour: Color) = fading(colour.alpha, Rect(centre, size * 1.3f)) {
+    val solid = colour.copy(alpha = 1f)
+    drawCircle(solid, size * 0.62f, centre + Offset(-size * 0.55f, size * 0.12f))
+    drawCircle(solid, size * 0.8f, centre)
+    drawCircle(solid, size * 0.58f, centre + Offset(size * 0.6f, size * 0.16f))
+}
+
+/**
+ * A [puff] on its way: it leaves [from] small, swells as it drifts to [to] and is gone there, with
+ * [gone] running from 0 to 1. It is one event, a sigh or a temper bursting. What stands there hot
+ * has [steam].
+ */
+internal fun DrawScope.puffAway(from: Offset, to: Offset, gone: Float, size: Float, colour: Color = MoPropWhite) {
+    if (gone <= 0f || gone >= 1f) return
+    // It shoots out and then hangs in the air. It starts as a small one and not as a faint one: half
+    // see-through on the dark ground, white is a grey smudge.
+    val at = from + (to - from) * (1f - (1f - gone) * (1f - gone))
+    val swollen = size * min(1f, 7f * gone) * (0.7f + 0.7f * gone)
+    puff(at, swollen, colour.copy(alpha = colour.alpha * (1f - gone * gone * gone)))
+}
+
+/**
+ * Steam off something hot: wavy strands that rise from [base] side by side and thin out. A [puff]
+ * says cloud, dust or thought. Beside a mug or a kettle it is a ball of cotton wool.
+ */
+internal fun DrawScope.steam(base: Offset, t: Float, strength: Float = 1f, height: Float = 44f, strands: Int = 2, colour: Color = MoPropWhite) {
+    for (strand in 0 until strands) {
+        val rise = cycle(t, 2.2f, offset = 0.45f + strand * 0.41f)
+        val foot = base + Offset((strand - (strands - 1) / 2f) * 15f, -height * 0.45f * rise)
+        val alpha = strength * min(1f, 5f * rise) * min(1f, 3f * (1f - rise))
+        // One slow wave to a strand: with more of them, or fewer points, it is a zigzag.
+        val points = List(17) { step ->
+            val up = step / 16f
+            foot + Offset(sin((up + rise * 0.5f + strand * 0.3f) * 2f * PI.toFloat()) * height * 0.10f, -height * 0.62f * up)
+        }
+        polyline(colour.copy(alpha = colour.alpha * alpha), 5f, points)
+    }
+}
+
+/**
+ * His breath, blown from his [lips] toward [aim]: strokes that leave his mouth in a narrow fan. Air
+ * has to be seen leaving him. A puff that only appears where it lands belongs to nobody. The mouth
+ * that blows is an Oh or a Whistle, and [strength] runs from 0 to 1 with it.
+ */
+internal fun DrawScope.breath(lips: Offset, aim: Offset, t: Float, strength: Float, colour: Color = MoPropWhite) {
+    if (strength < 0.02f) return
+    val way = aim - lips
+    val far = way.getDistance().coerceAtLeast(1f)
+    for (streak in 0..2) {
+        val turn = (streak - 1) * 0.17f
+        val dir = Offset(way.x * cos(turn) - way.y * sin(turn), way.x * sin(turn) + way.y * cos(turn)) / far
+        val travel = cycle(t, 0.42f, offset = streak / 3f)
+        val swell = sin(travel * PI.toFloat()) * strength
+        val from = lips + dir * (10f + 0.62f * far * travel)
+        limb(from, from + dir * (6f + 14f * swell), colour.copy(alpha = colour.alpha * min(1f, 1.4f * swell)), 4f)
+    }
+}
+
+/**
+ * His breath where it has to cross his face, along a [path] from his lips at 0 to its end at 1: puffs
+ * that leave his mouth small and swell on the way. The strokes of [breath] are scratches there.
+ */
+internal fun DrawScope.breathOverHisFace(t: Float, strength: Float, colour: Color = MoPropWhite, path: (Float) -> Offset) {
+    if (strength < 0.02f) return
+    for (index in 0..2) {
+        val travel = cycle(t, 0.66f, offset = index / 3f)
+        val alpha = strength * min(1f, 6f * travel) * min(1f, 3f * (1f - travel))
+        puff(path(0.14f + 0.86f * travel), 5f + 8f * travel, colour.copy(alpha = colour.alpha * alpha))
+    }
 }
 
 /** A drop of sweat, water or rain, falling point-up. */
@@ -818,6 +924,20 @@ internal fun DrawScope.floorShadow(centreX: Float, halfWidth: Float, colour: Col
 internal fun ease(x: Float): Float {
     val c = x.coerceIn(0f, 1f)
     return c * c * (3f - 2f * c)
+}
+
+/** The value at [x] along eased keyframes of (position, value); flat before the first and after the last. */
+internal fun track(x: Float, vararg keys: Pair<Float, Float>): Float {
+    if (x <= keys.first().first) return keys.first().second
+    for (index in 1 until keys.size) {
+        val (to, toValue) = keys[index]
+        if (x <= to) {
+            val (from, fromValue) = keys[index - 1]
+            val span = to - from
+            return if (span <= 0f) toValue else fromValue + (toValue - fromValue) * ease((x - from) / span)
+        }
+    }
+    return keys.last().second
 }
 
 /** 0 to 1 and back to 0 over [period] seconds, eased: a breath, a bounce, a glow. */

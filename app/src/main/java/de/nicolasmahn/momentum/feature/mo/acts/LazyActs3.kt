@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.util.lerp
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
@@ -16,17 +15,12 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
-import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
-import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
-import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
@@ -46,16 +40,19 @@ import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
-import de.nicolasmahn.momentum.feature.mo.chunk
+import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -75,7 +72,7 @@ private fun between(from: MoArm, to: MoArm, by: Float) = MoArm(lerp(from.reach, 
 /** 0 up to [start], eased to 1 by [end]; the building block of every timeline below. */
 private fun ramp(x: Float, start: Float, end: Float): Float = if (end <= start) 0f else ease((x - start) / (end - start))
 
-/** A cat sleeps against his feet, so he cannot possibly go anywhere: he shrugs at us and looks down again. */
+/** A cat has fallen asleep on his foot, so he cannot possibly go anywhere: he shrugs at us and looks down again. */
 private object WarmSpot : MoAct("lazy_warm_spot", MoOccasion.Lazy, intensity = MoIntensity.Mild) {
     private val coats = listOf(
         MoPropGrey to MoPropGreyDark,
@@ -83,9 +80,13 @@ private object WarmSpot : MoAct("lazy_warm_spot", MoOccasion.Lazy, intensity = M
         MoPropMoon to MoPropGrey,
         MoPropSand to MoPropBrown,
     )
-    private val shrugArm = MoArm(Offset(34f, -12f), bend = 0.75f)
+    private val shrugArm = MoArm(Offset(27f, -14f), bend = 0.75f)
+    private const val ASIDE = 24f
 
-    private fun head(v: MoVariant) = side(v.chance(50, salt = 2))
+    /** The middle of the foot the cat has fallen asleep on, out from the middle of the picture. */
+    private const val PILLOW = 32f - ASIDE
+
+    private fun catSide(v: MoVariant) = side(v.chance(50, salt = 2))
 
     /** 0 while he looks down at the cat, 1 while he shrugs at us. The loop starts on the shrug. */
     private fun shrug(t: Float, v: MoVariant): Float {
@@ -101,42 +102,54 @@ private object WarmSpot : MoAct("lazy_warm_spot", MoOccasion.Lazy, intensity = M
             brows = if (up > 0.3f) MoBrows(MoBrowKind.Worried, lift = 3f * up) else MoBrows(),
             leftArm = arm,
             rightArm = arm,
-            offset = Offset(0f, -2f * up),
-        ).eyes(MoEye(lidDrop = 0.3f * (1f - up), gaze = lerp(Offset(head(v) * 0.25f, 1f), Offset(0f, -0.2f), up)))
+            // He stands aside, so the cat has the floor and his other foot is there to be seen.
+            offset = Offset(-catSide(v) * ASIDE, -2f * up),
+        ).eyes(MoEye(lidDrop = 0.3f * (1f - up), gaze = lerp(Offset(catSide(v) * 0.7f, 1f), Offset(0f, -0.2f), up)))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
-        val h = head(v)
+        val s = catSide(v)
         val (coat, dark) = v.of(coats, salt = 1)
         val flicksTail = v.chance(50, salt = 3)
         val flick = twitch(t, 4.5f, beat = 0.4f)
-        val middle = CENTRE - h * 8f
-        val breath = 21f + 1.5f * pulse(t, 3.2f)
-        floorShadow(middle, 70f, MoPropShadow)
+        val breath = 1.5f * pulse(t, 3.2f)
+        val middle = Offset(CENTRE + s * (PILLOW + 54f), FEET - 30f - breath)
+        floorShadow(middle.x, 62f, MoPropShadow)
 
-        // The breath lifts his back and leaves his belly on the floor.
-        oval(Offset(middle, FEET - breath + 2f), 60f, breath, dark)
-        oval(Offset(middle, FEET - 1f - breath), 60f, breath, coat)
+        // Curled up on its side: the breath lifts the back and leaves the belly on the floor.
+        val back = 28f + breath
+        oval(middle + Offset(0f, 2f), 56f, back, dark)
+        oval(middle - Offset(0f, 1f), 56f, back, coat)
+        for (stripe in 0..2) {
+            val x = middle.x + s * (2f + stripe * 15f)
+            val top = middle.y - back + 2f + stripe * stripe * 2.5f
+            curve(Offset(x, top), Offset(x + s * 7f, top + 7f), Offset(x + s * 4f, top + 16f), dark, 6f)
+        }
+        // The tail comes round from behind and lies along the front of the coat, up to the chin.
+        val tip = Offset(CENTRE + s * (PILLOW + 40f), FEET - 10f - if (flicksTail) 8f * flick else 0f)
+        curve(middle + Offset(s * 50f, 2f), Offset(CENTRE + s * (PILLOW + 90f), FEET + 2f), tip, dark, 12f)
 
-        val at = Offset(CENTRE + h * 40f, FEET - 21f)
+        // Its head lies on his foot, which shows under the chin, and that is why he cannot move it.
+        val head = Offset(CENTRE + s * (PILLOW + 4f), FEET - 37f)
         for (ear in listOf(-1f, 1f)) {
-            val near = ear == h
-            val lift = if (near && !flicksTail) 4f * flick else 0f
-            val x = at.x + ear * 11f
-            shape(if (near) coat else dark, x - 7f to at.y - 11f, x + ear * 2f to at.y - 27f - lift, x + 7f to at.y - 11f)
+            val lift = if (ear == s && !flicksTail) 4f * flick else 0f
+            val x = head.x + ear * 13f
+            shape(dark, x - 8f to head.y - 12f, x + ear * 4f to head.y - 32f - lift, x + 8f to head.y - 10f)
+            shape(MoPropPink, x - 3f to head.y - 14f, x + ear * 3f to head.y - 25f - lift, x + 3f to head.y - 14f)
         }
-        drawCircle(dark, 19f, at + Offset(0f, 3f))
-        drawCircle(coat, 19f, at)
-        for (eye in listOf(-1f, 1f)) {
-            val from = at + Offset(eye * 8.5f - 5f, 0f)
-            curve(from, from + Offset(5f, 6f), from + Offset(10f, 0f), MoPropInk, 3f)
+        oval(head + Offset(0f, 3f), 25f, 20f, dark)
+        oval(head, 25f, 20f, coat)
+        for (cheek in listOf(-1f, 1f)) {
+            val from = head + Offset(cheek * 12f - 6f, -2f)
+            curve(from, from + Offset(6f, 7f), from + Offset(12f, 0f), MoPropInk, 3f)
+            for (whisker in listOf(-2f, 4f)) {
+                limb(head + Offset(cheek * 17f, 7f + whisker * 0.5f), head + Offset(cheek * 32f, 6f + whisker * 1.4f), MoPropWhite, 1.8f)
+            }
         }
-
-        // Across the front of the coat and up to the chin. Along its bottom edge the tail would sit
-        // on the ledge, in the ledge's own colour, and the cat would read as a blunt loaf.
-        val tip = Offset(CENTRE + h * 20f, FEET - 16f - if (flicksTail) 9f * flick else 0f)
-        curve(Offset(middle - h * 50f, FEET - 30f), Offset(middle - h * 22f, FEET - 4f), tip, dark, 11f)
+        oval(head + Offset(0f, 5f), 3.5f, 2.5f, MoPropPink)
     }
+
+    override val ownsTheFloor get() = true
 }
 
 /** The far end of his yoga mat keeps curling up and rolling back to him; one lazy push of a foot sends it flat again. */
@@ -144,12 +157,17 @@ private object YogaMatRollsBack : MoAct("lazy_yoga_mat_rolls_back", MoOccasion.L
     private const val CURL = 3.4f
     private const val BUMP = 0.8f
     private const val PUSH = 1.1f
-    private const val MAT_TOP = FEET - 12f
 
+    /** The mat is seen a little from above: its far edge, its near edge, and where between them he stands. */
+    private const val MAT_BACK = FEET - 26f
+    private const val MAT_FRONT = FEET - 5f
+    private const val MAT_TOP = FEET - 11f
+
+    // Never pink: a long pink thing that rolls up is a tongue.
     private val mats = listOf(
         MoPropPurple to MoPropPurpleDark,
         MoPropTeal to MoPropTealDark,
-        MoPropPink to MoPropPinkDark,
+        MoPropBlue to MoPropBlueDark,
         MoPropGreen to MoPropGreenDark,
     )
 
@@ -202,10 +220,20 @@ private object YogaMatRollsBack : MoAct("lazy_yoga_mat_rolls_back", MoOccasion.L
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val m = free(v)
         val (mat, dark) = v.of(mats, salt = 1)
-        val fixed = CENTRE - m * 140f
+        val fixed = CENTRE - m * 142f
         val roll = rollX(rolled(clock(t, v), v), v)
-        floorShadow(CENTRE + m * 5f, 150f, MoPropShadow)
-        chunk(Offset((fixed + roll) / 2f, MAT_TOP + 8f), width = (roll - fixed) * m, height = 15f, colour = mat, ledge = dark, corner = 5f, drop = 5f)
+        fun sheet(inset: Float, colour: Color, drop: Float = 0f) = shape(
+            colour,
+            fixed + m * (10f + inset) to MAT_BACK + inset * 0.6f + drop,
+            roll to MAT_BACK + inset * 0.6f + drop,
+            roll to MAT_FRONT - inset * 0.6f + drop,
+            fixed + m * inset to MAT_FRONT - inset * 0.6f + drop,
+        )
+        sheet(inset = 0f, dark, drop = 5f)
+        sheet(inset = 0f, mat)
+        // A line runs round inside the edge, as on a mat; a bare strip would be a carpet or a plank.
+        sheet(inset = 7f, dark)
+        sheet(inset = 9.5f, mat)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -213,8 +241,11 @@ private object YogaMatRollsBack : MoAct("lazy_yoga_mat_rolls_back", MoOccasion.L
         val (mat, dark) = v.of(mats, salt = 1)
         val r = rolled(clock(t, v), v)
         val x = rollX(r, v)
-        val radius = 8f + 17f * r
-        val centre = Offset(x, MAT_TOP + 4f - radius)
+        val radius = 9f + 16f * r
+        val centre = Offset(x, MAT_FRONT + 2f - radius)
+        // The roll lies across the whole mat, so its far end shows behind the near one.
+        val far = Offset(0f, MAT_BACK - MAT_FRONT)
+        limb(centre, centre + far, dark, 2f * radius)
         drawCircle(dark, radius, centre + Offset(0f, 3f))
         drawCircle(mat, radius, centre)
         // The spiral turns with the distance covered, which is what makes it roll rather than slide.
@@ -233,11 +264,17 @@ private object YogaMatRollsBack : MoAct("lazy_yoga_mat_rolls_back", MoOccasion.L
 private object SideBendNap : MoAct("lazy_side_bend_nap", MoOccasion.Lazy) {
     private const val HALF = 5f
     private const val JOLT = 0.82f
+
+    /** How far he leans on purpose, as a share of how far he tips; the rest is him falling asleep into it. */
+    private const val STRETCH = 0.55f
+
+    // Long, straight and clear of his flame. Bent at the elbow, or no higher than his face, he would be waving.
+    private val overhead = MoArm(Offset(36f, -90f), bend = 0.05f)
+
     private fun bend(u: Float): Float = when {
-        // He only leans a third of the way on purpose; the rest is him falling asleep into it.
-        u < 0.3f -> 0.35f * ease(u / 0.3f)
+        u < 0.3f -> STRETCH * ease(u / 0.3f)
         // Asleep he barely moves at first and then goes faster, as anything that topples does.
-        u < JOLT -> ((u - 0.3f) / (JOLT - 0.3f)).let { 0.35f + 0.65f * it * it }
+        u < JOLT -> ((u - 0.3f) / (JOLT - 0.3f)).let { STRETCH + (1f - STRETCH) * it * it }
         else -> 1f - ramp(u, JOLT, JOLT + 0.05f)
     }
 
@@ -255,8 +292,8 @@ private object SideBendNap : MoAct("lazy_side_bend_nap", MoOccasion.Lazy) {
         val hop = if (v.chance(40, salt = 3)) sin(((u - JOLT) / 0.1f).coerceIn(0f, 1f) * PI.toFloat()) else 0f
 
         // The arm is all the way over by the time the deliberate part of the lean is done.
-        val reach = (b / 0.35f).coerceAtMost(1f)
-        val stretching = between(MoArm.Down, MoArm.Up.copy(bend = 0.45f), reach)
+        val reach = (b / STRETCH).coerceAtMost(1f)
+        val stretching = between(MoArm.Down, overhead, reach)
         // Both arms hang while he stands straight, so nothing jumps when the side flips.
         val onHip = between(MoArm.Down, MoArm.Hip, reach)
         val idle = moIdle(t, energy = 0.7f)
@@ -288,77 +325,81 @@ private object SideBendNap : MoAct("lazy_side_bend_nap", MoOccasion.Lazy) {
     }
 }
 
-/** A balloon tied to his kettlebell does the lifting; he points at it, sleepily satisfied that this counts. */
+/** Balloons tied to his dumbbell do the lifting; he rests a mitten on it, satisfied that this counts, and lets go to yawn. */
 private object BalloonSpotter : MoAct("lazy_balloon_spotter", MoOccasion.Lazy, intensity = MoIntensity.Mild) {
     private val balloons = listOf(MoPropPink, MoPropTeal, MoPropSky, MoPropYellow)
-    private val bells = listOf(
-        Triple(MoPropGreyDark, MoPropCharcoal, MoPropGrey),
-        Triple(MoPropRed, MoPropRedDark, MoPropOrange),
-        Triple(MoPropBlue, MoPropBlueDark, MoPropSky),
-    )
-    private val resting = MoArm(Offset(14f, 30f), bend = 0.15f)
-    // Short of the handle, which comes up to meet it on every lift.
-    private val pointing = MoArm(Offset(24f, 2f), bend = 0.15f)
+    private const val ASIDE = 26f
+    private const val BOB = 3.6f
 
-    private fun bellSide(v: MoVariant) = side(v.chance(50, salt = 2))
+    /** Where the strings are tied: past the plates, so it is the dumbbell that hangs from them and not his hand. */
+    private const val END = 43f
+
+    private fun dumbbellSide(v: MoVariant) = side(v.chance(50, salt = 2))
+
+    /** The middle of the bar, which his mitten goes up and down with. */
+    private fun bar(t: Float, v: MoVariant) = Offset(CENTRE + dumbbellSide(v) * 110f, FEET - 48f - 32f * ease(bob(t)))
 
     /** The one driver of the scene, already halfway up when the loop starts. */
-    private fun bob(t: Float) = pulse(t + 0.9f, 3.6f)
+    private fun bob(t: Float) = pulse(t + 0.9f, BOB)
+
+    /** Every second time it is up he takes his mitten off it, and it stays where it is. */
+    private fun yawning(t: Float) = track(cycle(t + 0.9f, 2f * BOB) * 2f * BOB, 4.6f to 0f, 5.1f to 1f, 6.2f to 1f, 6.5f to 0f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val s = bellSide(v)
+        val s = dumbbellSide(v)
         val bob = bob(t)
-        val point = between(resting, pointing, ease(bob))
+        val yawn = yawning(t)
+        val shape = MoBodies.of(body)
+        val shoulder = Offset(CENTRE - s * ASIDE + s * shape.shoulderHalf, shape.shoulderY)
+        val onTheBar = bar(t, v) + Offset(0f, -4f) - shoulder
+        val carrying = MoArm(lerp(Offset(onTheBar.x * s, onTheBar.y), Offset(34f, -64f), yawn), bend = 0.2f + 0.3f * yawn)
         return moIdle(t, energy = 0.5f).copy(
             brows = if (bob > 0.6f) MoBrows(MoBrowKind.Raised, lift = 3f * bob) else MoBrows(),
-            mouth = MoMouth.Smile(width = 12f, depth = 8f),
-            leftArm = if (s < 0f) point else MoArm.Hip,
-            rightArm = if (s < 0f) MoArm.Hip else point,
-            offset = Offset(-s * 22f, 1.5f * bob),
-        ).eyes(MoEye(lidDrop = 0.5f, gaze = Offset(s * 0.8f, 0.55f - 0.5f * bob)))
+            mouth = if (yawn > 0.3f) MoMouth.Yawn(open = 0.75f * yawn) else MoMouth.Smile(width = 14f, depth = 11f),
+            leftArm = if (s < 0f) carrying else MoArm.Hip,
+            rightArm = if (s < 0f) MoArm.Hip else carrying,
+            offset = Offset(-s * ASIDE, 0f),
+        ).eyes(MoEye(lidDrop = 0.45f + 0.4f * yawn, gaze = Offset(s * 0.8f, 0.4f - 0.9f * bob)))
     }
 
-    private fun DrawScope.balloon(at: Offset, size: Float, colour: Color, handle: Offset, slack: Float, s: Float) {
+    private fun DrawScope.balloon(at: Offset, size: Float, colour: Color, tied: Offset, slack: Float, s: Float) {
         val knot = at + Offset(0f, 34f * size + 3f)
-        val middle = (handle + knot) / 2f
-        curve(handle, middle + Offset(s * 14f * slack, 0f), knot, MoPropWhite, 2.5f)
+        val middle = (tied + knot) / 2f
+        curve(tied, middle + Offset(s * 14f * slack, 0f), knot, MoPropWhite, 2.5f)
         shape(colour, knot.x to knot.y - 4f, knot.x - 4f to knot.y + 3f, knot.x + 4f to knot.y + 3f)
         oval(at, 27f * size, 34f * size, colour)
         oval(at + Offset(-11f * size, -15f * size), 6f * size, 9f * size, MoPropWhite.copy(alpha = 0.8f))
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        val s = bellSide(v)
-        val (bell, dark, mark) = v.of(bells, salt = 4)
+        val s = dumbbellSide(v)
         val main = v.pick(balloons.size, salt = 1)
-        val lift = ease(bob(t))
-        val bellAt = Offset(CENTRE + s * 128f, FEET - 27f - 14f * lift)
-        val handle = bellAt + Offset(0f, -38f)
-        floorShadow(bellAt.x, 30f - 10f * lift, MoPropShadow)
+        val bar = bar(t, v)
+        val outer = bar + Offset(s * END, 0f)
+        val inner = bar + Offset(-s * END, 0f)
+        floorShadow(bar.x, 44f - 12f * ease(bob(t)), MoPropShadow)
 
-        if (v.chance(30, salt = 3)) {
-            val late = bob(t - 0.4f)
-            // Up and toward him, beside the narrow top of his flame, so the pair reads as a bunch instead of one hiding the other.
-            val at = Offset(bellAt.x - s * 20f + 2f * wave(t, 4.3f), 140f - 14f * late)
-            balloon(at, 0.72f, balloons[(main + 1) % balloons.size], handle + Offset(0f, -4f), 1f - late, s)
+        // A bunch, not a toy: one balloon on a dumbbell looks like the balloon is what is being held down.
+        if (v.chance(50, salt = 3)) {
+            val late = bob(t - 0.6f)
+            balloon(Offset(bar.x - s * 2f + 2f * wave(t, 4.7f), 92f - 24f * late), 0.7f, balloons[(main + 2) % balloons.size], inner, 1f - late, s)
         }
-        val at = Offset(bellAt.x - s * 2f + 3f * wave(t, 5.1f), 192f - 14f * bob(t))
-        balloon(at, 1f, balloons[main], handle + Offset(0f, -4f), 1f - bob(t), s)
+        val late = bob(t - 0.4f)
+        balloon(Offset(bar.x - s * 24f + 2f * wave(t, 4.3f), 158f - 26f * late), 0.8f, balloons[(main + 1) % balloons.size], inner, 1f - late, s)
+        balloon(Offset(bar.x + s * 21f + 2f * wave(t, 5.1f), 194f - 28f * bob(t)), 0.9f, balloons[main], outer, 1f - bob(t), s)
+    }
 
-        rotate(-s * 4f * lift, bellAt) {
-            // A round loop, which is what tells a kettlebell from a padlock at thumbnail size.
-            val loop = (0..10).map { step ->
-                val angle = PI.toFloat() * (1f - step / 10f)
-                handle + Offset(16f * cos(angle), 10f - 12f * sin(angle))
-            }
-            polyline(MoPropSteel, 8f, listOf(handle + Offset(-14f, 22f)) + loop + listOf(handle + Offset(14f, 22f)))
-            drawCircle(dark, 24f, bellAt + Offset(0f, 3f))
-            drawCircle(bell, 24f, bellAt)
-            drawCircle(mark, 8f, bellAt)
-        }
+    // Over his arm, which would hide half of it. He neither leans nor hops here, so it hangs still.
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val s = dumbbellSide(v)
+        dumbbell(bar(t, v) + Offset(s * ASIDE, 0f), v.of(DumbbellColours, salt = 4), double = false)
+        grippingMitten(rig, s)
     }
 
     override val ownsTheFloor get() = true
+
+    // They would hang among the balloons.
+    override val sparkles get() = false
 }
 
 internal val lazyActs3: List<MoAct> = listOf(

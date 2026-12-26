@@ -1,9 +1,9 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
@@ -21,6 +21,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
@@ -40,13 +41,13 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
-import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -54,10 +55,13 @@ import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
 
 /*
- * More of a hungry Mo: a visitor with crumbs he will not touch, a stage faint, foods circling his
- * tip where a dizzy cartoon sees stars, and a belt of plates that are all empty.
+ * More of a hungry Mo: a visitor with crumbs he will not touch, a stage faint, and a belt of plates
+ * that are all empty.
  */
 
 private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
@@ -168,7 +172,7 @@ private object WatchingTheBird : MoAct("hungry_watching_the_bird", MoOccasion.Hu
     override val ownsTheFloor get() = true
 }
 
-/** He plays starving like a stage actor, mitten to his temple, and peeks to check that someone is watching. */
+/** He plays starving like a stage actor, mitten to his brow, and peeks to check that someone is watching. */
 private object GreatSwoon : MoAct("hungry_great_swoon", MoOccasion.Hungry) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = if (v.chance(50, salt = 1)) 1f else -1f
@@ -176,21 +180,22 @@ private object GreatSwoon : MoAct("hungry_great_swoon", MoOccasion.Hungry) {
         val g = cycle(t, 5f)
         val further = ease((g - 0.7f) / 0.08f) * (1f - ease((g - 0.9f) / 0.1f))
         val peeking = if (v.chance(35, salt = 3)) g in 0.5f..0.57f || g in 0.62f..0.69f else g in 0.55f..0.68f
-        val peekLeft = v.chance(50, salt = 2)
         val shut = MoEye(shape = MoEyeShape.Shut)
         val peek = MoEye(lidDrop = 0.35f, iris = 0.6f)
         val sigh = pulse(t, 2.5f)
-        // His elbow shows outside the silhouette while the mitten rests beside his eye.
-        val temple = MoArm(Offset(-16f, b.eyeY - 19f - b.shoulderY), bend = 0.9f)
+        // As far in as he can reach, onto the bright middle of him, where a mitten in his own colour
+        // shows. The elbow bows outside his silhouette and keeps the arm off his eye.
+        val swooning = MoArm(Offset(-54f, b.eyeY - 37f - b.shoulderY), bend = 0.9f, warm = 1f)
         val belly = MoArm(Offset(-46f, 22f), bend = 0.4f)
         val idle = moIdle(t, energy = 0.7f)
         return idle.copy(
-            leftEye = if (peeking && peekLeft) peek else shut,
-            rightEye = if (peeking && !peekLeft) peek else shut,
+            // He peeks with the eye that is not under his arm.
+            leftEye = if (peeking && s < 0f) peek else shut,
+            rightEye = if (peeking && s > 0f) peek else shut,
             brows = MoBrows(MoBrowKind.Worried, lift = 4f + 2f * further),
             mouth = if (peeking) MoMouth.Flat(8f) else MoMouth.Oh(6f + 1.5f * sigh),
-            leftArm = if (s > 0f) temple else belly,
-            rightArm = if (s > 0f) belly else temple,
+            leftArm = if (s > 0f) swooning else belly,
+            rightArm = if (s > 0f) belly else swooning,
             armsInFront = true,
             legs = if (s > 0f) MoLegs(right = MoLeg(swing = 5f)) else MoLegs(left = MoLeg(swing = 5f)),
             tilt = s * (v.between(9f, 13f, salt = 4) + 3f * further),
@@ -205,13 +210,14 @@ private object GreatSwoon : MoAct("hungry_great_swoon", MoOccasion.Hungry) {
 
 /** A belt of plates glides past his feet, fork at the ready, and every single plate is empty. */
 private object BeltOfEmptyPlates : MoAct("hungry_belt_of_empty_plates", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
-    // The plates travel from inside one end housing to inside the other.
-    private const val FROM = -76f
-    private const val TRAVEL = 382f
+    /** The belt reaches this far to either side of him, and its top face lies this high. */
+    private const val HALF = 152f
+    private const val TOP = FEET - 30f
 
     private fun dir(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
-    private fun plates(v: MoVariant) = 3 + v.pick(2, salt = 2)
+    /** How far apart the plates ride. */
+    private fun spacing(v: MoVariant) = if (v.chance(50, salt = 2)) 92f else 108f
 
     private fun spacingSeconds(v: MoVariant) = v.between(2.2f, 3f, salt = 6)
 
@@ -230,14 +236,17 @@ private object BeltOfEmptyPlates : MoAct("hungry_belt_of_empty_plates", MoOccasi
         // The return straddles the wrap, so his eyes are dead centre when the plate is.
         val track = if (g in 0.07f..0.93f) mix(-1f, 1f, (g - 0.07f) / 0.86f) else mix(1f, -1f, ease(cycle(g, 1f, offset = 0.07f) / 0.14f))
         val near = 1f - abs(track)
+        val gone = g in 0.67f..0.93f
         val eye = MoEye(gaze = Offset(dir * 0.9f * track, 0.85f), scale = 1f + 0.05f * near)
         val fork = MoArm(Offset(30f, -40f + 8f * droop(t, v)), bend = 0.6f)
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
-            brows = MoBrows(MoBrowKind.Raised, lift = 2f + 5f * near),
+            // Hope for the one that comes, and a long face after the one that was as empty as the last.
+            brows = if (gone) MoBrows(MoBrowKind.Worried, lift = 3f) else MoBrows(MoBrowKind.Raised, lift = 2f + 5f * near),
             mouth = when {
-                abs(g - 0.5f) > 0.17f -> MoMouth.Flat(10f)
+                gone -> MoMouth.Frown(10f)
+                g < 0.33f || g > 0.67f -> MoMouth.Flat(10f)
                 v.chance(30, salt = 8) -> MoMouth.TongueOut
                 else -> MoMouth.Oh(5f)
             },
@@ -247,7 +256,7 @@ private object BeltOfEmptyPlates : MoAct("hungry_belt_of_empty_plates", MoOccasi
         )
     }
 
-    override fun DrawScope.world(t: Float, v: MoVariant) = floorShadow(CENTRE, 150f, MoPropShadow)
+    override fun DrawScope.world(t: Float, v: MoVariant) = floorShadow(CENTRE, HALF, MoPropShadow)
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val side = if (forkLeft(v)) -1f else 1f
@@ -263,40 +272,42 @@ private object BeltOfEmptyPlates : MoAct("hungry_belt_of_empty_plates", MoOccasi
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val dir = dir(v)
-        val n = plates(v)
-        val lap = n * spacingSeconds(v)
-        val speed = TRAVEL / lap
-        chunk(Offset(CENTRE, FEET - 10f), 300f, 20f, MoPropCharcoal, MoPropInk, corner = 4f, drop = 6f)
-        for (index in 0 until 10) {
-            val x = -35f + (index * 30f + dir * t * speed).mod(300f)
-            block(Offset(x, FEET - 13f), 6f, 4f, MoPropGreyDark, corner = 2f)
-        }
-        val rims = listOf(MoPropTeal, MoPropPink, MoPropSky, MoPropYellow)
+        val spacing = spacing(v)
+        // In plates: how many have gone by since he appeared.
+        val gone = t / spacingSeconds(v)
+        belt(dir * gone * spacing)
+
+        val rims = listOf(MoPropTeal, MoPropPink, MoPropBlue, MoPropYellow)
         val firstRim = v.pick(rims.size, salt = 3)
-        val leftover = v.pick(n, salt = 4)
-        // Nothing is drawn outside his box, so a plate is cut off where it goes under a housing.
-        clipRect(left = -30f, top = 0f, right = 260f, bottom = FEET + 6f) {
-            for (index in 0 until n) {
-                val along = cycle(t, lap, offset = index / n.toFloat() + 0.5f)
-                val at = Offset(if (dir > 0f) FROM + along * TRAVEL else FROM + TRAVEL - along * TRAVEL, FEET - 25f)
-                plate(at, rims[(firstRim + index) % rims.size])
-                if (index == leftover) {
-                    drawCircle(MoPropSand, 3f, at + Offset(5f, -2f))
-                }
-            }
-        }
-        for (end in listOf(-1f, 1f)) {
-            val at = Offset(CENTRE + end * 145f, FEET - 25f)
-            chunk(at, 30f, 44f, MoPropSteel, MoPropGreyDark, corner = 7f)
-            block(at + Offset(-end * 11f, 0f), 5f, 22f, MoPropInk, corner = 2.5f)
+        val nearest = -floor(gone).toInt()
+        for (index in nearest - 2..nearest + 2) {
+            val out = spacing * (index + gone)
+            val at = Offset(CENTRE + dir * out, TOP - 5f)
+            // They fade in and out where the belt turns, and never hang over the end of it.
+            fading(ease((HALF - 30f - abs(out)) / 14f), Rect(at, 40f)) { plate(at, rims[(firstRim + index).mod(rims.size)]) }
         }
     }
 
+    /** A belt round a row of rollers, which turn with it. */
+    private fun DrawScope.belt(travelled: Float) {
+        val middle = Offset(CENTRE, TOP + 14f)
+        block(middle, 2f * HALF, 28f, MoPropGreyDark, corner = 14f)
+        block(middle, 2f * HALF - 10f, 18f, MoPropCharcoal, corner = 9f)
+        val turn = travelled / 8f
+        for (index in -4..4) {
+            val axle = middle + Offset(index * 34f, 0f)
+            drawCircle(MoPropSteel, 8f, axle)
+            limb(axle - Offset(cos(turn), sin(turn)) * 5f, axle + Offset(cos(turn), sin(turn)) * 5f, MoPropCharcoal, 2.5f)
+        }
+    }
+
+    /** Seen a little from above, so the bare middle of it shows: a few crumbs is all there is. */
     private fun DrawScope.plate(at: Offset, rim: Color) {
-        oval(at + Offset(0f, 3f), 31f, 7f, MoPropGrey)
-        oval(at, 31f, 6.5f, MoPropWhite)
-        oval(at, 22f, 4f, rim)
-        oval(at, 17f, 2.8f, MoPropWhite)
+        oval(at + Offset(0f, 4f), 37f, 11f, MoPropGrey)
+        oval(at, 37f, 11f, MoPropWhite)
+        oval(at, 28f, 7.5f, rim)
+        oval(at, 24f, 5.8f, MoPropWhite)
+        for ((x, y) in listOf(-7f to 1f, 4f to -2f, 9f to 2f)) drawCircle(MoPropWood, 1.7f, at + Offset(x, y))
     }
 
     override val ownsTheFloor get() = true

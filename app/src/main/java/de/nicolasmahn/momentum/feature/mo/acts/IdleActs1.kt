@@ -35,6 +35,7 @@ import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -290,8 +291,10 @@ private object ConductorOfNobody : MoAct("idle_conductor_of_nobody", MoOccasion.
         val hand = if (s > 0f) rig.rightHand else rig.leftHand
         // At the top of the swell the baton trembles with feeling.
         val tremble = 3f * wave(t, 0.12f) * swell(u, v)
-        limb(hand, hand + Offset(s * (4f + 14f * across(u, v)) + tremble, -58f), MoPropCream, 5.5f)
-        drawCircle(MoPropWood, 7f, hand)
+        val point = hand + Offset(s * (4f + 14f * across(u, v)) + tremble, -58f)
+        limb(hand, point, MoPropCream, 5.5f)
+        limb(hand, hand + (point - hand) * 0.36f, MoPropWood, 9f)
+        grippingMitten(rig, s)
     }
 }
 
@@ -365,7 +368,7 @@ private object TipHeader : MoAct("idle_tip_header", MoOccasion.Idle, setOf(MoBod
     override val sparkles get() = false
 }
 
-/** Hiccups: a jolt pops a flamelet off his tip, he holds his breath behind a mitten, and the next one gets him anyway. */
+/** Hiccups: a jolt pops a flamelet off his tip, he claps a mitten over his mouth, and the next one gets him anyway. */
 private object Hiccups : MoAct("idle_hiccups", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     private const val HIC = 0.3f
     private const val SECOND = 0.45f
@@ -385,7 +388,6 @@ private object Hiccups : MoAct("idle_hiccups", MoOccasion.Idle, intensity = MoIn
         val start = 0.4f + if (double(v)) SECOND else 0f
         val release = start + hold(v)
         val covered = ease((u - start) / 0.25f) * (1f - ease((u - release) / 0.5f))
-        val relaxed = bump(u, release + 0.2f, release + 1.5f)
 
         // His eyes dart from side to side while he holds it in, as if the next one could come from anywhere.
         val dart = cycle(u - start, 0.9f)
@@ -394,14 +396,12 @@ private object Hiccups : MoAct("idle_hiccups", MoOccasion.Idle, intensity = MoIn
             gaze = Offset(0.8f * look * covered, 0f),
             iris = 0.76f - 0.26f * min(h, 1f),
             scale = 1f + 0.05f * min(h, 1f),
-            lidDrop = 0.15f * relaxed,
         )
 
         val shape = MoBodies.of(body)
         val side = if (v.chance(50, salt = 2)) 1f else -1f
-        // The cold tip rests against the corner of the closed lips, so the mouth still shows.
-        val corner = if (body == MoBodyKind.Low) 16f else 0f
-        val onMouth = MoArm(Offset(corner - shape.shoulderHalf + side * (shape.mouth.x - CENTRE), shape.mouth.y + 2f - shape.shoulderY), bend = -0.8f)
+        // His elbow stays low and out, so the forearm comes up to his mouth and does not lie across his face.
+        val onMouth = MoArm(Offset(side * (shape.mouth.x - CENTRE) - shape.shoulderHalf, shape.mouth.y + 3f - shape.shoulderY), bend = 0.75f)
         // On the low flame the cold tip of his mitten would be a dark spot where his mouth is.
         val covering = mix(MoArm.Down, onMouth, covered).copy(warm = covered)
         val idle = moIdle(t)
@@ -438,7 +438,7 @@ private object Hiccups : MoAct("idle_hiccups", MoOccasion.Idle, intensity = MoIn
             // It stays its own bright self most of the way and only goes out at the end, shrinking
             // as it fades so the last frames are a vanishing spark and not a dark speck.
             val fade = 1f - ease(rise)
-            flameTongue(rig.tip + Offset(towards * (18f + 20f * rise), -8f - rise * 20f), 14f * (1f - 0.7f * rise), MoFlameMiddle.copy(alpha = fade), MoFlameBelly.copy(alpha = fade))
+            flameTongue(rig.tip + Offset(towards * (18f + 20f * rise), -6f - rise * 14f), 16f * (1f - 0.7f * rise), MoFlameMiddle.copy(alpha = fade), MoFlameBelly.copy(alpha = fade))
         }
     }
 }
@@ -447,8 +447,11 @@ private object Hiccups : MoAct("idle_hiccups", MoOccasion.Idle, intensity = MoIn
 private object FloppingTip : MoAct("idle_flopping_tip", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     private const val SAG = 0.85f
 
-    // Almost halfway in, so the first frame has the tip half sagged and the look that goes with it.
-    private fun at(t: Float, v: MoVariant) = cycle(t, v.between(4.5f, 6.5f, salt = 1), offset = 0.45f)
+    /** How far through the toss his feet are back on the floor. */
+    private const val LANDED = 0.4f
+
+    // Most of the way in, so the first frame has the tip hanging and the look that goes with it.
+    private fun at(t: Float, v: MoVariant) = cycle(t, v.between(4.5f, 6.5f, salt = 1), offset = 0.6f)
 
     /** How far through the toss he is, from 0 to 1 over the last part of the cycle. */
     private fun toss(c: Float) = ((c - SAG) / (1f - SAG)).coerceIn(0f, 1f)
@@ -464,7 +467,7 @@ private object FloppingTip : MoAct("idle_flopping_tip", MoOccasion.Idle, intensi
         // The whip rings out on a damped wave that ends exactly where the sag begins.
         val whip = exp(-2f * x) * cos(1.5f * TURN * x) * (1f - ease((x - 0.6f) / 0.4f))
         // The Low tip is already bent over, and pulling it as far as the Tall one draws it out into a spike.
-        val reach = if (body == MoBodyKind.Low) 56f else 80f
+        val reach = if (body == MoBodyKind.Low) 56f else 84f
         val sag = reach * if (x > 0f) whip else g - 0.4f * bump(f, 0f, 1f)
         val satisfied = x > 0.3f || c < 0.1f
         val fedUp = f > 0.5f && x == 0f
@@ -481,17 +484,17 @@ private object FloppingTip : MoAct("idle_flopping_tip", MoOccasion.Idle, intensi
             mouth = if (satisfied) MoMouth.Smile(15f, 12f) else MoMouth.Flat(12f),
             leftArm = MoArm.Hip,
             sway = idle.sway * 0.3f + 8f + sag,
-            flare = -32f * g * (1f - ease(x / 0.25f)),
-            tilt = -9f * bump(x, 0f, 0.4f) - 5f * bump(f, 0f, 0.6f),
-            offset = Offset(0f, -4f * bump(x, 0f, 0.4f)),
+            flare = -(if (body == MoBodyKind.Low) 32f else 38f) * g * (1f - ease(x / 0.25f)),
+            tilt = -12f * bump(x, 0f, LANDED) - 5f * bump(f, 0f, 0.6f),
+            offset = Offset(0f, -9f * bump(x, 0f, LANDED)),
         )
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         if (!v.chance(40, salt = 3)) return
-        // His feet scuff the floor on the toss.
-        val k = (toss(at(t, v)) - 0.15f) / 0.6f
-        if (k in 0f..1f) puff(Offset(CENTRE - 116f, FEET - 16f), 10f + 8f * k, MoPropGrey.copy(alpha = 0.6f * (1f - k)))
+        // The dust he lands in, blown out from under the foot he comes down on.
+        val k = (toss(at(t, v)) - LANDED) / (0.95f - LANDED)
+        if (k in 0f..1f) puff(Offset(CENTRE - 56f - 34f * ease(k), FEET - 7f - 12f * k), 8f + 9f * k, MoPropGrey.copy(alpha = 0.7f * (1f - k)))
     }
 }
 

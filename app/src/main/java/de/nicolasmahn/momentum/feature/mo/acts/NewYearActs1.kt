@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
@@ -20,8 +19,9 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSkin
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
@@ -52,14 +52,13 @@ import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
-import de.nicolasmahn.momentum.feature.mo.smoke
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -120,7 +119,7 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
         val lean = if (bracing) 2f * span(c, 0.35f, 0.4f) + 6f * dread else 8f * away
         val hold = if (bracing) dread else 1f - span(c, 0.08f, 0.3f)
         val shield = if (bracing) dread else 1f - span(c, 0f, 0.08f)
-        val holding = MoArm(Offset(28f, -34f + 3f * hold - 8f * jolt), bend = 0.12f)
+        val holding = MoArm(Offset(25f, -34f + 3f * hold - 8f * jolt), bend = 0.12f)
         val free = mix(MoArm.Down, shielding, shield)
         val atPopper = Offset(s * 0.9f, -0.3f)
         val gaze = mix(Offset.Zero, atPopper, span(c, 0.35f, 0.4f))
@@ -178,6 +177,10 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
         val across = Offset(0.95f, s * 0.3f)
         val apex = h + Offset(0f, 4f)
         val m = h + axis * 58f
+        // The string he pulls, which is what makes it a popper and not a cone of ice cream.
+        val pulled = apex + Offset(-s * (3f + 2f * wave(t, 1.3f)), 26f + 8f * bump(c, 0f, 0.12f))
+        limb(apex, pulled, MoPropCream, 3f)
+        drawCircle(coneDark, 5f, pulled)
         fun rim(u: Float, side: Float) = apex + (m - apex) * u + across * (19f * u * side)
         shape(cone, apex.pair(), rim(1f, 1f).pair(), rim(1f, -1f).pair())
         shape(coneDark, rim(0.12f, 1f).pair(), rim(0.4f, 1f).pair(), rim(0.4f, -1f).pair(), rim(0.12f, -1f).pair())
@@ -188,7 +191,14 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
         // The kit drew the mitten under the cone; painting it again puts his grip around the apex.
         mitten(rig, h, s)
 
-        if (c < 0.12f) puff(m + axis * 6f, 10f + 40f * c, MoPropCream.copy(alpha = 1f - c / 0.12f))
+        // The bang: strokes that fly apart from the rim. A cloud sitting on it would be a scoop.
+        val bang = c / 0.12f
+        if (bang < 1f) {
+            for (i in -2..2) {
+                val dir = polar(atan2(axis.y, axis.x) + i * 0.42f, 1f)
+                limb(m + dir * (10f + 14f * bang), m + dir * (18f + 20f * bang), MoPropYellow.copy(alpha = 1f - bang * bang), 5f)
+            }
+        }
 
         if (c >= 0.8f) return
         val colours = listOf(MoPropTeal, MoPropPink, MoPropYellow, MoPropSky).filter { it != cone }
@@ -200,8 +210,8 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
             val height = 95f + 40f * sin(i * 2.1f)
             // The spread runs mostly inward: the cone already sits near the edge of his box.
             val at = Offset(
-                m.x + s * (-68f + 70f * i / (count - 1)) * ease(life * 2f) + sin(life * 6f + i) * 6f,
-                m.y - height * sin(min(life * 1.6f, 1f) * PI.toFloat() / 2f) + (height + 40f) * life * life,
+                m.x + s * (-68f + 70f * i / (count - 1)) * ease(life * 4f) + sin(life * 6f + i) * 6f,
+                m.y - height * sin(min(life * 3.2f, 1f) * PI.toFloat() / 2f) + (height + 40f) * life * life,
             )
             val colour = colours[i % colours.size].copy(alpha = 1f - life * life * life)
             when (i % 3) {
@@ -220,7 +230,8 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
 /** He is nodding off before midnight; a firework bursts behind him, he jolts awake and grins, and drifts off again. */
 private object NewYearStayingUpForMidnight : MoAct("newyear_staying_up_for_midnight", MoOccasion.NewYear) {
     private const val PERIOD = 6.4f
-    private val colours = listOf(MoPropGold, MoPropPink, MoPropTeal, MoPropSky)
+    // No pale blue: eight rays of it are a snowflake.
+    private val colours = listOf(MoPropGold, MoPropPink, MoPropTeal, MoPropPurple)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -301,9 +312,10 @@ private object NewYearStayingUpForMidnight : MoAct("newyear_staying_up_for_midni
     override val sparkles get() = false
 }
 
-/** His sparkler fizzes out; he pouts, looks up at his own tip, flicks a spark onto the stick, and it is back. */
+/** His sparkler fizzes out and wilts; he pouts, looks up at his own tip, flicks a spark onto the stick, and it is back. */
 private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasion.NewYear, setOf(MoBodyKind.Tall)) {
-    private val colours = listOf(MoPropGold, MoPropYellow, MoPropOrange, MoPropSky)
+    // Pink for the odd one out: in pale blue a star of needles is a snowflake.
+    private val colours = listOf(MoPropGold, MoPropYellow, MoPropOrange, MoPropPink)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -313,8 +325,11 @@ private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasio
     private fun fizz(c: Float) = when {
         c < 0.5f -> 1f
         c < 0.88f -> 1f - span(c, 0.5f, 0.58f)
-        else -> 1.2f - 0.2f * span(c, 0.88f, 0.97f)
+        else -> span(c, 0.88f, 0.9f) * (1.2f - 0.2f * span(c, 0.9f, 0.97f))
     }
+
+    /** How far the burnt end hangs over: down with the last sparks, up again as it catches. */
+    private fun wilt(c: Float) = span(c, 0.52f, 0.62f) * (1f - span(c, 0.88f, 0.9f))
 
     private fun flick(c: Float) = ((c - 0.78f) / 0.1f).coerceIn(0f, 1f)
 
@@ -379,19 +394,25 @@ private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasio
         val colour = v.of(colours, salt = 2)
         val h = if (s > 0f) rig.rightHand else rig.leftHand
         val axis = Offset(s * 0.04f, -0.999f)
-        val e = h + axis * 72f
-        limb(h + Offset(0f, 8f), e, MoPropGreyDark, 4f)
-        limb(h + axis * 40f, e, MoPropCharcoal, 7f)
+        val wilt = wilt(c)
+        val joint = h + axis * 32f
+        val e = mix(h + axis * 72f, h + Offset(s * 24f, -42f), wilt)
+        limb(h + Offset(0f, 8f), joint, MoPropSilver, 4f)
+        curve(joint, h + axis * (52f + 20f * wilt), e, MoPropGreyDark, 7f)
         mitten(rig, h, s)
 
         val f = fizz(c)
         if (f > 0.001f) {
-            drawCircle(MoPropWhite, 5f * f, e)
-            val count = 4 + v.pick(2, salt = 3)
+            // Needles of every length, each flickering on its own, with a star at some of the ends. A ring
+            // of equal stars is a flower on a stalk.
+            val count = 10 + 2 * v.pick(2, salt = 3)
             for (i in 0 until count) {
-                val orbit = (12f + 7f * pulse(t + i * 0.17f, 0.23f)) * f
-                sparkle(e + polar(i * TURN / count + t * 1.3f, orbit), (9f + 4f * pulse(t + i * 0.31f, 0.19f)) * f, 1f, colour)
+                val angle = i * TURN / count + 0.2f * sin(i * 2.7f)
+                val length = (14f + 7f * sin(i * 4.1f) + 11f * pulse(t + i * 0.37f, 0.27f)) * f
+                limb(e, e + polar(angle, length), if (i % 2 == 0) MoPropWhite else colour, 3f)
+                if (i % 3 == 0) sparkle(e + polar(angle, length + 6f * f), 8f * f, 1f, colour)
             }
+            drawCircle(MoPropWhite, 6f * f, e)
             // The sparks fly along fixed spokes, so the star is as wide when it catches as when it burns.
             val reach = min(f, 1f)
             for (i in 0 until 5) {
@@ -400,9 +421,6 @@ private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasio
                 val from = (8f + 14f * progress) * reach
                 limb(e + polar(angle, from), e + polar(angle, from + 10f * reach), colour.copy(alpha = 1f - progress), 3.5f)
             }
-        } else {
-            val smokeStrength = span(c, 0.58f, 0.61f) * (1f - span(c, 0.85f, 0.88f))
-            smoke(e + Offset(0f, -4f), cycle(t, 1.6f), strength = smokeStrength)
         }
 
         if (c in 0.78f..0.88f) {
@@ -450,24 +468,31 @@ private object NewYearTheLuckyPig : MoAct("newyear_the_lucky_pig", MoOccasion.Ne
         )
     }
 
+    private fun nudge(c: Float) = bump(c, 0f, 0.25f)
+
+    private fun head(t: Float, v: MoVariant): Offset {
+        val c = beat(t, v)
+        return Offset(CENTRE + side(v) * (HEAD_X - 3f * nudge(c)), FEET - 39f - 5f * nudge(c) + 3f * pat(c))
+    }
+
+    private fun snout(t: Float, v: MoVariant) = head(t, v) + Offset(-side(v) * 18f, 4f)
+
     override fun DrawScope.world(t: Float, v: MoVariant) {
         floorShadow(CENTRE + side(v) * PIG_X, 38f, MoPropShadow)
         val d = side(v)
         val c = beat(t, v)
-        val nudge = bump(c, 0f, 0.25f)
         val pat = pat(c)
-        val coat = v.pick(3, salt = 2)
-        val light = listOf(MoPropPink, MoPropCream, MoPropGold)[coat]
-        val dark = listOf(MoPropPinkDark, MoPropSand, MoPropGoldDark)[coat]
-        val p = Offset(CENTRE + d * PIG_X, FEET - 30f - 3f * nudge)
-        val head = Offset(CENTRE + d * (HEAD_X - 3f * nudge), FEET - 39f - 5f * nudge + 3f * pat)
+        // Pink in two shades, or gold as a lucky pig may be. A pale one with a patch is a cow.
+        val (light, dark) = v.of(listOf(MoPropPink to MoPropPinkDark, MoPropSkin to MoPropPink, MoPropGold to MoPropGoldDark), salt = 2)
+        val p = Offset(CENTRE + d * PIG_X, FEET - 30f - 3f * nudge(c))
+        val head = head(t, v)
 
         block(Offset(p.x - d * 12f, FEET - 7f), 10f, 14f, dark, corner = 5f)
         block(Offset(p.x + d * 20f, FEET - 7f), 10f, 14f, dark, corner = 5f)
         curve(p + Offset(d * 30f, -6f), p + Offset(d * 40f, -18f + wave(t, 0.47f) * 6f), p + Offset(d * 37f, -1f), dark, 4f)
         oval(p + Offset(0f, 4f), 33f, 21f, dark)
         oval(p, 33f, 21f, light)
-        if (coat == 1) oval(p + Offset(d * 10f, -8f), 10f, 7f, MoPropPink)
+
         block(Offset(p.x - d * 18f, FEET - 7.5f), 11f, 15f, light)
         block(Offset(p.x + d * 14f, FEET - 7.5f), 11f, 15f, light)
         if (v.chance(30, salt = 3)) {
@@ -483,7 +508,7 @@ private object NewYearTheLuckyPig : MoAct("newyear_the_lucky_pig", MoOccasion.Ne
         val flop = 7f * pat
         shape(dark, (head.x - d * 8f) to head.y - 10f, (head.x + d * 2f) to head.y - 12f, (head.x - d * 5f - d * 3f * pat) to head.y - 26f + flop)
         shape(dark, (head.x + d * 5f) to head.y - 10f, (head.x + d * 14f) to head.y - 6f, (head.x + d * 13f + d * 3f * pat) to head.y - 22f + flop)
-        val snout = head + Offset(-d * 18f, 4f)
+        val snout = snout(t, v)
         oval(snout, 9f, 7f, dark)
         drawCircle(MoPropInk, 1.8f, snout + Offset(-d * 3.5f, 0f))
         drawCircle(MoPropInk, 1.8f, snout + Offset(d * 3.5f, 0f))
@@ -493,11 +518,15 @@ private object NewYearTheLuckyPig : MoAct("newyear_the_lucky_pig", MoOccasion.Ne
             drawCircle(MoPropInk, 3f, head + Offset(-d * 6f, -4f))
             drawCircle(MoPropWhite, 1f, head + Offset(-d * 7f, -5f))
         }
+    }
 
-        val top = snout + Offset(-d * 13f + wave(t, 1.3f) * 2f, -19f)
-        limb(snout, top, MoPropGreenDark, 3.5f)
-        for (i in 0 until 4) drawCircle(MoPropGreen, 6.5f, top + polar(TURN / 8f + i * TURN / 4f, 7.5f))
-        drawCircle(MoPropGreenDark, 3f, top)
+    // The clover is held up to him, so it is in front of him; behind him only half of it would show.
+    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+        val snout = snout(t, v) + Offset(-side(v) * 7f, 3f)
+        val top = snout + Offset(-side(v) * 11f + wave(t, 1.3f) * 2f, -22f)
+        limb(snout, top, MoPropGreenDark, 4f)
+        for (i in 0 until 4) drawCircle(MoPropGreen, 8f, top + polar(TURN / 8f + i * TURN / 4f, 9f))
+        drawCircle(MoPropGreenDark, 3.5f, top)
     }
 
     override val ownsTheFloor get() = true

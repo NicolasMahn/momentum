@@ -2,10 +2,18 @@ package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
@@ -13,6 +21,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
@@ -29,7 +38,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSnow
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
@@ -61,11 +69,14 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -218,7 +229,10 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
         )
     }
 
-    /** The lead from his mitten and the two turns round his base, which is also where the bulbs sit. */
+    /**
+     * The lead from his mitten and the two turns round his base, which is also where the bulbs sit.
+     * The turns run on past his sides, where they are cut off along his outline as they go round him.
+     */
     private fun strands(mouth: Offset, grip: Offset, h: Float): List<Strand> {
         val span = FEET - mouth.y
         val lead = Strand(
@@ -226,11 +240,11 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
             Offset(mouth.x + h * 104f, mouth.y + span * 0.10f),
             Offset(mouth.x + h * 78f, mouth.y + span * 0.21f),
         )
-        val turnOne = Strand(lead.to, Offset(mouth.x, mouth.y + span * 0.50f), Offset(mouth.x - h * 86f, mouth.y + span * 0.32f))
+        val turnOne = Strand(lead.to, Offset(mouth.x, mouth.y + span * 0.43f), Offset(mouth.x - h * 112f, mouth.y + span * 0.30f))
         val turnTwo = Strand(
-            turnOne.to,
-            Offset(mouth.x, mouth.y + span * 0.66f),
-            Offset(mouth.x + h * 92f, mouth.y + span * 0.39f),
+            Offset(mouth.x - h * 112f, mouth.y + span * 0.34f),
+            Offset(mouth.x, mouth.y + span * 0.73f),
+            Offset(mouth.x + h * 112f, mouth.y + span * 0.34f),
         )
         return listOf(lead, turnOne, turnTwo)
     }
@@ -238,7 +252,7 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
     private fun bulbAt(strands: List<Strand>, index: Int): Offset = when {
         index <= 0 -> strands[0].at(0.6f)
         index <= 4 -> strands[1].at((index - 0.5f) / 4f)
-        else -> strands[2].at((index - 4.5f) / 4.5f)
+        else -> strands[2].at(0.23f + (index - 5) * 0.135f)
     }
 
     /** Where his mitten holds the loose end, which the pose needs before there is a rig to ask. */
@@ -280,7 +294,8 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
         val head = cycle(t, PERIOD, offset = 0.5f) * RUN
         val grip = if (h < 0f) rig.leftHand else rig.rightHand
         val strands = strands(rig.mouth, grip, h)
-        strands.forEach { strand(it, MoPropGreenDark, 4f) }
+        strand(strands[0], MoPropGreenDark, 4f)
+        clipPath(rig.body.outer.toPath()) { strands.drop(1).forEach { strand(it, MoPropGreenDark, 4f) } }
         val plug = grip + Offset(0f, -12f)
         for (dx in listOf(-4f, 4f)) {
             limb(plug + Offset(dx, -5f), plug + Offset(dx, -13f), MoPropSilver, 3.5f)
@@ -434,120 +449,190 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
 
 // ------------------------------------------------------------------------------------------------
 
-/** Straight down the hill at us: rope in both mittens, flame flat, and a bump he never sees coming. */
+/** Down the hill on his sled, beaming at us and not at the way: so he never sees the bump coming. */
 private object SledHeadOn : MoAct(
     "festive_sled_head_on",
     MoOccasion.Festive,
     bodies = setOf(MoBodyKind.Tall),
     intensity = MoIntensity.Strong,
 ) {
-    private const val STEER = 2.4f
-    private const val BUMPS = 4f
+    private const val PERIOD = 4f
 
-    // How far the sled's deck is above the snow.
-    private const val DECK = 28f
+    /** How steep the hill is, in degrees, and where its snow lies under the middle of him. */
+    private const val SLOPE = 5f
+    private const val SNOW_Y = 409f
 
-    private fun lean(t: Float, v: MoVariant): Float =
-        (if (v.chance(50, salt = 1)) 1f else -1f) * cos(t / STEER * 2f * PI.toFloat())
+    /** How far the seat holds him above the snow, and how fast the hill slides by under it. */
+    private const val SEAT = 45f
+    private const val SPEED = 430f
 
-    private fun air(t: Float, v: MoVariant): Float {
-        val b = cycle(t, BUMPS, offset = 0.5f)
-        return hump(b, 0f, 0.22f, 1f) + if (v.chance(35, salt = 3)) hump(b, 0.56f, 0.18f, 0.5f) else 0f
-    }
+    /** From one tree to the next; they stand further off than the bumps and pass by slower. */
+    private const val TREE_GAP = 190f
+    private const val TREE_SPEED = 170f
 
-    private fun land(t: Float, v: MoVariant): Float {
-        val b = cycle(t, BUMPS, offset = 0.5f)
-        return hump(b, 0.22f, 0.12f, 1f) + if (v.chance(35, salt = 3)) hump(b, 0.74f, 0.10f, 0.5f) else 0f
-    }
+    /** Which way is downhill. */
+    private fun way(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
-    private fun sledY(lean: Float, air: Float) = -13f * abs(lean) - 30f * air
+    /** When a bump reaches the nose of his sled, as a share of the loop, and how big it is. */
+    private fun bumps(v: MoVariant) = if (v.chance(35, salt = 3)) listOf(0f to 1f, 0.56f to 0.5f) else listOf(0f to 1f)
+
+    private fun beat(t: Float) = cycle(t, PERIOD, offset = 0.5f)
+
+    private fun air(t: Float, v: MoVariant): Float =
+        bumps(v).sumOf { (at, size) -> hump(beat(t), at, 0.14f + 0.08f * size, size).toDouble() }.toFloat()
+
+    private fun land(t: Float, v: MoVariant): Float =
+        bumps(v).sumOf { (at, size) -> hump(beat(t), at + 0.14f + 0.08f * size, 0.11f, size).toDouble() }.toFloat()
+
+    /** How the sled lies: along the hill, with its nose up while it is in the air. */
+    private fun tilt(t: Float, v: MoVariant) = way(v) * (SLOPE - 8f * air(t, v) + wave(t, 0.31f) * 0.5f)
+
+    private fun height(t: Float, v: MoVariant) = 30f * air(t, v)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val b = cycle(t, BUMPS, offset = 0.5f)
-        val lean = lean(t, v)
+        val d = way(v)
+        val b = beat(t)
         val air = air(t, v)
-        val land = land(t, v)
+        val tilt = tilt(t, v)
         val idle = moIdle(t, energy = 1.8f)
-        // Low and forward, but past his own silhouette, or the rope would come out of nowhere.
-        val grip = MoArm(Offset(-4f, 46f), bend = 0.5f)
         val flying = air > 0.05f
         val cheering = b > 0.34f && b < 0.465f
         val eye = when {
             flying -> MoEye(iris = 0.5f, scale = 1.05f)
             cheering -> MoEye(shape = MoEyeShape.Happy)
-            else -> MoEye(gaze = Offset(0.4f * lean, 0f))
+            else -> MoEye()
         }
+        // One mitten has the rope, the other is up in the wind: nobody rides like that who is afraid.
+        val rope = MoArm(Offset(20f, 4f), bend = 0.3f)
+        val thrown = MoArm(Offset(27f, -58f + 5f * wave(t, 0.4f) - 10f * air), bend = 0.25f)
+        val lean = tilt * PI.toFloat() / 180f
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (flying) MoBrows(MoBrowKind.Raised, lift = 5f) else MoBrows(),
-            mouth = when {
-                flying -> MoMouth.Oh(8f)
-                cheering -> MoMouth.Grin(open = 1f)
-                else -> MoMouth.Grin(open = 0.9f)
-            },
-            leftArm = grip,
-            rightArm = grip,
-            armsInFront = true,
-            // He sits on the sled's deck, not on the snow, and his feet hang down its front.
-            legs = MoLegs(MoLeg(lift = -DECK, swing = 8f), MoLeg(lift = -DECK, swing = 8f), sitting = true),
-            // The flame is pressed flat by the speed and only lets go while he is off the ground.
-            sway = idle.sway - 6f * lean,
-            flare = -22f + 3f * wave(t, 0.12f) + 20f * air,
-            squash = -0.05f + 0.05f * air - 0.07f * land,
-            tilt = 6f * lean,
-            offset = Offset(8f * lean, sledY(lean, air) - DECK),
+            mouth = if (flying) MoMouth.Oh(9f) else MoMouth.Grin(open = 1f),
+            leftArm = if (d < 0f) rope else thrown,
+            rightArm = if (d < 0f) thrown else rope,
+            legs = MoLegs(MoLeg(lift = -6f + 10f * air, swing = 5f), MoLeg(lift = -6f + 10f * air, swing = 5f), sitting = true),
+            // The wind of the ride lays his flame back; in the air it lets go of him for a moment.
+            sway = idle.sway - d * (42f + 4f * wave(t, 0.23f) - 22f * air),
+            flare = -8f + 3f * wave(t, 0.12f) + 8f * air,
+            squash = -0.02f + 0.05f * air - 0.07f * land(t, v),
+            tilt = tilt,
+            // Seated square on the sled, which turns under him about the point on the snow below.
+            offset = Offset(SEAT * sin(lean), -SEAT * cos(lean) - height(t, v)),
         )
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) {
-        val lean = lean(t, v)
-        val air = air(t, v)
-        val (sled, sledDark) = v.of(
+        val d = way(v)
+        val middle = Offset(CENTRE, FEET)
+        clipRect(picture.left, picture.top, picture.right, picture.bottom) {
+            hill(t, v, picture)
+            withTransform({
+                translate(0f, -height(t, v))
+                rotate(tilt(t, v), middle)
+                scale(d, 1f, middle)
+            }) { sled(v) }
+            spray(t, v)
+        }
+    }
+
+    private fun DrawScope.hill(t: Float, v: MoVariant, picture: Rect) {
+        val d = way(v)
+        rotate(d * SLOPE, Offset(CENTRE, FEET)) {
+            trees(t, v, picture)
+            val far = picture.width
+            drawRect(MoPropSnow, Offset(CENTRE - far, SNOW_Y), Size(2f * far, FEET))
+            repeat(4) { index ->
+                // The tracks of the hill rushing by, uphill and out of the picture.
+                val along = cycle(t, 0.9f, offset = index * 0.25f)
+                val x = CENTRE + d * far * (0.65f - 1.3f * along)
+                limb(Offset(x, SNOW_Y + 9f + 4f * (index % 2)), Offset(x - d * 34f, SNOW_Y + 9f + 4f * (index % 2)), MoPropSilver, 4f)
+            }
+            for ((at, size) in bumps(v)) {
+                val since = ((beat(t) - at + 0.5f).mod(1f) - 0.5f) * PERIOD
+                val x = CENTRE + d * (132f - SPEED * since)
+                oval(Offset(x, SNOW_Y + 4f), 52f, 20f + 12f * size, MoPropSnow)
+            }
+        }
+    }
+
+    /** The sled from its side, its nose to the right: a runner that curls up in front, and a seat on struts. */
+    private fun DrawScope.sled(v: MoVariant) {
+        val (seat, seatDark) = v.of(
             listOf(MoPropRed to MoPropRedDark, MoPropTeal to MoPropTealDark, MoPropWood to MoPropWoodDark),
             salt = 2,
         )
-        block(Offset(picture.center.x, (414f + picture.bottom) / 2f), picture.width, picture.bottom - 414f, MoPropSnow, corner = 0f)
-        oval(Offset(CENTRE, 426f), 118f * (1f - 0.35f * air), 5f, MoPropShadow)
-        for (s in listOf(-1f, 1f)) {
-            val k = cycle(t, 0.5f)
-            val lead = CENTRE + s * (122f + k * 32f)
-            limb(Offset(lead - s * 20f, 427f), Offset(lead, 427f), MoPropSteel.copy(alpha = 1f - k), 4f)
+        for (strut in listOf(-78f, 0f, 78f)) {
+            limb(Offset(CENTRE + strut, SEAT_Y), Offset(CENTRE + strut, SNOW_Y - 4f), MoPropWoodDark, 9f)
         }
-
-        // The sled hops and leans on exactly the numbers his pose does, so he never slides off it.
-        withTransform({
-            translate(8f * lean, sledY(lean, air))
-            rotate(6f * lean, Offset(CENTRE, FEET))
-        }) {
-            chunk(Offset(CENTRE, 409f), 232f, 26f, sled, sledDark, corner = 10f)
-            for (s in listOf(-1f, 1f)) {
-                val rx = CENTRE + s * 114f
-                curve(Offset(rx, 424f), Offset(rx, 390f), Offset(rx + s * 16f, 384f), MoPropSteel, 12f)
-                drawCircle(MoPropSteel, 7f, Offset(rx + s * 16f, 384f))
-            }
+        val runner = Path().apply {
+            moveTo(CENTRE - 122f, SNOW_Y - 4f)
+            lineTo(CENTRE + 96f, SNOW_Y - 4f)
+            cubicTo(CENTRE + 138f, SNOW_Y - 4f, CENTRE + 154f, SNOW_Y - 26f, CURL.x, CURL.y)
+            cubicTo(CENTRE + 142f, CURL.y - 14f, CENTRE + 126f, CURL.y - 8f, CENTRE + 128f, CURL.y + 6f)
         }
+        val round = Stroke(width = 9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        translate(0f, 3f) { drawPath(runner, MoPropWoodDark, style = round) }
+        drawPath(runner, MoPropGold, style = round)
+        chunk(Offset(CENTRE - 6f, SEAT_Y), 224f, 13f, seat, seatDark, corner = 6f, drop = 5f)
+    }
 
-        val flakes = 9 + v.pick(3, salt = 4)
-        repeat(flakes) { index ->
-            val out = cycle(t, 1.6f, offset = index.toFloat() / flakes)
-            val angle = (-20f + index * 220f / max(flakes - 1, 1)) * PI.toFloat() / 180f
-            val at = Offset(CENTRE, 250f) +
-                Offset(cos(angle) * (60f + out * out * 70f), -sin(angle) * (60f + out * out * 150f))
-            sparkle(at, 5f + 16f * out, 1f, MoPropWhite.copy(alpha = 1f - out * out * out))
+    /** Snow thrown up behind the runner, and a burst of it when the sled comes down again. */
+    private fun DrawScope.spray(t: Float, v: MoVariant) {
+        val d = way(v)
+        val land = land(t, v)
+        val strength = (1f - ease(air(t, v) * 4f)) * (1f + 0.6f * land)
+        repeat(4) { index ->
+            val out = cycle(t, 0.6f, offset = index / 4f)
+            val at = Offset(CENTRE - d * (124f + 30f * out), SNOW_Y - 12f - 26f * out * (1f + land))
+            drawCircle(MoPropSnow, (3f + 7f * out) * (1f - out) * 2.2f * strength, at)
+        }
+    }
+
+    private fun DrawScope.trees(t: Float, v: MoVariant, picture: Rect) {
+        val d = way(v)
+        val count = (picture.width / TREE_GAP).toInt() + 2
+        val loop = count * TREE_GAP
+        repeat(count) { index ->
+            val along = ((index + 0.42f) * TREE_GAP + TREE_SPEED * t).mod(loop)
+            val tall = if (index % 2 == 0) 1f else 0.78f
+            fir(Offset(CENTRE + d * (loop / 2f - along), SNOW_Y + 6f), tall)
+        }
+    }
+
+    private fun DrawScope.fir(foot: Offset, size: Float) {
+        limb(foot, foot - Offset(0f, 24f * size), MoPropWoodDark, 10f * size)
+        for ((up, half) in listOf(18f to 34f, 46f to 27f, 72f to 19f)) {
+            val base = foot.y - up * size
+            shape(MoPropGrass, foot.x - half * size to base, foot.x + half * size to base, foot.x to base - 40f * size)
+            shape(
+                MoPropSnow,
+                foot.x - half * 0.36f * size to base - 25f * size, foot.x + half * 0.36f * size to base - 25f * size,
+                foot.x to base - 40f * size,
+            )
         }
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val d = way(v)
         val rope = v.of(listOf(MoPropCream, MoPropYellow, MoPropSand), salt = 5)
-        for ((hand, s) in listOf(rig.leftHand to -1f, rig.rightHand to 1f)) {
-            // It ends on the rail rather than past it, so the little squash of a landing cannot
-            // pull the rope off the sled.
-            val tip = Offset(CENTRE + s * 124f, 388f)
-            curve(hand, (hand + tip) / 2f + Offset(0f, 14f), tip, rope, 4.5f)
-        }
-        curve(rig.leftHand, (rig.leftHand + rig.rightHand) / 2f + Offset(0f, 14f), rig.rightHand, rope, 4.5f)
+        val hand = if (d < 0f) rig.leftHand else rig.rightHand
+        // The sled lies in the world, turned about the snow under him, and not in his lap.
+        val lean = tilt(t, v) * PI.toFloat() / 180f
+        val curl = Offset(d * (CURL.x - CENTRE), CURL.y - FEET)
+        val turned = Offset(curl.x * cos(lean) - curl.y * sin(lean), curl.x * sin(lean) + curl.y * cos(lean))
+        val nose = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE, FEET - height(t, v)) + turned, rig.body)
+        curve(hand, Offset((hand.x + nose.x) / 2f - d * 6f, nose.y - 4f), nose, rope, 4.5f)
+        grippingMitten(rig, d)
     }
+
+    /** The top of the runner's curl, which is where the rope is tied. */
+    private val CURL = Offset(CENTRE + 148f, SNOW_Y - 38f)
+
+    /** The middle of the seat he sits on. */
+    private const val SEAT_Y = SNOW_Y - 27f
 
     override val ownsTheFloor get() = true
     override val sparkles get() = false

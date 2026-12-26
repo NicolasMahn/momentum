@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
@@ -39,26 +40,26 @@ import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /*
  * More mornings: a flame that is his own kettle, and a flame that gets the sun up by hand.
@@ -67,7 +68,7 @@ import kotlin.math.sqrt
 /** Eased progress of [p] through the window from [from] to [to]: 0 before it, 1 after it. */
 private fun ramp(p: Float, from: Float, to: Float): Float = ease((p - from) / max(to - from, 0.001f))
 
-/** He hugs a mug to his belly to heat it himself, sips when it steams, and warms it up again. */
+/** He hugs a mug to his belly until it boils, sips, finds it cooling, and warms it up again. */
 private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning, intensity = MoIntensity.Mild) {
     private const val PERIOD = 6f
 
@@ -127,7 +128,7 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
             salt = 1,
         )
         val handleSide = if (v.chance(50, salt = 2)) 1f else -1f
-        val steamSide = -handleSide
+        val awaySide = -handleSide
         val c = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, -2f)
         val scale = mugScale(rig.body.kind)
         val width = 62f * scale
@@ -151,31 +152,26 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
             // The tag hangs over the lip and down the outside, away from the handle. Drawn across the
             // mug's face it would read as a label painted on the cup instead of a tea bag.
             val swing = wave(t, 3f) * 1.5f
-            val tag = c + Offset(steamSide * (width * 0.5f + 8f * scale) + swing, -height * 0.12f)
-            limb(rim + Offset(steamSide * width * 0.4f, 0f), tag, MoPropCream, 2.5f)
+            val tag = c + Offset(awaySide * (width * 0.5f + 8f * scale) + swing, -height * 0.12f)
+            limb(rim + Offset(awaySide * width * 0.4f, 0f), tag, MoPropCream, 2.5f)
             block(tag + Offset(0f, 6f * scale), 9f * scale, 11f * scale, MoPropCream, corner = 2f)
         }
 
         grippingMitten(rig, -1f)
         grippingMitten(rig, 1f)
 
-        val count = 2 + v.pick(2, salt = 3)
-        val lifted = sipLift(rig.body.kind) * sip(p)
-        for (index in 0 until count) {
-            // The phase puts the youngest puff just clear of the rim, so t = 0 already shows steam
-            // standing on the mug rather than two clouds that have drifted off beside his head.
-            val rise = cycle(t, 2f, offset = index.toFloat() / count + 0.07f)
-            // A puff leaves the rim, then swings wide of his cheek and climbs beside his face.
-            // Lifting the mug for the sip carries the young puffs with it and leaves the old ones behind.
-            val at = c + Offset(
-                steamSide * (20f + 92f * ease(rise * 2.4f)),
-                -height * 0.52f - 150f * rise + lifted * rise,
-            )
-            // Solid puffs that swell and then shrink away: overlapping circles would show through a fade.
-            // A puff is almost its full width the moment it leaves the rim, so the steam is attached
-            // to the mug rather than a string of specks that only fills out beside his head.
-            val size = (12f + 12f * sqrt(rise)) * min(1f, rise * 12f) * (1f - ramp(rise, 0.62f, 1f))
-            puff(at, size * w, MoPropWhite)
+        // It stands on the mug itself, too short to reach his mouth, and is gone while he sips.
+        val rising = if (rig.body.kind == MoBodyKind.Low) 19f else 30f
+        steam(rim, t, strength = w * (1f - sip(p)), height = rising, strands = 2 + v.pick(2, salt = 3))
+
+        // His flare brings it to the boil, and two puffs get away: they swing wide of his cheek and climb
+        // beside his face, where they are seen against the night.
+        for (index in 0..1) {
+            val boil = ((p - 0.84f).mod(1f) - 0.09f * index) / 0.36f
+            if (boil <= 0f || boil >= 1f) continue
+            val at = rim + Offset(awaySide * (20f + 92f * ease(boil * 2.4f) + 14f * boil), -8f - 135f * boil)
+            val size = (12f + 11f * boil) * (1f - 0.25f * index) * scale
+            fading(ramp(boil, 0f, 0.1f) * (1f - ramp(boil, 0.7f, 1f)), Rect(at, size * 2f)) { puff(at, size, MoPropWhite) }
         }
     }
 
