@@ -15,14 +15,15 @@ internal class MoTrainer(val upper: Color, val trim: Color, val laces: Color = M
 /**
  * One running shoe from the side, the same shoe in every act that shows his.
  *
- * [foot] is the middle of the foot inside it, which is `MoRig.leftFoot` or `rightFoot` when he
- * wears it and [TRAINER_FLOOR] above the floor times [size] when it stands by itself. [toe] is the
- * way the toe points, -1 left and 1 right. On his feet it points outward, as his feet do: his leg
- * comes down inside of the middle of his foot, where the shoe has its ankle. A stride that swings
- * the foot sideways moves the foot twice as far as the leg and takes the leg out of the shoe.
+ * An act puts a pair on his feet with [MoPose.shoes], and the kit draws them where his feet are: they
+ * point where his feet point, turn and tip with them, and his leg always ends in the shoe's ankle.
+ * Call this only for a shoe that stands by itself.
  *
- * [toeUp] lifts the toe by that many degrees with the heel on the floor. [behind] darkens the shoe,
- * from 0 to 1, for the far one of a pair that stands half hidden by the near one.
+ * [foot] is the middle of the foot that would be inside it, [TRAINER_FLOOR] above the floor times
+ * [size]. [toe] is the way the toe points, -1 left and 1 right; in between, the shoe is seen turned
+ * towards the viewer. [toeUp] lifts the toe by that many degrees with the heel on the floor.
+ * [behind] darkens the shoe, from 0 to 1, for the far one of a pair that stands half hidden by the
+ * near one.
  */
 internal fun DrawScope.trainer(
     foot: Offset,

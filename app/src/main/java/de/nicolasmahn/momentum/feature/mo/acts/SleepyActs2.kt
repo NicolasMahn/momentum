@@ -94,16 +94,16 @@ private val shutEye = MoEye(shape = MoEyeShape.Shut)
 private const val STRETCH_OF_FLOOR = 256f
 
 /**
- * The floor passing under someone who heads for [heading] and has come [way] so far, which is the
- * phase of his gait times its length: then a foot stays beside its scratch for as long as it is
- * down. The scratches are thin and never alike, because even dashes are the middle line of a road.
+ * The floor passing under someone who heads for [heading], [moved] so far as [MoAct.floor] has it:
+ * then a foot stays beside its scratch for as long as it is down. The scratches are thin and never
+ * alike, because even dashes are the middle line of a road.
  */
-internal fun DrawScope.passingFloor(way: Float, heading: Float) {
+internal fun DrawScope.passingFloor(moved: Float, heading: Float) {
     val scratches = listOf(0f to 12f, 0.15f to 24f, 0.41f to 9f, 0.52f to 30f, 0.8f to 16f)
     for ((index, scratch) in scratches.withIndex()) {
         val (start, length) = scratch
         // Each one fades in at one edge of the view and out at the other, so none ever pops.
-        val along = cycle(way, STRETCH_OF_FLOOR, offset = start)
+        val along = cycle(-heading * moved, STRETCH_OF_FLOOR, offset = start)
         val from = Offset(CENTRE + heading * STRETCH_OF_FLOOR * (0.5f - along), if (index % 2 == 0) 429f else 425f)
         val alpha = 0.7f * span(along, 0f, 0.12f) * (1f - span(along, 0.88f, 1f))
         limb(from, from - Offset(heading * length, 0f), MoPropGreyDark.copy(alpha = alpha), 3f)
@@ -171,7 +171,9 @@ private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
         mitten(rig, hand, -dir)
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) = passingFloor(phase(t, v) * MoGait.Walk.length, direction(v))
+    override fun floor(t: Float, v: MoVariant) = -direction(v) * phase(t, v) * MoGait.Walk.length
+
+    override fun DrawScope.foreground(t: Float, v: MoVariant) = passingFloor(floor(t, v), direction(v))
 
     override val ownsTheFloor get() = true
 }

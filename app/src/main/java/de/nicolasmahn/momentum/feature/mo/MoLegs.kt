@@ -30,7 +30,10 @@ internal const val FOOTING = 14f
  * One foot in the still world. [at] is its middle, [ankle] where the leg ends in it, [hip] where the
  * leg begins, [toe] the way it points and [angle] how far it is tipped, clockwise in degrees.
  */
-internal class MoFoot(val hip: Offset, val at: Offset, val ankle: Offset, val toe: Float, val angle: Float)
+internal class MoFoot(val hip: Offset, val at: Offset, val ankle: Offset, val toe: Float, val angle: Float, private val sole: MoSole) {
+    /** The edge of its sole in the still world, bare or shod. Where it touches the floor, it stands. */
+    fun sole(): List<Offset> = sole.edge(toe).map { at + it.turnedBy(angle) }
+}
 
 internal class MoStance(val left: MoFoot, val right: MoFoot) {
     val feet get() = listOf(left, right)
@@ -52,7 +55,7 @@ private fun foot(body: MoBody, pose: MoPose, leg: MoLeg, side: Float): MoFoot {
     val roll = -toe * leg.roll
     val sole = if (pose.shoes == null) BARE else SHOD
     val pivot = middle + Offset(toe * if (leg.roll > 0f) -sole.heel else sole.ball, FEET - FOOT_Y)
-    val dips = if (roll == 0f) 0f else (sole.lowest(middle, toe).maxOf { (pivot + (it - pivot).turnedBy(roll)).y } - FEET).coerceAtLeast(0f)
+    val dips = if (roll == 0f) 0f else (sole.edge(toe).maxOf { (pivot + (middle + it - pivot).turnedBy(roll)).y } - FEET).coerceAtLeast(0f)
     // Past his footing he topples, and his feet go over with the rest of him.
     val toppled = pose.tilt - pose.tilt.coerceIn(-FOOTING, FOOTING)
     val between = Offset(CENTRE, FEET)
@@ -64,6 +67,7 @@ private fun foot(body: MoBody, pose: MoPose, leg: MoLeg, side: Float): MoFoot {
         ankle = placed(Offset(middle.x - ahead, middle.y + ANKLE)),
         toe = toe,
         angle = roll + toppled,
+        sole = sole,
     )
 }
 
@@ -112,12 +116,13 @@ private const val FOOT_Y = 413f
 private const val ANKLE = 1f
 
 /** What meets the floor as a foot rolls: how far its [heel] and its [ball] are from its middle, and the [edge] of its sole. */
-private class Sole(val heel: Float, val ball: Float, private val edge: List<Offset>) {
-    fun lowest(middle: Offset, toe: Float) = edge.map { middle + Offset(it.x * toe, it.y) }
+internal class MoSole(val heel: Float, val ball: Float, private val shod: Boolean, private val outline: List<Offset>) {
+    /** Around its middle, for a foot that points to [toe]. A shoe is drawn narrower as it turns to the viewer, a bare foot is not. */
+    fun edge(toe: Float): List<Offset> = if (shod) outline.map { Offset(it.x * toe, it.y) } else outline
 }
 
-private val BARE = Sole(heel = 12f, ball = 10f, List(9) { (it - 4) / 4f }.map { Offset(FOOT_LONG * it, FOOT_HIGH * sqrt(1f - it * it)) })
-private val SHOD = Sole(heel = 22f, ball = 20f, listOf(Offset(-30f, 5f), Offset(-22f, 12f), Offset(24f, 12f), Offset(33f, 9f)))
+private val BARE = MoSole(heel = 12f, ball = 10f, shod = false, List(17) { (it - 8) / 8f }.map { Offset(FOOT_LONG * it, FOOT_HIGH * sqrt(1f - it * it)) })
+private val SHOD = MoSole(heel = 22f, ball = 24f, shod = true, listOf(Offset(-30f, 5f), Offset(-22f, 12f), Offset(24f, 12f), Offset(33f, 9f)))
 
 /** How far each hip is from his middle when he is turned to the side. */
 private const val ONE_BEHIND_THE_OTHER = 9f

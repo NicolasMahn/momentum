@@ -58,6 +58,8 @@ private object MorningJog : MoAct("doing_running_morning_jog", MoOccasion.Doing,
         ).eyes(MoEye(gaze = Offset(HEADING * 0.6f, 0f)))
     }
 
+    override fun floor(t: Float, v: MoVariant) = -HEADING * t / STRIDE * MoGait.Run.length
+
     /** One stride, both feet, in seconds. */
     private const val STRIDE = 0.62f
 

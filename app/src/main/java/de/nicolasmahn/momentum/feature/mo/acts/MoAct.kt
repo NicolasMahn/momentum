@@ -36,6 +36,12 @@ internal abstract class MoAct(
     /** How he holds himself at [t]. Start from `moIdle(t)`. The Husk ignores it: he does not move. */
     abstract fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose
 
+    /**
+     * How far the floor has moved to the right by [t], for a Mo who walks or runs without leaving
+     * his picture. A foot that is down moves with it, and a test holds every act to that.
+     */
+    open fun floor(t: Float, v: MoVariant): Float = 0f
+
     /** The world behind him: floor, furniture, sky. Drawn before Mo, and it does not move with him. */
     open fun DrawScope.world(t: Float, v: MoVariant) {}
 

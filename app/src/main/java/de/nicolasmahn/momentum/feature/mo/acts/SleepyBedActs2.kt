@@ -312,7 +312,9 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
         }
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) = passingFloor(strides(t, v) * Trudge.length, dir(v))
+    override fun floor(t: Float, v: MoVariant) = -dir(v) * strides(t, v) * Trudge.length
+
+    override fun DrawScope.foreground(t: Float, v: MoVariant) = passingFloor(floor(t, v), dir(v))
 
     override val ownsTheFloor get() = true
 }

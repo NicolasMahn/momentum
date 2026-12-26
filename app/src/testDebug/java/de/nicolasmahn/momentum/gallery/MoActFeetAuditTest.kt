@@ -1,18 +1,30 @@
 package de.nicolasmahn.momentum.gallery
 
 import androidx.compose.ui.geometry.Offset
+import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
+import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
+import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoFoot
+import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
+import de.nicolasmahn.momentum.feature.mo.MoPose
+import de.nicolasmahn.momentum.feature.mo.MoTrainer
+import de.nicolasmahn.momentum.feature.mo.ON_HIS_TOES
 import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
+import de.nicolasmahn.momentum.feature.mo.both
+import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.onHisToes
+import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.stance
-import de.nicolasmahn.momentum.feature.mo.turnedBy
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -27,7 +39,8 @@ import org.robolectric.annotation.GraphicsMode
  * with how long it lasts.
  *
  * - `skate`: a foot that stays on the floor slides along it, where it touches it: a foot that rolls
- *   over its heel or its toes does not. The size is how far it gets without a step, in design units.
+ *   over its heel or its toes does not. Where the floor passes under him, [MoAct.floor] says how far.
+ *   The size is how far the foot gets without a step, in design units, however slowly.
  * - `sunk`: a foot is below the floor. The size is how deep.
  * - `hover`: both feet are off the floor and neither he nor they move, for longer than the top of
  *   a hop, so nothing holds him up.
@@ -43,6 +56,34 @@ class MoActFeetAuditTest {
         val findings = MoActBook.flatMap { act -> read(act, listOf(1, 4), step = 1f / 15f) }
         val wrong = findings.filterNot { it.kind == "hover" && offTheFloor.keys.any(it.act.id::startsWith) || it.kind == "stretched" && it.act.id in hipsOutOfSight }
         assertTrue(wrong.joinToString("", prefix = "Look at these with scripts/mo_acts.py film:\n") { it.line() }, wrong.isEmpty())
+    }
+
+    @Test
+    fun aFootThatSlidesIsFound() {
+        val slides = mapOf(
+            "facing us" to skater { copy(offset = Offset(6f * it, 0f)) },
+            "too slowly to notice" to skater { copy(offset = Offset(0.8f * it, 0f)) },
+            "turned the way he goes" to skater { copy(legs = MoLegs(turned = 1f), offset = Offset(6f * it, 0f)) },
+            "on the heels of his shoes" to skater { copy(legs = MoLeg(roll = 18f).both(), shoes = MoTrainer(MoPropTeal, MoPropTealDark), offset = Offset(6f * it, 0f)) },
+            "standing on a floor that passes" to skater(floor = 6f) { this },
+        )
+        for ((how, act) in slides) assertEquals(how, setOf("skate"), read(act, listOf(1), step = 1f / 15f).map { it.kind }.toSet())
+    }
+
+    @Test
+    fun aFootThatStandsOrRollsIsNot() {
+        val stands = mapOf(
+            "standing" to skater { this },
+            "carried by the floor" to skater(floor = 6f) { copy(offset = Offset(6f * it, 0f)) },
+            "up on his toes and down again" to skater { onHisToes(pulse(it, 2f)).let { legs -> copy(legs = legs, hips = Offset(0f, -ON_HIS_TOES * pulse(it, 2f))) } },
+        )
+        for ((how, act) in stands) assertEquals(how, emptySet<String>(), read(act, listOf(1), step = 1f / 15f).map { it.kind }.toSet())
+    }
+
+    private fun skater(floor: Float = 0f, pose: MoPose.(Float) -> MoPose) = object : MoAct("skater", MoOccasion.Idle) {
+        override fun pose(t: Float, v: MoVariant, body: MoBodyKind) = moIdle(t).pose(t)
+
+        override fun floor(t: Float, v: MoVariant) = floor * t
     }
 
     @Test
@@ -75,9 +116,12 @@ class MoActFeetAuditTest {
             val slid = FloatArray(2)
             var hanging = 0f
             var before: List<MoFoot>? = null
+            var floor = act.floor(0f, variant)
             for (frame in 0..(SECONDS / step).toInt()) {
                 val seconds = frame * step
                 val pose = act.pose(seconds, variant, kind)
+                val passed = act.floor(seconds, variant) - floor
+                floor += passed
                 if (pose.legs.sitting) {
                     slid.fill(0f)
                     hanging = 0f
@@ -92,11 +136,9 @@ class MoActFeetAuditTest {
                     if (above > ON_THE_FLOOR) {
                         slid[index] = 0f
                     } else {
-                        val slides = before?.get(index)?.takeIf { FEET - it.lowest() <= ON_THE_FLOOR }?.let { foot.slidesFrom(it) } ?: 0f
+                        val slides = before?.get(index)?.let { foot.slidesFrom(it, passed) } ?: 0f
                         slid[index] += slides
-                        val moving = abs(slides) > MOVING * step
-                        // A run or a treadmill has the floor pass under him, and it is turned to one side for it.
-                        if (moving && abs(slid[index]) > SKATE && abs(pose.legs.turned) < 0.5f) found("skate", seed, seconds, abs(slid[index]), "$name foot")
+                        if (abs(slides) > STANDS && abs(slid[index]) > SKATE) found("skate", seed, seconds, abs(slid[index]), "$name foot")
                     }
                     val leg = (foot.ankle - foot.hip).getDistance()
                     if (leg > LEG && !pose.legs.sitting) found("stretched", seed, seconds, leg, "$name leg")
@@ -111,18 +153,17 @@ class MoActFeetAuditTest {
         return worst.values.map { it.copy(lasts = lasting.getValue(it.kind)) }
     }
 
-    private fun MoFoot.lowest(): Float = at.y + touches().turnedBy(angle).y
+    private fun MoFoot.lowest(): Float = sole().maxOf { it.y }
 
-    /** The spot of an oval foot that is lowest as it is tipped, from its middle and before it is tipped. */
-    private fun MoFoot.touches(): Offset {
-        val down = Offset(0f, 1f).turnedBy(-angle)
-        val reach = Offset(FOOT_LONG * down.x, FOOT_HIGH * down.y).getDistance()
-        return Offset(FOOT_LONG * FOOT_LONG * down.x, FOOT_HIGH * FOOT_HIGH * down.y) / reach
-    }
-
-    /** How far the spot of this foot that is on the floor has moved over it since the foot was [before]. */
-    private fun MoFoot.slidesFrom(before: MoFoot): Float =
-        (at + touches().turnedBy(angle)).x - (before.at + touches().turnedBy(before.angle)).x
+    /**
+     * How far this foot has moved over a floor that has [passed] on since it was [before]: by the
+     * spot of its sole that was on the floor then and is now, and has moved least. The rest of a foot
+     * that rolls moves too, and one that is just landing or leaving is not standing yet.
+     */
+    private fun MoFoot.slidesFrom(before: MoFoot, passed: Float): Float = before.sole().zip(sole())
+        .filter { (was, now) -> FEET - was.y <= ON_THE_FLOOR && FEET - now.y <= ON_THE_FLOOR && abs(now.y - was.y) < LANDS }
+        .map { (was, now) -> now.x - was.x - passed }
+        .minByOrNull(::abs) ?: 0f
 
     private data class Finding(
         val kind: String,
@@ -148,8 +189,10 @@ class MoActFeetAuditTest {
         const val SKATE = 3f
         const val HOVER = 3f
         const val LEG = 60f
-        const val FOOT_LONG = 19f
-        const val FOOT_HIGH = 12f
+
+        // From one moment to the next.
+        const val STANDS = 0.01f
+        const val LANDS = 0.5f
 
         // In seconds.
         const val TOP_OF_A_HOP = 0.1f
