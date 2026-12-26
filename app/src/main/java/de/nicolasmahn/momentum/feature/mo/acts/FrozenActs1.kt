@@ -19,6 +19,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
+import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
@@ -36,6 +37,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
+import de.nicolasmahn.momentum.feature.mo.BOX_WIDTH
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
@@ -120,19 +122,20 @@ private object FrozenFeatherBetweenHisEyes : MoAct("frozen_feather_between_his_e
     private const val LANDS = 2.4f
     private const val LETS_GO = 7f
 
-    /** Between his eyes on every body, and clear of his mouth: they are level within ten units of each other. */
-    private val stuck = Offset(CENTRE - 2f, 282f)
+    /** Between his eyes on every body, whose eyes are level within twenty units of each other, and clear of his mouth. */
+    private val stuck = Offset(CENTRE - 2f, 283f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = frozenRest(body).copy(
         leftEye = MoEye(gaze = Offset(1.1f, 0.1f), iris = 0.6f),
         rightEye = MoEye(gaze = Offset(-1.1f, 0.1f), iris = 0.6f),
         brows = MoBrows(MoBrowKind.Raised, lift = 4f),
-        mouth = MoMouth.Wavy,
+        mouth = MoMouth.Oh(size = 5f),
     )
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
+        // Bright ones only, and no red: a white feather between two white eyes is a nose, a red one a cut.
         val (vane, quill) = v.of(
-            listOf(MoPropSnow to MoPropGreyDark, MoPropCream to MoPropWood, MoPropPink to MoPropPinkDark),
+            listOf(MoPropPink to MoPropPinkDark, MoPropPurple to MoPropPurpleDark, MoPropOrange to MoPropRed),
             salt = 1,
         )
         val dir = v.side(salt = 2)
@@ -150,7 +153,8 @@ private object FrozenFeatherBetweenHisEyes : MoAct("frozen_feather_between_his_e
             p < LETS_GO -> stuck to rest + 3f * wave(t, 0.5f) * pulse(p - LANDS, (LETS_GO - LANDS) / 2f)
             else -> {
                 val fall = (p - LETS_GO) / (PERIOD - LETS_GO)
-                val rock = sin(fall * TAU) * fall
+                // Straight down until it is past his eyes, or it hides the one it swings to.
+                val rock = sin(fall * TAU) * ease((fall - 0.55f) / 0.3f)
                 Offset(stuck.x + dir * 40f * rock, lerp(stuck.y, FEET - 34f, fall * fall)) to rest + dir * 40f * rock
             }
         }
@@ -163,7 +167,8 @@ private object FrozenFeatherBetweenHisEyes : MoAct("frozen_feather_between_his_e
 
 /** A feather with its quill down: a pointed vane, split twice, and a shaft that shows past the end of it. */
 private fun DrawScope.feather(at: Offset, degrees: Float, vane: Color, quill: Color) {
-    withTransform({ translate(at.x, at.y); rotate(degrees, Offset.Zero) }) {
+    // Small enough to fit between his eyes and stop short of his mouth.
+    withTransform({ translate(at.x, at.y); rotate(degrees, Offset.Zero); scale(0.74f, 0.74f, Offset.Zero) }) {
         val plume = Path().apply {
             moveTo(6f, -46f)
             quadraticTo(-17f, -32f, -15f, -6f)
@@ -589,14 +594,15 @@ private object FrozenNorthernLights : MoAct("frozen_northern_lights", MoOccasion
     override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) {
         val (first, second) = v.of(listOf(MoPropTeal to MoPropGreen, MoPropPurple to MoPropPink, MoPropMint to MoPropSky), salt = 1)
         val drift = v.side(salt = 3)
-        // Blazing's block reaches almost to the top of the picture. The smaller he is, the more sky there is to fill.
-        val sky = ease((picture.width - WIDEST_ICE) / WIDEST_ICE)
-        val curtain = lerp(34f, 96f, sky)
-        val gap = lerp(30f, 104f, sky)
-        val top = picture.top + lerp(40f, 122f, sky)
-        curtain(t, picture, hem = top, curtain, k = 0f, drift, first)
-        curtain(t, picture, hem = top + gap, curtain * 0.85f, k = 2.1f, -drift, second)
-        if (v.chance(50, salt = 2)) curtain(t, picture, hem = top + 1.9f * gap, curtain * 0.6f, k = 4f, drift, first.copy(alpha = 0.6f))
+        // Blazing's block reaches almost to the top of the picture. The smaller he is, the more sky
+        // there is to fill, and the ribbons grow with it. They stay above his flame on every body.
+        val sky = ((picture.width - BOX_WIDTH) / 180f).coerceIn(0f, 1f)
+        val size = lerp(1f, 2.3f, sky)
+        val top = picture.top + lerp(18f, 92f, sky)
+        val gap = lerp(30f, 88f, sky)
+        ribbon(t, picture, base = top, size, k = 0f, drift, first)
+        ribbon(t, picture, base = top + gap, size * 0.85f, k = 2.1f, -drift, second)
+        if (sky > 0.5f && v.chance(50, salt = 2)) ribbon(t, picture, base = top + 1.9f * gap, size * 0.6f, k = 4f, drift, first.copy(alpha = 0.6f))
         val skipped = if (v.chance(50, salt = 6)) -1 else v.pick(stars.size, salt = 4)
         stars.forEachIndexed { index, place ->
             if (index == skipped) return@forEachIndexed
@@ -607,32 +613,34 @@ private object FrozenNorthernLights : MoAct("frozen_northern_lights", MoOccasion
     }
 
     /**
-     * One curtain of light across the whole picture: a bright waving [hem], and above it the light
-     * standing up in rays, fainter the higher it goes. Without the rays it is a wave of water. The
-     * rays sink into the hem at both ends, so it ends of its own accord and is not cut off.
+     * One broad band of light that waves, swells and narrows, and runs out in a point at either end
+     * of the sky, with a faint curtain standing up from it. The curtain rises and falls slowly: with
+     * a row of sharp rays it is a sound wave.
      */
-    private fun DrawScope.curtain(t: Float, picture: Rect, hem: Float, height: Float, k: Float, drift: Float, colour: Color) {
-        val swing = height * 0.26f
-        fun y(x: Float) = hem + swing * sin(x / 52f + drift * TAU * t / 9f + k) + swing * 0.4f * sin(x / 21f - drift * TAU * t / 14f + k)
-        val thick = height * 0.16f
-        val ends = picture.left + thick / 2f to picture.right - thick / 2f
-        fun ray(x: Float): Float {
-            val end = ease(min(x - ends.first, ends.second - x) / 36f)
-            return height * end * (0.62f + 0.22f * sin(x / 13f + k + TAU * t / 7f) + 0.16f * sin(x / 5.3f - TAU * t / 11f))
+    private fun DrawScope.ribbon(t: Float, picture: Rect, base: Float, size: Float, k: Float, drift: Float, colour: Color) {
+        val stretch = picture.width / BOX_WIDTH
+        fun edge(x: Float, phase: Float): Float {
+            val along = (x - picture.left) / stretch
+            return base + size * (9f * sin(along / 40f + drift * TAU * t / 6f + k + phase) + 4f * sin(along / 17f - drift * TAU * t / 12f + phase))
         }
-        val steps = (picture.width / 4f).toInt()
-        val xs = List(steps + 1) { lerp(ends.first, ends.second, it / steps.toFloat()) }
-        for ((share, alpha) in listOf(1f to 0.3f, 0.5f to 0.4f)) {
-            val light = Path().apply {
-                moveTo(xs.first(), y(xs.first()))
-                xs.forEach { lineTo(it, y(it) - ray(it) * share) }
-                xs.asReversed().forEach { lineTo(it, y(it)) }
-                close()
-            }
-            drawPath(light, colour.copy(alpha = colour.alpha * alpha))
+        fun taper(x: Float) = ease(min(x - picture.left, picture.right - x) / (70f * stretch))
+        fun curtain(x: Float) = size * taper(x) * (22f + 8f * sin((x - picture.left) / stretch / 24f + k - drift * TAU * t / 9f))
+        val xs = List(STEPS + 1) { lerp(picture.left, picture.right, it / STEPS.toFloat()) }
+        fun band(from: (Float) -> Float, to: (Float) -> Float) = Path().apply {
+            moveTo(xs.first(), from(xs.first()))
+            xs.forEach { lineTo(it, from(it)) }
+            xs.asReversed().forEach { lineTo(it, to(it)) }
+            close()
         }
-        polyline(colour, thick, xs.map { Offset(it, y(it)) })
+        val lower = { x: Float -> edge(x, 0.9f * taper(x)) + 24f * size * taper(x) }
+        for ((share, alpha) in listOf(1f to 0.16f, 0.5f to 0.2f)) {
+            drawPath(band({ edge(it, 0f) - share * curtain(it) }, lower), colour.copy(alpha = colour.alpha * alpha))
+        }
+        drawPath(band({ edge(it, 0f) }, lower), colour.copy(alpha = colour.alpha * 0.85f))
     }
+
+    /** How finely the ribbons are drawn: fewer points and their waves have corners. */
+    private const val STEPS = 48
 
     override val sparkles get() = false
 }

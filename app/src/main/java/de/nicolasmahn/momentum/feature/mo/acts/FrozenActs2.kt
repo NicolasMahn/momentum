@@ -89,11 +89,24 @@ private object FrozenCocoaForLater : MoAct(
             val surface = Offset(-8f, -56f)
             oval(surface, 24f, 8f, MoPropCream)
             oval(surface, 20.5f, 5.8f, MoPropBrown)
+            if (v.chance(40, salt = 5)) straw(surface + Offset(9f, 0f))
             for (index in 0 until marshmallows) {
                 val bob = wave(t + index * 0.7f, 2.4f) * 1.2f
                 chunk(surface + Offset((index - (marshmallows - 1) / 2f) * 14f, -4f + bob), 11f, 9f, MoPropWhite, MoPropSilver, corner = 4f, drop = 2f)
             }
             steam(surface + Offset(0f, -10f), t, height = 52f, strands = 2 + v.pick(2, salt = 4))
+        }
+    }
+
+    /** A striped straw, leaning away from him: they even thought of that. */
+    private fun DrawScope.straw(foot: Offset) {
+        val top = foot + Offset(13f, -40f)
+        limb(foot, top, MoPropWhite, 7f)
+        val along = (top - foot) / (top - foot).getDistance()
+        val across = Offset(-along.y, along.x) * 2f
+        for (share in listOf(0.3f, 0.56f, 0.82f)) {
+            val at = foot + (top - foot) * share
+            limb(at - across, at + across, MoPropRed, 4.5f)
         }
     }
 
