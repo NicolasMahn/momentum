@@ -2,12 +2,10 @@ package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
@@ -17,6 +15,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropLeaf
@@ -33,6 +32,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
+import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
@@ -69,12 +69,14 @@ import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
+import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.quadTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -497,85 +499,76 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
     override val sparkles get() = false
 }
 
-/** He shows off a paper chain with no link missing: a tug to prove it holds, then a fond look down at it. */
-private object TheUnbrokenChain : MoAct("proud_the_unbroken_chain", MoOccasion.Proud, intensity = MoIntensity.Mild) {
-    private fun tug(t: Float, v: MoVariant): Float {
-        // The offsets put the peak of the first tug on t = 0 and the second one 1.2 s later.
-        val first = twitch(t, 4.2f, beat = 1.2f, offset = 0.6f / 4.2f)
-        val second = if (v.chance(35, salt = 3)) 0.6f * twitch(t, 4.2f, beat = 0.8f, offset = (0.6f - 1.4f) / 4.2f) else 0f
-        return max(first, second)
-    }
+/** He shows off his calendar with every single day ticked: he goes through them once more, one by one, and it is still true. */
+private object EveryDayTicked : MoAct("proud_every_day_ticked", MoOccasion.Proud, intensity = MoIntensity.Mild) {
+    private const val PERIOD = 5.6f
+    private const val COLUMNS = 7
+    private const val DAYS = 2 * COLUMNS
+
+    // Seconds into the loop: he starts counting, and he is through.
+    private const val COUNTS = 1.5f
+    private const val THROUGH = 3.9f
+
+    private const val WIDE = 144f
+    private const val TALL = 60f
+    private const val STEP = 19f
+
+    private fun seconds(t: Float) = cycle(t, PERIOD, offset = 0.3f / PERIOD) * PERIOD
+
+    /** The day he is at, as a number that runs through all of them. */
+    private fun day(sec: Float) = (sec - COUNTS) / (THROUGH - COUNTS) * DAYS
+
+    private fun counting(sec: Float) = track(sec, COUNTS - 0.3f to 0f, COUNTS to 1f, THROUGH to 1f, THROUGH + 0.25f to 0f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val g = tug(t, v)
-        val showing = ramp(g, 0.1f, 0.4f)
-        val eye = MoEye(gaze = Offset(0f, 0.9f * (1f - showing)))
-        // Held up past his sides and strung across his belly like a garland: lower down, or behind his
-        // mittens, it is a belt or a hoop round his waist.
-        val arm = MoArm(Offset(22f + 10f * g, -4f + 24f * g), bend = 0.3f)
+        val sec = seconds(t)
+        val counting = counting(sec)
+        val showing = 1f - counting
+        val along = (day(sec).coerceIn(0f, DAYS - 0.01f) % COLUMNS) / COLUMNS
+        val hold = MoArm(Offset(if (body == MoBodyKind.Low) -21f else -14f, 47f - 5f * showing), bend = 0.3f)
         val idle = moIdle(t)
         return idle.copy(
-            leftEye = eye,
-            rightEye = eye,
-            brows = if (g >= 0.2f) MoBrows(MoBrowKind.Raised, lift = 3f * g) else MoBrows(),
-            mouth = if (g >= 0.2f) MoMouth.Grin(0.7f) else MoMouth.Smile(15f, 12f),
-            leftArm = arm,
-            rightArm = arm,
+            brows = if (showing > 0.5f) MoBrows(MoBrowKind.Raised, lift = 4f * showing) else MoBrows(),
+            mouth = if (showing > 0.5f) MoMouth.Beam else MoMouth.Smile(15f, 12f),
+            leftArm = hold,
+            rightArm = hold,
             armsInFront = true,
             tilt = 1.5f * wave(t, 3.2f),
-            squash = idle.squash + 0.02f * g,
-            flare = 6f * g,
-        )
+            squash = idle.squash + 0.02f * showing,
+            flare = 6f * showing,
+        ).eyes(MoEye(gaze = Offset((along * 1.4f - 0.7f) * counting, 0.95f * counting)))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val g = tug(t, v)
-        val colours = v.of(
-            listOf(
-                listOf(MoPropPink, MoPropSky, MoPropYellow),
-                listOf(MoPropPurple, MoPropGreen, MoPropCream),
-                listOf(MoPropTeal, MoPropPink, MoPropCream),
-                listOf(MoPropBlue, MoPropGreen, MoPropPink),
-            ),
+        val sec = seconds(t)
+        val (ink, ledge) = v.of(
+            listOf(MoPropTeal to MoPropTealDark, MoPropBlue to MoPropBlueDark, MoPropPurple to MoPropPurpleDark, MoPropGreen to MoPropGreenDark),
             salt = 1,
         )
-        val links = 11 + 2 * v.pick(2, salt = 2)
-        val left = rig.leftHand + Offset(0f, 4f)
-        val right = rig.rightHand + Offset(0f, 4f)
-        val lowest = Offset(CENTRE + 3f * wave(t, 3.2f), rig.mouth.y + mix(60f, 50f, g))
-        val control = lowest * 2f - (left + right) / 2f
-        val spacing = 1.08f * (right - left).getDistance() / (links - 1)
-
-        // Every second loop is turned across the one before it. It passes in front of its neighbours'
-        // upper edge and behind their lower one, which is what hooks them into each other.
-        for (pass in 0..2) {
-            for (index in 0 until links) {
-                val across = index % 2 == 1
-                if (across != (pass == 1)) continue
-                val u = index.toFloat() / (links - 1)
-                val at = quad(left, control, right, u)
-                val tangent = lerp(control - left, right - control, u)
-                rotate(atan2(tangent.y, tangent.x) * 180f / PI.toFloat(), at) {
-                    loop(at, spacing, across, colours[index % colours.size], half = pass)
+        val page = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, 10f)
+        val top = page.y - TALL / 2f
+        // The low body has less room between his mouth and the floor.
+        val size = if (rig.body.kind == MoBodyKind.Low) 0.9f else 1f
+        withTransform({ scale(size, size, page) }) {
+            chunk(page, WIDE, TALL, MoPropCream, MoPropSand, corner = 6f)
+            // The coloured head and the two rings it hangs from are what makes a sheet of boxes a calendar.
+            block(Offset(page.x, top + 5f), WIDE, 15f, v.of(listOf(MoPropRed, MoPropPink), salt = 2), corner = 5f)
+            for (side in listOf(-1f, 1f)) limb(Offset(page.x + side * 46f, top - 4f), Offset(page.x + side * 46f, top + 5f), MoPropSilver, 6f)
+            for (index in 0 until DAYS) {
+                val at = Offset(page.x + (index % COLUMNS - (COLUMNS - 1) / 2f) * STEP, top + 24f + (index / COLUMNS) * STEP)
+                val since = day(sec) - index
+                val pop = if (since in 0f..1.6f) sin(since / 1.6f * PI.toFloat()) else 0f
+                withTransform({ scale(1f + 0.3f * pop, 1f + 0.3f * pop, at) }) {
+                    block(at, 16f, 16f, if (pop > 0f) ink else ledge, corner = 4f)
+                    polyline(MoPropWhite, 3.2f, listOf(at + Offset(-4.2f, 0.4f), at + Offset(-1.2f, 3.6f), at + Offset(4.4f, -3.4f)))
                 }
             }
         }
         grippingMitten(rig, -1f)
         grippingMitten(rig, 1f)
-        if (g > 0f) sparkle(lowest, 20f, g, MoPropWhite)
+        val glint = (sec - THROUGH) / 0.8f
+        if (glint in 0f..1f) sparkle(Offset(page.x + WIDE / 2f - 12f, top + 2f), 24f * sin(glint * PI.toFloat()), 1f, MoPropWhite)
     }
-
-    /** One loop of paper: the inside of the strip shows as a darker line along the band. */
-    private fun DrawScope.loop(at: Offset, spacing: Float, across: Boolean, colour: Color, half: Int) {
-        val radius = if (across) Offset(spacing * 0.46f, spacing * 0.62f) else Offset(spacing * 0.86f, spacing * 0.5f)
-        val corner = at - radius
-        val size = Size(radius.x * 2f, radius.y * 2f)
-        val band = Stroke(7f)
-        if (across) drawOval(colour, corner, size, style = band)
-        else drawArc(colour, if (half == 0) 0f else 180f, 181f, false, corner, size, style = band)
-    }
-
-    override val sparkles get() = false
 }
 
 /** He holds the hero pose of the gold statue of himself on its column, and keeps peeking to check it. */
@@ -693,6 +686,6 @@ internal val proudActs2: List<MoAct> = listOf(
     TheLimpFlag,
     CurtainCall,
     FlexingUpTheFlame,
-    TheUnbrokenChain,
+    EveryDayTicked,
     PosingLikeHisStatue,
 )

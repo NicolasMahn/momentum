@@ -1,8 +1,10 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -20,10 +22,10 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropNavy
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
-import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
+import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
@@ -42,25 +44,29 @@ import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.quadTo
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 /*
  * A task with the book motif is open, third helping: a pet rock, a yo-yo he cannot work, a spider that has moved in,
- * and a reminder bow whose reason is long gone.
+ * and a book that will not switch on.
  */
 
 private fun radians(degrees: Float) = degrees * PI.toFloat() / 180f
@@ -330,65 +336,103 @@ private object LodgerInHisTip : MoAct("dumb_lodger_in_his_tip", MoOccasion.Dumb,
     }
 }
 
-/** A task with the book motif is open: he taps his chin over the reminder bow on his mitten, then asks us what it was for. */
-private object TheBowHeTied : MoAct("dumb_the_bow_he_tied", MoOccasion.Dumb, intensity = MoIntensity.Mild) {
+/** A task with the book motif is open: he points the television remote at it, and it will not start. */
+private object RemoteForTheBook : MoAct("dumb_remote_for_the_book", MoOccasion.Dumb, intensity = MoIntensity.Mild) {
+    private const val PERIOD = 7.2f
+    private const val PRESS = 0.6f
+    private const val AGAIN = 3.2f
+    private const val ASIDE = 24f
+    private const val BOOK_WIDE = 56f
+    private const val BOOK_TALL = 70f
+
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
-    private fun asking(t: Float, v: MoVariant): Float {
-        val p = cycle(t, 5.6f, offset = 0.04f)
-        return ease((p - 0.6f) / 0.06f) * (1f - ease((p - v.between(0.82f, 0.94f, salt = 4)) / 0.06f))
+    // The first frame is in the middle of a press.
+    private fun seconds(t: Float) = cycle(t, PERIOD, offset = 0.25f / PERIOD) * PERIOD
+
+    /** How far into a press he is, or null between them: three, and two more after the shake. */
+    private fun press(sec: Float): Float? = when (sec) {
+        in 0f..3 * PRESS -> (sec / PRESS).mod(1f)
+        in AGAIN..AGAIN + 2 * PRESS -> ((sec - AGAIN) / PRESS).mod(1f)
+        else -> null
     }
 
+    private fun shaking(sec: Float) = track(sec, 1.9f to 0f, 2.1f to 1f, 2.8f to 1f, 3.1f to 0f)
+
+    private fun asking(sec: Float) = track(sec, 4.5f to 0f, 4.9f to 1f, 6.7f to 1f, 7.1f to 0f)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val p = cycle(t, 5.6f, offset = 0.04f)
-        val ask = asking(t, v)
-        val taps = 2 + v.pick(3, salt = 3)
-        val tap = if (p < 0.6f) abs(sin(p / 0.6f * taps * PI.toFloat())) else 0f
-        val bowArm = MoArm(Offset(30f, -56f - 5f * ask), bend = 0.6f)
+        val s = side(v)
+        val sec = seconds(t)
+        val ask = asking(sec)
+        val shake = shaking(sec)
+        val push = press(sec)?.let { sin(it * PI.toFloat()) } ?: 0f
+        val aiming = Offset(28f + 4f * push, -60f + 6f * push)
+        val remoteArm = MoArm(aiming + Offset(0f, -10f * shake + 7f * shake * wave(t, 0.17f)), bend = 0.5f, inFront = true)
         // On the belly flame beside his mouth, where an arm in his own colour still shows.
-        val chinArm = MoArm(Offset(-56f + 3f * tap, 13f - 7f * tap), bend = 0.6f)
-        val eye = MoEye(
-            gaze = Offset(side(v) * 0.9f, -0.25f) * (1f - ask),
-            scale = 1f + 0.06f * ask,
-            iris = 0.7f + 0.1f * ask,
-        )
+        val tap = abs(sin((sec - 4.9f) / 1.8f * 3f * PI.toFloat()))
+        val chinArm = MoArm(lerp(MoArm.Down.reach, Offset(-56f + 3f * tap, 13f - 7f * tap), ask), bend = 0.1f + 0.5f * ask, inFront = true, warm = ask)
+        val atTheBook = Offset(s * 0.9f, 0.55f)
+        val atTheRemote = Offset(s * 0.95f, -0.25f)
         return moIdle(t, energy = 0.8f).copy(
-            leftEye = eye,
-            rightEye = eye,
-            // It is on the tip of his tongue: he screws up his whole face to get at it.
-            brows = MoBrows(MoBrowKind.Worried, lift = 5f * ask, skew = 6f * (1f - ask)),
-            mouth = if (ask < 0.5f) MoMouth.Pout else MoMouth.Oh(6f),
-            leftArm = if (side(v) < 0f) bowArm else chinArm,
-            rightArm = if (side(v) > 0f) bowArm else chinArm,
-            armsInFront = true,
-            tilt = side(v) * 3f * (1f - ask),
-        )
+            // It must be the batteries: he screws up his whole face over it, and then he asks us.
+            brows = if (ask > 0.5f) MoBrows(MoBrowKind.Worried, lift = 5f) else MoBrows(MoBrowKind.Flat, skew = 6f),
+            mouth = if (ask > 0.5f) MoMouth.Oh(6f) else MoMouth.Pout,
+            leftArm = if (s < 0f) remoteArm else chinArm,
+            rightArm = if (s < 0f) chinArm else remoteArm,
+            tilt = s * (3f * (1f - ask) + 1.5f * push),
+            offset = Offset(-s * ASIDE, 0f),
+        ).eyes(MoEye(gaze = lerp(lerp(atTheBook, atTheRemote, shake), Offset.Zero, ask), scale = 1f + 0.06f * ask, iris = 0.7f + 0.1f * ask))
+    }
+
+    override fun DrawScope.world(t: Float, v: MoVariant) {
+        val s = side(v)
+        // It stands there and faces him like a television.
+        val (cover, ledge) = v.of(BookColours, salt = 1)
+        val book = Offset(CENTRE + s * 122f, FEET - BOOK_TALL / 2f)
+        floorShadow(book.x, BOOK_WIDE / 2f + 6f, MoPropShadow)
+        block(book + Offset(6f, 0f), BOOK_WIDE, BOOK_TALL, ledge, corner = 5f)
+        block(book + Offset(4f, 0f), BOOK_WIDE - 2f, BOOK_TALL - 7f, MoPropCream, corner = 3f)
+        block(book, BOOK_WIDE, BOOK_TALL, cover, corner = 5f)
+        block(book + Offset(-BOOK_WIDE / 2f + 6f, 0f), 12f, BOOK_TALL, ledge, corner = 5f)
+        block(book + Offset(6f, -14f), 28f, 16f, MoPropCream, corner = 3f)
+        limb(book + Offset(14f, BOOK_TALL / 2f - 12f), book + Offset(14f, BOOK_TALL / 2f + 1f), v.of(listOf(MoPropYellow, MoPropPink), salt = 4), 7f)
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        // Never red, which would be lost on his mitten.
-        val (ribbon, knot) = v.of(
-            listOf(MoPropGreen to MoPropGreenDark, MoPropPink to MoPropPinkDark, MoPropBlue to MoPropBlueDark, MoPropPurple to MoPropPurpleDark),
-            salt = 1,
-        )
-        val hand = if (side(v) > 0f) rig.rightHand else rig.leftHand
-        // Round the wrist, just under the mitten: below his tip and beside his face, hiding neither.
-        val k = hand + Offset(side(v) * 1f, 17f)
-        limb(k + Offset(-9f, 0f), k + Offset(9f, 0f), knot, 8f)
-        for (loop in listOf(-1f, 1f)) {
-            curve(k, k + Offset(loop * 4f, 12f), k + Offset(loop * 11f, 24f), ribbon, 5.5f)
-            // Open loops: filled ones make a butterfly of it.
-            withTransform({ rotate(-loop * 22f, k) }) {
-                drawOval(ribbon, k + Offset(if (loop < 0f) -26f else 2f, -8f), Size(24f, 16f), style = Stroke(5.5f))
+        val s = side(v)
+        val sec = seconds(t)
+        val hand = if (s > 0f) rig.rightHand else rig.leftHand
+        // Pointed down at the book, and held level while he looks at it and while he asks.
+        val down = 58f * (1f - max(0.8f * shaking(sec), asking(sec)))
+        withTransform({ rotate(s * down, hand); scale(0.95f, 0.95f, hand) }) {
+            remote(hand + Offset(s * 24f, 0f), s, v.of(RemoteColours, salt = 3))
+            press(sec)?.let { pressed ->
+                val front = hand + Offset(s * 57f, 0f)
+                for (index in 0..1) {
+                    val out = 6f + 16f * pressed + 11f * index
+                    val arc = Rect(front - Offset(s * 6f, 0f), out)
+                    val strength = sin(pressed * PI.toFloat())
+                    drawArc(MoPropSky.copy(alpha = strength), if (s > 0f) -42f else 138f, 84f, false, arc.topLeft, arc.size, style = Stroke(4.5f, cap = StrokeCap.Round))
+                }
             }
         }
-        drawCircle(knot, 6.5f, k)
+        grippingMitten(rig, s)
     }
+
+    override val ownsTheFloor get() = true
 }
+
+private val BookColours = listOf(
+    MoPropGreen to MoPropGreenDark,
+    MoPropPurple to MoPropPurpleDark,
+    MoPropBlue to MoPropBlueDark,
+    MoPropRed to MoPropRedDark,
+)
 
 internal val dumbActs3: List<MoAct> = listOf(
     WalkingTheRock,
     YoYoSpell,
     LodgerInHisTip,
-    TheBowHeTied,
+    RemoteForTheBook,
 )

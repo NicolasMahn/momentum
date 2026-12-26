@@ -7,25 +7,17 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
-import de.nicolasmahn.momentum.core.ui.theme.MoPropNavy
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
-import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSnow
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
@@ -48,9 +40,7 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
-import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
@@ -61,6 +51,7 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
@@ -72,20 +63,6 @@ import kotlin.math.sin
  * in seconds along one loop: track() reads a value off a list of keyframes, and reachTo() keeps a
  * mitten on a thing that stands still while the rest of him leans, stretches and trembles.
  */
-
-/** The value at [x] along eased keyframes of (position, value); flat before the first and after the last. */
-private fun track(x: Float, vararg keys: Pair<Float, Float>): Float {
-    if (x <= keys.first().first) return keys.first().second
-    for (index in 1 until keys.size) {
-        val (to, toValue) = keys[index]
-        if (x <= to) {
-            val (from, fromValue) = keys[index - 1]
-            val span = to - from
-            return if (span <= 0f) toValue else fromValue + (toValue - fromValue) * ease((x - from) / span)
-        }
-    }
-    return keys.last().second
-}
 
 private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
 
@@ -234,16 +211,8 @@ private object DumbbellStaysDown : MoAct("lazy_dumbbell_stays_down", MoOccasion.
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val bar = bar(v)
-        val (plate, ledge) = v.of(
-            listOf(MoPropRed to MoPropRedDark, MoPropBlue to MoPropBlueDark, MoPropPurple to MoPropPurpleDark, MoPropGreen to MoPropGreenDark),
-            salt = 2,
-        )
         floorShadow(bar.x, 48f, MoPropShadow)
-        block(bar, 96f, 11f, MoPropSteel, corner = 5.5f)
-        for (end in listOf(-1f, 1f)) {
-            if (v.chance(50, salt = 3)) chunk(bar + Offset(end * 41f, 0f), 12f, 38f, plate, ledge, corner = 5f)
-            chunk(bar + Offset(end * 26f, 0f), 18f, 55f, plate, ledge, corner = 7f)
-        }
+        dumbbell(bar, v.of(DumbbellColours, salt = 2), double = v.chance(50, salt = 3))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -342,18 +311,7 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
         val s = side(v)
         val remote = remote(v)
         floorShadow(remote.x, 32f, MoPropShadow)
-        // Seen from above, so its face shows: the power button, the ring to steer with, small keys and
-        // the coloured ones under them are what tells a remote from any other box with lights on it.
-        val (case, key) = v.of(listOf(MoPropGreyDark to MoPropSilver, MoPropSilver to MoPropCharcoal, MoPropCream to MoPropNavy), salt = 3)
-        chunk(remote, 62f, 28f, case, if (case == MoPropGreyDark) MoPropCharcoal else MoPropSteel, corner = 10f, drop = 4f)
-        val face = remote - Offset(0f, 2f)
-        drawCircle(MoPropRed, 4.5f, face + Offset(s * 24f, -5f))
-        drawCircle(key, 9f, face + Offset(s * 8f, 0f))
-        drawCircle(case, 4f, face + Offset(s * 8f, 0f))
-        for ((column, bright) in listOf(MoPropGreen, MoPropYellow, MoPropSky).withIndex()) {
-            block(face + Offset(s * (-7f - column * 8f), -5f), 5f, 5f, key, corner = 2f)
-            block(face + Offset(s * (-7f - column * 8f), 5f), 6f, 6f, bright, corner = 2f)
-        }
+        remote(remote, s, v.of(RemoteColours, salt = 3))
     }
 
     override val ownsTheFloor get() = true

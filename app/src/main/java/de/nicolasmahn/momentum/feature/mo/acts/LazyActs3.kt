@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.util.lerp
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
@@ -16,16 +15,12 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
-import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
-import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
@@ -45,16 +40,19 @@ import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
+import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -327,80 +325,75 @@ private object SideBendNap : MoAct("lazy_side_bend_nap", MoOccasion.Lazy) {
     }
 }
 
-/** Balloons tied to his kettlebell do the lifting; he only rests a mitten on the handle, sleepily satisfied that this counts. */
+/** Balloons tied to his dumbbell do the lifting; he rests a mitten on it, satisfied that this counts, and lets go to yawn. */
 private object BalloonSpotter : MoAct("lazy_balloon_spotter", MoOccasion.Lazy, intensity = MoIntensity.Mild) {
     private val balloons = listOf(MoPropPink, MoPropTeal, MoPropSky, MoPropYellow)
-    private val bells = listOf(
-        Triple(MoPropGreyDark, MoPropCharcoal, MoPropGrey),
-        Triple(MoPropRed, MoPropRedDark, MoPropOrange),
-        Triple(MoPropBlue, MoPropBlueDark, MoPropSky),
-    )
-    private const val ASIDE = 24f
+    private const val ASIDE = 26f
+    private const val BOB = 3.6f
 
-    private fun bellSide(v: MoVariant) = side(v.chance(50, salt = 2))
+    /** Where the strings are tied: past the plates, so it is the dumbbell that hangs from them and not his hand. */
+    private const val END = 43f
 
-    private fun bell(t: Float, v: MoVariant) = Offset(CENTRE + bellSide(v) * 126f, FEET - 29f - 30f * ease(bob(t)))
+    private fun dumbbellSide(v: MoVariant) = side(v.chance(50, salt = 2))
 
-    /** The top of its handle, which his mitten goes up and down with and the balloons are tied to. */
-    private fun handle(t: Float, v: MoVariant) = bell(t, v) + Offset(0f, -40f)
+    /** The middle of the bar, which his mitten goes up and down with. */
+    private fun bar(t: Float, v: MoVariant) = Offset(CENTRE + dumbbellSide(v) * 110f, FEET - 48f - 32f * ease(bob(t)))
 
     /** The one driver of the scene, already halfway up when the loop starts. */
-    private fun bob(t: Float) = pulse(t + 0.9f, 3.6f)
+    private fun bob(t: Float) = pulse(t + 0.9f, BOB)
+
+    /** Every second time it is up he takes his mitten off it, and it stays where it is. */
+    private fun yawning(t: Float) = track(cycle(t + 0.9f, 2f * BOB) * 2f * BOB, 4.6f to 0f, 5.1f to 1f, 6.2f to 1f, 6.5f to 0f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val s = bellSide(v)
+        val s = dumbbellSide(v)
         val bob = bob(t)
+        val yawn = yawning(t)
         val shape = MoBodies.of(body)
         val shoulder = Offset(CENTRE - s * ASIDE + s * shape.shoulderHalf, shape.shoulderY)
-        val held = handle(t, v) - shoulder
-        val carrying = MoArm(Offset(held.x * s, held.y), bend = 0.2f)
+        val onTheBar = bar(t, v) + Offset(0f, -4f) - shoulder
+        val carrying = MoArm(lerp(Offset(onTheBar.x * s, onTheBar.y), Offset(26f, -44f), yawn), bend = 0.2f + 0.4f * yawn)
         return moIdle(t, energy = 0.5f).copy(
             brows = if (bob > 0.6f) MoBrows(MoBrowKind.Raised, lift = 3f * bob) else MoBrows(),
-            mouth = MoMouth.Smile(width = 14f, depth = 11f),
+            mouth = if (yawn > 0.3f) MoMouth.Yawn(open = 0.75f * yawn) else MoMouth.Smile(width = 14f, depth = 11f),
             leftArm = if (s < 0f) carrying else MoArm.Hip,
             rightArm = if (s < 0f) MoArm.Hip else carrying,
             offset = Offset(-s * ASIDE, 0f),
-        ).eyes(MoEye(lidDrop = 0.45f, gaze = Offset(s * 0.8f, 0.4f - 0.9f * bob)))
+        ).eyes(MoEye(lidDrop = 0.45f + 0.4f * yawn, gaze = Offset(s * 0.8f, 0.4f - 0.9f * bob)))
     }
 
-    private fun DrawScope.balloon(at: Offset, size: Float, colour: Color, handle: Offset, slack: Float, s: Float) {
+    private fun DrawScope.balloon(at: Offset, size: Float, colour: Color, tied: Offset, slack: Float, s: Float) {
         val knot = at + Offset(0f, 34f * size + 3f)
-        val middle = (handle + knot) / 2f
-        curve(handle, middle + Offset(s * 14f * slack, 0f), knot, MoPropWhite, 2.5f)
+        val middle = (tied + knot) / 2f
+        curve(tied, middle + Offset(s * 14f * slack, 0f), knot, MoPropWhite, 2.5f)
         shape(colour, knot.x to knot.y - 4f, knot.x - 4f to knot.y + 3f, knot.x + 4f to knot.y + 3f)
         oval(at, 27f * size, 34f * size, colour)
         oval(at + Offset(-11f * size, -15f * size), 6f * size, 9f * size, MoPropWhite.copy(alpha = 0.8f))
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        val s = bellSide(v)
-        val (bell, dark, mark) = v.of(bells, salt = 4)
+        val s = dumbbellSide(v)
         val main = v.pick(balloons.size, salt = 1)
-        val lift = ease(bob(t))
-        val bellAt = bell(t, v)
-        val handle = handle(t, v)
-        floorShadow(bellAt.x, 30f - 10f * lift, MoPropShadow)
+        val bar = bar(t, v)
+        val outer = bar + Offset(s * END, 0f)
+        val inner = bar + Offset(-s * END, 0f)
+        floorShadow(bar.x, 44f - 12f * ease(bob(t)), MoPropShadow)
 
-        // A bunch, not a toy: one balloon on a kettlebell looks like the balloon is what is being held down.
+        // A bunch, not a toy: one balloon on a dumbbell looks like the balloon is what is being held down.
         if (v.chance(50, salt = 3)) {
             val late = bob(t - 0.6f)
-            balloon(Offset(bellAt.x - s * 26f + 2f * wave(t, 4.7f), 170f - 22f * late), 0.7f, balloons[(main + 2) % balloons.size], handle, 1f - late, s)
+            balloon(Offset(bar.x - s * 2f + 2f * wave(t, 4.7f), 92f - 24f * late), 0.7f, balloons[(main + 2) % balloons.size], inner, 1f - late, s)
         }
         val late = bob(t - 0.4f)
-        balloon(Offset(bellAt.x - s * 16f + 2f * wave(t, 4.3f), 118f - 26f * late), 0.8f, balloons[(main + 1) % balloons.size], handle, 1f - late, s)
-        balloon(Offset(bellAt.x + s * 4f + 2f * wave(t, 5.1f), 186f - 28f * bob(t)), 0.95f, balloons[main], handle, 1f - bob(t), s)
+        balloon(Offset(bar.x - s * 24f + 2f * wave(t, 4.3f), 158f - 26f * late), 0.8f, balloons[(main + 1) % balloons.size], inner, 1f - late, s)
+        balloon(Offset(bar.x + s * 21f + 2f * wave(t, 5.1f), 194f - 28f * bob(t)), 0.9f, balloons[main], outer, 1f - bob(t), s)
+    }
 
-        rotate(-s * 4f * lift, handle) {
-            // A round loop, which is what tells a kettlebell from a padlock at thumbnail size.
-            val loop = (0..10).map { step ->
-                val angle = PI.toFloat() * (1f - step / 10f)
-                handle + Offset(16f * cos(angle), 10f - 12f * sin(angle))
-            }
-            polyline(MoPropSteel, 8f, listOf(handle + Offset(-14f, 22f)) + loop + listOf(handle + Offset(14f, 22f)))
-            drawCircle(dark, 24f, bellAt + Offset(0f, 3f))
-            drawCircle(bell, 24f, bellAt)
-            drawCircle(mark, 8f, bellAt)
-        }
+    // Over his arm, which would hide half of it. He neither leans nor hops here, so it hangs still.
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val s = dumbbellSide(v)
+        dumbbell(bar(t, v) + Offset(s * ASIDE, 0f), v.of(DumbbellColours, salt = 4), double = false)
+        grippingMitten(rig, s)
     }
 
     override val ownsTheFloor get() = true

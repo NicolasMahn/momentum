@@ -926,6 +926,20 @@ internal fun ease(x: Float): Float {
     return c * c * (3f - 2f * c)
 }
 
+/** The value at [x] along eased keyframes of (position, value); flat before the first and after the last. */
+internal fun track(x: Float, vararg keys: Pair<Float, Float>): Float {
+    if (x <= keys.first().first) return keys.first().second
+    for (index in 1 until keys.size) {
+        val (to, toValue) = keys[index]
+        if (x <= to) {
+            val (from, fromValue) = keys[index - 1]
+            val span = to - from
+            return if (span <= 0f) toValue else fromValue + (toValue - fromValue) * ease((x - from) / span)
+        }
+    }
+    return keys.last().second
+}
+
 /** 0 to 1 and back to 0 over [period] seconds, eased: a breath, a bounce, a glow. */
 internal fun pulse(t: Float, period: Float): Float = 0.5f - 0.5f * cos(t / period * 2f * PI.toFloat())
 

@@ -15,6 +15,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
+import de.nicolasmahn.momentum.core.ui.theme.MoPropNavy
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
@@ -47,20 +48,19 @@ import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.block
-import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
-import kotlin.math.cos
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -363,10 +363,9 @@ private object FrozenDoNotWakeThePup : MoAct("frozen_do_not_wake_the_pup", MoOcc
     override val sparkles get() = false
 }
 
-/** His block has a handle on it and a penguin sweeps the ice ahead of him: he is a curling stone, mid-whee. */
-private object FrozenCurlingStone : MoAct("frozen_curling_stone", MoOccasion.Frozen, AllBodies) {
-    private const val BURST = 3.2f
-    private const val SWEEPING = 2.2f
+/** A penguin has found the best sled on the ice: it lies on its belly on top of his block, and off they go, whee. */
+private object FrozenPenguinSled : MoAct("frozen_penguin_sled", MoOccasion.Frozen, AllBodies) {
+    private const val STRIDE = 1.6f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = v.side()
@@ -393,7 +392,7 @@ private object FrozenCurlingStone : MoAct("frozen_curling_stone", MoOccasion.Fro
         val scratches = 5 + v.pick(2, salt = 4)
         val length = picture.width / scratches * 0.5f
         for (index in 0 until scratches) {
-            val x = picture.left - length + (picture.width + 2f * length) * (index / scratches.toFloat() - s * cycle(t, BURST / 2f)).mod(1f)
+            val x = picture.left - length + (picture.width + 2f * length) * (index / scratches.toFloat() - s * cycle(t, STRIDE)).mod(1f)
             val y = FEET - 2f + (index % 2) * 5f
             val from = max(x - length / 2f, picture.left + 2f)
             val to = min(x + length / 2f, picture.right - 2f)
@@ -403,26 +402,14 @@ private object FrozenCurlingStone : MoAct("frozen_curling_stone", MoOccasion.Fro
 
     override fun DrawScope.atIce(t: Float, v: MoVariant, ice: Rect) {
         val s = v.side()
-        val (colour, ledge) = v.of(listOf(MoPropRed to MoPropRedDark, MoPropYellow to MoPropYellowDark, MoPropTeal to MoPropTealDark), salt = 2)
-        val belly = if (v.chance(50, salt = 5)) MoPropWhite else MoPropCream
-        val stroke = v.between(0.32f, 0.48f, salt = 3)
-        handle(Offset(ice.center.x, ice.top), s, colour, ledge)
         speedLines(t, ice, behind = -s)
-
-        val burst = cycle(t, BURST, offset = 0.6f / BURST) * BURST
-        val working = if (burst < SWEEPING) ease(burst / 0.3f) * ease((SWEEPING - burst) / 0.3f) else 0f
-        val sweep = cos(burst / stroke * TAU) * working
-        besideTheIce(ice, s, half = 44f) {
-            // Between bursts it looks back at its stone and rests on its broom.
-            penguin(t, sweep, glance = 1f - working, belly, colour, ledge)
-        }
-    }
-
-    /** The handle every curling stone has, on top of the block. */
-    private fun DrawScope.handle(at: Offset, s: Float, colour: Color, ledge: Color) {
-        chunk(at + Offset(0f, -2f), 74f, 13f, colour, ledge, corner = 6f)
-        for ((tone, drop) in listOf(ledge to 4f, colour to 0f)) {
-            polyline(tone, 11f, listOf(Offset(-s * 20f, -6f), Offset(-s * 18f, -30f), Offset(s * 30f, -30f)).map { at + it + Offset(0f, drop) })
+        val size = TALLEST_ICE / ice.height
+        withTransform({ translate(ice.center.x, ice.top + 1f); scale(s * size, size, Offset.Zero) }) {
+            penguin(
+                t,
+                belly = if (v.chance(50, salt = 5)) MoPropWhite else MoPropCream,
+                scarf = v.of(listOf(MoPropRed to MoPropRedDark, MoPropYellow to MoPropYellowDark, MoPropTeal to MoPropTealDark), salt = 2),
+            )
         }
     }
 
@@ -443,32 +430,29 @@ private object FrozenCurlingStone : MoAct("frozen_curling_stone", MoOccasion.Fro
         }
     }
 
-    private fun DrawScope.penguin(t: Float, sweep: Float, glance: Float, belly: Color, colour: Color, ledge: Color) {
-        oval(Offset(6f, 0f), 34f, 5f, MoPropShadow)
-        val brush = Offset(-26f + 12f * sweep, -8f)
-        val grip = Offset(-3f + 6f * sweep, -38f)
-        for ((index, dx) in listOf(6f, 26f).withIndex()) {
-            val lift = 6f * max(0f, wave(t + index * 0.16f, 0.32f)) * (1f - glance)
-            oval(Offset(dx - 4f, -4f - lift), 12f, 6f, MoPropOrange)
-        }
-        withTransform({ rotate(-8f, Offset(16f, 0f)) }) {
-            block(Offset(17f, -43f), 46f, 78f, MoPropBlueDark, corner = 23f)
-            oval(Offset(10f, -34f), 16f, 27f, belly)
-            oval(Offset(7f, -64f), 12f, 11f, belly)
-            val eye = Offset(6f, -66f)
-            drawCircle(MoPropInk, 4.6f, eye)
-            drawCircle(MoPropWhite, 1.7f, eye + Offset(-1.5f + 1f * glance, -1.8f))
-            triangle(MoPropOrange, Offset(-4f, -65f), Offset(-19f, -58f), Offset(-3f, -53f))
-        }
-        // The broom stands on the ice in front of the penguin, with its bristles down.
-        limb(grip + Offset(6f, -9f), brush + Offset(0f, -7f), MoPropWood, 6f)
-        block(brush + Offset(0f, 4f), 38f, 10f, MoPropCream, corner = 2f)
-        for (dx in listOf(-10f, 0f, 10f)) limb(brush + Offset(dx, 2f), brush + Offset(dx, 7f), MoPropSand, 2f)
-        chunk(brush + Offset(0f, -4f), 40f, 10f, colour, ledge, corner = 4f, drop = 3f)
-        limb(Offset(26f, -48f), grip, MoPropBlueDark, 13f)
-        for (index in 0..1) {
-            val fly = cycle(t, 0.4f, offset = index * 0.5f)
-            drawCircle(MoPropWhite.copy(alpha = (1f - fly) * (1f - glance)), 4f, brush + Offset(-16f - fly * 14f, -4f - fly * 18f))
+    /** On its belly with its beak to the right, on a floor at y = 0. */
+    private fun DrawScope.penguin(t: Float, belly: Color, scarf: Pair<Color, Color>) {
+        val bump = 1.5f * abs(wave(t, 0.4f))
+        withTransform({ translate(0f, -bump) }) {
+            // It kicks now and then, for more speed.
+            val kick = twitch(t, 2.4f, beat = 0.9f)
+            for (index in 0..1) {
+                val up = 7f * kick * max(0f, wave(t + index * 0.15f, 0.3f))
+                limb(Offset(-44f, -12f), Offset(-59f, -8f - index * 8f - up), MoPropOrange, 8f)
+            }
+            block(Offset(-8f, -14f), 86f, 28f, MoPropBlueDark, corner = 14f)
+            block(Offset(-1f, -5f), 74f, 10f, belly, corner = 5f)
+            // A flipper laid back along its side, as they do on a slide.
+            limb(Offset(13f, -14f), Offset(-17f, -17f - 3f * wave(t, 0.8f)), MoPropNavy, 10f)
+            drawCircle(MoPropBlueDark, 17f, Offset(41f, -21f))
+            oval(Offset(46f, -18f), 11f, 10f, belly)
+            triangle(MoPropOrange, Offset(54f, -24f), Offset(66f, -18f), Offset(54f, -13f))
+            curve(Offset(41f, -22f), Offset(45.5f, -29f), Offset(50f, -22f), MoPropInk, 3.4f)
+            // The end of the scarf streams out behind it, over its back.
+            val (cloth, fold) = scarf
+            val flap = 4f * wave(t, 0.5f)
+            curve(Offset(24f, -28f), Offset(2f, -37f - flap), Offset(-26f, -33f + flap), fold, 9f)
+            limb(Offset(24f, -30f), Offset(27f, -4f), cloth, 10f)
         }
     }
 
@@ -649,7 +633,7 @@ internal val frozenActs1: List<MoAct> = listOf(
     FrozenFeatherBetweenHisEyes,
     FrozenCubLicksTheIce,
     FrozenDoNotWakeThePup,
-    FrozenCurlingStone,
+    FrozenPenguinSled,
     FrozenStaringContest,
     FrozenNorthernLights,
 )
