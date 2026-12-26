@@ -1,0 +1,112 @@
+package de.nicolasmahn.momentum.feature.mo
+
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import de.nicolasmahn.momentum.core.ui.theme.MoHuskLedge
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/*
+ * His legs and feet. The rest of him leans, stretches and shakes; his feet belong to the floor. So
+ * a foot is placed in the still world first, and the leg is drawn from his hip to it afterwards.
+ */
+
+/** How far he can lean with both feet flat on the floor, in degrees. */
+internal const val FOOTING = 14f
+
+/**
+ * One foot in the still world. [at] is its middle, [ankle] where the leg ends in it, [hip] where the
+ * leg begins, [toe] the way it points and [angle] how far it is tipped, clockwise in degrees.
+ */
+internal class MoFoot(val hip: Offset, val at: Offset, val ankle: Offset, val toe: Float, val angle: Float)
+
+internal class MoStance(val left: MoFoot, val right: MoFoot) {
+    val feet get() = listOf(left, right)
+}
+
+internal fun stance(body: MoBody, pose: MoPose) = MoStance(foot(body, pose, pose.legs.left, -1f), foot(body, pose, pose.legs.right, 1f))
+
+private fun foot(body: MoBody, pose: MoPose, leg: MoLeg, side: Float): MoFoot {
+    val turned = pose.legs.turned
+    val toe = leg.toe ?: (side + (turned - side) * abs(turned))
+    val standing = (if (side < 0f) body.leftLegX else body.rightLegX) + LEG / 2f
+    val hipX = standing + (CENTRE + side * ONE_BEHIND_THE_OTHER - standing) * abs(turned)
+    val outward = if (side < 0f) body.leftFootX - standing else body.rightFootX - standing
+    // Outward is as far as his body has it; any other way the toes point, the foot goes with them.
+    val ahead = if (toe == side) outward else abs(outward) * toe
+    val middle = Offset(hipX + side * leg.swing + ahead + if (pose.legs.sitting) side * APART_SITTING else 0f, FOOT_Y - leg.lift + if (pose.legs.sitting) 1f else 0f)
+
+    // The foot tips about its heel or its ball, whichever is on the floor, and never through the floor.
+    val roll = -toe * leg.roll
+    val sole = if (pose.shoes == null) BARE else SHOD
+    val pivot = middle + Offset(toe * if (leg.roll > 0f) -sole.heel else sole.ball, FEET - FOOT_Y)
+    val dips = if (roll == 0f) 0f else (sole.lowest(middle, toe).maxOf { (pivot + (it - pivot).turnedBy(roll)).y } - FEET).coerceAtLeast(0f)
+    // Past his footing he topples, and his feet go over with the rest of him.
+    val toppled = pose.tilt - pose.tilt.coerceIn(-FOOTING, FOOTING)
+    val between = Offset(CENTRE, FEET)
+    fun placed(point: Offset) = between + (pivot + (point - pivot).turnedBy(roll) - between).turnedBy(toppled) + pose.offset - Offset(0f, dips)
+
+    return MoFoot(
+        hip = pose.toWorld(Offset(hipX, body.legTop), body),
+        at = placed(middle),
+        ankle = placed(Offset(middle.x - ahead, middle.y + ANKLE)),
+        toe = toe,
+        angle = roll + toppled,
+    )
+}
+
+/** Both legs and what he wears on his feet. Turned to one side, the far leg is behind the near one and darker. */
+internal fun DrawScope.legs(stance: MoStance, pose: MoPose, palette: MoPalette) {
+    val turned = pose.legs.turned
+    val far = if (turned > 0f) stance.right else stance.left
+    for (foot in if (turned > 0f) stance.feet.reversed() else stance.feet) {
+        val behind = foot === far && abs(turned) > 0.5f
+        val colour = when {
+            !behind -> palette.feet
+            palette.feet == palette.limb -> palette.limbLedge
+            else -> MoHuskLedge
+        }
+        val along = foot.ankle - foot.hip
+        withTransform({ rotate(atan2(-along.x, along.y) * 180f / PI.toFloat(), foot.hip) }) {
+            drawRoundRect(colour, foot.hip - Offset(LEG / 2f, 0f), Size(LEG, along.getDistance()), CornerRadius(8f))
+        }
+        withTransform({ rotate(foot.angle, foot.at) }) {
+            oval(foot.at, FOOT_LONG, FOOT_HIGH, colour)
+            pose.shoes?.let { trainer(foot.at, foot.toe, it, behind = behind) }
+        }
+    }
+}
+
+internal fun Offset.turnedBy(degrees: Float): Offset {
+    val angle = degrees * PI.toFloat() / 180f
+    return Offset(x * cos(angle) - y * sin(angle), x * sin(angle) + y * cos(angle))
+}
+
+private const val LEG = 30f
+private const val FOOT_LONG = 19f
+private const val FOOT_HIGH = 12f
+
+/** The middle of a foot flat on the floor. */
+private const val FOOT_Y = 413f
+
+/** From the middle of his foot down to where the leg ends inside it. */
+private const val ANKLE = 1f
+
+/** What meets the floor as a foot rolls: how far its [heel] and its [ball] are from its middle, and the [edge] of its sole. */
+private class Sole(val heel: Float, val ball: Float, private val edge: List<Offset>) {
+    fun lowest(middle: Offset, toe: Float) = edge.map { middle + Offset(it.x * toe, it.y) }
+}
+
+private val BARE = Sole(heel = 12f, ball = 10f, List(9) { (it - 4) / 4f }.map { Offset(FOOT_LONG * it, FOOT_HIGH * sqrt(1f - it * it)) })
+private val SHOD = Sole(heel = 22f, ball = 20f, listOf(Offset(-30f, 5f), Offset(-22f, 12f), Offset(24f, 12f), Offset(33f, 9f)))
+
+/** How far each hip is from his middle when he is turned to the side. */
+private const val ONE_BEHIND_THE_OTHER = 9f
+private const val APART_SITTING = 6f

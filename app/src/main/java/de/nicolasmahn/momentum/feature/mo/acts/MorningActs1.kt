@@ -580,13 +580,6 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
             val brow = Offset(CENTRE + outside * (76f + fly * 26f), rig.body.eyeY - 78f - fly * 30f)
             drop(brow, 7f * ease(fly / 0.12f), MoPropWater.copy(alpha = (1f - fly * fly) * effort))
         }
-        // The kit moves a swung leg only half as far as its foot, so this joins the two again.
-        val leg = leg(foot(h, v))
-        if (leg.lift > 0f) {
-            val hip = Offset((if (d < 0f) rig.body.leftLegX else rig.body.rightLegX) + 15f + d * leg.swing / 2f, 403f - leg.lift)
-            limb(hip, if (d < 0f) rig.leftFoot else rig.rightFoot, rig.palette.feet, 22f)
-        }
-
         // The tap itself: a spark right where the toes meet the mitten, which is also what keeps the
         // two orange shapes apart. With two taps the foot dips away in the middle, and the spark
         // goes out and comes back with it.

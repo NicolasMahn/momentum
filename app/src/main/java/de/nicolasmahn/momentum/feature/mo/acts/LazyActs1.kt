@@ -40,6 +40,8 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTrainer
+import de.nicolasmahn.momentum.feature.mo.TRAINER_FLOOR
 import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -52,6 +54,7 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.track
+import de.nicolasmahn.momentum.feature.mo.trainer
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
@@ -236,9 +239,6 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
     // How far his body is lowered onto the floor.
     private const val SLUMP = 14f
 
-    // Where the kit puts the middle of a foot that stands on the floor.
-    private const val FOOT_Y = 413f
-
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) -1f else 1f
 
     private fun remote(v: MoVariant) = Offset(CENTRE + side(v) * 124f, FEET - 13f)
@@ -259,10 +259,11 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
         val tilt = s * 10f * lean
         // He sits off to the far side, so the reach toward the remote has room to be a reach, and low
         // enough for his base to rest on the floor: feet hovering under him would read as standing.
-        val offset = Offset(-s * 48f, SLUMP)
+        val offset = Offset(-s * 48f, 0f)
+        val hips = Offset(0f, SLUMP)
         // Half a mitten and a bit: always short of the remote, by a different amount each day.
         val short = 29f + 12.5f + v.between(8f, 16f, salt = 4)
-        val floor = reachTo(remote(v) + Offset(-s * short, -1f - lift), s, shape, tilt, squash, offset)
+        val floor = reachTo(remote(v) + Offset(-s * short, -1f - lift), s, shape, tilt, squash, offset + hips)
         val reaching = mix(MoArm.Down, MoArm(floor, bend = 0.05f), lean)
         val hanging = MoArm(Offset(2f, 40f), bend = 0.1f)
         val pleading = sec > 3.5f && sec < 5.1f
@@ -288,23 +289,12 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
             },
             leftArm = if (s < 0f) reaching else hanging,
             rightArm = if (s < 0f) hanging else reaching,
-            legs = MoLegs(planted(-1f, shape, tilt, squash), planted(1f, shape, tilt, squash)),
+            legs = MoLegs(MoLeg(swing = 34f), MoLeg(swing = 34f)),
             squash = squash,
             tilt = tilt,
             offset = offset,
+            hips = hips,
         )
-    }
-
-    /**
-     * A foot splayed out to [side] that stays flat on the floor: the slump and the lean would otherwise
-     * push the foot he leans over through the floor and swing the other one into the air.
-     */
-    private fun planted(side: Float, body: MoBody, tilt: Float, squash: Float): MoLeg {
-        val swing = 34f
-        val out = (if (side < 0f) body.leftFootX else body.rightFootX) + side * swing - CENTRE
-        val angle = tilt * PI.toFloat() / 180f
-        val above = (FEET - FOOT_Y + SLUMP + out * (1f - squash / 2f) * sin(angle)) / cos(angle) / (1f + squash)
-        return MoLeg(lift = above - (FEET - FOOT_Y), swing = swing)
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {

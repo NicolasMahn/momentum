@@ -99,9 +99,6 @@ private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasio
             },
             leftArm = if (s > 0f) MoArm.Hip else near,
             rightArm = if (s > 0f) near else MoArm.Hip,
-            // The lean turns about the middle of his feet, so one foot reaches down and the other
-            // tucks up to keep both on the floor.
-            legs = MoLegs(MoLeg(lift = -s * 4.7f * bent), MoLeg(lift = s * 5f * bent)),
             tilt = s * LEAN * bent,
             squash = wave(t, 3.2f) * 0.014f - 0.04f * bent,
         )

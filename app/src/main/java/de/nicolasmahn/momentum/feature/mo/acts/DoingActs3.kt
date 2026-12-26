@@ -18,11 +18,11 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
-import de.nicolasmahn.momentum.feature.mo.MoLeg
-import de.nicolasmahn.momentum.feature.mo.MoLegs
+import de.nicolasmahn.momentum.feature.mo.MoGait
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTrainer
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
@@ -33,32 +33,34 @@ import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.abs
 
-/** He jogs on the spot in his trainers, fists pumping. */
+/** He runs on the spot in his trainers, the way his flame leans back from, fists pumping. */
 private object MorningJog : MoAct("doing_running_morning_jog", MoOccasion.Doing, saveAct = MoSaveAct.Running) {
     override val forASession get() = true
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val step = wave(t + 0.13f, 0.68f)
-        // He jogs on the spot. His knees come up and his feet stay where they are, so each leg
-        // stays over the ankle of its shoe.
-        fun leg(phase: Float) = MoLeg(lift = 18f * phase.coerceAtLeast(0f), swing = STANCE)
-        // One fist comes across his chest as the other swings out behind him.
-        fun fist(phase: Float) = MoArm(Offset(17f - 27f * phase, -4f - 14f * phase), bend = 0.6f, inFront = true)
+        val phase = t / STRIDE
+        // Elbows bent, one fist comes up in front as the other goes down behind. He is turned to the
+        // side, so for the near arm the front is across his belly and for the far one ahead of him.
+        fun fist(side: Float, ahead: Offset, behind: Offset) =
+            MoArm(lerp(behind, ahead, 0.5f + 0.5f * MoGait.Run.arm(phase, side)), bend = 0.65f, inFront = side != HEADING)
         return moIdle(t, 1.15f).copy(
-            legs = MoLegs(leg(step), leg(-step)),
-            leftArm = fist(-step),
-            rightArm = fist(step),
-            offset = Offset(0f, -1f - 3f * (1f - abs(step))),
-            tilt = -2f + 1.2f * step,
+            legs = MoGait.Run.legs(phase, HEADING),
+            hips = MoGait.Run.hips(phase),
+            leftArm = fist(-1f, ahead = Offset(24f, -26f), behind = Offset(-6f, 22f)),
+            rightArm = fist(1f, ahead = Offset(-44f, -10f), behind = Offset(16f, 20f)),
+            facing = HEADING * 0.8f,
+            tilt = HEADING * 6f,
+            sway = 16f + 6f * wave(t, STRIDE / 2f),
             mouth = MoMouth.Grin(open = 0.48f, tongue = false),
-        ).eyes(MoEye(gaze = Offset(-0.6f, 0f)))
+            shoes = v.of(Trainers),
+        ).eyes(MoEye(gaze = Offset(HEADING * 0.6f, 0f)))
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val trainers = v.of(Trainers)
-        trainer(rig.leftFoot, toe = -1f, trainers)
-        trainer(rig.rightFoot, toe = 1f, trainers)
-    }
+    /** One stride, both feet, in seconds. */
+    private const val STRIDE = 0.62f
+
+    // His tip leans to the right by nature. Running left, it streams out behind him.
+    private const val HEADING = -1f
 }
 
 private val Trainers = listOf(
@@ -66,9 +68,6 @@ private val Trainers = listOf(
     MoTrainer(MoPropTeal, MoPropTealDark),
     MoTrainer(MoPropPurple, MoPropPurpleDark),
 )
-
-/** How far each foot stands out from under him while he jogs. */
-private const val STANCE = 6f
 
 /**
  * The dumbbell that stays on the floor while he is lazy goes up with one hand, and he lets you see

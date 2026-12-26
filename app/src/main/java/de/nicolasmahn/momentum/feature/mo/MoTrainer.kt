@@ -1,4 +1,4 @@
-package de.nicolasmahn.momentum.feature.mo.acts
+package de.nicolasmahn.momentum.feature.mo
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
-import de.nicolasmahn.momentum.feature.mo.limb
 
 /** The colours of a pair of running shoes: the upper, the darker leather around it, and the laces. */
 internal class MoTrainer(val upper: Color, val trim: Color, val laces: Color = MoPropCream)

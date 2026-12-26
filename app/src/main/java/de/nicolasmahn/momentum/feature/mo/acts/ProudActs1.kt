@@ -607,7 +607,6 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
             u < 0.62f -> MoEye(gaze = Offset(0f, 0.1f))
             else -> MoEye(gaze = Offset(side * 0.8f, 0.5f))
         }
-        val planted = MoLeg(lift = 0.55f * tilt.coerceAtLeast(0f))
         val farLeg = MoLeg(lift = 14f * tipping, swing = -8f + 16f * tipping)
         return moIdle(t).copy(
             leftEye = eye,
@@ -625,7 +624,7 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
             },
             leftArm = if (side < 0f) leaning else other,
             rightArm = if (side < 0f) other else leaning,
-            legs = if (side < 0f) MoLegs(planted, farLeg) else MoLegs(farLeg, planted),
+            legs = if (side < 0f) MoLegs(right = farLeg) else MoLegs(left = farLeg),
             tilt = side * tilt,
             offset = Offset(-side * ASIDE, 0f),
             blinks = u <= 0f || u >= 0.4f,

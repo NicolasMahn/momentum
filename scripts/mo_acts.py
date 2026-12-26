@@ -13,6 +13,9 @@ pictures. These are drawn by the app's own code, run in a unit test with real gr
                                                   one stretch of an act, frame by frame
     scripts/mo_acts.py film idle_nap --close face --frames 4
                                                   the same, with his face filling each cell
+    scripts/mo_acts.py film idle_nap --close body --frames 32
+                                                  his feet through the whole loop
+    scripts/mo_acts.py video idle_nap             the act as a video, for a person to watch
     scripts/mo_acts.py classic                    his looks without an act: plain, angry, frozen,
                                                   thriving and neglected
     scripts/mo_acts.py film doing_brushing --from 0 --to 0.4 --frames 8 --close face
@@ -20,10 +23,13 @@ pictures. These are drawn by the app's own code, run in a unit test with real gr
     scripts/mo_acts.py audit                      measure every act: what leaves his box, what jumps
     scripts/mo_acts.py poses                      read every act's poses: hands hidden behind him,
                                                   hands on his face
+    scripts/mo_acts.py feet                       read where every act puts his feet: feet that
+                                                  slide, sink or hang in the air
 
 A sheet shows eight moments (0 to 8.1 s): the top row in the act's brightest state in one variant,
-the bottom row in its dimmest state in another. A film has one row per state the act plays in,
-unless `--state` names one. Every cell is his 320 x 432 box and is cut off at its edge, as the
+the bottom row in its dimmest state in another. A film shows each state the act plays in, unless
+`--state` names one, in rows of eight; close-ups come in rows of four, and from nine frames on in
+rows of eight at half size. Every cell is his 320 x 432 box and is cut off at its edge, as the
 widget's picture is.
 
 An act chooses things by the day: a shape, a colour, how many, which side. A sheet shows two such
@@ -52,6 +58,10 @@ picture of each `still`, `overflow` and `pop` beside it. A finding is a place to
 `on-mouth` (his arms are in front and one lies on his face), `flip` (his arms jump between behind and
 in front while over his body) and `long` (an arm longer than he can reach).
 
+`feet` takes a minute and writes `feet.tsv` in the same way: `skate` (a foot slides along the floor
+without a step), `sunk` (a foot below the floor), `hover` (both feet off the floor while nothing
+moves) and `stretched` (a leg longer than he has).
+
 Pictures land in `app/build/mo-acts/<command>/` unless `--out` names another directory.
 """
 
@@ -66,11 +76,13 @@ TESTS = {
     "moments": "MoMomentRenderTest",
     "sheets": "MoActRenderTest.sheets",
     "film": "MoActRenderTest.film",
+    "video": "MoActRenderTest.video",
     "variants": "MoActRenderTest.variants",
     "classic": "MoActRenderTest.classic",
     "kit": "MoActRenderTest.kit",
     "audit": "MoActAuditTest",
     "poses": "MoActPoseAuditTest",
+    "feet": "MoActFeetAuditTest",
 }
 
 
@@ -134,6 +146,13 @@ def main():
     close_up(film)
     sore_mouth(film)
 
+    video = command("video", "the act as a video, brightest state beside dimmest; needs ffmpeg")
+    video.add_argument("ids", nargs="+", help="id prefixes")
+    stretch(video, end=8.0, frames=240)
+    video.add_argument("--seed", type=int, default=1, help="the variant; sheets show 1 above and 7 below")
+    close_up(video)
+    sore_mouth(video)
+
     classic = command("classic", "his looks without an act")
     classic.add_argument("ids", nargs="*", help="name prefixes, such as plain or teeth; all sets without one")
     stretch(classic, end=None, frames=8)
@@ -148,14 +167,17 @@ def main():
     poses = command("poses", "read every act's poses: hands hidden behind him, hands on his face")
     poses.add_argument("ids", nargs="*", help="id prefixes; all acts without one")
 
+    feet = command("feet", "read where every act puts his feet: feet that slide, sink or hang in the air")
+    feet.add_argument("ids", nargs="*", help="id prefixes; all acts without one")
+
     args = parser.parse_args()
     properties = {"only": ",".join(args.ids), "close": getattr(args, "close", None), "teeth": getattr(args, "teeth", None)}
     if args.command == "moments":
         if args.step_ms < 16 or args.step_ms % 16:
             parser.error("--step-ms must be a positive multiple of 16")
         properties.update(language=args.language, phone=args.phone, font=args.font_scale, step=args.step_ms)
-    if args.command == "film":
-        properties["film"] = ",".join(str(part) for part in [args.start, args.end, args.frames, args.seed, args.state] if part is not None)
+    if args.command in ("film", "video"):
+        properties["film"] = ",".join(str(part) for part in [args.start, args.end, args.frames, args.seed, getattr(args, "state", None)] if part is not None)
     if args.command == "classic" and args.end is not None:
         properties["film"] = f"{args.start or 0.0},{args.end},{args.frames}"
     run(args.command, args.out or ROOT / "app/build/mo-acts" / args.command, properties)

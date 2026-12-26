@@ -463,21 +463,6 @@ private object RobotVacuumFootLifts : MoAct("lazy_robot_vacuum_foot_lifts", MoOc
         )
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val x = vacuumX(t, v)
-        // The kit moves a swung leg only half as far as its foot. This joins the two again, so the
-        // foot he lifts hangs on a leg and is no loose blob beside him.
-        for ((side, foot, legX, standsAt) in listOf(
-            Leg(-1f, rig.leftFoot, rig.body.leftLegX, rig.body.leftFootX),
-            Leg(1f, rig.rightFoot, rig.body.rightLegX, rig.body.rightFootX),
-        )) {
-            val up = lift(x, standsAt)
-            if (up > 0f) limb(Offset(legX + 15f + side * 20f * up, 403f - 30f * up), foot, rig.palette.feet, 22f)
-        }
-    }
-
-    private data class Leg(val side: Float, val foot: Offset, val legX: Float, val standsAt: Float)
-
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val (colour, dark, lid) = v.of(
             listOf(
@@ -661,7 +646,6 @@ private object LeaningOnThePunchingBag : MoAct("lazy_leaning_on_the_punching_bag
             bend = lerp(MoArm.Hip.bend, 0.2f, startle),
         )
         val freeFoot = MoLeg(swing = 12f)
-        val planted = MoLeg(lift = 7f * lean(p))
         val eye = MoEye(lidDrop = 0.6f * (1f - startle), iris = 0.76f - 0.26f * startle, gaze = Offset(s * 0.6f * startle, 0.3f * startle))
         return idle.copy(
             leftEye = eye,
@@ -670,7 +654,7 @@ private object LeaningOnThePunchingBag : MoAct("lazy_leaning_on_the_punching_bag
             mouth = if (startle > 0.4f) MoMouth.Oh(7f) else MoMouth.Smile(width = 11f, depth = 6f),
             leftArm = if (s < 0f) leaning else other,
             rightArm = if (s > 0f) leaning else other,
-            legs = MoLegs(if (s > 0f) freeFoot else planted, if (s < 0f) freeFoot else planted),
+            legs = if (s > 0f) MoLegs(left = freeFoot) else MoLegs(right = freeFoot),
             tilt = frame.tilt,
             offset = frame.offset,
         )

@@ -273,12 +273,6 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
 
     private fun period(v: MoVariant): Float = v.between(4.5f, 6f, salt = 2)
 
-    // Leaning turns him about the point between his feet, which alone would lift one foot and sink the other.
-    private fun planted(shape: MoBody, tilt: Float): MoLegs {
-        val turned = sin(tilt * PI.toFloat() / 180f)
-        return MoLegs(MoLeg(lift = (shape.leftFootX - CENTRE) * turned), MoLeg(lift = (shape.rightFootX - CENTRE) * turned))
-    }
-
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val away = away(v)
         val period = period(v)
@@ -307,7 +301,6 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
             mouth = MoMouth.Pout,
             leftArm = MoArm(Offset(0f, 40f), bend = 0f),
             rightArm = MoArm(Offset(0f, 40f), bend = 0f),
-            legs = planted(MoBodies.of(body), tilt),
             // His tip flicks back the way he will not look, like the tail of a cross cat.
             sway = idle.sway - away * (14f * twitch(t, 1.7f, beat = 0.45f) + 4f * wave(t, 0.6f)),
             flare = 4f,
