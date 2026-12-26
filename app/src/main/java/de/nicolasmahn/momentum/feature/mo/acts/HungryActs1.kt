@@ -73,6 +73,7 @@ import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -252,8 +253,6 @@ private object OwnStove : MoAct("hungry_own_stove", MoOccasion.Hungry, intensity
             }
         }
     }
-
-    override val sparkles get() = false
 }
 
 /** He lifts the serving dome, finds the plate bare, puts it back, and then checks again just in case. */
@@ -438,23 +437,29 @@ private object TableDrumroll : MoAct("hungry_table_drumroll", MoOccasion.Hungry)
     override val ownsTheFloor get() = true
 }
 
-/** Hungry enough to eat his own mitten: it lies salted on a plate of salad, until he is caught and whistles at the sky. */
+/** Hungry enough to eat his own mitten: with a sly look he salts it on a plate of salad, is caught, and whistles at the sky until it is safe. */
 private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
     private const val PERIOD = 7f
     private const val CAUGHT = 0.42f
 
-    // The top face of the table, and how far out the plate is on it: clear of him, so that his whole
-    // arm shows. In front of him his mitten is a tomato in the salad.
+    // The top face of the table, and how far out the plate and the mitten on it are: clear of him, so
+    // that his whole arm shows. In front of him his mitten is a tomato in the salad.
     private const val TABLE_TOP = FEET - 33f
-    private const val PLATE_OUT = 113f
+    private const val PLATE_OUT = 111f
+    private const val MITTEN_OUT = 105f
+
+    /** From his hand at the foot of the shaker to the holes in its cap. */
+    private const val SHAKER = 52f
 
     /** -1 when the viewer's left mitten is the one on the plate. */
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
-    /** The whistle lasts until here, and then the mitten creeps back. */
+    /** The whistle lasts until here; the mitten creeps back first and the shaker follows it. */
     private fun back(v: MoVariant) = v.between(0.7f, 0.8f, salt = 3)
 
     private fun served(g: Float, v: MoVariant) = 1f - ease((g - CAUGHT) / 0.06f) + ease((g - back(v)) / 0.12f)
+
+    private fun tipped(g: Float, v: MoVariant) = 1f - ease((g - CAUGHT) / 0.06f) + ease((g - back(v) - 0.06f) / 0.12f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val g = cycle(t, PERIOD)
@@ -462,26 +467,28 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
         val b = MoBodies.of(body)
         val stare = ease((g - CAUGHT + 0.02f) / 0.03f) * (1f - ease((g - 0.5f) / 0.04f))
         val sky = ease((g - 0.5f) / 0.05f) * (1f - ease((g - back(v)) / 0.08f))
-        val served = served(g, v)
-        val dinner = mix(MoArm.Down, MoArm(Offset(PLATE_OUT - b.shoulderHalf, TABLE_TOP - 13f - b.shoulderY), bend = 0.6f), served)
-        // The fork twitches with impatience, and only while dinner is served.
-        val fork = MoArm(Offset(32f, -24f + 4f * wave(t, 0.7f) * served), bend = 0.6f)
+        // Off the plate it goes to his hip, as if it had never been anywhere else.
+        val dinner = mix(MoArm.Hip, MoArm(Offset(MITTEN_OUT - b.shoulderHalf, TABLE_TOP - 13f - b.shoulderY), bend = 0.6f), served(g, v))
+        // As far across as he can reach, clear of his mouth and just above the table.
+        val low = min(b.mouth.y + 41f, TABLE_TOP - 14f)
+        val salting = MoArm(Offset(-b.shoulderHalf, low + 3f * wave(t, 0.3f) - b.shoulderY), bend = 0.4f)
         val eye = MoEye(
-            gaze = mix(mix(Offset(side * 0.9f, 0.8f), Offset.Zero, stare), Offset(-side * 0.6f, -0.8f), sky),
+            gaze = mix(mix(Offset(side * 0.7f, 0.85f), Offset.Zero, stare), Offset(-side * 0.6f, -0.8f), sky),
             iris = 0.76f - 0.31f * stare,
+            lidDrop = 0.3f * (1f - max(stare, sky)),
         )
         // No tilt: the table he sits at does not lean with him.
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
-            brows = MoBrows(MoBrowKind.Raised, lift = 5f * stare),
+            brows = if (stare > 0.3f) MoBrows(MoBrowKind.Raised, lift = 5f * stare) else MoBrows(),
             mouth = when {
                 stare > 0.3f -> MoMouth.Flat(9f)
                 sky > 0.3f -> MoMouth.Whistle
                 else -> MoMouth.TongueOut
             },
-            leftArm = if (side < 0f) dinner else fork,
-            rightArm = if (side > 0f) dinner else fork,
+            leftArm = if (side < 0f) dinner else mix(MoArm.Down, salting, tipped(g, v)),
+            rightArm = if (side > 0f) dinner else mix(MoArm.Down, salting, tipped(g, v)),
             armsInFront = true,
             blinks = stare < 0.3f,
         )
@@ -490,13 +497,8 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
     override fun DrawScope.world(t: Float, v: MoVariant) = floorShadow(CENTRE, 124f, MoPropShadow)
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val g = cycle(t, PERIOD)
         val side = side(v)
-        val fork = rig.hand(-side)
-        limb(fork + Offset(0f, 24f), fork + Offset(0f, -40f), MoPropSilver, 7f)
-        block(fork + Offset(0f, -46f), 20f, 12f, MoPropSilver, corner = 3f)
-        for (prong in -1..1) limb(fork + Offset(prong * 7.5f, -50f), fork + Offset(prong * 7.5f, -66f), MoPropSilver, 4.5f)
-        grippingMitten(rig, -side)
-
         val (top, ledge) = v.of(listOf(MoPropWood to MoPropWoodDark, MoPropTeal to MoPropTealDark, MoPropBlue to MoPropBlueDark), salt = 1)
         block(Offset(CENTRE, FEET - 9f), 30f, 22f, MoPropWoodDark)
         chunk(Offset(CENTRE, TABLE_TOP + 9f), 308f, 16f, top, ledge, corner = 8f)
@@ -511,23 +513,40 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
         }
 
         val dish = rig.hand(side)
-        val served = served(cycle(t, PERIOD), v)
-        // Only once it is over the table: on its way there it hangs behind the board.
+        val served = served(g, v)
+        // It lies in the leaves only once it is down on them.
         if (served > 0.5f) mitten(rig, dish, side)
         val salted = ease((served - 0.6f) / 0.4f)
         for ((x, y) in listOf(-6f to -4f, 0f to -8f, 6f to -4f, -2f to -1f, 3f to 3f)) {
-            drawCircle(MoPropWhite.copy(alpha = salted), 2f, dish + Offset(x, y))
+            drawCircle(MoPropWhite.copy(alpha = salted), 2.4f, dish + Offset(x, y))
         }
-        saltShaker(Offset(CENTRE + side * 40f, TABLE_TOP + 1f))
+
+        val hand = rig.hand(-side)
+        val tipped = tipped(g, v)
+        // Tipped over before it comes in and until it is out again: upright it would pass across his mouth.
+        val angle = (76f + 6f * wave(t, 0.3f)) * min(1f, 2f * tipped)
+        withTransform({ rotate(side * angle, hand) }) { saltShaker(hand) }
+        grippingMitten(rig, -side)
+
+        val tip = angle * PI.toFloat() / 180f
+        val cap = hand + Offset(side * SHAKER * sin(tip), -SHAKER * cos(tip))
+        val pouring = ease((tipped - 0.8f) / 0.2f)
+        for (index in 0..6) {
+            val fall = cycle(t, 0.6f, offset = index / 7f)
+            val landing = dish + Offset((index - 3f) * 4f, -10f)
+            // Shaken out, so it goes up a little before it comes down.
+            val at = mix(cap, landing, fall) - Offset(0f, 12f * 4f * fall * (1f - fall))
+            drawCircle(MoPropWhite.copy(alpha = pouring * (1f - fall * fall * fall)), 3f, at)
+        }
     }
 
-    /** A glass shaker standing at [foot], half full, with the holes in its steel cap that say what it is. */
+    /** A glass shaker held by its [foot], half full, with the holes in its steel cap that say what it is. */
     private fun DrawScope.saltShaker(foot: Offset) {
-        shape(MoPropSky, foot.x - 11f to foot.y - 3f, foot.x + 11f to foot.y - 3f, foot.x + 8f to foot.y - 27f, foot.x - 8f to foot.y - 27f)
-        shape(MoPropWhite, foot.x - 9f to foot.y - 4f, foot.x + 9f to foot.y - 4f, foot.x + 7.5f to foot.y - 16f, foot.x - 7.5f to foot.y - 16f)
-        block(foot + Offset(0f, -32f), 24f, 9f, MoPropSteel, corner = 3f)
-        oval(foot + Offset(0f, -36f), 11f, 8f, MoPropSteel)
-        for (hole in -1..1) drawCircle(MoPropInk, 1.7f, foot + Offset(hole * 5f, -39f + abs(hole) * 1.5f))
+        shape(MoPropSky, foot.x - 12f to foot.y - 2f, foot.x + 12f to foot.y - 2f, foot.x + 9f to foot.y - 35f, foot.x - 9f to foot.y - 35f)
+        shape(MoPropWhite, foot.x - 10f to foot.y - 3f, foot.x + 10f to foot.y - 3f, foot.x + 8.5f to foot.y - 21f, foot.x - 8.5f to foot.y - 21f)
+        block(foot + Offset(0f, -41f), 27f, 10f, MoPropSteel, corner = 3f)
+        oval(foot + Offset(0f, -46f), 12f, 8f, MoPropSteel)
+        for (hole in -1..1) drawCircle(MoPropInk, 1.8f, foot + Offset(hole * 5.5f, -49f + abs(hole) * 1.5f))
     }
 
     override val ownsTheFloor get() = true

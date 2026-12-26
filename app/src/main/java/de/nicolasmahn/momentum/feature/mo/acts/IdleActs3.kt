@@ -624,7 +624,9 @@ private object BoomerangWrongSide : MoAct("idle_boomerang_wrong_side", MoOccasio
         val u = (h / FLIGHT).coerceIn(0f, 1f)
         val from = shoulder(MoBodies.Tall, d) + Offset(d * release.reach.x, release.reach.y)
         val to = shoulder(MoBodies.Tall, -d) + Offset(-d * unaware.reach.x, unaware.reach.y)
-        val out = mix(from.x - CENTRE, CENTRE - to.x, u)
+        // Bowed outward on the way up and on the way down, where it would pass over the corner of an eye.
+        val bow = 1f + 0.17f * sin(2f * u * PI.toFloat()).let { it * it }
+        val out = mix(from.x - CENTRE, CENTRE - to.x, u) * bow
         return Offset(CENTRE + out * cos(u * PI.toFloat()), mix(from.y, to.y, u) - v.between(140f, 180f, salt = 3) * sin(u * PI.toFloat()))
     }
 
@@ -632,16 +634,17 @@ private object BoomerangWrongSide : MoAct("idle_boomerang_wrong_side", MoOccasio
         val (colour, stripe) = v.of(listOf(MoPropTeal to MoPropYellow, MoPropPink to MoPropWhite, MoPropYellow to MoPropRed), salt = 1)
         // Two straight arms that meet in a rounded elbow, with a band at either end. With a sharp
         // corner, or a line along one arm, it is a folding rule, and bent all the way it is a moustache.
+        // Any longer and a tip pokes him in the eye when he has caught it.
         val blade = Path().apply {
-            moveTo(at.x - 31f, at.y - 17f)
-            lineTo(at.x - 8f, at.y + 9f)
-            quadraticTo(at.x, at.y + 18f, at.x + 8f, at.y + 9f)
-            lineTo(at.x + 31f, at.y - 17f)
+            moveTo(at.x - 26f, at.y - 14f)
+            lineTo(at.x - 7f, at.y + 8f)
+            quadraticTo(at.x, at.y + 16f, at.x + 7f, at.y + 8f)
+            lineTo(at.x + 26f, at.y - 14f)
         }
         withTransform({ rotate(degrees, at) }) {
-            drawPath(blade, colour, style = Stroke(width = 17f, cap = StrokeCap.Round))
+            drawPath(blade, colour, style = Stroke(width = 15.5f, cap = StrokeCap.Round))
             for (end in listOf(-1f, 1f)) {
-                limb(at + Offset(end * 16.5f, -12.5f), at + Offset(end * 27.5f, -2.8f), stripe, 5f)
+                limb(at + Offset(end * 14f, -10.5f), at + Offset(end * 24f, -2f), stripe, 5f)
             }
         }
     }
@@ -652,7 +655,7 @@ private object BoomerangWrongSide : MoAct("idle_boomerang_wrong_side", MoOccasio
         var catcher = mix(ready, unaware, ramp(h, 0f, 0.5f))
         // The catch knocks his mitten down a little; then he winds up and flings it from right there.
         catcher = catcher.copy(reach = catcher.reach + Offset(0f, 7f * bump(h - FLIGHT, 0.3f)))
-        catcher = mix(catcher, MoArm(Offset(20f, -40f), bend = 0.7f), ramp(h, 2.8f, 3.15f))
+        catcher = mix(catcher, MoArm(Offset(25f, -40f), bend = 0.7f), ramp(h, 2.8f, 3.15f))
         catcher = mix(catcher, release, ramp(h, 3.2f, HALF))
         val tap = MoLeg(lift = 3f * pulse(t, 0.5f) * ramp(h, 0.3f, 0.6f) * (1f - ramp(h, 1.9f, FLIGHT)))
 

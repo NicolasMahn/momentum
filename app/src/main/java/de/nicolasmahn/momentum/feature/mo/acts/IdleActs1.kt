@@ -8,6 +8,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
@@ -39,6 +40,7 @@ import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
+import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -445,6 +447,9 @@ private object Hiccups : MoAct("idle_hiccups", MoOccasion.Idle, intensity = MoIn
 private object FloppingTip : MoAct("idle_flopping_tip", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     private const val SAG = 0.85f
 
+    /** How far through the toss his feet are back on the floor. */
+    private const val LANDED = 0.4f
+
     // Most of the way in, so the first frame has the tip hanging and the look that goes with it.
     private fun at(t: Float, v: MoVariant) = cycle(t, v.between(4.5f, 6.5f, salt = 1), offset = 0.6f)
 
@@ -480,9 +485,16 @@ private object FloppingTip : MoAct("idle_flopping_tip", MoOccasion.Idle, intensi
             leftArm = MoArm.Hip,
             sway = idle.sway * 0.3f + 8f + sag,
             flare = -(if (body == MoBodyKind.Low) 32f else 38f) * g * (1f - ease(x / 0.25f)),
-            tilt = -12f * bump(x, 0f, 0.4f) - 5f * bump(f, 0f, 0.6f),
-            offset = Offset(0f, -9f * bump(x, 0f, 0.4f)),
+            tilt = -12f * bump(x, 0f, LANDED) - 5f * bump(f, 0f, 0.6f),
+            offset = Offset(0f, -9f * bump(x, 0f, LANDED)),
         )
+    }
+
+    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+        if (!v.chance(40, salt = 3)) return
+        // The dust he lands in, blown out from under the foot he comes down on.
+        val k = (toss(at(t, v)) - LANDED) / (0.95f - LANDED)
+        if (k in 0f..1f) puff(Offset(CENTRE - 56f - 34f * ease(k), FEET - 7f - 12f * k), 8f + 9f * k, MoPropGrey.copy(alpha = 0.7f * (1f - k)))
     }
 }
 

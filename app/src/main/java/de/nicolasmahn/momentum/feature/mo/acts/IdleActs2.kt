@@ -457,14 +457,14 @@ private object LittleCousin : MoAct("idle_little_cousin", MoOccasion.Idle, inten
 private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     private const val SIZE = 1.3f
 
-    // His base hides anything raised higher than this, and a foot nobody can see is no gesture at
-    // all, so a lifted foot also swings out beside his base, and the snail is drawn in front of the
-    // sole rather than under it.
-    private const val LIFT = 20f
+    // High enough that there is daylight between the sole and the shell: with none, he treads on it.
+    private const val LIFT = 34f
     private const val ASIDE = 32f
 
-    /** How far he rises on the leg he stands on, which brings the leg of the lifted foot out from under him. */
-    private const val STRETCH = 5f
+    // His base would hide a foot raised that far. So it also swings out beside him, he rises a little
+    // on the leg he stands on, and he leans over that leg, which takes his base up with the foot.
+    private const val STRETCH = 6f
+    private const val LEAN = 6f
 
     // His feet are 62 apart, which is what times one foot against the other.
     private const val STRIDE = 62f
@@ -473,7 +473,7 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
     // little one follows far enough behind that both feet are back where they belong before it arrives.
     private const val IN = CENTRE - 160f
     private const val SEEN = 320f
-    private const val BEHIND = 210f
+    private const val BEHIND = 230f
 
     private fun direction(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
 
@@ -497,12 +497,12 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
     // first foot goes up before the feelers reach it and comes down out to the side the moment the
     // tail is out from under it, and only then does the second go up, in time for the feelers, to
     // stay up until the whole snail is past. near is the snail's centre past the foot in question.
-    private fun firstUp(near: Float) = ramp(near, -66f, -54f) * (1f - ramp(near, -1f, 11f))
+    private fun firstUp(near: Float) = ramp(near, -84f, -68f) * (1f - ramp(near, -3f, 8f))
 
-    private fun secondUp(near: Float) = ramp(near, -51f, -39f) * (1f - ramp(near, 42f, 54f))
+    private fun secondUp(near: Float) = ramp(near, -55f, -43f) * (1f - ramp(near, 46f, 58f))
 
     /** The first foot stays out where it landed until the second is down again, then steps back home. */
-    private fun firstOut(near: Float) = ramp(near, -66f, -54f) * (1f - ramp(near, 120f, 136f))
+    private fun firstOut(near: Float) = ramp(near, -84f, -68f) * (1f - ramp(near, 120f, 136f))
 
     private fun stepHome(near: Float) = sin(((near - 120f) / 16f).coerceIn(0f, 1f) * PI.toFloat())
 
@@ -534,6 +534,8 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
             seen += attention(x)
         }
         val up = max(firstRaised, secondRaised)
+        val lean = LEAN * (firstRaised - secondRaised)
+        val legs = listOf(overFloor(first, -1f, lean, STRETCH * up), overFloor(second, 1f, lean, STRETCH * up))
         // Only the arm over the foot in the air goes out, which reads as care and not as a windmill.
         val leftUp = if (direction > 0f) firstRaised else secondRaised
         val rightUp = if (direction > 0f) secondRaised else firstRaised
@@ -547,13 +549,20 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
             mouth = MoMouth.Smile(12f, 8f),
             leftArm = mix(MoArm.Down, balance, leftUp),
             rightArm = mix(MoArm.Down, balance, rightUp),
-            // Both feet stay as far off the floor as the snail needs; only he goes up.
-            legs = listOf(first, second).map { it.copy(lift = it.lift - STRETCH * up) }
-                .let { (one, two) -> if (direction > 0f) MoLegs(one, two) else MoLegs(two, one) },
+            legs = if (direction > 0f) MoLegs(legs[0], legs[1]) else MoLegs(legs[1], legs[0]),
             offset = Offset(0f, -STRETCH * up),
-            // He leans away from the foot in the air.
-            tilt = 2f * direction * (firstRaised - secondRaised),
+            tilt = direction * lean,
         )
+    }
+
+    /**
+     * The leg on [side], as far off the floor as [leg] says however he leans and rises: he tilts about
+     * the middle of the floor, and his feet with him.
+     */
+    private fun overFloor(leg: MoLeg, side: Float, lean: Float, risen: Float): MoLeg {
+        val angle = lean * PI.toFloat() / 180f
+        val out = side * (STRIDE / 2f + leg.swing)
+        return leg.copy(lift = (leg.lift - risen + out * sin(angle)) / cos(angle))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) =
