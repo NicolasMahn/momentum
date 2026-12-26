@@ -57,6 +57,7 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -98,18 +99,6 @@ private fun DrawScope.blade(root: Offset, degrees: Float, length: Float, width: 
 
 private fun DrawScope.shapeOf(colour: Color, points: List<Offset>) =
     shape(colour, *points.map { it.x to it.y }.toTypedArray())
-
-/**
- * Where a point of the still world lies in his own space, which leans and shifts with him. It lets
- * something held, such as a string, reach a thing that must not swing about with his body.
- */
-private fun MoPose.fromWorld(point: Offset): Offset {
-    val feet = Offset(CENTRE, FEET)
-    val moved = point - offset - Offset(shake, 0f) - feet
-    val angle = -tilt * PI.toFloat() / 180f
-    val turned = Offset(moved.x * cos(angle) - moved.y * sin(angle), moved.x * sin(angle) + moved.y * cos(angle))
-    return feet + Offset(turned.x / max(1f - squash / 2f, 0.1f), turned.y / max(1f + squash, 0.1f))
-}
 
 /** A songbird chose his mitten: he dares not move, and cannot help checking that you see it too. */
 private object BirdOnMitten : MoAct("happy_bird_on_mitten", MoOccasion.Happy, intensity = MoIntensity.Mild) {
@@ -442,7 +431,7 @@ private object SeriousTriangle : MoAct("happy_serious_triangle", MoOccasion.Happ
         val poised = ease((bar - 0.72f) / 0.2f) * (1f - ease((bar - 0.97f) / 0.03f))
         val mitten = if (side > 0f) rig.leftHand else rig.rightHand
         val stick = Offset(side * 58f, 8f - 12f * poised)
-        limb(mitten - stick * 0.25f, mitten + stick, MoPropSteel, 4.5f)
+        limb(mitten, mitten + stick, MoPropSteel, 4.5f)
         grippingMitten(rig, side)
         grippingMitten(rig, -side)
 
@@ -513,7 +502,7 @@ private object FlyingAKite : MoAct("happy_flying_a_kite", MoOccasion.Happy) {
         val pose = pose(t, v, rig.body.kind)
         val sky = Offset(CENTRE + side * 124f + 6f * wave(t, 1.5f), 56f + 8f * wave(t, 2f) - 6f * gust)
         val lean = side * 15f * PI.toFloat() / 180f
-        fun kite(x: Float, y: Float) = pose.fromWorld(sky + Offset(x * cos(lean) - y * sin(lean), x * sin(lean) + y * cos(lean)))
+        fun kite(x: Float, y: Float) = pose.fromWorld(sky + Offset(x * cos(lean) - y * sin(lean), x * sin(lean) + y * cos(lean)), rig.body)
         val top = kite(0f, -24f)
         val bottom = kite(0f, 38f)
         val inward = kite(-side * 23f, 0f)
@@ -528,7 +517,7 @@ private object FlyingAKite : MoAct("happy_flying_a_kite", MoOccasion.Happy) {
         val tail = (0..bows * 2).map { index ->
             // The wriggle grows from nothing where the tail is tied on.
             val wriggle = sin(index * 1.2f - cycle(t, 1.25f) * 2f * PI.toFloat()) * 6f * minOf(index, 3) / 3f
-            pose.fromWorld(sky + Offset(-side * 9.8f + side * 2f * index + wriggle, 36.7f + 9.5f * index))
+            pose.fromWorld(sky + Offset(-side * 9.8f + side * 2f * index + wriggle, 36.7f + 9.5f * index), rig.body)
         }
         polyline(MoPropCream, 2.5f, tail)
         for (index in 1..bows) {

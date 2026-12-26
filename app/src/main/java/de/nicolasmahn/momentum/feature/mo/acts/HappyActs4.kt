@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoBubble
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
@@ -16,7 +17,10 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
+import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
+import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
@@ -50,9 +54,12 @@ import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
+import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fading
+import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
@@ -67,12 +74,12 @@ import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /*
  * Happy acts, part four: things a pleased flame does with a toy or a fine day. A train set, a
@@ -328,11 +335,14 @@ private object SkyLanterns : MoAct("happy_sky_lanterns", MoOccasion.Happy, inten
     // Stepping by two from one pick keeps the lanterns that share the sky in different colours.
     private fun colour(index: Int, v: MoVariant) = colours[(v.pick(colours.size, salt = 1) + index * 2) % colours.size]
 
-    /** A paper lantern: a dome narrowing to an open rim, with its little light showing at the bottom. */
+    /**
+     * A paper lantern: a tall dome narrowing to an open rim, lit from below by the flame burning in
+     * it. Without the flame it is a cupcake.
+     */
     private fun DrawScope.lantern(centre: Offset, size: Float, colour: Color, v: MoVariant) {
         val round = v.chance(50, salt = 7)
         val w = paperWidth(v) * size
-        val h = (if (round) 52f else 62f) * size
+        val h = (if (round) 60f else 70f) * size
         // One path, so it stays one flat shape while it is still small and half faded in.
         val alpha = ease(size * 4f)
         val paper = Path().apply {
@@ -342,19 +352,20 @@ private object SkyLanterns : MoAct("happy_sky_lanterns", MoOccasion.Happy, inten
             lineTo(centre.x - w * 0.3f, centre.y + h / 2f)
             close()
         }
-        drawPath(paper, colour.copy(alpha = alpha))
-        for (rib in listOf(-1f, 1f)) {
-            limb(centre + Offset(rib * w * 0.2f, -h * 0.36f), centre + Offset(rib * w * 0.13f, h * 0.2f), MoPropWhite.copy(alpha = 0.3f * alpha), 3f * size)
+        fading(alpha, paper.getBounds().inflate(12f * size)) {
+            drawPath(paper, colour)
+            clipPath(paper) { oval(centre + Offset(0f, h * 0.42f), w * 0.34f, h * 0.44f, MoPropMoon) }
+            limb(centre + Offset(-w * 0.3f, h / 2f), centre + Offset(w * 0.3f, h / 2f), MoPropBrown, 5f * size)
+            flameTongue(centre + Offset(0f, h * 0.5f), 9f * size, MoPropOrange, MoPropYellow)
         }
-        oval(centre + Offset(0f, h * 0.36f), w * 0.2f, h * 0.1f, MoPropCream.copy(alpha = alpha))
-        limb(centre + Offset(-w * 0.3f, h / 2f), centre + Offset(w * 0.3f, h / 2f), MoPropBrown.copy(alpha = alpha), 5f * size)
     }
 
     private fun paperWidth(v: MoVariant) = if (v.chance(50, salt = 7)) 56f else 46f
 
     private fun launchHeight(mouth: Offset) = mouth.y + 48f
 
-    private fun paperSize(c: Float) = ease(c / WARMING * 0.8f + 0.2f) * ease(c / 0.03f + 0.3f)
+    /** He takes up a folded one at half its size, and it fills with warm air until it is ready to go. */
+    private fun paperSize(c: Float) = (0.5f + 0.5f * ease(c / WARMING)) * ease(c / 0.05f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val (released, c) = clock(t, v)
@@ -440,13 +451,17 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
 
     private fun visiting(c: Float) = during(c, 0.5f, 1f, 0.1f)
 
+    /** How far the wand is down from his lips, so that it is out of the way of his smile. */
+    private fun lowered(c: Float) = ease((c - BLOWING) / 0.05f) * (1f - ease((c - 0.95f) / 0.05f))
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val c = round(t)
         val s = wandSide(v)
         val visit = visiting(c)
-        val sitting = c in 0.62f..0.9f
+        // He beams at it as it lands, and then does not dare to breathe.
+        val sitting = c in 0.72f..0.9f
         val free = if (onTheTip(v)) MoArm.Hip else mix(MoArm.Hip, MoArm(Offset(44f, -8f), bend = 0.1f), visit)
-        val wand = MoArm(Offset(-12f, -10f), bend = 0.55f)
+        val wand = mix(MoArm(Offset(-22f, 4f), bend = 0.55f), MoArm(Offset(-12f, 12f), bend = 0.55f), lowered(c))
         val stream = Offset(s * 0.7f, -0.3f)
         fun eye(side: Float) = MoEye(
             gaze = mix(stream, if (onTheTip(v)) Offset(-side * 0.35f, -1f) else Offset(-s * 0.95f, 0.15f), visit),
@@ -460,7 +475,7 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
                 brows = if (visit > 0.5f) MoBrows(MoBrowKind.Raised, lift = 5f) else MoBrows(),
                 mouth = when {
                     sitting -> MoMouth.Oh(size = 6f)
-                    c > BLOWING -> MoMouth.Smile()
+                    lowered(c) > 0.9f -> MoMouth.Smile()
                     s > 0f -> MoMouth.Whistle
                     // The whistling mouth purses to the right, so blowing to the left takes a plain round one.
                     else -> MoMouth.Oh(size = 5.5f)
@@ -476,9 +491,13 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
         }
     }
 
+    /** A thin bright skin with a shine on it and next to nothing inside: filled in, it is a pearl. */
     private fun DrawScope.bubble(centre: Offset, radius: Float, alpha: Float) {
-        drawCircle(MoBubble.copy(alpha = 0.8f * alpha), radius, centre)
-        drawCircle(MoPropWhite.copy(alpha = 0.9f * alpha), radius * 0.22f, centre + Offset(-radius * 0.4f, -radius * 0.4f))
+        drawCircle(MoBubble.copy(alpha = 0.22f * alpha), radius, centre)
+        drawCircle(MoPropSky.copy(alpha = alpha), radius - 1.5f, centre, style = Stroke(width = 3f))
+        val shine = MoPropWhite.copy(alpha = alpha)
+        curve(centre + Offset(-radius * 0.6f, -radius * 0.05f), centre + Offset(-radius * 0.55f, -radius * 0.55f), centre + Offset(-radius * 0.05f, -radius * 0.6f), shine, radius * 0.2f)
+        drawCircle(shine, radius * 0.1f, centre + Offset(radius * 0.42f, radius * 0.38f))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -486,11 +505,13 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
         val s = wandSide(v)
         val colour = v.of(listOf(MoPropPink, MoPropSky, MoPropMint), salt = 1)
         val hand = if (s < 0f) rig.leftHand else rig.rightHand
-        val ring = rig.mouth + Offset(s * 40f, 7f)
-        limb(hand, ring + Offset(s * 12f, 0f), colour, 5f)
+        // Right at his lips. The whistling mouth purses to the right, the round one does not.
+        val lips = rig.mouth + Offset(if (s > 0f) 31f else -23f, 6f)
+        val ring = mix(lips, rig.mouth + Offset(s * 46f, 13f), lowered(c))
+        limb(hand, ring + Offset(s * 13f, 0f), colour, 5f)
         grippingMitten(rig, s)
-        drawCircle(colour, 12f, ring, style = Stroke(width = 5f))
-        drawCircle(MoBubble.copy(alpha = 0.35f), 10f, ring)
+        drawCircle(MoBubble.copy(alpha = 0.35f), 12f, ring)
+        drawCircle(colour, 13f, ring, style = Stroke(width = 5f))
 
         val total = bubbles(v)
         for (index in 0 until total) {
@@ -498,9 +519,11 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
             // A bubble exists only if it left the ring while he was blowing.
             val bornAt = (c - r * STREAM_SECONDS / ROUND_SECONDS).mod(1f)
             if (bornAt !in 0.01f..BLOWING) continue
-            val out = 1f - (1f - r) * (1f - r)
-            val at = ring + Offset(s * (4f + 88f * out) + 6f * sin(r * 7f + index), -190f * r)
-            bubble(at, 6f + 12f * r, alpha = 1f - r * r * r * r)
+            // Blown out level past his side first, and only then up, so none crosses his eye.
+            val out = ease(r / 0.4f) * 98f
+            val up = (r - 0.16f).coerceAtLeast(0f) / 0.84f
+            val at = lips + Offset(s * out + 6f * up * sin(r * 7f + index), -215f * up * (0.35f + 0.65f * up))
+            bubble(at, 7f + 11f * ease(r / 0.5f), alpha = min(1f, r / 0.04f) * (1f - ease((r - 0.85f) / 0.15f)))
         }
 
         // The one that comes back, settles for a moment, and floats on without popping.
@@ -581,10 +604,7 @@ private object Sunbathing : MoAct("happy_sunbathing", MoOccasion.Happy, intensit
             limb(beside + Offset(3f, -26f), beside + Offset(3f + s * 9f, -52f), MoPropRed, 4f)
             chunk(beside + Offset(0f, -17f), 24f, 32f, MoPropSky, MoPropBlue, corner = 6f, drop = 4f)
         } else {
-            val ball = beside + Offset(0f, -17f)
-            drawCircle(MoPropRed, 17f, ball)
-            oval(ball, 6.5f, 17f, MoPropWhite)
-            drawCircle(MoPropYellow, 3.5f, ball + Offset(0f, -13.5f))
+            beachBall(beside + Offset(0f, -17f), 17f, spin = 0.6f, listOf(MoPropRed, MoPropYellow, MoPropBlue))
         }
     }
 
@@ -651,26 +671,41 @@ private object ConfettiPopper : MoAct("happy_confetti_popper", MoOccasion.Happy)
         val axis = aim(s)
         val across = Offset(-axis.y, axis.x)
         val point = hand - axis * 8f
-        fun along(f: Float, w: Float) = point + axis * (62f * f) + across * (17f * f * w)
+        fun along(f: Float, w: Float) = point + axis * (70f * f) + across * (21f * f * w)
         shape(colour, point.x to point.y, along(1f, 1f).let { it.x to it.y }, along(1f, -1f).let { it.x to it.y })
         limb(along(0.45f, 0.6f), along(0.45f, -0.6f), MoPropWhite, 5f)
         limb(along(0.7f, 0.75f), along(0.7f, -0.75f), MoPropWhite, 5f)
-        limb(along(1f, 1f), along(1f, -1f), MoPropGold, 6f)
+        // Open at the wide end, and we look a little way into it: that is where the confetti came from.
+        val rim = along(1f, 0f)
+        withTransform({ rotate(atan2(across.y, across.x) * 360f / TAU, rim) }) {
+            oval(rim, 24f, 9f, MoPropGold)
+            oval(rim, 18f, 5f, MoPropInk)
+        }
         grippingMitten(rig, s)
         val bang = sincePop(t) * POP_SECONDS / 0.25f
         if (bang < 1f) sparkle(along(1.2f, 0f), 24f, 1f - bang, MoSpark)
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+    override fun DrawScope.world(t: Float, v: MoVariant) = confetti(t, v, behindHim = true)
+
+    override fun DrawScope.foreground(t: Float, v: MoVariant) = confetti(t, v, behindHim = false)
+
+    /**
+     * The pieces of one pop. Most come down on either side of him. The rest fall behind him, so none
+     * ever lies on his face, and each keeps to its layer from the bang to the floor.
+     */
+    private fun DrawScope.confetti(t: Float, v: MoVariant, behindHim: Boolean) {
         val c = sincePop(t)
         val s = popperSide(v)
         val palette = listOf(MoPropPink, MoPropSky, MoPropYellow, MoPropMint, MoPropPurple, MoPropRed)
         val first = v.pick(palette.size, salt = 1)
-        val pieces = 18 + v.pick(13, salt = 4)
+        val pieces = 26 + v.pick(13, salt = 4)
         // The pieces scatter at once, so where the cone's mouth is on a body in between is near enough.
         val arm = popperArm(t)
         val mouth = Offset(CENTRE + s * (92f + arm.reach.x), 336f + arm.reach.y) + aim(s) * 56f
         for (index in 0 until pieces) {
+            val fallsBehind = index % 3 == 0
+            if (fallsBehind != behindHim) continue
             // Up and inward in a fan, never far outward, where the edge of the picture is.
             val degrees = mix(-75f, 12f, scatter(index, 1))
             val angle = degrees / 180f * PI.toFloat()
@@ -687,8 +722,14 @@ private object ConfettiPopper : MoAct("happy_confetti_popper", MoOccasion.Happy)
             val inTheAir = min(falling, landing)
             val airTime = t - (falling - inTheAir) * 0.86f * POP_SECONDS
             val flutter = 10f * sin(airTime * 4f + index) * ease(inTheAir * 4f)
+            val end = when {
+                fallsBehind -> CENTRE + mix(-80f, 80f, scatter(index, 5))
+                else -> CENTRE + (if (index % 2 == 0) s else -s) * mix(94f, 150f, scatter(index, 5))
+            }
+            // Most of the way out while it is still above his eyes.
+            val still = 1f - inTheAir / max(landing, 0.01f)
             val at = Offset(
-                (peak.x + flutter + s * mix(-110f, 30f, scatter(index, 5)) * sqrt(inTheAir)).coerceIn(-38f, 268f),
+                (mix(end, peak.x, still * still * still) + flutter).coerceIn(-38f, 268f),
                 min(peak.y + falling * speed, floor),
             )
             val colour = palette[(first + index % 4) % palette.size].copy(alpha = 1f - ease((c - 0.88f) / 0.12f))
@@ -698,7 +739,7 @@ private object ConfettiPopper : MoAct("happy_confetti_popper", MoOccasion.Happy)
                 // It settles flat once it lies on the floor.
                 val flat = if (landed) ease((falling - landing) / 0.03f) else 0f
                 val flip = mix(abs(cos(airTime * 6f + index)), 1f, flat)
-                block(at, 14f, max(8f * flip, 2.5f), colour, corner = 3f)
+                block(at, 15f, max(10f * flip, 4f), colour, corner = 3f)
             }
         }
     }

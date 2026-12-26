@@ -1,9 +1,13 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBrown
@@ -14,11 +18,13 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
+import de.nicolasmahn.momentum.core.ui.theme.MoRageMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoRageOuter
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
@@ -46,6 +52,7 @@ import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -53,6 +60,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -92,15 +100,10 @@ private fun mix(a: MoEye, b: MoEye, x: Float): MoEye = a.copy(
 
 private fun Color.faded(share: Float): Color = copy(alpha = alpha * share.coerceIn(0f, 1f))
 
-/** The fuming mark beside his head, where the tantrum wears it. Too small to draw, it is left out. */
-private fun DrawScope.fuming(rig: MoRig, size: Float) {
-    if (size > 0.08f) angerMark(Offset(CENTRE + 74f, rig.body.top + 96f), size)
-}
-
 // Both burning bodies stand on the same feet, so the floor can know where they are without a rig.
 private fun footX(side: Float): Float = if (side < 0f) MoBodies.Tall.leftFootX else MoBodies.Tall.rightFootX
 
-/** Impatient: he has paced the same few steps for so long that the floor has a rut, and glares out from its ends. */
+/** Impatient: he has paced the same few steps for so long that the floor has a rut, and glares out from its ends, steam bursting from his temples. */
 private object PacingARut : MoAct("angry_pacing_a_rut", MoOccasion.Angry, intensity = MoIntensity.Mild) {
     private const val WALK = 2.2f
 
@@ -181,22 +184,22 @@ private object PacingARut : MoAct("angry_pacing_a_rut", MoOccasion.Angry, intens
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val pace = pace(t, v)
-        fuming(rig, 0.55f + 0.2f * glare(pace))
+        angerMark(rig.temple(), 0.6f + 0.2f * glare(pace))
         if (!pace.glares || pace.walked != null) return
-        // Steam out of both shoulders, the bigger puff on the side he has run out of floor. It is
-        // gone just before he walks on, however short the stop: cut off mid-air it would vanish.
-        val rise = span(pace.stood, 0.15f, pace.stay - 0.05f)
-        if (rise <= 0f || rise >= 1f) return
+        // Out of both temples at once. The one on the side where he has run out of floor goes straight
+        // up, because there he has run out of picture too. They are gone just before he walks on,
+        // however short the stop: cut off mid-air they would vanish.
+        val gone = span(pace.stood, 0.1f, pace.stay - 0.05f)
         for (side in listOf(-1f, 1f)) {
-            val size = if (side == pace.end) 11f else 7.5f
-            puff(Offset(CENTRE + side * (92f + 8f * rise), rig.body.eyeY - 62f - 40f * rise), size + 7f * rise, MoPropWhite.faded(1f - rise))
+            val temple = Offset(CENTRE + side * 90f, rig.body.eyeY - 58f)
+            puffAway(temple, temple + Offset(side * (if (side == pace.end) 2f else 34f), -44f), gone, size = 12f)
         }
     }
 
     override val ownsTheFloor get() = true
 }
 
-/** Annoyed: he breathes out slowly with his eyes shut to calm down, until one eye snaps open and it starts over. */
+/** Annoyed: eyes shut, he presses his mittens down and blows the anger out, until one eye snaps open and it starts over. */
 private object CountingToTen : MoAct("angry_counting_to_ten", MoOccasion.Angry) {
     private const val BREATH = 2.6f
     private const val SNAP = 1.2f
@@ -239,7 +242,7 @@ private object CountingToTen : MoAct("angry_counting_to_ten", MoOccasion.Angry) 
                 leftEye = shut,
                 rightEye = shut,
                 brows = MoBrows(MoBrowKind.Angry, lift = 2f),
-                mouth = if (breathingIn) MoMouth.Oh(7f) else MoMouth.Pout,
+                mouth = if (breathingIn) MoMouth.Oh(9f) else MoMouth.Pout,
                 leftArm = mix(raised, pressed, down),
                 rightArm = mix(raised, pressed, down),
                 armsInFront = true,
@@ -274,17 +277,16 @@ private object CountingToTen : MoAct("angry_counting_to_ten", MoOccasion.Angry) 
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val count = count(t, v)
-        fuming(rig, mix(0.55f + 0.1f * pulse(t, 0.9f) + 0.25f * simmer(count), 1.1f, fury(count)))
-        // One long breath out, drifting from his pursed mouth right off his belly, where white shows.
-        val out = span((count.breath ?: return) * BREATH, 0.1f, 2.1f)
-        if (out <= 0f || out >= 1f) return
-        puff(rig.mouth + Offset(24f + 100f * out, 4f - 14f * out), 6f + 10f * out, MoPropWhite.faded(0.95f * (1f - out * out)))
+        angerMark(rig.temple(), mix(0.55f + 0.1f * pulse(t, 0.9f) + 0.25f * simmer(count), 0.95f, fury(count)))
+        // One long breath out of his pursed mouth, drifting off over the mitten and into the dark, where it shows.
+        val passed = count.breath ?: return
+        puffAway(rig.mouth + Offset(24f, 2f), rig.mouth + Offset(132f, -16f), span(passed, 0.04f, 0.8f), size = 12f)
     }
 
     override val sparkles get() = false
 }
 
-/** Furious: his flare turns into thrust and lifts him off the floor, until he looks down and drops with a plop. */
+/** Furious: fire roars out of his soles and lifts him off the floor, until he looks down and drops with a plop. */
 private object LiftOff : MoAct("angry_lift_off", MoOccasion.Angry, intensity = MoIntensity.Strong) {
     private const val PERIOD = 4.4f
 
@@ -356,11 +358,17 @@ private object LiftOff : MoAct("angry_lift_off", MoOccasion.Angry, intensity = M
         val puffs = 2 + v.pick(2, salt = 2)
         if (thrust > 0f) {
             for (side in listOf(-1f, 1f)) {
+                // Where a jet hits the floor its smoke rolls away to either side, clear of his feet.
                 for (index in 0 until puffs) {
-                    // Each puff leaves a sole small and solid, and spreads and thins on its way to the floor.
-                    val fall = (index + cycle(t, 0.35f)) / puffs
-                    val at = Offset(footX(side) + wobble(c, v) * (1f - fall) + sin(fall * 7f + side) * 4f * fall, FEET - lift + 2f + fall * (lift - 8f))
-                    puff(at, 9f + 8f * fall, MoPropWhite.faded(0.95f * (1f - fall * fall) * thrust))
+                    val roll = cycle(t, 0.7f, offset = index.toFloat() / puffs)
+                    puff(Offset(CENTRE + side * (62f + 62f * roll), FEET - 7f - 7f * roll), 8f + 7f * roll, MoPropGrey.faded(0.8f * min(1f, 6f * roll) * (1f - roll * roll) * thrust))
+                }
+                val sole = Offset(footX(side) + wobble(c, v), FEET - lift - 8f)
+                rotate(180f, sole) {
+                    // No longer than the way down: a jet stops at the floor.
+                    val roar = min(17f * thrust * (1f + 0.12f * wave(t + side * 0.03f, 0.11f)), (lift + 7f) / 2.6f)
+                    flameTongue(sole, roar, MoRageMiddle)
+                    flameTongue(sole, 0.7f * roar, MoFlameBelly, MoPropWhite)
                 }
             }
         }
@@ -374,9 +382,11 @@ private object LiftOff : MoAct("angry_lift_off", MoOccasion.Angry, intensity = M
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val c = loop(t)
-        fuming(rig, 0.85f * if (c < 0.60f) 1f - ease(span(c, 0.45f, 0.50f)) else ease(span(c, 0.80f, 0.90f)))
+        angerMark(rig.temple(), 0.85f * if (c < 0.60f) 1f - ease(span(c, 0.48f, 0.50f)) else ease(span(c, 0.80f, 0.83f)))
     }
 
+    // The smoke of his jets rolls over where his neglected things would lie.
+    override val ownsTheFloor get() = true
     override val sparkles get() = false
 }
 
@@ -441,23 +451,45 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val hic = hiccup(t, v)
-        fuming(rig, 0.8f * hic.glare)
-        tongueOfFire(rig, -hic.hand, span(hic.now, 0f, 0.7f), 21f)
-        if (hic.double) tongueOfFire(rig, -hic.hand, span(hic.now, SECOND, SECOND + 0.6f), 14f)
+        // It pops up with the glare and is gone with the next hiccup.
+        angerMark(rig.temple(), (0.6f + 0.25f * hic.glare) * window(hic.now, hic.glares, hic.glares + 0.12f, hic.period - 0.1f, hic.period))
+        burpOfFire(rig, -hic.hand, hic.now, size = 1f)
+        if (hic.double) burpOfFire(rig, -hic.hand, hic.now - SECOND, size = 0.75f)
     }
 
-    /** The flame shoots sideways out of his mouth, away from the hand that is coming, and rights itself and climbs once it is past his eye. */
-    private fun DrawScope.tongueOfFire(rig: MoRig, side: Float, out: Float, size: Float) {
-        if (out <= 0f || out >= 1f) return
-        val at = rig.mouth + Offset(side * (10f + 118f * out), 7f - 53f * out * out * out)
-        // Red round orange round yellow: three tiers read as fire on his belly, on his orange and on the ground alike.
-        val fade = 1f - out * out
-        val length = size * (1f - 0.4f * out)
-        rotate(side * 80f * fade, at) {
-            flameTongue(at, length, MoRageOuter.faded(fade))
-            flameTongue(at, length * 0.74f, MoPropOrange.faded(fade), MoPropYellow.faded(fade))
+    /**
+     * One hiccup, [since] seconds old: a lick of fire that stabs out of his mouth, away from the hand
+     * that is coming, and is swallowed again. The tip of it breaks off, and hangs in the dark beside
+     * him for as long as the mitten is on his mouth: it gives him away.
+     */
+    private fun DrawScope.burpOfFire(rig: MoRig, side: Float, since: Float, size: Float) {
+        val lips = rig.mouth + Offset(side * 2f, 6f)
+        val out = size * ease(span(since, 0f, 0.09f)) * (1f - ease(span(since, 0.16f, 0.3f)))
+        if (out > 0.02f) {
+            // Red round orange round yellow: three tiers read as fire on his belly, on his orange and on the ground alike.
+            for ((colour, share) in tiers) {
+                // Three licks out of one root are a flame. One alone is a chilli in his mouth.
+                for ((turn, reach) in listOf(-15f to 0.74f, 17f to 0.7f, 0f to 1f)) {
+                    withTransform({
+                        // Just below level, so it passes under his eye.
+                        rotate(side * 94f + turn, lips)
+                        scale(1f, 1.7f, lips)
+                    }) { flameTongue(lips, 21f * out * share * reach, colour) }
+                }
+            }
+        }
+        val stray = span(since, 0.12f, 1.15f)
+        if (stray <= 0f || stray >= 1f) return
+        val flown = 1f - (1f - stray) * (1f - stray) * (1f - stray)
+        val at = lips + Offset(side * (52f + 76f * flown), -58f * stray * stray)
+        val fade = min(1f, 8f * stray) * (1f - ease(span(stray, 0.75f, 1f)))
+        // It leaves lying on its side, and stands up as it slows down.
+        rotate(side * 90f * (1f - ease(stray * 1.6f)), at) {
+            for ((colour, share) in tiers) flameTongue(at, 15f * size * share * fade, colour)
         }
     }
+
+    private val tiers = listOf(MoRageOuter to 1f, MoPropOrange to 0.72f, MoPropYellow to 0.4f)
 
     override val sparkles get() = false
 }
@@ -471,8 +503,8 @@ private object PebbleComesBack : MoAct("angry_pebble_comes_back", MoOccasion.Ang
     private const val BUMP = 2.45f
     private const val SETTLED = BUMP + 0.25f
 
-    // Where it leaves the picture and comes back into it, from the centre. It has faded out by then.
-    private const val EDGE = 150f
+    // How far past the edge of the picture it goes, so that all of it is out of sight.
+    private const val PAST_THE_EDGE = 26f
 
     /** One kick: the [side] of the foot that struck, and the seconds [since]. */
     private class Kick(val side: Float, val since: Float) {
@@ -526,73 +558,70 @@ private object PebbleComesBack : MoAct("angry_pebble_comes_back", MoOccasion.Ang
         )
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = fuming(rig, 0.55f + 0.35f * kick(t, v).outrage)
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = angerMark(rig.temple(), 0.55f + 0.35f * kick(t, v).outrage)
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+    override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
         val kick = kick(t, v)
         val side = kick.side
         val since = kick.since
 
         val dust = span(since, 0.02f, 0.42f)
         if (dust > 0f && dust < 1f) {
-            puff(Offset(footX(side) + side * (24f + 10f * dust), FEET - 6f - 10f * dust), 7f + 5f * dust, MoPropGrey.faded(0.8f * (1f - dust)))
+            puff(Offset(footX(side) + side * (24f + 10f * dust), FEET - 6f - 10f * dust), 9f + 7f * dust, MoPropGrey.faded(1f - dust * dust))
         }
 
-        // It skids off one side still moving, and comes back in from the other to bump the far foot.
+        // It skids out of the picture on one side, and comes back in from the other to bump the far foot.
+        fun outside(side: Float) = if (side > 0f) picture.right + PAST_THE_EDGE else picture.left - PAST_THE_EDGE
         val from = rest(side)
         val to = rest(-side)
         val x: Float
-        val seen: Float
         val home: Float
         when {
             since < GONE -> {
                 val glide = (since / GONE).let { it * (1.6f - 0.6f * it) }
-                x = mix(from, CENTRE + side * EDGE, glide)
-                seen = 1f - span(glide, 0.65f, 1f)
+                x = mix(from, outside(side), glide)
                 home = from
             }
             since < BACK -> return
             since < BUMP -> {
                 val glide = span(since, BACK, BUMP).let { it * (1.4f - 0.4f * it) }
-                x = mix(CENTRE - side * EDGE, touch(-side), glide)
-                seen = span(glide, 0f, 0.15f)
+                x = mix(outside(-side), touch(-side), glide)
                 home = to
             }
             else -> {
                 x = mix(touch(-side), to, ease(span(since, BUMP, SETTLED)))
-                seen = 1f
                 home = to
             }
         }
         val hop = 4f * bump(since, BUMP, SETTLED)
         // It turns with the floor it has covered, and lies the same way up whenever it is at rest.
         val turn = (x - home) / 13f
-        kicked(v, x, hop, turn, seen)
+        clipRect(picture.left, picture.top, picture.right, picture.bottom) { kicked(v, x, hop, turn) }
     }
 
-    private fun DrawScope.kicked(v: MoVariant, x: Float, hop: Float, turn: Float, seen: Float) {
-        oval(Offset(x, FEET + 1f), 17f, 4f, MoPropShadow.faded(seen))
+    private fun DrawScope.kicked(v: MoVariant, x: Float, hop: Float, turn: Float) {
+        oval(Offset(x, FEET + 1f), 17f, 4f, MoPropShadow)
         val spot = Offset(cos(turn - 2.4f), sin(turn - 2.4f))
         when (v.pick(3, salt = 1)) {
             0 -> {
                 val at = Offset(x, FEET - 11f - hop)
-                oval(at, 16f, 11.5f, MoPropGreyDark.faded(seen))
-                oval(at - Offset(0f, 3f), 14.5f, 9f, MoPropGrey.faded(seen))
-                drawCircle(MoPropGreyDark.faded(seen), 3.5f, at - Offset(0f, 3f) + Offset(spot.x * 8f, spot.y * 5f))
+                oval(at, 16f, 11.5f, MoPropGreyDark)
+                oval(at - Offset(0f, 3f), 14.5f, 9f, MoPropGrey)
+                drawCircle(MoPropGreyDark, 3.5f, at - Offset(0f, 3f) + Offset(spot.x * 8f, spot.y * 5f))
             }
             1 -> {
                 val (colour, ledge) = v.of(listOf(MoPropSky to MoPropBlue, MoPropPink to MoPropPinkDark), salt = 2)
                 val at = Offset(x, FEET - 14f - hop)
-                drawCircle(ledge.faded(seen), 14f, at)
-                drawCircle(colour.faded(seen), 12.5f, at - Offset(0f, 2f))
-                drawCircle(MoPropWhite.faded(0.85f * seen), 3.5f, at - Offset(0f, 2f) + spot * 7f)
+                drawCircle(ledge, 14f, at)
+                drawCircle(colour, 12.5f, at - Offset(0f, 2f))
+                drawCircle(MoPropWhite.faded(0.85f), 3.5f, at - Offset(0f, 2f) + spot * 7f)
             }
             else -> {
                 val label = v.of(listOf(MoPropRed, MoPropBlueDark, MoPropYellow), salt = 2)
-                val at = Offset(x, FEET - 13f - hop)
+                val at = Offset(x, FEET - 16f - hop)
                 rotate(turn * 180f / PI.toFloat(), at) {
-                    chunk(at, 28f, 20f, MoPropSteel.faded(seen), MoPropGreyDark.faded(seen), corner = 6f, drop = 5f)
-                    block(at - Offset(0f, 2.5f), 28f, 8f, label.faded(seen), corner = 1f)
+                    chunk(at, 34f, 25f, MoPropSilver, MoPropSteel, corner = 6f, drop = 5f)
+                    block(at - Offset(0f, 2.5f), 34f, 12f, label, corner = 1f)
                 }
             }
         }
@@ -690,11 +719,8 @@ private object ShoutingHimselfEmpty : MoAct("angry_shouting_himself_empty", MoOc
                 }
             }
         }
-        // The last of his air.
-        val sigh = span(shout.now, shout.bellow + 0.55f, shout.bellow + 1.05f)
-        if (sigh > 0f && sigh < 1f) {
-            puff(rig.mouth + Offset(14f + 16f * sigh, -6f * sigh), 4f + 3f * sigh, MoPropWhite.faded(1f - sigh))
-        }
+        // The last of his air, blown out under his eye.
+        puffAway(rig.mouth + Offset(20f, 4f), rig.mouth + Offset(112f, 6f), span(shout.now, shout.bellow + 0.5f, shout.bellow + BREATHES_IN), size = 11f)
     }
 
     override val sparkles get() = false

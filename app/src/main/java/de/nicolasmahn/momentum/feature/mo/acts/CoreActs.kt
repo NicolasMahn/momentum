@@ -1,7 +1,12 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
@@ -9,15 +14,20 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
-import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
+import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSnow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoRageBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoRageMiddle
-import de.nicolasmahn.momentum.core.ui.theme.MoSmoke
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
@@ -34,22 +44,24 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.chunk
+import de.nicolasmahn.momentum.feature.mo.angerMark
+import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
-import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.flameTongue
-import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -79,7 +91,7 @@ private object Tantrum : MoAct("angry_tantrum", MoOccasion.Angry, intensity = Mo
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val side = if (v.chance(50)) 1f else -1f
-        fumingMark(rig, 0.85f + 0.15f * pulse(t, 0.62f), side)
+        angerMark(rig.temple(side), 0.85f + 0.15f * pulse(t, 0.62f))
         // Tongues of fire spit off his tip and burn away, over and over.
         for (index in 0..2) {
             val rise = cycle(t, 1.3f, offset = index * 0.33f)
@@ -93,12 +105,17 @@ private object Tantrum : MoAct("angry_tantrum", MoOccasion.Angry, intensity = Mo
 
 /** Everything is done: he juggles sparks, and his eyes follow them. */
 private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy) {
+    private const val LAP = 2.4f
+
     private fun count(v: MoVariant) = 3 + v.pick(2)
 
+    /** How far round spark [share] of the way through the pattern is. The first frame has one at its highest. */
+    private fun round(t: Float, share: Float = 0f) = cycle(t, LAP, offset = 0.25f + share)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val turn = cycle(t, 2.4f) * 2f * PI.toFloat()
+        val turn = round(t) * 2f * PI.toFloat()
         val look = Offset(-cos(turn) * 0.8f, -abs(sin(turn)))
-        val beat = 2.4f / count(v)
+        val beat = LAP / count(v)
         return moIdle(t, energy = 1.4f).copy(
             leftEye = MoEye(gaze = look),
             rightEye = MoEye(gaze = look),
@@ -113,7 +130,7 @@ private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy)
         val colour = v.of(listOf(MoPropGold, MoPropOrange, MoPropYellow), salt = 1)
         val total = count(v)
         for (index in 0 until total) {
-            val lap = cycle(t, 2.4f, offset = index.toFloat() / total) * 2f
+            val lap = round(t, share = index.toFloat() / total) * 2f
             val returning = lap >= 1f
             val flight = if (returning) lap - 1f else lap
             val from = if (returning) rig.rightHand else rig.leftHand
@@ -122,7 +139,9 @@ private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy)
             val crest = rig.tip.y - if (returning) 22f else 55f
             val arc = 4f * flight * (1f - flight)
             val at = Offset(base.x, base.y - 8f - (base.y - crest) * arc)
-            sparkle(at, 14f, 1f, colour)
+            // Bigger than the ones that hang about a happy Mo, with a hot core: these are things he throws.
+            sparkle(at, 21f, 1f, colour)
+            sparkle(at, 9f, 1f, MoPropWhite)
         }
     }
 
@@ -131,7 +150,7 @@ private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy)
 
 /** A task with the food motif is open: he stares at his empty bowl, drooling, one hand on a rumbling belly. */
 private object EmptyBowl : MoAct("hungry_empty_bowl", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
-    private val bowl = Offset(CENTRE - 118f, FEET - 14f)
+    private val bowl = Offset(CENTRE - 118f, FEET)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = moIdle(t, energy = 0.7f).copy(
         leftEye = MoEye(gaze = Offset(-0.9f, 0.9f), lid = -0.35f),
@@ -144,19 +163,13 @@ private object EmptyBowl : MoAct("hungry_empty_bowl", MoOccasion.Hungry, intensi
     )
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        floorShadow(bowl.x, 40f, MoPropShadow)
-        chunk(bowl, width = 70f, height = 26f, colour = v.of(listOf(MoPropTeal, MoPropSky, MoPropPink)), ledge = MoPropTealDark, corner = 13f)
-        oval(bowl + Offset(0f, -12f), 30f, 6f, MoPropInk)
+        val (face, ledge) = v.of(listOf(MoPropTeal to MoPropTealDark, MoPropSky to MoPropBlueDark, MoPropPink to MoPropPinkDark))
+        // Its inside is a shade of the bowl, not ink: on the dark a black inside looks like a piece missing.
+        standingBowl(bowl, face, ledge, filling = ledge)
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        // The rumble: little arcs that shake loose from his belly.
-        val rumble = twitch(t, period = 2.4f, beat = 0.9f)
-        for (side in listOf(-1f, 1f)) {
-            val at = rig.mouth + Offset(side * (44f + rumble * 8f), 44f)
-            limb(at, at + Offset(side * 8f, -8f), MoPropGreyDark.copy(alpha = rumble), 4f)
-            limb(at + Offset(side * 8f, -8f), at + Offset(side * 16f, 0f), MoPropGreyDark.copy(alpha = rumble), 4f)
-        }
+        bellyRumble(rig, t, twitch(t, period = 2.4f, beat = 0.9f))
     }
 
     override val ownsTheFloor get() = true
@@ -183,11 +196,19 @@ private object FollowingAFly : MoAct("dumb_following_a_fly", MoOccasion.Dumb, in
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        // The loops it has just flown, as a dotted line, which is what says it buzzes.
+        for (dot in 1..5) drawCircle(MoPropSilver.copy(alpha = 0.8f - dot * 0.13f), 2.4f, fly(angle(t - 0.07f - dot * 0.07f, v), rig.tip))
         val at = fly(angle(t, v), rig.tip)
         val flap = abs(wave(t, 0.07f))
-        oval(at + Offset(-5f, -5f - flap * 3f), 6f, 3.5f, MoPropSky.copy(alpha = 0.85f))
-        oval(at + Offset(5f, -5f - flap * 3f), 6f, 3.5f, MoPropSky.copy(alpha = 0.85f))
-        oval(at, 5.5f, 4.5f, MoPropInk)
+        // Its body is a light grey: a black fly on the dark is a pair of wings.
+        for (side in listOf(-1f, 1f)) {
+            withTransform({ rotate(side * (28f + 16f * flap), at) }) {
+                oval(at + Offset(side * 12f, -5f), 11f, 6f, MoPropSky.copy(alpha = 0.85f))
+            }
+        }
+        oval(at, 8.5f, 10f, MoPropGreyDark)
+        oval(at + Offset(0f, 2f), 8f, 1.6f, MoPropInk)
+        for (side in listOf(-1f, 1f)) drawCircle(MoPropRed, 4.8f, at + Offset(side * 4.8f, -8f))
     }
 }
 
@@ -214,10 +235,9 @@ private object KnockingKnees : MoAct("scared_knocking_knees", MoOccasion.Scared,
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        for (index in 0..2) {
-            val fly = cycle(t, 0.9f, offset = index * 0.33f)
+        for (index in 0..3) {
             val side = if (index % 2 == 0) -1f else 1f
-            drop(rig.tip + Offset(side * (50f + fly * 40f), 60f - fly * 50f + index * 22f), 5f, MoPropWater.copy(alpha = 1f - fly))
+            coldSweat(if (side < 0f) rig.leftEye else rig.rightEye, side, cycle(t, 1f, offset = 0.2f + index * 0.25f))
         }
     }
 }
@@ -248,7 +268,8 @@ private object SnoreBubble : MoAct("sleepy_snore_bubble", MoOccasion.Sleepy) {
         if (breath < 0.86f) {
             val size = 27f * breath
             val at = rig.mouth + Offset(2f + size * 0.92f, 4f - size * 0.18f)
-            drawCircle(MoPropSky.copy(alpha = 0.55f), size, at)
+            // Nearly solid: over his yellow cheek a thinner blue turns green.
+            drawCircle(MoPropSky.copy(alpha = 0.85f), size, at)
             drawCircle(MoPropMoon, size * 0.22f, at + Offset(-size * 0.4f, -size * 0.4f))
         }
     }
@@ -289,8 +310,8 @@ private object Whistling : MoAct("idle_whistling", MoOccasion.Idle, intensity = 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val look = Offset(0.7f, -0.5f + 0.3f * sin(t * 0.9f))
         return moIdle(t).copy(
-            leftEye = MoEye(gaze = look, lidDrop = 0.18f),
-            rightEye = MoEye(gaze = look, lidDrop = 0.18f),
+            leftEye = MoEye(gaze = look, lidDrop = 0.25f),
+            rightEye = MoEye(gaze = look, lidDrop = 0.25f),
             mouth = MoMouth.Whistle,
             leftArm = MoArm.Hip,
             tilt = 2f * wave(t, 1.6f),
@@ -303,7 +324,8 @@ private object Whistling : MoAct("idle_whistling", MoOccasion.Idle, intensity = 
             val rise = cycle(t, 2.7f, offset = index * 0.33f)
             // They leave from beside him, clear of his face, and drift up and away.
             val head = Offset(rig.rightEye.x + 66f + rise * 22f + sin(rise * 6f + index) * 5f, rig.mouth.y - 10f - rise * 150f)
-            val fade = colour.copy(alpha = ease(rise * 12f) * (1f - rise * rise))
+            // Each keeps its colour until just before it is gone: half faded it is lost in the dark.
+            val fade = colour.copy(alpha = ease(rise * 12f) * (1f - ease((rise - 0.8f) / 0.2f)))
             oval(head, 7f, 5.5f, fade)
             limb(head + Offset(6f, 0f), head + Offset(6f, -22f), fade, 3.5f)
             limb(head + Offset(6f, -22f), head + Offset(15f, -17f), fade, 3.5f)
@@ -331,32 +353,68 @@ private object HuggingTheCore : MoAct("cold_hugging_the_core", MoOccasion.Cold, 
 
 /** A Husk: nothing moves but his spark, and a moth that has come to look at it. */
 private object MothAtTheSpark : MoAct("out_moth_at_the_spark", MoOccasion.Out, setOf(MoBodyKind.Husk)) {
+    private val spark = Offset(CENTRE, 390f)
+
+    /** As big as fits between his shut mouth and the spark, so that it covers neither. */
+    private const val SIZE = 0.66f
+
+    /** One fore wing: narrow at the shoulder and wide at the tip, as a moth's is. */
+    private fun foreWing() = Path().apply {
+        moveTo(2f, -9f)
+        quadraticTo(18f, -27f, 34f, -23f)
+        quadraticTo(38f, -8f, 27f, 5f)
+        quadraticTo(14f, 9f, 2f, 5f)
+        close()
+    }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = MoPose()
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
+        val (wing, marking) = v.of(listOf(MoPropCream to MoPropSand, MoPropSand to MoPropWood, MoPropMoon to MoPropGold), salt = 1)
+        // Round the hollow in a narrow figure of eight that passes just above the spark: it cannot leave
+        // it alone. Any wider or higher, and it is a moth that has landed on his face.
         val angle = t * 1.3f + if (v.chance(50)) PI.toFloat() else 0f
-        val at = Offset(CENTRE + cos(angle) * 46f, 372f + sin(angle * 2f) * 16f)
-        val flap = abs(wave(t, 0.09f))
-        oval(at + Offset(-6f, -2f - flap * 4f), 7f, 5f, MoPropGrey.copy(alpha = 0.9f))
-        oval(at + Offset(6f, -2f - flap * 4f), 7f, 5f, MoPropGrey.copy(alpha = 0.9f))
-        oval(at, 3f, 5.5f, MoSmoke)
+        val swing = cos(angle)
+        val at = Offset(CENTRE + swing * 52f, 366f + 22f * swing * swing + 6f * sin(2f * angle) + 2f * wave(t, 0.9f))
+        val spread = 0.55f + 0.45f * abs(wave(t, 0.22f))
+        // A moth always has its head toward the light.
+        val toSpark = spark - at
+        val facing = Math.toDegrees(atan2(toSpark.y, toSpark.x).toDouble()).toFloat() + 90f
+        withTransform({ translate(at.x, at.y); rotate(facing, Offset.Zero); scale(SIZE, SIZE, Offset.Zero) }) {
+            for (side in listOf(-1f, 1f)) {
+                withTransform({ scale(side * spread, 1f, Offset.Zero) }) {
+                    oval(Offset(12f, 12f), 12f, 12f, marking)
+                    drawPath(foreWing(), wing)
+                    drawCircle(marking, 5.5f, Offset(21f, -8f))
+                    drawCircle(MoPropWoodDark, 2.4f, Offset(21f, -8f))
+                }
+                curve(Offset(side * 2f, -14f), Offset(side * 4f, -22f), Offset(side * 12f, -25f), wing, 2.5f)
+            }
+            oval(Offset(0f, 2f), 5f, 15f, MoPropWoodDark)
+            drawCircle(MoPropWoodDark, 6f, Offset(0f, -12f))
+        }
     }
 }
 
 /** Frozen by a freeze: he is in the ice, so only the world can move. A snowflake keeps falling past. */
 private object SnowOnTheIce : MoAct("frozen_snow_on_the_ice", MoOccasion.Frozen, MoBodyKind.entries.toSet()) {
+    private const val FLAKES = 8
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = frozenRest(body).copy(
         leftEye = MoEye(iris = 0.5f),
         rightEye = MoEye(iris = 0.5f),
         mouth = MoMouth.Oh(size = 6f),
     )
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
-        val colour = v.of(listOf(MoPropSky, MoPropMoon))
-        for (index in 0..5) {
-            val fall = cycle(t, 5.5f, offset = index / 6f)
-            val x = -26f + index * 56f + sin(fall * 5f + index) * 12f
-            sparkle(Offset(x, 8f + fall * (FEET - 16f)), 7f, 1f, colour.copy(alpha = 0.9f * sin(fall * PI.toFloat())))
+    override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
+        val colour = v.of(listOf(MoPropSnow, MoPropMoon))
+        for (index in 0 until FLAKES) {
+            val fall = cycle(t, 5.5f, offset = index * 0.375f)
+            val x = picture.left + picture.width * (index + 0.5f) / FLAKES + sin(fall * 5f + index) * 12f
+            val y = picture.top + 8f + fall * (FEET - picture.top - 16f)
+            // Of one size in the picture, however much of the world a smaller Mo's shows.
+            val radius = (11f + index % 3 * 2f) * picture.width / 320f
+            fading(ease(5f * sin(fall * PI.toFloat())), Rect(Offset(x, y), radius * 1.2f)) { snowflake(Offset(x, y), radius, colour) }
         }
     }
 

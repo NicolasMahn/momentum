@@ -19,12 +19,10 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
-import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
@@ -41,7 +39,6 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -55,7 +52,6 @@ import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -109,12 +105,26 @@ private fun DrawScope.nightAbove(t: Float, side: Float, moon: Boolean) {
     sparkle(Offset(CENTRE + side * 64f, 28f), 5f, 1f + 0.3f * pulse(t + 1.1f, 3.1f), MoPropMoon)
 }
 
+/**
+ * What a mitten that lands on the bedding at [at] shakes loose: three short strokes round it, and it
+ * is a pat. [lean] turns the three of them away from an arm that comes down from the other side.
+ */
+private fun DrawScope.patMarks(at: Offset, strength: Float, lean: Float = 0f) {
+    if (strength <= 0.02f) return
+    for (angle in listOf(-2.5f, -1.57f, -0.64f)) {
+        val way = Offset(cos(angle + lean), sin(angle + lean))
+        limb(at + way * 20f, at + way * (22f + 9f * strength), MoPropGreyDark.copy(alpha = (1.6f * strength).coerceAtMost(1f)), 4.5f)
+    }
+}
+
 /** One eye opens on the viewer, heavy and reproachful, and a mitten pats the empty half of the pillow twice: bed, now. */
 private object BedOneEyeOpen : MoAct("sleepy_bed_one_eye_open", MoOccasion.Sleepy, intensity = MoIntensity.Strong) {
     /** He lies over on his own side of the pillow, which leaves the other half empty to pat. */
     private const val ASIDE = 40f
     private const val PAT_X = 105f
-    private const val PILLOW_Y = 336f
+
+    /** High on the pillow, so there is a stretch of it between his arm and the blanket. */
+    private const val PILLOW_Y = 316f
 
     private fun side(v: MoVariant) = v.side(salt = 1)
     private fun shift(v: MoVariant) = Offset(-side(v) * ASIDE, 0f)
@@ -125,6 +135,9 @@ private object BedOneEyeOpen : MoAct("sleepy_bed_one_eye_open", MoOccasion.Sleep
     private fun awake(p: Float) = span(p, 0f, 0.05f) * (1f - span(p, 0.42f, 0.50f))
 
     private fun patLift(p: Float) = hump(p, 0.07f, 0.09f) + hump(p, 0.17f, 0.09f)
+
+    /** The moment after each landing, and the still frame, which has to be one of them. */
+    private fun landed(p: Float) = hump(p, 0.03f, 0.06f) + hump(p, 0.15f, 0.05f) + hump(p, 0.25f, 0.07f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val p = progress(t, v)
@@ -160,10 +173,7 @@ private object BedOneEyeOpen : MoAct("sleepy_bed_one_eye_open", MoOccasion.Sleep
         if (awake < 0.5f) return
         val side = side(v)
         val hand = if (side > 0f) rig.rightHand else rig.leftHand
-        // The pillow gives under the mitten and comes back while the mitten is in the air.
-        val press = (1f - patLift(p)) * span(awake, 0.5f, 1f)
-        oval(hand + Offset(0f, 9f), 20f, 6f, MoPropSand.copy(alpha = 0.7f * press))
-        mitten(rig, hand, side)
+        patMarks(hand, landed(p))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) = bedBlanket(t, v)
@@ -174,8 +184,11 @@ private object BedOneEyeOpen : MoAct("sleepy_bed_one_eye_open", MoOccasion.Sleep
 
 /** A long shh at the viewer, a finger across his lips; then he pulls the blanket up over his nose and his eyes fall shut. */
 private object BedShush : MoAct("sleepy_bed_shush", MoOccasion.Sleepy, intensity = MoIntensity.Strong) {
-    /** Up to just under his eyes: the eye whites end at 311 on both bodies, and the hem then peaks at 316. */
-    private const val OVER_NOSE = 30f
+    /**
+     * Up to just under his eyes, whose whites end at 311 on both bodies. The hem then lies between
+     * 315 and 318, over his lips and not across them.
+     */
+    private const val OVER_NOSE = 34f
 
     /** Where the pulling mitten grips the hem: outside his widest part, inside the view. */
     private const val GRIP_X = CENTRE + 125f
@@ -199,7 +212,9 @@ private object BedShush : MoAct("sleepy_bed_shush", MoOccasion.Sleepy, intensity
         val leaving = span(p, 0.28f, 0.36f) * (1f - span(p, 0.95f, 1f))
         // The other mitten grips the hem, rides it up, slips under the blanket, and comes out to let it down.
         val under = span(p, 0.46f, 0.54f) * (1f - span(p, 0.84f, 0.90f))
-        val grip = bedArm(body, Offset(GRIP_X, 338f - OVER_NOSE * up(p) + 42f * under), 1f, bend = 0.25f)
+        val gripping = Offset(GRIP_X, 338f - OVER_NOSE * up(p))
+        // Under the blanket he draws it in to his belly, or its shoulder would stick out over the hem.
+        val grip = bedArm(body, mix(gripping, Offset(CENTRE + 30f, 372f), under), 1f, bend = 0.25f * (1f - under))
         val toGrip = span(p, 0.28f, 0.34f) * (1f - span(p, 0.95f, 1f))
         val shut = shut(p)
         val eye = if (shut > 0.5f) {
@@ -211,8 +226,9 @@ private object BedShush : MoAct("sleepy_bed_shush", MoOccasion.Sleepy, intensity
             leftEye = eye,
             rightEye = eye,
             brows = if (shushing(p)) MoBrows(MoBrowKind.Raised, lift = 3f + 3f * beat(p)) else MoBrows(),
-            // The act draws his lips for the shh itself, shut whatever state his teeth are in.
-            mouth = if (shushing(p)) MoMouth.Hidden else MoMouth.Flat(8f),
+            // The act draws his lips itself, shut whatever state his teeth are in, for as long as they
+            // show: the shh needs them shut, and the hem on its way up would cut an open mouth in two.
+            mouth = MoMouth.Hidden,
             leftArm = mix(atMouth, inBed.leftArm, leaving),
             rightArm = mix(inBed.rightArm, grip, toGrip),
             tilt = -3f * span(p, 0.50f, 0.60f) * (1f - span(p, 0.86f, 0.92f)),
@@ -228,16 +244,18 @@ private object BedShush : MoAct("sleepy_bed_shush", MoOccasion.Sleepy, intensity
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val p = progress(t, v)
         val raised = (1f - span(p, 0.24f, 0.29f)) + span(p, 0.97f, 1f)
-        if (shushing(p)) {
-            // Shut lips show no teeth and let nothing out, neither breath nor the smell of neglected
-            // teeth: anything leaving his mouth beside the finger reads as something he smokes.
-            // Pressed wide under the finger, and back to the width of his resting mouth as it goes.
-            val half = 8f + 5f * raised
-            limb(rig.mouth + Offset(-half, 2f), rig.mouth + Offset(half, 2f), rig.palette.ink, 5.5f)
-        }
+        // Shut lips show no teeth and let nothing out, neither breath nor the smell of neglected
+        // teeth: anything leaving his mouth beside the finger reads as something he smokes.
+        // Pressed wide under the finger, and back to the width of his resting mouth as it goes.
+        val half = 8f + 5f * raised
+        limb(rig.mouth + Offset(-half, 2f), rig.mouth + Offset(half, 2f), rig.palette.ink, 5.5f)
         if (raised <= 0.01f) return
-        // One finger upright across them: that is a shh.
-        limb(rig.leftHand, rig.leftHand + Offset(0f, -26f) * raised, rig.palette.limb, 13f)
+        // One finger upright across them: that is a shh. It has the colour of his flame, so without
+        // the rim it is a tongue.
+        val tip = rig.leftHand + Offset(0f, -26f) * raised
+        limb(rig.leftHand, tip, rig.palette.limbLedge, 19f)
+        limb(rig.leftHand, tip, rig.palette.limb, 13f)
+        mitten(rig, rig.leftHand, -1f)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) = bedBlanket(t, v, pulledUp = OVER_NOSE * up(progress(t, v)))
@@ -315,10 +333,13 @@ private object BedLightsOut : MoAct("sleepy_bed_lights_out", MoOccasion.Sleepy, 
         val dark = dark(p)
         val x = shadeX(v)
         bedBehind(night = 0.6f * dark)
-        // The lamp is clipped to the headboard, and its light and the dark it leaves fall over the
+        // The lamp is clamped to the headboard, and its light and the dark it leaves fall over the
         // bed, which is why all of it comes after the bed.
-        block(Offset(x, 196f), 26f, 12f, MoPropWoodDark, corner = 5f)
-        limb(Offset(x, SHADE_BOTTOM - 6f), Offset(x, 196f), MoPropWoodDark, 7f)
+        val metal = MoPropGrey.atNight(0.6f * dark)
+        val metalDark = MoPropGreyDark.atNight(0.6f * dark)
+        limb(Offset(x, SHADE_BOTTOM - 6f), Offset(x, 192f), metal, 7f)
+        chunk(Offset(x, 201f), 24f, 32f, metal, metalDark, corner = 5f, drop = 4f)
+        drawCircle(metalDark, 5f, Offset(x, 207f))
         val cone = Path().apply {
             moveTo(x - s * 30f, SHADE_BOTTOM)
             lineTo(x + s * 30f, SHADE_BOTTOM)
@@ -336,7 +357,7 @@ private object BedLightsOut : MoAct("sleepy_bed_lights_out", MoOccasion.Sleepy, 
         val end = grip + Offset(s * 7f * tug, 21f)
         limb(Offset(cordX(v), SHADE_BOTTOM), grip, MoPropGreyDark, 3f)
         limb(grip, end, MoPropGreyDark, 3f)
-        bead(end, v)
+        bead(end, v, night = 0.6f * dark)
         // His own glow falls on the bed alone: past the headboard it would light the sky as a disc.
         val glow = dark * (0.9f + 0.1f * pulse(t, BED_BREATH_SECONDS))
         clipRect(CENTRE - 152f, 193f, CENTRE + 152f, 425f) {
@@ -345,10 +366,10 @@ private object BedLightsOut : MoAct("sleepy_bed_lights_out", MoOccasion.Sleepy, 
         }
     }
 
-    private fun DrawScope.bead(at: Offset, v: MoVariant) {
+    private fun DrawScope.bead(at: Offset, v: MoVariant, night: Float) {
         val (colour, ledge) = v.of(listOf(MoPropGold to MoPropGoldDark, MoPropPink to MoPropPinkDark, MoPropTeal to MoPropTealDark), salt = 3)
-        drawCircle(ledge, 7f, at + Offset(0f, 3f))
-        drawCircle(colour, 7f, at)
+        drawCircle(ledge.atNight(night), 7f, at + Offset(0f, 3f))
+        drawCircle(colour.atNight(night), 7f, at)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -482,13 +503,13 @@ private object BedTossing : MoAct("sleepy_bed_tossing", MoOccasion.Sleepy, inten
     /** Which way he lies: 1 on his first side, -1 on the other, and a little past the middle once he has found the spot. */
     private fun roll(p: Float) = 1f - 2f * span(p, 0.12f, 0.24f) + 1.15f * span(p, 0.36f, 0.48f) + 0.85f * span(p, 0.92f, 1f)
 
-    private fun turning(p: Float) = hump(p, 0.12f, 0.12f) + hump(p, 0.36f, 0.12f) + hump(p, 0.92f, 0.08f)
-
     private fun restless(p: Float) = p < 0.46f || p > 0.92f
 
     private fun sigh(p: Float) = span(p, 0.46f, 0.49f) * (1f - span(p, 0.53f, 0.57f))
 
-    private fun pulledUp(p: Float) = 8f * abs(roll(p)) + 7f * turning(p)
+    /** When the sigh leaves his lips, and how long it hangs in the air: longer than his mouth stays open. */
+    private const val SIGH_FROM = 0.475f
+    private const val SIGH_LENGTH = 0.17f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val p = progress(t, v)
@@ -498,7 +519,7 @@ private object BedTossing : MoAct("sleepy_bed_tossing", MoOccasion.Sleepy, inten
         val sigh = sigh(p)
         val inBed = moInBed(
             t, body, tilt = s * roll * 8f + 2.5f * wiggle * wave(t, 0.35f),
-            shift = Offset(s * roll * 18f, 0f), pulledUp = pulledUp(p),
+            shift = Offset(s * roll * 18f, 0f),
         )
         return inBed.copy(
             leftEye = shutEye,
@@ -519,51 +540,49 @@ private object BedTossing : MoAct("sleepy_bed_tossing", MoOccasion.Sleepy, inten
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val k = (progress(t, v) - 0.47f) / 0.10f
+        val k = (progress(t, v) - SIGH_FROM) / SIGH_LENGTH
         if (k !in 0f..1f) return
-        val at = rig.mouth + Offset(-side(v) * (14f + 44f * ease(k)), 6f + 8f * k)
-        puff(at, 8f * (1f - 0.3f * k), MoPropSilver.copy(alpha = ease(k / 0.15f) * (1f - k * k)))
+        // One round sigh. It leaves his lips small, drifts under his eye and past his cheek, and is gone.
+        val at = rig.mouth + Offset(-side(v) * (12f + 92f * ease(k)), 4f - 30f * k * k)
+        puff(at, 5f + 11f * ease(k), MoPropWhite.copy(alpha = ease(k / 0.12f) * (1f - ease((k - 0.55f) / 0.45f))))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val p = progress(t, v)
         val roll = roll(p)
         val slide = side(v) * roll * SLIDE
-        bedBlanket(t, v, pulledUp(p), bunch = slide)
+        // Never pulled up as he turns: neglected teeth fill the gap between his mouth and the hem.
+        bedBlanket(t, v, bunch = slide)
     }
 
     override val ownsTheFloor get() = true
     override val sparkles get() = false
 }
 
-/** Sat up with the blanket held open, he points down into the empty half of the bed and waits, half-lidded: you, bed, now. */
+/** Sat up with the blanket held open, he pats the empty half of the bed and smiles at us, half-lidded: there is room for you. */
 private object BedBlanketHeldOpen : MoAct("sleepy_bed_blanket_held_open", MoOccasion.Sleepy, intensity = MoIntensity.Strong) {
     private fun side(v: MoVariant) = v.side(salt = 1)
 
-    private fun progress(t: Float, v: MoVariant) = cycle(t, v.between(7.5f, 9f, salt = 2))
+    // Starting on a landed pat, so the still frame shows what he is doing.
+    private fun progress(t: Float, v: MoVariant) = cycle(t, v.between(7.5f, 9f, salt = 2), offset = 0.135f)
 
     private fun yawn(p: Float) = span(p, 0.30f, 0.36f) * (1f - span(p, 0.44f, 0.49f))
 
     private fun shake(p: Float) = span(p, 0.50f, 0.52f) * (1f - span(p, 0.56f, 0.58f))
 
-    /** Two little pushes of the pointing mitten, at the start and again after the yawn. */
-    private fun jab(p: Float): Float {
-        for (from in listOf(0.02f, 0.58f)) {
-            val k = (p - from) / 0.08f
-            if (k in 0f..1f) return abs(sin(k * 2f * PI.toFloat()))
-        }
-        return 0f
-    }
+    /** How high the patting mitten is off the sheet: two pats, at the start and again after the yawn. */
+    private fun patLift(p: Float) = listOf(0.05f, 0.13f, 0.60f, 0.68f).maxOf { hump(p, it, 0.08f) }
+
+    /** The moment after each landing. */
+    private fun landed(p: Float) = listOf(0.11f, 0.20f, 0.66f, 0.75f).maxOf { hump(p, it, 0.05f) }
 
     private fun holdingHand(t: Float, v: MoVariant): Offset {
         val p = progress(t, v)
         return Offset(CENTRE - side(v) * 91f, 301f + 14f * yawn(p) + 4f * wave(t, 0.18f) * shake(p))
     }
 
-    private fun pointingHand(t: Float, v: MoVariant): Offset {
-        val tap = jab(progress(t, v))
-        return Offset(CENTRE + side(v) * (85f + 8f * tap), 339f + 14f * tap)
-    }
+    private fun pattingHand(t: Float, v: MoVariant) =
+        Offset(CENTRE + side(v) * 112f, 338f - 26f * patLift(progress(t, v)))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val p = progress(t, v)
@@ -572,20 +591,22 @@ private object BedBlanketHeldOpen : MoAct("sleepy_bed_blanket_held_open", MoOcca
         val inBed = moInBed(t, body)
         val sittingUp = if (body == MoBodyKind.Low) 16f else 30f
         val shift = Offset(-s * 27f, -sittingUp - 7f * yawn)
-        val pointing = bedArm(body, pointingHand(t, v), s, bend = 0.5f, shift)
+        val patting = bedArm(body, pattingHand(t, v), s, bend = 0.3f, shift)
         val holding = bedArm(body, holdingHand(t, v), -s, bend = 0.45f, shift)
         val eye = if (yawn > 0.5f) {
             shutEye
         } else {
-            MoEye(open = mix(1f, 0.35f, span(yawn, 0f, 0.5f)), lidDrop = 0.5f, gaze = Offset(s * 0.65f, 0.65f))
+            // From the empty place to us and back: he means the two of them together.
+            val atUs = span(p, 0.18f, 0.22f) * (1f - span(p, 0.52f, 0.56f)) + span(p, 0.80f, 0.84f) * (1f - span(p, 0.96f, 1f))
+            MoEye(open = mix(1f, 0.35f, span(yawn, 0f, 0.5f)), lidDrop = 0.4f, gaze = Offset(s * 0.7f, 0.6f) * (1f - atUs))
         }
         return inBed.copy(
             leftEye = eye,
             rightEye = eye,
-            brows = if (yawn > 0.5f) MoBrows(MoBrowKind.Raised, lift = 2f) else MoBrows(MoBrowKind.Flat),
-            mouth = if (yawn > 0.02f) MoMouth.Yawn(open = yawn) else MoMouth.Flat(11f),
-            leftArm = if (s > 0f) holding else pointing,
-            rightArm = if (s > 0f) pointing else holding,
+            brows = MoBrows(MoBrowKind.Raised, lift = 2f),
+            mouth = if (yawn > 0.02f) MoMouth.Yawn(open = yawn) else MoMouth.Smile(width = 14f, depth = 10f),
+            leftArm = if (s > 0f) holding else patting,
+            rightArm = if (s > 0f) patting else holding,
             legs = MoLegs(MoLeg(lift = 50f), MoLeg(lift = 50f)),
             offset = inBed.offset + shift,
             squash = 0f,
@@ -597,6 +618,8 @@ private object BedBlanketHeldOpen : MoAct("sleepy_bed_blanket_held_open", MoOcca
     override fun DrawScope.world(t: Float, v: MoVariant) {
         nightAbove(t, -side(v), moon = false)
         bedBehind()
+        // On the bed and behind his arm: a stroke across the arm is a cut in it.
+        patMarks(pattingHand(t, v), landed(progress(t, v)), lean = 0.7f * side(v))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {

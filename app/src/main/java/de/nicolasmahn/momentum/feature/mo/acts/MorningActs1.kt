@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -13,12 +14,15 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropLeaf
+import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
+import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
@@ -46,12 +50,14 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -81,77 +87,98 @@ private fun mix(from: Float, to: Float, k: Float): Float = from + (to - from) * 
 
 private fun mix(from: MoArm, to: MoArm, k: Float): MoArm = MoArm(lerp(from.reach, to.reach, k), mix(from.bend, to.bend, k))
 
-/** He slept on his flame: he blows the flopped tip upright, is pleased, and watches it sag back over. */
+/** Fresh out of bed, pillow still in hand, his flame is slept flat to one side: he blows it upright, beams, and it sags back over. */
 private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, intensity = MoIntensity.Mild) {
     private const val PERIOD = 6.4f
-    private const val BLOW = 0.34f
-    private const val TRY = 0.22f
+    private const val BLOW = 0.27f
+    private const val TRY = 0.10f
 
-    private fun side(v: MoVariant) = v.of(listOf(-1f, 1f), salt = 1)
+    /** The low body's tip is a hook to the right, which only folds up into itself when it is laid to the left. */
+    private fun side(v: MoVariant, body: MoBodyKind) = if (body == MoBodyKind.Low) 1f else v.of(listOf(-1f, 1f), salt = 1)
 
     private fun triesFirst(v: MoVariant) = v.chance(35, salt = 3)
+
+    /** The loop starts in the middle of the big breath, so the still shows the flat tip and what he does about it. */
+    private fun phase(t: Float) = cycle(t, PERIOD, offset = 0.31f)
 
     /** How far over the tip lies: 1 flopped, 0 upright, a little beyond 0 as it springs up. */
     private fun flop(p: Float, v: MoVariant): Float {
         val sagFrom = 0.48f + v.between(0.20f, 0.30f, salt = 4)
         val sprung = 1f - span(p, 0.40f, 0.46f) - 0.12f * bell((p - 0.49f) / 0.03f) + span(p, sagFrom, 1f)
-        // The puff that was not enough only makes it twitch.
-        return if (triesFirst(v)) sprung - 0.22f * bell((p - TRY - 0.07f) / 0.04f) else sprung
+        // The breath that was not enough only makes it twitch.
+        return if (triesFirst(v)) sprung - 0.22f * bell((p - TRY - 0.05f) / 0.06f) else sprung
     }
 
-    /** A breath drawn in before [at] and let go right after it, as a squash. */
-    private fun breath(p: Float, at: Float): Float =
-        -0.03f * span(p, at - 0.08f, at - 0.02f) * (1f - span(p, at - 0.02f, at)) + 0.03f * bell((p - at - 0.01f) / 0.025f)
+    /** How hard he is blowing: one long breath, and on some days a short weak one before it. */
+    private fun blowing(p: Float, v: MoVariant): Float {
+        val big = span(p, BLOW, BLOW + 0.03f) * (1f - span(p, 0.44f, 0.47f))
+        val small = 0.7f * span(p, TRY, TRY + 0.02f) * (1f - span(p, TRY + 0.06f, TRY + 0.08f))
+        return if (triesFirst(v)) max(big, small) else big
+    }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val p = cycle(t, PERIOD)
-        val side = side(v)
+        val p = phase(t)
+        val side = side(v, body)
         val f = flop(p, v)
+        val blowing = blowing(p, v)
+        val low = body == MoBodyKind.Low
         val idle = moIdle(t, energy = 0.5f)
-        val blowing = p in 0.30f..0.42f || (triesFirst(v) && p in TRY - 0.03f..TRY + 0.05f)
-        val eye = MoEye(lidDrop = mix(0.15f, 0.4f, f.coerceIn(0f, 1f)), gaze = Offset(side * 0.6f * f, -0.9f))
+        val eye = MoEye(lidDrop = mix(0f, 0.4f, f.coerceIn(0f, 1f)), gaze = Offset(side * 0.6f * f, -0.9f))
+        val carrying = MoArm(Offset(8f, 24f), bend = 0.2f)
         return idle.copy(
-            // Far enough over, and pressed down, that the tip plainly lies on the wrong side.
-            sway = idle.sway * (1f - f) + side * 84f * f,
-            flare = mix(16f, -24f, f),
-            squash = idle.squash + breath(p, BLOW) + if (triesFirst(v)) 0.6f * breath(p, TRY) else 0f,
+            // Far enough over, and pressed down, that the tip plainly lies flat.
+            sway = idle.sway * (1f - f) + side * (if (low) 66f else 94f) * f,
+            flare = mix(16f, if (low) -34f else -40f, f),
+            squash = idle.squash + 0.03f * blowing,
             tilt = side * -2f * f,
             leftEye = eye,
             rightEye = eye,
-            brows = if (f > 0.5f) MoBrows(MoBrowKind.Flat, skew = 5f) else MoBrows(MoBrowKind.Raised, lift = 3f),
+            brows = if (f > 0.5f) MoBrows(MoBrowKind.Flat, skew = 5f) else MoBrows(MoBrowKind.Raised, lift = 4f),
             mouth = when {
-                blowing -> MoMouth.Whistle
-                p > 0.42f && f < 0.5f -> MoMouth.Smile(17f, 14f)
+                blowing > 0.3f -> MoMouth.Oh(9f)
+                p > 0.42f && f < 0.5f -> MoMouth.Grin(open = 0.6f)
                 else -> MoMouth.Flat(13f)
             },
-            leftArm = MoArm.Hip,
+            leftArm = if (side > 0f) carrying else MoArm.Down,
+            rightArm = if (side > 0f) MoArm.Down else carrying,
+            // Away from the pillow, which hangs beside his leg.
+            offset = Offset(side * 12f, 0f),
         )
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val p = cycle(t, PERIOD)
-        val colour = v.of(listOf(MoPropWhite, MoPropSky), salt = 2)
-        breathPuff(rig, (p - BLOW) / 0.16f, reach = 1f, side(v), colour)
-        if (triesFirst(v)) breathPuff(rig, (p - TRY) / 0.10f, reach = 0.5f, side(v), colour)
+        val p = phase(t)
+        val side = side(v, rig.body.kind)
+        danglingPillow(if (side > 0f) rig.leftHand else rig.rightHand, -side, t, v)
+        grippingMitten(rig, -side)
+
+        val lips = rig.mouth + Offset(0f, 4f)
+        // Up between his eyes to the root of the flat tip: aimed at its end, the breath would cross an eye.
+        val aim = Offset(mix(CENTRE, rig.tip.x, 0.35f), rig.tip.y)
+        breathOverHisFace(t, blowing(p, v)) { lips + (aim - lips) * it }
+
+        val joy = bell((p - 0.54f) / 0.07f)
+        if (joy > 0f) sparkle(rig.tip + Offset(-side * 34f, -4f), 15f * joy, 1f, MoPropYellow)
     }
 
-    private fun DrawScope.breathPuff(rig: MoRig, rise: Float, reach: Float, side: Float, colour: Color) {
-        if (rise <= 0f || rise >= 1f) return
-        // It leaves the pursed mouth and streams up between his eyes, toward the side the tip lies on,
-        // narrow enough to stay in the gap between them.
-        val at = rig.mouth + Offset(9f - 7f * ease(rise * 3f) + side * rise * 26f * reach, -20f - rise * 122f * reach)
-        val fade = colour.copy(alpha = 0.9f * ease(rise / 0.12f) * (1f - rise * rise))
-        val length = 24f + 14f * rise
-        // Three streaks of blown air fanning upward. One shape standing over his round mouth is an
-        // exclamation mark, and a round one at that height is a nose.
-        for (streak in -1..1) {
-            val shorter = abs(streak) * 6f
-            val foot = at + Offset(streak * 5f, length / 2f - shorter)
-            val head = at + Offset(streak * (9f + 4f * rise) + side * 3f, -length / 2f + shorter)
-            curve(foot, Offset(foot.x - streak * 2f, (foot.y + head.y) / 2f), head, fade, 5f)
+    /** The pillow he slept on, dangling by a corner from the [hand] on [side], with the dent still in it. */
+    private fun DrawScope.danglingPillow(hand: Offset, side: Float, t: Float, v: MoVariant) {
+        val (cover, dark) = v.of(
+            listOf(MoPropSky to MoPropBlueDark, MoPropPurple to MoPropPurpleDark, MoPropMint to MoPropTealDark, MoPropCream to MoPropSand),
+            salt = 2,
+        )
+        withTransform({
+            translate(hand.x, hand.y)
+            rotate(side * (4f * wave(t, 2.6f) - 8f), Offset.Zero)
+        }) {
+            val centre = Offset(side * 16f, 31f)
+            pillow(centre, Size(68f, 50f), cover, dark)
+            // The dent his flame lay in.
+            oval(centre, 15f, 9f, dark.copy(alpha = 0.55f))
         }
     }
 
+    override val ownsTheFloor get() = true
     override val sparkles get() = false
 }
 
@@ -159,12 +186,18 @@ private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, int
 private object OneEyeAtATime : MoAct("morning_one_eye_at_a_time", MoOccasion.Morning, intensity = MoIntensity.Mild) {
     private const val SWAP = 0.60f
 
+    /** Two turns, one for each eye. The loop starts with the mitten already tapping at the first one. */
+    private fun turns(t: Float, v: MoVariant) = cycle(t, 2f * v.between(2.6f, 3.4f, salt = 3), offset = 0.22f) * 2f
+
+    /** The side of the eye that is awake while the other one is being tapped. */
+    private fun awake(t: Float, v: MoVariant): Float = v.of(listOf(-1f, 1f), salt = 1).let { if (turns(t, v) < 1f) it else -it }
+
+    /** How close the mitten is to landing: one on each of its two or three taps, the last of which wakes the eye. */
+    private fun tap(h: Float, v: MoVariant) = (0..1 + v.pick(2, salt = 2)).maxOf { bell((h - (SWAP - 0.08f * it)) / 0.035f) }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val half = v.between(2.6f, 3.4f, salt = 3)
-        val h = cycle(t, half)
-        val first = v.of(listOf(-1f, 1f), salt = 1)
-        val awake = if (cycle(t, half * 2f) < 0.5f) first else -first
-        val taps = 1 + v.pick(2, salt = 2)
+        val h = turns(t, v).mod(1f)
+        val awake = awake(t, v)
         // On a hopeful day both eyes stay open for a moment before the first one falls.
         val hope = if (v.chance(30, salt = 4)) 0.12f else 0f
         val droop = span(h, SWAP + hope, SWAP + hope + 0.15f)
@@ -176,8 +209,8 @@ private object OneEyeAtATime : MoAct("morning_one_eye_at_a_time", MoOccasion.Mor
                 scale = 1.05f,
                 open = mix(1f, 0.15f, droop),
                 lidDrop = 0.9f * droop,
-                // He glances at the mitten while it taps.
-                gaze = Offset(-awake * 0.7f * span(h, 0.42f, 0.48f) * (1f - droop), 0.3f * droop),
+                // He squints across at the mitten while it taps.
+                gaze = Offset(-awake * 0.9f * span(h, 0.20f, 0.28f) * (1f - droop), 0.3f * droop),
             )
         }
         val woken = when {
@@ -190,10 +223,10 @@ private object OneEyeAtATime : MoAct("morning_one_eye_at_a_time", MoOccasion.Mor
             )
         }
 
-        val lifted = span(h, 0.40f, 0.47f) * (1f - span(h, SWAP + 0.03f, SWAP + 0.12f))
-        val tap = (0 until taps).maxOf { bell((h - (SWAP - 0.08f * it)) / 0.04f) }
-        // The mitten lands on the cheek below and outside the shut eye, never on it.
-        val tapping = mix(MoArm.Down, MoArm(Offset(-20f - 9f * tap, -17f), bend = 0.5f), lifted).copy(warm = lifted)
+        val lifted = span(h, 0.16f, 0.26f) * (1f - span(h, SWAP + 0.03f, SWAP + 0.12f))
+        val tap = tap(h, v)
+        // The mitten lands right under the outer corner of the shut eye, never on it.
+        val tapping = mix(MoArm.Down, MoArm(Offset(-13f - 11f * tap, -16f - 8f * tap), bend = 0.5f), lifted).copy(warm = lifted)
 
         val openIsRight = if (h < SWAP) awake > 0f else awake < 0f
         return moIdle(t, energy = 0.6f).copy(
@@ -216,6 +249,19 @@ private object OneEyeAtATime : MoAct("morning_one_eye_at_a_time", MoOccasion.Mor
             tilt = mix(-awake * 2f, awake * 2f, span(h, SWAP, SWAP + 0.15f + hope)),
             blinks = false,
         )
+    }
+
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val h = turns(t, v).mod(1f)
+        val side = -awake(t, v)
+        val landed = if (h in 0.26f..SWAP + 0.03f) tap(h, v) else 0f
+        if (landed < 0.3f) return
+        // Two short strokes at each landing: a mitten that only lies there is a toothache.
+        val hand = if (side < 0f) rig.leftHand else rig.rightHand
+        for (angle in listOf(-0.15f, -0.85f)) {
+            val out = Offset(side * cos(angle), sin(angle))
+            limb(hand + out * 19f, hand + out * (19f + 10f * landed), MoPropWhite, 4f)
+        }
     }
 
     override val sparkles get() = false
@@ -386,13 +432,13 @@ private object CatchingYawn : MoAct("morning_catching_yawn", MoOccasion.Morning)
         val base = Offset(CENTRE + s * (157f - 17.5f * size), FEET)
         floorShadow(base.x, 17f * size, MoPropShadow)
         bird(base, size, s, caught(t, delay = 0f), 1.5f * pulse(t, 1.7f), colour, dark)
-        // On some days a chick has come too, and the yawn goes down the line. There is no floor left
-        // beside them inside the frame, so it stands a step nearer instead, in the bird's darker tone
-        // so that the two never melt into one shape.
+        // On some days a chick has come too, and the yawn goes down the line. It stands a step nearer to
+        // him, and never in the bird's own colour: the two would melt into one shape.
         if (v.chance(30, salt = 4)) {
-            val chick = base - Offset(s * 22f, 0f)
+            val chick = base - Offset(s * 38f, 0f)
+            val (down, wing) = if (colour == MoPropYellow) MoPropWhite to MoPropGrey else MoPropYellow to MoPropYellowDark
             floorShadow(chick.x, 10f * size, MoPropShadow)
-            bird(chick, size * 0.52f, s, caught(t, delay = 0.5f), 0f, dark, colour)
+            bird(chick, size * 0.52f, s, caught(t, delay = 0.5f), 0f, down, wing)
         }
     }
 
@@ -438,7 +484,7 @@ private object CatchingYawn : MoAct("morning_catching_yawn", MoOccasion.Morning)
     override val ownsTheFloor get() = true
 }
 
-/** Morning toe-touches on arms far too short: he strains, gives up, and lifts the foot to the mitten instead. */
+/** Morning toe-touches on arms far too short: he strains over to one side, gives up, and lifts the foot to the mitten instead. */
 private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morning) {
     private const val HALF = 3.2f
 
@@ -471,18 +517,21 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
         // The side he strains toward: this one, and the other as the half ends.
         val lean = d * e - d * next
 
-        // The hand hangs where the toes will come, far enough out past his side that the tap happens
-        // against the background: on his silhouette the mitten is the same orange as the foot meeting
-        // it, and the two read as one blob. The lean does the straining; the arm barely gains on it.
+        // The mitten hangs where the toes will come, far enough out past his side that the tap happens
+        // against the background: on his silhouette the two are one orange blob. The lean does the
+        // straining, in little bounces, and the arm barely gains on it.
         val low = 362f - MoBodies.of(body).shoulderY
+        val bounce = wave(t, 0.55f)
+        val tremble = 1.5f * wave(t, 0.11f)
         val balance = MoArm(Offset(44f, -4f + 4f * wave(t, 0.9f)), bend = 0.1f)
-        val reaching = MoArm(Offset(31f + 3f * e, low + 6f * e + wave(t, 0.11f) * 1.5f * e), bend = 0.05f)
-        val nextReaching = MoArm(Offset(34f, low + 6f + wave(t, 0.11f) * 1.5f * next), bend = 0.05f)
+        val reaching = MoArm(Offset(31f + 3f * e, low + (6f + 3f * bounce + tremble) * e), bend = 0.05f)
+        val nextReaching = MoArm(Offset(34f, low + 6f + (3f * bounce + tremble) * next), bend = 0.05f)
         val working = mix(reaching, balance, span(h, 0.78f, 0.90f))
         val other = mix(balance, nextReaching, next)
         val leg = leg(g)
 
-        val down = MoEye(lid = -0.2f * effort, gaze = Offset(lean * 0.7f + d * 0.7f * span(h, 0.45f, 0.55f) * (1f - span(h, 0.78f, 0.86f)), 0.9f * max(effort, g)))
+        val glance = lean * 0.7f + d * 0.7f * span(h, 0.45f, 0.55f) * (1f - span(h, 0.78f, 0.86f))
+        val down = MoEye(lid = -0.2f * effort, gaze = Offset(glance, 0.9f * max(effort, g)))
         val eye = if (g > 0.8f) MoEye(shape = MoEyeShape.Happy) else down
         return moIdle(t, energy = 0.9f).copy(
             leftEye = eye,
@@ -498,7 +547,8 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
             rightArm = if (d > 0f) working else other,
             legs = if (d < 0f) MoLegs(left = leg) else MoLegs(right = leg),
             offset = Offset(-6f * lean, -6f * effort),
-            tilt = lean * 15f + d * 3f * g,
+            // With no waist to bend, he has to throw all of himself over to that side.
+            tilt = lean * (15f + 1.5f * bounce) + d * 3f * g,
             squash = wave(t, 3.2f) * 0.014f - 0.07f * effort,
             shake = wave(t, 0.07f) * 1.2f * effort,
             blinks = effort < 0.5f,
@@ -507,7 +557,17 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         if (v.chance(40, salt = 5)) drawCircle(MoPropYellow, 24f, Offset(if (v.chance(50, salt = 4)) 236f else -6f, 44f))
+        // The mat says exercise. Without it he only stands there with his teeth clenched.
+        val (mat, dark) = v.of(
+            listOf(MoPropTeal to MoPropTealDark, MoPropPurple to MoPropPurpleDark, MoPropBlue to MoPropBlueDark),
+            salt = 7,
+        )
+        for ((colour, drop) in listOf(dark to 4f, mat to 0f)) {
+            shape(colour, -14f to FEET - 17f + drop, 244f to FEET - 17f + drop, 260f to FEET - 1f + drop, -30f to FEET - 1f + drop)
+        }
     }
+
+    override val ownsTheFloor get() = true
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val h = cycle(t, HALF)
@@ -517,12 +577,15 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
         val outside = if (next > 0f) -d else d
         for (index in 0..v.pick(2, salt = 3)) {
             val fly = cycle(t, 0.9f, offset = 0.2f + index * 0.5f)
-            drop(rig.tip + Offset(outside * (46f + fly * 34f), 70f - fly * 40f), 7f * ease(fly / 0.12f), MoPropWater.copy(alpha = (1f - fly * fly) * effort))
+            val brow = Offset(CENTRE + outside * (76f + fly * 26f), rig.body.eyeY - 78f - fly * 30f)
+            drop(brow, 7f * ease(fly / 0.12f), MoPropWater.copy(alpha = (1f - fly * fly) * effort))
         }
         // The kit moves a swung leg only half as far as its foot, so this joins the two again.
         val leg = leg(foot(h, v))
-        val hip = Offset((if (d < 0f) rig.body.leftLegX else rig.body.rightLegX) + 15f + d * leg.swing / 2f, 403f - leg.lift)
-        limb(hip, if (d < 0f) rig.leftFoot else rig.rightFoot, rig.palette.feet, 22f)
+        if (leg.lift > 0f) {
+            val hip = Offset((if (d < 0f) rig.body.leftLegX else rig.body.rightLegX) + 15f + d * leg.swing / 2f, 403f - leg.lift)
+            limb(hip, if (d < 0f) rig.leftFoot else rig.rightFoot, rig.palette.feet, 22f)
+        }
 
         // The tap itself: a spark right where the toes meet the mitten, which is also what keeps the
         // two orange shapes apart. With two taps the foot dips away in the middle, and the spark
@@ -564,12 +627,13 @@ private object SomebodysSunrise : MoAct("morning_somebodys_sunrise", MoOccasion.
             leftArm = if (s > 0f) far else MoArm.Down,
             rightArm = if (s > 0f) MoArm.Down else far,
             tilt = s * (0.5f + 4f * near),
-            // He stands half a step aside, so the flower has room between them.
-            offset = Offset(s * (-16f + 3f * near), 0f),
+            // He stands a step aside, so the flower has room between them.
+            offset = Offset(s * (-26f + 4f * near), 0f),
         )
     }
 
-    override fun DrawScope.world(t: Float, v: MoVariant) {
+    // In front of him: at its closest the flower lies against his side, and behind it the head would be gone.
+    override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val s = side(v)
         val lean = lean(t)
         val petal = v.of(listOf(MoPropPink, MoPropYellow, MoPropPurple, MoPropWhite), salt = 2)

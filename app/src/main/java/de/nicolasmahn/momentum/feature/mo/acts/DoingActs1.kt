@@ -1,17 +1,14 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
-import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
-import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.domain.mo.MoSaveAct
 import de.nicolasmahn.momentum.feature.mo.CENTRE
@@ -23,12 +20,12 @@ import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
-import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -96,12 +93,12 @@ private object FollowTheLine : MoAct("doing_reading_follow_the_line", MoOccasion
 /** He shows us a picture book on a stand, catching the corner and folding the whole leaf across. */
 private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doing, saveAct = MoSaveAct.Reading) {
     override val ownsTheFloor get() = true
-    private val spine = Offset(CENTRE + 96f, FEET - 55f)
+    private val spine = Offset(CENTRE + 96f, FEET - BOOK_UP)
     private const val STAND_ASIDE = 28f
 
     private fun phase(t: Float) = cycle(t, 4.6f, offset = 0.22f)
     private fun turn(t: Float) = ease((phase(t) - 0.12f) / 0.46f)
-    private fun corner(p: Float) = Offset(43f * (1f - 2f * p), -20f - 22f * 4f * p * (1f - p))
+    private fun corner(p: Float) = Offset(BOOK_PAGE * (1f - 2f * p), -20f - 22f * 4f * p * (1f - p))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val frame = MoBodies.of(body)
@@ -113,26 +110,21 @@ private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doi
         return moIdle(t, 0.7f).copy(
             offset = Offset(-STAND_ASIDE, 0f),
             squash = 0f,
-            rightArm = MoArm(reach - Offset(CENTRE - STAND_ASIDE + frame.shoulderHalf, frame.shoulderY), bend = 0.65f, inFront = true),
+            rightArm = MoArm(reach - Offset(CENTRE - STAND_ASIDE + frame.shoulderHalf, frame.shoulderY), bend = 0.3f, inFront = true),
             leftArm = MoArm.Hip,
             mouth = MoMouth.Smile(width = 15f, depth = 10f),
         ).eyes(MoEye(gaze = Offset(0.95f - 0.4f * p * (1f - back), 0.65f)))
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        block(spine + Offset(0f, 32f), 12f, 43f, MoPropWoodDark)
-        block(spine + Offset(0f, 52f), 58f, 6f, MoPropWoodDark)
+        bookStand(spine)
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         // The book is drawn here so that his mitten can lie on the page, but it stands on its
         // stand: when a hop takes him off the floor, his hand comes away and the book stays.
         withTransform({ translate(spine.x + STAND_ASIDE, spine.y + rig.lift) }) {
-            for (side in listOf(-1f, 1f)) withTransform({ scale(side, 1f, Offset.Zero) }) {
-                shape(v.of(BookCovers), 0f to -16f, 46f to -26f, 49f to 17f, 0f to 26f)
-                shape(MoPropCream, 0f to -20f, 43f to -27f, 46f to 12f, 0f to 21f)
-            }
-            drawCircle(MoPropGold, 9f, Offset(-23f, -8f))
+            openBook(v.of(BookCovers))
             val p = turn(t)
             val edge = corner(p)
             val arch = 4f * p * (1f - p)
@@ -145,15 +137,17 @@ private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doi
                 close()
             }
             drawPath(page, lerp(MoPropCream, MoPropSand, arch))
-            if (side < 0f) {
-                oval(Offset(23f * side, -8f - 18f * arch), -9f * side, 9f, MoPropGold)
-            }
+            printed(edge)
         }
+        // His arm reaches across the front of the book. The kit draws it before the book, which
+        // would leave only the mitten of it, lying loose on the page.
+        val arm = pose(t, v, rig.body.kind).rightArm
+        val elbow = elbow(rig.body, arm, 1f)
+        limb(Offset(CENTRE + rig.body.shoulderHalf, rig.body.shoulderY), elbow, rig.palette.limb, 21f)
+        limb(elbow, rig.rightHand, rig.palette.limb, 20f)
         grippingMitten(rig, 1f)
     }
 }
-
-private val BookCovers = listOf(MoPropBlueDark, MoPropPurpleDark, MoPropTealDark)
 
 internal val doingActs1: List<MoAct> = listOf(
     BrushTeeth("doing_brushing_little_circles", showSmile = false),

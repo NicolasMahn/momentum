@@ -3,15 +3,11 @@ package de.nicolasmahn.momentum.feature.mo.acts
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
-import de.nicolasmahn.momentum.core.ui.theme.MoPropBrown
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
@@ -24,12 +20,15 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSkin
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
+import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
+import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
@@ -46,7 +45,7 @@ import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
-import kotlin.math.atan2
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
@@ -75,31 +74,30 @@ private object OutMouseAsleep : MoAct("out_mouse_asleep_against_him", MoOccasion
         val fur = v.of(furs, salt = 1)
         // +1 sleeps on his left with its head towards him, -1 on his right.
         val toward = if (v.chance(50, salt = 2)) 1f else -1f
-        val curl = if (v.chance(50, salt = 3)) -1f else 1f
+        val curled = v.chance(50, salt = 3)
         val innerEar = v.of(listOf(MoPropPink, MoPropCream), salt = 4)
         val breath = 0.5f + 0.5f * wave(t, SPARK_SECONDS)
         val ear = twitch(t, 6.3f, beat = 0.3f, offset = 0.55f)
 
-        val cx = if (toward > 0f) 12f else 220f
-        floorShadow(cx + toward * 4f, 30f, MoPropShadow)
-        // The tail goes on first, so the body hides its root and only the curl shows.
-        val hub = Offset(cx - toward * 30f, FEET - 11f)
-        val start = atan2(5f, toward * 9f)
-        polyline(MoPropSkin, 3.5f, (0..16).map { step ->
-            val f = step / 16f
-            val angle = start + curl * f * 1.7f * PI.toFloat()
-            hub + Offset(cos(angle), sin(angle)) * (9.5f - 6f * f)
-        })
-        val ry = 12f + 1.8f * breath
-        oval(Offset(cx, FEET - ry), 20f, ry, fur)
-        // The head is tucked low at the front and barely rides the breath, so the flank does the breathing.
-        val head = Offset(cx + toward * 17f, FEET - 11f - 0.4f * breath)
-        drawCircle(fur, 9.5f, head)
-        val earAt = head + Offset(-toward * 3f, -8f - 1.5f * ear)
-        drawCircle(fur, 5.5f, earAt)
-        drawCircle(innerEar, 3.3f, earAt)
-        curve(head + Offset(toward * 1f, -2f), head + Offset(toward * 4f, 1f), head + Offset(toward * 7f, -2f), MoPropInk, 2f)
-        drawCircle(MoPropPink, 1.8f, head + Offset(toward * 9f, 1.5f))
+        // Drawn facing right with its middle at the origin, and turned toward him.
+        withTransform({ translate(if (toward > 0f) -6f else 240f, FEET); scale(toward, 1f, Offset.Zero) }) {
+            oval(Offset(6f, 0f), 56f, 5f, MoPropShadow)
+            // The tail grows out of its rump and lies along the floor, or curls up behind it.
+            val tip = if (curled) Offset(-54f, -34f) else Offset(-92f, -12f)
+            curve(Offset(-28f, -8f), Offset(-82f, if (curled) 6f else 4f), tip, MoPropSkin, 5f)
+            val ry = 24f + 2.5f * breath
+            oval(Offset(0f, -ry), 38f, ry, fur)
+            // The head is tucked low at the front and barely rides the breath, so the flank does the breathing.
+            val head = Offset(33f, -20f - 0.8f * breath)
+            val earAt = head + Offset(-9f, -18f - 3f * ear)
+            drawCircle(fur, 12f, earAt)
+            drawCircle(innerEar, 7.5f, earAt)
+            oval(head, 19f, 16f, fur)
+            oval(head + Offset(11f, 4f), 14f, 10f, fur)
+            curve(head + Offset(0f, -4f), head + Offset(6f, 3f), head + Offset(12f, -4f), MoPropInk, 3f)
+            drawCircle(MoPropPink, 4f, head + Offset(25f, 4f))
+            oval(Offset(28f, -4f), 9f, 4.5f, MoPropSkin)
+        }
     }
 
     override val ownsTheFloor get() = true
@@ -152,12 +150,12 @@ private object OutSproutLeaning : MoAct("out_sprout_leaning_toward_the_spark", M
 private object OutCatWarmSpot : MoAct("out_cat_who_found_the_warm_spot", MoOccasion.Out, setOf(MoBodyKind.Husk)) {
     private class Coat(val fur: Color, val shade: Color)
 
-    // Never orange, so nothing about it is mistaken for a piece of him.
+    // Never orange, so nothing about it is mistaken for a piece of him, and never dark: at night that is no cat at all.
     private val coats = listOf(
         Coat(MoPropCream, MoPropSand),
         Coat(MoPropGrey, MoPropGreyDark),
         Coat(MoPropSand, MoPropWood),
-        Coat(MoPropBrown, MoPropWoodDark),
+        Coat(MoPropWood, MoPropWoodDark),
     )
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = MoPose()
@@ -208,22 +206,27 @@ private object OutAntsMatchstick : MoAct("out_ants_and_the_matchstick", MoOccasi
     private const val PERIOD = 16f
     private const val REST_FROM = 0.40f
     private const val REST_TO = 0.55f
+    private const val HALF_MATCH = 78f
+
+    /** From the middle of the match back to the end of the last straggler. */
+    private const val TAIL = 220f
+
     /** Where the group is at [u] of the round when it walks left to right. */
     private fun along(u: Float, picture: Rect): Float = when {
-        u < REST_FROM -> mix(picture.left - 50f, CENTRE, glide(u / REST_FROM))
+        u < REST_FROM -> mix(picture.left - HALF_MATCH - 16f, CENTRE, glide(u / REST_FROM))
         u < REST_TO -> CENTRE
-        else -> mix(CENTRE, picture.right + 90f, glide((u - REST_TO) / (1f - REST_TO)))
+        else -> mix(CENTRE, picture.right + TAIL, glide((u - REST_TO) / (1f - REST_TO)))
     }
 
-    // Puts them in front of his near foot with the match at t = 0.
-    private const val OFFSET = 0.336f
+    // Has them arriving at his near foot at t = 0, most of the line still on the open floor.
+    private const val OFFSET = 0.27f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = MoPose()
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
-        val count = 2 + v.pick(3, salt = 1)
+        val stragglers = 1 + v.pick(2, salt = 1)
         val d = if (v.chance(50, salt = 2)) 1f else -1f
-        val matchHead = v.of(listOf(MoPropRed, MoPropBlue, MoPropGreen), salt = 3)
+        val (ants, legs) = v.of(listOf(MoPropWood to MoPropWoodDark, MoPropGrey to MoPropGreyDark, MoPropYellowDark to MoPropWood), salt = 3)
         val youngStraggler = v.chance(50, salt = 4)
 
         val u = cycle(t, PERIOD, offset = OFFSET)
@@ -233,57 +236,68 @@ private object OutAntsMatchstick : MoAct("out_ants_and_the_matchstick", MoOccasi
         val look = ramp(u, 0.43f, 0.46f) * (1f - ramp(u, 0.50f, 0.53f))
         clipRect(picture.left, picture.top, picture.right, picture.bottom) {
             val step = 0.42f
-            val matchY = 410f + 1.3f * wave(t, step) * moving
-            limb(Offset(x - d * 40f, matchY), Offset(x + d * 40f, matchY), MoPropWood, 6f)
-            drawCircle(matchHead, 7f, Offset(x + d * 40f, matchY))
+            val matchY = 395f + 1.8f * wave(t, step) * moving
+            // One at either end of the match, with the night between them: closer, they are one brown line.
+            ant(Offset(x - d * HALF_MATCH * 0.62f, 411f), d, wave(t, step) * moving, 0f, 1f, ants, legs)
+            // Only the lead ant looks up at the spark.
+            ant(Offset(x + d * HALF_MATCH * 0.58f, 411f), d, wave(t + 0.17f, step) * moving, look, 1f, ants, legs)
+            // Pale wood and a red head: the one thing on this floor that could light a fire.
+            val head = Offset(x + d * HALF_MATCH, matchY)
+            limb(Offset(x - d * HALF_MATCH, matchY + 3f), head + Offset(0f, 3f), MoPropWood, 8f)
+            limb(Offset(x - d * HALF_MATCH, matchY), head, MoPropCream, 8f)
+            oval(head + Offset(0f, 2.5f), 13f, 9.5f, MoPropRedDark)
+            oval(head, 13f, 9.5f, MoPropRed)
 
-            val carriers = max(count - 1, 1)
-            for (index in 0 until carriers) {
-                // Spread out to the ends of the match: an ant is 26 long, and closer they merge into one red line.
-                val place = if (carriers == 1) 0f else -34f + 68f * index / (carriers - 1)
-                val backY = matchY + 6f
-                // Only the lead ant looks up at the spark.
-                val ax = x + d * place
-                ant(Offset(ax, backY), d, wave(t + index * 0.17f, step) * moving, if (index == carriers - 1) look else 0f, 1f, MoPropRedDark)
+            // The others are behind the match and hurrying, with quicker steps and always a little further back.
+            for (index in 0 until stragglers) {
+                val lag = 34f + index * 50f + 10f * (0.5f + 0.5f * wave(t - index * 0.6f, 3.7f))
+                val hurry = 0.28f + index * 0.03f
+                val size = if (youngStraggler && index == stragglers - 1) 0.75f else 1f
+                val at = Offset(x - d * (HALF_MATCH + lag), FEET - 13f * size - 2f * abs(wave(t, hurry)) * moving)
+                ant(at, d, wave(t, hurry) * moving, 0f, size, ants, legs)
             }
-            // The last one is behind the match and hurrying, with quicker steps and always a little further back.
-            val lag = 26f + 8f * (0.5f + 0.5f * wave(t, 3.7f))
-            val hurry = 0.28f
-            val sx = x - d * (40f + lag)
-            ant(Offset(sx, 416f + 1.6f * wave(t, hurry) * moving), d, wave(t, hurry) * moving, 0f, if (youngStraggler) 0.8f else 1f, MoPropRedDark)
         }
     }
 
     /** One ant at [at] walking in direction [d]: three beads, two feelers and legs that scissor with [stride]; [look] lifts its head. */
-    private fun DrawScope.ant(at: Offset, d: Float, stride: Float, look: Float, size: Float, colour: Color) {
-        val head = at + Offset(d * 8f * size, -4.5f * look)
-        for (side in listOf(-1f, 1f)) {
-            val swing = d * 3f * stride * side
-            limb(at, at + Offset(swing - d * 2f * size, 6f * size), colour, 1.5f)
-            limb(at, at + Offset(-swing + d * 4f * size, 6f * size), colour, 1.5f)
+    private fun DrawScope.ant(at: Offset, d: Float, stride: Float, look: Float, size: Float, colour: Color, legs: Color) {
+        withTransform({ translate(at.x, at.y); scale(d * size, size, Offset.Zero) }) {
+            for ((index, hip) in listOf(-5f, 1f, 7f).withIndex()) {
+                val swing = 6f * stride * if (index % 2 == 0) 1f else -1f
+                limb(Offset(hip, 2f), Offset(hip * 2.2f + swing, 13f), legs, 3f)
+            }
+            oval(Offset(-17f, 1f), 13f, 8.5f, colour)
+            drawCircle(colour, 7f, Offset.Zero)
+            // Looking up lifts the head and tilts the feelers up with it.
+            val head = Offset(14f, -1f - 7f * look)
+            curve(head + Offset(3f, -6f), head + Offset(6f, -14f - 4f * look), head + Offset(15f - 7f * look, -13f - 7f * look), legs, 2.5f)
+            curve(head + Offset(6f, -4f), head + Offset(12f, -10f - 4f * look), head + Offset(20f - 8f * look, -7f - 8f * look), legs, 2.5f)
+            drawCircle(colour, 8.5f, head)
+            drawCircle(MoPropWhite, 3.8f, head + Offset(3f, -2f))
+            drawCircle(MoPropInk, 2.2f, head + Offset(4f, -2f - 1.2f * look))
         }
-        drawCircle(colour, 5f * size, at - Offset(d * 9f * size, 0f))
-        drawCircle(colour, 4f * size, at)
-        drawCircle(colour, 4.5f * size, head)
-        // Looking up tilts the feelers up with the head.
-        val lift = 5f * look
-        limb(head, head + Offset(d * (6f - lift * 0.6f) * size, (-6f - lift) * size), colour, 1.5f)
-        limb(head, head + Offset(d * (7f - lift * 0.4f) * size, (-2f - lift) * size), colour, 1.5f)
     }
 
     override val ownsTheFloor get() = true
 }
 
-/** A lost balloon hangs beside him, swings in on a draught, bumps his shoulder, and drifts back out, as if trying to wake him. */
+/** A lost balloon hangs beside him, swings in on a draught, taps his shoulder twice, and drifts back out, as if trying to wake him. */
 private object OutLostBalloon : MoAct("out_lost_balloon", MoOccasion.Out, setOf(MoBodyKind.Husk)) {
     private const val SWING_SECONDS = 5.5f
-    private const val REACH = 34f
+    private const val REACH = 46f
+    private const val WIDTH = 31f
+    private const val HEIGHT = 37f
 
     /** How far in of the swing it is at [t], from 0 far out to 1 pressing his shoulder. */
-    private fun inward(t: Float): Float = 0.5f + 0.5f * sin(t / SWING_SECONDS * 2f * PI.toFloat())
+    private fun inward(t: Float): Float {
+        val phase = cycle(t, SWING_SECONDS)
+        // At the inner end of the swing it backs off once and comes again, which is a knock.
+        val backOff = 0.4f * ease(1f - abs(phase - 0.25f) / 0.08f)
+        return 0.5f + 0.5f * sin(phase * 2f * PI.toFloat()) - backOff
+    }
 
     /** The last stretch of the swing is spent squashing against him rather than moving further in. */
-    private const val TOUCH_FROM = 0.86f
+    private const val TOUCH_FROM = 0.82f
 
     /**
      * The balloon's centre where its flank meets his slope for a hang height [cy]: both slopes are
@@ -291,7 +305,7 @@ private object OutLostBalloon : MoAct("out_lost_balloon", MoOccasion.Out, setOf(
      * and sits further in than a mirror of the left would, so each side has its own fit.
      */
     private fun contactX(cy: Float, outward: Float): Float =
-        if (outward < 0f) 59f - (cy - 240f) * 0.89f else 175.5f + (cy - 248f) * 0.85f
+        if (outward < 0f) 41f - (cy - 238f) * 0.88f else 194f + (cy - 242f) * 0.85f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = MoPose()
 
@@ -299,45 +313,33 @@ private object OutLostBalloon : MoAct("out_lost_balloon", MoOccasion.Out, setOf(
         val colour = v.of(listOf(MoPropRed, MoPropPink, MoPropSky, MoPropYellow, MoPropPurple), salt = 1)
         val outward = if (v.chance(50, salt = 2)) -1f else 1f
         // A tired balloon hangs lower; on his right it hangs lower still, below the fold of his tip.
-        val cy = v.between(238f, 252f, salt = 3) + if (outward > 0f) 10f else 0f
-        val stringLength = v.between(150f, 185f, salt = 4)
+        val cy = v.between(226f, 240f, salt = 3) + if (outward > 0f) 10f else 0f
+        val stringLength = v.between(80f, 105f, salt = 4)
 
-        val now = inward(t)
-        val touch = ((now - TOUCH_FROM) / (1f - TOUCH_FROM)).coerceIn(0f, 1f)
-        val reach = min(now, TOUCH_FROM) / TOUCH_FROM
-        val rx = 17f * (1f - 0.26f * touch)
-        val ry = 20f * (1f + 0.16f * touch)
+        fun reach(at: Float) = min(inward(at), TOUCH_FROM) / TOUCH_FROM
+        val touch = ((inward(t) - TOUCH_FROM) / (1f - TOUCH_FROM)).coerceIn(0f, 1f)
+        val rx = WIDTH * (1f - 0.22f * touch)
+        val ry = HEIGHT * (1f + 0.12f * touch)
         val contact = contactX(cy, outward)
         // The face towards him stays where it landed while the rest of it squashes outward.
-        val bx = contact + outward * REACH * (1f - reach) - outward * (17f - rx)
-        val by = cy + 3f * wave(t, 3.7f)
-        val balloon = Offset(bx, by)
+        fun x(at: Float) = contact + outward * REACH * (1f - reach(at))
+        val balloon = Offset(x(t) - outward * (WIDTH - rx), cy + 3f * wave(t, 3.7f))
 
-        // The string hangs from the knot and its loose end lags behind the balloon.
-        val knot = balloon + Offset(0f, ry + 4f)
-        val lateReach = min(inward(t - 0.7f), TOUCH_FROM) / TOUCH_FROM
-        val endX = contact + outward * REACH * (1f - lateReach)
-        val endY = min(FEET, knot.y + stringLength)
-        val end = Offset(endX, endY)
-        val string = MoPropGrey.copy(alpha = 0.8f)
-        curve(knot, Offset((knot.x * 0.65f + end.x * 0.35f), (knot.y + end.y) / 2f), end, string, 2f)
-        val trailing = knot.y + stringLength - FEET
-        if (trailing > 0f) curve(end, end + Offset(outward * trailing * 0.5f, 0f), end + Offset(outward * trailing * 0.9f, -1.5f), string, 2f)
-
-        val knotShape = Path().apply {
-            moveTo(balloon.x, balloon.y + ry - 2f)
-            lineTo(balloon.x - 4.5f, knot.y + 2f)
-            lineTo(balloon.x + 4.5f, knot.y + 2f)
-            close()
-        }
-        drawPath(knotShape, colour)
+        // Nobody holds the string: it hangs free above the floor, and its loose end lags behind the balloon.
+        val knot = balloon + Offset(0f, ry + 6f)
+        polyline(MoPropSilver, 3.5f, List(13) { step ->
+            val down = step / 12f
+            val follow = x(t - 0.7f * down) - x(t)
+            knot + Offset(follow + sin(down * 7f - t * 1.7f) * 7f * down, stringLength * down)
+        })
+        shape(colour, balloon.x to knot.y - 6f, balloon.x - 5f to knot.y + 1f, balloon.x + 5f to knot.y + 1f)
         oval(balloon, rx, ry, colour)
         curve(
-            balloon + Offset(-rx * 0.55f, -ry * 0.1f),
-            balloon + Offset(-rx * 0.55f, -ry * 0.62f),
-            balloon + Offset(-rx * 0.12f, -ry * 0.76f),
+            balloon + Offset(-rx * 0.58f, -ry * 0.1f),
+            balloon + Offset(-rx * 0.55f, -ry * 0.6f),
+            balloon + Offset(-rx * 0.15f, -ry * 0.72f),
             MoPropWhite.copy(alpha = 0.8f),
-            3.5f,
+            6f,
         )
     }
 
@@ -365,18 +367,19 @@ private object OutInchwormExpedition : MoAct("out_inchworm_expedition", MoOccasi
     /** Where the first frame finds it, mid-arch on his shoulder. */
     private val shoulders = listOf(Offset(60f, 257f), Offset(185f, 280f))
 
-    private const val THIN = 18f
+    private const val THIN = 32f
+    private const val WIDTH = 16f
     private const val LIFT_SECONDS = 0.6f
     private const val SWAY_SECONDS = 1.3f
 
     private class Gait(val stride: Float, val seconds: Float)
 
-    private val gaits = listOf(Gait(16f, 1.5f), Gait(20f, 1.25f), Gait(26f, 1f))
+    private val gaits = listOf(Gait(26f, 1.7f), Gait(32f, 1.5f), Gait(38f, 1.3f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = MoPose()
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
-        val colour = v.of(listOf(MoPropLeaf, MoPropMint, MoPropYellow), salt = 1)
+        val (colour, stripe) = v.of(listOf(MoPropLeaf to MoPropGreenDark, MoPropMint to MoPropTealDark, MoPropYellow to MoPropYellowDark), salt = 1)
         val way = v.pick(2, salt = 2)
         val sways = 1 + v.pick(3, salt = 3)
         val gait = v.of(gaits, salt = 4)
@@ -401,25 +404,37 @@ private object OutInchwormExpedition : MoAct("out_inchworm_expedition", MoOccasi
         val frontS = step * stride - extraFloor + THIN + if (phase < 0.5f) stride * ease(phase * 2f) else stride
         val front = trail.at(frontS)
         val span = (front - rear).getDistance()
-        val normal = trail.normal(frontS - THIN / 2f)
+        val normal = trail.normal(frontS - THIN / 2f, over = THIN)
         val arch = max(THIN + stride - span, 0f) * 0.75f
         val crawlControl = (rear + front) / 2f + normal * (2f * arch)
 
         // Rearing up: the head lifts off him and sways like a periscope, then settles back down.
         val lift = ramp(atTop, 0f, LIFT_SECONDS) * (1f - ramp(atTop, swayTime - LIFT_SECONDS, swayTime))
         val sway = if (atTop > LIFT_SECONDS && atTop < swayTime - LIFT_SECONDS) 0.55f * sin((atTop - LIFT_SECONDS) / SWAY_SECONDS * 2f * PI.toFloat()) else 0f
-        val direction = trail.direction(frontS - THIN / 2f)
+        val direction = trail.direction(frontS - THIN / 2f, over = THIN)
         val up = trail.normal(trail.along(summit))
         val raisedHead = rear + (up * cos(sway) + direction * sin(sway)) * (THIN + stride) * 0.8f
         val raisedControl = rear + up * (THIN + stride) * 0.55f
         val head = mix(front, raisedHead, lift)
         val control = mix(crawlControl, raisedControl, lift)
-        val eyeSide = mix(normal, direction, lift)
 
         clipRect(picture.left, picture.top, picture.right, picture.bottom) {
-            polyline(colour, 9f, (0..14).map { i -> quad(rear, control, head, i / 14f) })
-            drawCircle(MoPropInk, 1.7f, head + eyeSide * 2.2f + direction * 1.5f)
+            polyline(colour, WIDTH, (0..14).map { i -> quad(rear, control, head, i / 14f) })
+            for (ring in listOf(0.2f, 0.4f, 0.6f)) drawCircle(stripe, 5f, quad(rear, control, head, ring))
+            face(head, ahead = direction, above = normal, colour, stripe)
         }
+    }
+
+    /** A head larger than the body, with an eye and two feelers, or all that climbs him is a coloured hook. */
+    private fun DrawScope.face(at: Offset, ahead: Offset, above: Offset, colour: Color, feelers: Color) {
+        for (lean in listOf(0.1f, 0.9f)) {
+            val tip = at + above * 21f + ahead * (12f * lean)
+            limb(at + above * 6f, tip, feelers, 3f)
+            drawCircle(feelers, 3.5f, tip)
+        }
+        drawCircle(colour, 12f, at)
+        drawCircle(MoPropWhite, 5.5f, at + ahead * 4f + above * 3f)
+        drawCircle(MoPropInk, 3f, at + ahead * 5.5f + above * 3f)
     }
 
     private fun quad(a: Offset, c: Offset, b: Offset, s: Float): Offset {
@@ -452,15 +467,15 @@ private class OutTrail(private val points: List<Offset>, private val outward: Fl
         return points[i] + (points[i + 1] - points[i]) * share
     }
 
-    fun direction(s: Float): Offset {
-        val i = segment(s)
-        val d = points[i + 1] - points[i]
+    /** Which way the path runs at [s], taken [over] a stretch of it, so it turns smoothly past a corner. */
+    fun direction(s: Float, over: Float = 1f): Offset {
+        val d = at(s + over / 2f) - at(s - over / 2f)
         val length = d.getDistance()
         return if (length > 0f) d / length else Offset(1f, 0f)
     }
 
-    fun normal(s: Float): Offset {
-        val d = direction(s)
+    fun normal(s: Float, over: Float = 1f): Offset {
+        val d = direction(s, over)
         return Offset(d.y, -d.x) * outward
     }
 }

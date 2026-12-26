@@ -2,11 +2,8 @@ package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.ClipOp
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
@@ -18,6 +15,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
+import de.nicolasmahn.momentum.core.ui.theme.MoPropNavy
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
@@ -39,6 +37,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
+import de.nicolasmahn.momentum.feature.mo.ABOVE_THE_PICTURE
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
@@ -58,12 +57,14 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.elbow
+import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
-import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.quadTo
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -208,45 +209,43 @@ private object HammockOneToePush : MoAct("lazy_hammock_one_toe_push", MoOccasion
         )
         for (end in listOf(leftEnd, rightEnd)) {
             val inward = if (end == leftEnd) 1f else -1f
-            limb(end, end + Offset(inward * 11f, 11f), cloth, 7f)
-            drawCircle(MoPropSand, 4f, end)
+            limb(end, end + Offset(inward * 11f, 11f), cloth, 9f)
+            drawCircle(MoPropSand, 5f, end)
         }
         fun sling(drop: Float) = Path().apply {
             val from = leftEnd + Offset(0f, drop)
             val to = rightEnd + Offset(0f, drop)
             moveTo(from.x, from.y)
-            quadTo(this, from, Offset(CENTRE, 444f + drop), to)
-            quadTo(this, to, Offset(CENTRE, 520f + drop), from)
+            quadTo(this, from, Offset(CENTRE, 420f + drop), to)
+            quadTo(this, to, Offset(CENTRE, 522f + drop), from)
             close()
         }
-        // He sits in the cloth, so it covers his base, but the arm that hangs out lies over its rim:
-        // the cloth is cut away where that arm is.
-        val hangsRight = hangs(v) > 0f
-        val hand = if (hangsRight) rig.rightHand else rig.leftHand
-        val shoulder = Offset(CENTRE + hangs(v) * rig.body.shoulderHalf, rig.body.shoulderY)
-        val along = hand - shoulder
-        val length = along.getDistance()
-        val across = if (length > 1f) Offset(-along.y, along.x) / length * 13f else Offset(13f, 0f)
-        val arm = Path().apply {
-            moveTo(shoulder.x + across.x, shoulder.y + across.y)
-            lineTo(hand.x + across.x, hand.y + across.y)
-            lineTo(hand.x - across.x, hand.y - across.y)
-            lineTo(shoulder.x - across.x, shoulder.y - across.y)
-            close()
+        drawPath(sling(7f), ledge)
+        drawPath(sling(0f), cloth)
+        val stripes = when (v.pick(3, salt = 2)) {
+            0 -> emptyList()
+            1 -> listOf(472f)
+            else -> listOf(456f, 490f)
         }
-        val mitten = Path().apply { addOval(Rect(hand, 14f)) }
-        clipPath(arm, ClipOp.Difference) {
-            clipPath(mitten, ClipOp.Difference) {
-                drawPath(sling(7f), ledge)
-                drawPath(sling(0f), cloth)
-                val stripes = when (v.pick(3, salt = 2)) {
-                    0 -> emptyList()
-                    1 -> listOf(482f)
-                    else -> listOf(468f, 496f)
-                }
-                for (control in stripes) curve(leftEnd, Offset(CENTRE, control), rightEnd, MoPropCream, 5f)
-            }
+        for (control in stripes) curve(leftEnd, Offset(CENTRE, control), rightEnd, MoPropCream, 5f)
+        armOverTheRim(rig, t, v)
+    }
+
+    /**
+     * He sits in the cloth, so it covers his base, but the arm that hangs out lies over its rim: that
+     * one is drawn once more on top, along the same elbow the kit gave it.
+     */
+    private fun DrawScope.armOverTheRim(rig: MoRig, t: Float, v: MoVariant) {
+        val side = hangs(v)
+        val pose = pose(t, v, rig.body.kind)
+        val hand = if (side > 0f) rig.rightHand else rig.leftHand
+        val elbow = elbow(rig.body, if (side > 0f) pose.rightArm else pose.leftArm, side)
+        val shoulder = Offset(CENTRE + side * rig.body.shoulderHalf, rig.body.shoulderY)
+        for ((drop, colour) in listOf(Offset(0f, 3.5f) to rig.palette.limbLedge, Offset.Zero to rig.palette.limb)) {
+            limb(shoulder + drop, elbow + drop, colour, 21f)
+            limb(elbow + drop, hand + drop, colour, 20f)
         }
+        grippingMitten(rig, side)
     }
 
     override val ownsTheFloor get() = true
@@ -382,15 +381,18 @@ private object SnoozePat : MoAct("lazy_snooze_pat", MoOccasion.Lazy, intensity =
     override val ownsTheFloor get() = true
 }
 
-/** Activity is open: a robot vacuum passes, and lifting one foot and then the other is his whole workout. */
+/** Activity is open: a robot vacuum eats its way past, and lifting one foot and then the other is his whole workout. */
 private object RobotVacuumFootLifts : MoAct("lazy_robot_vacuum_foot_lifts", MoOccasion.Lazy, intensity = MoIntensity.Mild) {
     private const val PERIOD = 10f
 
-    // It crosses the floor in front of his feet and no further: the dust it trails has to stay in
-    // the frame too, and it fades in and out rather than being cut off at the edge.
+    // It crosses the floor in front of his feet and no further, and fades in and out rather than being
+    // cut off at the edge.
     private const val FROM = 20f
     private const val TRAVEL = 190f
     private const val HALF_WIDTH = 42f
+
+    /** Where the crumbs lie, as shares of the crossing: beyond the spot where the bump throws it off its timetable. */
+    private val crumbs = listOf(0.62f, 0.7f, 0.79f, 0.88f, 1f)
 
     // Where its edge meets his first foot, as a share of the crossing: the variant that bumps turns back here.
     private const val BUMP_AT = 0.12f
@@ -461,11 +463,26 @@ private object RobotVacuumFootLifts : MoAct("lazy_robot_vacuum_foot_lifts", MoOc
         )
     }
 
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val x = vacuumX(t, v)
+        // The kit moves a swung leg only half as far as its foot. This joins the two again, so the
+        // foot he lifts hangs on a leg and is no loose blob beside him.
+        for ((side, foot, legX, standsAt) in listOf(
+            Leg(-1f, rig.leftFoot, rig.body.leftLegX, rig.body.leftFootX),
+            Leg(1f, rig.rightFoot, rig.body.rightLegX, rig.body.rightFootX),
+        )) {
+            val up = lift(x, standsAt)
+            if (up > 0f) limb(Offset(legX + 15f + side * 20f * up, 403f - 30f * up), foot, rig.palette.feet, 22f)
+        }
+    }
+
+    private data class Leg(val side: Float, val foot: Offset, val legX: Float, val standsAt: Float)
+
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
-        val (colour, ledge, lid) = v.of(
+        val (colour, dark, lid) = v.of(
             listOf(
                 Triple(MoPropWhite, MoPropGreyDark, MoPropGrey),
-                Triple(MoPropCharcoal, MoPropInk, MoPropGreyDark),
+                Triple(MoPropGrey, MoPropCharcoal, MoPropGreyDark),
                 Triple(MoPropMint, MoPropTealDark, MoPropWhite),
             ),
             salt = 1,
@@ -473,22 +490,33 @@ private object RobotVacuumFootLifts : MoAct("lazy_robot_vacuum_foot_lifts", MoOc
         val light = v.of(listOf(MoPropGreen, MoPropSky, MoPropOrange), salt = 3)
         val dir = direction(v)
         val x = vacuumX(t, v)
+        val q = crossing(t)
+        // What it is there for: the crumbs ahead of it are gone once it has been over them.
+        for ((index, crumb) in crumbs.withIndex()) {
+            val at = CENTRE + dir * (FROM + TRAVEL * crumb - CENTRE)
+            val ahead = ease(((at - x) * dir - HALF_WIDTH + 4f) / 8f) * ease(q / 0.1f)
+            drawCircle(MoPropSand.copy(alpha = ahead), 3.5f - (index % 2), Offset(at, FEET - 3f - 3f * (index % 2)))
+        }
         // It fades in and out at the edges instead of being cut off by the frame.
         val seen = minOf(ease((x - FROM) / 25f), ease((FROM + TRAVEL - x) / 25f))
-        fun Color.seen() = copy(alpha = alpha * seen)
-
-        floorShadow(x, HALF_WIDTH + 6f, MoPropShadow.seen())
-        // The dust it kicks up, as two puffs falling behind. They are kept apart: overlapping
-        // translucent circles darken where they cross, which reads as a stone rather than as dust.
-        for (index in 0..1) {
-            val behind = Offset(x - dir * (HALF_WIDTH + 8f + index * 12f), FEET - 9f - index * 6f)
-            drawCircle(MoPropGrey.copy(alpha = 0.45f - index * 0.18f).seen(), 7f - index * 2f + 1.5f * pulse(t + index * 0.3f, 0.7f), behind)
+        fading(seen, Rect(x - HALF_WIDTH - 20f, FEET - 46f, x + HALF_WIDTH + 20f, FEET + 8f)) {
+            floorShadow(x, HALF_WIDTH + 6f, MoPropShadow)
+            // The little brush that whirls at its leading edge.
+            val hub = Offset(x + dir * (HALF_WIDTH - 4f), FEET - 4f)
+            for (bristle in 0..2) {
+                val angle = (cycle(t, 0.6f) + bristle / 3f) * 2f * PI_F
+                limb(hub, hub + Offset(cos(angle) * 15f, sin(angle) * 4f), MoPropGrey, 3f)
+            }
+            // A flat round puck seen slightly from above, with the turret it looks around with.
+            val top = Offset(x, FEET - 22f)
+            oval(Offset(x, FEET - 9f), HALF_WIDTH, 9f, dark)
+            block(Offset(x, FEET - 15.5f), 2f * HALF_WIDTH, 13f, dark, corner = 0f)
+            oval(top, HALF_WIDTH, 10f, colour)
+            oval(top, HALF_WIDTH - 9f, 7f, lid)
+            oval(top - Offset(0f, 3f), 14f, 6f, dark)
+            oval(top - Offset(0f, 8f), 14f, 5.5f, colour)
+            drawCircle(light, 3.5f, Offset(x + dir * (HALF_WIDTH - 16f), FEET - 11f))
         }
-        chunk(Offset(x, FEET - 15f), 2f * HALF_WIDTH, 26f, colour.seen(), ledge.seen(), corner = 12f, drop = 6f)
-        // Seen slightly from above: the lid is a disc, and a bumper runs along the leading edge.
-        oval(Offset(x, FEET - 25f), HALF_WIDTH - 8f, 7.5f, lid.seen())
-        block(Offset(x + dir * (HALF_WIDTH - 5f), FEET - 14f), 8f, 22f, ledge.seen(), corner = 4f)
-        drawCircle(light.seen(), 4f, Offset(x + dir * (HALF_WIDTH - 16f), FEET - 25f))
     }
 
     // It drives along the whole floor, through where the things he has neglected would lie.
@@ -551,33 +579,33 @@ private object TreadmillDoesTheWalking : MoAct("lazy_treadmill_does_the_walking"
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val c = console(v)
         // Tread marks, not hazard tape: bright stripes turn the belt into a barrier across the picture.
-        val stripe = v.of(listOf(MoPropSteel, MoPropGrey, MoPropGreyDark), salt = 2)
+        val stripe = v.of(listOf(MoPropSteel, MoPropGrey, MoPropSand), salt = 2)
         val post = CENTRE + c * 136f
         floorShadow(CENTRE, 152f, MoPropShadow)
         block(Offset(post, FEET - 66f), 12f, 108f, MoPropSteel, corner = 5f)
-        // The rail he could hold on to, and does not.
-        limb(Offset(post, FEET - 106f), Offset(post - c * 52f, FEET - 106f), MoPropCharcoal, 10f)
+        // The rail he could hold on to, and does not. It runs back and down to the belt on a strut.
+        val railEnd = Offset(post - c * 56f, FEET - 98f)
+        limb(railEnd, Offset(post - c * 24f, FEET - 30f), MoPropSteel, 7f)
+        limb(Offset(post, FEET - 106f), railEnd, MoPropSteel, 10f)
         // The console stops below his eyes, so it never competes with his face.
-        chunk(Offset(post, FEET - 122f), 40f, 24f, MoPropGrey, MoPropGreyDark, corner = 7f)
-        drawCircle(MoPropGreen, 3.5f, Offset(post - 9f, FEET - 126f))
-        drawCircle(MoPropRed, 3.5f, Offset(post + 9f, FEET - 126f))
+        chunk(Offset(post, FEET - 124f), 42f, 28f, MoPropGrey, MoPropGreyDark, corner = 7f)
+        block(Offset(post - c * 5f, FEET - 127f), 24f, 14f, MoPropNavy, corner = 3f)
+        limb(Offset(post - c * 5f - 7f, FEET - 127f), Offset(post - c * 5f + 7f, FEET - 127f), MoPropGreen, 3f)
+        drawCircle(MoPropRed, 3.5f, Offset(post + c * 14f, FEET - 127f))
 
-        chunk(Offset(CENTRE, FEET - 8f), 2f * BELT_HALF, 24f, MoPropCharcoal, MoPropInk, corner = 11f, drop = 4f)
+        // A frame with the belt running in it. Bare rollers at its ends would make it a conveyor.
+        chunk(Offset(CENTRE, FEET - 8f), 2f * BELT_HALF, 24f, MoPropGreyDark, MoPropCharcoal, corner = 9f, drop = 4f)
+        block(Offset(CENTRE, BELT_TOP + 7f), 2f * BELT_HALF - 14f, 10f, MoPropInk, corner = 5f)
         // The marks run away from the console at the speed he is carried, and wrap after one gap.
         val slide = -c * STRIPE_GAP * cycle(t, stripeSeconds(v))
-        clipRect(left = CENTRE - BELT_HALF + 18f, top = BELT_TOP + 4f, right = CENTRE + BELT_HALF - 18f, bottom = BELT_TOP + 20f) {
+        clipRect(left = CENTRE - BELT_HALF + 12f, top = BELT_TOP + 2f, right = CENTRE + BELT_HALF - 12f, bottom = BELT_TOP + 12f) {
             for (index in -1..11) {
                 val x = CENTRE - BELT_HALF + index * STRIPE_GAP + slide
-                limb(Offset(x, BELT_TOP + 22f), Offset(x + 11f, BELT_TOP + 2f), stripe, 6f)
+                limb(Offset(x, BELT_TOP + 14f), Offset(x + 8f, BELT_TOP), stripe, 5f)
             }
         }
-        // The rollers turn with the belt: one spoke each says so.
-        for (end in listOf(-1f, 1f)) {
-            val hub = Offset(CENTRE + end * (BELT_HALF - 10f), BELT_TOP + 12f)
-            val turn = -c * cycle(t, stripeSeconds(v)) * 2f * PI_F
-            drawCircle(MoPropSteel, 8f, hub)
-            limb(hub - Offset(cos(turn), sin(turn)) * 5f, hub + Offset(cos(turn), sin(turn)) * 5f, MoPropCharcoal, 3f)
-        }
+        // The motor sits under a hood at the console's end.
+        chunk(Offset(post, FEET - 21f), 40f, 36f, MoPropGrey, MoPropGreyDark, corner = 9f)
     }
 
     override val ownsTheFloor get() = true
@@ -590,11 +618,12 @@ private object LeaningOnThePunchingBag : MoAct("lazy_leaning_on_the_punching_bag
     // He stands well clear of the bag, which needs the whole side of the frame to swing in.
     private const val STANDS_ASIDE = 44f
 
+    /** Where the bag's straps meet its chain, and how long a link of that chain is. */
+    private const val RING_Y = 146f
+    private const val LINK = 11f
+
     /** Where his mitten is planted on the bag: low on its flank, within an arm's reach of his shoulder. */
     private const val HAND_Y = 294f
-
-    // The bag hangs from a stand, so nothing has to reach out of the frame to hold it up.
-    private const val HOOK_Y = 14f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
 
@@ -657,18 +686,20 @@ private object LeaningOnThePunchingBag : MoAct("lazy_leaning_on_the_punching_bag
         val hookX = hook(v)
         val hand = hand(t, v)
         // The bag hangs so that the spot under his mitten, a little to his side of its middle, stays there.
-        val swung = atan2(hand.x + s * 12f - hookX, hand.y - HOOK_Y)
-        val post = CENTRE + s * 152f
-        floorShadow(post - s * 12f, 18f, MoPropShadow)
-        block(Offset(post - s * 12f, FEET - 4f), 34f, 8f, MoPropCharcoal, corner = 4f)
-        limb(Offset(post, FEET - 6f), Offset(post, HOOK_Y), MoPropGreyDark, 8f)
-        limb(Offset(post, HOOK_Y), Offset(hookX - s * 8f, HOOK_Y), MoPropGreyDark, 8f)
-        withTransform({ rotate(-swung * 180f / PI_F, Offset(hookX, HOOK_Y)) }) {
-            limb(Offset(hookX, HOOK_Y), Offset(hookX, 176f), MoPropSteel, 5f)
-            chunk(Offset(hookX, 250f), 58f, 160f, colour, ledge, corner = 26f, drop = 6f)
-            // The collar the straps gather into, which is what makes it a bag rather than a column.
-            chunk(Offset(hookX, 182f), 42f, 16f, MoPropCharcoal, MoPropInk, corner = 6f, drop = 4f)
-            if (v.chance(50, salt = 2)) block(Offset(hookX, 220f), 58f, 14f, mark, corner = 2f) else drawCircle(mark, 16f, Offset(hookX, 224f))
+        val swung = atan2(hand.x + s * 12f - hookX, hand.y - ABOVE_THE_PICTURE)
+        floorShadow(hand.x + s * 12f, 30f, MoPropShadow)
+        withTransform({ rotate(-swung * 180f / PI_F, Offset(hookX, ABOVE_THE_PICTURE)) }) {
+            // Links seen from the front and from the side in turn: a plain rod would hold up a lamp or a sign.
+            val links = ((RING_Y - ABOVE_THE_PICTURE) / LINK).toInt()
+            for (link in 0..links) {
+                block(Offset(hookX, RING_Y - link * LINK), if (link % 2 == 0) 9f else 4f, LINK + 3f, MoPropSteel, corner = 4f)
+            }
+            for (corner in listOf(-1f, -0.3f, 0.3f, 1f)) limb(Offset(hookX, RING_Y), Offset(hookX + corner * 26f, 182f), MoPropGrey, 4f)
+            // Straight sides with a hard band at either end: rounded off like a bottle it is a fire extinguisher.
+            chunk(Offset(hookX, 262f), 64f, 172f, colour, ledge, corner = 12f, drop = 6f)
+            block(Offset(hookX, 188f), 64f, 12f, ledge, corner = 5f)
+            block(Offset(hookX, 326f), 64f, 12f, ledge, corner = 5f)
+            block(Offset(hookX, 228f), 64f, if (v.chance(50, salt = 2)) 30f else 16f, mark, corner = 0f)
         }
     }
 

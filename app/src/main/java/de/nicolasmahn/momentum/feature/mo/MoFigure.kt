@@ -15,29 +15,29 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import de.nicolasmahn.momentum.core.ui.theme.MoColdInk
+import de.nicolasmahn.momentum.core.ui.theme.MoEyeWhite
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameLedge
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
+import de.nicolasmahn.momentum.core.ui.theme.MoFoam
+import de.nicolasmahn.momentum.core.ui.theme.MoGear
+import de.nicolasmahn.momentum.core.ui.theme.MoGloss
+import de.nicolasmahn.momentum.core.ui.theme.MoHusk
+import de.nicolasmahn.momentum.core.ui.theme.MoHuskCrack
+import de.nicolasmahn.momentum.core.ui.theme.MoHuskLedge
+import de.nicolasmahn.momentum.core.ui.theme.MoIce
+import de.nicolasmahn.momentum.core.ui.theme.MoIceDeep
+import de.nicolasmahn.momentum.core.ui.theme.MoIceLedge
+import de.nicolasmahn.momentum.core.ui.theme.MoIceShine
+import de.nicolasmahn.momentum.core.ui.theme.MoInk
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
 import de.nicolasmahn.momentum.core.ui.theme.MoRageBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoRageLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoRageMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoRageOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoShadow
-import de.nicolasmahn.momentum.core.ui.theme.MoColdInk
-import de.nicolasmahn.momentum.core.ui.theme.MoEyeWhite
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
-import de.nicolasmahn.momentum.core.ui.theme.MoStink
-import de.nicolasmahn.momentum.core.ui.theme.MoIceShine
-import de.nicolasmahn.momentum.core.ui.theme.MoIceLedge
-import de.nicolasmahn.momentum.core.ui.theme.MoIceDeep
-import de.nicolasmahn.momentum.core.ui.theme.MoIce
-import de.nicolasmahn.momentum.core.ui.theme.MoGear
-import de.nicolasmahn.momentum.core.ui.theme.MoFoam
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameLedge
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
-import de.nicolasmahn.momentum.core.ui.theme.MoGloss
-import de.nicolasmahn.momentum.core.ui.theme.MoHusk
-import de.nicolasmahn.momentum.core.ui.theme.MoHuskCrack
-import de.nicolasmahn.momentum.core.ui.theme.MoHuskLedge
-import de.nicolasmahn.momentum.core.ui.theme.MoInk
 import de.nicolasmahn.momentum.core.ui.theme.MoSlate
 import de.nicolasmahn.momentum.core.ui.theme.MoSlateGloss
 import de.nicolasmahn.momentum.core.ui.theme.MoSlateLedge
@@ -48,8 +48,8 @@ import de.nicolasmahn.momentum.core.ui.theme.MoTongue
 import de.nicolasmahn.momentum.core.ui.theme.MoTooth
 import de.nicolasmahn.momentum.core.ui.theme.MoToothRotten
 import de.nicolasmahn.momentum.core.ui.theme.MoToothStained
-import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.mo.MoNeglect
 import de.nicolasmahn.momentum.domain.mo.MoProp
 import de.nicolasmahn.momentum.domain.mo.MoSaveAct
@@ -59,8 +59,8 @@ import de.nicolasmahn.momentum.domain.mo.contentKey
 import de.nicolasmahn.momentum.domain.mo.figure
 import de.nicolasmahn.momentum.domain.mo.isFrozen
 import de.nicolasmahn.momentum.feature.mo.acts.MoScene
-import de.nicolasmahn.momentum.feature.mo.acts.moSessionScene
 import de.nicolasmahn.momentum.feature.mo.acts.bodyKind
+import de.nicolasmahn.momentum.feature.mo.acts.moSessionScene
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -84,6 +84,14 @@ internal data class MoLook(
 ) {
     val teethNeglect: MoNeglect?
         get() = neglect.filter { it.prop == MoProp.LostTeeth }.maxOfOrNull { it.neglect }
+
+    /** How many teeth have fallen out and lie on the floor. */
+    val lostTeeth: Int
+        get() = when (teethNeglect) {
+            MoNeglect.Severe -> 1
+            MoNeglect.Dire -> 2
+            else -> 0
+        }
 
     /**
      * The act that plays. An activity takes the place of the day's scene while he burns and nothing
@@ -190,7 +198,10 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
         val height = lift / unit
         val shadow = figure.halfWidth * scale * 0.78f * (1f - SHADOW_DRAWS_IN * (height / SHADOW_DRAWN_IN_AT).coerceAtMost(1f))
         if (!look.frozen && look.state != MoState.Husk) oval(Offset.Zero, shadow, 7f, MoShadow)
-        if (scene?.act?.ownsTheFloor != true) drawProps(look, halfWidth = figure.halfWidth * scale)
+        if (scene?.act?.ownsTheFloor != true) {
+            drawProps(look, halfWidth = figure.halfWidth * scale)
+            if (!look.frozen) drawLostTeeth(look, besideHisFoot = FOOT_REACH * scale)
+        }
         withTransform({
             scale(scale * (1f - breath / 2f), scale * (1f + breath), Offset.Zero)
             translate(-CENTRE + shiver, -FEET)
@@ -226,6 +237,8 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
                 if (look.state == MoState.Blazing && scene.act.sparkles && !look.frozen) blazingSparkles(seconds)
             }
         }
+        // They fell out before he froze, so they lie in front of the block and not in its wall.
+        if (look.frozen && scene?.act?.ownsTheFloor != true) drawLostTeeth(look, besideHisFoot = FOOT_REACH * scale)
     }
 }
 
@@ -248,6 +261,12 @@ private const val BLAZING_BODY = 343f
 /** The share of his canvas above even a blazing flame: room for a hop, or what an act brings along. */
 internal const val MoHeadroom = (BOX_HEIGHT - FLOOR_MARGIN - BLAZING_BODY) / BOX_HEIGHT
 private const val PROP_SCALE = 1.5f
+
+// With something on either side of him, this leaves room for a fallen tooth beside each foot.
+private const val PROP_SCALE_BESIDE_TEETH = 1.2f
+
+/** From his middle to the outside of his foot, in his design space. */
+private const val FOOT_REACH = 51f
 
 // Off the floor his shadow draws in by up to this share of its width, which it has lost once he
 // is this high, in box units.
@@ -482,6 +501,8 @@ private class FlameBody(
     val mouth: Offset,
     val shoulderY: Float,
     val legTop: Float,
+    /** Where the vein of [angerMark] stands. */
+    val temple: Offset,
 )
 
 /**
@@ -535,7 +556,7 @@ private fun DrawScope.drawAngry(body: FlameBody, look: MoLook, seconds: Float) {
         }
         look.teethNeglect?.let { teeth(body.mouth, it, seconds) } ?: grittedTeeth(body.mouth)
 
-        angerMark(Offset(CENTRE + 74f, body.top + 96f), 0.85f + 0.15f * surge)
+        angerMark(body.temple, 0.85f + 0.15f * surge)
     }
 
     // Tongues of fire spit off the tip and burn away, over and over.
@@ -588,17 +609,24 @@ internal fun DrawScope.grittedTeeth(centre: Offset) {
     }
 }
 
-/** The four little arcs that mean "fuming" in every cartoon. */
-internal fun DrawScope.angerMark(centre: Offset, size: Float) {
-    val reach = 15f * size
+/**
+ * The four little arcs that mean "fuming" in every cartoon: a vein on his temple, around [at]. They
+ * are in the ink of his face, so they belong to him as his brows do, and they stay wholly on his
+ * flame, because on the dark ground that ink is lost. While they are still too small to be told from
+ * a ring, they fade.
+ */
+internal fun DrawScope.angerMark(at: Offset, size: Float) {
+    val ink = MoInk.copy(alpha = ease((size - 0.25f) / 0.25f))
+    if (ink.alpha == 0f) return
+    val reach = 17f * size
     for ((dx, dy) in listOf(-1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f)) {
-        val corner = centre + Offset(dx * reach * 0.42f, dy * reach * 0.42f)
+        val corner = at + Offset(dx * reach * 0.42f, dy * reach * 0.42f)
         curve(
             from = corner + Offset(dx * reach, 0f),
             control = corner + Offset(dx * reach * 0.12f, dy * reach * 0.12f),
             to = corner + Offset(0f, dy * reach),
-            colour = MoRageLedge,
-            width = 5.5f * size,
+            colour = ink,
+            width = 6.5f * size,
         )
     }
 }
@@ -630,15 +658,16 @@ internal fun DrawScope.teeth(centre: Offset, neglect: MoNeglect, seconds: Float,
             listOf(MoToothStained, MoTooth, MoTooth, MoToothStained, MoTooth)
         MoNeglect.Severe -> listOf(MoToothStained, null, MoToothRotten, MoToothStained, MoToothStained) to
             listOf(MoToothRotten, MoToothStained, null, MoToothStained, MoToothRotten)
-        MoNeglect.Dire -> listOf(null, MoToothRotten, null, null, MoToothStained) to
-            listOf(null, null, MoToothRotten, null, null)
+        // Two stumps above and one below. A rotten one is as dark as his mouth and would leave it empty.
+        MoNeglect.Dire -> listOf(null, MoToothStained, null, MoToothStained, null) to
+            listOf(null, null, MoToothStained, null, null)
     }
     val tooth = width / 5f
     clipPath(mouth) {
         upper.forEachIndexed { index, colour ->
             if (colour == null) return@forEachIndexed
-            // Rotten teeth stand crooked and short.
-            val short = if (colour == MoToothRotten) 0.72f else 1f
+            // Rotten teeth and the last stumps stand crooked and short.
+            val short = if (colour == MoToothRotten || (neglect == MoNeglect.Dire && index == 1)) 0.72f else 1f
             drawRoundRect(
                 colour,
                 Offset(left + index * tooth + 1f, top - 4f),
@@ -662,14 +691,16 @@ internal fun DrawScope.teeth(centre: Offset, neglect: MoNeglect, seconds: Float,
         // The smell drifts off past his cheek. Straight up from his mouth is his eye.
         val reach = width * 0.3f
         for (index in 0..1) {
-            val rise = phase(seconds + index * 1.3f, 2.6f)
+            // Started a little way in, so his still picture has both.
+            val rise = phase(seconds + 0.5f + index * 1.3f, 2.6f)
             val x = centre.x + width * (0.62f + index * 0.2f + rise * 0.5f)
             val y = centre.y + reach - rise * width * 0.18f
             val stink = Path().apply {
                 moveTo(x, y)
                 cubicTo(x + reach / 3f, y - reach / 3f, x - reach / 3f, y - reach * 2f / 3f, x, y - reach)
             }
-            drawPath(stink, MoStink.copy(alpha = 0.9f * (1f - rise)), style = Stroke(width = width / 14f, cap = StrokeCap.Round))
+            // Leaf green, since the pale green of a stink cloud cannot be seen on his yellow belly.
+            drawPath(stink, MoPropGrass.copy(alpha = min(1f, 8f * rise) * (1f - rise * rise)), style = Stroke(width = width / 11f, cap = StrokeCap.Round))
         }
     }
 }
@@ -679,33 +710,47 @@ internal fun DrawScope.teeth(centre: Offset, neglect: MoNeglect, seconds: Float,
  * most neglected show, so a bad week never turns him into clutter.
  */
 private fun DrawScope.drawProps(look: MoLook, halfWidth: Float) {
+    val scale = if (look.props.size > 1 && look.lostTeeth > 0) PROP_SCALE_BESIDE_TEETH else PROP_SCALE
     look.props.forEachIndexed { index, (prop, neglect) ->
         val side = if (index == 0) -1f else 1f
         val webbed = neglect >= MoNeglect.Severe
         // The widget cuts his picture at his box, so a thing lies as far out as it still fits
         // whole, web and all.
-        val outer = max(prop.halfWidth, if (webbed) PROP_WEB_REACH else 0f) * PROP_SCALE
+        val outer = max(prop.halfWidth, if (webbed) PROP_WEB_REACH else 0f) * scale
         val x = side * min(halfWidth + 40f, BOX_WIDTH / 2f - PROP_EDGE - outer)
         withTransform({
             translate(x, 0f)
-            scale(PROP_SCALE, PROP_SCALE, Offset.Zero)
+            scale(scale, scale, Offset.Zero)
         }) {
             prop(prop)
             // The web hangs on the side away from him, where it cannot catch on his mitten.
             if (webbed) withTransform({ scale(-side, 1f, Offset.Zero) }) { cobweb(PROP_WEB_REACH) }
         }
     }
-    val lost = when (look.teethNeglect) {
-        MoNeglect.Severe -> 1
-        MoNeglect.Dire -> 2
-        else -> 0
+}
+
+private fun DrawScope.drawLostTeeth(look: MoLook, besideHisFoot: Float) {
+    repeat(look.lostTeeth) { index ->
+        // With something lying on either side of him, there is room for one tooth beside each foot.
+        val x = if (look.props.size < 2) besideHisFoot + 18f + index * 26f else (besideHisFoot + 13f) * if (index == 0) 1f else -1f
+        withTransform({ rotate(-32f + index * 66f, Offset(x, -8f)) }) { lostTooth(Offset(x, -8f)) }
     }
-    repeat(lost) { index ->
-        val x = halfWidth * (0.5f + index * 0.22f)
-        withTransform({ rotate(-28f + index * 70f, Offset(x, -6f)) }) {
-            drawRoundRect(MoTooth, Offset(x - 6f, -13f), Size(12f, 13f), CornerRadius(3.5f))
-        }
+}
+
+/** A tooth that fell out. Its two roots are what make it one: without them it is a die or a lump of sugar. */
+private fun DrawScope.lostTooth(centre: Offset) {
+    val tooth = Path().apply {
+        moveTo(centre.x - 9f, centre.y - 5f)
+        cubicTo(centre.x - 9f, centre.y - 12f, centre.x - 3f, centre.y - 11f, centre.x, centre.y - 9f)
+        cubicTo(centre.x + 3f, centre.y - 11f, centre.x + 9f, centre.y - 12f, centre.x + 9f, centre.y - 5f)
+        cubicTo(centre.x + 9f, centre.y + 2f, centre.x + 7f, centre.y + 11f, centre.x + 4.5f, centre.y + 11f)
+        cubicTo(centre.x + 2f, centre.y + 11f, centre.x + 3f, centre.y + 3f, centre.x, centre.y + 3f)
+        cubicTo(centre.x - 3f, centre.y + 3f, centre.x - 2f, centre.y + 11f, centre.x - 4.5f, centre.y + 11f)
+        cubicTo(centre.x - 7f, centre.y + 11f, centre.x - 9f, centre.y + 2f, centre.x - 9f, centre.y - 5f)
+        close()
     }
+    drawPath(tooth, MoTooth)
+    clipPath(tooth) { oval(centre + Offset(4f, -8f), 4f, 3f, MoToothStained) }
 }
 
 /** How far a prop reaches to either side of its middle, in its own units. */
@@ -749,9 +794,11 @@ private fun DrawScope.prop(prop: MoProp) {
             limb(Offset(-25f, -16f), Offset(25f, -16f), MoSlateGloss, 4f)
         }
         MoProp.Scale -> {
+            // Seen a little from above, as his real one is in the acts: from the side it is only a slab.
             drawRoundRect(MoSlateLedge, Offset(-25f, -9f), Size(50f, 9f), CornerRadius(4f))
-            drawRoundRect(MoSlate, Offset(-25f, -13f), Size(50f, 9f), CornerRadius(4f))
-            drawRoundRect(MoSlateGloss, Offset(-9f, -12f), Size(18f, 5f), CornerRadius(2f))
+            shape(MoSlate, -22f to -8f, -18f to -21f, 18f to -21f, 22f to -8f)
+            oval(Offset(0f, -12f), 10f, 5f, MoSlateGloss)
+            limb(Offset(0f, -9.5f), Offset(-4f, -14f), MoSlateLedge, 1.8f)
         }
         MoProp.None, MoProp.LostTeeth -> Unit
     }
@@ -763,15 +810,15 @@ private fun DrawScope.prop(prop: MoProp) {
  */
 internal fun DrawScope.cobweb(reach: Float = 46f) {
     val anchor = Offset(-22f, -17f)
-    val web = MoSlateGloss.copy(alpha = 0.85f)
+    val web = MoSlateGloss
     val wide = (reach + anchor.x) / 24f
     val tips = listOf(Offset(-24f, 3f), Offset(-20f, -15f), Offset(-6f, -25f), Offset(12f, -23f)).map { anchor + Offset(if (it.x < 0f) it.x * wide else it.x, it.y) }
-    tips.forEach { limb(anchor, it, web, 1.3f) }
+    tips.forEach { limb(anchor, it, web, 1.8f) }
     for (reach in floatArrayOf(0.5f, 0.85f)) {
         tips.zipWithNext { from, to ->
             val a = anchor + (from - anchor) * reach
             val b = anchor + (to - anchor) * reach
-            curve(a, anchor + ((a + b) / 2f - anchor) * 0.86f, b, web, 1.3f)
+            curve(a, anchor + ((a + b) / 2f - anchor) * 0.86f, b, web, 1.8f)
         }
     }
 }
@@ -1154,5 +1201,5 @@ internal val ASH_COLD = listOf(30f to 6f, 48f to 3.5f, 196f to 5f, 212f to 3f)
 internal val ASH_HUSK = listOf(22f to 7f, 40f to 4f, 56f to 2.5f, 180f to 3f, 200f to 6f, 216f to 3.5f)
 
 // These read the outlines above, so they have to come after them.
-private val TALL_FLAME = FlameBody(OUTER_FLAME, MIDDLE_FLAME, BELLY_FLAME, 82f, 250f, 284f, 71f, 155f, 27f, Offset(113f, 328f), 326f, 378f)
-private val LOW_FLAME = FlameBody(LOW_OUTER, LOW_MIDDLE, LOW_BELLY, 150f, 262f, 304f, 74f, 152f, 25f, Offset(113f, 346f), 340f, 384f)
+private val TALL_FLAME = FlameBody(OUTER_FLAME, MIDDLE_FLAME, BELLY_FLAME, 82f, 250f, 284f, 71f, 155f, 27f, Offset(113f, 328f), 326f, 378f, Offset(161f, 206f))
+private val LOW_FLAME = FlameBody(LOW_OUTER, LOW_MIDDLE, LOW_BELLY, 150f, 262f, 304f, 74f, 152f, 25f, Offset(113f, 346f), 340f, 384f, Offset(151f, 229f))

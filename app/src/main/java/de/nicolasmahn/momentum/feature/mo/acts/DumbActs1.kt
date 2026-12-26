@@ -1,9 +1,15 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
@@ -12,7 +18,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
-import de.nicolasmahn.momentum.core.ui.theme.MoPropLeaf
+import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
@@ -21,12 +27,12 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
-import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
@@ -52,16 +58,19 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
+import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -90,7 +99,7 @@ private fun span(p: Float, from: Float, to: Float, over: Float = 0.04f): Float =
 
 private fun side(right: Boolean): Float = if (right) 1f else -1f
 
-/** A task with the book motif is open: he studies a book whose cover picture is plainly upside down, from every angle. */
+/** A task with the book motif is open: he studies a book from every angle, and the little flame on its cover has its feet in the air. */
 private object BookWrongWayUp : MoAct("dumb_book_wrong_way_up", MoOccasion.Dumb, intensity = MoIntensity.Mild) {
     private val covers = listOf(
         MoPropTeal to MoPropTealDark,
@@ -134,21 +143,22 @@ private object BookWrongWayUp : MoAct("dumb_book_wrong_way_up", MoOccasion.Dumb,
         block(c, 8f, 50f, coverDark, corner = 3f)
         block(c + Offset(0f, -24f), panel * 2f - 4f, 4f, MoPropCream, corner = 2f)
 
-        val e = c + Offset(panel / 2f + 3f, 0f)
-        val shirt = v.of(listOf(MoPropLeaf, MoPropGold, MoPropPink), salt = 2)
-        withTransform({ rotate(180f, e) }) {
+        // One of his own kind on the cover, with his short legs and big feet: feet in the air say
+        // upside down at a size where a face is three dots. Long thin limbs make him a skull and crossbones.
+        val picture = c + Offset(panel / 2f + 3f, 0f)
+        withTransform({ rotate(180f, picture) }) {
+            block(picture, panel - 8f, 40f, v.of(listOf(MoPropSky, MoPropMint, MoPropCream), salt = 2), corner = 4f)
             for (s in listOf(-1f, 1f)) {
-                limb(e + Offset(0f, 3f), e + Offset(s * 10f, 17f), MoPropInk, 5f)
-                limb(e + Offset(s * 5f, -4f), e + Offset(s * 16f, -9f), MoPropCream, 4f)
+                limb(picture + Offset(s * 4.5f, 6f), picture + Offset(s * 5f, 14f), MoFlameOuter, 5f)
+                oval(picture + Offset(s * 7f, 15.5f), 5.5f, 3.4f, MoFlameOuter)
+                limb(picture + Offset(s * 7f, 2f), picture + Offset(s * 17f, -1f), MoFlameOuter, 5f)
             }
-            block(e, 13f, 16f, shirt, corner = 4f)
-            drawCircle(MoPropCream, 9f, e + Offset(0f, -13f))
-            for (s in listOf(-1f, 1f)) drawCircle(MoPropInk, 1.7f, e + Offset(s * 3.5f, -13f))
+            littleFlame(picture + Offset(0f, 9.5f), 28f, MoFlameOuter, MoFlameBelly)
         }
     }
 }
 
-/** A task with the book motif is open: he searches everywhere for his book, which he is sitting on. */
+/** A task with the book motif is open: he looks far and wide for the book on his mind, which he is sitting on, until he forgets what he is looking for. */
 private object SittingOnTheBook : MoAct("dumb_sitting_on_the_book", MoOccasion.Dumb, intensity = MoIntensity.Mild) {
     private val covers = listOf(
         MoPropTeal to MoPropTealDark,
@@ -156,92 +166,105 @@ private object SittingOnTheBook : MoAct("dumb_sitting_on_the_book", MoOccasion.D
         MoPropGreen to MoPropGreenDark,
         MoPropRed to MoPropRedDark,
     )
+    private const val THICK = 46f
 
-    /** How high the book holds him: his base ends 31 above his feet, and the book is 54 thick. */
-    private const val SEAT = 23f
+    private fun cover(v: MoVariant) = v.of(covers, salt = 1)
 
-    private fun p(t: Float) = cycle(t, 8f, offset = 0.1f)
+    private fun ribbon(v: MoVariant) = v.of(listOf(MoPropGold, MoPropPink), salt = 2)
 
-    /** One eye's way through the search; [delay] lets the right eye trail the left. */
-    private fun gaze(t: Float, first: Float, checking: Float, delay: Float, drift: Offset): Offset {
-        val p = p(t)
-        val far = Offset(-first, 0.2f + 0.12f * wave(t, 1.7f))
-        var g = far
-        g = mix(g, Offset(first, far.y), step(p, 0.28f + delay, over = 0.05f))
-        g = mix(g, Offset(checking * 0.9f, -0.5f), step(p, 0.56f + delay / 2f))
-        g = mix(g, Offset(0f, 0.1f), step(p, 0.74f))
-        g = mix(g, drift, step(p, 0.88f))
-        return mix(g, far, step(p, 0.95f))
-    }
+    private fun p(t: Float) = cycle(t, 8.4f, offset = 0.12f)
+
+    // His tip leans right, so the thought is mostly on the left.
+    private fun thoughtSide(v: MoVariant) = side(v.chance(30, salt = 5))
+
+    private fun thought(v: MoVariant) = Offset(CENTRE + thoughtSide(v) * 95f, 52f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val first = side(v.chance(50, salt = 4))
-        val checking = side(v.chance(50, salt = 5))
         val p = p(t)
-        val check = span(p, 0.56f, 0.74f)
-        val shrug = span(p, 0.74f, 0.88f)
-        val blank = span(p, 0.88f, 0.96f)
+        val b = MoBodies.of(body)
+        val here = 1f - step(p, 0.27f) + step(p, 0.95f)
+        val there = span(p, 0.32f, 0.55f)
+        val shrug = span(p, 0.59f, 0.75f)
+        val blank = span(p, 0.78f, 0.93f)
+        // A mitten shading the eye, as a lookout does. The elbow bows out and keeps the arm off it.
+        val lookout = MoArm(Offset(-22f, b.eyeY - 35f - b.shoulderY), bend = 0.8f, inFront = true, warm = 1f)
         val shrugged = MoArm(Offset(40f, -22f), bend = 0.6f)
-        val lifted = mix(mix(MoArm.Down, MoArm(Offset(36f, -50f), bend = 0.5f), check), shrugged, shrug)
-        val other = mix(MoArm.Down, shrugged, shrug)
-        // He leans into every look, and sits up straight for the shrug and the blank stare.
-        var lean = -3f * first
-        lean = mix(lean, 3f * first, step(p, 0.28f, over = 0.05f))
-        lean = mix(lean, 2f * checking, step(p, 0.56f))
-        lean = mix(lean, 0f, step(p, 0.74f))
-        lean = mix(lean, -3f * first, step(p, 0.95f))
+        fun arm(side: Float): MoArm {
+            val up = if (side == first) here else there
+            // Swung up from the side, or the mitten wipes over the eye on its way.
+            val raised = mix(MoArm.Down, lookout, up).let { it.copy(reach = it.reach + Offset(80f * up * (1f - up), 0f)) }
+            return mix(raised, shrugged, shrug).copy(inFront = true, warm = up)
+        }
+        val look = first * (here - there)
+        val gaze = Offset(look * 0.95f, -0.15f * abs(look) + 0.1f * shrug)
+        fun eye(drift: Offset) = MoEye(gaze = mix(gaze, drift, blank), iris = mix(0.76f, 0.62f, blank))
         val idle = moIdle(t, energy = 0.8f)
         return idle.copy(
-            leftEye = MoEye(gaze = gaze(t, first, checking, 0f, DRIFT_LEFT), iris = mix(0.76f, 0.62f, blank)),
-            rightEye = MoEye(gaze = gaze(t, first, checking, 0.04f, DRIFT_RIGHT), iris = mix(0.76f, 0.62f, blank)),
-            // The blank stare is over before the cycle ends, so nothing of him changes at the seam.
+            leftEye = eye(DRIFT_LEFT),
+            rightEye = eye(DRIFT_RIGHT),
             brows = when {
-                p < 0.56f || p >= 0.95f -> MoBrows(MoBrowKind.Flat)
-                p < 0.74f -> MoBrows(MoBrowKind.Raised, skew = 6f)
-                p < 0.88f -> MoBrows(MoBrowKind.Raised, lift = 7f)
-                else -> MoBrows(MoBrowKind.Raised, skew = 7f)
+                shrug > 0.5f -> MoBrows(MoBrowKind.Raised, lift = 7f)
+                blank > 0.5f -> MoBrows(MoBrowKind.Raised, skew = 7f)
+                else -> MoBrows(MoBrowKind.Flat)
             },
-            mouth = when {
-                p < 0.56f || p >= 0.95f -> MoMouth.Flat(10f)
-                p < 0.74f -> MoMouth.Oh(5f)
-                p < 0.88f -> MoMouth.Flat(10f)
-                else -> MoMouth.TongueOut
-            },
-            leftArm = if (checking < 0f) lifted else other,
-            rightArm = if (checking > 0f) lifted else other,
-            // His legs hang over the front of the book and swing, which is what says he sits on it.
-            legs = MoLegs(MoLeg(lift = 5f + 5f * wave(t, 1.3f)), MoLeg(lift = 5f - 5f * wave(t, 1.3f))),
-            tilt = lean,
+            mouth = if (blank > 0.5f) MoMouth.TongueOut else MoMouth.Flat(10f),
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
+            // His feet hang over the front of the book and swing.
+            legs = MoLegs(MoLeg(lift = 3f * wave(t, 1.3f) - 6f), MoLeg(lift = -3f * wave(t, 1.3f) - 6f), sitting = true),
+            tilt = 2f * look,
             squash = idle.squash + 0.02f * shrug,
-            // Just high enough for his base to rest on the book's top cover.
-            offset = Offset(0f, -SEAT),
+            offset = Offset(0f, -THICK),
         )
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        val (cover, coverDark) = v.of(covers, salt = 1)
-        val ribbon = v.of(listOf(MoPropRed, MoPropGold, MoPropPink), salt = 2)
+        val (face, ledge) = cover(v)
         val r = side(v.chance(50, salt = 3))
         floorShadow(CENTRE, 140f, MoPropShadow)
-        // Thick rather than long, or it would read as a shelf: the thickness is what says book.
-        block(Offset(CENTRE, FEET - 27f), 252f, 54f, coverDark, corner = 7f)
+        block(Offset(CENTRE, FEET - THICK / 2f), 260f, THICK, ledge, corner = 7f)
         // The pages stop short of the spine, which is at the end away from the ribbon.
-        block(Offset(CENTRE + r * 6f, FEET - 26f), 236f, 34f, MoPropCream, corner = 3f)
-        block(Offset(CENTRE, FEET - 49f), 252f, 12f, cover, corner = 5f)
-        val top = Offset(CENTRE + r * 100f, FEET - 44f)
-        limb(top, top + Offset(0f, 24f), ribbon, 8f)
-        limb(top + Offset(0f, 24f), top + Offset(-4f, 32f), ribbon, 5f)
-        limb(top + Offset(0f, 24f), top + Offset(4f, 32f), ribbon, 5f)
+        val pages = Offset(CENTRE + r * 8f, FEET - THICK / 2f)
+        block(pages, 244f, THICK - 14f, MoPropCream, corner = 3f)
+        for (leaf in -1..1) limb(pages + Offset(-114f, leaf * 8f), pages + Offset(114f, leaf * 8f), MoPropSand, 2f)
+        block(Offset(CENTRE, FEET - THICK + 4f), 260f, 11f, face, corner = 5f)
+        val top = Offset(CENTRE + r * 104f, FEET - THICK + 8f)
+        limb(top, top + Offset(0f, 22f), ribbon(v), 9f)
+        limb(top + Offset(0f, 22f), top + Offset(-4f, 30f), ribbon(v), 5f)
+        limb(top + Offset(0f, 22f), top + Offset(4f, 30f), ribbon(v), 5f)
+
+        // The very same book, closed and upright, is all he can think of.
+        val c = thought(v)
+        puff(c, 48f, MoPropCream)
+        puff(c + Offset(0f, 14f), 42f, MoPropCream)
+        val book = c + Offset(0f, 6f)
+        block(book + Offset(4f, 3f), 38f, 50f, MoPropSand, corner = 3f)
+        block(book, 38f, 50f, face, corner = 4f)
+        block(book + Offset(-15f, 0f), 8f, 50f, ledge, corner = 3f)
+        limb(book + Offset(10f, -23f), book + Offset(10f, -4f), ribbon(v), 6f)
+    }
+
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val s = thoughtSide(v)
+        val from = (if (s < 0f) rig.leftEye else rig.rightEye) + Offset(s * 58f, -66f)
+        // Drawn on him, so what lifts him onto the book comes off again to reach the thought.
+        val to = thought(v) + Offset(-s * 4f, 62f + THICK - (FEET - 3f - rig.body.bottom))
+        for ((along, size) in listOf(0.2f to 5f, 0.55f to 8f, 0.92f to 11f)) drawCircle(MoPropCream, size, mix(from, to, along))
     }
 
     override val ownsTheFloor get() = true
+
+    // One of them would lie in the middle of the thought.
+    override val sparkles get() = false
 }
 
 /** He taps a block onto the one hole of a shape sorter it will never fit, with undimmed hope. */
 private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOccasion.Dumb) {
     private val boxes = listOf(MoPropBlue to MoPropBlueDark, MoPropTeal to MoPropTealDark, MoPropPurple to MoPropPurpleDark)
+
+    // Never red, which would be lost on his mitten.
     private val blocks = listOf(
-        MoPropRed to MoPropRedDark,
         MoPropYellow to MoPropYellowDark,
         MoPropGreen to MoPropGreenDark,
         MoPropPink to MoPropPinkDark,
@@ -250,6 +273,15 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
     private fun boxSide(v: MoVariant) = side(v.chance(50, salt = 1))
 
     private fun taps(v: MoVariant) = 2 + v.pick(2, salt = 5)
+
+    /** He stands this far from the box, so the block and the arm that holds it are clear of him. */
+    private const val ASIDE = 16f
+
+    /** Where the block and his mitten on it are while it rests on the box, measured from his middle and the floor. */
+    private const val BLOCK_OUT = 119f
+    private const val BLOCK_UP = 81f
+    private const val HAND_OUT = 116f
+    private const val HAND_UP = 110f
 
     // Started at the top of the first tap, so the still frame shows the round hole and not the block over it.
     private fun p(t: Float, v: MoVariant) = cycle(t, 4.2f, offset = 0.25f / taps(v))
@@ -267,9 +299,9 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
         val side = boxSide(v)
         val p = p(t, v)
         val lift = lift(t, v)
-        // A hand at y 316 puts the block's underside on the box top at lift 0, on either body, and
-        // leaves the mitten showing above it.
-        val tapping = MoArm(Offset(29f, 316f - MoBodies.of(body).shoulderY - lift), bend = 0.35f)
+        val b = MoBodies.of(body)
+        // In front of him, so the reach shows, and behind the block, so that all of its corners do.
+        val tapping = MoArm(Offset(HAND_OUT + ASIDE - b.shoulderHalf, FEET - HAND_UP - lift - b.shoulderY), bend = 0.35f, inFront = true)
         val onBlock = Offset(side * 0.9f, 0.75f - lift / 18f * 0.25f)
         fun gaze(drift: Offset): Offset {
             var g = onBlock
@@ -288,7 +320,7 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
             leftArm = if (side < 0f) tapping else MoArm.Hip,
             rightArm = if (side > 0f) tapping else MoArm.Hip,
             squash = idle.squash - 0.012f * contact(t, v),
-            tilt = side * 2f,
+            offset = Offset(-side * ASIDE, 0f),
         )
     }
 
@@ -316,12 +348,11 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
         }
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+    /** The block, over the mitten that has it by the top edge. */
+    override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val (colour, dark) = v.of(blocks, salt = 3)
-        val hand = if (boxSide(v) < 0f) rig.leftHand else rig.rightHand
-        // It hangs under the mitten, which stays visible over it. The flat undersides are 49 under
-        // the hand, which is what the hand line in the pose counts on; the star rests on its two lower points.
-        val c = hand + Offset(0f, 30f)
+        // The flat undersides rest on the box top at lift 0; the star rests on its two lower points.
+        val c = Offset(CENTRE + boxSide(v) * BLOCK_OUT, FEET - BLOCK_UP - lift(t, v))
         when (v.pick(3, salt = 4)) {
             0 -> chunk(c, 42f, 38f, colour, dark, corner = 5f, drop = 4f)
             1 -> for ((tone, down) in listOf(dark to 4f, colour to 0f)) {
@@ -414,74 +445,109 @@ private object BiggestBlockOnTop : MoAct("dumb_biggest_block_on_top", MoOccasion
     override val ownsTheFloor get() = true
 }
 
-/** He has noticed the tip of his own flame and tries to catch it, one mitten after the other. */
+/** He has noticed the tip of his own flame and tries to net it like a butterfly. It ducks every time, and he cannot think how. */
 private object ChasingHisTip : MoAct("dumb_chasing_his_tip", MoOccasion.Dumb) {
-    private const val SWIPE = 1.1f
-    private const val FREEZE = 1.4f
-    // Far enough that the tip plainly ducks away from the mitten, even at the size of a thumbnail.
-    private const val LEAN = 48f
+    private const val SWIPE = 1.7f
+    private const val FREEZE = 1.7f
 
-    private class Moment(val swiping: Boolean, val a: Float, val u: Float, val lean: Float, val frozen: Float)
+    // Far enough that the tip plainly gets away from the net, even at the size of a thumbnail. The low
+    // body's tip curls over already, and is a long flat smear if it goes as far.
+    private fun duck(body: MoBodyKind) = if (body == MoBodyKind.Tall) Offset(50f, 38f) else Offset(30f, 20f)
+
+    /**
+     * How far the net has come over his tip, how far the tip has ducked away from it and his free
+     * mitten shot up after it, and how far he is into the shrug at the end, each from 0 to 1.
+     */
+    private class Moment(val net: Float, val duck: Float, val grab: Float, val flick: Float, val shrug: Float, val taunt: Float)
+
+    private fun netSide(v: MoVariant) = side(v.chance(50, salt = 1))
 
     private fun moment(t: Float, v: MoVariant): Moment {
-        val first = side(v.chance(50, salt = 1))
-        val n = 2 + v.pick(3, salt = 2)
+        val n = 2 + v.pick(2, salt = 2)
         val period = n * SWIPE + FREEZE
-        // Into the second swipe, so the still frame catches the tip still leaning into the mitten.
-        val s = cycle(t, period, offset = (SWIPE + 0.33f) / period) * period
-        val k = (s / SWIPE).toInt().coerceIn(0, n)
-        fun sideOf(index: Int) = if (index % 2 == 0) first else -first
-        if (k < n) {
-            val u = (s - k * SWIPE) / SWIPE
-            val a = sideOf(k)
-            // The tip leans into the raised mitten and only ducks across once it has nearly arrived.
-            val from = if (k == 0) 0f else a * LEAN
-            return Moment(true, a, u, mix(from, -a * LEAN, ease((u - 0.22f) / 0.34f)), 0f)
+        // Into the first swipe, so the still frame has the net coming down and the tip already gone.
+        val s = cycle(t, period, offset = 0.36f * SWIPE / period) * period
+        if (s >= n * SWIPE) {
+            val still = s - n * SWIPE
+            val shrug = span(still, 0f, FREEZE - 0.22f, over = 0.22f)
+            return Moment(0f, 0f, 0f, 0f, shrug, if (still in 0.6f..1.2f) sin((still - 0.6f) / 0.6f * 4f * PI_F) else 0f)
         }
-        val still = s - n * SWIPE
-        val last = -sideOf(n - 1) * LEAN
-        val wiggle = if (still in 0.9f..1.25f) 5f * sin((still - 0.9f) / 0.35f * 2f * PI_F) else 0f
-        return Moment(false, 0f, 0f, mix(last, 0f, ease(still / 0.3f)) + wiggle, still)
+        val u = (s / SWIPE).mod(1f)
+        val net = ease((u - 0.14f) / 0.28f) * (1f - ease((u - 0.62f) / 0.3f))
+        // The tip is off before the net is there, and only pokes up again once it has gone.
+        val duck = ease((u - 0.18f) / 0.16f) * (1f - ease((u - 0.74f) / 0.2f))
+        val grab = ease((u - 0.2f) / 0.2f) * (1f - ease((u - 0.66f) / 0.26f))
+        return Moment(net, duck, grab, span(u, 0.22f, 0.6f, over = 0.1f), 0f, 0f)
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val m = moment(t, v)
-        val hops = v.chance(50, salt = 3)
-        val up = sin(m.u * PI_F)
-        // As high as the arm goes, and just far enough out to clear his own body, which would hide it.
-        val swipe = mix(MoArm.Down, MoArm.Up, ease(up))
-        // In the freeze both mittens hover, ready, and sink again just before the next chase.
-        val hover = span(m.frozen, 0f, FREEZE - 0.22f, over = 0.22f)
-        val ready = mix(MoArm.Down, MoArm(Offset(20f, -30f), bend = 0.5f), hover)
-        val crouch = if (m.u < 0.16f) sin(m.u / 0.16f * PI_F) else 0f
-        val lookX = m.lean / LEAN * 0.6f
+        val side = netSide(v)
         val idle = moIdle(t, energy = 0.6f)
+        val gaze = Offset(-side * 0.6f * m.duck, -1f)
+        val duck = duck(body)
+        // At the ready for as long as he is after it, so that throwing it up at the end is giving up.
+        val ready = MoArm(Offset(20f, -30f), bend = 0.5f)
+        val thrown = MoArm(Offset(38f, -34f), bend = 0.5f)
+        val free = mix(mix(ready, MoArm.Up, m.grab), thrown, m.shrug)
         return idle.copy(
-            leftEye = MoEye(gaze = Offset(lookX + 0.2f, -1f), iris = 0.6f),
-            rightEye = MoEye(gaze = Offset(lookX - 0.2f, -1f), iris = 0.6f),
-            brows = MoBrows(MoBrowKind.Raised, lift = 4f),
-            mouth = if (m.swiping) MoMouth.TongueOut else MoMouth.Flat(8f),
-            leftArm = if (!m.swiping) ready else if (m.a < 0f) swipe else MoArm.Down,
-            rightArm = if (!m.swiping) ready else if (m.a > 0f) swipe else MoArm.Down,
-            armsInFront = true,
-            sway = m.lean + wave(t, 0.83f) * 1.2f,
-            // The flame ducks as well as leans, so a still frame shows it dodging and not him waving.
-            flare = -39f * up,
-            tilt = m.a * 6f * up,
-            offset = if (hops && m.swiping) Offset(0f, -8f * up) else Offset.Zero,
-            squash = idle.squash + if (hops && m.swiping) 0.03f * up - 0.03f * crouch else 0f,
+            leftEye = MoEye(gaze = gaze + Offset(0.2f, 0f), iris = 0.6f),
+            rightEye = MoEye(gaze = gaze - Offset(0.2f, 0f), iris = 0.6f),
+            brows = MoBrows(MoBrowKind.Raised, lift = 4f + 4f * m.shrug),
+            mouth = if (m.shrug < 0.5f) MoMouth.TongueOut else MoMouth.Flat(8f),
+            leftArm = if (side < 0f) MoArm.Up else free,
+            rightArm = if (side > 0f) MoArm.Up else free,
+            sway = -side * duck.x * m.duck + 5f * m.taunt + wave(t, 0.83f) * 1.2f,
+            // It ducks as well as leans, which is what makes it dodging.
+            flare = -duck.y * m.duck,
+            tilt = -side * 2f * m.net,
         )
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val m = moment(t, v)
-        if (!m.swiping) return
-        // The swish the tip leaves behind as it ducks away from the mitten.
-        val swish = MoPropWhite.copy(alpha = 0.8f * span(m.u, 0.2f, 0.62f, over = 0.1f))
+        val side = netSide(v)
+        // The flick of the tip as it gets away, on the side the net does not cover.
+        val flick = moment(t, v).flick
+        val swish = MoPropWhite.copy(alpha = 0.85f * flick)
         val tip = rig.tip
-        curve(tip + Offset(m.a * 20f, -12f), tip + Offset(m.a * 36f, 6f), tip + Offset(m.a * 24f, 28f), swish, 5.5f)
-        curve(tip + Offset(m.a * 36f, -2f), tip + Offset(m.a * 46f, 10f), tip + Offset(m.a * 38f, 24f), swish, 4.5f)
+        curve(tip + Offset(-side * 20f, -12f), tip + Offset(-side * 36f, 6f), tip + Offset(-side * 24f, 28f), swish, 5.5f)
+        curve(tip + Offset(-side * 36f, -2f), tip + Offset(-side * 46f, 10f), tip + Offset(-side * 38f, 24f), swish, 4.5f)
+
+        val hand = if (side < 0f) rig.leftHand else rig.rightHand
+        // The net is as long as his tip is far, wherever his body keeps it.
+        val home = Offset(128f, rig.body.top + 14f) - hand
+        val over = atan2(home.x, -home.y) * 180f / PI_F
+        val raised = -side * 6f
+        val hoop = hand - Offset(0f, home.getDistance())
+        withTransform({ rotate(mix(raised, over, moment(t, v).net), hand) }) {
+            limb(hand + Offset(0f, 26f), hoop + Offset(0f, 26f), MoPropWood, 7f)
+            net(hoop, side, v.of(listOf(MoPropTeal, MoPropPurple, MoPropPink), salt = 3))
+        }
+        grippingMitten(rig, side)
     }
+
+    /** A butterfly net, its mouth toward the tip he is after and its bag trailing out to [side]. */
+    private fun DrawScope.net(hoop: Offset, side: Float, rim: Color) {
+        val bag = Path().apply {
+            moveTo(hoop.x, hoop.y - 26f)
+            cubicTo(hoop.x + side * 30f, hoop.y - 24f, hoop.x + side * 46f, hoop.y - 6f, hoop.x + side * 46f, hoop.y + 8f)
+            cubicTo(hoop.x + side * 40f, hoop.y + 24f, hoop.x + side * 20f, hoop.y + 26f, hoop.x, hoop.y + 26f)
+            close()
+        }
+        drawPath(bag, MoPropCream.copy(alpha = 0.35f))
+        clipPath(bag) {
+            for (thread in 0..5) {
+                val from = hoop + Offset(side * (thread * 13f - 26f), -30f)
+                limb(from, from + Offset(side * 40f, 60f), MoPropCream, 2f)
+                limb(from + Offset(side * 40f, 0f), from + Offset(0f, 60f), MoPropCream, 2f)
+            }
+        }
+        drawPath(bag, MoPropCream, style = Stroke(width = 3f))
+        drawOval(rim, hoop - Offset(8f, 27f), Size(16f, 54f), style = Stroke(width = 6f))
+    }
+
+    // The net sweeps through them, and would seem to be after the sparkles.
+    override val sparkles get() = false
 }
 
 /** Too warm, he fans himself with a book, and is startled every time his flame shoots up. */
@@ -538,7 +604,8 @@ private object FanningTheFlame : MoAct("dumb_fanning_the_flame", MoOccasion.Dumb
             mouth = when {
                 startle > 0.5f -> MoMouth.Oh(8f)
                 blank > 0.5f -> MoMouth.TongueOut
-                else -> MoMouth.Smile()
+                // Panting, which is what says hot rather than asleep.
+                else -> MoMouth.Grin(open = 0.55f)
             },
             leftArm = if (side < 0f) fanning else MoArm.Down,
             rightArm = if (side > 0f) fanning else MoArm.Down,
@@ -562,20 +629,22 @@ private object FanningTheFlame : MoAct("dumb_fanning_the_flame", MoOccasion.Dumb
             block(hand + Offset(side * 5f, -50f), 22f, 12f, MoPropGold, corner = 3f)
         }
         grippingMitten(rig, side)
-        // The air he sends his own way, which is the whole problem: two gusts across his face, one
-        // over the eyes and one under them.
-        val air = MoPropWhite.copy(alpha = max(0f, f) * 0.8f)
-        val over = hand + Offset(-side * 34f, -70f)
-        curve(over, over + Offset(-side * 22f, -9f), over + Offset(-side * 46f, 2f), air, 5.5f)
-        val under = hand + Offset(-side * 30f, -8f)
-        curve(under, under + Offset(-side * 14f, 7f), under + Offset(-side * 30f, 2f), air, 5f)
+        // The air he sends his own way, which is the whole problem: gusts over his eyes, between him
+        // and the book, and under them.
+        val air = MoPropWhite.copy(alpha = max(0f, f))
+        for ((out, up, length) in listOf(Triple(32f, 74f, 52f), Triple(36f, 40f, 20f), Triple(30f, 6f, 34f))) {
+            val from = hand + Offset(-side * out, -up)
+            curve(from, from + Offset(-side * length * 0.45f, -9f), from + Offset(-side * length, 3f), air, 6.5f)
+        }
 
-        // He is warm, as flames are: one bead of sweat on the far temple while he fans.
+        // He is warm, as flames are: a bead of sweat rolls down the far temple while he fans. It grows
+        // and shrinks instead of fading, because half see-through on his orange it is grey.
         val p = p(t, v)
         val warm = step(p, 0f) * (1f - step(p, 0.5f))
-        val bead = cycle(t, 1.8f)
-        val temple = (if (side < 0f) rig.rightEye else rig.leftEye) + Offset(-side * 30f, -40f + bead * 16f)
-        drop(temple, 7f, MoPropWater.copy(alpha = warm * sin(bead * PI_F)))
+        val bead = cycle(t, 1.8f, offset = 0.4f)
+        val size = 11f * warm * min(1f, 2f * sin(bead * PI_F))
+        val temple = (if (side < 0f) rig.rightEye else rig.leftEye) + Offset(-side * 38f, -50f + 34f * bead)
+        if (size > 1f) drop(temple, size, MoPropWater)
     }
 
     override val sparkles get() = false

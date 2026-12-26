@@ -3,21 +3,26 @@ package de.nicolasmahn.momentum.feature.mo.acts
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBrown
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
-import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
+import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
+import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
-import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
@@ -37,16 +42,17 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
-import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
-import kotlin.math.cos
+import kotlin.math.atan2
 import kotlin.math.sin
 
 /*
@@ -54,9 +60,10 @@ import kotlin.math.sin
  * no warmer than he is: a flower that has wilted with him, a wind that blows right through.
  */
 
-/** A potted flower beside him has drooped the way he has, and now and then lifts its head to the core in his belly as if it were the sun; he watches it rise. */
+/** A potted sunflower beside him has drooped the way he has, and now and then lifts its face to the core in his belly as if it were the sun; he watches it rise. */
 private object ColdFlowerTakesHimForTheSun : MoAct("cold_flower_takes_him_for_the_sun", MoOccasion.Cold, setOf(MoBodyKind.Droplet), MoIntensity.Mild) {
     private const val LIFT_PERIOD = 6.4f
+    private const val PETALS = 11
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
@@ -66,9 +73,9 @@ private object ColdFlowerTakesHimForTheSun : MoAct("cold_flower_takes_him_for_th
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val side = side(v)
         val lift = lift(t)
-        val gaze = mix(Offset(0f, -0.7f), Offset(side * 0.9f, 0.5f), ease((lift - 0.3f) / 0.4f))
+        val gaze = mix(Offset(0f, -0.7f), Offset(side * 0.9f, 0.2f), ease((lift - 0.3f) / 0.4f))
         // Once the flower is well up, the mitten on its side slides aside to show it the core.
-        val nearArm = mix(coldHug, MoArm(Offset(-54f, 40f), bend = -0.55f), ease((lift - 0.5f) / 0.5f))
+        val nearArm = mix(coldHug, MoArm(Offset(-46f, 44f), bend = -0.45f), ease((lift - 0.5f) / 0.5f))
         // The near eye dries while the flower is up: its one tear wells up as the sag begins and has
         // faded out by the time the flower rises again, so it never appears or vanishes mid-fall.
         val sag = cycle(t, LIFT_PERIOD, offset = -0.25f)
@@ -91,36 +98,50 @@ private object ColdFlowerTakesHimForTheSun : MoAct("cold_flower_takes_him_for_th
         val side = side(v)
         val lift = lift(t)
         // Far enough out that the head, lifted toward him, stays clear of his flank.
-        val px = CENTRE + side * 135f
-        val petal = v.of(listOf(MoPropPink, MoPropPurple, MoPropRed, MoPropWhite), salt = 1)
-        val (pot, potLedge) = if (v.chance(50, salt = 5)) MoPropOrange to MoPropWoodDark else MoPropTeal to MoPropTealDark
+        val px = CENTRE + side * 176f
+        val (petal, petalDark) = v.of(listOf(MoPropYellow to MoPropYellowDark, MoPropGold to MoPropGoldDark, MoPropOrange to MoPropRed), salt = 1)
+        val (pot, potLedge) = if (v.chance(50, salt = 5)) MoPropPurple to MoPropPurpleDark else MoPropTeal to MoPropTealDark
 
-        floorShadow(px, 24f, MoPropShadow)
-        chunk(Offset(px, 407f), 40f, 30f, pot, potLedge, corner = 8f)
-        block(Offset(px, 391f), 48f, 10f, pot, corner = 5f)
         // The petals it has already lost lie between the pot and his foot.
         for (index in 0 until 1 + v.pick(2, salt = 4)) {
-            val fallen = Offset(px - side * (55f + index * 18f), 422f)
-            rotate(side * (15f - index * 32f), fallen) {
-                oval(fallen, 7f, 3.5f, petal.copy(alpha = 0.64f))
-            }
+            val fallen = Offset(px - side * (50f + index * 24f), 421f)
+            rotate(side * (15f - index * 32f), fallen) { oval(fallen, 11f, 5f, petalDark) }
         }
 
         // Drooped, the stem arches up and hooks down beside the pot; lifted, it straightens and leans to him.
-        val root = Offset(px, 388f)
-        val control = mix(Offset(px + side * 8f, 306f), Offset(px + side * 2f, 334f), lift)
-        val head = mix(Offset(px - side * 24f, 372f), Offset(px - side * 20f, 312f), lift)
-        curve(root, control, head, MoPropGreen, 6f)
+        val root = Offset(px, 372f)
+        val control = mix(Offset(px + side * 6f, 238f), Offset(px + side * 10f, 300f), lift)
+        val head = mix(Offset(px - side * 42f, 352f), Offset(px - side * 32f, 262f), lift)
+        curve(root, control, head, MoPropGreen, 9f)
         for (index in 0 until 1 + v.pick(2, salt = 3)) {
-            val at = along(root, control, head, 0.28f + index * 0.24f)
-            oval(at + Offset(side * 8f * (if (index == 0) 1f else -1f), 0f), 10f, 4.5f, MoPropGreen)
+            val at = along(root, control, head, 0.2f + index * 0.2f)
+            val out = if (index == 0) side else -side
+            rotate(out * -24f, at) { oval(at + Offset(out * 15f, 0f), 16f, 7.5f, MoPropGreen) }
         }
-        // The head turns as it rises, so its face comes round to the core.
-        for (index in 0..4) {
-            val angle = lift * 0.6f + index * 2f * PI.toFloat() / 5f
-            oval(head + Offset(cos(angle), sin(angle)) * 12f, 8f, 6f, petal)
+        floorShadow(px, 38f, MoPropShadow)
+        chunk(Offset(px, 400f), 54f, 44f, pot, potLedge, corner = 10f)
+        block(Offset(px, 376f), 66f, 14f, pot, corner = 6f)
+        sunflower(head, looksAt = Offset(CENTRE, 366f), lift, petal, petalDark)
+    }
+
+    /**
+     * The flower's face, turned toward [looksAt]: seen a little from the side, so its petals are
+     * narrower that way and its middle sits forward of theirs. Drooped, it hangs and looks at the floor.
+     */
+    private fun DrawScope.sunflower(at: Offset, looksAt: Offset, lift: Float, petal: Color, petalDark: Color) {
+        val toSun = looksAt - at
+        val aim = mix(Offset(0f, 1f), toSun / toSun.getDistance(), lift)
+        val turn = Math.toDegrees(atan2(aim.y, aim.x).toDouble()).toFloat()
+        withTransform({ rotate(turn, at); scale(0.72f, 1f, at) }) {
+            for ((reach, colour) in listOf(24f to petalDark, 21f to petal)) {
+                for (index in 0 until PETALS) {
+                    val angle = (index + if (colour == petal) 0.5f else 0f) * 360f / PETALS
+                    rotate(angle, at) { oval(at + Offset(reach, 0f), 13f, 7f, colour) }
+                }
+            }
+            drawCircle(MoPropWoodDark, 17f, at + Offset(3f, 0f))
+            drawCircle(MoPropBrown, 13f, at + Offset(7f, 0f))
         }
-        drawCircle(MoPropYellow, 8f, head + Offset(-side * 3f * lift, 2f * lift))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -204,41 +225,57 @@ private object ColdWindAndLeaves : MoAct("cold_wind_and_leaves", MoOccasion.Cold
         }
     }
 
+    // The wind blows behind him: a streak across his head is a scratch on the picture.
+    override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) {
+        val gust = gust(t)
+        if (gust <= 0f) return
+        for ((index, y) in listOf(168f, 246f, 392f).withIndex()) {
+            val at = Offset(across(t, v, picture, lag = index * 0.15f, margin = 58f), y)
+            val colour = MoPropGrey.copy(alpha = 0.85f * gust * fadeIn(t, lag = index * 0.15f))
+            curve(at + Offset(-58f, 0f), at + Offset(-20f, 13f), at + Offset(10f, 0f), colour, 6f)
+            curve(at + Offset(10f, 0f), at + Offset(36f, -11f), at + Offset(58f, 2f), colour, 6f)
+        }
+    }
+
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
         val gust = gust(t)
         if (gust <= 0f) return
         val dir = dir(v)
         val w = beat(t) / GUST
-        fun across(progress: Float, margin: Float) = mix(picture.left + margin, picture.right - margin, if (dir > 0f) progress else 1f - progress)
-
-        // None of the streaks runs at eye height.
-        for ((index, y) in listOf(215f, 360f, 398f).withIndex()) {
-            val p = lagged(w, index * 0.15f)
-            val x = across(p, 36f)
-            curve(Offset(x - 36f, y), Offset(x, y + 7f), Offset(x + 36f, y), MoPropGrey.copy(alpha = 0.8f * gust * ease(p * 6f)), 5f)
-        }
-
-        val colours = listOf(MoPropOrange, MoPropYellowDark, MoPropBrown, MoPropSand)
+        val colours = listOf(MoPropOrange to MoPropWoodDark, MoPropYellowDark to MoPropWoodDark, MoPropRed to MoPropRedDark, MoPropSand to MoPropWood)
         val first = v.pick(colours.size, salt = 3)
-        val bases = listOf(240f, 385f, 404f)
+        // None of them crosses at eye height or over the core, and none is in front of him at t = 0.
+        val lags = listOf(0.28f, 0.22f, 0.36f)
+        val heights = listOf(214f, 402f, 132f)
         for (index in 0 until 2 + v.pick(2, salt = 2)) {
-            val p = lagged(w, index * 0.2f)
-            val at = Offset(across(p, 12f), bases[index] + sin(w * 7f + index) * 14f)
-            val colour = colours[(first + index) % colours.size]
-            leaf(at, angle = dir * (w * 9f + index * 2f), colour.copy(alpha = gust * ease(p * 6f)))
+            val at = Offset(across(t, v, picture, lag = lags[index], margin = 24f), heights[index] + sin(w * 7f + index) * 12f)
+            val (colour, vein) = colours[(first + index) % colours.size]
+            val alpha = gust * fadeIn(t, lags[index])
+            fading(alpha, Rect(at, 40f)) { leaf(at, degrees = dir * (w * 330f + index * 115f), colour, vein) }
         }
     }
 
     /** Progress of something that sets off [lag] into the gust and still arrives with it. */
-    private fun lagged(w: Float, lag: Float) = ((w - lag) / (1f - lag)).coerceIn(0f, 1f)
+    private fun lagged(t: Float, lag: Float) = ((beat(t) / GUST - lag) / (1f - lag)).coerceIn(0f, 1f)
+
+    private fun fadeIn(t: Float, lag: Float) = ease(lagged(t, lag) * 6f)
+
+    private fun across(t: Float, v: MoVariant, picture: Rect, lag: Float, margin: Float): Float {
+        val progress = lagged(t, lag)
+        return mix(picture.left + margin, picture.right - margin, if (dir(v) > 0f) progress else 1f - progress)
+    }
 }
 
-/** A dry leaf: a diamond turned by [angle], long enough to read as a leaf at thumbnail size. */
-private fun DrawScope.leaf(at: Offset, angle: Float, colour: Color) {
-    val c = cos(angle)
-    val s = sin(angle)
-    fun corner(x: Float, y: Float) = (at.x + x * c - y * s) to (at.y + x * s + y * c)
-    shape(colour, corner(9f, 0f), corner(0f, 4.5f), corner(-9f, 0f), corner(0f, -4.5f))
+/** A dry leaf with its stalk and vein, turned by [degrees]. */
+private fun DrawScope.leaf(at: Offset, degrees: Float, colour: Color, vein: Color) = rotate(degrees, at) {
+    val blade = Path().apply {
+        moveTo(at.x - 20f, at.y)
+        quadraticTo(at.x - 4f, at.y - 19f, at.x + 20f, at.y)
+        quadraticTo(at.x - 4f, at.y + 19f, at.x - 20f, at.y)
+        close()
+    }
+    drawPath(blade, colour)
+    limb(at + Offset(-28f, 0f), at + Offset(10f, 0f), vein, 3f)
 }
 
 /** A point along a quadratic curve, for what sits on a stem. */

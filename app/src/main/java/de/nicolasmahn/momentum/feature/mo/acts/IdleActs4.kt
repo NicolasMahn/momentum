@@ -67,6 +67,7 @@ import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 /*
@@ -118,12 +119,12 @@ private object SnowGlobe : MoAct("idle_snow_globe", MoOccasion.Idle, TallOnly, M
             rightEye = if (shaking) happy else watching,
             brows = if (!shaking && local < 1.8f) MoBrows(MoBrowKind.Raised, lift = 4f) else MoBrows(),
             mouth = when {
-                shaking -> MoMouth.Grin(open = 0.4f, tongue = false)
+                shaking -> MoMouth.Grin(open = 0.3f, tongue = false)
                 local < 1.8f -> MoMouth.Oh(6f - 2.5f * ease(local / 1.8f))
                 else -> MoMouth.Smile(width = 8f + 7f * melt, depth = 6f + 6f * melt)
             },
-            leftArm = MoArm(Offset(-58f - jig, 56f - abs(jig) * 0.6f), bend = 0.3f),
-            rightArm = MoArm(Offset(-58f + jig, 56f - abs(jig) * 0.6f), bend = 0.3f),
+            leftArm = MoArm(Offset(-58f - jig, 61f - abs(jig) * 0.6f), bend = 0.3f),
+            rightArm = MoArm(Offset(-58f + jig, 61f - abs(jig) * 0.6f), bend = 0.3f),
             armsInFront = true,
             squash = wave(t, 3.2f) * 0.008f + 0.02f * shake * wave(local - FALL, 0.15f),
             blinks = !shaking,
@@ -260,61 +261,64 @@ private object MagnifyingGlass : MoAct("idle_magnifying_glass", MoOccasion.Idle,
     }
 }
 
-/** A magician's chain of knotted hankies comes out of his fist, tug after tug, and nobody is more surprised than he is. */
+/** A magician's string of knotted hankies comes out of his fist, tug after tug, onto the heap beside him, and nobody is more surprised than he is. */
 private object EndlessHankies : MoAct("idle_endless_hankies", MoOccasion.Idle, TallOnly, MoIntensity.Medium) {
     private const val TUG = 0.95f
     private const val PULL = 0.5f
     private const val SHRUG = 1.2f
-    private const val SPACING = 50f
+    private const val SPACING = 46f
 
     /** How many hankies one tug draws out. The colour set has as many, so a tug ends on the picture it began with. */
     private const val PER_TUG = 3
 
-    /** Where along the chain he takes hold: the knot just outside his fist. */
-    private const val GRIP = SPACING * 1.15f
+    /** How far from his fist he takes hold, measured along the string, and how far a tug takes him. */
+    private const val GRIP = SPACING * 1.2f
+    private const val REACH = SPACING * PER_TUG
 
-    /** The line the chain runs along: out of the fist, past his side, and up into the air beside him. */
-    private class Chain(fist: Offset, p: Float, t: Float) {
-        private val points: List<Offset>
-        private val lengths: FloatArray
+    /** How many straight pieces the string is drawn from. */
+    private const val STEPS = 40
 
-        init {
-            val control = Offset(CENTRE + p * 95f, fist.y + 2f)
-            // It climbs steeply once it is past his side, so the far hankies hang in clear air beside him.
-            val end = Offset(CENTRE + p * 138f, fist.y - 150f + 4f * wave(t, 2.3f))
-            points = (0..STEPS).map { step ->
-                val u = step / STEPS.toFloat()
-                fist * ((1f - u) * (1f - u)) + control * (2f * u * (1f - u)) + end * (u * u)
-            }
-            lengths = FloatArray(points.size)
-            for (index in 1 until points.size) lengths[index] = lengths[index - 1] + (points[index] - points[index - 1]).getDistance()
-        }
+    /** Where the dots of a dotted hanky are, along the string and down from it. */
+    private val Dots = listOf(-9f to 0f, 9f to 0f, 0f to -6f, 0f to 6f, 0f to 15f)
 
-        val total: Float get() = lengths.last()
+    /** The hankies in the heap, from the back to the front: where each lies from its middle, and how far it is turned. */
+    private val Folds = listOf(
+        Triple(-10f, -14f, -28f),
+        Triple(9f, -16f, 24f),
+        Triple(-1f, -8f, 4f),
+        Triple(-14f, -2f, 14f),
+        Triple(14f, -3f, -16f),
+        Triple(0f, 0f, 2f),
+    )
 
-        fun at(length: Float): Offset {
-            val a = length.coerceIn(0f, total)
-            val index = (1 until points.size).firstOrNull { lengths[it] >= a } ?: (points.size - 1)
-            val span = lengths[index] - lengths[index - 1]
-            return mix(points[index - 1], points[index], if (span > 0.001f) (a - lengths[index - 1]) / span else 0f)
-        }
-
-        private companion object {
-            const val STEPS = 40
-        }
+    private class Beat(val tug: Int, val pulled: Float, val local: Float, val shrug: Float, val surprise: Float) {
+        /** 1 while the string is stretched by his pull, 0 while it hangs slack between his fist and the heap. */
+        val taut: Float get() = if (shrug > 0f) 0f else ease(local / 0.14f) * (1f - ease((local - PULL) / 0.22f))
     }
-
-    private class Beat(val tug: Int, val pulled: Float, val local: Float, val shrug: Float, val surprise: Float)
 
     private fun tugs(v: MoVariant) = 2 + v.pick(3, salt = 4)
 
     private fun puller(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
+    // Every set is cool: a red or orange hanky would be lost against his own flame.
+    private fun colours(v: MoVariant) = v.of(
+        listOf(
+            listOf(MoPropTeal, MoPropPurple, MoPropSky),
+            listOf(MoPropPink, MoPropGreen, MoPropBlue),
+            listOf(MoPropPurple, MoPropMint, MoPropBlue),
+        ),
+        salt = 1,
+    )
+
+    private fun dotted(v: MoVariant) = v.chance(50, salt = 3)
+
+    private fun heap(p: Float) = Offset(CENTRE + p * 122f, FEET - 12f)
+
     private fun beat(t: Float, v: MoVariant): Beat {
         val tugs = tugs(v)
         val loop = tugs * TUG + SHRUG
-        // Starts mid first tug, with the chain already on its way.
-        val at = cycle(t, loop, offset = 0.2f / loop) * loop
+        // Starts near the end of the first tug, with his hand flung out and the string stretched after it.
+        val at = cycle(t, loop, offset = 0.4f / loop) * loop
         if (at < tugs * TUG) {
             val tug = (at / TUG).toInt().coerceAtMost(tugs - 1)
             val local = at - tug * TUG
@@ -325,22 +329,45 @@ private object EndlessHankies : MoAct("idle_endless_hankies", MoOccasion.Idle, T
         return Beat(tugs, 0f, local, shrug = ease(local / 0.3f) * ease((SHRUG - local) / 0.3f), surprise = 1f - ease(local / 0.3f))
     }
 
-    private fun fist(body: MoBodyKind, p: Float) = MoBodies.of(body).let { Offset(CENTRE - p * (it.shoulderHalf - 40f), it.shoulderY + 36f) }
+    /** Where his pulling hand is after [pulled] of a tug: straight out from the fist, and rising as it goes. */
+    private fun pull(fist: Offset, p: Float, pulled: Float): Offset {
+        val angle = mix(0.2f, -0.22f, pulled)
+        return fist + Offset(p * cos(angle), sin(angle)) * (GRIP + REACH * pulled)
+    }
+
+    /** The string from his fist to the heap, by way of his hand while he pulls. */
+    private fun string(fist: Offset, hand: Offset, p: Float, taut: Float): List<Offset> {
+        val heap = heap(p)
+        fun slack(u: Float): Offset {
+            val sag = Offset(mix(fist.x, heap.x, 0.5f), fist.y + 24f)
+            val over = Offset(heap.x - p * 4f, fist.y - 6f)
+            val w = 1f - u
+            return fist * (w * w * w) + sag * (3f * w * w * u) + over * (3f * w * u * u) + heap * (u * u * u)
+        }
+        fun stretched(u: Float): Offset {
+            // It sags a little even so, which keeps it under his mouth.
+            if (u < 0.5f) return mix(fist, hand, u * 2f) + Offset(0f, 18f * sin(u * TURN))
+            val k = u * 2f - 1f
+            val over = Offset(heap.x + p * 8f, hand.y + 8f)
+            return hand * ((1f - k) * (1f - k)) + over * (2f * k * (1f - k)) + heap * (k * k)
+        }
+        return (0..STEPS).map { step -> (step / STEPS.toFloat()).let { mix(slack(it), stretched(it), taut) } }
+    }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val p = puller(v)
         val tugs = tugs(v)
         val beat = beat(t, v)
-        val chain = Chain(fist(body, p), p, t)
-        val shoulder = MoBodies.of(body).let { Offset(CENTRE + p * it.shoulderHalf, it.shoulderY) }
+        val shape = MoBodies.of(body)
+        val holding = MoArm(Offset(-40f, 30f), bend = 0.4f)
+        val fist = Offset(CENTRE - p * (shape.shoulderHalf - 40f), shape.shoulderY + 30f)
+        val shoulder = Offset(CENTRE + p * shape.shoulderHalf, shape.shoulderY)
 
-        // He grips the knot nearest the fist, sweeps it out and up, lets go and reaches back for the next.
+        // He takes the string beside his fist, sweeps it out and up, lets go and reaches back for more.
         val back = if (beat.shrug == 0f && beat.tug < tugs) ((beat.local - PULL) / (TUG - PULL)).coerceIn(0f, 1f) else 0f
-        val along = GRIP + SPACING * PER_TUG * (beat.pulled - ease(back))
-        val grip = chain.at(along) + Offset(0f, -12f * sin(back * PI.toFloat()))
-        val hand = mix(grip, shoulder + Offset(p * 40f, -12f), beat.shrug)
+        val swept = mix(pull(fist, p, beat.pulled), pull(fist, p, 0f), ease(back)) + Offset(0f, 14f * sin(back * PI.toFloat()))
+        val hand = mix(swept, shoulder + Offset(p * 40f, -12f), beat.shrug)
         val pulling = MoArm(Offset((hand.x - shoulder.x) * p, hand.y - shoulder.y), bend = mix(0.3f, 0.6f, beat.shrug))
-        val holding = MoArm(Offset(-40f, 36f), bend = 0.4f)
 
         val q = beat.surprise
         val heave = if (beat.shrug == 0f && beat.local < PULL) sin(beat.local / PULL * PI.toFloat()) else 0f
@@ -367,67 +394,81 @@ private object EndlessHankies : MoAct("idle_endless_hankies", MoOccasion.Idle, T
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val p = puller(v)
         val beat = beat(t, v)
-        val flags = v.chance(35, salt = 3)
-        // Every set is cool: a red or orange hanky would be lost against his own flame.
-        val colours = v.of(
-            listOf(
-                listOf(MoPropTeal, MoPropPurple, MoPropSky),
-                listOf(MoPropPink, MoPropGreen, MoPropBlue),
-                listOf(MoPropPurple, MoPropMint, MoPropBlue),
-            ),
-            salt = 1,
-        )
+        val colours = colours(v)
         val fist = if (p > 0f) rig.leftHand else rig.rightHand
-        val chain = Chain(fist, p, t)
-        // Only the last hanky fades, in the air beside him, so the chain never ends anywhere.
-        fun fade(along: Float) = 1f - ease((along - (chain.total - 42f)) / 42f)
-
-        if (flags) {
-            for (step in 0 until 30) {
-                val from = chain.total * step / 30f
-                limb(chain.at(from), chain.at(from + chain.total / 30f), MoPropWhite.copy(alpha = fade(from)), 3f)
-            }
+        val points = string(fist, pull(fist, p, beat.pulled), p, beat.taut)
+        val lengths = points.zipWithNext { a, b -> (b - a).getDistance() }.runningFold(0f, Float::plus)
+        fun at(length: Float): Offset {
+            val a = length.coerceIn(0f, lengths.last())
+            val index = (1 until points.lastIndex).firstOrNull { lengths[it] >= a } ?: points.lastIndex
+            val span = lengths[index] - lengths[index - 1]
+            return mix(points[index - 1], points[index], if (span > 0.001f) (a - lengths[index - 1]) / span else 0f)
         }
-        val slots = (chain.total / SPACING).toInt() + 1
-        // The slots still inside the fist are counted too, so the same hankies are on the chain
+
+        // The slots still inside the fist are counted too, so the same hankies are on the string
         // whether the tug has moved them on by PER_TUG or the shrug has not moved them at all.
+        val slots = (lengths.last() / SPACING).toInt() + 1
         for (slot in -PER_TUG..slots) {
             val front = (slot + PER_TUG * beat.pulled) * SPACING
-            val rear = maxOf(front - SPACING * 0.68f, 0f)
-            if (front <= 0f || rear >= chain.total) continue
-            val from = chain.at(rear)
-            val to = chain.at(front)
-            val span = (to - from).getDistance()
-            if (span < 2f) continue
-            val tangent = (to - from) / span
-            val across = Offset(-tangent.y, tangent.x).let { if (it.y < 0f) it * -1f else it }
-            // One tug moves every hanky on by exactly as many slots as there are colours, so the chain repeats.
-            val away = fade(front)
-            val colour = colours[Math.floorMod(slot, PER_TUG)].copy(alpha = away)
-            val middle = (from + to) / 2f
-            // The last one only narrows part of the way as it fades: taken all the way down it would
-            // read as a dark shard rather than a hanky going off into the distance.
-            // One still coming out of the fist is as narrow as it is short, so it grows out of the
-            // mitten as a whole hanky instead of appearing beside it as a bar of full width.
-            val taper = (0.35f + 0.65f * away) * (span / (SPACING * 0.68f)).coerceAtMost(1f)
-            if (flags) {
-                val tip = middle + across * (30f * taper)
-                shape(colour, from.x to from.y, to.x to to.y, tip.x to tip.y)
-            } else {
-                val up = middle - across * (17f * taper)
-                val down = middle + across * (17f * taper)
-                shape(colour, from.x to from.y, up.x to up.y, to.x to to.y, down.x to down.y)
-            }
+            val rear = max(front - SPACING, 0f)
+            if (front <= 2f || rear >= lengths.last()) continue
+            // One tug moves every hanky on by exactly as many slots as there are colours, so the string repeats.
+            hanky(at(rear), at(front), colours[Math.floorMod(slot, PER_TUG)], dotted(v))
         }
-        if (!flags) {
-            for (slot in -PER_TUG..slots) {
-                val along = (slot + PER_TUG * beat.pulled) * SPACING + SPACING * 0.15f
-                if (along > 0f && along < chain.total) drawCircle(MoPropWhite.copy(alpha = fade(along)), 6f * fade(along), chain.at(along))
-            }
+        for (slot in -PER_TUG..slots) {
+            val along = (slot + PER_TUG * beat.pulled) * SPACING
+            if (along > 6f && along < lengths.last()) knot(at(along), at(along + 4f) - at(along - 4f), colours[Math.floorMod(slot, PER_TUG)])
         }
         mitten(rig, rig.leftHand, -1f)
         mitten(rig, rig.rightHand, 1f)
     }
+
+    /** A square of cloth held by two opposite corners: the upper one is drawn up, the lower one hangs. */
+    private fun DrawScope.hanky(from: Offset, to: Offset, colour: Color, dotted: Boolean) {
+        val span = (to - from).getDistance()
+        if (span < 3f) return
+        val tangent = (to - from) / span
+        val across = Offset(-tangent.y, tangent.x).let { if (it.y < 0f) it * -1f else it }
+        // One still coming out of the fist is as narrow as it is short, so it grows out of the
+        // mitten as a whole hanky instead of appearing beside it as a bar of full width.
+        val size = (span / SPACING).coerceAtMost(1f)
+        val middle = (from + to) / 2f
+        val up = middle - across * (13f * size)
+        val down = middle + across * (23f * size)
+        shape(colour, from.x to from.y, up.x to up.y, to.x to to.y, down.x to down.y)
+        if (dotted) {
+            for ((x, y) in Dots) drawCircle(MoPropWhite, 2.6f * size, middle + (tangent * x + across * y) * size)
+        } else {
+            limb(mix(from, down, 0.42f) - across * 3f * size, mix(from, down, 0.9f) - across * 6f * size, MoPropWhite, 3f * size)
+            limb(mix(to, down, 0.42f) - across * 3f * size, mix(to, down, 0.9f) - across * 6f * size, MoPropWhite, 3f * size)
+        }
+    }
+
+    /** Two corners tied together, their ends sticking out. */
+    private fun DrawScope.knot(centre: Offset, along: Offset, colour: Color) {
+        val tangent = along / along.getDistance().coerceAtLeast(0.01f)
+        val across = Offset(-tangent.y, tangent.x)
+        for (side in listOf(-1f, 1f)) limb(centre, centre + tangent * 5f + across * (side * 8f), colour, 6f)
+        drawCircle(colour, 5f, centre)
+    }
+
+    /** What he has pulled out so far, on the floor where the string comes down. */
+    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+        val p = puller(v)
+        val colours = colours(v)
+        val heap = heap(p)
+        val thump = beat(t, v).let { if (it.shrug == 0f) sin((it.local / TUG).coerceIn(0f, 1f) * PI.toFloat()) else 0f }
+        floorShadow(heap.x, 34f, MoPropShadow)
+        for ((index, fold) in Folds.withIndex()) {
+            val (x, y, turn) = fold
+            val at = heap + Offset(p * x, y - 1.5f * thump * (-y / 14f).coerceIn(0f, 1f))
+            withTransform({ rotate(p * turn, at) }) {
+                hanky(at - Offset(17f, 0f), at + Offset(17f, 0f), colours[index % colours.size], dotted(v))
+            }
+        }
+    }
+
+    override val ownsTheFloor get() = true
 }
 
 /** He and the sock puppet on his mitten are deep in conversation, taking turns forever, and neither wins. */
@@ -584,11 +625,13 @@ private object RolaBola : MoAct("idle_rola_bola", MoOccasion.Idle, MoBodies.Burn
         // The roller travels half as far as the plank on top of it, and turns by exactly that distance.
         val travel = slide(v) / 2f * wave(t, PERIOD)
         val centre = Offset(CENTRE + travel, FEET - ROLLER - 2f)
-        val spoke = Offset(cos(travel / ROLLER), sin(travel / ROLLER)) * (ROLLER - 3f)
+        val turned = travel / ROLLER
         floorShadow(centre.x, 62f, MoPropShadow)
         drawCircle(ledge, ROLLER, centre + Offset(0f, 2f))
         drawCircle(face, ROLLER, centre)
-        limb(centre - spoke, centre + spoke, MoPropWhite, 4f)
+        // Seen from its end it is a piece of pipe, and the mark on the rim shows it rolling.
+        drawCircle(MoPropInk, ROLLER * 0.55f, centre)
+        drawCircle(MoPropWhite, 2.2f, centre + Offset(cos(turned), sin(turned)) * (ROLLER * 0.78f))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {

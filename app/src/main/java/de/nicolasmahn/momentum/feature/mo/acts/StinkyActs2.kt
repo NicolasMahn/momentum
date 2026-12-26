@@ -1,11 +1,9 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
@@ -28,8 +26,9 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
-import de.nicolasmahn.momentum.core.ui.theme.MoStink
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
@@ -55,10 +54,9 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
-import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -98,13 +96,6 @@ private fun MoPose.arms(s: Float, near: MoArm, far: MoArm): MoPose =
 private fun MoPose.legs(s: Float, near: MoLeg, far: MoLeg): MoPose =
     copy(legs = if (s > 0f) MoLegs(left = far, right = near) else MoLegs(left = near, right = far))
 
-/** One green wisp of smell: a standing S that leans to and fro. */
-private fun DrawScope.stinkWisp(base: Offset, height: Float, lean: Float, colour: Color, width: Float) {
-    val middle = base + Offset(0f, -height / 2f)
-    curve(base, base + Offset(-lean, -height * 0.25f), middle, colour, width)
-    curve(middle, middle + Offset(lean, -height * 0.25f), base + Offset(0f, -height), colour, width)
-}
-
 private fun DrawScope.heart(centre: Offset, size: Float, colour: Color) {
     val heart = Path().apply {
         moveTo(centre.x, centre.y + size * 0.78f)
@@ -115,39 +106,56 @@ private fun DrawScope.heart(centre: Offset, size: Float, colour: Color) {
     drawPath(heart, colour)
 }
 
-/** A fly crosses the haze by his mouth, faints, lies on its back by his foot, and wobbles off again. */
+/**
+ * A fly crosses his breath, faints, and lies on its back by his foot with its legs up. He shuts his
+ * mouth and puts a mitten over it, a beat too late, and the next one is already on its way.
+ */
 private object FlyThatFainted : MoAct("stinky_fly_that_fainted", MoOccasion.Stinky) {
-    private const val ARRIVED = 0.30f
-    private const val STALLED = 0.36f
-    private const val DROPPED = 0.46f
-    private const val FLIP = 0.06f
+    // What a fly goes through, in seconds from where it sets out.
+    private const val ARRIVED = 1.8f
+    private const val STALLED = 2.16f
+    private const val DROPPED = 2.76f
+    private const val FLIP = 0.36f
 
-    /** Where a fly comes in from and leaves towards, far enough in that the big one stays in frame. */
-    private const val EDGE = 126f
+    /** How far the first fly is at the start: on its back, and he has just covered his mouth. */
+    private const val START = 3.3f
 
-    private fun count(v: MoVariant) = 2 + v.pick(2, salt = 2)
+    /** How long before a fly arrives he breathes out. */
+    private const val LEAD = 0.45f
 
-    private fun progress(t: Float, v: MoVariant, index: Int): Float {
-        val total = count(v)
-        // A third fly needs a longer round, or they would queue up in the haze.
-        return cycle(t, if (total == 2) 6f else 7.5f, offset = 0.55f - index.toFloat() / total)
-    }
+    /** How far he stands aside, so that the flies have dark air to be seen in. */
+    private const val ASIDE = 24f
 
-    /** When a fainted fly comes round, as a share of its round. */
-    private fun awake(v: MoVariant) = DROPPED + v.between(0.20f, 0.30f, salt = 4)
+    /** Where a fly comes in from and leaves towards, far enough in that it stays in frame. */
+    private const val EDGE = 164f
 
-    // Out beside his mouth at about its own height, clear of it and of the eye above: nothing he
-    // breathes may hide his face, and any lower it sits on his chin and reads as a stain.
-    private fun haze(body: MoBody, s: Float) = body.mouth + Offset(58f * s, 12f)
+    /** Two flies take turns, this many seconds apart: long enough to see one lie there before the next drops. */
+    private const val FLIES = 2
+    private const val INTERVAL = 3f
 
-    private fun flyAt(f: Float, t: Float, body: MoBody, s: Float, awake: Float): Offset {
+    private fun flown(t: Float, index: Int) = (t + START - index * INTERVAL).mod(FLIES * INTERVAL)
+
+    /** The seconds since he breathed out for the fly before him now, and since that fly flew into it. */
+    private fun sinceBreath(t: Float) = (t + START - ARRIVED + LEAD).mod(INTERVAL)
+    private fun sinceFly(t: Float) = (t + START - ARRIVED).mod(INTERVAL)
+
+    /** When a fainted fly comes round, and when it is gone: before the next one falls through the same air. */
+    private fun awake(v: MoVariant) = DROPPED + v.between(0.9f, 1.25f, salt = 4)
+    private fun gone(v: MoVariant) = awake(v) + FLIP + 1.1f
+
+    /** Where his breath ends: past his cheek and at the height of his mouth, clear of everything on his face. */
+    private fun haze(body: MoBody, s: Float) = Offset(CENTRE + 130f * s, body.mouth.y - 4f)
+
+    private fun flyAt(f: Float, t: Float, v: MoVariant, body: MoBody): Offset {
+        val s = side(v)
+        val awake = awake(v)
         val haze = haze(body, s)
         // Beside his foot, not on it.
-        val floor = Offset(CENTRE + 72f * s, FEET - 6f)
+        val floor = Offset(CENTRE + 122f * s, FEET - 10f)
         return when {
             f < ARRIVED -> {
                 val k = f / ARRIVED
-                mix(Offset(CENTRE + EDGE * s, body.mouth.y - 8f), haze, ease(k)) + Offset(0f, sin(k * 9f) * 7f * (1f - k))
+                mix(Offset(CENTRE + EDGE * s, body.mouth.y - 96f), haze, ease(k)) + Offset(0f, sin(k * 9f) * 7f * (1f - k))
             }
             f < STALLED -> haze + Offset(wave(t, 0.09f) * 1.5f * bump(f, ARRIVED, STALLED), 0f)
             f < DROPPED -> {
@@ -157,11 +165,12 @@ private object FlyThatFainted : MoAct("stinky_fly_that_fainted", MoOccasion.Stin
             f < awake -> floor
             f < awake + FLIP -> floor + Offset(0f, -6f * sin((f - awake) / FLIP * PI.toFloat()))
             else -> {
-                // A dizzy curl that starts on the floor spot, widens, and drifts up and out.
-                val k = (f - awake - FLIP) / max(1f - awake - FLIP, 1e-4f)
-                val radius = 4f + 14f * k
+                // A dizzy curl that starts on the floor spot, widens, and drifts out. Low, because the
+                // next fly comes in at the height of his mouth.
+                val k = ((f - awake - FLIP) / (gone(v) - awake - FLIP)).coerceAtMost(1f)
+                val radius = 4f + 10f * k
                 val angle = k * 4f * PI.toFloat()
-                mix(floor, Offset(CENTRE + (EDGE - 2f) * s, FEET - 80f), ease(k)) + Offset(s * sin(angle) * radius, (cos(angle) - 1f) * radius * 0.8f)
+                mix(floor, Offset(CENTRE + (EDGE - 6f) * s, FEET - 34f), ease(1.6f * k)) + Offset(s * sin(angle) * radius, (cos(angle) - 1f) * radius * 0.8f)
             }
         }
     }
@@ -173,68 +182,87 @@ private object FlyThatFainted : MoAct("stinky_fly_that_fainted", MoOccasion.Stin
         // His eyes belong to whichever fly is closest to fainting, and glide from one to the next.
         var look = Offset(0.8f * s, 0f) * 0.15f
         var weight = 0.15f
-        var cover = 0f
-        var alarm = 0f
-        for (index in 0 until count(v)) {
-            val f = progress(t, v, index)
-            val at = flyAt(f, t, on, s, awake)
-            val care = ramp(f, 0.08f, 0.2f) * (1f - ramp(f, awake + 0.02f, awake + 0.12f)) * (1f + 6f * bump(f, 0.25f, awake))
+        for (index in 0 until FLIES) {
+            val f = flown(t, index)
+            val at = flyAt(f, t, v, on)
+            val care = ramp(f, 0.5f, 1.2f) * (1f - ramp(f, awake + 0.12f, awake + 0.7f)) * (1f + 6f * bump(f, 1.5f, awake))
             look += Offset(((at.x - CENTRE) / 90f).coerceIn(-1f, 1f), ((at.y - on.eyeY) / 110f).coerceIn(-1f, 1f)) * care
             weight += care
-            // The mitten goes up a beat too late: the fly is already on the floor.
-            cover = max(cover, ramp(f, 0.60f, 0.67f) * (1f - ramp(f, 0.76f, 0.84f)))
-            alarm = max(alarm, bump(f, STALLED, 0.54f))
         }
         val gaze = look / weight
-        val toMouth = MoArm(Offset(-on.shoulderHalf + 3f, on.mouth.y - on.shoulderY + 3f), bend = 0.8f)
+        val hit = sinceFly(t)
+        val alarm = bump(hit, 0.2f, 1.4f)
+        // The fly is already on the floor when the mitten goes up, and it comes down for the next breath.
+        val sorry = ramp(hit, 0.85f, 1.15f) * (1f - ramp(hit, INTERVAL - LEAD - 0.4f, INTERVAL - LEAD - 0.05f))
+        val toMouth = MoArm(Offset((CENTRE - on.mouth.x) * s - on.shoulderHalf, on.mouth.y - on.shoulderY + 3f), bend = 0.8f)
         return moIdle(t, energy = 0.8f).copy(
             leftEye = MoEye(gaze = gaze, iris = 0.66f),
             rightEye = MoEye(gaze = gaze, iris = 0.66f),
             brows = MoBrows(MoBrowKind.Worried, lift = 3f + 3f * alarm),
-            mouth = MoMouth.Frown(9f),
+            mouth = when {
+                sinceBreath(t) < 0.75f -> MoMouth.Oh(7f)
+                sorry > 0.9f -> MoMouth.Hidden
+                else -> MoMouth.Frown(9f)
+            },
             armsInFront = true,
-        ).arms(s, near = MoArm.Down, far = mix(MoArm.Down, toMouth, cover).copy(warm = cover))
+            offset = Offset(-ASIDE * s, 0f),
+        ).arms(s, near = MoArm.Down, far = mix(MoArm.Down, toMouth, sorry).copy(warm = sorry))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
         val awake = awake(v)
         val wing = v.of(listOf(MoPropSky, MoPropSilver, MoPropMint), salt = 3)
-        // Nearly solid: a translucent green over his belly reads as a stain rather than as a cloud.
-        val green = MoStink.copy(alpha = 0.85f + 0.1f * pulse(t, 2.3f))
-        // A smaller puff just off the corner of his mouth ties the haze to the breath it came from.
-        puff(rig.mouth + Offset(30f * s, 12f), 8f, green)
-        puff(haze(rig.body, s), 19f, green)
-        for (index in 0 until count(v)) {
-            val f = progress(t, v, index)
-            val at = flyAt(f, t, rig.body, s, awake)
-            val alpha = ramp(f, 0f, 0.05f) * (1f - ramp(f, 0.95f, 1f))
-            val onFloor = ramp(f, DROPPED - 0.04f, DROPPED) * (1f - ramp(f, awake + FLIP, awake + FLIP + 0.04f))
+        val haze = haze(rig.body, s)
+        val breath = sinceBreath(t)
+        stinkBreath(
+            rig.mouth + Offset(4f * s, 4f),
+            haze,
+            t,
+            out = ramp(breath, 0f, 0.35f),
+            left = 0.9f * ramp(breath, 0.70f, 1.2f),
+            strength = 1f - ramp(breath, 0.9f, 1.3f),
+        )
+        // It hangs there for the fly to meet, and drifts off once the damage is done.
+        stinkCloud(
+            haze - Offset(0f, 34f * ramp(breath, 0.9f, 2.7f)),
+            size = 21f * ramp(breath, 0.15f, 0.5f),
+            t,
+            strength = 1f - ramp(breath, 1.5f, 2.45f),
+        )
+        for (index in 0 until FLIES) {
+            val f = flown(t, index)
+            val at = flyAt(f, t, v, rig.body)
+            val size = 1.2f * ramp(f, 0f, 0.3f) * (1f - ramp(f, gone(v) - 0.3f, gone(v)))
+            val onFloor = ramp(f, DROPPED - 0.24f, DROPPED) * (1f - ramp(f, awake + FLIP, awake + FLIP + 0.24f))
             val onBack = ramp(f, STALLED, DROPPED) * (1f - ramp(f, awake, awake + FLIP))
-            val flying = (1f - ramp(f, ARRIVED - 0.01f, ARRIVED + 0.01f)) + ramp(f, awake + FLIP - 0.01f, awake + FLIP + 0.01f)
-            floorShadow(at.x, 13f, MoPropShadow.copy(alpha = MoPropShadow.alpha * onFloor))
-            fly(at, wing, flap = abs(wave(t, 0.07f)) * flying, onBack = onBack, alpha = alpha, wiggle = wave(t + index, 0.2f))
+            val flying = (1f - ramp(f, ARRIVED - 0.06f, ARRIVED + 0.06f)) + ramp(f, awake + FLIP - 0.06f, awake + FLIP + 0.06f)
+            floorShadow(at.x, 20f, MoPropShadow.copy(alpha = MoPropShadow.alpha * onFloor))
+            withTransform({
+                scale(size * -s, size, at)
+                rotate(180f * onBack, at)
+            }) { fly(at, wing, flap = wave(t, 0.07f) * flying, onBack, kick = wave(t + index, 0.2f) * onBack) }
         }
     }
 
-    // Twice the fly in CoreActs: this one is the whole story, and a fly at its usual size is a speck
-    // at thumbnail size, where the fainted one has to be seen lying on its back with its legs up.
-    private fun DrawScope.fly(centre: Offset, wing: Color, flap: Float, onBack: Float, alpha: Float, wiggle: Float) =
-        withTransform({ scale(2.1f, 2.1f, centre + Offset(0f, 4.5f)) }) { plainFly(centre, wing, flap, onBack, alpha, wiggle) }
-
-    private fun DrawScope.plainFly(at: Offset, wing: Color, flap: Float, onBack: Float, alpha: Float, wiggle: Float) {
-        // Belly up, the wings lie flat under it and the legs are in the air.
-        val wingY = mix(-5f - flap * 3f, 4f, onBack)
-        oval(at + Offset(-5f, wingY), 6f, 3.5f, wing.copy(alpha = 0.85f * alpha))
-        oval(at + Offset(5f, wingY), 6f, 3.5f, wing.copy(alpha = 0.85f * alpha))
-        if (onBack > 0.5f) {
-            for (leg in 0..3) {
-                val x = -4.5f + 3f * leg
-                val kick = wiggle * if (leg % 2 == 0) 1.8f else -1.8f
-                limb(at + Offset(x, -2f), at + Offset(x + kick, -7.5f), MoPropGrey.copy(alpha = alpha), 2f)
-            }
+    /**
+     * A fly from the side, facing right: big red eye, wings swept back, legs under it. [onBack] its
+     * legs stretch, because sticking up out of it they are what says that it fainted.
+     */
+    private fun DrawScope.fly(at: Offset, wing: Color, flap: Float, onBack: Float, kick: Float) {
+        for (leg in 0..3) {
+            val hip = at + Offset(-7.5f + 5f * leg, 4f)
+            val out = (leg - 1.5f) * 1.6f + kick * 2f * (1 - 2 * (leg and 1))
+            limb(hip, hip + Offset(out, 8f + 8f * onBack), MoPropGrey, 2.5f + 0.7f * onBack)
         }
-        oval(at, 5.5f, 4.5f, MoPropGreyDark.copy(alpha = alpha))
+        oval(at, 13f, 8f, MoPropGreyDark)
+        for (stripe in 0..1) limb(at + Offset(-7f + 6f * stripe, -4.5f), at + Offset(-7f + 6f * stripe, 4.5f), MoPropCharcoal, 2.5f)
+        for (pair in 0..1) {
+            val root = at + Offset(1f - 5f * pair, -6f)
+            withTransform({ rotate(-52f - 24f * pair + 20f * flap, root) }) { oval(root + Offset(-10f, 0f), 11f, 5f, wing) }
+        }
+        drawCircle(MoPropGreyDark, 7f, at + Offset(13f, -1f))
+        drawCircle(MoPropRed, 4.2f, at + Offset(15f, -2.5f))
     }
 
     // Blazing's sparkles are small bright things drifting through the air: exactly what the flies are.
@@ -301,11 +329,11 @@ private object SmittenSkunk : MoAct("stinky_smitten_skunk", MoOccasion.Stinky) {
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
-        val bases = listOf(Offset(CENTRE - s * 100f, rig.body.shoulderY - 44f), rig.tip + Offset(-s * 40f, 40f))
-        bases.forEachIndexed { index, base ->
-            val rise = cycle(t, 2.8f, offset = index * 0.5f)
-            val fade = MoStink.copy(alpha = ramp(rise, 0f, 0.15f) * (1f - rise * rise))
-            stinkWisp(base + Offset(0f, -60f * rise), 36f, 9f + 3f * wave(t + index, 1.4f), fade, 5.5f)
+        // Off the side of him that the skunk is not on, clear of the slope and the hook of his tip. His
+        // mouth is left out of it: how it squirms is his whole answer to the hearts.
+        val from = listOf(Offset(CENTRE - s * 108f, rig.body.shoulderY - 40f), rig.tip + Offset(-s * 62f, 50f))
+        from.forEachIndexed { index, base ->
+            stinkWhiff(base, t, rise = cycle(t, 2.8f, offset = 0.2f + index * 0.5f), climb = 56f)
         }
     }
 
@@ -326,95 +354,121 @@ private object SmittenSkunk : MoAct("stinky_smitten_skunk", MoOccasion.Stinky) {
     override val sparkles get() = false
 }
 
-/** His toothbrush lies just out of reach: he stretches, pats the floor short of it, and nearly tips. */
+/** His toothbrush stands just out of reach on a stool: he strains for it, falls short every time, and sighs green. */
 private object BrushOutOfReach : MoAct("stinky_brush_out_of_reach", MoOccasion.Stinky) {
     private const val PERIOD = 5f
 
-    private fun progress(t: Float) = cycle(t, PERIOD, offset = 0.1f)
+    /** Where the stool stands, from his middle, and how high it is. */
+    private const val STOOL = 145f
+    private const val SEAT = FEET - 52f
 
-    /** How far he leans: 1 is the full stretch, more is nearly tipping, below 0 the spring back. */
-    private fun lean(p: Float): Float =
-        1f + 0.3f * ramp(p, 0.60f, 0.66f) - 1.65f * ramp(p, 0.70f, 0.78f) + 0.35f * ramp(p, 0.78f, 0.84f) + ramp(p, 0.90f, 1f)
+    private fun progress(t: Float) = cycle(t, PERIOD, offset = 0.155f)
+
+    /** How far he stretches: 1 is all he has, and below 0 the spring back. */
+    private fun stretch(p: Float): Float =
+        1f - 1.12f * ramp(p, 0.66f, 0.74f) + 0.12f * ramp(p, 0.74f, 0.80f) + ramp(p, 0.90f, 1f)
+
+    /** The mitten shooting forward, two or three times in one stretch. Each try stops short of the cup. */
+    private fun lunge(p: Float, v: MoVariant): Float {
+        val tries = 2 + v.pick(2, salt = 3)
+        return (0 until tries).maxOf { bump(p, 0.06f + 0.19f * it, 0.24f + 0.19f * it) }
+    }
+
+    private fun sigh(p: Float) = bump(p, 0.72f, 0.94f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val p = progress(t)
-        val lean = lean(p)
-        val stretch = lean.coerceIn(0f, 1f)
-        val wobble = ramp(p, 0.58f, 0.63f) * (1f - ramp(p, 0.70f, 0.73f))
-        // The pats are counted from the start of the stretch, so the loop closes on them too.
-        val since = p * PERIOD
-        var pat = 0f
-        for (index in 0 until 2 + v.pick(2, salt = 3)) {
-            val into = (since - 0.5f - index * 0.55f) / 0.22f
-            if (into in 0f..1f) pat = sin(into * PI.toFloat())
-        }
-        // The Low body's shoulders sit lower, so the floor is nearer. The elbow bows well outward,
-        // or the arm lies along his own silhouette and the stretch is not seen at all.
-        val floor = if (body == MoBodyKind.Tall) 70f else 62f
-        val reaching = MoArm(Offset(-3f, floor - 7f * pat), bend = 0.55f)
-        val balancing = MoArm(Offset(23f, -13f - 14f * wobble * wave(t, 0.25f)), bend = 0.2f)
-        val breath = bump(p, 0.82f, 0.94f)
-        val startled = p in 0.70f..0.93f
-        val look = MoEye(gaze = Offset(0.95f * s, 0.85f), iris = if (startled) 0.58f else 0.7f)
-        return moIdle(t, energy = 0.8f).copy(
-            leftEye = look,
-            rightEye = look,
-            brows = MoBrows(MoBrowKind.Worried, lift = 2f + 3f * wobble),
-            mouth = if (startled) MoMouth.Oh(7f) else MoMouth.TongueOut,
-            tilt = s * (8f * lean + 1.2f * wave(t, 0.5f) * wobble),
-            offset = Offset(s * (3f * lean - 17f), 0f),
-            squash = 0.03f * breath - 0.02f * bump(p, 0.74f, 0.82f),
+        val stretch = stretch(p)
+        val held = stretch.coerceIn(0f, 1f)
+        val lunge = lunge(p, v)
+        val sigh = sigh(p)
+        // Straight and level, so that it points at the brush. His lean carries it lower, which the reach
+        // makes up for. There is air between them at the very end of it, or he could simply take it.
+        val reaching = MoArm(Offset(22f + 10f * lunge, if (body == MoBodyKind.Tall) -12f else -20f), bend = 0.08f)
+        val balancing = MoArm(Offset(30f, -16f - 8f * lunge), bend = 0.2f)
+        val eye = MoEye(
+            gaze = Offset(0.95f * s, 0.35f),
+            iris = if (lunge > 0.5f) 0.62f else 0.7f,
+            lid = -0.35f * (1f - held),
         )
-            .arms(s, near = mix(MoArm.Down, reaching, stretch), far = mix(MoArm.Down, balancing, stretch))
-            .legs(s, near = MoLeg(lift = 4f * stretch), far = MoLeg(lift = 14f * stretch, swing = 8f * stretch))
+        return moIdle(t, energy = 0.8f).copy(
+            leftEye = eye,
+            rightEye = eye,
+            brows = MoBrows(MoBrowKind.Worried, lift = 2f + 4f * lunge),
+            mouth = when {
+                held > 0.5f -> MoMouth.TongueOut
+                sigh > 0.05f -> MoMouth.Oh(3f + 5f * sigh)
+                else -> MoMouth.Frown(9f)
+            },
+            tilt = s * (6f * stretch + 2f * lunge),
+            offset = Offset(-s * (34f - 4f * lunge), 0f),
+            squash = -0.03f * sigh,
+        )
+            .arms(s, near = mix(MoArm.Down, reaching, held), far = mix(MoArm.Down, balancing, held))
+            .legs(s, near = MoLeg(), far = MoLeg(lift = 12f * held, swing = 7f * held))
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val s = side(v)
-        val x = CENTRE + s * 138f
-        val rim = Offset(x, FEET - 30f)
-        floorShadow(x, 20f, MoPropShadow)
-        oval(rim, 17f, 5f, MoPropGreyDark)
-        toothbrush(rim + Offset(-s * 3f, -8f), s, v, salt = 2, angle = 80f)
-        shape(MoPropSilver, x - 17f to rim.y, x + 17f to rim.y, x + 12f to FEET - 2f, x - 12f to FEET - 2f)
-        oval(Offset(x, FEET - 2f), 12f, 3f, MoPropGrey)
-        limb(rim + Offset(-15f, 1f), rim + Offset(15f, 1f), MoPropWhite, 4f)
+        val x = CENTRE + s * STOOL
+        floorShadow(x, 15f, MoPropShadow)
+        for (leg in listOf(-1f, 1f)) limb(Offset(x + leg * 8f, SEAT + 6f), Offset(x + leg * 11f, FEET - 3f), MoPropWoodDark, 6f)
+        chunk(Offset(x, SEAT + 5f), width = 29f, height = 8f, colour = MoPropWood, ledge = MoPropWoodDark, corner = 4f, drop = 4f)
+        val rim = SEAT - 26f
+        toothbrush(Offset(x - s * 1f, rim - 4f), s, v, salt = 2, angle = 82f)
+        shape(MoPropSilver, x - 9f to rim, x + 9f to rim, x + 7f to SEAT - 3f, x - 7f to SEAT - 3f)
+        limb(Offset(x - 9f, rim), Offset(x + 9f, rim), MoPropWhite, 4f)
+    }
+
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val s = side(v)
+        val p = progress(t)
+        val beside = Offset(CENTRE - s * 112f, rig.mouth.y - 6f)
+        stinkBreath(
+            rig.mouth + Offset(-s * 4f, 5f),
+            beside,
+            t,
+            out = ramp(p, 0.74f, 0.81f),
+            left = 0.8f * ramp(p, 0.84f, 0.97f),
+            strength = 1f - ramp(p, 0.89f, 0.99f),
+        )
     }
 
     override val ownsTheFloor get() = true
 }
 
-/** He leans in to smell a potted flower, and it leans away by exactly as much. */
+/** He leans in to smell a potted flower, his green breath gets there first, and it wilts away from him. */
 private object FlowerLeansAway : MoAct("stinky_flower_leans_away", MoOccasion.Stinky, intensity = MoIntensity.Mild) {
-    private fun progress(t: Float) = cycle(t, 6f, offset = 0.2f)
+    /** Where the pot stands, from his middle. */
+    private const val POT = 122f
 
-    private fun lean(p: Float) = ramp(p, 0f, 0.28f) * (1f - ramp(p, 0.50f, 0.70f))
+    private fun progress(t: Float) = cycle(t, 6f, offset = 0.21f)
 
-    /** The flower bends with him but only dares to straighten a moment after he has. */
-    private fun bend(p: Float) = ramp(p, 0f, 0.28f) * (1f - ramp(p, 0.60f, 0.80f))
+    private fun lean(p: Float) = ramp(p, 0f, 0.20f) * (1f - ramp(p, 0.50f, 0.70f))
 
-    // Bent away it drops further than it slides, which is what makes the recoil read as a recoil at
-    // thumbnail size rather than as a flower standing still.
-    private fun head(x: Float, s: Float, bend: Float) = Offset(x + s * 28f * bend, FEET - 116f + 32f * bend)
+    /** The flower bends as his breath reaches it, and only dares to straighten a moment after he has gone. */
+    private fun bend(p: Float) = ramp(p, 0.09f, 0.22f) * (1f - ramp(p, 0.64f, 0.84f))
 
-    // Far enough in that the petals stay in the box at the deepest bend.
-    private fun potX(s: Float) = CENTRE + s * 110f
+    // It drops further than it slides, which is what makes this read as wilting at thumbnail size
+    // rather than as a flower standing still.
+    private fun head(x: Float, s: Float, bend: Float) = Offset(x + s * 15f * bend, FEET - 112f + 36f * bend)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val p = progress(t)
         val lean = lean(p)
         val base = moIdle(t, energy = 0.8f).copy(
-            tilt = s * 9f * lean,
-            offset = Offset(s * 6f * lean, 0f),
-        ).arms(s, near = MoArm(Offset(-2f, 34f), bend = 0.1f), far = MoArm.Down)
+            tilt = s * 8f * lean,
+            offset = Offset(-s * 34f, 0f),
+        )
         return when {
-            p < 0.35f -> base.eyes(MoEye(shape = MoEyeShape.Happy)).copy(
+            // Still smiling at the scent with his eyes shut when the flower has long gone under.
+            p < 0.38f -> base.eyes(MoEye(shape = MoEyeShape.Happy)).copy(
                 brows = MoBrows(MoBrowKind.Raised, lift = 2f),
-                mouth = MoMouth.Smile(12f, 9f),
+                mouth = if (p < 0.26f) MoMouth.Grin(open = 0.3f + 0.3f * lean, tongue = false) else MoMouth.Smile(12f, 9f),
             )
-            p < 0.70f -> base.eyes(MoEye(gaze = Offset(0.9f * s, 0.2f), lid = -0.4f)).copy(
+            p < 0.70f -> base.eyes(MoEye(gaze = Offset(0.95f * s, 0.5f), lid = -0.4f)).copy(
                 brows = MoBrows(MoBrowKind.Worried),
                 mouth = MoMouth.Frown(9f),
             )
@@ -425,29 +479,42 @@ private object FlowerLeansAway : MoAct("stinky_flower_leans_away", MoOccasion.St
         }
     }
 
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val s = side(v)
+        val p = progress(t)
+        stinkBreath(
+            rig.mouth + Offset(s * 8f, 6f),
+            Offset(CENTRE + s * 122f, rig.mouth.y - 4f),
+            t,
+            out = ramp(p, 0.03f, 0.13f),
+            left = 0.85f * ramp(p, 0.21f, 0.37f),
+            strength = 1f - ramp(p, 0.29f, 0.40f),
+        )
+    }
+
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val s = side(v)
         val bend = bend(progress(t))
         val petal = petal(v)
         val (pot, potLedge) = v.of(listOf(MoPropTeal to MoPropTealDark, MoPropRed to MoPropRedDark, MoPropBlue to MoPropBlueDark), salt = 3)
-        val x = potX(s)
+        val x = CENTRE + s * POT
         val head = head(x, s, bend)
         floorShadow(x, 24f, MoPropShadow)
-        curve(Offset(x, FEET - 30f), Offset(x + s * 14f * bend, FEET - 78f), head, MoPropGreenDark, 6f)
-        // Halfway up the bent stem, so the leaves ride along with it.
-        val middle = Offset(x + s * 14f * bend, FEET - 73f + 8f * bend)
-        oval(middle + Offset(9f, -2f), 10f, 5f, MoPropGreen)
-        oval(middle + Offset(-9f, 4f), 10f, 5f, MoPropGreen)
-        chunk(Offset(x, FEET - 16f), width = 36f, height = 28f, colour = pot, ledge = potLedge, corner = 8f)
+        curve(Offset(x, FEET - 28f), Offset(x + s * 4f * bend, FEET - 84f - 28f * bend), head, MoPropGreenDark, 6f)
+        for (leaf in listOf(-1f, 1f)) {
+            val root = Offset(x, FEET - 46f)
+            withTransform({ rotate(leaf * (-24f + 50f * bend), root) }) { oval(root + Offset(leaf * 11f, 0f), 11f, 5f, MoPropGreen) }
+        }
+        chunk(Offset(x, FEET - 15f), width = 38f, height = 26f, colour = pot, ledge = potLedge, corner = 8f)
 
         val total = 5 + v.pick(2, salt = 5)
         for (index in 0 until total) {
             val angle = index * 2f * PI.toFloat() / total - PI.toFloat() / 2f
             // The petals on the lower half hang when it droops.
-            val droop = if (sin(angle) > 0f) 9f * bend else 0f
-            drawCircle(petal, 6.5f, head + Offset(cos(angle) * 12f, sin(angle) * 12f + droop))
+            val droop = if (sin(angle) > 0f) 6f * bend else 0f
+            drawCircle(petal, 8f, head + Offset(cos(angle) * 13f, sin(angle) * 13f + droop))
         }
-        drawCircle(if (petal == MoPropYellow) MoPropOrange else MoPropYellow, 7.5f, head)
+        drawCircle(if (petal == MoPropYellow) MoPropOrange else MoPropYellow, 8.5f, head)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -457,9 +524,9 @@ private object FlowerLeansAway : MoAct("stinky_flower_leans_away", MoOccasion.St
         if (p < 0.35f || p > 0.95f) return
         // One petal lets go at the moment he opens his eyes, and sways down to the floor.
         val fall = ramp(p, 0.35f, 0.75f)
-        val from = head(potX(s), s, 1f) + Offset(0f, 12f)
-        val at = Offset(from.x + sin(fall * 7f) * 8f * (1f - fall), mix(from.y, FEET - 5f, fall))
-        drawCircle(petal(v).copy(alpha = ramp(p, 0.35f, 0.38f) * (1f - ramp(p, 0.80f, 0.95f))), 5f, at)
+        val from = head(CENTRE + s * POT, s, 1f) + Offset(0f, 16f)
+        val at = Offset(from.x + sin(fall * 7f) * 6f * (1f - fall), mix(from.y, FEET - 5f, fall))
+        oval(at, 8f, 5f, petal(v).copy(alpha = ramp(p, 0.35f, 0.38f) * (1f - ramp(p, 0.80f, 0.95f))))
     }
 
     private fun petal(v: MoVariant) = v.of(listOf(MoPropPink, MoPropYellow, MoPropSky, MoPropPurple), salt = 2)
@@ -467,7 +534,7 @@ private object FlowerLeansAway : MoAct("stinky_flower_leans_away", MoOccasion.St
     override val ownsTheFloor get() = true
 }
 
-/** A small green cloud hangs beside his flame; he sidesteps away from it, and it drifts after him. */
+/** A cloud of his own smell hangs beside his flame; he sidesteps away from it, and it drifts after him. */
 private object CloudFollowsHim : MoAct("stinky_cloud_follows_him", MoOccasion.Stinky, intensity = MoIntensity.Mild) {
     private const val STEP = 26f
 
@@ -530,20 +597,26 @@ private object CloudFollowsHim : MoAct("stinky_cloud_follows_him", MoOccasion.St
         val centre = Offset(CENTRE + s * max(apart, BESIDE - 8f), height + 3f * wave(t, 2.1f))
         val bumped = ((BESIDE - 8f - apart) / 6f).coerceIn(0f, 1f)
         if (v.chance(35, salt = 3)) {
+            // On some days a small one trots after the big one.
             val tail = trailing(t, 2f * lagOf(v), BESIDE + 14f) + away(t)
-            puff(Offset(CENTRE + s * tail, centre.y + 20f), size * 0.4f, MoStink)
+            stinkCloud(Offset(CENTRE + s * tail, centre.y + 26f), size * 0.42f, t + 1f)
         }
-        // The wisp rises off its top: hanging under it, it turned the cloud into a little tree.
-        val rise = cycle(t, 2.6f)
-        val fade = MoStink.copy(alpha = 0.8f * ramp(rise, 0f, 0.2f) * (1f - rise * rise))
-        stinkWisp(centre + Offset(-s * 4f, -size * 0.9f - 10f * rise), 18f, 5f + 2f * wave(t, 1.7f), fade, 4f)
-        withTransform({ scale(1f - 0.1f * bumped, 1f + 0.06f * bumped, centre) }) { puff(centre, size, MoStink) }
+        withTransform({ scale(1f - 0.1f * bumped, 1f + 0.06f * bumped, centre) }) {
+            stinkLines(centre - Offset(0f, size * 0.95f), t, height = 34f, strands = 2 + v.pick(2, salt = 3), gap = 13f)
+            stinkCloud(centre, size, t)
+        }
     }
 }
 
-/** A wind-up set of gleaming teeth chatters beside him, and he looks at it with plain longing. */
+/**
+ * A wind-up set of gleaming teeth chatters beside him. He looks at it with plain longing and feels
+ * his own cheek, and when it has run down he sighs green.
+ */
 private object WindUpTeeth : MoAct("stinky_wind_up_teeth", MoOccasion.Stinky, intensity = MoIntensity.Mild) {
     private const val PERIOD = 3.6f
+    private const val WIDE = 64f
+
+    private const val SIGH = 0.78f
 
     private fun progress(t: Float) = cycle(t, PERIOD, offset = 0.1f)
 
@@ -557,16 +630,33 @@ private object WindUpTeeth : MoAct("stinky_wind_up_teeth", MoOccasion.Stinky, in
         val b = progress(t)
         val burst = burst(v)
         val watching = drive(b, burst)
-        val look = MoEye(gaze = mix(Offset(0.5f * s, 0.6f), Offset(0.9f * s, 0.9f), watching), lid = -0.3f)
-        val raised = ramp(b, 0.18f, 0.30f) * (1f - ramp(b, burst - 0.04f, burst + 0.10f))
+        val feeling = ramp(b, 0.16f, 0.27f) * (1f - ramp(b, burst - 0.02f, burst + 0.11f))
+        val look = MoEye(gaze = mix(Offset(0.6f * s, 0.7f), Offset(0.9f * s, 0.95f), watching), lid = -0.35f)
         return moIdle(t, energy = 0.7f).copy(
             leftEye = look,
             rightEye = look,
             brows = MoBrows(MoBrowKind.Worried, lift = 2f),
-            mouth = MoMouth.Frown(9f),
+            mouth = if (b in SIGH..0.95f) MoMouth.Oh(3f + 4f * bump(b, SIGH, 0.95f)) else MoMouth.Frown(9f),
+            squash = -0.02f * bump(b, SIGH, 1f),
             armsInFront = true,
             tilt = s * 2f,
-        ).arms(s, near = MoArm.Down, far = mix(MoArm.Down, MoArm.Cheek, raised).copy(warm = raised))
+            // Aside, because a set of teeth is wider than the floor beside him.
+            offset = Offset(-s * 36f, 0f),
+        ).arms(s, near = MoArm.Down, far = mix(MoArm.Down, MoArm.Cheek, feeling).copy(warm = feeling))
+    }
+
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val s = side(v)
+        // The last of it is still in the air when the teeth start up again.
+        val sigh = (progress(t) - SIGH).mod(1f)
+        stinkBreath(
+            rig.mouth + Offset(-s * 4f, 5f),
+            Offset(CENTRE - s * 108f, rig.mouth.y - 8f),
+            t,
+            out = ramp(sigh, 0f, 0.10f),
+            left = 0.75f * ramp(sigh, 0.15f, 0.36f),
+            strength = 1f - ramp(sigh, 0.24f, 0.42f),
+        )
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
@@ -574,44 +664,51 @@ private object WindUpTeeth : MoAct("stinky_wind_up_teeth", MoOccasion.Stinky, in
         val b = progress(t)
         val burst = burst(v)
         val drive = drive(b, burst)
-        val (gum, gumLedge) = v.of(listOf(MoPropPink to MoPropPinkDark, MoPropRed to MoPropRedDark), salt = 2)
+        val gum = v.of(listOf(MoPropPink to MoPropPinkDark, MoPropRed to MoPropRedDark), salt = 2)
         val key = v.of(listOf(MoPropGold, MoPropSilver, MoPropTeal), salt = 3)
 
         // Shifted so that the first frame catches it in the air with its jaws apart.
         val hop = abs(sin(t / 0.32f * 2f * PI.toFloat() + 1f)) * drive
-        val open = 10f * abs(cos(t / 0.16f * 2f * PI.toFloat() + 0.3f)) * drive
-        val x = CENTRE + s * (137f - 6f * bump(b, 0f, burst))
-        val lift = 8f * hop
-        floorShadow(x, 22f - 4f * hop, MoPropShadow)
+        val open = 13f * abs(cos(t / 0.16f * 2f * PI.toFloat() + 0.3f)) * drive
+        val x = CENTRE + s * (112f - 3f * bump(b, 0f, burst))
+        val lift = 7f * hop
+        floorShadow(x, 32f - 5f * hop, MoPropShadow)
+        for (foot in listOf(-1f, 1f)) oval(Offset(x + foot * 15f, FEET - 4f - lift), 11f, 5f, MoPropYellow)
 
-        for (foot in listOf(-1f, 1f)) oval(Offset(x + foot * 11f, FEET - 3f - lift), 7f, 4f, MoPropYellow)
-        val lowerTop = FEET - 26f - lift
-        val upperBottom = lowerTop - 5f - open
-        // The key stands on the upper jaw, because nothing fits between the toy and the edge.
-        val stem = Offset(x + s * 8f, upperBottom - 23f)
-        limb(stem, stem + Offset(0f, -8f), key, 3f)
-        val turn = max(7f * abs(cos(t * 3f)), 1.5f)
-        drawOval(key, Offset(stem.x - turn, stem.y - 26f), Size(turn * 2f, 14f), style = Stroke(width = 3f))
-
+        // Where the two rows of teeth meet when it shuts.
+        val lower = FEET - 30f - lift
+        val upper = lower - open
+        key(Offset(x + s * (WIDE / 2f - 2f), upper - 12f), s, turn = cos(t * 3f), key)
         // The dark inside of its mouth, so the two jaws part instead of coming apart.
-        block(Offset(x, (upperBottom + lowerTop) / 2f), 30f, lowerTop - upperBottom + 6f, MoPropCharcoal, corner = 3f)
-        chunk(Offset(x, upperBottom - 15f), width = 38f, height = 10f, colour = gum, ledge = gumLedge, corner = 5f, drop = 4f)
-        chunk(Offset(x, lowerTop + 15f), width = 38f, height = 10f, colour = gum, ledge = gumLedge, corner = 5f, drop = 4f)
-        // The two white bands meet when it shuts: more tooth than gum, or it reads as a striped tin.
-        block(Offset(x, upperBottom - 5f), 32f, 10f, MoPropWhite, corner = 2f)
-        block(Offset(x, lowerTop + 5f), 32f, 10f, MoPropWhite, corner = 2f)
-        for (gapIndex in -2..2) {
-            val gapX = x + gapIndex * 6.4f
-            limb(Offset(gapX, upperBottom - 8f), Offset(gapX, upperBottom - 2f), MoPropGrey, 1.2f)
-            limb(Offset(gapX, lowerTop + 2f), Offset(gapX, lowerTop + 8f), MoPropGrey, 1.2f)
-        }
+        block(Offset(x, (upper + lower) / 2f), WIDE - 12f, open + 12f, MoPropCharcoal, corner = 3f)
+        jaw(Offset(x, upper), up = -1f, gum)
+        jaw(Offset(x, lower), up = 1f, gum)
 
         val glint = bump(b, 0f, burst / 3f + 0.06f)
-        // Half off the near corner of the upper teeth: white on the white band cannot be seen at all,
-        // so the star has to hang over the dark beside them. Its size is the glint, so it never pops.
+        // Half off the corner of the upper teeth: white on white cannot be seen at all, so the star
+        // has to hang over the dark beside them. Its size is the glint, so it never pops.
         if (glint > 0.01f && (v.chance(50, salt = 5) || cycle(t, PERIOD * 2f, offset = 0.05f) < 0.5f)) {
-            sparkle(Offset(x - s * 19f, upperBottom - 4f), 10f, glint, MoPropWhite)
+            sparkle(Offset(x - s * (WIDE / 2f + 1f), upper - 20f), 11f, glint, MoPropWhite)
         }
+    }
+
+    /** One jaw, its teeth ending at [bite]: a round gum that holds the row of teeth between its ends. */
+    private fun DrawScope.jaw(bite: Offset, up: Float, gum: Pair<Color, Color>) {
+        val (face, ledge) = gum
+        val middle = bite + Offset(0f, up * 11f)
+        if (up > 0f) block(middle + Offset(0f, 4f), WIDE, 21f, ledge, corner = 11f)
+        block(middle, WIDE, 21f, face, corner = 11f)
+        for (tooth in -2..2) {
+            block(bite + Offset(tooth * 10.4f, up * 6.5f), 9.4f, 13f, MoPropWhite, corner = 3f)
+        }
+    }
+
+    /** The wind-up key at its side: a stem and two round wings that turn edge-on and back. */
+    private fun DrawScope.key(root: Offset, s: Float, turn: Float, colour: Color) {
+        val hub = root + Offset(s * 9f, 0f)
+        limb(root, hub, colour, 4f)
+        val wing = max(8f * abs(turn), 2f)
+        for (half in listOf(-1f, 1f)) oval(hub + Offset(0f, half * wing), 5.5f, wing, colour)
     }
 
     override val ownsTheFloor get() = true

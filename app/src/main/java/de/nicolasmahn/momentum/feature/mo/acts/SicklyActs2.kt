@@ -1,8 +1,9 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -10,7 +11,10 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBrown
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGlass
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
+import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
@@ -26,7 +30,10 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWood
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWoodDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropYellow
+import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
@@ -44,17 +51,18 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
-import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
 import de.nicolasmahn.momentum.feature.mo.chunk
+import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -82,20 +90,21 @@ private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
 /** Rises from 0 to 1 over [start]..[end]; the ends may not coincide, so the division is guarded. */
 private fun ramp(x: Float, start: Float, end: Float): Float = ease((x - start) / max(end - start, 0.0001f))
 
-/** Sickly: he keeps a tissue in the air with little puffs, and his tired eyes ride up and down with it. */
+/** Sickly: he keeps a tissue in the air with his breath, and his tired eyes ride up and down with it. */
 private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sickly, intensity = MoIntensity.Mild) {
     private fun second(v: MoVariant) = v.chance(25, salt = 4)
 
-    private fun flight(t: Float, behind: Float = 0f) = cycle(t, 3f, offset = 0.45f + behind)
+    // The first frame is just after a landing: the breath that sends the tissue up again is in it.
+    private fun flight(t: Float, behind: Float = 0f) = cycle(t, 3f, offset = 0.035f + behind)
 
     /** Shot up in the first fifth of the flight, then the long float back down to the mitten. */
     private fun rise(u: Float): Float =
         if (u < 0.22f) sin(u / 0.22f * PI.toFloat() / 2f) else 1f - ease((u - 0.22f) / 0.78f)
 
-    /** The puff sits astride the landing, so the tissue never quite touches his mitten. */
+    /** His breath sits astride the landing, so the tissue never quite touches his mitten. */
     private fun blow(u: Float): Float {
         val away = min(u, 1f - u)
-        return if (away < 0.06f) cos(away / 0.06f * PI.toFloat() / 2f) else 0f
+        return if (away < 0.1f) cos(away / 0.1f * PI.toFloat() / 2f) else 0f
     }
 
     private fun blow(t: Float, v: MoVariant): Float =
@@ -132,8 +141,8 @@ private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sic
         if (second(v)) tissue(flight(t, behind = 0.5f), rig.rightHand + Offset(-12f, 4f), apex * 0.7f, colour)
         tissue(flight(t), rig.rightHand, apex, colour)
         val blow = blow(t, v)
-        // The breath leaves his face and travels towards the tissue, where white still shows.
-        puff(rig.mouth + Offset(52f + 22f * blow, -2f), 7f, MoPropWhite.copy(alpha = 0.7f * blow))
+        val lips = rig.mouth + Offset(9f, 6f)
+        breathOverHisFace(t, blow) { lips + (rig.rightHand + Offset(-8f, -24f) - lips) * it }
     }
 
     private fun DrawScope.tissue(u: Float, hand: Offset, apex: Float, colour: Color) {
@@ -141,15 +150,27 @@ private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sic
         val floating = ease((u - 0.22f) / 0.15f) * ease((1f - u) / 0.12f)
         val rock = sin(u * 4f * PI.toFloat()) * floating
         val at = hand + Offset(2f + rock * 5f, -26f - apex * rise(u))
-        val angle = rock * 0.5f
         // Blown thin on the way up, spread wide on the way down.
         val wide = 0.75f + 0.25f * ease((u - 0.19f) / 0.06f) * ease((1f - u) / 0.06f)
-        val curl = 3.5f * rock
-        val outline = listOf(
-            Offset(-19f, -12f - curl), Offset(0f, -16f), Offset(19f, -12f + curl), Offset(17f, 11f + curl),
-            Offset(5f, 14f), Offset(-6f, 10f), Offset(-18f, 13f - curl),
-        ).map { at + Offset(it.x * wide * cos(angle) - it.y * sin(angle), it.x * wide * sin(angle) + it.y * cos(angle)) }
-        shape(colour, *outline.map { it.x to it.y }.toTypedArray())
+        withTransform({
+            translate(at.x, at.y)
+            rotate(rock * 24f, Offset.Zero)
+            scale(wide, 1f, Offset.Zero)
+        }) {
+            // A square sheet with one wave through it and its corners standing out. Drooping corners and
+            // a scalloped hem are a jellyfish.
+            val sheet = Path().apply {
+                moveTo(-27f, -9f)
+                cubicTo(-12f, -24f, 4f, 2f, 24f, -16f)
+                quadraticTo(22f, 2f, 29f, 11f)
+                cubicTo(10f, 25f, -6f, 2f, -24f, 18f)
+                quadraticTo(-21f, 4f, -27f, -9f)
+                close()
+            }
+            drawPath(sheet, colour)
+            curve(Offset(-9f, -8f), Offset(-4f, 1f), Offset(-7f, 8f), MoPropShadow, 2.5f)
+            curve(Offset(11f, -7f), Offset(10f, 2f), Offset(15f, 9f), MoPropShadow, 2.5f)
+        }
     }
 
     override val ownsTheFloor get() = true
@@ -234,26 +255,37 @@ private object SlowTopple : MoAct("sickly_slow_topple", MoOccasion.Sickly, inten
         val q = (h * 2f).mod(1f)
         if (q > 0.9f) {
             val k = (q - 0.9f) / 0.1f
-            // It swells out of him and thins away, so it is never simply there for a frame.
-            puff(rig.mouth + Offset(-side * (14f + 32f * k), 4f), 7f, MoPropWhite.copy(alpha = 0.7f * sin(PI.toFloat() * k)))
+            puffAway(rig.mouth + Offset(-side * 12f, 6f), rig.mouth + Offset(-side * 70f, 18f), k, size = 10f)
         }
     }
 
     override val sparkles get() = false
 }
 
-/** Sickly: he holds a fizzing vitamin up beside his cheek and watches bubble after bubble climb and pop. */
+/** Sickly: a tablet fizzes in the glass of water he is about to drink, and he watches it with no opinion whatsoever. */
 private object VitaminFizz : MoAct("sickly_vitamin_fizz", MoOccasion.Sickly, intensity = MoIntensity.Mild) {
+    private const val BUBBLES = 18
+    private const val SPITS = 6
+
+    /** Half the width of the glass at its rim and at its foot, and how high and how full it is. */
+    private const val RIM = 30f
+    private const val FOOT = 24f
+    private const val HEIGHT = 82f
+    private const val SURFACE = 24f
+
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
+
+    /** One spit lands on him now and then, and he blinks. */
+    private fun splash(t: Float) = twitch(t, 2.4f, beat = 0.2f, offset = 0.08f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val idle = moIdle(t, energy = 0.7f)
         val s = side(v)
-        val pop = twitch(t, 2.4f, beat = 0.2f, offset = 0.08f)
-        // The gaze climbs with a bubble and snaps back for the next, like an eye reading lines.
-        // The glass is held above his eyes, so the whole climb is an upward look.
-        val watch = MoEye(lidDrop = 0.4f, gaze = Offset(s * 0.9f, -0.1f - 0.8f * cycle(t, 2.4f)), open = 1f - 0.8f * pop)
-        val holding = MoArm(Offset(23f, -40f), bend = 0.6f)
+        val splash = splash(t)
+        // He is not suffering, he is unimpressed: the gaze climbs with a bubble and snaps back for the next, like an
+        // eye reading lines, and nothing else in his face moves.
+        val watch = MoEye(lidDrop = 0.4f, gaze = Offset(s * 0.9f, 0.25f - 0.8f * cycle(t, 2.4f)), open = 1f - 0.8f * splash)
+        val holding = MoArm(Offset(26f, -24f), bend = 0.5f)
         return idle.copy(
             leftEye = watch,
             rightEye = watch,
@@ -261,67 +293,100 @@ private object VitaminFizz : MoAct("sickly_vitamin_fizz", MoOccasion.Sickly, int
             mouth = MoMouth.Flat(10f),
             leftArm = if (s < 0f) holding else MoArm.Down,
             rightArm = if (s > 0f) holding else MoArm.Down,
-            flare = 6f * pop,
+            flare = 6f * splash,
             tilt = s * 2f,
+            // Aside, which leaves the glass room to be as large as the point it makes.
+            offset = Offset(-s * 23f, 0f),
         )
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
         val hand = if (s > 0f) rig.rightHand else rig.leftHand
-        val g = hand + Offset(s * 12f, -18f)
-        val tablet = v.of(listOf(MoPropOrange, MoPropYellow, MoPropPink), salt = 2)
-        val bubbles = 4 + v.pick(3, salt = 3)
+        // His mitten is on the near wall, which leaves the tablet at the bottom of the glass to be seen.
+        val top = hand + Offset(s * 24f, -44f)
+        val tablet = v.of(listOf(MoPropWhite to MoPropGrey, MoPropPink to MoPropPinkDark, MoPropMint to MoPropTealDark), salt = 2)
+        val water = top.y + SURFACE
 
-        if (v.chance(40, salt = 4)) {
-            limb(g + Offset(-s * 4f, 20f), g + Offset(s * 6f, -46f), MoPropPink, 4f)
-            limb(g + Offset(s * 6f, -46f), g + Offset(s * 18f, -51f), MoPropPink, 4f)
+        // Medicine, but with a straw: some days he insists on it.
+        if (v.chance(60, salt = 4)) {
+            limb(top + Offset(-s * 8f, HEIGHT - 12f), top + Offset(s * 12f, -26f), MoPropPink, 5f)
+            limb(top + Offset(s * 12f, -26f), top + Offset(s * 27f, -32f), MoPropPink, 5f)
         }
-        block(g, 42f, 70f, MoPropGlass, corner = 8f)
-        block(g + Offset(0f, 9f), 36f, 50f, MoPropWater.copy(alpha = 0.55f), corner = 6f)
-        oval(g + Offset(wave(t, 0.13f) * 1.5f, 27f), 13f, 6f, tablet)
-        for (index in 0 until bubbles) {
-            val r = cycle(t, 2.4f, offset = index.toFloat() / bubbles)
-            val at = g + Offset(sin(index * 2.1f + r * 5f) * 9f, 24f - 38f * r)
-            if (r < 0.92f) {
-                drawCircle(MoPropWhite.copy(alpha = 0.9f), 3f + 1.5f * r, at)
-            } else {
-                val burst = (r - 0.92f) / 0.08f
-                for (dot in -1..1) {
-                    drawCircle(MoPropWhite.copy(alpha = 0.9f * (1f - burst)), 1.5f, at + Offset(dot * (3f + 5f * burst), -4f - burst * (8f - abs(dot) * 3f)))
-                }
-            }
+        glass(top)
+        tablet(top + Offset(s * 2f + wave(t, 0.13f), HEIGHT - 16f), tablet)
+        for (index in 0 until BUBBLES) {
+            val rise = cycle(t, 1.5f + 0.1f * (index % 4), offset = index * 0.382f)
+            // Another step than the offset's: with the same one the bubbles would climb in a single slanting row.
+            val lane = (index * 0.755f).mod(1f) * 2f - 1f
+            val at = Offset(top.x + lane * (9f + 13f * rise) + 2f * sin(rise * 9f + index), mix(top.y + HEIGHT - 30f, water + 3f, rise))
+            drawCircle(MoPropWhite, (1.6f + 0.6f * (index % 3) + rise) * ease(rise / 0.1f), at)
         }
-        limb(g + Offset(-15f, -26f), g + Offset(-15f, 4f), MoPropWhite.copy(alpha = 0.7f), 4f)
+        // The head of foam it raises, and the spit that jumps out over the rim.
+        for (bead in -4..4) {
+            drawCircle(MoPropWhite, 4.6f + 1.4f * wave(t + bead * 0.7f, 0.8f), Offset(top.x + bead * 5.6f, water + (bead and 1) * 2f))
+        }
+        for (spit in 0 until SPITS) {
+            val fly = cycle(t, 0.9f + 0.13f * (spit % 3), offset = 0.35f + spit * 0.382f)
+            val lane = (spit - (SPITS - 1) / 2f) / (SPITS / 2f)
+            val high = (26f + 14f * (spit * 0.618f).mod(1f)) * sin(fly * 2.5f)
+            drawCircle(MoPropWhite, 3.6f * (1f - fly * fly), Offset(top.x + lane * (14f + 22f * fly), water - 6f - high))
+        }
+        // Light down one side, over everything in the glass.
+        limb(top + Offset(-RIM + 8f, 32f), top + Offset(-FOOT + 6f, HEIGHT - 18f), MoPropWhite.copy(alpha = 0.7f), 4f)
         grippingMitten(rig, s)
+    }
+
+    /** A tumbler of water, its rim's middle at [top]. */
+    private fun DrawScope.glass(top: Offset) {
+        fun wall(side: Float, down: Float) = Offset(top.x + side * mix(RIM, FOOT, down / HEIGHT), top.y + down)
+        fun filled(from: Float, colour: Color) = drawPath(
+            Path().apply {
+                moveTo(wall(-1f, from).x, wall(-1f, from).y)
+                for (corner in listOf(wall(1f, from), wall(1f, HEIGHT), wall(-1f, HEIGHT))) lineTo(corner.x, corner.y)
+                close()
+            },
+            colour,
+        )
+        filled(0f, MoPropGlass)
+        filled(SURFACE, MoPropWater)
+        limb(wall(-1f, HEIGHT - 2f), wall(1f, HEIGHT - 2f), MoPropSilver, 7f)
+        for (side in listOf(-1f, 1f)) limb(wall(side, 0f), wall(side, HEIGHT - 2f), MoPropSilver, 4f)
+    }
+
+    /** A round tablet leaning on the bottom of the glass: a thick edge, and the line it breaks along. */
+    private fun DrawScope.tablet(at: Offset, colours: Pair<Color, Color>) {
+        val (face, edge) = colours
+        withTransform({ rotate(-14f, at) }) {
+            oval(at + Offset(0f, 5f), 17f, 12f, edge)
+            oval(at, 17f, 12f, face)
+            limb(at + Offset(-11f, 0f), at + Offset(11f, 0f), edge, 3f)
+        }
     }
 
     override val sparkles get() = false
 }
 
-/** Sickly: a snail carries his medicine past, and he is too slow today to catch even that. */
+/** Sickly: a snail pulls his medicine past on a little cart, and he is too slow today to catch even that. */
 private object SnailCourier : MoAct("sickly_snail_courier", MoOccasion.Sickly, intensity = MoIntensity.Mild) {
     private const val STRETCHES = 7
 
-    /** Drawn a third larger than its numbers, which still keeps the parcel under his mouth on the low body. */
-    private const val SIZE = 1.3f
-
-    /** From its middle to the end of its head, as drawn. */
-    private const val HALF_LENGTH = 48f
+    /** How far its middle starts and ends outside the picture, so that snail and cart are gone at both ends. */
+    private const val OUTSIDE = 120f
 
     private fun direction(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
     // Slow for a courier, quick for him: short enough that the crossing is visibly under way.
-    private fun round(t: Float) = cycle(t, 13f, offset = 0.165f)
+    private fun round(t: Float) = cycle(t, 13f, offset = 0.27f)
 
     /** How far through its stretches the snail is: it crosses in the first 70 percent of a round. */
     private fun stretch(u: Float): Float = (u / 0.7f).coerceIn(0f, 1f) * STRETCHES
 
-    /** Where the snail is, relative to his centre and along its way: each stretch ends in a little rest. */
-    private fun along(u: Float): Float {
+    /** How far across the snail is, from 0 to 1: each stretch ends in a little rest. */
+    private fun across(u: Float): Float {
         val at = stretch(u)
         val done = min(floor(at), STRETCHES.toFloat())
-        return -200f + 400f * (done + ease((at - done) / 0.6f)) / STRETCHES
+        return (done + ease((at - done) / 0.6f)) / STRETCHES
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
@@ -329,12 +394,12 @@ private object SnailCourier : MoAct("sickly_snail_courier", MoOccasion.Sickly, i
         val d = direction(v)
         val u = round(t)
         // Once it is gone he sighs at the viewer, then looks to the side it comes round from.
-        val sigh = ramp(u, 0.76f, 0.79f) * (1f - ramp(u, 0.86f, 0.89f))
-        val following = (along(u) / 160f).coerceIn(-1f, 1f)
-        val lookX = d * 0.9f * mix(following, -1f, ramp(u, 0.88f, 0.98f))
+        val sigh = ramp(u, 0.80f, 0.83f) * (1f - ramp(u, 0.90f, 0.93f))
+        val following = (3f * across(u) - 1.6f).coerceIn(-1f, 1f)
+        val lookX = d * 0.9f * mix(following, -1f, ramp(u, 0.92f, 1f))
         val eye = MoEye(lidDrop = 0.35f - 0.05f * sigh, gaze = mix(Offset(lookX, 0.9f), Offset(0f, -0.2f), sigh))
-        // He starts after it once it is past him and arrives over empty floor.
-        val reach = ramp(u, 0.49f, 0.64f) * (1f - ramp(u, 0.68f, 0.77f))
+        // He starts after it once the cart is as good as gone, and arrives over empty floor.
+        val reach = ramp(u, 0.62f, 0.73f) * (1f - ramp(u, 0.76f, 0.82f))
         val after = mix(MoArm.Down, MoArm(Offset(40f, 50f), bend = 0.1f), reach)
         return idle.copy(
             leftEye = eye,
@@ -350,65 +415,62 @@ private object SnailCourier : MoAct("sickly_snail_courier", MoOccasion.Sickly, i
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val u = round(t)
-        if (u > 0.77f && u < 0.86f) {
-            val k = (u - 0.77f) / 0.09f
-            // It leaves his lips and thins away, so it is never simply there for a frame.
-            puff(rig.mouth + Offset(direction(v) * (10f + 26f * k), 8f + 8f * k), 6f, MoPropWhite.copy(alpha = 0.6f * sin(PI.toFloat() * k)))
-        }
+        puffAway(rig.mouth + Offset(direction(v) * 12f, 6f), rig.mouth + Offset(direction(v) * 70f, 18f), (round(t) - 0.82f) / 0.09f, size = 10f)
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+    override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
         val u = round(t)
         if (u >= 0.7f) return
         val d = direction(v)
-        val x = CENTRE + d * along(u)
+        val (start, end) = (picture.left - OUTSIDE to picture.right + OUTSIDE).let { (left, right) -> if (d > 0f) left to right else right to left }
+        val x = mix(start, end, across(u))
         val at = stretch(u)
         val moving = ((at - floor(at)) / 0.6f).coerceIn(0f, 1f)
-        // The head goes first and the tail is pulled after, which is how a snail gets anywhere.
-        val head = x + d * (22f + 5f * sin(moving * PI.toFloat()))
-        val (shell, spiral) = v.of(listOf(MoPropPurple to MoPropPurpleDark, MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark, MoPropOrange to MoPropRedDark), salt = 2)
-        val cap = v.of(listOf(MoPropWhite, MoPropYellow, MoPropPink), salt = 3)
-        val back = Offset(x - d * 4f, 404f)
+        val shell = v.of(listOf(MoPropPurple to MoPropPurpleDark, MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark, MoPropOrange to MoPropRedDark), salt = 2)
+        val bottle = v.of(listOf(MoPropSky to MoPropBlueDark, MoPropPink to MoPropPinkDark, MoPropYellow to MoPropYellowDark), salt = 3)
+        clipRect(picture.left, picture.top, picture.right, picture.bottom) {
+            // Drawn looking right and turned round for the other way, about the point it moves by.
+            withTransform({ scale(d, 1f, Offset(x, FEET)) }) {
+                // The cart rolls as far as the snail does. It is hitched on first, so the rope ends in the shell.
+                cart(x - 74f, rolled = d * (x - start), bottle)
+                limb(Offset(x - 46f, FEET - 13f), Offset(x - 14f, FEET - 24f), MoPropBrown, 3f)
+                snail(x + 14f, t, stretched = sin(moving * PI.toFloat()), shell)
+            }
+        }
+    }
 
-        // A smaller Mo leaves air between his frame and the canvas, where a clipped snail would look
-        // sliced. So it fades in and out just inside the frame, and the clip only catches the rest.
-        // It stays solid while it is whole, and only dissolves once its head is past the edge: a
-        // half-faded snail in open floor reads as a dark smudge, not as one leaving.
-        val inside = min(x + 45f, 275f - x) - HALF_LENGTH * SIZE
-        val fade = ramp(inside, -34f, -10f)
-        fun Color.faded() = copy(alpha = alpha * fade)
-        clipRect(left = -45f, top = 0f, right = 275f, bottom = 431f) { withTransform({ scale(SIZE, SIZE, Offset(x, FEET)) }) {
-            floorShadow(x, 30f, MoPropShadow.faded())
-            limb(Offset(x - d * 30f, 422f), Offset(x - d * 60f, 422f), MoPropSilver.copy(alpha = 0.35f).faded(), 3f)
-            limb(Offset(x - d * 66f, 422f), Offset(x - d * 94f, 422f), MoPropSilver.copy(alpha = 0.15f).faded(), 3f)
-            limb(Offset(x - d * 24f, 418f), Offset(head, 418f), MoPropSand.faded(), 14f)
-            drawCircle(MoPropSand.faded(), 8f, Offset(head + d * 2f, 412f))
-            for (stalk in 0..1) {
-                val from = Offset(head + d * (stalk * 5f - 1f), 408f)
-                val to = Offset(from.x + d * 2f + wave(t + stalk * 0.2f, 0.6f) * 2f, 395f)
-                limb(from, to, MoPropSand.faded(), 3f)
-                drawCircle(MoPropSand.faded(), 3f, to)
-                drawCircle(MoPropInk.faded(), 1.2f, to + Offset(d * 0.8f, 0f))
-            }
+    /** A snail in profile, its shell at [x]. The head goes first and the tail is pulled after, which is how a snail gets anywhere. */
+    private fun DrawScope.snail(x: Float, t: Float, stretched: Float, shell: Pair<Color, Color>) {
+        val head = x + 30f + 6f * stretched
+        floorShadow(x, 38f, MoPropShadow)
+        limb(Offset(x - 30f, FEET - 8f), Offset(head, FEET - 8f), MoPropSand, 16f)
+        limb(Offset(head, FEET - 8f), Offset(head + 3f, FEET - 20f), MoPropSand, 15f)
+        for (stalk in 0..1) {
+            val from = Offset(head + stalk * 7f - 1f, FEET - 22f)
+            val to = from + Offset(3f + wave(t + stalk * 0.2f, 0.6f) * 2f, -17f)
+            limb(from, to, MoPropSand, 3.5f)
+            drawCircle(MoPropSand, 4.5f, to)
+            drawCircle(MoPropInk, 2f, to + Offset(1.2f, 0f))
+        }
+        val (face, spiral) = shell
+        val middle = Offset(x - 5f, FEET - 27f)
+        drawCircle(face, 21f, middle)
+        drawCircle(spiral, 12f, middle, style = Stroke(4f))
+        drawCircle(spiral, 4f, middle)
+    }
 
-            // The parcel goes on first, so the shell hides the foot of it and the straps end on the shell.
-            if (v.chance(25, salt = 4)) {
-                val capsule = back + Offset(0f, -21f)
-                block(capsule, 28f, 13f, MoPropWhite.faded(), corner = 6.5f)
-                block(capsule + Offset(-d * 7f, 0f), 14f, 13f, cap.faded(), corner = 6.5f)
-                drawRect(cap.faded(), capsule + Offset(if (d > 0f) -7f else 0f, -6.5f), Size(7f, 13f))
-            } else {
-                chunk(back + Offset(0f, -23f), 16f, 16f, MoPropSky.faded(), MoPropBlueDark.faded(), corner = 5f, drop = 3f)
-                block(back + Offset(0f, -33.5f), 12f, 5f, cap.faded(), corner = 2.5f)
-            }
-            drawCircle(shell.faded(), 16f, back)
-            drawCircle(spiral.faded(), 9f, back, style = Stroke(3f))
-            drawCircle(spiral.faded(), 3f, back)
-            for (strap in listOf(-1f, 1f)) {
-                limb(back + Offset(strap * 8f, -28f), back + Offset(strap * 13f, -8f), MoPropBrown.faded(), 3f)
-            }
-        } }
+    /** A little flat cart on two wheels, with his medicine standing on it. */
+    private fun DrawScope.cart(x: Float, rolled: Float, bottle: Pair<Color, Color>) {
+        floorShadow(x, 32f, MoPropShadow)
+        medicineBottle(Offset(x, FEET - 18f), bottle, size = 0.95f)
+        chunk(Offset(x, FEET - 15f), width = 58f, height = 8f, colour = MoPropWood, ledge = MoPropWoodDark, corner = 3f, drop = 3f)
+        for (end in listOf(-1f, 1f)) {
+            val hub = Offset(x + end * 18f, FEET - 8f)
+            drawCircle(MoPropGreyDark, 8f, hub)
+            val angle = rolled / 8f
+            val spoke = Offset(cos(angle), sin(angle)) * 5f
+            limb(hub - spoke, hub + spoke, MoPropSilver, 2.5f)
+        }
     }
 
     override val ownsTheFloor get() = true
@@ -502,10 +564,10 @@ private object TooHotTooCold : MoAct("sickly_too_hot_too_cold", MoOccasion.Sickl
     override val sparkles get() = false
 }
 
-/** Sickly: a spoonful of syrup creeps toward a mouth clamped shut, and every time he loses his nerve. */
+/** Sickly: a spoonful of medicine creeps toward a mouth clamped shut, and every time he loses his nerve. */
 private object TheSpoonful : MoAct("sickly_the_spoonful", MoOccasion.Sickly) {
     /** From the mitten to the bowl. A spoon is one rigid thing: only the hand brings it closer. */
-    private const val HANDLE = 76f
+    private val Handle = Offset(74f, -4f)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -528,10 +590,11 @@ private object TheSpoonful : MoAct("sickly_the_spoonful", MoOccasion.Sickly) {
         val p = turn(t)
         val a = approach(p, v)
         val sheepish = ramp(p, 0.78f, 0.82f) * (1f - ramp(p, 0.94f, 1f))
-        // The spoon is held at the height of his mouth on either body, which keeps it under the eye.
+        // The spoon comes at the height of his mouth on either body. That keeps it under his eye, and
+        // his mitten over the cap of the bottle: on the cap it would be opening it.
         // The mitten stays outside his silhouette, where it does not vanish into his own colour.
-        val mouthHeight = MoBodies.of(body).let { it.mouth.y + 3f - it.shoulderY }
-        val spoonArm = MoArm(Offset(44f - 25f * a, mouthHeight), bend = 0.7f)
+        val height = MoBodies.of(body).let { it.mouth.y + 6f - Handle.y - it.shoulderY }
+        val spoonArm = MoArm(Offset(42f - 25f * a, height), bend = 0.7f)
         val bracing = mix(MoArm.Down, MoArm(Offset(36f, 4f), bend = 0.1f), a)
         val eyeing = MoEye(iris = mix(0.55f, 0.76f, sheepish), gaze = mix(Offset(-s * 0.3f, 0.9f), Offset(0f, -0.2f), sheepish))
         val squeezed = MoEye(open = 0.15f + 0.85f * (1f - a), gaze = mix(Offset(s * 0.3f, 0.5f), Offset(0f, -0.2f), sheepish))
@@ -556,20 +619,33 @@ private object TheSpoonful : MoAct("sickly_the_spoonful", MoOccasion.Sickly) {
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
         val hand = if (s > 0f) rig.rightHand else rig.leftHand
-        // The long handle crosses from the mitten to his lips, and stops a pout's width short of them.
-        val bowl = hand + Offset(-s * HANDLE, 0f)
-        val syrup = v.of(listOf(MoPropPink, MoPropTeal, MoPropOrange, MoPropPurple), salt = 2)
+        // It stops a pout's width short of his lips.
+        val bowl = hand + Offset(-s * Handle.x, Handle.y)
+        val syrup = syrup(v)
         val wobble = wave(t, 0.3f) * (1f + 2f * tremble(turn(t)))
-        // Steel under silver: plain silver is lost against his pale belly.
-        limb(hand + Offset(s * 15f, 0f), bowl, MoPropSteel, 7f)
-        if (v.chance(40, salt = 4)) drop(bowl + Offset(0f, 7f), 3.5f + pulse(t, 1.8f) * 1.5f, syrup)
-        oval(bowl + Offset(0f, 2f), 18f, 10f, MoPropSteel)
-        oval(bowl, 18f, 9f, MoPropSilver)
-        oval(bowl + Offset(0f, -4f), 14f + wobble, 7.5f, syrup)
-        drawCircle(MoPropWhite.copy(alpha = 0.7f), 2.5f, bowl + Offset(-5f, -7f))
+        limb(hand + Offset(s * 15f, 1f), bowl + Offset(s * 14f, 2f), MoPropSteel, 7f)
+        if (v.chance(40, salt = 4)) drop(bowl + Offset(0f, 9f), 3.5f + pulse(t, 1.8f) * 1.5f, syrup.first)
+        // Seen a little from above, so the bowl is a bowl and the medicine lies in it.
+        oval(bowl + Offset(0f, 4f), 20f, 11f, MoPropSteel)
+        oval(bowl, 20f, 11f, MoPropSilver)
+        oval(bowl + Offset(0f, 0.5f), 15.5f + wobble, 7.5f, syrup.first)
+        drawCircle(MoPropWhite.copy(alpha = 0.7f), 2.5f, bowl + Offset(-6f, -2f))
         grippingMitten(rig, s)
     }
 
+    /** The bottle it came out of stands under his spoon, and says that this is no treat. */
+    override fun DrawScope.world(t: Float, v: MoVariant) {
+        val x = CENTRE + side(v) * 141f
+        floorShadow(x, 20f, MoPropShadow)
+        medicineBottle(Offset(x, FEET), syrup(v))
+    }
+
+    private fun syrup(v: MoVariant) = v.of(
+        listOf(MoPropPink to MoPropPinkDark, MoPropTeal to MoPropTealDark, MoPropOrange to MoPropRedDark, MoPropPurple to MoPropPurpleDark),
+        salt = 2,
+    )
+
+    override val ownsTheFloor get() = true
     override val sparkles get() = false
 }
 

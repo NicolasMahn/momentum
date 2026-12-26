@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
@@ -19,6 +20,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurple
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
 import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
@@ -61,6 +63,7 @@ import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -146,8 +149,11 @@ private object NoddingOff : MoAct("sleepy_nodding_off", MoOccasion.Sleepy) {
 private object CandleHolderBed : MoAct("sleepy_candle_holder_bed", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
     private const val BREATH = 3.6f
 
-    /** The cup's top edge: still under his mouth on the low body, deep enough that he plainly sits in it. */
+    /** The top of the wax: still under his mouth on the low body, and he plainly sits in it. */
     private const val RIM = 358f
+
+    /** Where the wax ran over its edge, off his middle, and how far down it got before it set. */
+    private val DRIPS = listOf(-101f to 30f, -74f to 14f, -28f to 24f, 22f to 11f, 58f to 34f, 98f to 19f)
 
     private fun colours(v: MoVariant) = v.of(
         listOf(MoPropGold to MoPropGoldDark, MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark),
@@ -187,15 +193,21 @@ private object CandleHolderBed : MoAct("sleepy_candle_holder_bed", MoOccasion.Sl
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val (colour, ledge) = colours(v)
-        // The ring is drawn first and half of it disappears behind the plate, so it reads as attached.
-        val handle = Offset(CENTRE + (if (v.chance(50, salt = 2)) 1f else -1f) * 132f, 399f)
+        // The ring is drawn first and half of it disappears behind the dish, so it reads as attached.
+        val handle = Offset(CENTRE + (if (v.chance(50, salt = 2)) 1f else -1f) * 130f, 396f)
         drawCircle(ledge, radius = 19f, center = handle + Offset(0f, 5f), style = Stroke(9f))
         drawCircle(colour, radius = 19f, center = handle, style = Stroke(9f))
         chunk(Offset(CENTRE, 418f), width = 300f, height = 15f, colour, ledge, corner = 7f, drop = 6f)
-        val cupHeight = 418f - RIM
-        chunk(Offset(CENTRE, RIM + cupHeight / 2f), width = 244f, height = cupHeight, colour, ledge, corner = 20f, drop = 6f)
-        // A lighter lip along the rim, so the cup reads as hollow and him as sitting down inside it.
-        block(Offset(CENTRE, RIM + 5f), 228f, 7f, MoPropCream.copy(alpha = 0.45f), corner = 3.5f)
+        // A fat stub of a candle with him as its flame. The wax and its drips are what make this a
+        // candlestick: a bare holder of his size is a teacup, and he is in the bath.
+        block(Offset(CENTRE, (RIM + 412f) / 2f), 218f, 412f - RIM, MoPropCream, corner = 14f)
+        chunk(Offset(CENTRE, 402f), width = 236f, height = 20f, colour, ledge, corner = 8f, drop = 4f)
+        for ((x, length) in DRIPS) {
+            val top = Offset(CENTRE + x, RIM + 9f)
+            limb(top + Offset(2.5f, 3f), top + Offset(2.5f, length + 3f), MoPropSand, 15f)
+            limb(top, top + Offset(0f, length), MoPropCream, 15f)
+        }
+        block(Offset(CENTRE, RIM + 5f), 224f, 12f, MoPropCream, corner = 6f)
     }
 
     override val ownsTheFloor get() = true
@@ -510,8 +522,10 @@ private object SleepyCatchingYawn : MoAct("sleepy_catching_yawn", MoOccasion.Sle
 
 /** His blanket is too short: up to his chin and his feet are out, down over his feet and his belly is bare. */
 private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
-    private const val WIDTH = 200f
-    private const val HEM = 7f
+    private const val WIDTH = 212f
+
+    /** Pulled down, the blanket reaches past his soles. With a toe still out it would warm neither end of him. */
+    private const val ON_THE_FLOOR = FEET + 5f
 
     private fun period(v: MoVariant) = v.between(5.5f, 7f, salt = 4)
 
@@ -527,7 +541,7 @@ private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sl
      */
     private fun topUp(body: MoBodyKind) = MoBodies.of(body).mouth.y + if (body == MoBodyKind.Tall) 16f else 18f
     private fun height(body: MoBodyKind) = (if (body == MoBodyKind.Tall) 404f else 403f) - topUp(body)
-    private fun top(body: MoBodyKind, up: Float) = mix(424f - height(body), topUp(body), up)
+    private fun top(body: MoBodyKind, up: Float) = mix(ON_THE_FLOOR - height(body), topUp(body), up)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val up = up(t, v)
@@ -559,28 +573,36 @@ private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sl
             salt = 1,
         )
         val height = height(rig.body.kind)
-        val top = top(rig.body.kind, up(t, v))
-        val middle = Offset(CENTRE, top + height / 2f)
-        // Barely rounded: a deep corner turns the short low-body blanket into a bolster.
-        block(middle + Offset(0f, 6f), WIDTH, height, ledge, corner = 10f)
-        block(middle, WIDTH, height, colour, corner = 10f)
-        val inside = Offset(CENTRE, top + HEM + (height - HEM) / 2f)
+        val up = up(t, v)
+        val top = top(rig.body.kind, up)
+        val left = rig.leftHand
+        val right = rig.rightHand
+        val sway = 3f * wave(t, 2.6f)
+        // It hangs from his two mittens: it sags between them and its corners drop past them.
+        val droop = 0.34f * height
+        val edge = listOf(
+            Offset(CENTRE - WIDTH / 2f + 4f, top + droop), Offset(left.x - 22f, top - 1f), Offset(left.x, top - 7f),
+            Offset(CENTRE, top + 0.26f * height),
+            Offset(right.x, top - 7f), Offset(right.x + 22f, top - 1f), Offset(CENTRE + WIDTH / 2f - 4f, top + droop),
+        )
+        // On the floor its waves lie flat, because a toe would look out under each of them, and only the
+        // ends of the fringe show.
+        val low = top + height - 3f + 4f * (1f - up)
+        val hem = hem(right = Offset(CENTRE + WIDTH / 2f + sway, low), left = Offset(CENTRE - WIDTH / 2f + sway, low))
+            .map { it.copy(y = min(it.y, FEET + 3f)) }
+        fringe(hem.map { it.copy(y = min(it.y, FEET - 2f)) }, ledge)
+        val blanket = softOutline(edge + hem)
+        drawPath(blanket, colour)
         when (v.pick(3, salt = 2)) {
-            0 -> for (column in -1..1) for (row in listOf(-1f, 1f)) {
-                drawCircle(MoPropCream, 5f, inside + Offset(column * 52f + row * 9f, row * (height - HEM) * 0.22f))
+            0 -> for (column in -2..2) {
+                drawCircle(MoPropCream, 5f, Offset(CENTRE + column * 38f + sway * 0.6f, top + height * if (column % 2 == 0) 0.68f else 0.46f))
             }
-            1 -> for (column in -1..1) block(inside + Offset(column * 50f, 1f), 10f, height - HEM - 10f, ledge.copy(alpha = 0.55f), corner = 5f)
-            else -> {
-                val patch = inside + Offset(44f, 1f)
-                block(patch, 24f, 22f, MoPropCream, corner = 5f)
-                for ((dx, dy) in listOf(-12f to 0f, 12f to 0f, 0f to -11f, 0f to 11f)) {
-                    val across = if (dy == 0f) Offset(4f, 0f) else Offset(0f, 4f)
-                    limb(patch + Offset(dx, dy) - across, patch + Offset(dx, dy) + across, ledge, 3f)
-                }
-            }
+            1 -> clipPath(blanket) { band(hem, above = 0.26f * height, MoPropCream) }
+            else -> Unit
         }
-        // The hem is a band of its own along the top, cut short so the blanket's round corners stay round.
-        block(Offset(CENTRE, top + HEM / 2f + 1f), WIDTH - 20f, HEM, ledge, corner = 3.5f)
+        for ((hand, out) in listOf(left to -1f, right to 1f)) for (spread in listOf(-16f, 12f)) {
+            fold(hand + Offset(out * spread * 0.4f, 12f), Offset(hand.x + out * spread + sway, top + height * 0.86f), ledge)
+        }
         mitten(rig, rig.leftHand, -1f)
         mitten(rig, rig.rightHand, 1f)
     }

@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
@@ -45,13 +46,17 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -87,23 +92,6 @@ private fun strike(beat: Float, lands: Float): Float =
 private fun MoBody.onFlame(point: Offset, pose: MoPose): Offset {
     val height = ((pivot - point.y) / (pivot - top).coerceAtLeast(1f)).coerceIn(0f, 1.2f)
     return Offset(point.x + pose.sway * height * height, point.y - pose.flare * height * height)
-}
-
-/** The fuming arcs, where the tantrum wears them; [side] -1 moves them to the left of his head. */
-internal fun DrawScope.fumingMark(rig: MoRig, size: Float, side: Float = 1f) {
-    // The low flame's gloss runs straight through the usual mark on his left temple.
-    val at = if (rig.body.kind == MoBodyKind.Low && side < 0f) {
-        Offset(CENTRE - 27f, rig.body.top + 82f)
-    } else {
-        Offset(CENTRE + side * 74f, rig.body.top + 96f)
-    }
-    angerMark(at, size)
-}
-
-/** A huff leaving his mouth to one [side], [gone] of the way to nothing. */
-private fun DrawScope.huff(rig: MoRig, side: Float, gone: Float) {
-    if (gone <= 0f || gone >= 1f) return
-    puff(rig.mouth + Offset(side * (42f + 62f * gone), 5f - 22f * gone), 7f + 7f * gone, MoPropWhite.copy(alpha = 1f - gone * gone))
 }
 
 /** The upper half of an oval standing on [base]: a bell. */
@@ -181,20 +169,14 @@ private object HoldingItIn : MoAct("angry_holding_it_in", MoOccasion.Angry, inte
         val puffs = 2 + v.pick(2, salt = 2)
         val first = if (v.chance(50, salt = 3)) 1f else -1f
 
-        fumingMark(rig, 0.7f + 0.3f * pressure)
+        angerMark(rig.temple(), 0.7f + 0.3f * pressure)
         for (side in listOf(-1f, 1f)) {
             val vent = rig.body.onFlame(vent(rig.body, side), now)
-            if (pressure > 0f) {
-                // A thin leak while he holds, more of it the fuller he is.
-                val rise = cycle(t, 0.9f, offset = 0.25f + side * 0.2f)
-                puff(vent + Offset(side * 10f * rise, -6f - 26f * rise), 6f + 4f * pressure, MoPropWhite.copy(alpha = 0.85f * pressure * ease(rise / 0.12f) * (1f - rise)))
-            }
+            // A thin leak while he holds, more of it the fuller he is.
+            steam(vent + Offset(side * 6f, -2f), t + side * 0.4f, strength = pressure, height = 34f, strands = 1)
             for (index in 0 until puffs) {
                 val from = BLOWS + (if (side == first) 0f else 0.05f) + index * 0.04f
-                val out = span(c, from, from + 0.12f)
-                if (out <= 0f || out >= 1f) continue
-                val reach = 1f - (1f - out) * (1f - out)
-                puff(vent + Offset(side * 58f * reach, -6f - 22f * out), 8f + 7f * out, MoPropWhite.copy(alpha = ease(out / 0.1f) * (1f - out * out)))
+                puffAway(vent + Offset(0f, -6f), vent + Offset(side * 58f, -28f), span(c, from, from + 0.12f), size = 11f)
             }
         }
     }
@@ -202,81 +184,84 @@ private object HoldingItIn : MoAct("angry_holding_it_in", MoOccasion.Angry, inte
     override val sparkles get() = false
 }
 
-/** He means to stand there with his arms crossed, but they are too short: the mittens slip apart, and he folds them again, harder. */
+/** He means to stand there with his arms crossed, but they are too short: the mittens spring apart and will not meet, until he hunches and forces them. */
 private object ArmsTooShort : MoAct("angry_arms_too_short", MoOccasion.Angry, intensity = MoIntensity.Mild) {
-    private const val SLIP = 0.25f
-    private const val GLARE = 0.8f
-    private const val HUFF = 0.4f
+    private const val SPRING = 0.3f
+    private const val STRETCH = 1.5f
     private const val REFOLD = 0.5f
 
     private fun hold(v: MoVariant): Float = v.between(1f, 2f, salt = 2)
 
-    private fun slipSide(v: MoVariant): Float = if (v.chance(50, salt = 1)) 1f else -1f
+    /** Which arm lies on top while they are crossed: -1 his left one, 1 his right one. */
+    private fun upper(v: MoVariant): Float = if (v.chance(50, salt = 1)) 1f else -1f
 
-    /** Seconds into the loop: holding, then the slip, the glare, the huff and the refold. */
+    /** Seconds into the loop: holding, then the arms spring apart, he stretches them at each other, and folds them again. */
     private fun at(t: Float, v: MoVariant): Float {
-        val period = hold(v) + SLIP + GLARE + HUFF + REFOLD
+        val period = hold(v) + SPRING + STRETCH + REFOLD
         return cycle(t, period) * period
+    }
+
+    /** The huff that says they are staying there now, from 0 to 1. It sets off as he hunches and is gone in the hold. */
+    private fun huff(t: Float, v: MoVariant): Float {
+        val period = hold(v) + SPRING + STRETCH + REFOLD
+        return span((at(t, v) + REFOLD - 0.2f).mod(period), 0f, 0.7f)
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val at = at(t, v)
-        val side = slipSide(v)
-        val slipAt = hold(v)
-        val glareAt = slipAt + SLIP
-        val huffAt = glareAt + GLARE
-        val refoldAt = huffAt + HUFF
+        val shape = MoBodies.of(body)
+        val stretchAt = hold(v) + SPRING
+        val refoldAt = stretchAt + STRETCH
 
-        val folded = MoArm(Offset(-88f, 28f), bend = 0.35f)
-        val sprung = MoArm(Offset(10f, 20f), bend = 0.5f)
-        val dropped = MoArm(Offset(-40f, 30f), bend = 0.3f)
+        // Crossed low enough that his mouth stays clear of them, a full row of bad teeth included.
+        val chin = shape.mouth.y + 34f - shape.shoulderY
+        val flung = MoArm(Offset(26f, -4f), bend = 0.5f)
+        val strain = ease(span(at, 0f, stretchAt - SPRING)) * (1f - ease(span(at, stretchAt - SPRING, stretchAt - SPRING + 0.05f)))
+        // Two pulls at each other, each one further, and neither far enough.
+        val pull = 12f * sin(PI.toFloat() * span(at, stretchAt + 0.3f, stretchAt + 0.8f)) + 18f * sin(PI.toFloat() * span(at, stretchAt + 0.85f, refoldAt))
+        val stubs = MoArm(Offset(-46f - pull, chin + 6f), bend = 0.45f)
 
-        val strain = if (at < slipAt) ease(span(at, 0f, slipAt)) else 0f
-        val tremble = wave(t, 0.08f) * strain
-        // The slipping arm shoots a little past where it comes to rest; the other one only notices a moment later.
-        val slip = span(at, slipAt, glareAt)
-        val sprungOut = ease(span(slip, 0f, 0.6f)) + 0.09f * sin(PI.toFloat() * span(slip, 0.6f, 1f))
-        val droppedOut = ease(span(at, slipAt + 0.08f, glareAt + 0.08f))
+        val apart = ease(span(at, stretchAt - SPRING, stretchAt - 0.12f))
+        val front = ease(span(at, stretchAt, stretchAt + 0.3f))
         val back = ease(span(at, refoldAt, refoldAt + 0.3f))
-        val harder = v.of(listOf(4f, 8f), salt = 3) * back * (1f - ease(span(at, refoldAt + 0.3f, refoldAt + REFOLD)))
-        val across = Offset(-harder, 0f)
-        val flung = Offset(16f, -24f) * sin(PI.toFloat() * span(at, slipAt + 0.05f, glareAt + 0.2f))
-        val slipping = mix(folded, sprung, sprungOut * (1f - back)).let { it.copy(reach = it.reach + across + flung + Offset(tremble * 2f, 0f)) }
-        val other = mix(folded, dropped, droppedOut * (1f - back)).let { it.copy(reach = it.reach + across - Offset(tremble * 2f, 0f)) }
-
-        val look = ease(span(at, slipAt + 0.1f, glareAt + 0.1f)) * (1f - ease(span(at, refoldAt, refoldAt + 0.35f)))
-        val gaze = mix(Offset(0f, 0.2f), Offset(side * 0.9f, 0.8f), look)
-        val startled = at >= slipAt && at < glareAt
-        val eye = when {
-            startled -> MoEye(iris = 0.5f, gaze = gaze)
-            at >= glareAt && at < refoldAt -> MoEye(lid = 1f, iris = 0.6f, gaze = gaze)
-            else -> MoEye(lid = 0.8f, iris = 0.6f, gaze = gaze)
+        val tremble = Offset(wave(t, 0.08f) * (2f * strain + 0.08f * pull), 0f)
+        fun arm(side: Float): MoArm {
+            val folded = MoArm(Offset(-84f, if (side == upper(v)) chin else chin + 13f), bend = 0.3f)
+            return mix(mix(mix(folded, flung, apart), stubs, front), folded, back).let { it.copy(reach = it.reach + tremble) }
         }
+
+        // From one stub to the other: there is the gap.
+        val look = front * (1f - back)
+        val searching = 0.7f * sin(2f * PI.toFloat() * span(at, stretchAt + 0.2f, refoldAt))
+        val gaze = mix(Offset(0f, 0.2f), Offset(searching, 0.95f), look)
+        val startled = at >= stretchAt - SPRING && at < stretchAt + 0.1f
+        val eye = MoEye(lid = if (startled) 0f else 0.8f, iris = if (startled) 0.5f else 0.6f, gaze = gaze)
+        val hunch = v.of(listOf(0.05f, 0.09f), salt = 3) * back * (1f - ease(span(at, refoldAt + 0.3f, refoldAt + REFOLD)))
         val idle = moIdle(t, energy = 1.1f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (startled) MoBrows(MoBrowKind.Raised) else MoBrows(MoBrowKind.Angry),
             mouth = when {
-                at < slipAt || at >= refoldAt -> MoMouth.Flat(width = 12f)
                 startled -> MoMouth.Oh(size = 7f)
-                at < huffAt -> MoMouth.Gritted
-                else -> MoMouth.Pout
+                at >= stretchAt && at < refoldAt + 0.2f -> MoMouth.Gritted
+                huff(t, v) in 0f..0.8f -> MoMouth.Pout
+                else -> MoMouth.Flat(width = 12f)
             },
-            leftArm = if (side < 0f) slipping else other,
-            rightArm = if (side < 0f) other else slipping,
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
             armsInFront = true,
-            flare = 4f,
-            squash = idle.squash - 0.06f * sin(PI.toFloat() * span(at, huffAt, refoldAt)),
-            tilt = side * 3f * look,
-            shake = tremble,
+            flare = 4f + 8f * apart * (1f - front),
+            squash = idle.squash - hunch,
+            shake = tremble.x * 0.5f,
         )
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val huffAt = hold(v) + SLIP + GLARE
-        fumingMark(rig, 0.7f)
-        huff(rig, slipSide(v), span(at(t, v), huffAt + 0.1f, huffAt + 0.6f))
+        // The kit draws his right arm last, which would always put that mitten on top.
+        if (upper(v) < 0f) grippingMitten(rig, -1f)
+        puffAway(rig.mouth + Offset(upper(v) * 30f, 2f), rig.mouth + Offset(upper(v) * 108f, -20f), huff(t, v), size = 11f)
+        angerMark(rig.temple(), 0.7f)
     }
 }
 
@@ -336,35 +321,30 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val period = period(v)
-        huff(rig, away(v), span(cycle(t, period) * period, HUFFS * period, HUFFS * period + 0.6f))
+        val huff = span(cycle(t, period) * period, HUFFS * period, HUFFS * period + 0.8f)
+        puffAway(rig.mouth + Offset(away(v) * 32f, 2f), rig.mouth + Offset(away(v) * 112f, -22f), huff, size = 12f)
     }
 }
 
-/** The oldest mime for being late: one arm across his belly, the other mitten tapping its wrist, then a look at you, and faster. */
+/** The oldest mime for being late: one arm across his belly, the other mitten tapping the watch on it, then a look at you, and faster. */
 private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Angry, intensity = MoIntensity.Mild) {
     private const val SLOW = 0.26f
     private const val FAST = 0.19f
     private const val WAIT = 0.9f
     private const val LANDS = 0.35f
 
-    private const val RESTING_BEND = 0.3f
-
     // They meet low in the middle, so each arm only has half his belly to cross.
-    private val resting = MoArm(Offset(-88f, 44f), bend = RESTING_BEND)
-    private val lift = Offset(30f, -8f)
+    private val resting = MoArm(Offset(-88f, 46f), bend = 0.3f)
+    private val lift = Offset(34f, -18f)
 
-    /** Where a watch sits on an arm the kit bends from [shoulder] to [hand]: on the forearm, short of the mitten. */
-    private fun wrist(shoulder: Offset, hand: Offset, side: Float): Offset {
-        val length = (hand - shoulder).getDistance()
-        val elbow = (shoulder + hand) / 2f + Offset(side * RESTING_BEND * length * 0.5f, RESTING_BEND * length * 0.12f)
-        return mix(elbow, hand, 0.74f)
-    }
+    /** Where the watch sits on the resting arm, the one on [side]: on the forearm, short of its [hand]. */
+    private fun wrist(body: MoBody, hand: Offset, side: Float): Offset = mix(elbow(body, resting, side), hand, 0.74f)
 
-    /** The reach that lands the tapping mitten on top of the resting forearm, just past the watch. Both arms mirror alike. */
+    /** The reach that lands the tapping mitten on the edge of the watch, where its face still shows. Both arms mirror alike. */
     private fun landed(shape: MoBody): Offset {
-        val shoulder = Offset(CENTRE - shape.shoulderHalf, shape.shoulderY)
-        val wrist = wrist(shoulder, shoulder + Offset(-resting.reach.x, resting.reach.y), side = -1f)
-        return wrist + Offset(16f, -15f) - Offset(CENTRE + shape.shoulderHalf, shape.shoulderY)
+        val hand = Offset(CENTRE - shape.shoulderHalf - resting.reach.x, shape.shoulderY + resting.reach.y)
+        val wrist = wrist(shape, hand, side = -1f)
+        return wrist + Offset(21f, -5f) - Offset(CENTRE + shape.shoulderHalf, shape.shoulderY)
     }
 
     /** 1 when his right mitten does the tapping, -1 when his left one does. */
@@ -381,6 +361,7 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
         val down = when {
             at < taps * SLOW -> strike((at / SLOW).mod(1f), LANDS)
             at >= second && at < second + taps * FAST -> strike(((at - second) / FAST).mod(1f), LANDS)
+            // While he looks at you the mitten hangs over the watch, ready to go on.
             else -> 0f
         }
         return Beat(down, glance(at - taps * SLOW) + glance(at - second - taps * FAST))
@@ -417,26 +398,23 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
         val tapHand = if (tapper > 0f) rig.rightHand else rig.leftHand
         val wristHand = if (tapper > 0f) rig.leftHand else rig.rightHand
 
-        if (v.chance(50, salt = 2)) {
-            val shoulder = Offset(CENTRE - tapper * rig.body.shoulderHalf, rig.body.shoulderY)
-            val watch = wrist(shoulder, wristHand, side = -tapper)
-            val forearm = wristHand - watch
-            val across = Offset(-forearm.y, forearm.x) / forearm.getDistance().coerceAtLeast(1f)
-            limb(watch - across * 15f, watch + across * 15f, v.of(listOf(MoPropTeal, MoPropPurple, MoPropNavy), salt = 3), 12f)
-            drawCircle(MoPropGoldDark, 14f, watch)
-            drawCircle(MoPropCream, 11f, watch)
-            polyline(MoPropCharcoal, 2.5f, listOf(watch - Offset(0f, 7f), watch, watch + Offset(5f, 2f)))
-        }
-        if (tapper < 0f) {
-            // The kit draws his right arm over his left, which would put a tapping left mitten under the wrist.
-            mitten(rig, tapHand, -1f)
-        }
+        val watch = wrist(rig.body, wristHand, side = -tapper)
+        val forearm = wristHand - watch
+        val across = Offset(-forearm.y, forearm.x) / forearm.getDistance().coerceAtLeast(1f)
+        limb(watch - across * 19f, watch + across * 19f, v.of(listOf(MoPropTeal, MoPropPurple, MoPropBlue), salt = 3), 16f)
+        drawCircle(MoPropGoldDark, 18f, watch + Offset(0f, 2f))
+        drawCircle(v.of(listOf(MoPropGold, MoPropSilver), salt = 2), 18f, watch)
+        drawCircle(MoPropCream, 14f, watch)
+        polyline(MoPropCharcoal, 3.5f, listOf(watch - Offset(0f, 9f), watch, watch + Offset(6f, 3f)))
+        // The watch lies on both arms as the kit drew them, and the mitten that taps it belongs on top.
+        mitten(rig, tapHand, tapper)
         val down = beat(t, v).down
-        for (angle in listOf(0.18f, 0.58f)) {
+        for (degrees in listOf(62f, 98f, 134f)) {
+            val angle = degrees * PI.toFloat() / 180f
             val out = Offset(tapper * cos(angle), -sin(angle))
-            limb(tapHand + out * 18f, tapHand + out * 28f, MoPropWhite.copy(alpha = down), 4f)
+            limb(watch + out * 25f, watch + out * (27f + 10f * down), MoPropWhite.copy(alpha = down), 5f)
         }
-        fumingMark(rig, 0.7f)
+        angerMark(rig.temple(), 0.7f)
     }
 }
 
@@ -453,7 +431,7 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
     private const val PRESSED = 6f
     private const val REACH = 125f
     private const val BELL_BASE = FEET - 76f
-    private const val SWING = 30f
+    private const val SWING = 40f
 
     private fun side(v: MoVariant): Float = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -499,7 +477,8 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
         val lifted = 1f - now.hand
         val near = MoArm(
             Offset(REACH - shape.shoulderHalf + 4f * lifted, PLUNGER_TOP + PRESSED - MITTEN - shape.shoulderY - SWING * lifted),
-            bend = 0.5f,
+            // Straight as it lands: an elbow hanging under the mitten would hit the bell before it does.
+            bend = 0.2f * lifted,
         )
         val wondering = now.puzzled > 0.5f
         val eye = MoEye(
@@ -538,7 +517,7 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
         chunk(Offset(x, BELL_BASE + 6f), 58f, 8f, MoPropGreyDark, MoPropCharcoal, corner = 4f, drop = 4f)
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = fumingMark(rig, 0.8f, side = -side(v))
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = angerMark(rig.temple(), 0.8f)
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         // The ding: ticks flying off both sides of the dome, in front of the arm that would hide them.

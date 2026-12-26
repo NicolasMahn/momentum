@@ -1,19 +1,28 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMoon
 import de.nicolasmahn.momentum.core.ui.theme.MoPropOrange
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPink
 import de.nicolasmahn.momentum.core.ui.theme.MoPropPinkDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropRed
-import de.nicolasmahn.momentum.core.ui.theme.MoPropRedDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSand
+import de.nicolasmahn.momentum.core.ui.theme.MoPropShadow
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSteel
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
@@ -37,29 +46,30 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
-import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
-import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.sin
 
 /*
- * Sickly, part one: two sneezes, a thermometer, a shelf that is too high, a brave face and a hot
- * water bottle. Each loop is cut into spans of its period, and every channel is zero at both ends
- * of its span, which is what hides the seam.
+ * Sickly, part one: two sneezes, a thermometer, a shelf that is too high and a brave face. Each loop is
+ * cut into spans of its period, and every channel is zero at both ends of its span, which is what
+ * hides the seam.
  */
 
 private const val PI_F = PI.toFloat()
@@ -74,6 +84,45 @@ private fun mix(a: Float, b: Float, f: Float): Float = a + (b - a) * f
 
 private fun mix(a: MoArm, b: MoArm, f: Float): MoArm =
     MoArm(Offset(mix(a.reach.x, b.reach.x, f), mix(a.reach.y, b.reach.y, f)), mix(a.bend, b.bend, f))
+
+/**
+ * His medicine: a bottle standing on [foot], as tall as 50 at [size] 1. The cross on its label is
+ * what tells it from any other jar.
+ */
+internal fun DrawScope.medicineBottle(foot: Offset, colours: Pair<Color, Color>, size: Float = 1f) {
+    val (face, ledge) = colours
+    fun part(x: Float, y: Float) = foot + Offset(x, y) * size
+    chunk(part(0f, -21f), 34f * size, 38f * size, face, ledge, corner = 9f * size, drop = 4f * size)
+    block(part(0f, -45f), 25f * size, 10f * size, MoPropWhite, corner = 3f * size)
+    block(part(0f, -21f), 34f * size, 23f * size, MoPropCream, corner = 0f)
+    block(part(0f, -21f), 17f * size, 6f * size, MoPropGreenDark, corner = 1f)
+    block(part(0f, -21f), 6f * size, 17f * size, MoPropGreenDark, corner = 1f)
+}
+
+/**
+ * A paper tissue pinched in the middle at [grip]: a crumpled peak above his mitten, and soft folds
+ * that hang below it. [blown] pushes the hem sideways.
+ */
+private fun DrawScope.tissue(grip: Offset, colour: Color, blown: Float = 0f) {
+    fun Path.to(x: Float, y: Float) = lineTo(grip.x + x, grip.y + y)
+    fun Path.hem(controlX: Float, controlY: Float, x: Float, y: Float) =
+        quadraticTo(grip.x + controlX + blown, grip.y + controlY, grip.x + x + blown, grip.y + y)
+    val cloth = Path().apply {
+        moveTo(grip.x - 5f, grip.y)
+        hem(-12f, 14f, -23f, 33f)
+        hem(-15f, 41f, -8f, 34f)
+        hem(0f, 43f, 8f, 35f)
+        hem(16f, 41f, 23f, 31f)
+        quadraticTo(grip.x + 12f, grip.y + 14f, grip.x + 5f, grip.y)
+        to(15f, -19f)
+        to(4f, -14f)
+        to(-4f, -23f)
+        to(-14f, -16f)
+        close()
+    }
+    drawPath(cloth, colour)
+    for (fold in listOf(-1f, 1f)) limb(grip + Offset(fold * 2f, 8f), grip + Offset(fold * 8f + blown * 0.8f, 28f), MoPropShadow, 2.5f)
+}
 
 /** A tissue ready in one mitten, a tickle that builds, and a sneeze that blows his tip flat sideways. */
 private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickly) {
@@ -120,11 +169,12 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
         }
         val figure = MoBodies.of(body)
         // Beside the mouth corner and under the eye, wherever this body keeps them.
-        val atTheMouth = MoArm(Offset(-52f, figure.mouth.y + 24f - figure.shoulderY), bend = 0.5f)
-        val waiting = MoArm(Offset(-24f, figure.mouth.y + 34f - figure.shoulderY), bend = 0.5f)
+        val atTheMouth = MoArm(Offset(-54f, figure.mouth.y + 14f - figure.shoulderY), bend = 0.5f)
+        val waiting = MoArm(Offset(-32f, figure.mouth.y + 24f - figure.shoulderY), bend = 0.5f)
         val tissueArm = mix(waiting, atTheMouth, tooLate(p))
         val flung = span(p, BLAST, BLAST + 0.015f) * (1f - ease(span(p, 0.52f, 0.74f)))
-        val freeArm = mix(MoArm.Down, MoArm(Offset(44f, -10f), bend = 0.1f), flung)
+        // Straight out, under what leaves his mouth.
+        val freeArm = mix(MoArm.Down, MoArm(Offset(46f, 12f), bend = 0.1f), flung)
         val step = 6f * bump(p, 0.58f, 0.69f)
         val otherStep = 6f * bump(p, 0.69f, 0.80f)
 
@@ -156,42 +206,50 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
         val p = p(t)
         val dir = dir(v)
         val hand = if (dir > 0f) rig.leftHand else rig.rightHand
-        val at = hand + Offset(-dir * 4f, -16f)
-        val flutter = wave(t, 0.5f) * 3f
-        val streak = dir * 14f * blast(p, v)
-        shape(
+        tissue(
+            hand,
             v.of(listOf(MoPropWhite, MoPropSky, MoPropPink), salt = 2),
-            at.x - 17f + streak to at.y - 13f + flutter,
-            at.x + 17f + streak to at.y - 13f - flutter,
-            at.x + 11f to at.y + 13f,
-            at.x - 11f to at.y + 13f,
+            blown = wave(t, 1.7f) * 2f + dir * 12f * blast(p, v),
         )
         grippingMitten(rig, -dir)
-        gust(rig.mouth, dir, span(p, BLAST, BLAST + 0.30f), 1f)
-        if (again(v) > 0f) gust(rig.mouth, dir, span(p, AGAIN, AGAIN + 0.24f), 0.6f)
+        gust(rig.mouth, dir, span(p, BLAST, BLAST + 0.24f), 1f)
+        if (again(v) > 0f) gust(rig.mouth, dir, span(p, AGAIN, AGAIN + 0.20f), 0.6f)
     }
 
-    /** What leaves him: a cloud and three sparks fanning out, gone by the time [u] reaches 1. */
+    /**
+     * The sneeze: air and drops that burst from his mouth in a fan, over the arm that flies out with
+     * them, and end in sparks. All of it is gone by the time [u] reaches 1.
+     */
     private fun DrawScope.gust(mouth: Offset, dir: Float, u: Float, size: Float) {
         if (u <= 0f || u >= 1f) return
-        val from = mouth + Offset(dir * 44f, 6f)
-        puff(from + Offset(dir * 60f * u * size, 0f), 21f * size * (1f - u * 0.4f), MoPropWhite.copy(alpha = 0.9f * (1f - u)))
-        for (fan in listOf(-0.35f, 0f, 0.35f)) {
-            val reach = (20f + 85f * ease(u)) * size
-            sparkle(from + Offset(dir * cos(fan) * reach, sin(fan) * reach), 9f * size, 1f, MoSpark.copy(alpha = 1f - u))
+        for (fan in -2..2) {
+            // A little upward, which leaves the arm to be seen, and no steeper, or it goes through his eye.
+            val angle = fan * 0.13f - 0.17f
+            val way = Offset(dir * cos(angle), sin(angle))
+            val reach = (if (fan % 2 == 0) 112f else 90f) * size
+            val lips = mouth + Offset(dir * 5f, 6f) + way * 10f
+            val front = lips + way * (reach * ease(u * 2.4f))
+            limb(lips + way * (reach * ease(u * 2.6f - 0.5f)), front, MoPropWhite.copy(alpha = 1f - u), 6f * size)
+            drawCircle(MoPropSky, 5f * size * (1f - u), front + way * 10f)
+            if (fan % 2 == 0) {
+                val spark = span(u, 0.25f, 1f)
+                sparkle(lips + way * (reach + (4f + 16f * spark) * size), 11f * size * ease(spark * 4f), 1f, MoSpark.copy(alpha = 1f - spark * spark))
+            }
         }
     }
 
     override val sparkles get() = false
 }
 
-/** He winds up for a sneeze in gasps, hangs trembling at the top, and it fizzles into a squeak. */
+/** He winds up for a sneeze in gasps, a tissue ready in one mitten and the other rising, hangs trembling at the top, and it fizzles into a squeak. */
 private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", MoOccasion.Sickly) {
     private const val PERIOD = 6f
     private const val WOUND = 0.6f
     private const val SQUEAK = 0.70f
 
     private fun notches(v: MoVariant) = 2 + v.pick(3, salt = 1)
+
+    private fun tissueSide(v: MoVariant) = if (v.chance(50, salt = 4)) 1f else -1f
 
     // Shifted so that t = 0 is the hold of the second gasp.
     private fun p(t: Float, v: MoVariant) = cycle(t, PERIOD, offset = 0.9f / notches(v))
@@ -203,16 +261,18 @@ private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", Mo
         // A quick gasp and then a hold for every notch, and the lot let out again with the squeak.
         val wound = if (p < WOUND) (floor(x) + ease((x - floor(x)) * 2.5f)) / notches else 1f - ease(span(p, SQUEAK, 0.80f))
         val gasp = if (p < WOUND) bump(x - floor(x), 0f, 0.4f) else 0f
-        val mitten = 1f - ease(span(p, 0.80f, 0.94f))
+        // The mitten stays up after the squeak, still waiting for the rest of it.
+        val mitten = if (p < WOUND) wound else 1f - ease(span(p, 0.80f, 0.94f))
         val squeak = bump(p, SQUEAK, 0.76f)
         val looking = p >= 0.76f && p < 0.92f
         val rear = if (v.chance(50, salt = 3)) 1f else -1f
         val hang = ease(span(p, 0.58f, 0.62f)) * (1f - span(p, 0.69f, 0.71f))
         val figure = MoBodies.of(body)
+        // The tissue comes up beside his mouth with every gasp. It never covers it: the mouth is what
+        // says a sneeze is on its way.
+        val holding = MoArm(Offset(-32f - 14f * wound, figure.mouth.y + 26f - 10f * wound - figure.shoulderY), bend = 0.5f)
         // Out past his silhouette and up to eye height, where a mitten reads against the background.
-        val raised = MoArm(Offset(34f, figure.eyeY - 10f - figure.shoulderY), bend = 0.35f)
-        val risen = mix(MoArm.Down, raised, if (p < WOUND) wound else mitten)
-        val rightRises = v.chance(50, salt = 2)
+        val risen = mix(MoArm.Down, MoArm(Offset(34f, figure.eyeY - 10f - figure.shoulderY), bend = 0.35f), mitten)
 
         val eye = when {
             squeak > 0.05f -> MoEye(shape = MoEyeShape.Shut)
@@ -233,8 +293,8 @@ private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", Mo
                 p < 0.92f -> MoMouth.Flat(width = 12f)
                 else -> MoMouth.Oh(size = 4f)
             },
-            leftArm = if (rightRises) MoArm.Down else risen,
-            rightArm = if (rightRises) risen else MoArm.Down,
+            leftArm = if (tissueSide(v) < 0f) holding else risen,
+            rightArm = if (tissueSide(v) > 0f) holding else risen,
             armsInFront = true,
             sway = moIdle(t, 0.7f).sway * (1f - wound) + rear * (36f * wound - 8f * squeak),
             flare = 20f * wound,
@@ -244,17 +304,20 @@ private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", Mo
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val out = span(p(t, v), SQUEAK, 0.82f)
-        if (out <= 0f || out >= 1f) return
-        if (v.chance(8, salt = 4)) {
-            sparkle(rig.tip + Offset(0f, -10f - 20f * out), 5f, 1f, MoSpark.copy(alpha = 1f - out))
-        } else {
-            puff(rig.mouth + Offset(0f, 18f + 14f * out), 5f + 2f * out, MoPropWhite.copy(alpha = 0.8f * (1f - out)))
-        }
+        // All that comes of it is one tiny puff, and a flutter along the hem.
+        val p = p(t, v)
+        val side = tissueSide(v)
+        tissue(
+            if (side < 0f) rig.leftHand else rig.rightHand,
+            v.of(listOf(MoPropWhite, MoPropSky, MoPropPink), salt = 2),
+            blown = 5f * bump(p, SQUEAK, 0.80f) * wave(t, 0.16f),
+        )
+        grippingMitten(rig, side)
+        puffAway(rig.mouth + Offset(-side * 12f, 8f), rig.mouth + Offset(-side * 38f, 12f), span(p, SQUEAK, 0.82f), size = 7f)
     }
 }
 
-/** A thermometer in the corner of his pout, and he is a flame, so of course it tops out. */
+/** A thermometer in the corner of his pout, and he is a flame, so of course it tops out: the column hits the end and rattles it. */
 private object ThermometerTopsOut : MoAct("sickly_thermometer_tops_out", MoOccasion.Sickly, intensity = MoIntensity.Mild) {
     private const val BREATH = 2.8f
 
@@ -275,8 +338,9 @@ private object ThermometerTopsOut : MoAct("sickly_thermometer_tops_out", MoOccas
         // Both eyes cross down onto the tube, the far one further, until the glance up at the viewer.
         val far = MoEye(gaze = Offset(mix(s * 0.9f, 0f, up), mix(0.9f, -0.3f, up)), lidDrop = 0.25f * (1f - up))
         val near = MoEye(gaze = Offset(mix(s * 0.4f, 0f, up), mix(0.9f, -0.3f, up)), lidDrop = 0.25f * (1f - up))
+        // Some days he steadies it: the mitten carries it from below, where it leaves the scale to be read.
         val figure = MoBodies.of(body)
-        val steady = MoArm(Offset(-50f, figure.mouth.y + 27f - figure.shoulderY), bend = 0.4f)
+        val steady = MoArm(Offset(-44f, figure.mouth.y + 46f - figure.shoulderY), bend = 0.4f)
         val steadies = v.chance(40, salt = 4)
 
         return moIdle(t, energy = 0.7f).copy(
@@ -295,26 +359,30 @@ private object ThermometerTopsOut : MoAct("sickly_thermometer_tops_out", MoOccas
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
-        val from = rig.mouth + Offset(s * 10f, 5f)
-        val to = rig.mouth + Offset(s * 60f, 37f)
-        val along = to - from
         val colour = v.of(listOf(MoPropPink, MoPropOrange, MoPropRed), salt = 2)
+        val (glass, edge) = v.of(listOf(MoPropSilver to MoPropSteel, MoPropMoon to MoPropSand), salt = 3)
         val level = 0.30f + breath(t) * (0.30f + 0.40f * big(t))
-        val bulge = ease((level - 0.9f) / 0.1f)
-        val glass = v.of(listOf(MoPropSilver, MoPropMoon), salt = 3)
-
-        limb(from, to, glass, 14f)
-        // The tube is 59.4 long, so this is its unit normal without a division.
-        val across = Offset(-along.y, along.x) / 59.4f
-        for (mark in listOf(0.35f, 0.55f, 0.75f)) {
-            val at = from + along * mark
-            limb(at - across * 1f, at + across * 6f, MoPropGreyDark, 2.5f)
+        val full = ease((level - 0.9f) / 0.1f)
+        withTransform({
+            translate(rig.mouth.x + s * 7f, rig.mouth.y + 7f)
+            scale(s, 1f, Offset.Zero)
+            rotate(29f + wave(t, 0.09f) * 2f * full, Offset.Zero)
+        }) {
+            // The metal end is in his mouth and the broad end with the scale sticks out. With a
+            // ball out there instead it is a lollipop, and a thin one is a cigarette.
+            limb(Offset(0f, 0f), Offset(16f, 0f), MoPropSteel, 8f)
+            chunk(Offset(46f, 0f), width = 62f, height = 21f, colour = glass, ledge = edge, corner = 9f, drop = 3f)
+            limb(Offset(24f, -4f), Offset(68f, -4f), MoPropCharcoal, 8f)
+            limb(Offset(24f, -4f), Offset(24f + 44f * level, -4f), colour, 5.5f)
+            for (mark in 0..4) limb(Offset(27f + 9.5f * mark, 3.5f), Offset(27f + 9.5f * mark, 6.5f), MoPropGreyDark, 2.2f)
+            // Nothing is let off at the end, or he smokes: it only knocks.
+            for (knock in -1..1) {
+                val angle = knock * 0.75f
+                val way = Offset(cos(angle), sin(angle))
+                val end = Offset(75f, 0f) + way * 7f
+                limb(end, end + way * 8f, colour.copy(alpha = full), 4f)
+            }
         }
-        // The end of the tube is glass until the column reaches it; then it fills and swells.
-        drawCircle(glass, 8.5f, to)
-        limb(from, from + along * level, colour, 6f)
-        if (bulge > 0f) drawCircle(colour, 6f + 5f * bulge, to)
-        if (v.chance(40, salt = 4)) grippingMitten(rig, s)
     }
 }
 
@@ -322,8 +390,8 @@ private object ThermometerTopsOut : MoAct("sickly_thermometer_tops_out", MoOccas
 private object TopShelf : MoAct("sickly_top_shelf", MoOccasion.Sickly) {
     private const val PERIOD = 5.6f
 
-    // Even his best hop leaves daylight between his mitten and the shelf brackets.
-    private const val SHELF_Y = 179f
+    /** As high as the tip of his flame, so it is out of reach at a glance and not only by a hop. */
+    private const val SHELF_Y = 86f
 
     private fun p(t: Float) = cycle(t, PERIOD, offset = 0.07f)
 
@@ -374,23 +442,25 @@ private object TopShelf : MoAct("sickly_top_shelf", MoOccasion.Sickly) {
         )
     }
 
-    override fun DrawScope.world(t: Float, v: MoVariant) {
+    override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) {
         val s = side(v)
-        val x = CENTRE + s * 128f
-        val (colour, dark) = v.of(
+        val x = CENTRE + s * 127f
+        val colours = v.of(
             listOf(MoPropTeal to MoPropTealDark, MoPropSky to MoPropBlueDark, MoPropPink to MoPropPinkDark),
             salt = 2,
         )
-        for (bracket in listOf(-18f, 18f)) {
-            shape(MoPropWoodDark, x + bracket - 6f to SHELF_Y + 6f, x + bracket + 6f to SHELF_Y + 6f, x + bracket to SHELF_Y + 20f)
-        }
-        chunk(Offset(x, SHELF_Y), 58f, 12f, MoPropWood, MoPropWoodDark)
+        // The board comes in from the edge of the picture, where its wall is. One that ends in the
+        // open floats.
+        val wall = if (s < 0f) picture.left else picture.right
+        val end = x - s * 27f
+        val left = min(wall, end)
+        val length = abs(wall - end)
+        shape(MoPropWoodDark, wall - s * 3f to SHELF_Y + 10f, wall - s * 3f to SHELF_Y + 34f, x - s * 6f to SHELF_Y + 10f)
+        drawRect(MoPropWoodDark, Offset(left, SHELF_Y), Size(length, 13f))
+        drawRect(MoPropWood, Offset(left, SHELF_Y), Size(length, 8f))
         // It rocks in the warm draught that rises from him, most while he is right under it.
-        rotate(wave(t, 0.4f) * 2f * reach(p(t)), Offset(x, SHELF_Y - 8f)) {
-            chunk(Offset(x, SHELF_Y - 28f), 30f, 38f, colour, dark)
-            block(Offset(x, SHELF_Y - 26f), 30f, 10f, MoPropCream, corner = 0f)
-            block(Offset(x, SHELF_Y - 53f), 22f, 10f, MoPropWhite)
-        }
+        val foot = Offset(x, SHELF_Y)
+        rotate(wave(t, 0.4f) * 2f * reach(p(t)), foot) { medicineBottle(foot, colours, size = 1.1f) }
     }
 
     // Blazing's sparkles would sit on the shelf and the bottle.
@@ -423,7 +493,8 @@ private object SicklyBraveFace : MoAct("sickly_brave_face", MoOccasion.Sickly) {
             gaze = Offset(drift * 0.6f, 0.6f) * wilt + Offset(0f, -0.2f) * noticing,
         )
         val hip = mix(MoArm.Down, MoArm.Hip, b)
-        val limpWave = mix(MoArm.Down, MoArm(Offset(40f, -30f + wave(t, 0.5f) * 6f), bend = 0.5f), b)
+        // As high as his eyes and swinging: any lower it is a fist held out.
+        val greeting = mix(MoArm.Down, MoArm(Offset(33f + wave(t + 0.1f, 0.6f) * 10f, -50f), bend = 0.4f), b)
 
         return moIdle(t, energy = 0.6f).copy(
             palette = MoPalettes.Queasy,
@@ -440,7 +511,7 @@ private object SicklyBraveFace : MoAct("sickly_brave_face", MoOccasion.Sickly) {
                 }
             },
             leftArm = hip,
-            rightArm = if (v.chance(50, salt = 4)) limpWave else hip,
+            rightArm = if (v.chance(50, salt = 4)) greeting else hip,
             // Wilted, the tip curls over; brave, it stands straight and only the idle sway is left.
             // Wilted keeps a share of it, and his breath: a flame that holds perfectly still for
             // two seconds looks like a frozen frame, not like Mo.
