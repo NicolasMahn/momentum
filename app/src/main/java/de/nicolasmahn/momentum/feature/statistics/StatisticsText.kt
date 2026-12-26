@@ -23,26 +23,23 @@ import kotlin.math.roundToInt
 internal data class StatisticsAnswer(val value: UiText, val line: UiText? = null)
 
 /** What a frequency counts: days something was done on, or every time it was. */
-internal enum class FrequencyWords(@param:PluralsRes val inAll: Int, @param:PluralsRes val aWeek: Int, @param:PluralsRes val thisWeek: Int, @param:PluralsRes val soFar: Int) {
-    Days(R.plurals.statistics_days, R.plurals.statistics_days_a_week, R.plurals.statistics_days_this_week, R.plurals.statistics_days_so_far),
-    Times(R.plurals.statistics_times, R.plurals.statistics_times_a_week, R.plurals.statistics_times_this_week, R.plurals.statistics_times_so_far),
+internal enum class FrequencyWords(@param:PluralsRes val inAll: Int, @param:PluralsRes val aWeek: Int, @param:PluralsRes val thisWeek: Int) {
+    Days(R.plurals.statistics_days, R.plurals.statistics_days_a_week, R.plurals.statistics_days_this_week),
+    Times(R.plurals.statistics_times, R.plurals.statistics_times_a_week, R.plurals.statistics_times_this_week),
 }
 
 /**
- * "3.7 days a week", and "4 days so far this week"; while only the week under way holds any, that
- * week alone. What happens less than once a week is told by how often it was: a third of a time is
- * no answer.
+ * "3.7 days a week"; while only the week under way holds any, that week. What happens less than
+ * once a week is told by how often it was: a third of a time is no answer. How this week goes
+ * stands in the chart or the calendar under it.
  */
 internal fun WeeklyFrequency.answer(words: FrequencyWords, range: StatisticsRange): StatisticsAnswer {
     return when (total) {
         0 -> StatisticsAnswer(nothingIn(range))
         thisWeek -> StatisticsAnswer(pluralText(words.thisWeek, thisWeek))
-        else -> StatisticsAnswer(aWeek?.let { perWeek(it, words) } ?: pluralText(words.inAll, total), soFar(thisWeek) { pluralText(words.soFar, it) })
+        else -> StatisticsAnswer(aWeek?.let { perWeek(it, words) } ?: pluralText(words.inAll, total))
     }
 }
-
-/** What the week under way holds, which on its first days is often nothing yet. */
-private fun soFar(thisWeek: Int, words: (Int) -> UiText): UiText = if (thisWeek > 0) words(thisWeek) else uiText(R.string.statistics_nothing_this_week)
 
 /** An average in words, or null for one below a single time. */
 internal fun perWeek(average: Double, words: FrequencyWords): UiText? = tenths(average).takeIf { it >= 1 }?.let { shown ->
@@ -54,22 +51,17 @@ internal fun nothingIn(range: StatisticsRange): UiText = uiText(R.string.statist
 
 internal fun daysOf(days: DaysOf): UiText = pluralText(R.plurals.statistics_days_of, days.of, days.days, days.of)
 
-/** "24 of 26 days", with the settled days of this week, or how far the week under way is for a weekly amount. */
-internal fun FeatureConsistency.answer(line: UiText? = null): StatisticsAnswer = when {
-    countedSoFar == 0 -> StatisticsAnswer(uiText(R.string.statistics_nothing_yet))
-    else -> StatisticsAnswer(daysOf(DaysOf(keptSoFar, countedSoFar)), line)
-}
+/** "24 of 26 days", with the settled days of this week. A page that does not name what the days are about says it in [words]. */
+internal fun FeatureConsistency.answer(@PluralsRes words: Int = R.plurals.statistics_days_of): StatisticsAnswer =
+    StatisticsAnswer(if (countedSoFar == 0) uiText(R.string.statistics_nothing_yet) else pluralText(words, countedSoFar, keptSoFar, countedSoFar))
 
-/** "2 h 10 min a week", and "45 min so far this week", by the same rules as a frequency. */
+/** "2 h 10 min a week", by the same rules as a frequency. */
 internal fun TimerStatistics.answer(range: StatisticsRange): StatisticsAnswer {
     val average = aWeek?.roundToInt()?.takeIf { it > 0 }
     return when (total) {
         0 -> StatisticsAnswer(nothingIn(range))
         thisWeek -> StatisticsAnswer(uiText(R.string.statistics_duration_this_week, durationText(thisWeek)))
-        else -> StatisticsAnswer(
-            average?.let { uiText(R.string.statistics_duration_a_week, durationText(it)) } ?: durationText(total),
-            soFar(thisWeek) { uiText(R.string.statistics_duration_so_far, durationText(it)) },
-        )
+        else -> StatisticsAnswer(average?.let { uiText(R.string.statistics_duration_a_week, durationText(it)) } ?: durationText(total))
     }
 }
 

@@ -49,6 +49,8 @@ internal data class ChecklistStatistics(
 
 /** One item of a checklist, at one of its checkpoints where it has several: how often it was done of how often it was due. */
 internal data class ChecklistItemDays(
+    /** The item and its checkpoint: two items may share a name. */
+    val id: String,
     val item: String,
     val checkpoint: String?,
     /** The days it was due, each with whether it was done. */
@@ -110,6 +112,7 @@ internal fun AppState.checklistStatistics(
     val items = places.entries
         .map { (place, days) ->
             place.itemId to ChecklistItemDays(
+                id = listOfNotNull(place.itemId, place.checkpointId).joinToString("/"),
                 item = checklist.items.first { it.id == place.itemId }.label,
                 checkpoint = checklist.checkpoints.firstOrNull { it.id == place.checkpointId }?.label?.takeIf { several.getValue(place.itemId) > 1 },
                 days = days,

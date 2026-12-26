@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.ui.LocalViewColors
 import de.nicolasmahn.momentum.core.ui.MomentumCard
@@ -53,13 +54,19 @@ internal fun RangeChoice(range: StatisticsRange, onRangeChange: (StatisticsRange
     }
 }
 
+/** What a page answers, large, and the line that puts it in place, if it needs one: one element for TalkBack. */
+@Composable
+internal fun AnswerHeadline(answer: StatisticsAnswer) = Answer(answer, Modifier.testTag("statistics_answer"))
+
 /**
- * What a page answers, large, and the line that puts it in place: one element for TalkBack. While
- * a bar or point is [touched] it says that one instead, in the room the page's own answer takes.
+ * The headline over a chart. While one of its bars or points is [touched] it says that one, in the
+ * room both take, so the chart under it stays where the finger is.
  */
 @Composable
-internal fun AnswerHeadline(answer: StatisticsAnswer, touched: StatisticsAnswer? = null) {
+internal fun AnswerHeadline(answer: StatisticsAnswer, touched: StatisticsAnswer?) {
     Box {
+        // One line of each, for whichever of the two has none.
+        Answer(StatisticsAnswer(UiText.Verbatim(""), UiText.Verbatim("")), Modifier.clearAndSetSemantics { })
         Answer(answer, if (touched == null) Modifier.testTag("statistics_answer") else Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { })
         if (touched != null) Answer(touched, Modifier.testTag("statistics_answer"))
     }

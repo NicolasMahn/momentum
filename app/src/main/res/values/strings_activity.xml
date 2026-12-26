@@ -278,6 +278,8 @@
     </plurals>
     <!-- In place of the sets of an exercise a workout went without. -->
     <string name="activity_exercise_skipped">Skipped</string>
+    <!-- An action TalkBack offers on the chart of the last workouts. %s: the date of one, for example "8 Dec". -->
+    <string name="activity_workout_compare">Compare with %s</string>
     <plurals name="activity_workouts_since">
         <item quantity="one">%1$d workout since %2$s</item>
         <item quantity="other">%1$d workouts since %2$s</item>

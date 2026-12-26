@@ -138,8 +138,8 @@ private fun MeasurementHistoryWindow.recordedDayNearest(dateKey: String): String
     return recordedDays.minBy { abs(it.dayIndex - touched) }.dateKey
 }
 
-/** Every value, or a trend over a few days, a week or two; the view's own trend is one of them. */
-private fun trendChoices(own: Int): List<Int> = listOf(1, 3, 7, 14, own).distinct().sorted()
+/** Every value, or a trend over a few days or two weeks; the view's own trend is one of them. */
+private fun trendChoices(own: Int): List<Int> = listOf(1, 3, 6, 14, own).distinct().sorted()
 
 /** How far ahead is worth guessing: a few days say nothing new, and a year ahead nobody knows. */
 private val StatisticsRange.daysAhead: Int
@@ -162,9 +162,9 @@ internal fun ChecklistPage(
 ) {
     val checklist = remember(state.checklistDays, view, period.window, daysOff, firstDay) { state.checklistStatistics(view, period.window, period.today, daysOff, firstDay) }
     val logsMisses = remember(view, period.window, daysOff) { view.logsMissesIn(period.window, daysOff) }
-    // By name, so another range keeps the item while its place in the order moves.
+    // By its ID, so another range keeps the item while its place in the order moves.
     var chosen by rememberSaveable(view.id) { mutableStateOf<String?>(null) }
-    val item = checklist.items.firstOrNull { it.name == chosen }
+    val item = checklist.items.firstOrNull { it.id == chosen }
     val whole = DaysOf(consistency.keptSoFar, consistency.countedSoFar)
     val wholeName = stringResource(if (logsMisses) R.string.statistics_nothing_missed else R.string.statistics_everything_done)
     StatisticsPanes(
@@ -190,7 +190,7 @@ internal fun ChecklistPage(
                             count = one.count.resolve(),
                             share = one.done.share,
                             selected = one == item || checklist.items.size == 1,
-                            onClick = { chosen = one.name },
+                            onClick = { chosen = one.id },
                             testTag = "statistics_item_$index",
                         )
                     }
@@ -270,11 +270,7 @@ internal fun QuestionsPage(state: AppState, view: QuestionsConfiguration, consis
         testTag = "statistics_page_questions",
         choice = choice,
         leading = {
-            AnswerHeadline(
-                if (consistency.countedSoFar == 0) consistency.answer() else StatisticsAnswer(
-                    pluralText(R.plurals.statistics_answered_on, consistency.countedSoFar, consistency.keptSoFar, consistency.countedSoFar),
-                ),
-            )
+            AnswerHeadline(consistency.answer(R.plurals.statistics_answered_on))
         },
     ) {
         view.questions.zip(words.questions).forEach { (question, asked) ->
@@ -419,7 +415,7 @@ internal fun PlainPage(contribution: TrackerStatisticsContribution, consistency:
     StatisticsPanes(
         testTag = "statistics_page_plain",
         choice = choice,
-        leading = { AnswerHeadline(consistency.answer(uiText(R.string.statistics_kept))) },
+        leading = { AnswerHeadline(consistency.answer(R.plurals.statistics_kept_on)) },
     ) {
         if (recorded.isNotEmpty()) RecordedDays(recorded, period)
     }

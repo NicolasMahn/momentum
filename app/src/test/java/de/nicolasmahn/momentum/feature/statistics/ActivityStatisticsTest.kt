@@ -100,16 +100,16 @@ class ActivityStatisticsTest {
     fun theExerciseLeftOutMostIsNamedOnceItWasMoreThanOneTime() {
         val set = listOf(LoggedSet(40.0, 8.0))
         val workouts = listOf(
-            workout("2026-10-01", "bench_press" to set, "leg_raises" to emptyList()),
-            workout("2026-12-01", "bench_press" to set, "leg_raises" to emptyList()),
-            workout("2026-12-08", "bench_press" to emptyList(), "leg_raises" to set),
-            workout("2026-12-15", "bench_press" to set, "leg_raises" to emptyList()),
+            workout("2026-10-01", "bench_press" to set, "row" to emptyList()),
+            workout("2026-12-01", "bench_press" to set, "row" to emptyList()),
+            workout("2026-12-08", "bench_press" to emptyList(), "row" to set),
+            workout("2026-12-15", "bench_press" to set, "row" to emptyList()),
         )
         fun gym(sessions: List<WorkoutSession>) = AppState(sessions = sessions).withActivity().oneActivityStatistics(GymActivityId, window)
 
         val statistics = gym(workouts)
-        assertEquals(mapOf("bench_press" to DaysOf(1, 3), "leg_raises" to DaysOf(2, 3)), statistics.exercises.associate { it.exerciseId to it.skipped })
-        assertEquals("leg_raises", statistics.mostSkipped?.exerciseId)
+        assertEquals(mapOf("bench_press" to DaysOf(1, 3), "row" to DaysOf(2, 3)), statistics.exercises.associate { it.exerciseId to it.skipped })
+        assertEquals("row", statistics.mostSkipped?.exerciseId)
         assertNull(gym(workouts.dropLast(1)).mostSkipped)
     }
 
@@ -144,7 +144,7 @@ class ActivityStatisticsTest {
 
         assertEquals(StatisticsAnswer(pluralText(R.plurals.statistics_times_this_week, 2)), answer("2026-06-02", "2026-12-21", "2026-12-23"))
         assertEquals(
-            StatisticsAnswer(pluralText(R.plurals.statistics_times, 2), pluralText(R.plurals.statistics_times_so_far, 1)),
+            StatisticsAnswer(pluralText(R.plurals.statistics_times, 2)),
             answer("2026-01-06", "2026-12-21", range = StatisticsRange.Year),
         )
         assertEquals(StatisticsAnswer(nothingIn(StatisticsRange.FourWeeks)), answer("2026-06-02"))

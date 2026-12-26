@@ -40,7 +40,7 @@ class TimerStatisticsTest {
         assertEquals(3, row.counted)
         assertEquals(3, row.kept)
         assertEquals(listOf(1f, 1f, 1f, 1f), row.weeks.map { it.fill.takeIf { _ -> it.started } })
-        assertEquals("2 h 20 min a week" to "2 h 20 min so far this week", answerOf(mondays.flatMap { listOf(log(it, 70), log(it.plusDays(1), 70)) }))
+        assertEquals("2 h 20 min a week", answerOf(mondays.flatMap { listOf(log(it, 70), log(it.plusDays(1), 70)) }))
     }
 
     @Test
@@ -65,7 +65,7 @@ class TimerStatisticsTest {
         assertEquals(listOf(null, null, 1f, 0.25f), row.weeks.map { it.fill.takeIf { _ -> it.started } })
         assertEquals(1, row.counted)
         assertEquals(WeekMinutes(15, 60), row.weeks.last().minutes)
-        assertEquals("1 h a week" to "15 min so far this week", answerOf(listOf(log("2026-09-07", 60), log("2026-09-14", 15))))
+        assertEquals("1 h a week", answerOf(listOf(log("2026-09-07", 60), log("2026-09-14", 15))))
         assertTrue(row.weeks.last().running)
     }
 
@@ -75,7 +75,7 @@ class TimerStatisticsTest {
         val row = rowOf(listOf(log("2026-09-15", 45)))
 
         assertEquals(0, row.counted)
-        assertEquals("45 min this week" to null, answerOf(listOf(log("2026-09-15", 45))))
+        assertEquals("45 min this week", answerOf(listOf(log("2026-09-15", 45))))
     }
 
     @Test
@@ -121,17 +121,16 @@ class TimerStatisticsTest {
     /** Weeks without any would average to nothing beside a week that holds some. */
     @Test
     fun `after weeks without any only this week is told`() {
-        assertEquals("45 min this week" to null, answerOf(listOf(log("2026-06-02", 30), log("2026-09-15", 45))))
+        assertEquals("45 min this week", answerOf(listOf(log("2026-06-02", 30), log("2026-09-15", 45))))
     }
 
     private fun rowOf(logs: List<TimeLog>, daysOff: HolidaySchedule = HolidaySchedule()): FeatureConsistency =
         statisticsSummary(AppState(time = listOf(timer), timeLogs = logs), Today, StatisticsRange.FourWeeks, daysOff = daysOff)
             .consistency.single()
 
-    /** The number the timer's page leads with, and the line under it. */
-    private fun answerOf(logs: List<TimeLog>): Pair<String, String?> =
-        AppState(time = listOf(timer), timeLogs = logs).timerStatistics(timer, calendarWeeksWindow(Today, 4), HolidaySchedule()).answer(StatisticsRange.FourWeeks)
-            .let { it.value.text() to it.line?.text() }
+    /** The number the timer's page leads with. */
+    private fun answerOf(logs: List<TimeLog>): String =
+        AppState(time = listOf(timer), timeLogs = logs).timerStatistics(timer, calendarWeeksWindow(Today, 4), HolidaySchedule()).answer(StatisticsRange.FourWeeks).value.text()
 
     private fun log(date: LocalDate, minutes: Int) = log(date.toString(), minutes)
 

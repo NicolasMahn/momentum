@@ -30,15 +30,6 @@
         <item quantity="one">%d-mal diese Woche</item>
         <item quantity="other">%d-mal diese Woche</item>
     </plurals>
-    <!-- Under an average of the weeks before: the week that is not over. -->
-    <plurals name="statistics_days_so_far">
-        <item quantity="one">Diese Woche bisher %d Tag</item>
-        <item quantity="other">Diese Woche bisher %d Tage</item>
-    </plurals>
-    <plurals name="statistics_times_so_far">
-        <item quantity="one">Diese Woche bisher %d-mal</item>
-        <item quantity="other">Diese Woche bisher %d-mal</item>
-    </plurals>
     <plurals name="statistics_times">
         <item quantity="one">%d-mal</item>
         <item quantity="other">%d-mal</item>
@@ -114,7 +105,10 @@
     <string name="statistics_everything_done">Alles erledigt</string>
     <!-- The same for a checklist that logs its misses. -->
     <string name="statistics_nothing_missed">Nichts verpasst</string>
-    <string name="statistics_kept">geschafft</string>
+    <plurals name="statistics_kept_on">
+        <item quantity="one">%1$d von %2$d Tag geschafft</item>
+        <item quantity="other">%1$d von %2$d Tagen geschafft</item>
+    </plurals>
     <!-- An item that logs only misses, in place of the days it was done. -->
     <plurals name="statistics_missed_on">
         <item quantity="one">an %1$d von %2$d Tag verpasst</item>
@@ -123,7 +117,6 @@
     <!-- %s: an average time, for example "2 h 10 min". -->
     <string name="statistics_duration_a_week">%s pro Woche</string>
     <string name="statistics_duration_this_week">%s diese Woche</string>
-    <string name="statistics_duration_so_far">Diese Woche bisher %s</string>
     <plurals name="statistics_weeks_at_goal">
         <item quantity="one">Ziel in %1$d von %2$d Woche erreicht</item>
         <item quantity="other">Ziel in %1$d von %2$d Wochen erreicht</item>

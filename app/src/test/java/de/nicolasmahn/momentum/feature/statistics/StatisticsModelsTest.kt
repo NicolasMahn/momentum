@@ -344,7 +344,6 @@ class StatisticsModelsTest {
 
         // One day begun on a Friday, two, and a week without: three weeks, and none of the ten before them.
         assertEquals("1 day a week", answer.value.text())
-        assertEquals("1 day so far this week", answer.line!!.text())
     }
 
     /**

@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
@@ -126,15 +128,20 @@ internal fun WorkoutPage(
 @Composable
 private fun RecentWorkouts(history: WorkoutHistory, recent: List<WorkoutSession>, picked: Int?, onPick: (Int?) -> Unit) {
     val exercises = recent.map { history.exercisesOf(it) }
+    val other = picked ?: (recent.lastIndex - 1)
+    // The chart is one element for TalkBack, so what a finger picks on it is a named action there.
+    val comparisons = recent.indices.filter { it != other && it != recent.lastIndex }.reversed().map { index ->
+        CustomAccessibilityAction(stringResource(R.string.activity_workout_compare, dateText(recent[index].dateKey, DateStyle.DayMonth).resolve())) { onPick(index); true }
+    }
     val axis = axisNumbers(0.0, exercises.maxOf { it.size }.toDouble(), countingSteps(1.0))
     BarChart(
         values = exercises.map { all -> all.count { !it.skipped }.toDouble() },
         axis = axis.map { AxisNumber(it, it.roundToInt().toString()) },
         dates = recent.mapIndexed { index, session -> AxisDate(barPlace(index, recent.size), dateText(session.dateKey, DateStyle.DayMonth).resolve()) },
         description = recent.indices.reversed().map { listOf(dateText(recent[it].dateKey, DateStyle.DayMonth), exercises[it].countText()).joinedBy(": ") }.joinedBy(", ").resolve(),
-        selected = picked ?: (recent.lastIndex - 1),
+        selected = other,
         onSelect = onPick,
-        modifier = Modifier.testTag("workout_recent"),
+        modifier = Modifier.testTag("workout_recent").semantics { customActions = comparisons },
         height = RecentChartHeight,
         kept = recent.lastIndex,
     )
