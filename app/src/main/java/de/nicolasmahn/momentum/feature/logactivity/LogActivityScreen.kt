@@ -377,12 +377,14 @@ internal fun ActivityLogScreen(
         val result = recordRoute(state, finished, dateKey)
         if (result is RecordActivityResult.Success && onStateChange(result.state)) {
             recorder.clear()
-            routeMessage = null
+            // Without a route there is no page to open: the day shows the entry, and the card why it has no more.
+            val hasRoute = result.entry.route != null
+            routeMessage = if (hasRoute) null else R.string.activity_route_none_recorded
             // What was recorded is shown at once, unless a session opened before it still waits
             // under the panel: leaving would close it.
             if (openDay == null) {
                 selectedDateKey = dateKey
-                finishedEntryId = result.entry.id
+                if (hasRoute) finishedEntryId = result.entry.id
             }
         } else {
             // Kept, paused, so nothing of the run is lost: Finish can be tried again, or the recording discarded.

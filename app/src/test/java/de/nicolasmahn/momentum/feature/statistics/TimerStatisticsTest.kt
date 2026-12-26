@@ -108,13 +108,29 @@ class TimerStatisticsTest {
         assertEquals(WeekConsistency(kept = 1, counted = 1, fill = 1f, minutes = WeekMinutes(55, 52)), week)
     }
 
+    /** The line over the bars is what each week was judged against, so weeks asked differently have none. */
+    @Test
+    fun `the goal line is what every week asked`() {
+        val state = AppState(time = listOf(timer), timeLogs = listOf(log("2026-08-24", 45)))
+        val window = calendarWeeksWindow(Today, 4)
+        assertEquals(60, state.timerStatistics(timer, window, HolidaySchedule()).goal)
+        val sick = HolidaySchedule().withSickDays(DayRange(LocalDate.parse("2026-09-08"), LocalDate.parse("2026-09-09")))
+        assertNull(state.timerStatistics(timer, window, sick).goal)
+    }
+
+    /** Weeks without any would average to nothing beside a week that holds some. */
+    @Test
+    fun `after weeks without any only this week is told`() {
+        assertEquals("45 min this week" to null, answerOf(listOf(log("2026-06-02", 30), log("2026-09-15", 45))))
+    }
+
     private fun rowOf(logs: List<TimeLog>, daysOff: HolidaySchedule = HolidaySchedule()): FeatureConsistency =
         statisticsSummary(AppState(time = listOf(timer), timeLogs = logs), Today, StatisticsRange.FourWeeks, daysOff = daysOff)
             .consistency.single()
 
     /** The number the timer's page leads with, and the line under it. */
     private fun answerOf(logs: List<TimeLog>): Pair<String, String?> =
-        AppState(time = listOf(timer), timeLogs = logs).timerStatistics(timer, calendarWeeksWindow(Today, 4)).answer(StatisticsRange.FourWeeks)
+        AppState(time = listOf(timer), timeLogs = logs).timerStatistics(timer, calendarWeeksWindow(Today, 4), HolidaySchedule()).answer(StatisticsRange.FourWeeks)
             .let { it.value.text() to it.line?.text() }
 
     private fun log(date: LocalDate, minutes: Int) = log(date.toString(), minutes)

@@ -48,8 +48,8 @@ internal data class SubstanceStatistics(
  */
 internal fun AppState.substanceStatistics(window: CalendarWeeksWindow): SubstanceStatistics {
     val awayFrom = substances.trackedSubstances.filter { substances.isStayingAway(it.id) }
-    val only = awayFrom.takeIf { it.isNotEmpty() && it.size < substances.trackedSubstances.size }
-    val counted = only?.mapTo(mutableSetOf()) { it.id }
+    // By ID even where these are all that are tracked: the log may still hold one tracked before.
+    val counted = awayFrom.takeIf { it.isNotEmpty() }?.mapTo(mutableSetOf()) { it.id }
     val used = substanceLogs.filter { counted == null || it.substanceId in counted }.mapTo(mutableSetOf()) { it.dateKey }
     val logged = substanceLogs.mapTo(mutableSetOf()) { it.dateKey } + substanceNoneDays.map { it.dateKey }
     val first = logged.filter(::isValidDateKey).minOrNull()
@@ -73,7 +73,7 @@ internal fun AppState.substanceStatistics(window: CalendarWeeksWindow): Substanc
                 upcoming = !happened,
             )
         },
-        only = only,
+        only = awayFrom.takeIf { it.isNotEmpty() && it.size < substances.trackedSubstances.size },
         uses = substances.trackedSubstances.map { substance ->
             val own = substanceLogs.filter { it.substanceId == substance.id }.mapTo(mutableSetOf()) { it.dateKey }
             SubstanceUse(

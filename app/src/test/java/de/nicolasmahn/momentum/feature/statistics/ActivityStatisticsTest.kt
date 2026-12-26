@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.feature.statistics
 
+import de.nicolasmahn.momentum.R
+import de.nicolasmahn.momentum.core.text.pluralText
 import de.nicolasmahn.momentum.core.time.calendarWeeksWindow
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
@@ -98,6 +100,42 @@ class ActivityStatisticsTest {
         assertNull(first.change)
         // An exercise not done in the range is not in it.
         assertTrue(progress(workout("2026-10-01", "bench_press" to listOf(LoggedSet(40.0, 8.0)))).isEmpty())
+    }
+
+    /** A warm-up nobody wrote a weight for says nothing about the heaviest set, and was a workout all the same. */
+    @Test
+    fun aWorkoutWithoutAWeightIsListedThoughItSaysNothingOfTheHeaviest() {
+        val bench = progress(
+            workout("2026-12-01", "bench_press" to listOf(LoggedSet(45.0, 6.0))),
+            workout("2026-12-08", "bench_press" to listOf(LoggedSet(null, 15.0))),
+            workout("2026-12-22", "bench_press" to listOf(LoggedSet(50.0, 5.0))),
+        ).single()
+
+        assertEquals(listOf(45.0, 50.0), bench.workouts.map(bench::valueOf))
+        assertEquals(listOf("2026-12-01", "2026-12-08", "2026-12-22"), bench.all.map { it.dateKey })
+    }
+
+    /** The list of recordings is reached through its activity, so the activity stays while there are any. */
+    @Test
+    fun anActivityWithOldRecordingsKeepsItsPlace() {
+        val old = listOf(run("recorded", "2026-06-02", 1, kilometers = 5.0))
+        val summary = activitySummary(AppState(activityEntries = old).withActivity(), window)
+        assertEquals(listOf(JoggingActivityId to 0), summary.kinds.map { it.kind.activityId to it.frequency.total })
+        assertTrue(activitySummary(AppState(activityEntries = listOf(run("plain", "2026-06-02", 1))).withActivity(), window).kinds.isEmpty())
+    }
+
+    /** After weeks without any, or over a year with only a few, an average would say none. */
+    @Test
+    fun anAverageThatWouldReadAsNoneIsNotTold() {
+        fun answer(vararg days: String, range: StatisticsRange = StatisticsRange.FourWeeks): StatisticsAnswer =
+            weeklyFrequency(days.toList(), calendarWeeksWindow(today, range.weekCount)).answer(FrequencyWords.Times, range)
+
+        assertEquals(StatisticsAnswer(pluralText(R.plurals.statistics_times_this_week, 2)), answer("2026-06-02", "2026-12-21", "2026-12-23"))
+        assertEquals(
+            StatisticsAnswer(pluralText(R.plurals.statistics_times, 2), pluralText(R.plurals.statistics_times_so_far, 1)),
+            answer("2026-01-06", "2026-12-21", range = StatisticsRange.Year),
+        )
+        assertEquals(StatisticsAnswer(nothingIn(StatisticsRange.FourWeeks)), answer("2026-06-02"))
     }
 
     private fun progress(vararg sessions: WorkoutSession) = AppState(sessions = sessions.toList()).withActivity().exerciseProgress(GymActivityId, window)

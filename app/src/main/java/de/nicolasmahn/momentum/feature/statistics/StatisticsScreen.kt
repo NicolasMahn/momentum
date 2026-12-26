@@ -90,7 +90,7 @@ internal fun StatisticsScreen(
     val summary = remember(state, todayKey, featureVisibility, streak, statisticsContributions, observations, daysOff) {
         statisticsSummary(state, todayKey, ListRange, featureVisibility, streak?.history, statisticsContributions, observations, daysOff)
     }
-    val answers = listAnswers(state, summary, todayKey, featureVisibility)
+    val answers = listAnswers(state, summary, todayKey, featureVisibility, daysOff)
     val order = views ?: (listOf(ActivityTrackerRef) + summary.consistency.map { it.ref } + SubstancesTrackerRef)
     val reveal = rememberReveal(Unit)
 
@@ -159,11 +159,12 @@ private fun listAnswers(
     summary: StatisticsSummary,
     todayKey: String,
     visibility: FeatureVisibilitySettings,
+    daysOff: HolidaySchedule,
 ): Map<TrackerRef, ListAnswer> {
     val today = LocalDate.parse(todayKey)
     val window = remember(todayKey) { calendarWeeksWindow(todayKey, ListRange.weekCount) }
     val substances = remember(state.substanceLogs, state.substanceNoneDays, state.substances, window) { state.substanceStatistics(window) }
-    val timers = remember(state.timeLogs, state.time, window) { state.time.associate { it.ref.trackerRef to state.timerStatistics(it, window) } }
+    val timers = remember(state.timeLogs, state.time, window, daysOff) { state.time.associate { it.ref.trackerRef to state.timerStatistics(it, window, daysOff) } }
     val measurements = summary.measurements.associateBy { it.configuration.ref.trackerRef }
     val identityOf = LocalTrackerIdentity.current
     return buildMap {
@@ -184,13 +185,15 @@ private fun listAnswers(
                 label = UiText.Verbatim(row.label),
                 identity = identityOf(row.ref),
                 value = when {
+                    // An older value under "the last 4 weeks" would read as one of them.
+                    measurement != null && measurement.last != null && !measurement.loggedInRange -> nothingIn(ListRange)
                     measurement != null -> measurement.answer(measurement.configuration.words(), today).value
                     timer != null -> timer.answer(ListRange).value
                     else -> row.answer().value
                 },
                 picture = { colors, size ->
                     when {
-                        measurement != null -> MiniLine(measurement.window.trendPoints.map { it.value }, colors, size)
+                        measurement != null -> MiniLine(if (measurement.loggedInRange) measurement.window.trendPoints.map { it.value } else emptyList(), colors, size)
                         timer != null -> MiniBars(timer.weeks.map { it.amount.toDouble() }, colors, size)
                         else -> WeekBars(row.weeks, colors, reveal = { 1f }, modifier = size)
                     }

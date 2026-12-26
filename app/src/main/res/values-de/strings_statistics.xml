@@ -79,6 +79,8 @@
     <string name="statistics_same_as_on">Gleich wie am %s</string>
     <!-- An exercise done only once. %s: when. -->
     <string name="statistics_once_on">Einmal, am %s</string>
+    <!-- Under a measurement not logged in the range. %s: the day of the value shown. -->
+    <string name="statistics_last_logged_on">Zuletzt am %s erfasst</string>
     <string name="statistics_trend">Die Linie ist der Trend, die Punkte sind deine Einträge.</string>
     <!-- %1$d of %2$d: days that hold a record, of those since the first. -->
     <plurals name="statistics_logged_on">
@@ -91,9 +93,11 @@
     </plurals>
     <!-- Under "21 of 26 days", for a checklist and for questions. -->
     <string name="statistics_everything_done">alles erledigt</string>
+    <!-- The same for a checklist that logs its misses. -->
+    <string name="statistics_nothing_missed">nichts verpasst</string>
     <string name="statistics_answered">beantwortet</string>
     <string name="statistics_kept">geschafft</string>
-    <string name="statistics_week_bars">Ein Balken für jede Woche. Ein voller Balken heißt: jeden Tag.</string>
+    <string name="statistics_week_bars">Ein Balken für jede Woche. Ein voller Balken heißt: jeden Tag, der zählte.</string>
     <!-- An item that logs only misses, in place of the days it was done. -->
     <plurals name="statistics_missed_on">
         <item quantity="one">an %1$d von %2$d Tag verpasst</item>

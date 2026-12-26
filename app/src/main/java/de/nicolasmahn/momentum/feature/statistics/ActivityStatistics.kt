@@ -89,7 +89,9 @@ internal data class ExerciseWorkout(val dateKey: String, val sets: List<LoggedSe
 internal data class ExerciseProgress(
     val exerciseId: String,
     val label: String,
-    /** The workouts of the range that say that number, oldest first; at least one. */
+    /** Every workout of the range it was done in, oldest first, one whose sets kept no weight too. */
+    val all: List<ExerciseWorkout>,
+    /** Those of them that say that number; at least one. */
     val workouts: List<ExerciseWorkout>,
     /** The last such workout before the range, which a single one inside it is compared with. */
     private val before: ExerciseWorkout?,
@@ -124,6 +126,7 @@ internal fun AppState.exerciseProgress(activityId: String, window: CalendarWeeks
             ExerciseProgress(
                 exerciseId = exerciseId,
                 label = routine?.exerciseLabel(exerciseId, recordedName) ?: recordedName,
+                all = shown,
                 workouts = inRange,
                 before = telling.lastOrNull { it.dateKey < start },
                 byWeight = byWeight,

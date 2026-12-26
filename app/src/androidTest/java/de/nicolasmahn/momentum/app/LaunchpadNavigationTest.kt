@@ -1789,7 +1789,8 @@ class LaunchpadNavigationTest {
             .assertIsDisplayed()
         composeRule.onNodeWithTag("workout_pull_ups_reps_0").assertDoesNotExist()
 
-        // The session opens again from its day on the plan.
+        // The session opens again from its day on the plan, which stands under Gym's tile.
+        composeRule.onNodeWithTag("activity_choice_gym").performScrollTo().performClick()
         composeRule.onNodeWithTag("gym_plan_b")
             .performScrollTo()
             .performClick()

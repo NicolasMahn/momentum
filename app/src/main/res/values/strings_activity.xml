@@ -248,6 +248,8 @@
     <string name="activity_route_bars_top">up to %s km/h</string>
     <string name="activity_route_location_needed">Allow precise location for Momentum to record the route. If Android no longer asks, allow it in the phone\'s settings.</string>
     <string name="activity_route_location_off">Turn on location to record the route.</string>
+    <!-- After Finish, where GPS never found the place. -->
+    <string name="activity_route_none_recorded">Saved without a route: the phone found no GPS.</string>
     <!-- The phone could not keep the recording in its file; it lives only while the app does. -->
     <string name="activity_route_unsaved">This recording cannot be kept on the phone right now. Finish it to save it.</string>
     <!-- In a corner of every route map: the map data's licence asks for it. -->

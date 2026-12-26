@@ -79,6 +79,8 @@
     <string name="statistics_same_as_on">Same as on %s</string>
     <!-- An exercise done only once. %s: when. -->
     <string name="statistics_once_on">Once, on %s</string>
+    <!-- Under a measurement not logged in the range. %s: the day of the value shown. -->
+    <string name="statistics_last_logged_on">Last logged on %s</string>
     <string name="statistics_trend">The line is the trend, the dots are what you logged.</string>
     <!-- %1$d of %2$d: days that hold a record, of those since the first. -->
     <plurals name="statistics_logged_on">
@@ -91,9 +93,11 @@
     </plurals>
     <!-- Under "21 of 26 days", for a checklist and for questions. -->
     <string name="statistics_everything_done">everything done</string>
+    <!-- The same for a checklist that logs its misses. -->
+    <string name="statistics_nothing_missed">nothing missed</string>
     <string name="statistics_answered">answered</string>
     <string name="statistics_kept">kept</string>
-    <string name="statistics_week_bars">One bar for each week. A full bar means every day.</string>
+    <string name="statistics_week_bars">One bar for each week. A full bar means every day that counted.</string>
     <!-- An item that logs only misses, in place of the days it was done. -->
     <plurals name="statistics_missed_on">
         <item quantity="one">missed on %1$d of %2$d day</item>

@@ -131,15 +131,13 @@ internal fun RoutePage(
         },
     ) {
         RouteSplitBars(recorded.splits(unit), unit, locale)
-        if (all.size > 1) {
-            MomentumNumberCard(
-                title = label,
-                value = pluralStringResource(R.plurals.activity_route_recordings_since, all.size, all.size, dateText(all.last().entry.dateKey, DateStyle.DayMonth).resolve()),
-                onClick = onOpenActivity,
-                testTag = "route_open_activity",
-                picture = { size -> MiniBars(all.take(RecentRecordings).reversed().map { it.meters }, LocalViewColors.current, size) },
-            )
-        }
+        MomentumNumberCard(
+            title = label,
+            value = pluralStringResource(R.plurals.activity_route_recordings_since, all.size, all.size, dateText(all.last().entry.dateKey, DateStyle.DayMonth).resolve()),
+            onClick = onOpenActivity,
+            testTag = "route_open_activity",
+            picture = { size -> MiniBars(all.take(RecentRecordings).reversed().map { it.meters }, LocalViewColors.current, size) },
+        )
         if (onDone != null) {
             MomentumButton(text = stringResource(R.string.activity_route_done), onClick = onDone, modifier = Modifier.fillMaxWidth(), testTag = "route_done")
         }
@@ -152,8 +150,9 @@ internal fun RoutePage(
  */
 @Composable
 private fun RouteSplitBars(splits: List<RouteSplit>, unit: DistanceUnit, locale: Locale) {
-    if (splits.size < 2) return
-    fun paceOf(split: RouteSplit) = formatClock(secondsPer(unit, split.secondsPerKilometer.roundToLong()))
+    if (splits.none { it.meters >= unit.meters }) return
+    // Rounded once: a mile's seconds by way of rounded seconds per kilometre would miss the fastest mile's by one.
+    fun paceOf(split: RouteSplit) = formatClock((split.secondsPerKilometer * unit.meters / 1_000).roundToLong())
     fun nameOf(index: Int, split: RouteSplit) = if (split.meters < unit.meters) formatDistance(split.meters, unit, locale) else "${index + 1}"
     val spoken = splits.mapIndexed { index, split -> uiText(unit.words.split, nameOf(index, split), paceOf(split)) }.joinedBy(", ").resolve()
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

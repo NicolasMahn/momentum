@@ -114,13 +114,15 @@ internal data class FeatureConsistency(
 internal data class MeasurementSummary(
     val configuration: MeasurementConfiguration,
     val window: MeasurementHistoryWindow,
-    /** The newest value anyone logged, in the range or before it. */
-    val lastLogged: Double?,
+    /** The newest record, in the range or before it. */
+    val last: MeasurementRecord?,
     /** Where the drawn line ends: the trend once there is one. */
     val latestValue: Double?,
     /** The trend's movement across the range; null until two values exist to compare. */
     val change: Double?,
-)
+) {
+    val loggedInRange: Boolean get() = window.recordedDays.isNotEmpty()
+}
 
 /**
  * One day of the streak calendar: what the streak made of it. This is the game's reading of the
@@ -189,7 +191,10 @@ internal data class ActivitySummary(
     val days: List<ActivityCalendarDay>,
     /** On how many days of each week, whatever was done on them. */
     val frequency: WeeklyFrequency,
-    /** Each kind with how often it was done, most frequent first. */
+    /**
+     * Each kind with how often it was done, most frequent first. One not done in the range is there
+     * only while it has recordings, whose list is reached through it.
+     */
     val kinds: List<ActivityKindSummary>,
 )
 
@@ -411,7 +416,7 @@ internal fun measurementSummary(
     return MeasurementSummary(
         configuration = configuration,
         window = history,
-        lastLogged = records.filter { it.dateKey <= todayKey }.maxWithOrNull(compareBy({ it.dateKey }, { it.timestampMillis }))?.value,
+        last = records.filter { it.dateKey <= todayKey }.maxWithOrNull(compareBy({ it.dateKey }, { it.timestampMillis })),
         latestValue = line.lastOrNull()?.value,
         change = if (comparable) line.last().value - line.first().value else null,
     )
@@ -433,10 +438,11 @@ internal fun activitySummary(
     // Most frequent first; among equals the activities in the configuration's order, which is the
     // person's with Gym first at the start, then one the configuration never knew, by its name.
     val order = state.activityRules.activities.withIndex().associate { (index, activity) -> activity.id to index }
+    val recorded = state.activityEntries.filter { it.route != null }.mapTo(mutableSetOf()) { it.activityId }
     val kinds = records
         .groupBy { it.kind }
         .map { (kind, own) -> ActivityKindSummary(kind, weeklyFrequency(own.map { it.dateKey }, window)) }
-        .filter { it.frequency.total > 0 }
+        .filter { it.frequency.total > 0 || it.kind.activityId in recorded }
         .sortedWith(
             compareByDescending<ActivityKindSummary> { it.frequency.total }
                 .thenBy { order[it.kind.activityId] ?: Int.MAX_VALUE }

@@ -111,6 +111,14 @@ class StatisticsScreenTest {
         compose.onNodeWithContentDescription("2 protected days", substring = true).assertExists()
     }
 
+    /** The list is over the last four weeks, so an older weight is not shown as if it were of them. */
+    @Test
+    fun aMeasurementNotLoggedLatelySaysSo() {
+        show(AppState(measurementLogs = listOf(MeasurementRecord("2026-06-02", 0L, 80.0)).asMeasurementLogs("weight")).withWeight())
+        said("Nothing logged in the last 4 weeks")
+        assertTrue(compose.transcript().none { "80" in it })
+    }
+
     /** A view that is gone, Reading here, has no button, though its records would fill one. */
     @Test
     fun everyShownViewIsAButtonThatAnswersAndOpensItsPage() {

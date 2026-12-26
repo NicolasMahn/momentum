@@ -207,6 +207,8 @@
     <string name="activity_route_bars_top">bis %s km/h</string>
     <string name="activity_route_location_needed">Erlaube Momentum den genauen Standort, um die Strecke aufzuzeichnen. Fragt Android nicht mehr, erlaube ihn in den Einstellungen des Handys.</string>
     <string name="activity_route_location_off">Schalte den Standort ein, um die Strecke aufzuzeichnen.</string>
+    <!-- After Finish, where GPS never found the place. -->
+    <string name="activity_route_none_recorded">Ohne Route gespeichert: Das Handy fand kein GPS.</string>
     <string name="activity_route_unsaved">Diese Aufzeichnung lässt sich gerade nicht auf dem Handy festhalten. Beende sie, um sie zu speichern.</string>
     <string name="activity_route_map_attribution">©\u00a0OpenStreetMap-\u200bMitwirkende</string>
     <!-- A recording beside the one before it. %s: how much, with its unit. -->

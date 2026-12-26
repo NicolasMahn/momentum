@@ -108,8 +108,10 @@ internal fun ValueBars(
             }
         }
         if (!valuesFit && scale != null) {
-            drawLine(guide, Offset(0f, top), Offset(size.width, top), strokeWidth = 1.dp.toPx(), alpha = GuideAlpha)
-            drawText(scale, topLeft = Offset(0f, top - scale.size.height - 1.dp.toPx()))
+            // At the tallest bar it names, which a higher goal leaves below the top.
+            val y = ground - heightOf(bars.maxOf { it.value })
+            drawLine(guide, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx(), alpha = GuideAlpha)
+            drawText(scale, topLeft = Offset(0f, y - scale.size.height - 1.dp.toPx()))
         }
         if (goal != null) {
             val y = ground - heightOf(goal)

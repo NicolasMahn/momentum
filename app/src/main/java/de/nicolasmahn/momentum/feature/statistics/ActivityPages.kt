@@ -78,10 +78,11 @@ internal fun ActivityPage(state: AppState, period: Period, choice: @Composable (
                 val distance = routes[kind.activityId]?.weeks?.sumOf { it.amount }?.takeIf { it.signum() > 0 }
                 MomentumNumberCard(
                     title = kind.label,
-                    value = listOfNotNull(
-                        pluralText(R.plurals.statistics_times, frequency.total),
-                        distance?.let { distanceText(it, rules.distanceUnit) },
-                    ).joinedBy(", ").resolve(),
+                    value = if (frequency.total == 0) {
+                        nothingIn(period.range).resolve()
+                    } else {
+                        listOfNotNull(pluralText(R.plurals.statistics_times, frequency.total), distance?.let { distanceText(it, rules.distanceUnit) }).joinedBy(", ").resolve()
+                    },
                     onClick = { onOpen(StatisticsPage.Activity(kind.activityId)) },
                     testTag = "statistics_open_activity_${kind.activityId}",
                     identity = rules.identityOf(kind.activityId),
@@ -197,7 +198,7 @@ private fun RouteFacts(routes: RouteStatistics, frequency: WeeklyFrequency, unit
         if (best != null) FactLine(name, stringResource(R.string.activity_route_pace, formatClock(best.seconds)), dateText(best.recorded.entry.dateKey, DateStyle.DayMonth).resolve())
     }
     FactLines {
-        frequency.aWeek?.let { FactLine(stringResource(R.string.statistics_how_often), perWeek(it, FrequencyWords.Times).resolve()) }
+        frequency.aWeek?.let { perWeek(it, FrequencyWords.Times) }?.let { FactLine(stringResource(R.string.statistics_how_often), it.resolve()) }
         routes.longest?.let { FactLine(stringResource(R.string.statistics_longest), distanceText(it.meters, unit).resolve(), dateText(it.entry.dateKey, DateStyle.DayMonth).resolve()) }
         best(stringResource(unit.words.fastestOne), routes.fastestOne)
         best(stringResource(unit.words.fastestFew, unit.fewInARow), routes.fastestFew)
@@ -252,7 +253,7 @@ internal fun ExercisePage(state: AppState, page: StatisticsPage.Exercise, period
         },
     ) {
         if (exercise != null) FactLines {
-            val newestFirst = exercise.workouts.reversed()
+            val newestFirst = exercise.all.reversed()
             (if (all) newestFirst else newestFirst.take(FirstWorkouts)).forEach { workout ->
                 FactLine(dateText(workout.dateKey).resolve(), formatExerciseSets(workout.sets, unit).resolve())
             }

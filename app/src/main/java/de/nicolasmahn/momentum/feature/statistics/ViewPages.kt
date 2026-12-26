@@ -65,7 +65,7 @@ internal fun MeasurementPage(state: AppState, view: MeasurementConfiguration, pe
         choice = choice,
         leading = {
             AnswerHeadline(measurement.answer(words, period.today))
-            if (measurement.window.trendPoints.isNotEmpty()) {
+            if (measurement.loggedInRange) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     MeasurementTrendChart(
                         window = measurement.window,
@@ -103,7 +103,8 @@ internal fun ChecklistPage(
         testTag = "statistics_page_checklist",
         choice = choice,
         leading = {
-            AnswerHeadline(consistency.answer(uiText(R.string.statistics_everything_done)))
+            // Where misses are what is logged, a good day is one nobody touched, and nothing on it was "done".
+            AnswerHeadline(consistency.answer(uiText(if (items.any { it.onlyMisses }) R.string.statistics_nothing_missed else R.string.statistics_everything_done)))
             if (consistency.countedSoFar > 0) KeptWeeks(consistency, period)
         },
     ) {
@@ -124,8 +125,8 @@ internal fun ChecklistPage(
 
 /** How much time a week took, beside the goal it was asked. */
 @Composable
-internal fun TimerPage(state: AppState, view: TimeConfiguration, consistency: FeatureConsistency, period: Period, choice: @Composable () -> Unit) {
-    val timer = remember(state.timeLogs, view, period.window) { state.timerStatistics(view, period.window) }
+internal fun TimerPage(state: AppState, view: TimeConfiguration, consistency: FeatureConsistency, period: Period, daysOff: HolidaySchedule, choice: @Composable () -> Unit) {
+    val timer = remember(state.timeLogs, view, period.window, daysOff) { state.timerStatistics(view, period.window, daysOff) }
     StatisticsPanes(
         testTag = "statistics_page_timer",
         choice = choice,

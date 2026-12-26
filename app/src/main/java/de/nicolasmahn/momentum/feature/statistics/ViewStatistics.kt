@@ -9,6 +9,7 @@ import de.nicolasmahn.momentum.domain.checklist.ChecklistRecords
 import de.nicolasmahn.momentum.domain.checklist.DayRecord
 import de.nicolasmahn.momentum.domain.checklist.progressOn
 import de.nicolasmahn.momentum.domain.checklist.recordDayFor
+import de.nicolasmahn.momentum.domain.checklist.recordJudgedOn
 import de.nicolasmahn.momentum.domain.checklist.WeekStanding
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.measurement.MeasurementRecord
@@ -47,8 +48,10 @@ internal data class ChecklistItemDays(
 }
 
 /**
- * How each item went over the range, the one left out most often first. A day only counts what
- * was due on it; one that is not over, or was spent sick, only what was done anyway.
+ * How each item went over the range, the one left out most often first. The days are those whose
+ * records the range's own days ask for, so an item's days are the days the view was judged on. A
+ * day only counts what was due on it; one that is not over, or was spent sick, only what was done
+ * anyway.
  */
 internal fun AppState.checklistItemDays(
     checklist: ChecklistConfiguration,
@@ -67,9 +70,10 @@ internal fun AppState.checklistItemDays(
     val due = mutableMapOf<Place, Int>()
     val done = mutableMapOf<Place, Int>()
     val onlyMisses = mutableSetOf<Place>()
-    window.visibleDateKeys.mapNotNull(::parseDateKey).filter { it >= firstDay }.forEach { day ->
+    window.visibleDateKeys.mapNotNull(::parseDateKey).forEach { dueDay ->
+        val day = checklist.recordJudgedOn(dueDay)?.takeIf { it >= firstDay } ?: return@forEach
         val progress = checklist.progressOn(day, records, daysOff)
-        val settled = day < openFrom && !daysOff.isSick(day)
+        val settled = day < openFrom && !daysOff.isSick(day) && !daysOff.isSick(dueDay)
         fun count(place: Place, kept: Boolean) {
             if (!kept && !settled) return
             due.merge(place, 1, Int::plus)
@@ -110,15 +114,16 @@ internal data class TimerStatistics(
     /** What a week asks, where every week of the range asked the same; null while they differ. */
     val goal: Int?,
 ) {
+    val total: Int = weeks.sumOf { it.amount }
     val thisWeek: Int get() = weeks.last().amount
 
     /** The average of the weeks that are over, or null until one is. */
     val aWeek: Double? = weeks.filter { it.started && !it.running }.takeIf { it.isNotEmpty() }?.map { it.amount }?.average()
 }
 
-internal fun AppState.timerStatistics(view: TimeConfiguration, window: CalendarWeeksWindow): TimerStatistics {
+internal fun AppState.timerStatistics(view: TimeConfiguration, window: CalendarWeeksWindow, daysOff: HolidaySchedule): TimerStatistics {
     val weeks = weekAmounts(timeLogs.filter { it.viewId == view.id }, { it.dateKey }, window) { logs -> logs.sumOf { it.minutes ?: 0 } }
-    val goals = weeks.filter { it.started || it.running }.map { view.goalOfWeek(LocalDate.parse(it.mondayKey)) }.distinct()
+    val goals = weeks.filter { it.started || it.running }.map { view.weekAsks(LocalDate.parse(it.mondayKey), daysOff) }.distinct()
     return TimerStatistics(weeks, goals.singleOrNull())
 }
 
@@ -127,15 +132,18 @@ internal data class AnswerCounts(
     val questionId: String,
     /** One count for each answer, in the question's order. */
     val answers: List<Int>,
+    /** The entries that left it open. An answer the question no longer has is neither that nor one of [answers]. */
     val notSure: Int,
 ) {
     val total: Int get() = answers.sum() + notSure
 }
 
+/** The answers of the entries the range's days ask for, which are the days the view was judged on. */
 internal fun AppState.answerCounts(view: QuestionsConfiguration, window: CalendarWeeksWindow): List<AnswerCounts> {
-    val entries = questionEntries.filter { it.viewId == view.id && it.dateKey in window.visibleDateKeys }
+    val days = window.visibleDateKeys.mapNotNull(::parseDateKey).mapNotNullTo(mutableSetOf()) { view.recordJudgedOn(it)?.toString() }
+    val entries = questionEntries.filter { it.viewId == view.id && it.dateKey in days }
     return view.scales.map { scale ->
         val given = entries.map { it.answerOn(scale) }
-        AnswerCounts(scale.questionId, answers = scale.answerIds.map { id -> given.count { it == id } }, notSure = given.count { it == null })
+        AnswerCounts(scale.questionId, answers = scale.answerIds.map { id -> given.count { it == id } }, notSure = entries.count { scale.questionId !in it.answers })
     }
 }

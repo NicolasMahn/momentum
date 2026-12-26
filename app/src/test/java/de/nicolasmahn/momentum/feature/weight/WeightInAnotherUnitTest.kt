@@ -112,8 +112,6 @@ class WeightInAnotherUnitTest {
         words.selectedWithTrend(saturday, 181.5, 181.25),
         words.replyPrompt,
         words.replyInvalid,
-        words.change(-2.0),
-        words.change(0.5),
         words.value(181.5),
     ).map { it.read() } + listOfNotNull(words.unitBesideTheNumber)
 
@@ -160,9 +158,7 @@ class WeightInAnotherUnitTest {
         // The reply to its reminder asks and refuses in the field's words.
         assertEquals("Weight in ⁨lb⁩", inPounds.words().replyPrompt.read())
         assertEquals("Enter a number above zero.", inPounds.words().replyInvalid.read())
-        // Statistics: the number, and how far it moved.
-        assertEquals("-2 ⁨lb⁩", inPounds.words().change(-2.0).read())
-        assertEquals("+0.5 ⁨lb⁩", inPounds.words().change(0.5).read())
+        // Statistics: the number.
         assertEquals("181.5 ⁨lb⁩", inPounds.words().value(181.5).read())
     }
 
@@ -175,7 +171,6 @@ class WeightInAnotherUnitTest {
         assertEquals("Gewicht in ⁨lb⁩", said.first())
         assertTrue(said.toString(), "Gib eine Zahl über null ein." in said)
         assertEquals("Gewicht in ⁨lb⁩", weight.words().replyPrompt.read())
-        assertEquals("-2 ⁨lb⁩", weight.words().change(-2.0).read())
         assertEquals("181,5 ⁨lb⁩", weight.words().value(181.5).read())
     }
 
@@ -186,7 +181,6 @@ class WeightInAnotherUnitTest {
         assertNoKilograms(said)
         assertEquals("Weight", said.first())
         assertEquals("Weight", withoutAUnit.words().replyPrompt.read())
-        assertEquals("-2", withoutAUnit.words().change(-2.0).read())
         assertEquals("181.5", withoutAUnit.words().value(181.5).read())
         said.forEach { sentence -> assertFalse("\"$sentence\"", sentence.endsWith(" ") || sentence.contains("  ") || sentence.endsWith(" in")) }
     }
@@ -203,7 +197,6 @@ class WeightInAnotherUnitTest {
         assertEquals("Enter a number above zero.", words.error(MeasurementScreenError.Invalid).read())
         assertEquals("Weight in ⁨kg⁩", words.replyPrompt.read())
         assertEquals("Enter a number above zero.", words.replyInvalid.read())
-        assertEquals("-2 ⁨kg⁩", words.change(-2.0).read())
         assertEquals("78 ⁨kg⁩", words.value(78.0).read())
     }
 
@@ -215,7 +208,6 @@ class WeightInAnotherUnitTest {
         assertEquals("82,5 kg", words.spoken(82.5).read())
         assertEquals("Weight in ⁨kg⁩", words.replyPrompt.read())
         assertEquals("Gib eine Zahl über null ein.", words.replyInvalid.read())
-        assertEquals("-2 ⁨kg⁩", words.change(-2.0).read())
         assertEquals("78 ⁨kg⁩", words.value(78.0).read())
     }
 

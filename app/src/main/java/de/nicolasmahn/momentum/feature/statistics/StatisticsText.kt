@@ -22,22 +22,25 @@ import kotlin.math.roundToInt
 internal data class StatisticsAnswer(val value: UiText, val line: UiText? = null)
 
 /** What a frequency counts: days something was done on, or every time it was. */
-internal enum class FrequencyWords(@param:PluralsRes val aWeek: Int, @param:PluralsRes val thisWeek: Int, @param:PluralsRes val soFar: Int) {
-    Days(R.plurals.statistics_days_a_week, R.plurals.statistics_days_this_week, R.plurals.statistics_days_so_far),
-    Times(R.plurals.statistics_times_a_week, R.plurals.statistics_times_this_week, R.plurals.statistics_times_so_far),
+internal enum class FrequencyWords(@param:PluralsRes val inAll: Int, @param:PluralsRes val aWeek: Int, @param:PluralsRes val thisWeek: Int, @param:PluralsRes val soFar: Int) {
+    Days(R.plurals.statistics_days, R.plurals.statistics_days_a_week, R.plurals.statistics_days_this_week, R.plurals.statistics_days_so_far),
+    Times(R.plurals.statistics_times, R.plurals.statistics_times_a_week, R.plurals.statistics_times_this_week, R.plurals.statistics_times_so_far),
 }
 
-/** "3.7 days a week", and "4 days so far this week"; until a week is over, only the week under way. */
+/**
+ * "3.7 days a week", and "4 days so far this week"; while only the week under way holds any, that
+ * week alone. An average is never told where it would read as none.
+ */
 internal fun WeeklyFrequency.answer(words: FrequencyWords, range: StatisticsRange): StatisticsAnswer {
-    val average = aWeek
-    return when {
-        total == 0 -> StatisticsAnswer(nothingIn(range))
-        average == null -> StatisticsAnswer(pluralText(words.thisWeek, thisWeek))
-        else -> StatisticsAnswer(perWeek(average, words), pluralText(words.soFar, thisWeek))
+    return when (total) {
+        0 -> StatisticsAnswer(nothingIn(range))
+        thisWeek -> StatisticsAnswer(pluralText(words.thisWeek, thisWeek))
+        else -> StatisticsAnswer(aWeek?.let { perWeek(it, words) } ?: pluralText(words.inAll, total), pluralText(words.soFar, thisWeek))
     }
 }
 
-internal fun perWeek(average: Double, words: FrequencyWords): UiText = tenths(average).let { shown ->
+/** An average in words, or null for one so small that it would read as none. */
+internal fun perWeek(average: Double, words: FrequencyWords): UiText? = tenths(average).takeIf { it > 0 }?.let { shown ->
     // Android picks a plural by a whole count, and "1.5" takes the plural of many as two does.
     pluralText(words.aWeek, if (shown == 1.0) 1 else 2, UiText.Number(shown))
 }
@@ -52,14 +55,14 @@ internal fun FeatureConsistency.answer(line: UiText? = null): StatisticsAnswer =
     else -> StatisticsAnswer(daysOf(DaysOf(keptSoFar, countedSoFar)), line)
 }
 
-/** "2 h 10 min a week", and "45 min so far this week". */
+/** "2 h 10 min a week", and "45 min so far this week", by the same rules as a frequency. */
 internal fun TimerStatistics.answer(range: StatisticsRange): StatisticsAnswer {
-    val average = aWeek
-    return when {
-        weeks.all { it.amount == 0 } -> StatisticsAnswer(nothingIn(range))
-        average == null -> StatisticsAnswer(uiText(R.string.statistics_duration_this_week, durationText(thisWeek)))
+    val average = aWeek?.roundToInt()?.takeIf { it > 0 }
+    return when (total) {
+        0 -> StatisticsAnswer(nothingIn(range))
+        thisWeek -> StatisticsAnswer(uiText(R.string.statistics_duration_this_week, durationText(thisWeek)))
         else -> StatisticsAnswer(
-            uiText(R.string.statistics_duration_a_week, durationText(average.roundToInt())),
+            average?.let { uiText(R.string.statistics_duration_a_week, durationText(it)) } ?: durationText(total),
             uiText(R.string.statistics_duration_so_far, durationText(thisWeek)),
         )
     }
@@ -75,14 +78,18 @@ internal fun SubstanceStatistics.answer(range: StatisticsRange): StatisticsAnswe
     else -> StatisticsAnswer(pluralText(R.plurals.statistics_days_with_use, withUse))
 }
 
-/** What was logged last, which a person knows from the scale, then the trend and how far that moved over the range. */
+/**
+ * What was logged last, which a person knows from the scale, then the trend and how far that moved
+ * over the range. A value from before the range is told with its day, for it is not how things stand.
+ */
 internal fun MeasurementSummary.answer(words: MeasurementWords, today: LocalDate): StatisticsAnswer {
-    val logged = lastLogged ?: return StatisticsAnswer(uiText(R.string.statistics_nothing_yet))
+    val logged = last ?: return StatisticsAnswer(uiText(R.string.statistics_nothing_yet))
+    if (!loggedInRange) return StatisticsAnswer(words.value(logged.value), uiText(R.string.statistics_last_logged_on, sinceText(logged.dateKey, today)))
     val line = listOfNotNull(
         latestValue?.takeIf { window.smoothed }?.let(words::trend),
         change?.let { comparedWith(it, words.value(abs(it)), window.trendPoints.first().dateKey, today) },
     )
-    return StatisticsAnswer(words.value(logged), line.takeIf { it.isNotEmpty() }?.joinedBy(", "))
+    return StatisticsAnswer(words.value(logged.value), line.takeIf { it.isNotEmpty() }?.joinedBy(", "))
 }
 
 /** "0.6 kg less than on 4 Jan": how far something moved, never whether that is good. */

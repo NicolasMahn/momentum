@@ -150,7 +150,7 @@ private fun TrackerPage(state: AppState, contribution: TrackerStatisticsContribu
     when {
         checklist != null -> ChecklistPage(state, checklist, consistency, period, firstDay = rule?.firstDay?.let(checklist::recordDayFor) ?: contribution.firstRecordedDay, daysOff, choice)
         measurement != null -> MeasurementPage(state, measurement, period, choice)
-        timer != null -> TimerPage(state, timer, consistency, period, choice)
+        timer != null -> TimerPage(state, timer, consistency, period, daysOff, choice)
         questions != null -> QuestionsPage(state, questions, consistency, period, choice)
         else -> PlainPage(consistency, period, choice)
     }

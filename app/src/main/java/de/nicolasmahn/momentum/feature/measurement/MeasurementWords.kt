@@ -118,8 +118,6 @@ internal data class MeasurementWords(
     /** A value or how far it moved, alone on screen with its unit, as Statistics shows it. */
     fun value(value: Double): UiText = shown(value)
 
-    fun change(change: Double): UiText = shown(change, signed = true)
-
     /** A value as a sentence on screen shows it. */
     private fun shown(value: Double, signed: Boolean = false): UiText = withUnit(UiText.Number(value, signed), isolated(unit))
 

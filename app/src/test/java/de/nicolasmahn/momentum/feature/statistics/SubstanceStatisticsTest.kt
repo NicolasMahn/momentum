@@ -50,6 +50,15 @@ class SubstanceStatisticsTest {
         assertNull(statistics.only)
     }
 
+    /** A substance no longer tracked stays in the log, and says nothing of the one stayed away from. */
+    @Test
+    fun aUseOfOneTrackedBeforeDoesNotCountAgainstStayingAway() {
+        val statistics = records.copy(substances = staying.copy(tracked = setOf(alcohol))).substanceStatistics(window)
+        assertEquals(SubstanceDayMark.Without, statistics.days.single { it.dateKey == "2026-12-20" }.mark)
+        assertEquals(1, statistics.withUse)
+        assertNull(statistics.only)
+    }
+
     /** Fewer days than before is only said where the records reach back that far. */
     @Test
     fun theDaysBeforeAreComparedOnlyWhereTheyWereLogged() {
