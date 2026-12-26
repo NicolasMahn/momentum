@@ -69,6 +69,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -618,8 +619,11 @@ private object SledHeadOn : MoAct(
         val d = way(v)
         val rope = v.of(listOf(MoPropCream, MoPropYellow, MoPropSand), salt = 5)
         val hand = if (d < 0f) rig.leftHand else rig.rightHand
-        // He rides a seat's height above the snow, so the sled's nose lies that much lower for him.
-        val nose = Offset(CENTRE + d * (CURL.x - CENTRE), CURL.y + SEAT)
+        // The sled lies in the world, turned about the snow under him, and not in his lap.
+        val lean = tilt(t, v) * PI.toFloat() / 180f
+        val curl = Offset(d * (CURL.x - CENTRE), CURL.y - FEET)
+        val turned = Offset(curl.x * cos(lean) - curl.y * sin(lean), curl.x * sin(lean) + curl.y * cos(lean))
+        val nose = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE, FEET - height(t, v)) + turned, rig.body)
         curve(hand, Offset((hand.x + nose.x) / 2f - d * 6f, nose.y - 4f), nose, rope, 4.5f)
         grippingMitten(rig, d)
     }

@@ -503,8 +503,6 @@ private object BedTossing : MoAct("sleepy_bed_tossing", MoOccasion.Sleepy, inten
     /** Which way he lies: 1 on his first side, -1 on the other, and a little past the middle once he has found the spot. */
     private fun roll(p: Float) = 1f - 2f * span(p, 0.12f, 0.24f) + 1.15f * span(p, 0.36f, 0.48f) + 0.85f * span(p, 0.92f, 1f)
 
-    private fun turning(p: Float) = hump(p, 0.12f, 0.12f) + hump(p, 0.36f, 0.12f) + hump(p, 0.92f, 0.08f)
-
     private fun restless(p: Float) = p < 0.46f || p > 0.92f
 
     private fun sigh(p: Float) = span(p, 0.46f, 0.49f) * (1f - span(p, 0.53f, 0.57f))
@@ -565,7 +563,8 @@ private object BedTossing : MoAct("sleepy_bed_tossing", MoOccasion.Sleepy, inten
 private object BedBlanketHeldOpen : MoAct("sleepy_bed_blanket_held_open", MoOccasion.Sleepy, intensity = MoIntensity.Strong) {
     private fun side(v: MoVariant) = v.side(salt = 1)
 
-    private fun progress(t: Float, v: MoVariant) = cycle(t, v.between(7.5f, 9f, salt = 2))
+    // Starting on a landed pat, so the still frame shows what he is doing.
+    private fun progress(t: Float, v: MoVariant) = cycle(t, v.between(7.5f, 9f, salt = 2), offset = 0.135f)
 
     private fun yawn(p: Float) = span(p, 0.30f, 0.36f) * (1f - span(p, 0.44f, 0.49f))
 
@@ -574,8 +573,8 @@ private object BedBlanketHeldOpen : MoAct("sleepy_bed_blanket_held_open", MoOcca
     /** How high the patting mitten is off the sheet: two pats, at the start and again after the yawn. */
     private fun patLift(p: Float) = listOf(0.05f, 0.13f, 0.60f, 0.68f).maxOf { hump(p, it, 0.08f) }
 
-    /** The moment after each landing, and the still frame, which has to be one of them. */
-    private fun landed(p: Float) = listOf(0.11f, 0.20f, 0.66f, 0.75f).maxOf { hump(p, it, 0.05f) } + hump((p + 0.03f).mod(1f), 0f, 0.06f)
+    /** The moment after each landing. */
+    private fun landed(p: Float) = listOf(0.11f, 0.20f, 0.66f, 0.75f).maxOf { hump(p, it, 0.05f) }
 
     private fun holdingHand(t: Float, v: MoVariant): Offset {
         val p = progress(t, v)

@@ -468,7 +468,8 @@ private object DreamingBig : MoAct("sleepy_dreaming_big", MoOccasion.Sleepy) {
 
 /** His flame tip falls asleep before he does, snore bubble and all, and he blows it awake again. */
 private object TipNodsOff : MoAct("sleepy_tip_nods_off", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
-    private fun droopSide(v: MoVariant) = v.side(salt = 1)
+    // The low body's tip hooks to the right: sunk to the left, its end sticks up and nothing looks asleep.
+    private fun droopSide(v: MoVariant, body: MoBodyKind) = if (body == MoBodyKind.Low) 1f else v.side(salt = 1)
 
     private fun twoPuffs(v: MoVariant) = v.chance(40, salt = 3)
 
@@ -490,7 +491,7 @@ private object TipNodsOff : MoAct("sleepy_tip_nods_off", MoOccasion.Sleepy, inte
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val side = droopSide(v)
+        val side = droopSide(v, body)
         // The short tip of the low body tears when it is bent as far as the tall one.
         val supple = if (body == MoBodyKind.Low) 0.5f else 1f
         val depth = v.between(80f, 98f, salt = 2) * supple
@@ -523,15 +524,16 @@ private object TipNodsOff : MoAct("sleepy_tip_nods_off", MoOccasion.Sleepy, inte
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val p = progress(t, v)
-        val side = droopSide(v)
+        val side = droopSide(v, rig.body.kind)
         if (twoPuffs(v)) wakeUp(rig, (p - 0.57f) / 0.08f, size = 10f, side)
         wakeUp(rig, (p - 0.69f) / 0.10f, size = 17f, side)
 
         // The bubble is the tip's own snore: without it the tip is only a strand of hair out of place.
         val asleep = span(droop(p, v), 0.75f, 0.95f)
         val size = asleep * (7f + 6f * pulse(t, 2.4f))
-        // The tip curls to the right by itself, so bent to the left its end lies further out.
-        val at = rig.tip + Offset(side * size + if (side < 0f) -22f else 3f, 7f)
+        // The tip curls to the right by itself, so bent to the left its end lies further out, as the hook of the low body does.
+        val end = if (side < 0f || rig.body.kind == MoBodyKind.Low) 22f else 3f
+        val at = rig.tip + Offset(side * (end + size), 7f)
         drawCircle(MoPropSky.copy(alpha = 0.85f), size, at)
         drawCircle(MoPropMoon, size * 0.24f, at + Offset(-size * 0.4f, -size * 0.4f))
     }

@@ -364,7 +364,7 @@ private object BrushOutOfReach : MoAct("stinky_brush_out_of_reach", MoOccasion.S
 
     private fun progress(t: Float) = cycle(t, PERIOD, offset = 0.155f)
 
-    /** How far he stretches: 1 is all he has, a little more on each try, and below 0 the spring back. */
+    /** How far he stretches: 1 is all he has, and below 0 the spring back. */
     private fun stretch(p: Float): Float =
         1f - 1.12f * ramp(p, 0.66f, 0.74f) + 0.12f * ramp(p, 0.74f, 0.80f) + ramp(p, 0.90f, 1f)
 

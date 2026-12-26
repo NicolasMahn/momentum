@@ -195,8 +195,8 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
     /** How far down the thumb has the striker, in the short flick that rings the bell. */
     private fun ding(p: Float) = bell((p - 0.425f) / 0.025f)
 
-    /** A hand on its grip, in front of him where the bar is. */
-    private val gripping = MoArm(Offset(4f, 26f), bend = 0.4f, inFront = true)
+    /** A hand on its grip. */
+    private val gripping = MoArm(Offset(4f, 26f), bend = 0.4f)
 
     /** The fright: 0 at both ends of its window, so nothing of it is left over. */
     private fun startle(p: Float) = if (p > 0.45f && p < 0.62f) sin(PI.toFloat() * (p - 0.45f) / 0.17f) else 0f
@@ -216,7 +216,7 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
         } else {
             MoEye(gaze = Offset(s * (0.9f - 0.4f * k), 0f), iris = 0.76f - 0.34f * k, scale = 1f + 0.12f * k, lidDrop = 0.3f * lean)
         }
-        val free = mix(gripping, MoArm(Offset(40f, -40f), bend = 0.3f, inFront = true), k)
+        val free = mix(gripping, MoArm(Offset(40f, -40f), bend = 0.3f), k)
         val idle = moIdle(t, energy = 1.1f)
         return idle.copy(
             leftEye = eye,
@@ -225,6 +225,7 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
             mouth = if (glee > 0.05f) MoMouth.Grin(open = 0.75f * glee) else MoMouth.Oh(size = 5f + 7f * k),
             leftArm = if (s < 0f) gripping else free,
             rightArm = if (s > 0f) gripping else free,
+            armsInFront = true,
             legs = MoLegs(MoLeg(lift = 8f * k), MoLeg(lift = 8f * k)),
             sway = idle.sway + wave(t, 0.09f) * 5f * ring,
             flare = 26f * k,
@@ -274,7 +275,7 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
         // The ring stands right on the dome, tilted outward: any longer or straighter, it is in his eye.
         val out = (p - 0.43f) / 0.32f
         if (out <= 0f || out >= 1f) return
-        val mid = -PI.toFloat() / 2f + s * 0.55f
+        val mid = -PI.toFloat() / 2f + s * 0.72f
         val half = 0.42f
         for (index in 0 until 2 + v.pick(2, salt = 3)) {
             val r = 29f + 5f * out + index * 8f

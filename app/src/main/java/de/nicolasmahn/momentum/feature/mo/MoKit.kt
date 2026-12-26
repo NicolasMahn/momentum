@@ -388,9 +388,7 @@ internal fun DrawScope.drawPosed(
         Offset(point.x + pose.sway * height * height, point.y - pose.flare * height * height)
     }
     val feet = Offset(CENTRE, FEET)
-
-    // Sitting, he comes down until his body rests on the floor, and his feet stick out in front of it.
-    val seat = if (pose.legs.sitting) FEET - SEAT_GAP - body.bottom else 0f
+    val seat = pose.seat(body)
 
     withTransform({
         translate(pose.offset.x + pose.shake, pose.offset.y + seat)
@@ -465,6 +463,22 @@ internal fun DrawScope.drawPosed(
 
 // How far above the floor his body rests when he sits: the ledge at its base still shows.
 private const val SEAT_GAP = 3f
+
+/** Sitting, he comes down this far, until his body rests on the floor and his feet stick out in front of it. */
+private fun MoPose.seat(body: MoBody) = if (legs.sitting) FEET - SEAT_GAP - body.bottom else 0f
+
+/**
+ * Where a [point] of the still world lies in the space [MoAct.held] draws in, which sits, leans,
+ * shifts and stretches with him. It lets something held, such as a string, reach a thing that must
+ * not move with his body.
+ */
+internal fun MoPose.fromWorld(point: Offset, body: MoBody): Offset {
+    val feet = Offset(CENTRE, FEET)
+    val moved = point - offset - Offset(shake, seat(body)) - feet
+    val angle = -tilt * PI.toFloat() / 180f
+    val turned = Offset(moved.x * cos(angle) - moved.y * sin(angle), moved.x * sin(angle) + moved.y * cos(angle))
+    return feet + Offset(turned.x / (1f - squash / 2f), turned.y / (1f + squash))
+}
 
 private fun shoulder(body: MoBody, side: Float) = Offset(CENTRE + side * body.shoulderHalf, body.shoulderY)
 
@@ -819,11 +833,12 @@ internal fun DrawScope.flameTongue(base: Offset, size: Float, colour: Color, cor
     core?.let { drawPath(tongue(base, size * 0.5f), it) }
 }
 
-/** A puff of cloud, steam, dust or thought, as three overlapping circles. */
-internal fun DrawScope.puff(centre: Offset, size: Float, colour: Color) {
-    drawCircle(colour, size * 0.62f, centre + Offset(-size * 0.55f, size * 0.12f))
-    drawCircle(colour, size * 0.8f, centre)
-    drawCircle(colour, size * 0.58f, centre + Offset(size * 0.6f, size * 0.16f))
+/** A puff of cloud, dust or thought: three overlapping circles that fade as one, however see-through [colour] is. */
+internal fun DrawScope.puff(centre: Offset, size: Float, colour: Color) = fading(colour.alpha, Rect(centre, size * 1.3f)) {
+    val solid = colour.copy(alpha = 1f)
+    drawCircle(solid, size * 0.62f, centre + Offset(-size * 0.55f, size * 0.12f))
+    drawCircle(solid, size * 0.8f, centre)
+    drawCircle(solid, size * 0.58f, centre + Offset(size * 0.6f, size * 0.16f))
 }
 
 /**
@@ -837,7 +852,7 @@ internal fun DrawScope.puffAway(from: Offset, to: Offset, gone: Float, size: Flo
     // see-through on the dark ground, white is a grey smudge.
     val at = from + (to - from) * (1f - (1f - gone) * (1f - gone))
     val swollen = size * min(1f, 7f * gone) * (0.7f + 0.7f * gone)
-    fading(1f - gone * gone * gone, Rect(at, swollen * 1.3f)) { puff(at, swollen, colour) }
+    puff(at, swollen, colour.copy(alpha = colour.alpha * (1f - gone * gone * gone)))
 }
 
 /**

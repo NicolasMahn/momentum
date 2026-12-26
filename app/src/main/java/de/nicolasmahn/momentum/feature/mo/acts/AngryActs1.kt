@@ -46,6 +46,7 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
@@ -332,23 +333,17 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
     private const val WAIT = 0.9f
     private const val LANDS = 0.35f
 
-    private const val RESTING_BEND = 0.3f
-
     // They meet low in the middle, so each arm only has half his belly to cross.
-    private val resting = MoArm(Offset(-88f, 46f), bend = RESTING_BEND)
+    private val resting = MoArm(Offset(-88f, 46f), bend = 0.3f)
     private val lift = Offset(34f, -18f)
 
-    /** Where a watch sits on an arm the kit bends from [shoulder] to [hand]: on the forearm, short of the mitten. */
-    private fun wrist(shoulder: Offset, hand: Offset, side: Float): Offset {
-        val length = (hand - shoulder).getDistance()
-        val elbow = (shoulder + hand) / 2f + Offset(side * RESTING_BEND * length * 0.5f, RESTING_BEND * length * 0.12f)
-        return mix(elbow, hand, 0.74f)
-    }
+    /** Where the watch sits on the resting arm, the one on [side]: on the forearm, short of its [hand]. */
+    private fun wrist(body: MoBody, hand: Offset, side: Float): Offset = mix(elbow(body, resting, side), hand, 0.74f)
 
     /** The reach that lands the tapping mitten on the edge of the watch, where its face still shows. Both arms mirror alike. */
     private fun landed(shape: MoBody): Offset {
-        val shoulder = Offset(CENTRE - shape.shoulderHalf, shape.shoulderY)
-        val wrist = wrist(shoulder, shoulder + Offset(-resting.reach.x, resting.reach.y), side = -1f)
+        val hand = Offset(CENTRE - shape.shoulderHalf - resting.reach.x, shape.shoulderY + resting.reach.y)
+        val wrist = wrist(shape, hand, side = -1f)
         return wrist + Offset(21f, -5f) - Offset(CENTRE + shape.shoulderHalf, shape.shoulderY)
     }
 
@@ -403,8 +398,7 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
         val tapHand = if (tapper > 0f) rig.rightHand else rig.leftHand
         val wristHand = if (tapper > 0f) rig.leftHand else rig.rightHand
 
-        val shoulder = Offset(CENTRE - tapper * rig.body.shoulderHalf, rig.body.shoulderY)
-        val watch = wrist(shoulder, wristHand, side = -tapper)
+        val watch = wrist(rig.body, wristHand, side = -tapper)
         val forearm = wristHand - watch
         val across = Offset(-forearm.y, forearm.x) / forearm.getDistance().coerceAtLeast(1f)
         limb(watch - across * 19f, watch + across * 19f, v.of(listOf(MoPropTeal, MoPropPurple, MoPropBlue), salt = 3), 16f)
@@ -437,7 +431,7 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
     private const val PRESSED = 6f
     private const val REACH = 125f
     private const val BELL_BASE = FEET - 76f
-    private const val SWING = 30f
+    private const val SWING = 40f
 
     private fun side(v: MoVariant): Float = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -483,7 +477,8 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
         val lifted = 1f - now.hand
         val near = MoArm(
             Offset(REACH - shape.shoulderHalf + 4f * lifted, PLUNGER_TOP + PRESSED - MITTEN - shape.shoulderY - SWING * lifted),
-            bend = 0.5f,
+            // Straight as it lands: an elbow hanging under the mitten would hit the bell before it does.
+            bend = 0.2f * lifted,
         )
         val wondering = now.puzzled > 0.5f
         val eye = MoEye(

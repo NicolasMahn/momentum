@@ -1,9 +1,9 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
@@ -149,7 +149,7 @@ private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, int
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val p = phase(t)
         val side = side(v, rig.body.kind)
-        pillow(if (side > 0f) rig.leftHand else rig.rightHand, -side, t, v)
+        danglingPillow(if (side > 0f) rig.leftHand else rig.rightHand, -side, t, v)
         grippingMitten(rig, -side)
 
         val lips = rig.mouth + Offset(0f, 4f)
@@ -162,7 +162,7 @@ private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, int
     }
 
     /** The pillow he slept on, dangling by a corner from the [hand] on [side], with the dent still in it. */
-    private fun DrawScope.pillow(hand: Offset, side: Float, t: Float, v: MoVariant) {
+    private fun DrawScope.danglingPillow(hand: Offset, side: Float, t: Float, v: MoVariant) {
         val (cover, dark) = v.of(
             listOf(MoPropSky to MoPropBlueDark, MoPropPurple to MoPropPurpleDark, MoPropMint to MoPropTealDark, MoPropCream to MoPropSand),
             salt = 2,
@@ -172,28 +172,9 @@ private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, int
             rotate(side * (4f * wave(t, 2.6f) - 8f), Offset.Zero)
         }) {
             val centre = Offset(side * 16f, 31f)
-            // Full in the middle and drawn out into four ears, which is what makes a pillow of a rectangle.
-            fun plump(colour: Color, drop: Float) {
-                val at = centre + Offset(0f, drop)
-                for (x in listOf(-1f, 1f)) for (y in listOf(-1f, 1f)) limb(at, at + Offset(x * 33f, y * 24f), colour, 10f)
-                drawPath(
-                    Path().apply {
-                        moveTo(at.x - 33f, at.y - 24f)
-                        quadraticTo(at.x, at.y - 37f, at.x + 33f, at.y - 24f)
-                        quadraticTo(at.x + 42f, at.y, at.x + 33f, at.y + 24f)
-                        quadraticTo(at.x, at.y + 37f, at.x - 33f, at.y + 24f)
-                        quadraticTo(at.x - 42f, at.y, at.x - 33f, at.y - 24f)
-                        close()
-                    },
-                    colour,
-                )
-            }
-            plump(dark, drop = 4f)
-            plump(cover, drop = 0f)
-            // The dent his flame lay in, and the creases that run out of it.
+            pillow(centre, Size(68f, 50f), cover, dark)
+            // The dent his flame lay in.
             oval(centre, 15f, 9f, dark.copy(alpha = 0.55f))
-            for (x in listOf(-1f, 1f)) limb(centre + Offset(x * 19f, -5f), centre + Offset(x * 27f, -11f), dark.copy(alpha = 0.55f), 3f)
-            for (x in listOf(-1f, 1f)) limb(centre + Offset(x * 19f, 5f), centre + Offset(x * 27f, 11f), dark.copy(alpha = 0.55f), 3f)
         }
     }
 

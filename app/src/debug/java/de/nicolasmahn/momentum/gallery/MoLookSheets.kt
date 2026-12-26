@@ -61,6 +61,11 @@ internal val MoClassicLooks: List<MoLookSet> = buildList {
             MoNeglect.entries.flatMap { level ->
                 listOf(MoState.Steady, MoState.Cold).map { "$it teeth $level" to MoLook(it, neglect = teeth(level)) }
             } + ("Dimming teeth Dire" to MoLook(MoState.Dimming, neglect = teeth(MoNeglect.Dire))) +
+                // Everything left undone for a week: the fallen teeth share the floor with the two things beside him.
+                listOf(MoState.Steady, MoState.Dimming, MoState.Cold).map { state ->
+                    val lying = listOf(MoNeglectedDrawing(MoProp.Weights, MoNeglect.Severe, 1), MoNeglectedDrawing(MoProp.Book, MoNeglect.Severe, 2))
+                    "$state teeth Dire, Weights, Book" to MoLook(state, neglect = teeth(MoNeglect.Dire) + lying)
+                } +
                 ("Steady brushing, teeth Mild" to MoLook(MoState.Steady, doing = MoSaveAct.Brushing, neglect = teeth(MoNeglect.Mild))),
         ),
     )

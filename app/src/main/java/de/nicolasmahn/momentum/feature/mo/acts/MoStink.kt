@@ -178,8 +178,8 @@ private fun ribbon(points: List<Offset>, halfWidth: Float): Path {
     }
     return Path().apply {
         moveTo(points[0].x + edges[0].x, points[0].y + edges[0].y)
-        points.zip(edges).forEach { (at, edge) -> lineTo(at.x + edge.x, at.y + edge.y) }
-        points.zip(edges).asReversed().forEach { (at, edge) -> lineTo(at.x - edge.x, at.y - edge.y) }
+        for (step in points.indices) lineTo(points[step].x + edges[step].x, points[step].y + edges[step].y)
+        for (step in points.indices.reversed()) lineTo(points[step].x - edges[step].x, points[step].y - edges[step].y)
         close()
     }
 }

@@ -680,7 +680,8 @@ internal fun DrawScope.teeth(centre: Offset, neglect: MoNeglect, seconds: Float,
         // The smell drifts off past his cheek. Straight up from his mouth is his eye.
         val reach = width * 0.3f
         for (index in 0..1) {
-            val rise = phase(seconds + index * 1.3f, 2.6f)
+            // Started a little way in, so his still picture has both.
+            val rise = phase(seconds + 0.5f + index * 1.3f, 2.6f)
             val x = centre.x + width * (0.62f + index * 0.2f + rise * 0.5f)
             val y = centre.y + reach - rise * width * 0.18f
             val stink = Path().apply {
@@ -688,7 +689,7 @@ internal fun DrawScope.teeth(centre: Offset, neglect: MoNeglect, seconds: Float,
                 cubicTo(x + reach / 3f, y - reach / 3f, x - reach / 3f, y - reach * 2f / 3f, x, y - reach)
             }
             // Leaf green, since the pale green of a stink cloud cannot be seen on his yellow belly.
-            drawPath(stink, MoPropGrass.copy(alpha = 1f - rise * rise), style = Stroke(width = width / 11f, cap = StrokeCap.Round))
+            drawPath(stink, MoPropGrass.copy(alpha = min(1f, 8f * rise) * (1f - rise * rise)), style = Stroke(width = width / 11f, cap = StrokeCap.Round))
         }
     }
 }
@@ -723,7 +724,8 @@ private fun DrawScope.drawLostTeeth(look: MoLook, besideHisFoot: Float) {
         else -> 0
     }
     repeat(lost) { index ->
-        val x = besideHisFoot + 18f + index * 26f
+        // With something lying on either side of him, there is room for one tooth beside each foot.
+        val x = if (look.props.size < 2) besideHisFoot + 18f + index * 26f else (besideHisFoot + 15f) * if (index == 0) 1f else -1f
         withTransform({ rotate(-32f + index * 66f, Offset(x, -8f)) }) { lostTooth(Offset(x, -8f)) }
     }
 }

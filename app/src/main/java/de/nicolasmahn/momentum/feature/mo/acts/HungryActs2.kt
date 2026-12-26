@@ -240,7 +240,7 @@ private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, int
         val out = out(g, v)
         val chomp = pulse(t, CHOMP)
         val shape = MoBodies.of(body)
-        val bite = shape.mouth + Offset(side * 33f, 5f)
+        val bite = shape.mouth + Offset(side * 25f, 5f)
         val shoulder = Offset(CENTRE + side * shape.shoulderHalf, shape.shoulderY)
         val chewingReach = Offset(side * (bite.x - shoulder.x), bite.y - shoulder.y) - chewingLever
         // Pull sideways below the eye before lifting the spoon to look at it.
