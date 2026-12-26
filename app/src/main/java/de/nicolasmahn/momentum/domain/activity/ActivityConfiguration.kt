@@ -77,6 +77,7 @@ data class ActivityConfiguration(
 ) : ViewLook {
     init {
         requireLabel(label)
+        require(whenAway.revisions.none { it.value == WhenAway.Optional }) { "Activity has rest days, so a holiday asks it, asks fewer days or asks nothing." }
         require(awayDays.revisions.all { it.value in AwayDays }) { "A week away asks ${AwayDays.first} to ${AwayDays.last} days." }
         require(changeDays.all { day -> whenAway.at(day) != WhenAway.LowerTarget || awayDays.at(day) < week.at(day).size }) {
             "Fewer days on holiday is for more than one day a week, and asks fewer than the days a week."
@@ -146,7 +147,7 @@ data class ActivityConfiguration(
         val days = daysAWeekOn(day)
         val asked = when (whenAway.on(day)) {
             WhenAway.LowerTarget -> timesAsked(days, awayDays.on(day), daysOff.holidayDaysInWeek(mondayOf(day)), DaysInAWeek)
-            WhenAway.Due, WhenAway.Excused -> days
+            WhenAway.Due, WhenAway.Optional, WhenAway.Excused -> days
         }
         return DaysInAWeek - asked
     }

@@ -4,7 +4,8 @@ import de.nicolasmahn.momentum.domain.TrackerEvaluationContext
 import de.nicolasmahn.momentum.domain.TrackerRuntimeProvider
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
-import de.nicolasmahn.momentum.domain.isExcusedOn
+import de.nicolasmahn.momentum.domain.isOptionalOn
+import de.nicolasmahn.momentum.domain.isUnjudgedOn
 import de.nicolasmahn.momentum.domain.mo.MoContentKey
 import de.nicolasmahn.momentum.domain.mo.MoRecordIndex
 import de.nicolasmahn.momentum.domain.mo.MoViewKind
@@ -33,13 +34,14 @@ internal object MeasurementRuntime : TrackerRuntimeProvider {
                     .groupBy { it.dateKey }.mapValues { (_, sameDay) -> sameDay.maxOf { it.timestampMillis } }.datedActions()
                 add(TrackerObservation(
                     ref, actions.keys.minOrNull(), actions,
-                    ObservationTarget.Daily(actions::containsKey, excusedOn = { measurement.isExcusedOn(it, daysOff) }),
+                    ObservationTarget.Daily(actions::containsKey, excusedOn = { measurement.isUnjudgedOn(it, daysOff, logged = it in actions) }),
                     shown(ref), shown(ref),
                     participatesInMood = measurement.mo.enabled,
                     progressPolicy = TrackerProgressPolicy.RecordedParts,
                     label = measurement.label,
                     content = MoContentKey(MoViewKind.Measurement, measurement.mo.motif),
                     checkpoint = measurement.checkpoint,
+                    optionalOn = { measurement.isOptionalOn(it, daysOff) },
                 ))
             }
         }
@@ -55,11 +57,12 @@ private fun MeasurementConfiguration.trackerReward(
 ): TrackerReward? {
     val bank = rewards ?: return null
     val periods = bank.periods
+    val unjudgedOn = { day: LocalDate -> isUnjudgedOn(day, holidays, logged = records.isLogged(ref, day)) }
     return dailyTrackerReward(
         ref.trackerRef, today, bank::rulesOn, if (periods == null) firstRecordedDay else periods.firstOrNull()?.from, visibility,
         openOn = { day -> if (records.isLogged(ref, day)) 0 else 1 },
-        takesPartOn = { day -> bank.takesPartOn(day) && !isExcusedOn(day, holidays) },
-        excusedOn = { day -> isExcusedOn(day, holidays) },
+        takesPartOn = { day -> bank.takesPartOn(day) && !unjudgedOn(day) },
+        excusedOn = unjudgedOn,
         bankShownOn = { day -> visibility.on(day) && bank.takesPartOn(day) },
     )
 }

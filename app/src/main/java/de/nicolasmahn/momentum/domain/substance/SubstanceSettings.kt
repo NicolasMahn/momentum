@@ -85,7 +85,7 @@ data class SubstanceSettings(
         require(rewards?.periods != null || rewards == null) { "Substances' streak has dated periods." }
         // The goal and its rule exist only beside a bank; without one no day was ever judged by them.
         require(rewards != null || (goal == Dated.always(SubstanceGoal.Logging) && exceptionsOnly == Dated.always(true))) { "Without a bank there is no goal." }
-        require(whenAway.revisions.none { it.value == WhenAway.LowerTarget }) { "Substances supports only due or excused holidays." }
+        require(whenAway.revisions.all { it.value == WhenAway.Due || it.value == WhenAway.Excused }) { "Substances supports only due or excused holidays." }
     }
 
     /** Every substance that can be named, the catalogue in its order and the person's own after it. */

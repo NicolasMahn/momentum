@@ -183,6 +183,8 @@ internal fun SettingsScreen(
     rewardsDay: java.time.LocalDate? = null,
     holidaySchedule: HolidaySchedule = HolidaySchedule(),
     onHolidayScheduleChange: (HolidaySchedule) -> Boolean = { true },
+    /** Whether the Holidays page was opened by someone whose holiday starts today. */
+    holidayStartsToday: Boolean = false,
     substanceSettings: SubstanceSettings = SubstanceSettings(),
     recordedSubstances: Set<String> = emptySet(),
     onSubstancesSave: (List<SubstanceEdit>) -> Boolean = { true },
@@ -1208,6 +1210,7 @@ internal fun SettingsScreen(
                         schedule = holidaySchedule,
                         todayKey = todayKey,
                         onChange = onHolidayScheduleChange,
+                        startsToday = holidayStartsToday,
                     )
 
                     SettingsPage.SickDays -> DaysOffSettings(

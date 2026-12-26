@@ -18,7 +18,7 @@ enum class LoggedViewKind { Measurement, Questions, Time }
 interface LoggedView : ViewLook {
     val kind: LoggedViewKind
 
-    /** What an away day means, due or excused, by the rule each day had. */
+    /** What an away day means, by the rule each day had. Only a [DailyView] can be optional. */
     val whenAway: Dated<WhenAway>
 
     /** The one reminder of the view, the checkpoint `day`: whether it reminds, and when. */
@@ -61,6 +61,20 @@ val LoggedView.ref: LoggedViewRef get() = LoggedViewRef(kind, id)
  */
 fun LoggedView.isExcusedOn(date: LocalDate, daysOff: HolidaySchedule): Boolean =
     daysOff.dayOff(date) == DayOff.Away && whenAway.on(date) == WhenAway.Excused
+
+/**
+ * Whether [date] is away and this view is optional then, by the rule of that day: it still asks,
+ * and only a record makes the day count.
+ */
+fun LoggedView.isOptionalOn(date: LocalDate, daysOff: HolidaySchedule): Boolean =
+    daysOff.dayOff(date) == DayOff.Away && whenAway.on(date) == WhenAway.Optional
+
+/**
+ * Whether nothing judges [date], the day a record would be of: it is excused, or it is optional
+ * and not [logged]. The streak, Mo and Statistics all read an away day through this.
+ */
+fun LoggedView.isUnjudgedOn(date: LocalDate, daysOff: HolidaySchedule, logged: Boolean): Boolean =
+    isExcusedOn(date, daysOff) || (!logged && isOptionalOn(date, daysOff))
 
 /** Configured measurements, questions and timers, in family order. */
 val AppState.loggedViews: List<LoggedView> get() = measurements + questions + time

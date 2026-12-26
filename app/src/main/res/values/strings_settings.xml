@@ -102,7 +102,7 @@
     <string name="settings_timing_before_sleep">%1$d min before sleep, %2$s at the latest · %3$s fallback</string>
 
     <string name="settings_holidays_title">Holidays</string>
-    <string name="settings_holidays_note">On holiday, weight pauses and activity asks for fewer days.</string>
+    <string name="settings_holidays_note">Each view\'s settings say whether it is still due on holiday.</string>
     <string name="settings_holiday_add">Add holiday</string>
     <string name="settings_holiday_error">Couldn\'t save holidays</string>
     <!-- How many holiday or sick days a year holds. %1$d: the days; %2$d: the year -->

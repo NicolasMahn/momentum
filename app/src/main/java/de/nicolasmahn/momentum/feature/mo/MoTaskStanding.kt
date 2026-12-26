@@ -83,9 +83,10 @@ internal fun MoMood.tokensLeft(ref: TrackerRef): Int = (tokensHeld(ref) - tokens
  * While a rest day covers a day the plan still asks for, [onRest] makes the rest days the same
  * kind of switch: pressing it says the day is a rest day, and [resting] shows it.
  *
- * Before a week's amount reaches its Sunday, a token cannot cover it yet, since the week can still
- * be made up. [onQuiet] then puts Mo's "Zz" before the tokens, a switch that asks him not to ask
- * today, and [quiet] shows it. The tokens stay as they are.
+ * While leaving today open costs nothing, no token is needed: a week's amount can still be made up
+ * before its Sunday, and a holiday can make a view optional. [onQuiet] then puts Mo's "Zz" before
+ * the tokens, a switch that asks him not to ask today, and [quiet] shows it. The tokens stay as
+ * they are.
  */
 @Composable
 internal fun MoTaskStanding(

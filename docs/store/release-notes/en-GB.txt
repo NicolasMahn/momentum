@@ -4,8 +4,8 @@ After a recorded run you see how it compares with the one before, and each kilom
 
 Activity no longer starts on Gym: nothing is chosen unless you planned it.
 
-Questions: give each answer its own colour under “Answer colours”.
+On holiday, Weight can be optional: Zz skips a day for free.
 
-Weekly substance goals count on the recorded day.
+Questions: give each answer its own colour under “Answer colours”.
 
 GPS (beta) for runs and rides. To fix a route, delete and re-log it.

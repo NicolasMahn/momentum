@@ -374,6 +374,8 @@ internal fun MomentumApp(
     }.getOrNull()
     var selectedSettingsPage by rememberSaveable { mutableStateOf(if (firstStartOpen) SettingsPage.Views.key else null) }
     var addingFromHome by rememberSaveable { mutableStateOf(false) }
+    // The view that led to the Holidays page, until the person goes anywhere else.
+    var holidayFor by rememberSaveable(stateSaver = OptionalTrackerRefSaver) { mutableStateOf(null) }
     // Home offers a shortcut to edit the new tracker until the person moves on.
     var createdPageKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedActivityId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -641,6 +643,7 @@ internal fun MomentumApp(
             SettingsPage.NewView -> !inSettings || addingFromHome
             else -> addingFromHome && page?.parentPage == SettingsPage.NewView
         }
+        holidayFor = target.holidayFor
         if (target.screen == AppDestination.Settings && startedOnFirstLaunch) reviewingSetup = true
         if (target.screen != AppDestination.SettingsPage || target.pageKey != createdPageKey) {
             createdPageKey = null
@@ -726,6 +729,7 @@ internal fun MomentumApp(
         if (selectedScreenName == AppDestination.StatisticsPage.name) return statisticsTrail.back(::canOpen)
         if (selectedScreenName != AppDestination.SettingsPage.name) return NavigationTarget(AppDestination.Home)
         returnFromEdit()?.let { return it }
+        holidayFor?.let { return NavigationTarget(AppDestination.Tracker, tracker = it) }
         if (directResultKey != null && selectedSettingsPage == directResultKey) return NavigationTarget(AppDestination.Settings)
         if (addingFromHome && selectedSettingsPage == SettingsPage.NewView.key) return NavigationTarget(AppDestination.Home)
         val parent = selectedSettingsPage?.let(SettingsPage::fromKey)?.parentPage
@@ -843,8 +847,9 @@ internal fun MomentumApp(
         additionalTrackerModules.firstOrNull { it.typeId == ref.type }?.let { module ->
             return module.views.firstOrNull { it.ref == ref }?.onSetAside
         }
-        // Every view with a bank on show supports reservations, even outside Mo's tasks.
-        return if (ref in mood.streak.standings) ({ chosen -> setAside(ref, chosen) }) else null
+        // Every view with a bank on show supports reservations, even outside Mo's tasks, and
+        // quieting a day that costs nothing needs no bank.
+        return if (ref in mood.streak.standings || mood.canQuiet(ref)) ({ chosen -> setAside(ref, chosen) }) else null
     }
 
     LaunchedEffect(requestedNavigation, shownVisibility) {
@@ -1084,7 +1089,7 @@ internal fun MomentumApp(
                                 IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.testTag("settings_search")) {
                                     Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search))
                                 }
-                            }) else standingRef?.takeIf { bank != null || restDays != null || hasStatistics(it) }?.let { ref ->
+                            }) else standingRef?.takeIf { bank != null || restDays != null || mood.canQuiet(it) || hasStatistics(it) }?.let { ref ->
                                 {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         // In a narrow pane the view's name needs this place; the list of statistics leads there too.
@@ -1093,7 +1098,7 @@ internal fun MomentumApp(
                                                 Icon(Icons.Rounded.BarChart, contentDescription = stringResource(R.string.feature_statistics))
                                             }
                                         }
-                                        if (bank != null || restDays != null) {
+                                        if (bank != null || restDays != null || mood.canQuiet(ref)) {
                                             val command = reservationCommand(ref)
                                             MoTaskStanding(
                                                 ref = ref,
@@ -1203,10 +1208,19 @@ internal fun MomentumApp(
                         AppDestination.Tracker -> openTracker?.let { view ->
                             key(view.ref) {
                                 ViewTheme(view.identity().colors) {
-                                    view.Screen(TrackerScreenHost(todayKey, requestedLoggedDateKey ?: requestedChecklistDateKey, checkpointTokens(view.ref), leaveGuard) {
-                                        requestedLoggedDateKey = null
-                                        requestedChecklistDateKey = null
-                                    })
+                                    view.Screen(TrackerScreenHost(
+                                        todayKey = todayKey,
+                                        initialDateKey = requestedLoggedDateKey ?: requestedChecklistDateKey,
+                                        checkpointTokens = checkpointTokens(view.ref),
+                                        leave = leaveGuard,
+                                        onPlanHoliday = if (examplePreview != null) null else ({
+                                            openTarget(NavigationTarget(AppDestination.SettingsPage, pageKey = SettingsPage.Holidays.key, holidayFor = view.ref))
+                                        }),
+                                        onInitialDateConsumed = {
+                                            requestedLoggedDateKey = null
+                                            requestedChecklistDateKey = null
+                                        },
+                                    ))
                                 }
                             }
                         }
@@ -1293,6 +1307,7 @@ internal fun MomentumApp(
                                 todayKey = todayKey,
                                 holidaySchedule = holidaySchedule,
                                 onHolidayScheduleChange = onHolidayScheduleChange,
+                                holidayStartsToday = holidayFor != null,
                                 settings = reminderSettings,
                                 onSettingsChange = onReminderSettingsChange,
                                 onReminderAccessGranted = onReminderAccessGranted,

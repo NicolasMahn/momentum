@@ -11,6 +11,7 @@ import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.TrackerStatisticsIndex
 import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
@@ -69,6 +70,8 @@ internal class MeasurementTrackerModule(
                     initialDateKey = host.initialDateKey,
                     onInitialDateConsumed = host.onInitialDateConsumed,
                     leave = host.leave,
+                    onPlanHoliday = host.onPlanHoliday,
+                    onOptionalOnHoliday = { actions.save(configuration.id, listOf(MeasurementEdit.SetWhenAway(WhenAway.Optional))) != ViewWrite.NotStored },
                 )
             }
 

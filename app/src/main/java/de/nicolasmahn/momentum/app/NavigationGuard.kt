@@ -35,6 +35,8 @@ internal data class NavigationTarget(
      * (Activity, a timer): it is shown there as a hint, apart from any reminder's date.
      */
     val correctionDateKey: String? = null,
+    /** The view whose screen led to the Holidays page: the holiday starts today, and Back returns there. */
+    val holidayFor: TrackerRef? = null,
 ) {
     /** The same place as [other], whatever happens on arrival. */
     fun isAt(other: NavigationTarget): Boolean =
@@ -132,6 +134,12 @@ internal class NavigationGuard(unsavedWork: Boolean = false, pending: Navigation
         )
     }
 }
+
+/** Keeps which view led to a page, or that none did, across recreation. */
+internal val OptionalTrackerRefSaver: Saver<TrackerRef?, Any> = listSaver(
+    save = { ref -> ref?.let { listOf(it.type.value, it.id) } ?: emptyList() },
+    restore = { (type, id) -> TrackerRef(TrackerTypeId(type), id) },
+)
 
 private fun NavigationTarget.at(name: String): NavigationTarget = copy(screen = AppDestination.valueOf(name))
 

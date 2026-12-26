@@ -7,7 +7,8 @@ import de.nicolasmahn.momentum.domain.TrackerRuntimeProvider
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.include
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
-import de.nicolasmahn.momentum.domain.isExcusedOn
+import de.nicolasmahn.momentum.domain.isOptionalOn
+import de.nicolasmahn.momentum.domain.isUnjudgedOn
 import de.nicolasmahn.momentum.domain.mo.MoContentKey
 import de.nicolasmahn.momentum.domain.mo.MoRecordIndex
 import de.nicolasmahn.momentum.domain.mo.MoViewKind
@@ -43,7 +44,7 @@ internal object QuestionsRuntime : TrackerRuntimeProvider {
                     ref, actions.keys.minOrNull(), actions,
                     ObservationTarget.Daily(
                         keptOn = { day -> questions.recordJudgedOn(day)?.let { records.isLogged(questions.ref, it) } ?: false },
-                        excusedOn = { day -> questions.recordJudgedOn(day)?.let { questions.isExcusedOn(it, daysOff) || daysOff.isSick(it) } ?: true },
+                        excusedOn = { day -> questions.recordJudgedOn(day)?.let { questions.isUnjudgedOn(it, daysOff, logged = records.isLogged(questions.ref, it)) || daysOff.isSick(it) } ?: true },
                     ),
                     shown(ref), shown(ref),
                     participatesInMood = questions.mo.enabled,
@@ -51,6 +52,7 @@ internal object QuestionsRuntime : TrackerRuntimeProvider {
                     label = questions.label,
                     content = MoContentKey(MoViewKind.Questions, questions.mo.motif),
                     checkpoint = questions.checkpoint,
+                    optionalOn = { day -> questions.recordJudgedOn(day)?.let { questions.isOptionalOn(it, daysOff) } ?: false },
                 ))
             }
         }
@@ -68,7 +70,7 @@ private fun QuestionsConfiguration.trackerReward(
     return dailyTrackerReward(
         ref.trackerRef, today, bank::rulesOn, if (bank.periods == null) firstRecordedDay else bank.periods.firstOrNull()?.from, visibility,
         openOn = { day -> recordJudgedOn(day)?.let { if (records.isLogged(ref, it)) 0 else 1 } ?: 0 },
-        takesPartOn = { day -> bank.takesPartOn(day) && recordJudgedOn(day)?.let { !holidays.isSick(it) && !isExcusedOn(it, holidays) } == true },
+        takesPartOn = { day -> bank.takesPartOn(day) && recordJudgedOn(day)?.let { !holidays.isSick(it) && !isUnjudgedOn(it, holidays, logged = records.isLogged(ref, it)) } == true },
         bankShownOn = { day -> visibility.on(day) && bank.takesPartOn(day) },
     )
 }

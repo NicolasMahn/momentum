@@ -31,6 +31,12 @@
     <string name="measurement_reminder_open">Heute noch nicht erfasst</string>
 
     <string name="measurement_none_logged">Nichts erfasst</string>
+    <string name="measurement_away_not_due">Im Urlaub, nicht fällig</string>
+    <string name="measurement_away_optional">Im Urlaub, freiwillig</string>
+    <string name="measurement_away_due">Im Urlaub, weiter fällig</string>
+    <string name="measurement_sick_not_due">Krank, nicht fällig</string>
+    <string name="measurement_plan_holiday">Ich bin im Urlaub</string>
+    <string name="measurement_optional_on_holiday">Im Urlaub auf „Freiwillig“ stellen</string>
     <!-- %s: the value. -->
     <string name="measurement_trend">Trend %s</string>
 

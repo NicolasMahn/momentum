@@ -163,6 +163,7 @@ private fun HomeStatusMark(status: TrackerHomeStatus, identity: ViewIdentity) {
         TrackerHomeStatus.Quiet -> stringResource(R.string.mo_quiet_today)
         is TrackerHomeStatus.Open -> when {
             status.parts > 1 -> stringResource(R.string.app_home_task_parts_done, status.done, status.parts)
+            status.onHoliday -> stringResource(R.string.app_home_task_optional_holiday)
             status.optional -> stringResource(R.string.app_home_task_optional)
             else -> stringResource(R.string.app_home_task_open)
         }

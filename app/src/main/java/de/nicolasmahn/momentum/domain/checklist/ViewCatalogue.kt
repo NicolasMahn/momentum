@@ -99,11 +99,13 @@ enum class ViewHue(val storageId: String, val isDeep: Boolean = false) {
 
 /**
  * What an away day means for an item of a checklist, or for a view without items (the contract's
- * `whenAway`): still due, not due at all, or a smaller week target. Pills travel, so an item stays
- * due unless it says otherwise.
+ * `whenAway`): still due, optional, not due at all, or a smaller week target. Pills travel, so an
+ * item stays due unless it says otherwise. [Optional] is for a view kept by logging its day: it
+ * still asks, a record counts, and a day without one costs nothing.
  */
 enum class WhenAway(val storageId: String) {
     Due("due"),
+    Optional("optional"),
     Excused("excused"),
     LowerTarget("lowerTarget"),
     ;

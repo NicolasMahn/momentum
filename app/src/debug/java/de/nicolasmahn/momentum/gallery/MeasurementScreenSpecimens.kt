@@ -1,12 +1,17 @@
 package de.nicolasmahn.momentum.gallery
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import de.nicolasmahn.momentum.core.ui.LocalDaysOff
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.checklist.Dated
+import de.nicolasmahn.momentum.domain.checklist.WhenAway
+import de.nicolasmahn.momentum.domain.holiday.DayOff
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.measurement.DefaultMeasurementCheckpoint
@@ -24,6 +29,9 @@ import de.nicolasmahn.momentum.domain.changingDay
 internal val weightScreenSpecimens = listOf(
     GallerySpecimen("MeasurementScreen, Weight") { MeasurementScreenSpecimen(DemoWeight, start = 82.4, drift = -0.1) },
     GallerySpecimen("MeasurementScreen, Weight in pounds") { MeasurementScreenSpecimen(DemoWeightInPounds, start = 181.5, drift = -0.2) },
+    GallerySpecimen("MeasurementScreen, on holiday, optional") { OnHoliday { MeasurementScreenSpecimen(DemoWeight.copy(whenAway = Dated.always(WhenAway.Optional)), start = 82.4, drift = -0.1) } },
+    GallerySpecimen("MeasurementScreen, on holiday, not due") { OnHoliday { MeasurementScreenSpecimen(DemoWeight, start = 82.4, drift = -0.1) } },
+    GallerySpecimen("MeasurementScreen, on holiday, still due") { OnHoliday { MeasurementScreenSpecimen(DemoWeight.copy(whenAway = MadeMeasurementWhenAway), start = 82.4, drift = -0.1) } },
 )
 
 /**
@@ -38,6 +46,10 @@ internal val madeMeasurementScreenSpecimens = listOf(
     GallerySpecimen("MeasurementScreen, signed values") { MeasurementScreenSpecimen(DemoMood, start = -2.0, drift = 0.2) },
     GallerySpecimen("MeasurementScreen, nothing logged") { MeasurementScreenSpecimen(DemoWaist, start = 0.0, drift = 0.0, days = 0) },
 )
+
+@Composable
+private fun OnHoliday(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalDaysOff provides { key -> DayOff.Away.takeIf { key == FixtureTodayKey } }, content = content)
 
 private val DemoWeight = sampleWeightMeasurement(label = "Weight")
 private val DemoWeightInPounds = DemoWeight.copy(unit = "lb", step = MeasurementStep("0.5"))
@@ -93,6 +105,11 @@ private fun MeasurementScreenSpecimen(measurement: MeasurementConfiguration, sta
                 true
             },
             todayKey = FixtureTodayKey,
+            onPlanHoliday = {},
+            onOptionalOnHoliday = {
+                state = state.copy(measurements = state.measurements.map { if (it.id == measurement.id) it.copy(whenAway = Dated.always(WhenAway.Optional)) else it })
+                true
+            },
         )
     }
 }
