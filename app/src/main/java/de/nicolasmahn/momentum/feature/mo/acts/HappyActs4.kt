@@ -451,13 +451,17 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
 
     private fun visiting(c: Float) = during(c, 0.5f, 1f, 0.1f)
 
+    /** How far the wand is down from his lips, so that it is out of the way of his smile. */
+    private fun lowered(c: Float) = ease((c - BLOWING) / 0.05f) * (1f - ease((c - 0.95f) / 0.05f))
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val c = round(t)
         val s = wandSide(v)
         val visit = visiting(c)
-        val sitting = c in 0.62f..0.9f
+        // He beams at it as it lands, and then does not dare to breathe.
+        val sitting = c in 0.72f..0.9f
         val free = if (onTheTip(v)) MoArm.Hip else mix(MoArm.Hip, MoArm(Offset(44f, -8f), bend = 0.1f), visit)
-        val wand = MoArm(Offset(-22f, 4f), bend = 0.55f)
+        val wand = mix(MoArm(Offset(-22f, 4f), bend = 0.55f), MoArm(Offset(-12f, 12f), bend = 0.55f), lowered(c))
         val stream = Offset(s * 0.7f, -0.3f)
         fun eye(side: Float) = MoEye(
             gaze = mix(stream, if (onTheTip(v)) Offset(-side * 0.35f, -1f) else Offset(-s * 0.95f, 0.15f), visit),
@@ -471,7 +475,7 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
                 brows = if (visit > 0.5f) MoBrows(MoBrowKind.Raised, lift = 5f) else MoBrows(),
                 mouth = when {
                     sitting -> MoMouth.Oh(size = 6f)
-                    c > BLOWING -> MoMouth.Smile()
+                    lowered(c) > 0.9f -> MoMouth.Smile()
                     s > 0f -> MoMouth.Whistle
                     // The whistling mouth purses to the right, so blowing to the left takes a plain round one.
                     else -> MoMouth.Oh(size = 5.5f)
@@ -502,7 +506,8 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
         val colour = v.of(listOf(MoPropPink, MoPropSky, MoPropMint), salt = 1)
         val hand = if (s < 0f) rig.leftHand else rig.rightHand
         // Right at his lips. The whistling mouth purses to the right, the round one does not.
-        val ring = rig.mouth + Offset(if (s > 0f) 31f else -23f, 6f)
+        val lips = rig.mouth + Offset(if (s > 0f) 31f else -23f, 6f)
+        val ring = mix(lips, rig.mouth + Offset(s * 46f, 13f), lowered(c))
         limb(hand, ring + Offset(s * 13f, 0f), colour, 5f)
         grippingMitten(rig, s)
         drawCircle(MoBubble.copy(alpha = 0.35f), 12f, ring)
@@ -517,7 +522,7 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
             // Blown out level past his side first, and only then up, so none crosses his eye.
             val out = ease(r / 0.4f) * 98f
             val up = (r - 0.16f).coerceAtLeast(0f) / 0.84f
-            val at = ring + Offset(s * out + 6f * up * sin(r * 7f + index), -215f * up * (0.35f + 0.65f * up))
+            val at = lips + Offset(s * out + 6f * up * sin(r * 7f + index), -215f * up * (0.35f + 0.65f * up))
             bubble(at, 7f + 11f * ease(r / 0.5f), alpha = min(1f, r / 0.04f) * (1f - ease((r - 0.85f) / 0.15f)))
         }
 
