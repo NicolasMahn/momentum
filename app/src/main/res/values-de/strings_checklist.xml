@@ -86,6 +86,10 @@
     <string name="checklist_editor_away">Im Urlaub</string>
     <string name="checklist_editor_away_due">Weiter fällig</string>
     <string name="checklist_editor_away_excused">Nicht fällig</string>
+    <string name="view_settings_away_optional">Freiwillig</string>
+    <string name="view_settings_away_due_meaning">Du wirst wie an jedem anderen Tag gefragt.</string>
+    <string name="view_settings_away_optional_meaning">Du wirst weiter gefragt. Auslassen kostet nichts.</string>
+    <string name="view_settings_away_excused_meaning">Du wirst nicht gefragt.</string>
     <string name="checklist_editor_away_lower">Seltener</string>
     <string name="checklist_editor_times_a_week">Mal pro Woche</string>
     <plurals name="checklist_editor_week_times">

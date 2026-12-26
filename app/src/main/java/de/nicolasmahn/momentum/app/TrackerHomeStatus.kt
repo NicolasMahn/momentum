@@ -19,7 +19,7 @@ internal fun trackerHomeStatus(progress: DayProgress?): TrackerHomeStatus = when
  * as a planned workout. A reservation settles the row only once Mo has nothing left to ask.
  * [started] are the tasks with a first record. Before it nothing is asked of one yet.
  *
- * A week's amount quieted for the day reads as quiet while its week is still short.
+ * A task quieted for the day reads as quiet while it is still open.
  *
  * A week's amount in the streak is judged on its Sunday, so that day it is done only once the
  * week's goal is reached: minutes that leave the week short still cost a token at the close.
@@ -37,7 +37,7 @@ internal fun MoMood.homeStatuses(started: Set<TrackerRef>): Map<TrackerRef, Trac
         // A week's amount judges no single day, so its row stands for the week: kept once the week's
         // goal is reached, open until then.
         if (remainder == 0) TrackerHomeStatus.Kept else TrackerHomeStatus.Open(0, 1)
-    }
+    } + optionalTrackersToday.associateWith { TrackerHomeStatus.Open(0, 1, onHoliday = true) }
     val quiet = quietTrackersToday.filter { statuses[it] is TrackerHomeStatus.Open }.associateWith { TrackerHomeStatus.Quiet }
     return statuses + quiet + settledByToken.associateWith { TrackerHomeStatus.Covered }
 }

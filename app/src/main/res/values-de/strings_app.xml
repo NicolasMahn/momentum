@@ -9,6 +9,7 @@
     <string name="app_home_task_done">Heute erledigt</string>
     <string name="app_home_task_parts_done">%1$d von %2$d heute erledigt</string>
     <string name="app_home_task_optional">Heute offen, ein freier Tag würde es abdecken</string>
+    <string name="app_home_task_optional_holiday">Freiwillig, du bist im Urlaub</string>
     <string name="app_home_task_open">Heute noch offen</string>
     <string name="app_home_task_kept">Heute geschafft</string>
     <string name="app_home_task_rest">Heute Ruhetag</string>

@@ -116,7 +116,7 @@ internal fun FreezeToken(modifier: Modifier = Modifier, empty: Boolean = false) 
 }
 
 /**
- * Mo's "Zz": a week's amount he does not ask for today. It is ink only, never a hexagon or a
+ * Mo's "Zz": what he does not ask for today, at no cost. It is ink only, never a hexagon or a
  * coin, because it holds no token.
  */
 @Composable

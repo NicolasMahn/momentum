@@ -45,6 +45,7 @@ data class ChecklistConfiguration(
                 "Item ${item.id} of checklist $id names a checkpoint it does not have."
             }
             val itemTarget = item.target ?: target
+            require(item.whenAway.revisions.none { it.value == WhenAway.Optional }) { "Item ${item.id} of checklist $id is ticked, not logged, so it is due or not on holiday." }
             // A week item once a week could lower before fewer times needed more than once a week; what it stored still reads.
             require(item.whenAway.revisions.none { it.value == WhenAway.LowerTarget } || itemTarget is ChecklistTarget.PerWeek || itemTarget.canAskFewerTimes) {
                 "Item ${item.id} of checklist $id is due once a week or less, so there is nothing to lower."
