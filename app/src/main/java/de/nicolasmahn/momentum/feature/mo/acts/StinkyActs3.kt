@@ -65,14 +65,16 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
+    private fun clouds(v: MoVariant) = v.pick(2, salt = 3) + 3
+
     /** Where cloud [index] is in its life: they are spread evenly, so there is always one of each colour. */
-    private fun life(t: Float, index: Int): Float = cycle(t, PERIOD, offset = START - index.toFloat() / CLOUDS)
+    private fun life(t: Float, index: Int, total: Int): Float = cycle(t, PERIOD, offset = START - index.toFloat() / total)
 
     /** One squeeze of the bulb for every cloud, so nothing in the air is without a cause. */
-    private fun squeeze(t: Float): Float =
-        (0 until CLOUDS).maxOf { twitch(t, PERIOD, beat = 0.45f, offset = START - it.toFloat() / CLOUDS) }
-
-    private const val CLOUDS = 3
+    private fun squeeze(t: Float, v: MoVariant): Float {
+        val total = clouds(v)
+        return (0 until total).maxOf { twitch(t, PERIOD, beat = 0.45f, offset = START - it.toFloat() / total) }
+    }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val h = side(v)
@@ -88,7 +90,7 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
         )
         val leftPeeks = v.chance(50, salt = 4)
         // Far enough out that the bottle stands clear of his own silhouette.
-        val holding = MoArm(Offset(30f, -10f - 4f * squeeze(t)), bend = 0.7f)
+        val holding = MoArm(Offset(30f, -10f - 4f * squeeze(t, v)), bend = 0.7f)
         val idle = moIdle(t)
         return idle.copy(
             leftEye = if (leftPeeks) peeking else shut,
@@ -109,21 +111,22 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
         val flask = hand + Offset(h * 2f, -30f)
         val nozzle = flask + Offset(-h * 5f, -39f)
 
-        stinkLines(Offset(CENTRE - h * 104f, rig.body.shoulderY - 50f), t, height = 76f)
+        stinkWhiff(Offset(CENTRE - h * 108f, rig.body.shoulderY - 50f), t, rise = cycle(t, PERIOD / 2f, offset = 0.2f), climb = 100f)
 
-        val end = Offset(CENTRE + h * 122f, rig.body.top + 50f)
+        val end = Offset(CENTRE + h * 122f, rig.body.top + 34f)
         val bow = Offset(nozzle.x + h * 6f, (nozzle.y + end.y) / 2f)
-        for (index in 0 until CLOUDS) {
-            val along = life(t, index)
+        val total = clouds(v)
+        for (index in 0 until total) {
+            val along = life(t, index, total)
             val at = bend(nozzle, bow, end, along) + Offset(sin(along * 7f + index) * 3f, 0f)
-            val size = (4f + 20f * ease(along / 0.6f)) * (1f - ease((along - 0.9f) / 0.1f))
+            val size = (5f + 16f * ease(along / 0.7f)) * (1f - ease((along - 0.9f) / 0.1f))
             // Pink going in, green coming out: the story reads by colour alone, bottom to top. The
             // green opens up while the pink closes, because every mixture of the two is a brown smudge.
-            stinkCloud(at, size * ease((along - 0.38f) / 0.14f), t)
-            stinkCloud(at, size * (1f - ease((along - 0.42f) / 0.14f)), t, haze = MoPropPink, heart = MoPropPink)
+            stinkCloud(at, size * ease((along - 0.46f) / 0.14f), t)
+            stinkCloud(at, size * (1f - ease((along - 0.50f) / 0.14f)), t, colour = MoPropPink)
         }
 
-        val press = squeeze(t)
+        val press = squeeze(t, v)
         mist(nozzle, h, press)
         atomiser(flask, h, press, v)
         grippingMitten(rig, h)
@@ -162,6 +165,8 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
 
 /** Little scented trees dangle beside him; he looks up at one hopefully, then at his own shoulder, and droops. */
 private object ScentedTrees : MoAct("stinky_scented_trees", MoOccasion.Stinky, intensity = MoIntensity.Mild) {
+    private const val ROUND = 7f
+
     private val colours = listOf(
         MoPropTeal to MoPropTealDark,
         MoPropPink to MoPropPinkDark,
@@ -174,7 +179,7 @@ private object ScentedTrees : MoAct("stinky_scented_trees", MoOccasion.Stinky, i
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val g = side(v)
-        val p = cycle(t, 7f, offset = 0.05f)
+        val p = cycle(t, ROUND, offset = 0.05f)
         val away = ease((p - 0.45f) / 0.1f) * (1f - ease((p - 0.92f) / 0.08f))
         val droop = ease((p - 0.55f) / 0.07f) * (1f - ease((p - 0.88f) / 0.06f))
         val gaze = Offset(0.7f * g, -0.9f) * (1f - away) + Offset(-0.9f * g, 0.5f) * away
@@ -225,8 +230,16 @@ private object ScentedTrees : MoAct("stinky_scented_trees", MoOccasion.Stinky, i
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val g = side(v)
-        // On the side he looks down at, which is where he finds out why the trees are no use.
-        stinkLines(Offset(CENTRE - g * 122f, rig.body.shoulderY - 34f), t, height = 82f)
+        // Off his own shoulder and all the way up to the tree on that side. Half of his round, so one
+        // is always just leaving him at the moment he looks down there and finds out.
+        for (index in 0..1) {
+            stinkWhiff(
+                Offset(CENTRE - g * 116f, rig.body.shoulderY - 30f),
+                t,
+                rise = cycle(t, ROUND / 2f, offset = 0.2f + index * 0.5f),
+                climb = 140f,
+            )
+        }
     }
 
     override val sparkles get() = false
