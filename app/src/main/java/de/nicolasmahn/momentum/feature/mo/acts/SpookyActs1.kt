@@ -15,7 +15,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGoldDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGrass
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreen
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGrey
+import de.nicolasmahn.momentum.core.ui.theme.MoPropGreenDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropGreyDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropMint
@@ -83,9 +83,9 @@ private object CarvedHimself : MoAct("spooky_carved_himself", MoOccasion.Spooky,
     /** How far he stands aside, so all of the pumpkin shows beside him. */
     private const val ASIDE = 26f
 
-    /** Where the pumpkin's middle is, out to its side, and the crown his mitten rests on. */
+    /** Where the pumpkin's middle is, out to its side, and the top of its stem. */
     private const val PUMPKIN_X = 112f
-    private const val CROWN_Y = 334f
+    private const val STEM_Y = FEET - 100f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) -1f else 1f
 
@@ -98,10 +98,10 @@ private object CarvedHimself : MoAct("spooky_carved_himself", MoOccasion.Spooky,
         val idle = moIdle(t)
         val eye = MoEye(gaze = Offset(s * 0.9f * atPumpkin, 0.55f * atPumpkin))
         val shape = MoBodies.of(body)
-        // A mitten on its crown, on the near side of the stem, and staying there while he bounces.
+        // Swept up over the stem, open to his masterpiece, and a little higher with every proud bounce.
         val present = MoArm(
-            Offset(PUMPKIN_X - 20f + ASIDE - shape.shoulderHalf, CROWN_Y - shape.shoulderY + 4f * bounce),
-            bend = 0.35f,
+            Offset(PUMPKIN_X + 10f + ASIDE - shape.shoulderHalf, STEM_Y - 34f - shape.shoulderY - 8f * bounce),
+            bend = 0.1f,
         )
         return idle.copy(
             leftEye = eye,
@@ -110,17 +110,19 @@ private object CarvedHimself : MoAct("spooky_carved_himself", MoOccasion.Spooky,
             mouth = MoMouth.Grin(open = 0.5f),
             leftArm = if (s < 0f) present else MoArm.Hip,
             rightArm = if (s < 0f) MoArm.Hip else present,
+            tilt = s * 2f,
             offset = Offset(-s * ASIDE, -4f * bounce),
-            // Neither tilt nor stretch: his mitten lies on a thing that stands on the floor.
-            squash = 0f,
+            squash = idle.squash + 0.02f * bounce,
         )
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val c = Offset(CENTRE + side(v) * PUMPKIN_X, FEET - 45f)
-        // Always orange: a green one with a smile and a stem is an apple, and a purple one is no pumpkin.
-        val face = MoFlameMiddle
-        val rib = MoFlameLedge
+        // The ribs and the cut of the face are what make it a pumpkin in every colour: smooth and green it is an apple.
+        val (face, rib) = v.of(
+            listOf(MoFlameMiddle to MoFlameLedge, MoPropGreen to MoPropGreenDark, MoPropPurple to MoPropPurpleDark),
+            salt = 2,
+        )
         floorShadow(c.x, 50f, MoPropShadow)
         shape(
             v.of(listOf(MoPropGrass, MoPropWood), salt = 4),
@@ -196,7 +198,7 @@ private object GhostWarmsItsHands : MoAct("spooky_ghost_warms_its_hands", MoOcca
         // Beside his belly on both bodies, well off the floor so it plainly floats, and under the
         // eyes of both; the foreground has no rig, so this is the one fixed number here.
         val g = Offset(
-            CENTRE + s * (116f + 7f * far) + wave(t, 0.07f) * 2.2f * far * burst,
+            CENTRE + s * (107f + 8f * far) + wave(t, 0.07f) * 2.2f * far * burst,
             352f + 4f * wave(t, 2.1f),
         )
         floorShadow(g.x, 20f, MoPropShadow.copy(alpha = 0.16f))
@@ -219,7 +221,13 @@ private object GhostWarmsItsHands : MoAct("spooky_ghost_warms_its_hands", MoOcca
                 drawCircle(MoPropInk, 5f, e)
             }
         }
-        if (near <= 0.6f) drawCircle(MoPropInk, 3.5f, g + Offset(-s * 5f, 8f))
+        if (near > 0.6f) return
+        drawCircle(MoPropInk, 3.5f, g + Offset(-s * 5f, 8f))
+        // The shiver itself, for as long as it is cold: on its far side, where he does not reach.
+        val chill = MoPropSky.copy(alpha = ease((0.6f - near) / 0.2f) * burst)
+        for (m in listOf(g + Offset(s * 34f, -18f), g + Offset(s * 37f, 4f))) {
+            curve(m + Offset(0f, -7f), m + Offset(s * 7f, 0f), m + Offset(0f, 7f), chill, 4f)
+        }
     }
 
     /** The sheet: a rounded dome with three scallops along its hem. */
@@ -274,7 +282,7 @@ private object BatAsleepOnHisArm : MoAct("spooky_bat_asleep_on_his_arm", MoOccas
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
         val (colour, dark) = v.of(
-            listOf(MoPropPurple to MoPropPurpleDark, MoPropGrey to MoPropGreyDark, MoPropTeal to MoPropTealDark),
+            listOf(MoPropPurple to MoPropPurpleDark, MoPropPink to MoPropPinkDark, MoPropTeal to MoPropTealDark),
             salt = 2,
         )
         val shoulder = Offset(CENTRE + s * rig.body.shoulderHalf, rig.body.shoulderY)

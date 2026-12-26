@@ -22,6 +22,7 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropPurpleDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropSky
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTeal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
+import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
@@ -38,7 +39,6 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -46,6 +46,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.oval
+import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
@@ -104,11 +105,14 @@ private fun DrawScope.nightAbove(t: Float, side: Float, moon: Boolean) {
     sparkle(Offset(CENTRE + side * 64f, 28f), 5f, 1f + 0.3f * pulse(t + 1.1f, 3.1f), MoPropMoon)
 }
 
-/** What a mitten that lands on the bedding at [at] shakes loose: three short strokes round it, and it is a pat. */
-private fun DrawScope.patMarks(at: Offset, strength: Float) {
+/**
+ * What a mitten that lands on the bedding at [at] shakes loose: three short strokes round it, and it
+ * is a pat. [lean] turns the three of them away from an arm that comes down from the other side.
+ */
+private fun DrawScope.patMarks(at: Offset, strength: Float, lean: Float = 0f) {
     if (strength <= 0.02f) return
     for (angle in listOf(-2.5f, -1.57f, -0.64f)) {
-        val way = Offset(cos(angle), sin(angle))
+        val way = Offset(cos(angle + lean), sin(angle + lean))
         limb(at + way * 20f, at + way * (22f + 9f * strength), MoPropGreyDark.copy(alpha = (1.6f * strength).coerceAtMost(1f)), 4.5f)
     }
 }
@@ -505,6 +509,10 @@ private object BedTossing : MoAct("sleepy_bed_tossing", MoOccasion.Sleepy, inten
 
     private fun sigh(p: Float) = span(p, 0.46f, 0.49f) * (1f - span(p, 0.53f, 0.57f))
 
+    /** When the sigh leaves his lips, and how long it hangs in the air: longer than his mouth stays open. */
+    private const val SIGH_FROM = 0.475f
+    private const val SIGH_LENGTH = 0.17f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val p = progress(t, v)
         val s = side(v)
@@ -534,8 +542,11 @@ private object BedTossing : MoAct("sleepy_bed_tossing", MoOccasion.Sleepy, inten
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        // Past his cheek, where the white of it lies on orange and not on his yellow face.
-        breath(rig.mouth, rig.mouth + Offset(-side(v) * 125f, 6f), t, sigh(progress(t, v)))
+        val k = (progress(t, v) - SIGH_FROM) / SIGH_LENGTH
+        if (k !in 0f..1f) return
+        // One round sigh. It leaves his lips small, drifts under his eye and past his cheek, and is gone.
+        val at = rig.mouth + Offset(-side(v) * (12f + 92f * ease(k)), 4f - 30f * k * k)
+        puff(at, 5f + 11f * ease(k), MoPropWhite.copy(alpha = ease(k / 0.12f) * (1f - ease((k - 0.55f) / 0.45f))))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -608,6 +619,8 @@ private object BedBlanketHeldOpen : MoAct("sleepy_bed_blanket_held_open", MoOcca
     override fun DrawScope.world(t: Float, v: MoVariant) {
         nightAbove(t, -side(v), moon = false)
         bedBehind()
+        // On the bed and behind his arm: a stroke across the arm is a cut in it.
+        patMarks(pattingHand(t, v), landed(progress(t, v)), lean = 0.7f * side(v))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -615,7 +628,6 @@ private object BedBlanketHeldOpen : MoAct("sleepy_bed_blanket_held_open", MoOcca
         val grip = holdingHand(t, v)
         openBedBlanket(v, s, grip)
         mitten(MoPalettes.Warm, grip, -s)
-        patMarks(pattingHand(t, v), landed(progress(t, v)))
     }
 
     override val ownsTheFloor get() = true

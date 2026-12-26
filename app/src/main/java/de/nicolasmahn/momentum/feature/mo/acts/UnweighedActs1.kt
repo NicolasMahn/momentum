@@ -149,7 +149,8 @@ private object ScaleCreepsUp : MoAct("unweighed_scale_creeps_up", MoOccasion.Unw
         for (landing in floatArrayOf(0.60f, 0.78f)) {
             if (p < landing || p > landing + 0.07f) continue
             val settle = along(p, landing, landing + 0.07f)
-            puff(Offset(x + s * 34f, FEET - 6f - settle * 5f), 7f + settle * 3f, MoPropGrey.copy(alpha = 0.8f * (1f - settle)))
+            // Behind it, but out past its side: the scale is wide enough to hide a puff of dust.
+            puff(Offset(x + s * 44f, FEET - 7f - settle * 5f), 7f + settle * 3f, MoPropGrey.copy(alpha = 0.8f * (1f - settle)))
         }
         // Each hop tips it toward him, the way anything sneaking leans into its step.
         withTransform({ rotate(teeter + waddle - s * 7f * hop, Offset(x, FEET)) }) {
@@ -397,17 +398,22 @@ private object WebbedFoot : MoAct("unweighed_webbed_foot", MoOccasion.Unweighed)
             // The foot is his, so his squash and his lean are put back into it before the strands reach.
             val squash = pose.squash
             val toe = Offset(CENTRE + (foot.x - CENTRE) * (1f - squash / 2f), FEET + (foot.y - FEET) * (1f + squash)) + pose.offset
+            // The leg stands inside of the middle of the foot, and half as far out as the foot when it swings.
+            val stretched = if (s > 0f) pose.legs.right.swing else pose.legs.left.swing
+            val ankle = toe + Offset(-s * (6f + stretched / 2f), -15f)
             // Thin threads from all along the scale's side, tied across to each other: that is what
-            // makes them a web. Side by side and untied they are a broom or a hose.
+            // makes them a web. Side by side and untied they are a broom or a hose. They all gather on
+            // his ankle and go round it, or it is a net that hangs beside him.
             val count = 4 + v.pick(2, salt = 2)
             val threads = List(count) { strand ->
                 val share = strand / (count - 1f)
                 val from = Offset(CENTRE + s * (BESIDE - 33f - 6f * share), SCALE_BACK + 2f + 30f * share)
-                Thread(from, toe + Offset(s * 12f, -20f + 14f * share), sag = (sag + 4f * (1f - pull)) * (0.5f + share))
+                Thread(from, ankle + Offset(s * 13f, -5f + 10f * share), sag = (sag + 4f * (1f - pull)) * (0.5f + share))
             }
             val silk = MoPropSilver.copy(alpha = 0.95f)
             threads.forEach { curve(it.from, it.bow, it.to, silk, 2.2f) }
             for (tie in floatArrayOf(0.12f, 0.36f, 0.62f)) polyline(silk, 1.8f, threads.map { it.at(tie) })
+            for (y in floatArrayOf(-4f, 3f)) curve(ankle + Offset(s * 14f, y), ankle + Offset(0f, y + 5f), ankle + Offset(-s * 10f, y - 1f), silk, 2.2f)
         }
     }
 

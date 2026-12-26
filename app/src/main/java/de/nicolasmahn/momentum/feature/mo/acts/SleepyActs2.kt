@@ -54,7 +54,6 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
-import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -282,7 +281,10 @@ private object UpPastBedtime : MoAct("sleepy_up_past_bedtime", MoOccasion.Sleepy
     override val ownsTheFloor get() = true
 }
 
-/** A cat sleeps against his warm base, so he holds very still and stifles a yawn behind his mitten. */
+/**
+ * A cat sleeps against his warm base, so he holds very still, one mitten up out of its way, and
+ * stifles a yawn behind the other.
+ */
 private object CatOnTheWarmSpot : MoAct("sleepy_cat_on_the_warm_spot", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
     private class Coat(val fur: Color, val shade: Color, val patch: Color?)
 
@@ -309,6 +311,8 @@ private object CatOnTheWarmSpot : MoAct("sleepy_cat_on_the_warm_spot", MoOccasio
         val hush = MoArm(Offset(-(shape.shoulderHalf - 14f), shape.mouth.y + 12f - shape.shoulderY), bend = 0.45f)
         val stifling = span(p, 0.42f, 0.50f) * (1f - span(p, 0.70f, 0.78f))
         val hand = mix(MoArm.Down, hush, stifling).copy(warm = stifling)
+        // The other one hangs over the cat if he lets it, so he holds it up, and higher when the yawn nearly got out.
+        val clear = MoArm(Offset(26f, -30f - 6f * clamp), bend = 0.6f)
         val idle = moIdle(t, energy = 0.3f)
         return idle.copy(
             leftEye = eye,
@@ -319,8 +323,8 @@ private object CatOnTheWarmSpot : MoAct("sleepy_cat_on_the_warm_spot", MoOccasio
                 yawn > 0.05f -> MoMouth.Yawn(open = 0.35f * yawn)
                 else -> MoMouth.Smile(width = 10f, depth = 7f)
             },
-            leftArm = if (side < 0f) MoArm.Down else hand,
-            rightArm = if (side < 0f) hand else MoArm.Down,
+            leftArm = if (side < 0f) clear else hand,
+            rightArm = if (side < 0f) hand else clear,
             armsInFront = true,
             tilt = -side * 2f,
             squash = idle.squash + 0.03f * yawn,
@@ -520,8 +524,8 @@ private object TipNodsOff : MoAct("sleepy_tip_nods_off", MoOccasion.Sleepy, inte
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val p = progress(t, v)
         val side = droopSide(v)
-        // Up past his cheek and under his eye, on the side the tip hangs on.
-        breath(rig.mouth + Offset(side * 4f, 2f), rig.mouth + Offset(side * 165f, -88f), t, blow(p, v))
+        if (twoPuffs(v)) wakeUp(rig, (p - 0.57f) / 0.08f, size = 10f, side)
+        wakeUp(rig, (p - 0.69f) / 0.10f, size = 17f, side)
 
         // The bubble is the tip's own snore: without it the tip is only a strand of hair out of place.
         val asleep = span(droop(p, v), 0.75f, 0.95f)
@@ -530,6 +534,19 @@ private object TipNodsOff : MoAct("sleepy_tip_nods_off", MoOccasion.Sleepy, inte
         val at = rig.tip + Offset(side * size + if (side < 0f) -22f else 3f, 7f)
         drawCircle(MoPropSky.copy(alpha = 0.85f), size, at)
         drawCircle(MoPropMoon, size * 0.24f, at + Offset(-size * 0.4f, -size * 0.4f))
+    }
+
+    /** One puff on its way from his mouth to the tip, [k] of the way there. It arrives as the tip springs up. */
+    private fun DrawScope.wakeUp(rig: MoRig, k: Float, size: Float, side: Float) {
+        if (k !in 0f..1f) return
+        // Under his eye and up beside his flame, on the side the tip hangs on.
+        val from = rig.mouth + Offset(side * 10f, 3f)
+        val cheek = rig.mouth + Offset(side * 125f, 14f)
+        val beside = rig.mouth + Offset(side * 150f, -120f)
+        val to = rig.tip + Offset(side * 10f, 20f)
+        val rest = 1f - k
+        val at = from * (rest * rest * rest) + cheek * (3f * rest * rest * k) + beside * (3f * rest * k * k) + to * (k * k * k)
+        puff(at, size * (0.35f + 0.65f * ease(k / 0.6f)), MoPropWhite.copy(alpha = ease(k / 0.1f) * (1f - ease((k - 0.85f) / 0.15f))))
     }
 }
 

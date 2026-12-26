@@ -63,6 +63,7 @@ import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -523,6 +524,9 @@ private object SleepyCatchingYawn : MoAct("sleepy_catching_yawn", MoOccasion.Sle
 private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
     private const val WIDTH = 212f
 
+    /** Pulled down, the blanket reaches past his soles. With a toe still out it would warm neither end of him. */
+    private const val ON_THE_FLOOR = FEET + 5f
+
     private fun period(v: MoVariant) = v.between(5.5f, 7f, salt = 4)
 
     // 0.2 into the loop the blanket is up and his feet are out, which is the picture that explains it.
@@ -537,7 +541,7 @@ private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sl
      */
     private fun topUp(body: MoBodyKind) = MoBodies.of(body).mouth.y + if (body == MoBodyKind.Tall) 16f else 18f
     private fun height(body: MoBodyKind) = (if (body == MoBodyKind.Tall) 404f else 403f) - topUp(body)
-    private fun top(body: MoBodyKind, up: Float) = mix(417f - height(body), topUp(body), up)
+    private fun top(body: MoBodyKind, up: Float) = mix(ON_THE_FLOOR - height(body), topUp(body), up)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val up = up(t, v)
@@ -569,7 +573,8 @@ private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sl
             salt = 1,
         )
         val height = height(rig.body.kind)
-        val top = top(rig.body.kind, up(t, v))
+        val up = up(t, v)
+        val top = top(rig.body.kind, up)
         val left = rig.leftHand
         val right = rig.rightHand
         val sway = 3f * wave(t, 2.6f)
@@ -580,11 +585,12 @@ private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sl
             Offset(CENTRE, top + 0.26f * height),
             Offset(right.x, top - 7f), Offset(right.x + 22f, top - 1f), Offset(CENTRE + WIDTH / 2f - 4f, top + droop),
         )
-        val hem = hem(
-            right = Offset(CENTRE + WIDTH / 2f + sway, top + height - 3f),
-            left = Offset(CENTRE - WIDTH / 2f + sway, top + height - 3f),
-        )
-        fringe(hem, ledge)
+        // On the floor its waves lie flat, because a toe would look out under each of them, and only the
+        // ends of the fringe show.
+        val low = top + height - 3f + 4f * (1f - up)
+        val hem = hem(right = Offset(CENTRE + WIDTH / 2f + sway, low), left = Offset(CENTRE - WIDTH / 2f + sway, low))
+            .map { it.copy(y = min(it.y, FEET + 3f)) }
+        fringe(hem.map { it.copy(y = min(it.y, FEET - 2f)) }, ledge)
         val blanket = softOutline(edge + hem)
         drawPath(blanket, colour)
         when (v.pick(3, salt = 2)) {
