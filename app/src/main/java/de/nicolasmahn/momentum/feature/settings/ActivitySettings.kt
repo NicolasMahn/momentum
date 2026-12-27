@@ -486,7 +486,7 @@ internal class ActivitySettingsDraft(
 
         /**
          * An exercise's step as typed, or null where it is none the routine takes ([StepKg]). The
-         * step is changed only in the workout, where its − and + are; a new exercise starts at
+         * step is changed only in the workout, where its wheel is; a new exercise starts at
          * 2.5 kg, the smallest pair of plates most gyms have.
          */
         fun typedStepKg(typed: String): Double? = kilograms(typed)?.takeIf { it in StepKg }

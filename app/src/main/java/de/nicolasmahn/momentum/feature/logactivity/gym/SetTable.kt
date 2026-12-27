@@ -134,15 +134,18 @@ private fun Wheel(column: WheelColumn, open: Boolean, onOpen: () -> Unit, number
     LaunchedEffect(list) {
         // Only a number the wheel was moved to is a choice: touching it changes nothing.
         var stood = middle
+        // The last of a turn can arrive with the wheel already at rest, as every flick does without animations.
+        var turning = false
         snapshotFlow { list.isScrollInProgress to middle }.collect { (moving, at) ->
-            if (moving && at != stood) current.values.getOrNull(at)?.let { if (it != current.value) current.onValue(it) }
+            if ((moving || turning) && at != stood) current.values.getOrNull(at)?.let { if (it != current.value) current.onValue(it) }
             stood = at
+            turning = moving
         }
     }
 
     fun choose(number: Double) {
         onOpen()
-        column.onValue(number)
+        if (number != column.value) column.onValue(number)
     }
 
     Column(

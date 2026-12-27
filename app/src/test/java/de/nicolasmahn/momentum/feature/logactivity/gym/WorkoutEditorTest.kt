@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -71,7 +72,7 @@ class WorkoutEditorTest {
                         selectedDay = session.id,
                         dateKey = Today,
                         state = state,
-                        onStateChange = { if (stores) { state = it; writes += 1 }; stores },
+                        onStateChange = { if (stores && it != state) { state = it; writes += 1 }; stores },
                         onUnsavedChange = { unsaved = it },
                         onTitleChange = { title = it },
                     )
@@ -232,6 +233,12 @@ class WorkoutEditorTest {
 
         back()
         click("workout_open_ex_hang")
+        // Opened and touched where it stands, the weight is not turned.
+        repeat(2) {
+            compose.onNodeWithTag("workout_ex_hang_weight").performTouchInput { click(center.copy(y = center.y + 20.dp.toPx())) }
+            compose.waitForIdle()
+        }
+        assertEquals(false, unsaved)
         turn("workout_ex_hang_reps_0", 7.0)
         click("workout_exercise_done")
         assertEquals(listOf(LoggedSet(25.125, 7.0), LoggedSet(22.5, 6.5), LoggedSet(null, 5.0)), storedSets("ex_hang"))

@@ -97,7 +97,7 @@ data class RoutineExercise(
     val label: String,
     val sets: Int,
     val reps: IntRange,
-    /** The weight the exercise is done with, or null for one done without: then it has no starting weight and no −/+ step. */
+    /** The weight the exercise is done with, or null for one done without: then it has no starting weight and no step. */
     val weight: ExerciseWeight?,
     val startReps: Int,
     val removed: Boolean = false,
@@ -110,13 +110,13 @@ data class RoutineExercise(
         require(startReps in RepsASet) { "Exercise $id starts at ${RepsASet.first} to ${RepsASet.last} reps." }
     }
 
-    /** The starting set, which a new empty row and the "Start" line read: the starting weight, or none, and the starting reps. */
+    /** The starting set, which a workout suggests until a set was recorded: the starting weight, or none, and the starting reps. */
     val start: LoggedSet get() = LoggedSet(weightKg = weight?.startKg, reps = startReps.toDouble())
 }
 
 /**
  * How an exercise done with a weight starts and steps: the weight a session starts from until one
- * was recorded, and what the − and + buttons add and take. A negative starting weight is help, as
+ * was recorded, and what one step of its wheel adds or takes. A negative starting weight is help, as
  * the pull-up machine gives. A null start leaves the first weight blank. Zero means bodyweight.
  */
 data class ExerciseWeight(val startKg: Double?, val stepKg: Double) {
@@ -140,5 +140,5 @@ val RepsASet = 1..100
 /** The starting weight; below zero is help. */
 val StartWeightKg = -450.0..1100.0
 
-/** What the − and + buttons add and take. */
+/** What one step of the weight's wheel adds or takes. */
 val StepKg = 0.25..45.0

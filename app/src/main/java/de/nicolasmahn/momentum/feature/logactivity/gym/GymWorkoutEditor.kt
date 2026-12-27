@@ -16,14 +16,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -54,6 +52,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumNumberCard
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
+import de.nicolasmahn.momentum.core.ui.ReportUnsavedWork
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
@@ -131,10 +130,7 @@ internal fun GymWorkoutEditor(
         onPageChange()
     }
 
-    val unsaved = changed.isNotEmpty()
-    val reportUnsaved by rememberUpdatedState(onUnsavedChange)
-    LaunchedEffect(unsaved) { reportUnsaved(unsaved) }
-    DisposableEffect(Unit) { onDispose { reportUnsaved(false) } }
+    ReportUnsavedWork(changed.isNotEmpty(), onUnsavedChange)
 
     val exercise = exercises.getOrNull(place)
     val title = exercise?.label ?: day.label
@@ -148,7 +144,7 @@ internal fun GymWorkoutEditor(
     }
 
     val draft = draftOf(exercise.id)
-    val plan = exercise.configured
+    val plan = exercise.changeablePlan
 
     /** Records the exercise as the table shows it and goes on, or says why it cannot. */
     fun record(onWeightMissing: () -> Unit) {
@@ -159,11 +155,13 @@ internal fun GymWorkoutEditor(
             return
         }
         val done = draft.doneSets
-        if (done != draft.recorded && !onStateChange(state.withReplacedWorkoutSets(activity, day, exercise, done, todayKey = dateKey))) {
+        // Unchanged sets are handed over too: the caller may hold minutes that wait for a recorded set.
+        val updated = if (done == draft.recorded) state else state.withReplacedWorkoutSets(activity, day, exercise, done, todayKey = dateKey)
+        if (!onStateChange(updated)) {
             error = R.string.activity_gym_save_failed
             return
         }
-        // Left out altogether, the exercise goes back to what it suggested, as something still to do.
+        // Left out altogether, the exercise is still to do, and its wheels stay on none.
         if (done.isNotEmpty()) opened = opened + (exercise.id to ExerciseDraft.of(done, exercise.rows))
         else if (draft.recorded.isNotEmpty()) opened = opened + (exercise.id to draft.copy(recorded = emptyList()))
         changed = changed - exercise.id
@@ -200,7 +198,7 @@ internal fun GymWorkoutEditor(
                     val numbers = plan?.weight?.let { plan.copy(weight = it.copy(stepKg = stepKg)) }
                     val stored = numbers == null || numbers == plan || savePlan(numbers)
                     if (stored) {
-                        if (kg != null && kg != draft.weightKg) change(exercise.id, draft.withWeight(kg))
+                        if (kg != null && kg != draft.weightKg) change(exercise.id, draftOf(exercise.id).withWeight(kg))
                         closePlan()
                     }
                     stored
@@ -226,6 +224,9 @@ internal fun GymWorkoutEditor(
         }
     }
 }
+
+/** What the plan asks of the exercise, where the workout may change it: not of one removed from the plan or never in it. */
+private val SessionExercise.changeablePlan: RoutineExercise? get() = configured?.takeUnless { it.removed }
 
 /** The list's place, before the first exercise. */
 private const val TheList = -1
@@ -257,7 +258,7 @@ private fun ExercisePage(
 ) {
     val locale = currentLocale()
     val symbol = stringResource(unit.symbol)
-    val plan = exercise.configured
+    val plan = exercise.changeablePlan
     // A weight never chosen is the one number that has to be, so it is the first asked for.
     var open by remember { mutableIntStateOf(if (draft.lacksWeight(exercise.weighted)) WeightColumn else 0) }
 

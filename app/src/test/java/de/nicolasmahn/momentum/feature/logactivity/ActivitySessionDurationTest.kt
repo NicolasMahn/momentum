@@ -204,6 +204,19 @@ class ActivitySessionDurationTest {
         assertEquals(sundaySession, sessionOn(sunday))
     }
 
+    /** Minutes typed before a session without any was opened are stored by its next Finished, though no set changed. */
+    @Test
+    fun minutesTypedBeforeARecordedDayIsOpenedAreStoredWithIt() {
+        state = state.copy(sessions = listOf(sundaySession.copy(durationMinutes = null)))
+        show()
+        openMobilityOn(sunday)
+        type("activity_duration", "20")
+        click("gym_plan_day_desk")
+        click("workout_open_ex_hips")
+        click("workout_exercise_done")
+        assertEquals(sundaySession.copy(durationMinutes = 20), sessionOn(sunday))
+    }
+
     @Test
     fun anOpenSessionsMinutesCanBeChangedOrCleared() {
         show()
