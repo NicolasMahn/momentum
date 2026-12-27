@@ -59,10 +59,6 @@
     </plurals>
     <!-- Under an exercise a recorded session holds that the plan does not know. -->
     <string name="activity_gym_exercise_not_in_plan">Not in the plan</string>
-    <!-- %s: the sets of the last workout, for example "25 kg × 10 · 9 · 9". -->
-    <string name="activity_gym_last_sets">Last %s</string>
-    <!-- Where in the workout the exercise on screen is. -->
-    <string name="activity_gym_exercise_position">Exercise %1$d of %2$d</string>
     <string name="activity_gym_set_number">Set %d</string>
     <!-- The button that records every set of the exercise still open. -->
     <plurals name="activity_gym_sets_done">
@@ -77,8 +73,8 @@
     <string name="activity_gym_next">Next</string>
     <string name="activity_gym_set_remove">Remove set %d</string>
     <string name="activity_gym_all_exercises">All exercises</string>
-    <!-- What the weight's − and + buttons change it by, for example "± 2.5 kg". -->
-    <string name="activity_gym_step">± %1$s %2$s</string>
+    <!-- What the weight's − and + buttons change it by, for example "± 2.5". -->
+    <string name="activity_gym_step">± %1$s</string>
     <!-- Short enough to fit the label line they borrow inside their fields. %s: the weight's unit, for example "kg". -->
     <string name="activity_gym_weight_missing">%s missing</string>
     <string name="activity_gym_reps_missing">Reps missing</string>
@@ -86,8 +82,6 @@
     <string name="activity_gym_weight_more">More weight</string>
     <string name="activity_gym_reps_less">Fewer reps</string>
     <string name="activity_gym_reps_more">More reps</string>
-    <!-- Beside "Last 70 kg × 10", once the plan's reps were reached: the weight to go on with. %s: for example "72.5 kg". -->
-    <string name="activity_gym_weight_now">Now %s</string>
     <!-- What TalkBack says for that button. -->
     <string name="activity_gym_increase_weight">Increase weight to %s</string>
     <!-- %s: the step in kilograms, for example "2.5". -->

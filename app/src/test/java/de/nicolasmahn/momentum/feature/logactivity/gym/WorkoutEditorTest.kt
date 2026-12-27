@@ -10,9 +10,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
@@ -117,12 +117,12 @@ class WorkoutEditorTest {
     @Test
     fun oneTapRecordsAnExerciseAndGoesOnToTheNext() {
         show(listOf(workout("2026-10-07", "ex_hang", LoggedSet(25.0, 8.0), LoggedSet(25.0, 7.0), LoggedSet(25.0, 6.0))))
-        compose.onNodeWithTag("workout_then").assertTextEquals("Then: Hangboard")
+        compose.onNodeWithTag("workout_then").assertContentDescriptionEquals("Then: Hangboard")
         assertEquals(0, writes)
         click("workout_exercise_done")
         assertEquals(List(3) { LoggedSet(null, 6.0) }, storedSets("ex_campus"))
 
-        compose.onNodeWithTag("workout_then").assertTextEquals("Then: Finish workout")
+        compose.onNodeWithTag("workout_then").assertContentDescriptionEquals("Then: Finish workout")
         click("workout_ex_hang_weight_up")
         click("workout_exercise_done")
         assertEquals(listOf(LoggedSet(27.5, 8.0), LoggedSet(27.5, 7.0), LoggedSet(27.5, 6.0)), storedSets("ex_hang"))

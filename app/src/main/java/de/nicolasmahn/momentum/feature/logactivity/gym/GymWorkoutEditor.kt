@@ -3,11 +3,11 @@ package de.nicolasmahn.momentum.feature.logactivity.gym
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
@@ -39,12 +41,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -216,8 +219,6 @@ internal fun GymWorkoutEditor(
     key(exercise.id) {
         SetPage(
             exercise = exercise,
-            position = open.exercise + 1,
-            count = exercises.size,
             sets = draft.sets(exercise.id),
             index = open.set,
             openSets = draft.openSets(exercise, locale),
@@ -272,8 +273,6 @@ private const val PlacesAnExercise = 1_000
 @Composable
 private fun SetPage(
     exercise: SessionExercise,
-    position: Int,
-    count: Int,
     sets: List<SetDraft>,
     index: Int,
     /** What the exercise's button records, or null while a set lacks a number. */
@@ -304,46 +303,14 @@ private fun SetPage(
     val openCount = sets.count { it.recorded == null }
 
     Column(Modifier.fillMaxWidth().testTag("workout_set_page"), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = stringResource(R.string.activity_gym_exercise_position, position, count),
-                style = MaterialTheme.typography.labelLarge,
-                color = quiet,
-            )
-            Text(
-                text = exercise.label,
-                modifier = Modifier.semantics {
-                    heading()
-                    liveRegion = LiveRegionMode.Polite
-                },
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(
-                text = if (configured != null) {
-                    pluralStringResource(R.plurals.activity_gym_exercise_target, configured.sets, configured.sets, configured.reps.first, configured.reps.last)
-                } else {
-                    stringResource(R.string.activity_gym_exercise_not_in_plan)
-                },
-                style = MaterialTheme.typography.bodyLarge,
-                color = quiet,
-            )
-            if (last.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.activity_gym_last_sets, setsText(last, unit).resolve()),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = quiet,
-                )
-                val before = (last.getOrNull(index) ?: last.last()).weightKg
-                if (increaseWeight && before != null && stepKg != null) IncreaseWeight(
-                    before = before,
-                    step = stepKg,
-                    current = parseMetricNumber(set.weightText),
-                    unit = weightUnit,
-                    onIncrease = { onWeight(formatMetricNumber(it, locale)) },
-                    testTag = "workout_${exercise.id}_increase",
-                )
-            }
-        }
+        Text(
+            text = exercise.label,
+            modifier = Modifier.semantics {
+                heading()
+                liveRegion = LiveRegionMode.Polite
+            },
+            style = MaterialTheme.typography.headlineMedium,
+        )
 
         MomentumTileGrid(items = sets.indices.toList(), columns = sets.size.coerceIn(3, MostTilesInARow)) { at, tile ->
             val done = sets[at].recorded
@@ -374,11 +341,22 @@ private fun SetPage(
                     testTag = "workout_${exercise.id}_weight",
                     index = index,
                 )
-                if (stepKg != null) WeightStep(formatMetricNumber(stepKg, locale), weightUnit, onSaveStep, testTag = "workout_${exercise.id}_step")
+                val before = (last.getOrNull(index) ?: last.lastOrNull())?.weightKg
+                if (stepKg != null) WeightStep(formatMetricNumber(stepKg, locale), weightUnit, onSaveStep, testTag = "workout_${exercise.id}_step") {
+                    if (increaseWeight && before != null) IncreaseWeight(
+                        before = before,
+                        step = stepKg,
+                        current = parseMetricNumber(set.weightText),
+                        unit = weightUnit,
+                        onIncrease = { onWeight(formatMetricNumber(it, locale)) },
+                        testTag = "workout_${exercise.id}_increase",
+                    )
+                }
             }
             NumberEntry(
                 value = set.repsText,
-                label = stringResource(R.string.activity_gym_reps_field),
+                label = configured?.let { pluralStringResource(R.plurals.activity_gym_reps, it.reps.last, repsRange(it.reps)) }
+                    ?: stringResource(R.string.activity_gym_reps_field),
                 error = if (error == R.string.activity_gym_reps_missing) stringResource(error) else null,
                 lessLabel = R.string.activity_gym_reps_less,
                 moreLabel = R.string.activity_gym_reps_more,
@@ -393,23 +371,23 @@ private fun SetPage(
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val numbers = openSets?.takeIf { it.isNotEmpty() }?.let { setsText(it, unit).resolve() }.orEmpty()
+                val spokenDone = listOf(pluralStringResource(R.plurals.activity_gym_sets_done, openCount, openCount), numbers).filter { it.isNotEmpty() }.joinToString(", ")
                 if (set.recorded == null) MomentumButton(
                     onClick = onExerciseDone,
                     modifier = Modifier.weight(1f),
                     testTag = "workout_exercise_done",
+                    faceModifier = Modifier.semantics { contentDescription = spokenDone },
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        MomentumButtonLabel(pluralStringResource(R.plurals.activity_gym_sets_done, openCount, openCount))
-                        if (openSets != null) Text(
-                            text = setsText(openSets, unit).resolve(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                        )
+                    Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(24.dp))
+                    if (openSets != null) {
+                        Spacer(Modifier.width(10.dp))
+                        MomentumButtonLabel(numbers)
                     }
-                } else MomentumButton(
-                    text = stringResource(R.string.activity_gym_next),
+                } else SpokenButton(
+                    spoken = stringResource(R.string.activity_gym_next),
+                    icon = Icons.AutoMirrored.Rounded.ArrowForward,
                     onClick = onNext,
-                    modifier = Modifier.weight(1f),
                     testTag = "workout_next",
                 )
                 if (set.recorded != null) MomentumRemoveButton(
@@ -419,40 +397,62 @@ private fun SetPage(
                     resetKey = index,
                 )
             }
-            // One above the other where large text leaves no room for both.
-            BoxWithConstraints {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    maxItemsInEachRow = if (maxWidth < 280.dp * LocalDensity.current.fontScale) 1 else 2,
-                ) {
-                    if (set.recorded == null && openCount > 1) MomentumButton(
-                        text = stringResource(R.string.activity_gym_set_only, index + 1),
-                        onClick = onSetDone,
-                        modifier = Modifier.weight(1f),
-                        variant = MomentumButtonVariant.Secondary,
-                        testTag = "workout_set_done",
-                    )
-                    MomentumButton(
-                        text = stringResource(R.string.activity_gym_all_exercises),
-                        onClick = onAll,
-                        modifier = Modifier.weight(1f),
-                        variant = MomentumButtonVariant.Secondary,
-                        testTag = "workout_all_exercises",
-                    )
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (set.recorded == null && openCount > 1) SpokenButton(
+                    spoken = stringResource(R.string.activity_gym_set_only, index + 1),
+                    icon = Icons.Rounded.Check,
+                    text = (index + 1).toString(),
+                    onClick = onSetDone,
+                    variant = MomentumButtonVariant.Secondary,
+                    testTag = "workout_set_done",
+                )
+                SpokenButton(
+                    spoken = stringResource(R.string.activity_gym_all_exercises),
+                    icon = Icons.AutoMirrored.Rounded.List,
+                    onClick = onAll,
+                    variant = MomentumButtonVariant.Secondary,
+                    testTag = "workout_all_exercises",
+                )
             }
-            Text(
-                text = stringResource(R.string.activity_gym_then, next ?: stringResource(R.string.activity_gym_finish)),
-                modifier = Modifier.fillMaxWidth().testTag("workout_then"),
-                style = MaterialTheme.typography.bodyLarge,
-                color = quiet,
-                textAlign = TextAlign.Center,
-            )
+            val following = next ?: stringResource(R.string.activity_gym_finish)
+            val spokenNext = stringResource(R.string.activity_gym_then, following)
+            Row(
+                modifier = Modifier.fillMaxWidth().testTag("workout_then").clearAndSetSemantics { contentDescription = spokenNext },
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp), tint = quiet)
+                Text(text = following, modifier = Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, color = quiet)
+            }
             ReservedMessage(
                 text = error?.takeUnless { it == R.string.activity_gym_weight_missing || it == R.string.activity_gym_reps_missing }?.let { stringResource(it) },
                 testTag = "workout_save_error_${exercise.id}",
             )
+        }
+    }
+}
+
+/** A button that shows an icon, and at most a number, for what it is [spoken] as. */
+@Composable
+private fun RowScope.SpokenButton(
+    spoken: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    testTag: String,
+    text: String? = null,
+    variant: MomentumButtonVariant = MomentumButtonVariant.Primary,
+) {
+    MomentumButton(
+        onClick = onClick,
+        modifier = Modifier.weight(1f),
+        variant = variant,
+        testTag = testTag,
+        faceModifier = Modifier.semantics { contentDescription = spoken },
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+        if (text != null) {
+            Spacer(Modifier.width(8.dp))
+            MomentumButtonLabel(text)
         }
     }
 }
@@ -504,33 +504,34 @@ private fun NumberEntry(
 }
 
 /**
- * The next weight, offered beside the last one: a tap loads it. Once the set holds more than last
+ * The next weight, offered under the last one: a tap loads it. Once the set holds more than last
  * time, the same place says so with that weight and nothing is left to press.
  */
 @Composable
 private fun IncreaseWeight(before: Double, step: Double, current: Double?, unit: String, onIncrease: (Double) -> Unit, testTag: String) {
     val locale = currentLocale()
     val raised = current != null && current > before
-    val weight = stringResource(R.string.activity_gym_weight, formatMetricNumber(if (raised) current else before + step, locale), unit)
-    val spoken = stringResource(R.string.activity_gym_increase_weight, weight)
+    val number = formatMetricNumber(if (raised) current else before + step, locale)
+    val weight = stringResource(R.string.activity_gym_weight, number, unit)
+    val spoken = if (raised) weight else stringResource(R.string.activity_gym_increase_weight, weight)
     MomentumButton(
         onClick = { onIncrease(before + step) },
         colors = IncreaseWeightColors,
         enabled = !raised,
         raised = !raised,
         testTag = testTag,
-        faceModifier = if (raised) Modifier else Modifier.semantics { contentDescription = spoken },
+        faceModifier = Modifier.semantics { contentDescription = spoken },
         contentPadding = PaddingValues(horizontal = 14.dp),
     ) {
         Icon(if (raised) Icons.Rounded.Check else Icons.Rounded.ArrowUpward, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(6.dp))
-        MomentumButtonLabel(stringResource(R.string.activity_gym_weight_now, weight))
+        MomentumButtonLabel(number)
     }
 }
 
-/** What the weight's two buttons add and take, which a tap changes in place. */
+/** What the weight's two buttons add and take, which a tap changes in place, with what else belongs to the weight [beside] it. */
 @Composable
-private fun WeightStep(step: String, unit: String, onSave: (String) -> StepRefusal?, testTag: String) {
+private fun WeightStep(step: String, unit: String, onSave: (String) -> StepRefusal?, testTag: String, beside: @Composable () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val change = stringResource(R.string.core_step_edit)
     MomentumPopOutGroup {
@@ -544,10 +545,13 @@ private fun WeightStep(step: String, unit: String, onSave: (String) -> StepRefus
             onSave = onSave,
             testTag = testTag,
         ) {
-            MomentumButton(onClick = { open = true }, variant = MomentumButtonVariant.Quiet, testTag = testTag) {
-                MomentumButtonLabel(stringResource(R.string.activity_gym_step, step, unit))
-                Spacer(Modifier.width(8.dp))
-                Icon(Icons.Rounded.Edit, contentDescription = change, modifier = Modifier.size(18.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), itemVerticalAlignment = Alignment.CenterVertically) {
+                beside()
+                MomentumButton(onClick = { open = true }, variant = MomentumButtonVariant.Quiet, testTag = testTag) {
+                    MomentumButtonLabel(stringResource(R.string.activity_gym_step, step))
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Rounded.Edit, contentDescription = change, modifier = Modifier.size(18.dp))
+                }
             }
         }
     }
@@ -573,7 +577,7 @@ private fun WorkoutOverview(
                 title = exercise.label,
                 value = when {
                     done.isNotEmpty() -> setsText(done, unit).resolve()
-                    asked != null -> pluralStringResource(R.plurals.activity_gym_exercise_target, asked.sets, asked.sets, asked.reps.first, asked.reps.last)
+                    asked != null -> pluralStringResource(R.plurals.activity_gym_reps, asked.reps.last, repsRange(asked.reps))
                     else -> stringResource(R.string.activity_gym_exercise_not_in_plan)
                 },
                 onClick = { onOpen(index) },
@@ -592,6 +596,8 @@ private fun WorkoutOverview(
         ReservedMessage(text = error?.let { stringResource(it) }, testTag = "finish_workout_error")
     }
 }
+
+private fun repsRange(reps: IntRange): String = if (reps.first == reps.last) "${reps.first}" else "${reps.first}–${reps.last}"
 
 /** Sets on one line; without a weight the reps are named, since bare numbers say nothing. */
 private fun setsText(sets: List<LoggedSet>, unit: WeightUnit): UiText {
