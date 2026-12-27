@@ -37,12 +37,12 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Reads where every act puts his feet and finds what a floor would not allow. [feetBelongToTheFloor]
  * holds every act to it. [feet] is the tool behind `scripts/mo_acts.py feet`: it looks at more days
- * and more moments and writes `feet.tsv`, one line per act, body and kind, at the worst moment found,
- * with how long it lasts.
+ * and writes `feet.tsv`, one line per act, body and kind, at the worst moment found, with how long it
+ * lasts.
  *
  * - `skate`: a foot that stays on the floor slides along it, where it touches it: a foot that rolls
  *   over its heel or its toes does not. Where the floor passes under him, [MoAct.floor] says how far.
- *   The size is how far the foot gets without a step, in design units, however slowly.
+ *   The size is how far the foot gets in one go, in design units, however slowly.
  * - `sunk`: a foot is below the floor. The size is how deep.
  * - `hover`: both feet are off the floor and neither he nor they move, for longer than the top of
  *   a hop, so nothing holds him up.
@@ -79,11 +79,15 @@ class MoActFeetAuditTest {
         val stands = mapOf(
             "standing" to skater { this },
             "carried by the floor" to skater(floor = 6f) { copy(offset = Offset(6f * it, 0f)) },
-            "rocking his shoe to a beat" to skater { copy(legs = MoLegs(right = MoLeg(roll = 24f * wave(it, 0.6f))), shoes = MoTrainer(MoPropTeal, MoPropTealDark)) },
+            "rocking his shoe to a beat" to skater { rocking(it, beat = 0.6f) },
+            "rocking his shoe to a fast beat" to skater { rocking(it + 0.08f, beat = 0.25f) },
             "up on his toes and down again" to skater { onHisToes(pulse(it, 2f)).let { legs -> copy(legs = legs, hips = Offset(0f, -ON_HIS_TOES * pulse(it, 2f))) } },
         )
         for ((how, act) in stands) assertEquals(how, emptySet<String>(), read(act, listOf(1)).map { it.kind }.toSet())
     }
+
+    private fun MoPose.rocking(t: Float, beat: Float) =
+        copy(legs = MoLegs(right = MoLeg(roll = 24f * wave(t, beat))), shoes = MoTrainer(MoPropTeal, MoPropTealDark))
 
     private fun MoPose.pushingOff(t: Float) = ease(t / 0.1f).let { copy(legs = MoLegs(right = MoLeg(swing = 7f * it, roll = -46f * it))) }
 
@@ -119,7 +123,7 @@ class MoActFeetAuditTest {
         }
         for (seed in days) {
             val variant = MoVariant(seed)
-            // How far each foot has slid since it came down.
+            // How far each foot has slid since it last stood still.
             val slid = FloatArray(2)
             var hanging = 0f
             var before: List<MoFoot>? = null
@@ -144,8 +148,8 @@ class MoActFeetAuditTest {
                         slid[index] = 0f
                     } else {
                         val slides = before?.get(index)?.let { foot.slidesFrom(it, passed) } ?: 0f
-                        slid[index] += slides
-                        if (abs(slides) > STANDS * STEP && abs(slid[index]) > SKATE) found("skate", seed, seconds, abs(slid[index]), "$name foot")
+                        slid[index] = if (abs(slides) > STANDS * STEP) slid[index] + slides else 0f
+                        if (abs(slid[index]) > SKATE) found("skate", seed, seconds, abs(slid[index]), "$name foot")
                     }
                     val leg = (foot.ankle - foot.hip).getDistance()
                     if (leg > LEG && !pose.legs.sitting) found("stretched", seed, seconds, leg, "$name leg")

@@ -51,8 +51,8 @@ private fun foot(body: MoBody, pose: MoPose, leg: MoLeg, side: Float): MoFoot {
     val ahead = if (toe == side) outward else abs(outward) * toe
     val middle = Offset(hipX + side * leg.swing + ahead + if (pose.legs.sitting) side * APART_SITTING else 0f, FOOT_Y - leg.lift + if (pose.legs.sitting) 1f else 0f)
 
-    // The foot tips about its heel or its ball, whichever is on the floor. Its sole is round, so it is
-    // moved to touch the floor all the way, and a lifted foot only where it would go through it.
+    // The foot tips about its heel or its ball, whichever is on the floor. Its sole is round: where
+    // tipping would raise it, it comes down again as far, and it never goes through the floor.
     val roll = -toe * leg.roll
     val sole = if (pose.shoes == null) BARE else SHOD
     val pivot = middle + Offset(toe * if (leg.roll > 0f) -sole.heel else sole.ball, FEET - FOOT_Y)
