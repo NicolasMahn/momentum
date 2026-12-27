@@ -7,6 +7,7 @@ import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.activity.DistanceUnit
+import de.nicolasmahn.momentum.domain.activity.route.RouteSplit
 import de.nicolasmahn.momentum.domain.activity.route.straightRoute
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -57,6 +58,17 @@ class RouteHistoryTest {
     fun theFirstRecordingAndOneThatWentNowhereAreComparedWithNothing() {
         assertNull(state.comparisonOf(requireNotNull(state.recordedRoute("first")), DistanceUnit.Kilometers))
         assertNull(state.comparisonOf(requireNotNull(state.recordedRoute("try")), DistanceUnit.Kilometers))
+    }
+
+    /** On a long route five stand together, and what is left at the end never counts as a whole one. */
+    @Test
+    fun everySplitIsNamedByWhatItHolds() {
+        fun names(vararg meters: Double) = meters.map { RouteSplit(it, seconds = it) }.pieces(DistanceUnit.Kilometers).map { (name, _) -> name.resolve(resources()) }
+        val wholes = DoubleArray(16) { 1_000.0 }
+
+        assertEquals(listOf("1 km", "2 km", "0.30 km"), names(1_000.0, 1_000.0, 300.0))
+        assertEquals(listOf("1–5 km", "6–10 km", "11–15 km", "16 km"), names(*wholes))
+        assertEquals(listOf("1–5 km", "6–10 km", "11–15 km", "16–17 km", "0.10 km"), names(*wholes, 1_000.0, 100.0))
     }
 
     private fun resources(): Resources = ApplicationProvider.getApplicationContext<Context>().resources

@@ -1395,10 +1395,11 @@ class LaunchpadNavigationTest {
 
     @Test
     fun finishWorkoutDurablySavesThenReturnsToActivity() {
-        var persistedState = AppState()
+        val initial = AppState(activity = SeededActivityRules)
+        var persistedState = initial
         var saveCalls = 0
         composeRule.setContent {
-            var currentState by remember { mutableStateOf(AppState()) }
+            var currentState by remember { mutableStateOf(initial) }
             WorkoutTrackerTheme {
                 MomentumApp(
                     state = currentState,
@@ -1511,7 +1512,7 @@ class LaunchpadNavigationTest {
     fun finishUnchangedSavedWorkoutIsIdempotent() {
         val plannedDay = SeededGym.day("A")!!
         val exercise = plannedDay.exercises.first()
-        val initial = AppState().withSavedWorkoutSet(
+        val initial = AppState(activity = SeededActivityRules).withSavedWorkoutSet(
             activity = SeededGym,
             day = plannedDay,
             exercise = exercise.planned,

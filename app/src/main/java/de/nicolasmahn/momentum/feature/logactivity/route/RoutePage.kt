@@ -32,6 +32,7 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.format.DateStyle
 import de.nicolasmahn.momentum.core.format.dateText
 import de.nicolasmahn.momentum.core.locale.currentLocale
+import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.text.joinedBy
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.text.uiText
@@ -155,25 +156,21 @@ internal fun RoutePage(
     }
 }
 
-/**
- * How long each kilometre or mile took, one under another: a longer bar is a longer time, and the
- * last is what was left at the end. On a long route a few stand together, so it stays a list one reads.
- */
+/** Each split with its name and seconds. On a long route a few whole ones stand together, so it stays a list one reads; the rest at the end is named by its own length. */
+internal fun List<RouteSplit>.pieces(unit: DistanceUnit): List<Pair<UiText, Double>> {
+    val (whole, rest) = partition { it.meters >= unit.meters }
+    val together = if (size > MostSplits) SplitsTogether else 1
+    return whole.chunked(together).mapIndexed { index, few ->
+        val from = index * together + 1
+        uiText(unit.words.distance, if (few.size == 1) "$from" else "$from–${from + few.size - 1}") to few.sumOf { it.seconds }
+    } + rest.map { distanceText(it.meters, unit) to it.seconds }
+}
+
+/** How long each kilometre or mile took, one under another: a longer bar is a longer time. */
 @Composable
 private fun RouteSplitBars(splits: List<RouteSplit>, unit: DistanceUnit) {
     if (splits.none { it.meters >= unit.meters }) return
-    val together = if (splits.size > MostSplits) SplitsTogether else 1
-    val pieces = splits.chunked(together).mapIndexed { index, few ->
-        val from = index * together + 1
-        val whole = few.count { it.meters >= unit.meters }
-        val name = when {
-            // The rest at the end is named by its own length.
-            whole == 0 -> distanceText(few.sumOf { it.meters }, unit)
-            together == 1 -> uiText(unit.words.distance, "$from")
-            else -> uiText(unit.words.distance, "$from–${from + few.size - 1}")
-        }
-        name.resolve() to few.sumOf { it.seconds }
-    }
+    val pieces = splits.pieces(unit).map { (name, seconds) -> name.resolve() to seconds }
     val longest = pieces.maxOf { (_, seconds) -> seconds }
     val colors = LocalViewColors.current
     Column(Modifier.testTag("route_splits"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
