@@ -63,4 +63,13 @@ class NotificationAccessTest {
             notificationAccessFollowUp(granted = true, canAskAgain = false),
         )
     }
+
+    @Test
+    fun theSetupAsksForWhatIsMissingAndNeverTwiceAfterANo() {
+        fun step(notifications: Boolean, declined: Boolean, alarms: Boolean) = reminderAccessStep(notifications, declined, alarms)
+        assertEquals(ReminderAccessStep.Notifications, step(notifications = false, declined = false, alarms = false))
+        assertEquals(ReminderAccessStep.ExactAlarm, step(notifications = true, declined = false, alarms = false))
+        assertEquals(null, step(notifications = true, declined = false, alarms = true))
+        assertEquals(null, step(notifications = false, declined = true, alarms = false))
+    }
 }

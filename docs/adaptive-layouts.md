@@ -14,7 +14,7 @@ Settings uses a scrolling sidebar from 640 dp of safe width, including in portra
 
 Dialogs stay on one side of the hinge, including in Settings. A reminder clock that cannot fit on one page uses hour and minute fields. Once those fields appear, they stay until the picker closes.
 
-First start keeps Mo beside the examples on a wide display. The overview, each draft editor and the final selection stay together on the other page. An example keeps its own edits while you compare it to another. Only **Save selection** commits the enabled entries.
+First start keeps Mo beside the examples on a wide display. The overview, each draft editor and the final selection stay together on the other page. An example keeps its own edits while you compare it to another. Only **Save selection** commits the enabled entries. The question for notifications that comes before Home keeps Mo on the same side.
 
 For a new tracker, pass the history and editor to `MomentumPanes` with `detailFirst = true`. Keep the draft in the screen, keyed to its record. Resizing changes where the two parts are measured and placed. It must never save an entry, discard one or select a different day. `SupportingPane` handles a navigation list beside an existing screen and prevents a second split inside it.
 

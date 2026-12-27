@@ -215,6 +215,7 @@ import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.core.text.titleRes
 import de.nicolasmahn.momentum.feature.settings.LocalRecordsExist
 import de.nicolasmahn.momentum.feature.settings.LocalExampleDraft
+import de.nicolasmahn.momentum.feature.settings.ReminderAccessAsk
 import de.nicolasmahn.momentum.feature.settings.SettingsPage
 import de.nicolasmahn.momentum.feature.settings.SettingsSearchField
 import de.nicolasmahn.momentum.feature.settings.SettingsStart
@@ -353,6 +354,9 @@ internal fun MomentumApp(
     firstStartOpen: Boolean = false,
     /** The first start was finished, and never comes again. */
     onFirstStartAnswered: () -> Unit = {},
+    /** The setup's last question, shown in Home's place until it is answered. */
+    asksForReminders: Boolean = false,
+    onRemindersAnswered: () -> Unit = {},
 ) {
     var selectedScreenName by rememberSaveable {
         mutableStateOf(when {
@@ -1138,7 +1142,8 @@ internal fun MomentumApp(
                     }
                 }
 
-                if (!LocalInspectionMode.current && !firstStartOpen && examplePreview == null) {
+                val asking = asksForReminders && selectedScreen == AppDestination.Home
+                if (!LocalInspectionMode.current && !firstStartOpen && !asking && examplePreview == null) {
                     val context = LocalContext.current
                     val backupManager = remember(context) { DurableBackupManager.get(context) }
                     val backupStatus by backupManager.status.collectAsState()
@@ -1166,7 +1171,9 @@ internal fun MomentumApp(
                     label = "destination",
                 ) { (screen, setupOverview, shownStatistics, _, cameFrom) ->
                     when (screen) {
-                        AppDestination.Home -> Dashboard()
+                        AppDestination.Home ->
+                            if (asksForReminders) ReminderAccessAsk(onReminderAccessGranted, onAnswered = onRemindersAnswered)
+                            else Dashboard()
 
                         AppDestination.Activity -> ActivityLogScreen(
                             state = state,

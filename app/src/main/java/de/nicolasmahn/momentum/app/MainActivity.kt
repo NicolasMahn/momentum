@@ -164,6 +164,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             MainWindow { fold ->
                 var firstStartOpen by remember { mutableStateOf(firstStartWaits) }
+                var asksForReminders by remember { mutableStateOf(firstStart.asksForReminders) }
                 var example by rememberSaveable { mutableStateOf<Example?>(null) }
 
                 fun finishFirstStart() {
@@ -426,6 +427,11 @@ class MainActivity : AppCompatActivity() {
                     onChooseExample = { example = it },
                     firstStartOpen = firstStartOpen,
                     onFirstStartAnswered = ::finishFirstStart,
+                    asksForReminders = asksForReminders,
+                    onRemindersAnswered = {
+                        firstStart.answerReminders()
+                        asksForReminders = false
+                    },
                 )
             }
         }
