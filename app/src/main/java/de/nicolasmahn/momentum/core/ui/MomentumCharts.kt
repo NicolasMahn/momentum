@@ -30,7 +30,9 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -92,16 +94,16 @@ internal fun BarChart(
     kept: Int? = null,
     colors: ViewColors = LocalViewColors.current,
 ) {
-    val places = remember(values.size) { values.indices.map { barPlace(it, values.size) } }
-    ChartFrame(axis, dates, goal, places, description, selected, onSelect, height, modifier) { plot ->
+    val points = remember(values) { values.mapIndexed { index, value -> ValuePoint(barPlace(index, values.size), value) } }
+    ChartFrame(axis, dates, goal, points, description, selected, onSelect, height, modifier) { plot ->
         val width = minOf(plot.width / values.size * BarFraction, MaximumBarWidth.toPx()).coerceAtLeast(1f)
         val corner = CornerRadius(minOf(width / 2f, BarCorner.toPx()))
-        values.forEachIndexed { index, value ->
+        points.forEachIndexed { index, (place, value) ->
             if (value <= 0.0) return@forEachIndexed
             val top = minOf(plot.yOf(value), plot.bottom - MinimumBar.toPx())
             drawRoundRect(
                 color = colors.accent,
-                topLeft = Offset(plot.xOf(places[index]) - width / 2f, top),
+                topLeft = Offset(plot.xOf(place) - width / 2f, top),
                 size = Size(width, plot.bottom - top),
                 cornerRadius = corner,
                 alpha = if (selected == null || index == selected || index == kept) 1f else UnselectedAlpha,
@@ -130,8 +132,7 @@ internal fun LineChart(
     colors: ViewColors = LocalViewColors.current,
 ) {
     val ground = MaterialTheme.colorScheme.background
-    val places = remember(points) { points.map { it.place } }
-    ChartFrame(axis, dates, null, places, description, selected, onSelect, height, modifier) { plot ->
+    ChartFrame(axis, dates, null, points, description, selected, onSelect, height, modifier) { plot ->
         val spots = points.map { Offset(plot.xOf(it.place), plot.yOf(it.value)) }
         if (spots.size > 1) {
             val line = Path().apply {
@@ -172,13 +173,13 @@ private class ChartPlot(val left: Float, val top: Float, val right: Float, val b
     fun yOf(value: Double): Float = bottom - ((bottom - top) * ((value - low) / (high - low))).toFloat()
 }
 
-/** What every chart shares: the axis with its lines, the goal, the dates, and picking one of [places] by touch. */
+/** What every chart shares: the axis with its lines, the goal, the dates, and picking one of [points] by touch. */
 @Composable
 private fun ChartFrame(
     axis: List<AxisNumber>,
     dates: List<AxisDate>,
     goal: AxisNumber?,
-    places: List<Float>,
+    points: List<ValuePoint>,
     description: String,
     selected: Int?,
     onSelect: (Int?) -> Unit,
@@ -200,36 +201,40 @@ private fun ChartFrame(
 
     val currentSelected by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
-    val gap = with(density) { AxisGap.toPx() }
-    fun nearest(x: Float, width: Int): Int? {
-        val left = numberColumn + gap
-        return places.indices.minByOrNull { abs(left + (width - left) * places[it] - x) }
-    }
-
-    Canvas(
-        modifier
-            .fillMaxWidth()
-            .height(textHeight / 2 + height + LabelGap + textHeight)
-            .pointerInput(places, numberColumn) {
-                detectTapGestures { at -> nearest(at.x, size.width)?.let { select(it.takeUnless { touched -> touched == currentSelected }) } }
-            }
-            .pointerInput(places, numberColumn) {
-                detectHorizontalDragGestures { change, _ ->
-                    change.consume()
-                    nearest(change.position.x, size.width)?.takeIf { it != currentSelected }?.let { select(it) }
-                }
-            }
-            .clearAndSetSemantics { contentDescription = description },
-    ) {
-        if (axis.size < 2) return@Canvas
-        val plot = ChartPlot(
-            left = numberColumn + gap,
+    fun plotIn(size: Size): ChartPlot = with(density) {
+        ChartPlot(
+            left = numberColumn + AxisGap.toPx(),
             top = textHeight.toPx() / 2f,
             right = size.width,
             bottom = textHeight.toPx() / 2f + height.toPx(),
             low = axis.first().value,
             high = axis.last().value,
         )
+    }
+    /** Two things of one day stand over each other, so between those the height of the touch decides. */
+    fun nearest(at: Offset, size: IntSize): Int? {
+        if (axis.size < 2) return null
+        val plot = plotIn(size.toSize())
+        return points.indices.minWithOrNull(compareBy({ abs(plot.xOf(points[it].place) - at.x) }, { abs(plot.yOf(points[it].value) - at.y) }))
+    }
+
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(textHeight / 2 + height + LabelGap + textHeight)
+            .pointerInput(points, axis, numberColumn) {
+                detectTapGestures { at -> nearest(at, size)?.let { select(it.takeUnless { touched -> touched == currentSelected }) } }
+            }
+            .pointerInput(points, axis, numberColumn) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    nearest(change.position, size)?.takeIf { it != currentSelected }?.let { select(it) }
+                }
+            }
+            .clearAndSetSemantics { contentDescription = description },
+    ) {
+        if (axis.size < 2) return@Canvas
+        val plot = plotIn(size)
         fun number(text: TextLayoutResult, y: Float) = drawText(text, topLeft = Offset(numberColumn - text.size.width.toFloat(), y - text.size.height / 2f))
         val goalAt = goalNumber?.let { plot.yOf(it.first) }
         numbers.forEach { (value, text) ->

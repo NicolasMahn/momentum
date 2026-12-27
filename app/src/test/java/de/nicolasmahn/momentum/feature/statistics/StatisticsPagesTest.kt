@@ -99,6 +99,24 @@ class StatisticsPagesTest {
         assertEquals(height, chart.fetchSemanticsNode().positionInRoot.y)
     }
 
+    /** Two workouts of one day stand over each other, and the finger reaches either. */
+    @Test
+    fun bothWorkoutsOfOneDaySayTheirNumbers() {
+        val activity = testActivityConfiguration()
+        val day = requireNotNull(activity.activity(GymActivityId)?.routine).days.first()
+        val exercise = day.retainedExercises.first()
+        val workouts = listOf(40.0, 60.0).mapIndexed { index, weight ->
+            WorkoutSession("$index", GymActivityId, day.id, "2026-12-15", index + 1L, listOf(ExerciseLog(exercise.id, exercise.label, listOf(LoggedSet(weight, 8.0)))))
+        }
+        show(StatisticsPage.Activity(GymActivityId), AppState(sessions = workouts).withActivity(activity))
+        val chart = compose.onNodeWithTag("statistics_exercise_line_${exercise.id}")
+
+        chart.performTouchInput { click(Offset(centerX, height * 0.1f)) }
+        compose.onNodeWithText("60 kg, Dec 15", substring = true).assertExists()
+        chart.performTouchInput { click(Offset(centerX, height * 0.8f)) }
+        compose.onNodeWithText("40 kg, Dec 15", substring = true).assertExists()
+    }
+
     /** Exercises of no routine day have a tab of their own, which has no day to be found by. */
     @Test
     fun theExercisesOfNoRoutineDayCanBeOpened() {
