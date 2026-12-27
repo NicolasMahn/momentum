@@ -107,9 +107,23 @@ internal fun SetDraft.toLoggedSetOrNull(weighted: Boolean, locale: Locale): Logg
     return LoggedSet(weightKg = weight, reps = reps)
 }
 
+/** The open sets of an exercise as its numbers say them, or null while one of them says none. */
+internal fun WorkoutDraft.openSets(exercise: SessionExercise, locale: Locale): List<LoggedSet>? =
+    sets(exercise.id).filter { it.recorded == null }.map { it.toLoggedSetOrNull(exercise.weighted, locale) ?: return null }
+
+/** Every open set of [exercise] done with the numbers it shows, or null while one of them says none. */
+internal fun WorkoutDraft.withAllDone(exercise: SessionExercise, locale: Locale): WorkoutDraft? {
+    val done = sets(exercise.id).map { set -> if (set.recorded != null) set else set.copy(recorded = set.toLoggedSetOrNull(exercise.weighted, locale) ?: return null) }
+    return copy(setsByExercise = setsByExercise + (exercise.id to done))
+}
+
 /** The first open set of the exercise at [index], or its first set where all are done. */
 internal fun WorkoutDraft.placeIn(exercises: List<SessionExercise>, index: Int): SetPlace =
     SetPlace(index, sets(exercises[index].id).indexOfFirst { it.recorded == null }.coerceAtLeast(0))
+
+/** The next open set in the exercises after the one at [index]; null once there is none. */
+internal fun WorkoutDraft.nextExercise(exercises: List<SessionExercise>, index: Int): SetPlace? =
+    nextOpen(exercises, SetPlace(index, sets(exercises[index].id).lastIndex))
 
 /** The next open set after [place], in this exercise and then in those after it; null once there is none. */
 internal fun WorkoutDraft.nextOpen(exercises: List<SessionExercise>, place: SetPlace): SetPlace? =

@@ -153,7 +153,9 @@ class ActivitySessionDurationTest {
         click("activity_history_$monday")
         assertEquals("", input("activity_duration"))
         click("gym_plan_day_desk")
-        click("workout_set_done")
+        click("workout_exercise_done")
+        // The buttons rest for a moment after recording.
+        compose.mainClock.advanceTimeBy(1_000)
         back()
         assertEquals("", input("activity_duration"))
         click("finish_workout")
@@ -190,7 +192,9 @@ class ActivitySessionDurationTest {
         openMobilityOn(monday)
         type("activity_duration", "20")
         click("gym_plan_day_desk")
-        click("workout_set_done")
+        click("workout_exercise_done")
+        // The buttons rest for a moment after recording.
+        compose.mainClock.advanceTimeBy(1_000)
         back()
         assertEquals("20", input("activity_duration"))
         click("finish_workout")

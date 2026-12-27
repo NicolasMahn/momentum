@@ -64,8 +64,15 @@
     <!-- Where in the workout the exercise on screen is. -->
     <string name="activity_gym_exercise_position">Übung %1$d von %2$d</string>
     <string name="activity_gym_set_number">Satz %d</string>
-    <!-- The button that records the set on screen. -->
-    <string name="activity_gym_set_done">Satz geschafft</string>
+    <!-- The button that records every set of the exercise still open. -->
+    <plurals name="activity_gym_sets_done">
+        <item quantity="one">Satz geschafft</item>
+        <item quantity="other">%d Sätze geschafft</item>
+    </plurals>
+    <!-- The button that records the set on screen alone. -->
+    <string name="activity_gym_set_only">Nur Satz %d</string>
+    <!-- What the workout goes on to. %s: an exercise, or "Finish workout". -->
+    <string name="activity_gym_then">Danach: %s</string>
     <!-- In its place on a set already recorded: on to the next open one. -->
     <string name="activity_gym_next">Weiter</string>
     <string name="activity_gym_set_remove">Satz %d entfernen</string>

@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
@@ -77,7 +78,13 @@ class WorkoutEditorTest {
         }
     }
 
+    /** A tap by someone who looked at the page first: the buttons rest for a moment after recording. */
     private fun click(tag: String) {
+        compose.mainClock.advanceTimeBy(1_000)
+        tapAtOnce(tag)
+    }
+
+    private fun tapAtOnce(tag: String) {
         compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }
@@ -91,7 +98,7 @@ class WorkoutEditorTest {
 
     /** Finishing hands over the workout it stored, whose page opens next. */
     private fun assertFinishedWith(sets: Int) {
-        val workout = state.sessions.single()
+        val workout = state.sessions.single { it.dateKey == Today }
         assertEquals(workout.id, finishedWith)
         assertEquals(sets, workout.totalLoggedSets)
     }
@@ -104,6 +111,54 @@ class WorkoutEditorTest {
         exerciseLogs = listOf(ExerciseLog(exerciseId, exerciseId, sets.toList())),
     )
 
+    /** One tap for each exercise records its sets as they show, names what comes next, and ends on the list. */
+    @Test
+    fun oneTapRecordsAnExerciseAndGoesOnToTheNext() {
+        show(listOf(workout("2026-10-07", "ex_hang", LoggedSet(25.0, 8.0), LoggedSet(25.0, 7.0), LoggedSet(25.0, 6.0))))
+        compose.onNodeWithTag("workout_then").assertTextEquals("Then: Hangboard")
+        assertEquals(0, writes)
+        click("workout_exercise_done")
+        assertEquals(List(3) { LoggedSet(null, 6.0) }, storedSets("ex_campus"))
+
+        compose.onNodeWithTag("workout_then").assertTextEquals("Then: Finish workout")
+        click("workout_ex_hang_weight_up")
+        click("workout_exercise_done")
+        assertEquals(listOf(LoggedSet(27.5, 8.0), LoggedSet(27.5, 7.0), LoggedSet(27.5, 6.0)), storedSets("ex_hang"))
+        assertEquals(2, writes)
+        click("finish_workout")
+        assertFinishedWith(sets = 6)
+    }
+
+    /** The next exercise's button stands where the last one's was, so the second tap of a double tap records nothing. */
+    @Test
+    fun aDoubleTapRecordsOnlyOneExercise() {
+        show()
+        click("workout_exercise_done")
+        tapAtOnce("workout_exercise_done")
+        assertEquals(1, writes)
+        assertEquals(emptyList<LoggedSet>(), storedSets("ex_hang"))
+        click("workout_exercise_done")
+        assertEquals(3, storedSets("ex_hang").size)
+    }
+
+    /** A set recorded alone stays as it was recorded when the rest follow, and a set without a number is shown instead of left out. */
+    @Test
+    fun theRestOfAnExerciseFollowsASetRecordedAlone() {
+        show(exercises = listOf(hang))
+        click("workout_set_done")
+        click("workout_ex_hang_set_2")
+        type("workout_ex_hang_reps_2", "")
+        click("workout_ex_hang_set_1")
+        click("workout_ex_hang_weight_up")
+        click("workout_exercise_done")
+        assertEquals(listOf(LoggedSet(20.0, 6.0)), storedSets("ex_hang"))
+        compose.onNodeWithTag("workout_ex_hang_reps_2").assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Reps missing"))
+
+        type("workout_ex_hang_reps_2", "4")
+        click("workout_exercise_done")
+        assertEquals(listOf(LoggedSet(20.0, 6.0), LoggedSet(22.5, 6.0), LoggedSet(22.5, 4.0)), storedSets("ex_hang"))
+    }
+
     /** What a set suggests is no record: each one is stored when it is done, and the workout moves on by itself to the list. */
     @Test
     fun aWorkoutGoesFromSetToSetAndStoresEachWhenItIsDone() {
@@ -112,7 +167,7 @@ class WorkoutEditorTest {
         compose.onNodeWithTag("workout_ex_campus_weight_0").assertDoesNotExist()
         assertEquals(0, writes)
 
-        click("workout_set_done")
+        click("workout_exercise_done")
         assertEquals(listOf(LoggedSet(null, 6.0)), storedSets("ex_campus"))
         assertEquals("20", input("workout_ex_hang_weight_0"))
         click("workout_ex_hang_weight_up")
@@ -121,7 +176,7 @@ class WorkoutEditorTest {
         click("workout_set_done")
         // The bar stays as it was loaded.
         assertEquals("22.5", input("workout_ex_hang_weight_1"))
-        click("workout_set_done")
+        click("workout_exercise_done")
         assertEquals(listOf(LoggedSet(22.5, 5.0), LoggedSet(22.5, 6.0)), storedSets("ex_hang"))
 
         compose.onNodeWithTag("workout_overview").assertExists()
