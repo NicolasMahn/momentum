@@ -110,6 +110,17 @@ class ActivityStatisticsTest {
         assertEquals(mapOf("2026-12-01" to false, "2026-12-08" to true, "2026-12-15" to false), exercises.getValue("row").days)
     }
 
+    /** One of two workouts of a day went without it, so the day shows the skip that was counted. */
+    @Test
+    fun aDayWithASkipIsNoDayItWasDoneOn() {
+        val row = progress(
+            workout("2026-12-08", "row" to listOf(LoggedSet(40.0, 8.0))),
+            workout("2026-12-08", "row" to emptyList(), "bench_press" to listOf(LoggedSet(40.0, 8.0))).copy(id = "second"),
+        ).single { it.exerciseId == "row" }
+        assertEquals(DaysOf(1, 2), row.skipped)
+        assertEquals(mapOf("2026-12-08" to false), row.days)
+    }
+
     /** A week is measured against what it was asked, so an activity the week plans nothing of has no full bar to show. */
     @Test
     fun aCardsBarsAreSharesOfWhatEachWeekAsked() {

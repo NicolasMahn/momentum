@@ -87,6 +87,7 @@ internal fun MeasurementPage(state: AppState, view: MeasurementConfiguration, pe
             AnswerHeadline(
                 measurement.answer(words, period.today),
                 if (touched != null && touched == ahead?.dateKey) ahead?.answer(words) else measurement.window.days.firstOrNull { it.dateKey == touched }?.answer(words),
+                longest = ahead?.answer(words),
             )
             if (measurement.loggedInRange) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -127,7 +128,7 @@ internal fun MeasurementPage(state: AppState, view: MeasurementConfiguration, pe
 }
 
 /** "86.8 kg", and under it the day it is for and what it follows from. */
-private fun MeasurementProjection.answer(words: MeasurementWords) = StatisticsAnswer(words.value(value), words.aheadOn(dateText(dateKey, DateStyle.DayMonth)))
+private fun MeasurementProjection.answer(words: MeasurementWords) = StatisticsAnswer(words.value(shown), words.aheadOn(dateText(dateKey, DateStyle.DayMonth)))
 
 /** "86.4 kg", and under it its day and the trend on it. */
 private fun MeasurementHistoryDay.answer(words: MeasurementWords): StatisticsAnswer? = log?.let { logged ->

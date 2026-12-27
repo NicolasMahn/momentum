@@ -115,7 +115,7 @@ internal fun barPlace(index: Int, count: Int): Float = (index + 0.5f) / count
 
 /**
  * One thing measured again and again, as a line with a dot for each time, over the same axis,
- * dates and touch as [BarChart]. The [selected] point is the large one.
+ * dates and touch as [BarChart]. The [selected] point is the large one, and the newest while none is.
  */
 @Composable
 internal fun LineChart(
@@ -148,14 +148,15 @@ internal fun LineChart(
             drawPath(line, colors.accent, style = Stroke(width = LineWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         val dot = LineDot.toPx()
+        val large = selected ?: spots.lastIndex
         // Dots closer than they are wide would only thicken the line.
         val crowded = spots.zipWithNext().any { (a, b) -> b.x - a.x < dot * 3 }
         spots.forEachIndexed { index, spot ->
-            if (index == selected || (crowded && spots.size > 1)) return@forEachIndexed
+            if (index == large || (crowded && spots.size > 1)) return@forEachIndexed
             drawCircle(ground, radius = dot + DotRing.toPx(), center = spot)
             drawCircle(colors.accent, radius = dot, center = spot)
         }
-        selected?.let(spots::getOrNull)?.let { spot ->
+        spots.getOrNull(large)?.let { spot ->
             drawCircle(ground, radius = SelectedDot.toPx() + DotRing.toPx(), center = spot)
             drawCircle(colors.accent, radius = SelectedDot.toPx(), center = spot)
         }

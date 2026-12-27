@@ -316,8 +316,8 @@ private fun MeasurementRangeChoice(
 }
 
 /**
- * Without [onDateSelected] the chart is a picture: it takes no touches and marks no day, which is
- * how Statistics shows the same trend without becoming a second place to pick a date.
+ * A measurement's values and its trend. Touching the chart gives [onDateSelected] the day under the
+ * finger, or the day [ahead] is for; without it the chart is a picture, which takes no touches.
  */
 @Composable
 internal fun MeasurementTrendChart(
@@ -360,7 +360,7 @@ internal fun MeasurementTrendChart(
     val guideLabelStyle = MaterialTheme.typography.labelSmall.copy(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    val aheadLabel = ahead?.let { measurer.measure(words.value(it.value).resolve(), MaterialTheme.typography.labelLarge.copy(color = colors.label, fontWeight = FontWeight.Bold)) }
+    val aheadLabel = ahead?.let { measurer.measure(words.value(it.shown).resolve(), MaterialTheme.typography.labelLarge.copy(color = colors.label, fontWeight = FontWeight.Bold)) }
     // The dots sit on the app background, so their ring is cut out of the line with that color.
     val ringColor = MaterialTheme.colorScheme.background
     val fillBrush = Brush.verticalGradient(
@@ -561,7 +561,7 @@ internal fun MeasurementTrendChart(
             drawText(label, color = ringColor, topLeft = at, drawStyle = Stroke(width = GuideLabelRim.toPx(), join = StrokeJoin.Round))
             drawText(label, topLeft = at, drawStyle = Fill)
         }
-        if (aheadLabel != null && ahead != null) {
+        if (aheadLabel != null) {
             val clearance = (SelectedDotRadius + SelectedDotRing).toPx()
             val y = yForValue(ahead.value)
             // Over the point, or under it where the chart ends before the words would.
@@ -684,7 +684,7 @@ private fun chartSummary(window: MeasurementHistoryWindow, selectedDateKey: Stri
             highest = recorded.maxOf { it.log!!.value },
             smoothed = hasTrend,
         )
-    }.let { said -> if (ahead == null) said else listOf(said, words.chartAhead(dateText(ahead.dateKey), ahead.value)).joinedBy(". ") }
+    }.let { said -> if (ahead == null) said else listOf(said, words.chartAhead(dateText(ahead.dateKey), ahead.shown)).joinedBy(". ") }
     if (selectedDateKey == null || selectedDateKey == ahead?.dateKey) return lead
 
     val selected = window.days.firstOrNull { it.dateKey == selectedDateKey }

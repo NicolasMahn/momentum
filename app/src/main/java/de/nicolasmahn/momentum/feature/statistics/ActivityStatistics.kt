@@ -99,7 +99,7 @@ internal data class ExerciseProgress(
     val byWeight: Boolean,
     /** The workouts that went without it, of those that asked for it. */
     val skipped: DaysOf,
-    /** The days of the workouts that asked for it, each with whether it was done. */
+    /** The days of the workouts that asked for it, each with whether all of them did it. */
     val days: Map<String, Boolean>,
 ) {
     fun valueOf(workout: ExerciseWorkout): Double = if (byWeight) requireNotNull(workout.heaviest) else workout.mostReps
@@ -129,7 +129,7 @@ internal fun AppState.exerciseProgress(activityId: String, window: CalendarWeeks
                 workouts = if (byWeight) done.filter { it.heaviest != null } else done,
                 byWeight = byWeight,
                 skipped = DaysOf(asked.size - done.size, asked.size),
-                days = asked.groupBy({ (dateKey, _) -> dateKey }) { (_, exercise) -> !exercise.skipped }.mapValues { (_, did) -> did.any { it } },
+                days = asked.groupBy({ (dateKey, _) -> dateKey }) { (_, exercise) -> !exercise.skipped }.mapValues { (_, did) -> did.all { it } },
             )
         }
         .sortedBy { order[it.exerciseId] ?: Int.MAX_VALUE }

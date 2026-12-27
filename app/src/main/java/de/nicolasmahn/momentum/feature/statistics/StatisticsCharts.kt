@@ -73,7 +73,7 @@ internal fun DayLineChart(
         axis = axis.map { AxisNumber(it, if (it == axis.last()) highest(it) else number(it)) },
         dates = period.dayDates(),
         description = description,
-        selected = picked.value ?: values.lastIndex,
+        selected = picked.value,
         onSelect = { picked.value = it },
         modifier = Modifier.testTag(testTag),
         height = height,

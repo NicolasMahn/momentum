@@ -9,6 +9,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -72,9 +73,48 @@ class StatisticsPagesTest {
         val most = compose.onNodeWithTag("statistics_skipped_${skipped.id}").assertIsSelected().assertTextContains("2 of 3 times")
         val least = compose.onNodeWithTag("statistics_skipped_${kept.id}").assertTextContains("0 of 3 times")
         assertTrue(most.fetchSemanticsNode().positionInRoot.y < least.fetchSemanticsNode().positionInRoot.y)
-        assertCalendarSays("${skipped.label}: Skipped 2 of 3 times")
+        assertCalendarSays("${skipped.label}: Skipped 2 of 3 times: Dec 15, Dec 1")
         least.performSemanticsAction(SemanticsActions.OnClick)
         assertCalendarSays("${kept.label}: Skipped 0 of 3 times")
+    }
+
+    /** The newest point is the large one from the start, and says its number once it is touched as any other does. */
+    @Test
+    fun everyPointOfAnExerciseSaysItsNumber() {
+        val activity = testActivityConfiguration()
+        val day = requireNotNull(activity.activity(GymActivityId)?.routine).days.first()
+        val exercise = day.retainedExercises.first()
+        val workouts = listOf("2026-12-01" to 40.0, "2026-12-26" to 45.0).map { (dateKey, weight) ->
+            WorkoutSession(dateKey, GymActivityId, day.id, dateKey, 1, listOf(ExerciseLog(exercise.id, exercise.label, listOf(LoggedSet(weight, 8.0)))))
+        }
+        show(StatisticsPage.Activity(GymActivityId), AppState(sessions = workouts).withActivity(activity))
+        val chart = compose.onNodeWithTag("statistics_exercise_line_${exercise.id}")
+        val height = chart.fetchSemanticsNode().positionInRoot.y
+
+        compose.onNodeWithText("45 kg, Dec 26", substring = true).assertDoesNotExist()
+        chart.performTouchInput { click(Offset(width * 0.99f, centerY)) }
+        compose.onNodeWithText("45 kg, Dec 26", substring = true).assertExists()
+        chart.performTouchInput { click(Offset(width * 0.2f, centerY)) }
+        compose.onNodeWithText("40 kg, Dec 1", substring = true).assertExists()
+        assertEquals(height, chart.fetchSemanticsNode().positionInRoot.y)
+    }
+
+    /** Exercises of no routine day have a tab of their own, which has no day to be found by. */
+    @Test
+    fun theExercisesOfNoRoutineDayCanBeOpened() {
+        val activity = testActivityConfiguration()
+        val day = requireNotNull(activity.activity(GymActivityId)?.routine).days.first()
+        val known = day.retainedExercises.first()
+        fun set(id: String, label: String) = ExerciseLog(id, label, listOf(LoggedSet(80.0, 8.0)))
+        val workouts = listOf(
+            WorkoutSession("old", GymActivityId, "gone", "2026-12-08", 1, listOf(set("sled", "Sled"))),
+            WorkoutSession("new", GymActivityId, day.id, "2026-12-22", 1, listOf(set(known.id, known.label))),
+        )
+        show(StatisticsPage.Activity(GymActivityId), AppState(sessions = workouts).withActivity(activity))
+
+        compose.onNodeWithTag("statistics_exercise_sled").assertDoesNotExist()
+        compose.onNodeWithTag("statistics_routine_day_null").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("statistics_exercise_sled").assertExists()
     }
 
     /** Nothing asks for an exercise no routine knows, so there it is never left out. */

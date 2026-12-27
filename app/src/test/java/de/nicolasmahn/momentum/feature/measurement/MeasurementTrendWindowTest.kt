@@ -69,10 +69,27 @@ class MeasurementTrendWindowTest {
         val ahead = requireNotNull(ahead(logs))
         assertEquals("2026-10-26", ahead.dateKey)
         assertEquals(28, ahead.days)
-        assertEquals(76.0, ahead.value, 0.0001)
+        assertEquals(76.0, ahead.shown, 0.0001)
         // It begins where the values it follows do.
         assertEquals(27, ahead.since)
         assertEquals(80.0 - 0.5 / 7, ahead.valueThen, 0.0001)
+    }
+
+    /** The number is told in steps of half a kilo, and the line stays the one the values make. */
+    @Test
+    fun aCoarseStepDoesNotBendTheLine() {
+        val ahead = requireNotNull(ahead(listOf(80.0, 80.0, 80.5, 80.0, 80.0).mapIndexed { index, value -> record(16 + index * 3, value) }, step = 0.5))
+        assertEquals(80.1, ahead.valueThen, 0.0001)
+        assertEquals(80.1, ahead.value, 0.0001)
+        assertEquals(80.0, ahead.shown, 0.0)
+    }
+
+    @Test
+    fun theLargestValuesHaveALineToo() {
+        val ahead = requireNotNull(ahead(listOf(16, 19, 22, 25, 28).map { record(it, Double.MAX_VALUE) }))
+        assertEquals(Double.MAX_VALUE, ahead.value, 0.0)
+        assertEquals(Double.MAX_VALUE, ahead.shown, 0.0)
+        assertEquals(0.0, requireNotNull(ahead(listOf(16, 19, 22, 25, 28).map { record(it, 0.0) }, policy = MeasurementValuePolicy.Finite)).value, 0.0)
     }
 
     @Test
@@ -87,8 +104,8 @@ class MeasurementTrendWindowTest {
         assertNull(ahead(listOf(1, 8, 15, 22, 28).map { record(it, 60.0 - 2 * it) }))
     }
 
-    private fun ahead(logs: List<MeasurementRecord>, todayKey: String = "2026-09-28") =
-        measurementProjection(logs, todayKey, daysAhead = 28, MeasurementValuePolicy.Positive, step = 0.1)
+    private fun ahead(logs: List<MeasurementRecord>, todayKey: String = "2026-09-28", step: Double = 0.1, policy: MeasurementValuePolicy = MeasurementValuePolicy.Positive) =
+        measurementProjection(logs, todayKey, daysAhead = 28, policy, step)
 
     private fun record(day: Int, value: Double, timestamp: Long = day.toLong()) =
         MeasurementRecord("2026-09-${day.toString().padStart(2, '0')}", timestamp, value)

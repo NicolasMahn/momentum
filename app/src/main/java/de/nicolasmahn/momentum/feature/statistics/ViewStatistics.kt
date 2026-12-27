@@ -1,7 +1,6 @@
 package de.nicolasmahn.momentum.feature.statistics
 
 import de.nicolasmahn.momentum.core.time.CalendarWeeksWindow
-import de.nicolasmahn.momentum.core.time.isValidDateKey
 import de.nicolasmahn.momentum.core.time.parseDateKey
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration

@@ -13,6 +13,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumTabs
 import androidx.compose.material3.MaterialTheme
 import de.nicolasmahn.momentum.core.ui.GoalBars
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -174,7 +175,8 @@ private fun Exercises(exercises: List<ExerciseProgress>, unit: WeightUnit, perio
     val skipping = view == ExerciseView.Skipped && asked.isNotEmpty()
     val listed = if (skipping) asked else exercises.filter { it.workouts.isNotEmpty() }
     val days = listed.map { it.day }.distinctBy { it?.id }
-    val shown = days.firstOrNull { it?.id == chosen } ?: days.firstOrNull()
+    // By its place, for the exercises of no routine day have none to be found by.
+    val shown = days.getOrNull(days.indexOfFirst { it?.id == chosen }.coerceAtLeast(0))
     val ofTheDay = listed.filter { it.day?.id == shown?.id }
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         if (asked.isNotEmpty()) MomentumChoiceTileRow {
@@ -229,9 +231,11 @@ private fun SkippedExercises(exercises: List<ExerciseProgress>, period: Period) 
             }
         },
         range = period.range,
-        description = listOf(
+        description = listOfNotNull(
             UiText.Verbatim(exercise.label),
             pluralText(R.plurals.statistics_skipped, exercise.skipped.of, exercise.skipped.days, exercise.skipped.of),
+            exercise.days.filterValues { did -> !did }.keys.sortedDescending().take(SpokenValues)
+                .takeIf { it.isNotEmpty() }?.map { dateText(it, DateStyle.DayMonth) }?.joinedBy(", "),
         ).joinedBy(": ").resolve(),
         testTag = "statistics_skipped_calendar",
     )
@@ -244,16 +248,19 @@ private fun ExerciseBlock(exercise: ExerciseProgress, unit: WeightUnit, period: 
     val picked = rememberPicked(period)
     val workouts = exercise.workouts
     val numbers = workouts.map { listOf(exercise.valueText(it, unit), sinceText(it.dateKey, period.today)).joinedBy(", ").resolve() }
+    val numberStyle = MaterialTheme.typography.bodyLarge
+    val measurer = rememberTextMeasurer()
+    val widest = remember(numbers, numberStyle, measurer) { numbers.maxBy { measurer.measure(it, numberStyle).size.width } }
     // One workout is a number, not a line.
     val said = picked.value ?: 0.takeIf { workouts.size == 1 }
     Column(Modifier.testTag("statistics_exercise_${exercise.exerciseId}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Where the two do not fit beside each other the number goes under the name, which keeps its words whole.
         FlowRow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(text = exercise.label, modifier = Modifier.padding(end = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            // The room of the longest, so touching a workout moves nothing.
+            // The room of the widest, so touching a workout moves nothing.
             Box(contentAlignment = Alignment.TopEnd) {
-                Text(numbers.maxBy { it.length }, Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }, style = MaterialTheme.typography.bodyLarge)
-                if (said != null) Text(numbers[said], color = LocalViewColors.current.label, style = MaterialTheme.typography.bodyLarge)
+                Text(widest, Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }, style = numberStyle)
+                if (said != null) Text(numbers[said], color = LocalViewColors.current.label, style = numberStyle)
             }
         }
         if (workouts.size > 1) DayLineChart(
