@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.DrawTransform
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoColdInk
 import de.nicolasmahn.momentum.core.ui.theme.MoEyeWhite
@@ -288,18 +289,45 @@ internal data class MoArm(val reach: Offset, val bend: Float = 0.22f, val inFron
     }
 }
 
-/** One leg: [lift] raises the foot, [swing] moves it sideways (positive outward). */
-internal data class MoLeg(val lift: Float = 0f, val swing: Float = 0f)
+/**
+ * One leg, told by where its foot is: [lift] raises the foot, [swing] moves it sideways (positive
+ * outward). The leg reaches from his hip to that foot whatever the pose does, so it never comes loose.
+ *
+ * [toe] is the way the toes point, -1 left, 0 at the viewer and 1 right; left alone they point
+ * outward, as they do when he stands. [roll] tips the foot by so many degrees: above zero the toes
+ * come up with the heel on the floor, a tap; below zero the heel comes up with the toes on the floor.
+ */
+internal data class MoLeg(val lift: Float = 0f, val swing: Float = 0f, val toe: Float? = null, val roll: Float = 0f)
 
-internal data class MoLegs(val left: MoLeg = MoLeg(), val right: MoLeg = MoLeg(), val sitting: Boolean = false)
+/**
+ * Both legs. [turned] is how far his hips face to one side, from -1 left to 1 right: turned, his
+ * feet stand one behind the other and point the way he goes. [sitting] puts his feet in front of him.
+ */
+internal data class MoLegs(
+    val left: MoLeg = MoLeg(),
+    val right: MoLeg = MoLeg(),
+    val sitting: Boolean = false,
+    val turned: Float = 0f,
+)
+
+/** Both of his legs doing the same. */
+internal fun MoLeg.both(): MoLegs = MoLegs(this, this)
 
 /**
  * Everything about Mo at one moment. Start from [moIdle] so he keeps breathing, swaying and blinking,
  * and change only what the act is about.
  *
  * [sway] leans his flame tip sideways and [flare] shoots it upward, both in design units. [squash]
- * stretches him (positive) or squashes him (negative) from the feet. [tilt] leans the whole body in
- * degrees, [offset] moves it, and [shake] is a sideways jitter already multiplied by time.
+ * stretches him (positive) or squashes him (negative) from the feet. [tilt] leans his body in
+ * degrees and [shake] is a sideways jitter already multiplied by time.
+ *
+ * His feet stay flat on the floor through all of that, up to a lean of [FOOTING], past which he
+ * tips over and takes them along. [offset] moves all of him, feet included: a hop, or where he
+ * stands. A weight that shifts or knees that bend are [hips], which move his body over feet that
+ * stay where they are. Feet that slide over the floor without a step are never right.
+ *
+ * [facing] turns him to a side, from -1 left to 1 right: his face moves over on his body. Eyes that
+ * only glance are the eye's own gaze; a Mo who goes somewhere faces the way he goes.
  */
 internal data class MoPose(
     val palette: MoPalette? = null,
@@ -316,8 +344,12 @@ internal data class MoPose(
     val squash: Float = 0f,
     val tilt: Float = 0f,
     val offset: Offset = Offset.Zero,
+    val hips: Offset = Offset.Zero,
+    val facing: Float = 0f,
     val shake: Float = 0f,
     val blinks: Boolean = true,
+    /** The running shoes he wears. The kit draws them, because only it knows how his feet lie. */
+    val shoes: MoTrainer? = null,
 ) {
     /** Both eyes at once, which is what most expressions want. */
     fun eyes(eye: MoEye): MoPose = copy(leftEye = eye, rightEye = eye)
@@ -387,51 +419,47 @@ internal fun DrawScope.drawPosed(
         val height = ((body.pivot - point.y) / (body.pivot - body.top)).coerceIn(0f, 1.2f)
         Offset(point.x + pose.sway * height * height, point.y - pose.flare * height * height)
     }
-    val feet = Offset(CENTRE, FEET)
-    val seat = pose.seat(body)
+    val leftHand = hand(body, pose.leftArm, side = -1f)
+    val rightHand = hand(body, pose.rightArm, side = 1f)
+    val arms = listOf(pose.leftArm to -1f, pose.rightArm to 1f)
+    val (front, behind) = arms.partition { (arm, _) -> arm.inFront ?: pose.armsInFront }
+    val stance = stance(body, pose)
 
-    withTransform({
-        translate(pose.offset.x + pose.shake, pose.offset.y + seat)
-        rotate(pose.tilt, feet)
-        scale(1f - pose.squash / 2f, 1f + pose.squash, feet)
-    }) {
-        val leftHand = hand(body, pose.leftArm, side = -1f)
-        val rightHand = hand(body, pose.rightArm, side = 1f)
-        val arms = listOf(pose.leftArm to -1f, pose.rightArm to 1f)
-        val (front, behind) = arms.partition { (arm, _) -> arm.inFront ?: pose.armsInFront }
-        behind.forEach { (arm, side) -> arm(body, arm, side, palette) }
-        val leftFoot = if (pose.legs.sitting) sittingFoot(body, pose.legs.left, -1f, seat) else leg(body, pose.legs.left, -1f, palette)
-        val rightFoot = if (pose.legs.sitting) sittingFoot(body, pose.legs.right, 1f, seat) else leg(body, pose.legs.right, 1f, palette)
+    withTransform({ leaning(pose, body) }) { behind.forEach { (arm, side) -> arm(body, arm, side, palette) } }
+    if (!pose.legs.sitting) legs(stance, pose, palette)
 
+    withTransform({ leaning(pose, body) }) {
         body(body.outer.toPath(flame), palette.outer, palette.ledge, lift = 11f)
-        body.middle?.let { drawPath(it.toPath(flame), palette.middle) }
+        // Each flame lies in front of the one before it, so a turn carries it further round.
+        val turn = Offset(FACE_TURN * pose.facing, 0f)
+        body.middle?.let { middle -> drawPath(middle.toPath { point -> flame(point) + turn * 0.35f }, palette.middle) }
         // The belly holds the face, so it follows the flame only half as far.
         body.belly?.let { belly ->
-            drawPath(belly.toPath { point -> flame(point).let { Offset((it.x + point.x) / 2f, (it.y + point.y) / 2f) } }, palette.belly)
+            drawPath(belly.toPath { point -> flame(point).let { Offset((it.x + point.x) / 2f, (it.y + point.y) / 2f) } + turn * 0.7f }, palette.belly)
         }
         body.glosses.forEachIndexed { index, (from, control, to) ->
             curve(from, control, to, palette.gloss.copy(alpha = if (index == 0) 1f else 0.85f), 8.5f, if (index == 0) flame else { p -> p })
         }
         if (pose.legs.sitting) {
-            oval(leftFoot, 21f, 13f, palette.feet)
-            oval(rightFoot, 21f, 13f, palette.feet)
+            for (foot in stance.feet) oval(pose.fromWorld(foot.at, body), 21f, 13f, palette.feet)
         }
 
         val blink = if (pose.blinks) blink(t) else 1f
-        val left = Offset(body.leftEyeX, body.eyeY)
-        val right = Offset(body.rightEyeX, body.eyeY)
+        val left = Offset(body.leftEyeX, body.eyeY) + turn
+        val right = Offset(body.rightEyeX, body.eyeY) + turn
         eye(left, pose.leftEye, side = -1f, body.eyeRadius, palette.ink, blink)
         eye(right, pose.rightEye, side = 1f, body.eyeRadius, palette.ink, blink)
-        brows(body, pose.brows, palette.ink)
+        withTransform({ translate(turn.x) }) { brows(body, pose.brows, palette.ink) }
+        val lips = body.mouth + turn
         when {
             pose.mouth == MoMouth.Hidden -> Unit
             teeth != null -> when (body.kind) {
-                MoBodyKind.Tall -> teeth(body.mouth + Offset(0f, 4f), teeth, t, width = 56f)
-                MoBodyKind.Low -> teeth(body.mouth + Offset(0f, 4f), teeth, t, width = 44f)
+                MoBodyKind.Tall -> teeth(lips + Offset(0f, 4f), teeth, t, width = 56f)
+                MoBodyKind.Low -> teeth(lips + Offset(0f, 4f), teeth, t, width = 44f)
                 // Between his eyes and his core there is room for a small mouth only.
-                MoBodyKind.Droplet, MoBodyKind.Husk -> teeth(body.mouth - Offset(0f, 1f), teeth, t, width = 36f)
+                MoBodyKind.Droplet, MoBodyKind.Husk -> teeth(lips - Offset(0f, 1f), teeth, t, width = 36f)
             }
-            else -> mouth(body.mouth, pose.mouth, palette.ink, t)
+            else -> mouth(lips, pose.mouth, palette.ink, t)
         }
 
         if (body.kind == MoBodyKind.Droplet) {
@@ -451,10 +479,10 @@ internal fun DrawScope.drawPosed(
                 rightHand = rightHand,
                 leftEye = left,
                 rightEye = right,
-                mouth = body.mouth,
+                mouth = lips,
                 tip = flame(Offset(128f, body.top + 12f)),
-                leftFoot = leftFoot,
-                rightFoot = rightFoot,
+                leftFoot = pose.fromWorld(stance.left.at, body),
+                rightFoot = pose.fromWorld(stance.right.at, body),
                 lift = lift,
             ),
         )
@@ -463,6 +491,9 @@ internal fun DrawScope.drawPosed(
 
 // How far above the floor his body rests when he sits: the ledge at its base still shows.
 private const val SEAT_GAP = 3f
+
+/** How far his face moves over when he turns all the way to a side. */
+private const val FACE_TURN = 15f
 
 /** Sitting, he comes down this far, until his body rests on the floor and his feet stick out in front of it. */
 private fun MoPose.seat(body: MoBody) = if (legs.sitting) FEET - SEAT_GAP - body.bottom else 0f
@@ -473,12 +504,26 @@ private fun MoPose.seat(body: MoBody) = if (legs.sitting) FEET - SEAT_GAP - body
  * not move with his body.
  */
 internal fun MoPose.fromWorld(point: Offset, body: MoBody): Offset {
-    val feet = Offset(CENTRE, FEET)
-    val moved = point - offset - Offset(shake, seat(body)) - feet
-    val angle = -tilt * PI.toFloat() / 180f
-    val turned = Offset(moved.x * cos(angle) - moved.y * sin(angle), moved.x * sin(angle) + moved.y * cos(angle))
-    return feet + Offset(turned.x / (1f - squash / 2f), turned.y / (1f + squash))
+    val turned = (point - shift(body) - BetweenHisFeet).turnedBy(-tilt)
+    return BetweenHisFeet + Offset(turned.x / (1f - squash / 2f), turned.y / (1f + squash))
 }
+
+/** The way back: where a [point] of him, his hip or his hand, lies in the still world. */
+internal fun MoPose.toWorld(point: Offset, body: MoBody): Offset {
+    val stretched = point - BetweenHisFeet
+    return BetweenHisFeet + Offset(stretched.x * (1f - squash / 2f), stretched.y * (1f + squash)).turnedBy(tilt) + shift(body)
+}
+
+private fun MoPose.shift(body: MoBody) = offset + hips + Offset(shake, seat(body))
+
+private fun DrawTransform.leaning(pose: MoPose, body: MoBody) {
+    val shift = pose.shift(body)
+    translate(shift.x, shift.y)
+    rotate(pose.tilt, BetweenHisFeet)
+    scale(1f - pose.squash / 2f, 1f + pose.squash, BetweenHisFeet)
+}
+
+private val BetweenHisFeet = Offset(CENTRE, FEET)
 
 private fun shoulder(body: MoBody, side: Float) = Offset(CENTRE + side * body.shoulderHalf, body.shoulderY)
 
@@ -548,23 +593,6 @@ internal fun DrawScope.mitten(rig: MoRig, at: Offset, side: Float, warm: Float =
 /** The same for a hand that is where the rig says it is. */
 internal fun DrawScope.grippingMitten(rig: MoRig, side: Float, warm: Float = 0f) =
     mitten(rig, if (side < 0f) rig.leftHand else rig.rightHand, side, warm)
-
-/** Where a foot lies while he sits: on the floor, a little apart, however far his body came down. */
-private fun sittingFoot(body: MoBody, leg: MoLeg, side: Float, seat: Float): Offset {
-    val footX = (if (side < 0f) body.leftFootX else body.rightFootX) + side * leg.swing
-    return Offset(footX + side * 6f, 414f - seat - leg.lift)
-}
-
-private fun DrawScope.leg(body: MoBody, leg: MoLeg, side: Float, palette: MoPalette): Offset {
-    val legX = if (side < 0f) body.leftLegX else body.rightLegX
-    val footX = (if (side < 0f) body.leftFootX else body.rightFootX) + side * leg.swing
-    val foot = Offset(footX, 413f - leg.lift)
-    withTransform({ translate(side * leg.swing * 0.5f, -leg.lift) }) {
-        drawRoundRect(palette.feet, Offset(legX, body.legTop), Size(30f, 414f - body.legTop), CornerRadius(8f))
-    }
-    oval(foot, 19f, 12f, palette.feet)
-    return foot
-}
 
 /** Mo's friends share his eyes and expressions, with their own silhouettes and poses. */
 internal fun DrawScope.friendFace(at: Offset, time: Float, expression: MoMouth, gaze: Offset = Offset.Zero) {

@@ -183,7 +183,7 @@ private object TinyMoInTheBauble : MoAct("festive_tiny_mo_in_the_bauble", MoOcca
     private const val REST = 0.8f
 
     /** How far he steps away from the thread, so the ball stays clear of him on the inward swing too. */
-    private const val STEP = 33f
+    private const val STEP = 38f
 
     private fun side(v: MoVariant) = if (v.chance(70, salt = 3)) -1f else 1f
 

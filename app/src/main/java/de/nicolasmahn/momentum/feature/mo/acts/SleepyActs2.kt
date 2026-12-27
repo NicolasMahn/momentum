@@ -48,12 +48,13 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoGait
 import de.nicolasmahn.momentum.feature.mo.MoLeg
-import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -62,6 +63,7 @@ import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -84,43 +86,45 @@ import kotlin.math.sin
 /** Eased progress of [p] from [from] to [to]; the two are always distinct constants. */
 private fun span(p: Float, from: Float, to: Float): Float = ease((p - from) / (to - from))
 
-private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
-
-private fun mix(a: Offset, b: Offset, k: Float): Offset = a + (b - a) * k
-
-private fun mix(a: MoArm, b: MoArm, k: Float): MoArm = MoArm(mix(a.reach, b.reach, k), mix(a.bend, b.bend, k))
-
 private fun MoVariant.side(salt: Int): Float = if (chance(50, salt)) 1f else -1f
 
 private val shutEye = MoEye(shape = MoEyeShape.Shut)
 
+/** How much of the floor that passes under a walk is seen. */
+private const val STRETCH_OF_FLOOR = 256f
+
 /**
- * The floor passing under someone who walks towards [dir]: scratches that are thin and never alike,
- * because even dashes are the middle line of a road.
+ * The floor passing under someone who heads for [heading], [moved] so far as [MoAct.floor] has it:
+ * then a foot stays beside its scratch for as long as it is down. The scratches are thin and never
+ * alike, because even dashes are the middle line of a road.
  */
-internal fun DrawScope.passingFloor(t: Float, dir: Float, seconds: Float) {
+internal fun DrawScope.passingFloor(moved: Float, heading: Float) {
     val scratches = listOf(0f to 12f, 0.15f to 24f, 0.41f to 9f, 0.52f to 30f, 0.8f to 16f)
     for ((index, scratch) in scratches.withIndex()) {
         val (start, length) = scratch
         // Each one fades in at one edge of the view and out at the other, so none ever pops.
-        val along = cycle(t, seconds, offset = start)
-        val from = Offset(CENTRE + dir * (128f - 256f * along), if (index % 2 == 0) 429f else 425f)
+        val along = cycle(-heading * moved, STRETCH_OF_FLOOR, offset = start)
+        val from = Offset(CENTRE + heading * STRETCH_OF_FLOOR * (0.5f - along), if (index % 2 == 0) 429f else 425f)
         val alpha = 0.7f * span(along, 0f, 0.12f) * (1f - span(along, 0.88f, 1f))
-        limb(from, from - Offset(dir * length, 0f), MoPropGreyDark.copy(alpha = alpha), 3f)
+        limb(from, from - Offset(heading * length, 0f), MoPropGreyDark.copy(alpha = alpha), 3f)
     }
 }
 
 /** Walking in his sleep: eyes shut, one arm stretched out ahead, a pillow dangling from one mitten. */
 private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
-    private const val STEP_SECONDS = 1.4f
+    /** One stride, both feet, in seconds. */
+    private const val STRIDE = 1.4f
 
     private val PILLOW = Size(76f, 50f)
 
     private fun direction(v: MoVariant) = v.side(salt = 1)
 
+    // The still frame has the far foot in the air, which is the moment both are seen.
+    private fun phase(t: Float, v: MoVariant) = t / STRIDE + if (direction(v) < 0f) 0.9f else 0.4f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        // Shifted so the still frame already has a foot in the air.
-        val step = wave(t + 0.35f, STEP_SECONDS)
+        val phase = phase(t, v)
+        val step = wave(phase, 1f)
         val idle = moIdle(t, energy = 0.4f)
         val dir = direction(v)
         // The arm on the side he walks to is held straight out ahead of him, the sleepwalker's arm;
@@ -134,8 +138,9 @@ private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
             leftArm = if (dir > 0f) dragging else ahead,
             rightArm = if (dir > 0f) ahead else dragging,
             armsInFront = true,
-            legs = MoLegs(MoLeg(lift = 9f * max(step, 0f)), MoLeg(lift = 9f * max(-step, 0f))),
-            offset = Offset(3f * wave(t, 9f), -2f * abs(step)),
+            legs = MoGait.Walk.legs(phase, dir),
+            hips = MoGait.Walk.hips(phase),
+            facing = dir * 0.8f,
             tilt = dir * 1.5f + 2.5f * step,
             // The flame trails behind the walk.
             sway = idle.sway - dir * 6f,
@@ -153,7 +158,7 @@ private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
         )
         // 57 degrees hangs the pillow's diagonal straight down from the gripped corner; the swing
         // runs a beat behind the step.
-        val degrees = 57f + 11f * wave(t + 0.05f, STEP_SECONDS)
+        val degrees = 57f + 11f * wave(phase(t, v) - 0.2f, 1f)
         withTransform({
             translate(hand.x, hand.y)
             // Mirrored onto the hand that holds it, so the pillow always hangs clear of his body.
@@ -166,7 +171,9 @@ private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
         mitten(rig, hand, -dir)
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) = passingFloor(t, direction(v), 2f * STEP_SECONDS)
+    override fun floor(t: Float, v: MoVariant) = -direction(v) * phase(t, v) * MoGait.Walk.length
+
+    override fun DrawScope.foreground(t: Float, v: MoVariant) = passingFloor(floor(t, v), direction(v))
 
     override val ownsTheFloor get() = true
 }
@@ -227,7 +234,9 @@ private object UpPastBedtime : MoAct("sleepy_up_past_bedtime", MoOccasion.Sleepy
             tilt = side * (3f + 3f * droop - 2f * start),
             flare = -8f * droop,
             squash = idle.squash - 0.02f * droop,
-            offset = Offset(0f, -4f * start),
+            // The start brings him up on his toes.
+            hips = Offset(0f, -5f * start),
+            legs = MoLeg(roll = -22f * start).both(),
         )
     }
 
@@ -380,16 +389,29 @@ private object CatOnTheWarmSpot : MoAct("sleepy_cat_on_the_warm_spot", MoOccasio
 private object DreamingBig : MoAct("sleepy_dreaming_big", MoOccasion.Sleepy) {
     private fun cloudSide(v: MoVariant) = v.side(salt = 2)
 
+    /** The moment his flame in the dream burns brightest: asleep as he is, he stands up for it. */
+    private fun glory(t: Float): Float {
+        val p = cycle(t, 7f)
+        return span(p, 0.34f, 0.46f) * (1f - span(p, 0.70f, 0.86f))
+    }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val idle = moIdle(t, energy = 0.4f)
         val smile = pulse(t, 4.8f)
+        val glory = glory(t)
+        val arm = mix(MoArm.Down, MoArm.Hip, glory)
+        val tiptoe = MoLeg(roll = -20f * glory)
         return idle.copy(
             leftEye = shutEye,
             rightEye = shutEye,
-            mouth = MoMouth.Smile(width = 14f + 3f * smile, depth = 11f + 3f * smile),
+            mouth = MoMouth.Smile(width = 14f + 3f * smile + 3f * glory, depth = 11f + 3f * smile + 4f * glory),
+            leftArm = arm,
+            rightArm = arm,
+            legs = tiptoe.both(),
+            hips = Offset(0f, -5f * glory),
             // His tip leans away from the cloud and keeps clear of it.
             sway = idle.sway - cloudSide(v) * 8f,
-            squash = 0.02f * pulse(t, 3.6f) - 0.01f,
+            squash = 0.02f * pulse(t, 3.6f) - 0.01f + 0.03f * glory,
             blinks = false,
         )
     }
@@ -402,7 +424,7 @@ private object DreamingBig : MoAct("sleepy_dreaming_big", MoOccasion.Sleepy) {
             listOf(MoPropRed to MoPropRedDark, MoPropTeal to MoPropTealDark, MoPropPurple to MoPropPurpleDark, MoPropPink to MoPropPinkDark),
             salt = 3,
         )
-        val flicker = 1f + 0.15f * wave(t, 0.3f)
+        val flicker = 1f + 0.15f * wave(t, 0.3f) + 0.4f * glory(t)
         withTransform({ scale(1.35f, 1.35f, q) }) {
             when (v.pick(4, salt = 1)) {
                 0 -> lighthouse(q, colour, flicker)
@@ -423,8 +445,9 @@ private object DreamingBig : MoAct("sleepy_dreaming_big", MoOccasion.Sleepy) {
         block(q + Offset(0f, -7f), 22f, 4f, MoPropNavy, corner = 2f)
         limb(q + Offset(-8f, -9f), q + Offset(-8f, -24f), MoPropNavy, 2.5f)
         limb(q + Offset(8f, -9f), q + Offset(8f, -24f), MoPropNavy, 2.5f)
+        dreamFlame(q + Offset(0f, -9f), 5f * flicker)
+        // Over the flame, which reaches the roof at its brightest and belongs inside the lamp.
         block(q + Offset(0f, -26f), 22f, 4f, MoPropNavy, corner = 2f)
-        dreamFlame(q + Offset(0f, -9f), 5.4f * flicker)
     }
 
     private fun DrawScope.balloon(q: Offset, colour: Color, dark: Color, flicker: Float) {

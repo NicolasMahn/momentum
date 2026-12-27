@@ -22,8 +22,6 @@ import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
-import de.nicolasmahn.momentum.feature.mo.MoLeg
-import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -33,6 +31,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -61,9 +60,6 @@ private fun scaleX(s: Float) = CENTRE + s * SCALE_OUT
 /** 0 before [from], 1 after [to], eased in between: one beat of a loop. The bounds are never equal. */
 private fun span(p: Float, from: Float, to: Float): Float = ease((p - from) / (to - from))
 
-private fun lerp(from: MoArm, to: MoArm, fraction: Float): MoArm =
-    MoArm(lerp(from.reach, to.reach, fraction), lerp(from.bend, to.bend, fraction))
-
 /** He buffs the scale until it glints, admires it, looks at you hopefully, and polishes on. */
 private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasion.Unweighed, intensity = MoIntensity.Mild) {
     private const val LEAN = 9f
@@ -85,7 +81,7 @@ private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasio
         // body's shoulders sit lower, and so does its reach.
         val down = if (body == MoBodyKind.Low) 30f else 42f
         val rubbing = MoArm(Offset(9f + 9f * cos(t * 7f), down + 4f * sin(t * 7f)), bend = 0.1f)
-        val near = lerp(MoArm.Down, rubbing, bent)
+        val near = mix(MoArm.Down, rubbing, bent)
         val eye = MoEye(gaze = lerp(Offset(s * 0.7f, 1f), Offset(0f, -0.3f), glance))
         return moIdle(t).copy(
             leftEye = eye,
@@ -99,9 +95,6 @@ private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasio
             },
             leftArm = if (s > 0f) MoArm.Hip else near,
             rightArm = if (s > 0f) near else MoArm.Hip,
-            // The lean turns about the middle of his feet, so one foot reaches down and the other
-            // tucks up to keep both on the floor.
-            legs = MoLegs(MoLeg(lift = -s * 4.7f * bent), MoLeg(lift = s * 5f * bent)),
             tilt = s * LEAN * bent,
             squash = wave(t, 3.2f) * 0.014f - 0.04f * bent,
         )

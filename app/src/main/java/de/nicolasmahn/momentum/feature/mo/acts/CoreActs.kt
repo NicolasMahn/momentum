@@ -45,6 +45,7 @@ import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.angerMark
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
@@ -71,14 +72,30 @@ import kotlin.math.sin
  * props from the rig so they follow his hands.
  */
 
-/** Overdue: the tantrum. Red, flaring, glaring, teeth gritted, both fists shaking, spitting fire. */
+/** Overdue: the tantrum. Red, flaring, glaring, teeth gritted, both fists shaking, feet stamping, spitting fire. */
 private object Tantrum : MoAct("angry_tantrum", MoOccasion.Angry, intensity = MoIntensity.Strong) {
+    /** From one stamp to the next, in seconds. His flame shoots up out of every one of them. */
+    private const val STAMP = 0.62f
+
+    /** How high the foot on his [side] is, from 0 to 1: up with a swing, down in a slam, the other foot next. */
+    private fun raised(t: Float, side: Float): Float {
+        val step = cycle(t, 2f * STAMP, offset = if (side < 0f) 0f else 0.5f) * 2f
+        return ease((step - 0.15f) / 0.55f) * (1f - ease((step - 0.84f) / 0.16f))
+    }
+
+    private fun stamping(raised: Float) = MoLeg(lift = 14f * raised, swing = 3f * raised, roll = 12f * raised)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val fists = MoArm(Offset(34f + wave(t, 0.11f) * 3f, -58f), bend = 0.9f)
+        // Over the foot that stays down: only the foot slams, he himself rocks from one to the other.
+        val weight = wave(t, 2f * STAMP)
+        val fists = MoArm(Offset(32f + wave(t, 0.11f) * 3f, -58f), bend = 0.9f)
         return moIdle(t, energy = 2.2f).copy(
             palette = MoPalettes.Rage,
-            flare = 16f + 16f * pulse(t, 0.62f),
+            flare = 16f + 16f * pulse(t, STAMP),
             shake = wave(t, 0.085f) * 1.8f,
+            legs = MoLegs(stamping(raised(t, -1f)), stamping(raised(t, 1f))),
+            hips = Offset(3f * weight, 0f),
+            tilt = 1.5f * weight,
             leftEye = MoEye(lid = 1f, iris = 0.56f, gaze = Offset(0.6f, 0.5f)),
             rightEye = MoEye(lid = 1f, iris = 0.56f, gaze = Offset(-0.6f, 0.5f)),
             brows = MoBrows(MoBrowKind.Angry),
@@ -91,7 +108,7 @@ private object Tantrum : MoAct("angry_tantrum", MoOccasion.Angry, intensity = Mo
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val side = if (v.chance(50)) 1f else -1f
-        angerMark(rig.temple(side), 0.85f + 0.15f * pulse(t, 0.62f))
+        angerMark(rig.temple(side), 0.85f + 0.15f * pulse(t, STAMP))
         // Tongues of fire spit off his tip and burn away, over and over.
         for (index in 0..2) {
             val rise = cycle(t, 1.3f, offset = index * 0.33f)
@@ -122,7 +139,8 @@ private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy)
             mouth = MoMouth.Grin(open = 0.8f),
             leftArm = MoArm(Offset(30f, -18f - 14f * pulse(t, beat)), bend = 0.5f),
             rightArm = MoArm(Offset(30f, -18f - 14f * pulse(t + 1.2f, beat)), bend = 0.5f),
-            offset = Offset(0f, -3f * pulse(t, beat)),
+            // He bounces under every throw and leans after the spark he watches.
+            hips = Offset(4f * look.x, -4f * pulse(t, beat)),
         )
     }
 
@@ -153,10 +171,13 @@ private object EmptyBowl : MoAct("hungry_empty_bowl", MoOccasion.Hungry, intensi
     private val bowl = Offset(CENTRE - 118f, FEET)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = moIdle(t, energy = 0.7f).copy(
+        // Far enough from the bowl for his free hand to hang beside it.
+        offset = Offset(18f, 0f),
         leftEye = MoEye(gaze = Offset(-0.9f, 0.9f), lid = -0.35f),
         rightEye = MoEye(gaze = Offset(-0.9f, 0.9f), lid = -0.35f),
         brows = MoBrows(MoBrowKind.Worried),
         mouth = MoMouth.Drool,
+        leftArm = MoArm(Offset(-6f, 27f), bend = 0.2f),
         rightArm = MoArm(Offset(-46f, 22f), bend = 0.4f),
         armsInFront = true,
         tilt = -3f,
@@ -180,7 +201,7 @@ private object FollowingAFly : MoAct("dumb_following_a_fly", MoOccasion.Dumb, in
     private fun angle(t: Float, v: MoVariant) = t * 2.1f + if (v.chance(50)) PI.toFloat() else 0f
 
     private fun fly(angle: Float, tip: Offset): Offset {
-        return tip + Offset(cos(angle) * 58f, -34f + sin(angle * 2f) * 18f)
+        return tip + Offset(cos(angle) * 58f, -44f + sin(angle * 2f) * 18f)
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
@@ -215,7 +236,7 @@ private object FollowingAFly : MoAct("dumb_following_a_fly", MoOccasion.Dumb, in
 /** No freeze and the day is running out: pale, tiny pupils, hands on his cheeks, knees knocking. */
 private object KnockingKnees : MoAct("scared_knocking_knees", MoOccasion.Scared, intensity = MoIntensity.Strong) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val knock = wave(t, 0.16f) * 4f
+        val knock = wave(t, 0.34f)
         val cheek = MoArm(Offset(-32f, 4f), bend = 0.45f)
         val gaze = Offset(if (v.chance(50)) 0.65f else -0.65f, -0.4f)
         return moIdle(t, energy = 0.5f).copy(
@@ -227,11 +248,18 @@ private object KnockingKnees : MoAct("scared_knocking_knees", MoOccasion.Scared,
             leftArm = cheek,
             rightArm = cheek,
             armsInFront = true,
-            legs = MoLegs(MoLeg(swing = -7f + knock), MoLeg(swing = -7f + knock)),
+            legs = MoLegs(knocking(knock, toe = 1f), knocking(-knock, toe = -1f)),
+            hips = Offset(3f * knock, 0f),
             shake = wave(t, 0.06f) * 1.6f,
             squash = -0.03f,
             blinks = false,
         )
+    }
+
+    /** One of two legs that take turns to knock against each other, toes turned in. */
+    private fun knocking(knock: Float, toe: Float): MoLeg {
+        val up = knock.coerceAtLeast(0f)
+        return MoLeg(lift = 6f * up, swing = 6f - 10f * up, toe = toe, roll = -14f * up)
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -244,6 +272,10 @@ private object KnockingKnees : MoAct("scared_knocking_knees", MoOccasion.Scared,
 
 /** Late at night: asleep on his feet, with a snore bubble that grows and pops, under a moon. */
 private object SnoreBubble : MoAct("sleepy_snore_bubble", MoOccasion.Sleepy) {
+    /** How far into a breath the bubble pops, and how much of the breath its drops fly. */
+    private const val POP = 0.86f
+    private const val SPLASH = 0.09f
+
     private fun breath(t: Float) = cycle(t, 3.4f, offset = 0.6f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = moIdle(t, energy = 0.4f).copy(
@@ -265,12 +297,18 @@ private object SnoreBubble : MoAct("sleepy_snore_bubble", MoOccasion.Sleepy) {
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         // The bubble swells with each breath out and pops at the top of it.
         val breath = breath(t)
-        if (breath < 0.86f) {
-            val size = 27f * breath
-            val at = rig.mouth + Offset(2f + size * 0.92f, 4f - size * 0.18f)
+        val size = 27f * breath.coerceAtMost(POP)
+        val at = rig.mouth + Offset(2f + size * 0.92f, 4f - size * 0.18f)
+        if (breath < POP) {
             // Nearly solid: over his yellow cheek a thinner blue turns green.
             drawCircle(MoPropSky.copy(alpha = 0.85f), size, at)
             drawCircle(MoPropMoon, size * 0.22f, at + Offset(-size * 0.4f, -size * 0.4f))
+        } else if (breath < POP + SPLASH) {
+            val flown = (breath - POP) / SPLASH
+            for (index in 0..5) {
+                val angle = index * PI.toFloat() / 3f + 0.4f
+                drawCircle(MoPropSky, 6.5f * (1f - flown * flown), at + Offset(cos(angle), sin(angle)) * (size * 0.8f + 18f * flown))
+            }
         }
     }
 
@@ -307,6 +345,9 @@ private object TuckedIn : MoAct("sleepy_bed_tucked_in", MoOccasion.Sleepy, inten
 
 /** Nothing going on: he whistles a tune and watches the notes float away. */
 private object Whistling : MoAct("idle_whistling", MoOccasion.Idle, intensity = MoIntensity.Mild) {
+    /** One beat of his tune, in seconds: a note leaves and his foot taps on each. */
+    private const val BEAT = 0.9f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val look = Offset(0.7f, -0.5f + 0.3f * sin(t * 0.9f))
         return moIdle(t).copy(
@@ -314,14 +355,15 @@ private object Whistling : MoAct("idle_whistling", MoOccasion.Idle, intensity = 
             rightEye = MoEye(gaze = look, lidDrop = 0.25f),
             mouth = MoMouth.Whistle,
             leftArm = MoArm.Hip,
-            tilt = 2f * wave(t, 1.6f),
+            legs = MoLegs(right = MoLeg(roll = 24f * twitch(t, BEAT, beat = 0.5f))),
+            tilt = 2f * wave(t, 2f * BEAT),
         )
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val colour = v.of(listOf(MoPropTeal, MoPropPink, MoPropYellow, MoPropSky), salt = 2)
         for (index in 0..2) {
-            val rise = cycle(t, 2.7f, offset = index * 0.33f)
+            val rise = cycle(t, 3f * BEAT, offset = index / 3f)
             // They leave from beside him, clear of his face, and drift up and away.
             val head = Offset(rig.rightEye.x + 66f + rise * 22f + sin(rise * 6f + index) * 5f, rig.mouth.y - 10f - rise * 150f)
             // Each keeps its colour until just before it is gone: half faded it is lost in the dark.
@@ -423,8 +465,16 @@ private object SnowOnTheIce : MoAct("frozen_snow_on_the_ice", MoOccasion.Frozen,
 
 /** A triumph: golden, star-eyed, leaping with both arms up. The act of his biggest days. */
 private object Triumph : MoAct("proud_triumph", MoOccasion.Proud, intensity = MoIntensity.Strong) {
+    private const val LEAP = 0.74f
+
+    /** The share of a leap he is on the floor for, from landing through his knees to the next one. */
+    private const val LANDED = 0.3f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val leap = pulse(t, 0.74f)
+        val lap = cycle(t, LEAP)
+        val flight = ((lap - LANDED) / (1f - LANDED)).coerceAtLeast(0f)
+        val leap = 4f * flight * (1f - flight)
+        val crouch = sin(PI.toFloat() * (lap / LANDED).coerceAtMost(1f))
         val reach = MoArm(Offset(34f + wave(t, 0.37f) * 8f, -66f), bend = 0.3f)
         return moIdle(t, energy = 2f).copy(
             palette = MoPalettes.Golden,
@@ -433,9 +483,9 @@ private object Triumph : MoAct("proud_triumph", MoOccasion.Proud, intensity = Mo
             mouth = MoMouth.Beam,
             leftArm = reach,
             rightArm = reach,
-            legs = MoLegs(MoLeg(lift = 10f * leap, swing = 6f * leap), MoLeg(lift = 10f * leap, swing = 6f * leap)),
-            offset = Offset(0f, -26f * leap),
-            squash = 0.05f * leap - 0.02f,
+            legs = MoLeg(lift = 8f * leap, swing = 7f * leap, roll = -26f * leap).both(),
+            offset = Offset(0f, -28f * leap),
+            squash = 0.04f * leap - 0.07f * crouch,
             flare = 18f * leap,
             blinks = false,
         )
@@ -443,10 +493,12 @@ private object Triumph : MoAct("proud_triumph", MoOccasion.Proud, intensity = Mo
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val colour = v.of(listOf(MoPropGold, MoPropYellow, MoPropOrange), salt = 1)
+        // Each leap throws three of them, between those of the last: one after another they would circle him as if he
+        // were dizzy. They fan out over the tip of his flame, because across his own golden face they would be lost.
         for (index in 0..5) {
-            val out = cycle(t, 1.48f, offset = index / 6f)
-            val angle = index * 1.05f + 0.4f
-            sparkle(rig.tip + Offset(cos(angle) * (40f + out * 90f), 70f - sin(angle) * (32f + out * 42f)), 15f * (1f - out), ease(out * 12f), colour)
+            val out = cycle(t - LANDED * LEAP, 2f * LEAP, offset = index % 2 / 2f)
+            val angle = PI.toFloat() * (index + 0.5f) / 6f
+            sparkle(rig.tip + Offset(cos(angle) * (50f + out * 80f), 60f - sin(angle) * (52f + out * 36f)), 18f * (1f - out * out), ease(out * 12f), colour)
         }
     }
 

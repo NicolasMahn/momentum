@@ -35,15 +35,19 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.cobweb
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.stance
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -72,23 +76,6 @@ private fun span(p: Float, from: Float, to: Float): Float = ease(along(p, from, 
 
 /** Up and down again once while [p] crosses [from]..[to]. */
 private fun bump(p: Float, from: Float, to: Float): Float = sin(along(p, from, to) * PI.toFloat())
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-/**
- * Draws something that belongs to the room from inside [MoAct.held], by undoing what [pose] does to
- * him. The web stretches between a foot that moves with him and a scale that stays in the room.
- */
-private fun DrawScope.inTheRoom(pose: MoPose, draw: DrawScope.() -> Unit) {
-    val feet = Offset(CENTRE, FEET)
-    withTransform({
-        scale(1f / max(1f - pose.squash / 2f, 0.5f), 1f / max(1f + pose.squash, 0.5f), feet)
-        rotate(-pose.tilt, feet)
-        translate(-pose.offset.x - pose.shake, -pose.offset.y)
-    }, draw)
-}
 
 /** A small round spider with friendly eyes, seen from the front, its legs out to both sides. */
 private fun DrawScope.spider(at: Offset, size: Float, colour: Color, look: Float, wiggle: (leg: Int, side: Float) -> Float = { _, _ -> 0f }) {
@@ -124,14 +111,17 @@ private object ScaleCreepsUp : MoAct("unweighed_scale_creeps_up", MoOccasion.Unw
             lidDrop = 0.3f * (1f - away),
             iris = 0.76f - 0.16f * caught,
         )
+        val rock = away * wave(t, 1.5f)
         val carefree = if (v.chance(50, salt = 4)) MoMouth.Whistle else MoMouth.Smile(width = 12f, depth = 9f)
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (away < 0.5f) MoBrows(MoBrowKind.Raised, skew = 6f) else MoBrows(),
             mouth = if (away < 0.5f) MoMouth.Flat(12f) else carefree,
-            // Rocking on his heels, the picture of innocence.
-            tilt = away * (-s * 2f + wave(t, 1.5f) * 1.5f),
+            // Rocking from his heels to his toes, the picture of innocence.
+            tilt = -s * 2f * away,
+            hips = Offset(0f, -3f * abs(rock)),
+            legs = MoLeg(roll = 16f * rock).both(),
         )
     }
 
@@ -280,7 +270,9 @@ private object DustSneeze : MoAct("unweighed_dust_sneeze", MoOccasion.Unweighed)
             squash = moIdle(t).squash + 0.07f * inhale - 0.10f * sneeze,
             flare = v.between(20f, 32f, salt = 4) * sneeze,
             shake = wave(t, 0.06f) * 2f * sneeze,
-            offset = Offset(0f, -2f * sniff),
+            // The breath he draws in lifts him onto his toes, and the sneeze drops him back.
+            hips = Offset(0f, -5f * inhale - 2f * sniff),
+            legs = MoLeg(roll = -20f * inhale).both(),
             blinks = false,
         )
     }
@@ -336,11 +328,9 @@ private object WebbedFoot : MoAct("unweighed_webbed_foot", MoOccasion.Unweighed)
         return moIdle(t).squash + 0.03f * pull(p) - 0.05f * bump(p, 0.66f, 0.76f)
     }
 
-    /** How far he has heaved himself away from the scale. The stuck foot stays where it was. */
-    private fun heave(p: Float, v: MoVariant) = v.between(14f, 20f, salt = 5) * pull(p)
+    /** The free foot steps away to brace him, and hops back when the web has won. */
+    private fun brace(p: Float) = span(p, 0.08f, 0.20f) - span(p, 0.64f, 0.74f)
 
-    // No tilt or shake here: the web is anchored to the floor and has to meet his foot, and only an
-    // offset is simple enough to take back out of it.
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v, salt = 1)
         val p = phase(t)
@@ -348,24 +338,31 @@ private object WebbedFoot : MoAct("unweighed_webbed_foot", MoOccasion.Unweighed)
         val tremble = span(p, 0.44f, 0.50f) * (1f - span(p, 0.62f, 0.64f))
         // The foot barely leaves the floor: lifted any higher it would vanish behind his own base and
         // take the ends of the strands with it. What sells the strain is the rest of him heaving away
-        // from a foot the web keeps where it is.
-        val near = MoLeg(
+        // from a foot that the web does not let go.
+        val caught = MoLeg(
             lift = max(0f, 5f * pull + wave(t, 0.09f) * 1.4f * tremble),
-            swing = 6f + heave(p, v),
+            swing = 6f - 8f * pull,
+            roll = -14f * pull,
         )
+        val brace = brace(p)
+        val free = MoLeg(lift = 36f * brace * (1f - brace), swing = 14f * brace)
+        // Away from the scale while he pulls, and one lurch back toward it when the web wins.
+        val heave = v.between(14f, 20f, salt = 5) * pull - 9f * bump(p, 0.66f, 0.80f)
         val toViewer = span(p, 0.76f, 0.80f) - span(p, 0.90f, 0.94f)
         val eye = MoEye(gaze = mix(Offset(s * 0.7f, 1f), Offset(0f, -0.4f), toViewer), iris = 0.76f - 0.16f * toViewer)
         val straining = p in 0.10f..0.66f
+        // Closer to him the further he heaves, which is what keeps his outer hand in the picture.
+        val arm = MoArm(Offset(32f - 14f * pull, 22f - 30f * pull), bend = 0.55f)
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (straining) MoBrows(MoBrowKind.Flat, lift = -2f) else MoBrows(MoBrowKind.Worried),
             mouth = if (straining) MoMouth.Gritted else MoMouth.Flat(10f),
-            leftArm = MoArm(Offset(32f, 22f - 30f * pull), bend = 0.55f),
-            rightArm = MoArm(Offset(32f, 22f - 30f * pull), bend = 0.55f),
-            legs = if (s > 0f) MoLegs(right = near) else MoLegs(left = near),
-            // Away from the scale while he pulls, and one lurch back toward it when the web wins.
-            offset = Offset(-s * (heave(p, v) - 9f * bump(p, 0.66f, 0.80f)), 0f),
+            leftArm = arm,
+            rightArm = arm,
+            legs = if (s > 0f) MoLegs(left = free, right = caught) else MoLegs(left = caught, right = free),
+            hips = Offset(-s * heave, 0f),
+            tilt = -s * 0.25f * heave,
             flare = 10f * pull,
             squash = squash(t),
         )
@@ -390,31 +387,29 @@ private object WebbedFoot : MoAct("unweighed_webbed_foot", MoOccasion.Unweighed)
         val s = side(v, salt = 1)
         val p = phase(t)
         val pull = pull(p)
-        val foot = if (s > 0f) rig.rightFoot else rig.leftFoot
         val pose = pose(t, v, rig.body.kind)
         val twang = wave(t, 0.1f) * 4f * span(p, 0.64f, 0.66f) * (1f - along(p, 0.66f, 0.82f))
         val sag = 10f * (1f - pull) + twang
-        inTheRoom(pose) {
-            // The foot is his, so his squash and his lean are put back into it before the strands reach.
-            val squash = pose.squash
-            val toe = Offset(CENTRE + (foot.x - CENTRE) * (1f - squash / 2f), FEET + (foot.y - FEET) * (1f + squash)) + pose.offset
-            // The leg stands inside of the middle of the foot, and half as far out as the foot when it swings.
-            val stretched = if (s > 0f) pose.legs.right.swing else pose.legs.left.swing
-            val ankle = toe + Offset(-s * (6f + stretched / 2f), -15f)
-            // Thin threads from all along the scale's side, tied across to each other: that is what
-            // makes them a web. Side by side and untied they are a broom or a hose. They all gather on
-            // his ankle and go round it, or it is a net that hangs beside him.
-            val count = 4 + v.pick(2, salt = 2)
-            val threads = List(count) { strand ->
-                val share = strand / (count - 1f)
-                val from = Offset(CENTRE + s * (BESIDE - 33f - 6f * share), SCALE_BACK + 2f + 30f * share)
-                Thread(from, ankle + Offset(s * 13f, -5f + 10f * share), sag = (sag + 4f * (1f - pull)) * (0.5f + share))
-            }
-            val silk = MoPropSilver.copy(alpha = 0.95f)
-            threads.forEach { curve(it.from, it.bow, it.to, silk, 2.2f) }
-            for (tie in floatArrayOf(0.12f, 0.36f, 0.62f)) polyline(silk, 1.8f, threads.map { it.at(tie) })
-            for (y in floatArrayOf(-4f, 3f)) curve(ankle + Offset(s * 14f, y), ankle + Offset(0f, y + 5f), ankle + Offset(-s * 10f, y - 1f), silk, 2.2f)
+        // The web stretches between a leg that is his and a scale that stays in the room.
+        val caught = stance(rig.body, pose).let { if (s > 0f) it.right else it.left }
+        val ankle = pose.fromWorld(mix(caught.ankle, caught.hip, 0.35f), rig.body)
+        // Thin threads from all along the scale's side, tied across to each other: that is what
+        // makes them a web. Side by side and untied they are a broom or a hose. They all gather on
+        // his ankle and go round it, or it is a net that hangs beside him.
+        val count = 4 + v.pick(2, salt = 2)
+        val threads = List(count) { strand ->
+            val share = strand / (count - 1f)
+            val from = Offset(CENTRE + s * (BESIDE - 33f - 6f * share), SCALE_BACK + 2f + 30f * share)
+            Thread(
+                pose.fromWorld(from, rig.body),
+                ankle + Offset(s * 13f, -5f + 10f * share),
+                sag = (sag + 4f * (1f - pull)) * (0.5f + share),
+            )
         }
+        val silk = MoPropSilver.copy(alpha = 0.95f)
+        threads.forEach { curve(it.from, it.bow, it.to, silk, 2.2f) }
+        for (tie in floatArrayOf(0.12f, 0.36f, 0.62f)) polyline(silk, 1.8f, threads.map { it.at(tie) })
+        for (y in floatArrayOf(-4f, 3f)) curve(ankle + Offset(s * 14f, y), ankle + Offset(0f, y + 5f), ankle + Offset(-s * 14f, y - 1f), silk, 2.2f)
     }
 
     /** One thread of the web, which [sag]s between its ends. */

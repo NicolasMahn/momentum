@@ -28,6 +28,7 @@ import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
+import de.nicolasmahn.momentum.feature.mo.FOOTING
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
@@ -48,6 +49,7 @@ import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -63,10 +65,6 @@ import kotlin.math.sin
  * More of a hungry Mo: a visitor with crumbs he will not touch, a stage faint, and a belt of plates
  * that are all empty.
  */
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
 
 /** A small visitor eats crumbs beside him; he longs, catches himself, whistles at nothing, and looks again. */
 private object WatchingTheBird : MoAct("hungry_watching_the_bird", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
@@ -96,7 +94,8 @@ private object WatchingTheBird : MoAct("hungry_watching_the_bird", MoOccasion.Hu
         val nearArm = MoArm(Offset(9f, -12f), bend = 0.55f)
         // Eased onto his hip with the rest of him, so the elbow never snaps out between two frames.
         val farArm = MoArm(mix(MoArm.Down.reach, MoArm.Hip.reach, away), mix(MoArm.Down.bend, MoArm.Hip.bend, away))
-        val tap = MoLeg(lift = 4f * twitch(t, 0.5f, beat = 0.2f) * away)
+        // His far heel comes up as he leans over, and that foot taps the time while he whistles.
+        val farLeg = MoLeg(roll = 16f * twitch(t, 0.5f, beat = 0.2f) * away - 16f * lean)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -108,9 +107,10 @@ private object WatchingTheBird : MoAct("hungry_watching_the_bird", MoOccasion.Hu
             },
             leftArm = if (s < 0f) nearArm else farArm,
             rightArm = if (s < 0f) farArm else nearArm,
-            legs = if (s < 0f) MoLegs(right = tap) else MoLegs(left = tap),
+            legs = if (s < 0f) MoLegs(right = farLeg) else MoLegs(left = farLeg),
             tilt = s * 7f * lean,
-            offset = Offset(s * (6f * lean - ROOM - if (body == MoBodyKind.Low) 22f else 0f), 0f),
+            hips = Offset(s * 6f * lean, 0f),
+            offset = Offset(-s * (ROOM + if (body == MoBodyKind.Low) 22f else 0f), 0f),
             sway = idle.sway + s * 6f * lean,
         )
     }
@@ -187,6 +187,8 @@ private object GreatSwoon : MoAct("hungry_great_swoon", MoOccasion.Hungry) {
         // shows. The elbow bows outside his silhouette and keeps the arm off his eye.
         val swooning = MoArm(Offset(-54f, b.eyeY - 37f - b.shoulderY), bend = 0.9f, warm = 1f)
         val belly = MoArm(Offset(-46f, 22f), bend = 0.4f)
+        // The foot he leans away from leaves the floor as he sinks further, for the back row.
+        val kick = MoLeg(lift = 12f * further, swing = 5f + 9f * further, roll = 14f * further)
         val idle = moIdle(t, energy = 0.7f)
         return idle.copy(
             // He peeks with the eye that is not under his arm.
@@ -197,11 +199,14 @@ private object GreatSwoon : MoAct("hungry_great_swoon", MoOccasion.Hungry) {
             leftArm = if (s > 0f) swooning else belly,
             rightArm = if (s > 0f) belly else swooning,
             armsInFront = true,
-            legs = if (s > 0f) MoLegs(right = MoLeg(swing = 5f)) else MoLegs(left = MoLeg(swing = 5f)),
-            tilt = s * (v.between(9f, 13f, salt = 4) + 3f * further),
+            legs = if (s > 0f) MoLegs(left = kick) else MoLegs(right = kick),
+            // As far over as his feet will hold him: he swoons, he does not fall.
+            tilt = s * (v.between(9f, FOOTING - 3f, salt = 4) + 3f * further),
             sway = idle.sway + s * (18f + 5f * further),
             flare = -8f,
-            offset = Offset(s * 5f, -5f - 3f * further),
+            // Up a little, so the side he leans over does not sit down on its foot.
+            hips = Offset(s * 5f * further, -5f),
+            offset = Offset(s * 5f, 0f),
             squash = -0.015f + 0.02f * sigh,
             blinks = false,
         )
@@ -212,7 +217,7 @@ private object GreatSwoon : MoAct("hungry_great_swoon", MoOccasion.Hungry) {
 private object BeltOfEmptyPlates : MoAct("hungry_belt_of_empty_plates", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
     /** The belt reaches this far to either side of him, and its top face lies this high. */
     private const val HALF = 152f
-    private const val TOP = FEET - 30f
+    private const val TOP = FEET - 28f
 
     private fun dir(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 

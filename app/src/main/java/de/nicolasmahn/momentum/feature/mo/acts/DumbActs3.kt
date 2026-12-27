@@ -39,6 +39,8 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -46,6 +48,7 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -54,11 +57,13 @@ import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.quadTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.track
+import de.nicolasmahn.momentum.feature.mo.turnedBy
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.sign
 import kotlin.math.sin
 
 /*
@@ -73,6 +78,10 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
     private const val ROCK_OUT = 114f
     private const val COLLAR_UP = 21f
     private const val LEDGE = 6f
+    private const val STEP = 0.35f
+
+    /** How far from its middle the stone stands on its edge when it tips. */
+    private const val EDGE = 30f
 
     /** The top of the collar at the middle of the stone, where the lead ends behind it. */
     private const val CLIP_UP = COLLAR_UP - 2f
@@ -98,11 +107,10 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
-    /** Seconds into the loop. It starts a quarter second in, so the first frame is mid-tug. */
-    private fun seconds(t: Float, v: MoVariant): Float {
-        val period = v.between(4.0f, 5.4f, salt = 5)
-        return cycle(t, period, offset = 0.25f / period) * period
-    }
+    private fun period(v: MoVariant) = v.between(4.0f, 5.4f, salt = 5)
+
+    /** Seconds since the tug began. The loop starts a quarter second in, so the first frame is mid-tug. */
+    private fun seconds(t: Float, v: MoVariant): Float = period(v).let { cycle(t, it, offset = 0.25f / it) * it }
 
     private fun tug(s: Float) = if (s < 0.5f) sin(s / 0.5f * PI.toFloat()) else 0f
 
@@ -114,28 +122,40 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
 
     private fun proud(s: Float) = ease((s - 0.45f) / 0.2f) * (1f - ease((s - 1.9f) / 0.4f))
 
-    private fun squash(t: Float, v: MoVariant) = moIdle(t, energy = 0.8f).squash + 0.02f * proud(seconds(t, v))
+    /** How far the stone is tipped, in degrees. */
+    private fun tipped(t: Float, v: MoVariant) = -side(v) * 8f * rock(seconds(t, v))
 
-    /** Where the lead meets the collar, in the world, following the rock as it tips. */
+    /** The edge the stone stands on, which is the one on the side it tips to. */
+    private fun edge(t: Float, v: MoVariant) = Offset(CENTRE + side(v) * ROCK_OUT + EDGE * sign(tipped(t, v)), FEET)
+
+    /** Where the lead meets the collar, in the world, following the stone as it tips. */
     private fun clip(t: Float, v: MoVariant): Offset {
-        val lean = radians(-side(v) * 8f * rock(seconds(t, v)))
-        return Offset(CENTRE + side(v) * ROCK_OUT + CLIP_UP * sin(lean), FEET - CLIP_UP * cos(lean))
+        val edge = edge(t, v)
+        return edge + (Offset(CENTRE + side(v) * ROCK_OUT, FEET - CLIP_UP) - edge).turnedBy(tipped(t, v))
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = seconds(t, v)
+        // He sets off with one step, which is as far as the walk goes, and steps back to a rock he loves.
+        val untilTug = period(v) - s
+        val out = if (untilTug < STEP) ease(1f - untilTug / STEP) else 1f - ease((s - 0.55f) / STEP)
+        val farFoot = MoLeg(lift = 36f * out * (1f - out), swing = 16f * out)
+        val away = out * (0.5f + 0.5f * tug(s))
         // Reaching this far out clears his flame, so the mitten the lead hangs from is actually seen.
         val lead = MoArm(Offset(28f, -36f - 12f * tug(s)), bend = 0.5f)
         val smitten = proud(s) >= 0.5f
         val eye = if (smitten) MoEye(shape = MoEyeShape.Heart) else MoEye(gaze = Offset(side(v) * 0.9f, 0.7f), lidDrop = 0.15f)
-        // Tilt, offset and shake stay 0: the lead's far end is tied to a rock that does not move with him.
-        return moIdle(t, energy = 0.8f).copy(
+        val idle = moIdle(t, energy = 0.8f)
+        return idle.copy(
             leftEye = eye,
             rightEye = eye,
             mouth = if (smitten) MoMouth.Beam else MoMouth.Smile(),
             leftArm = if (side(v) < 0f) lead else MoArm.Down,
             rightArm = if (side(v) > 0f) lead else MoArm.Down,
-            squash = squash(t, v),
+            legs = if (side(v) < 0f) MoLegs(right = farFoot) else MoLegs(left = farFoot),
+            hips = Offset(-side(v) * 12f * away, 0f),
+            tilt = -side(v) * 4f * away,
+            squash = idle.squash + 0.02f * proud(s),
             blinks = !smitten,
         )
     }
@@ -148,7 +168,7 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
         val x = CENTRE + side(v) * ROCK_OUT
         val collar = v.of(listOf(MoPropRed, MoPropSky, MoPropPink, MoPropGreen), salt = 2)
         val outline = outlines[v.pick(outlines.size, salt = 3)]
-        withTransform({ rotate(-side(v) * 8f * rock(seconds(t, v)), Offset(x, FEET)) }) {
+        withTransform({ rotate(tipped(t, v), edge(t, v)) }) {
             drawPath(pebble(outline.map { (dx, dy) -> Offset(x + dx, FEET + dy) }), MoPropGreyDark)
             val face = pebble(outline.map { (dx, dy) -> Offset(x + dx, FEET + dy - LEDGE) })
             drawPath(face, MoPropGrey)
@@ -178,10 +198,7 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val colour = v.of(listOf(MoPropRed, MoPropSky, MoPropPink, MoPropGreen), salt = 2)
         val hand = if (side(v) > 0f) rig.rightHand else rig.leftHand
-        // He breathes from his feet; undoing that here keeps the far end of the lead on the rock.
-        val breath = squash(t, v)
-        val world = clip(t, v)
-        val end = Offset(CENTRE + (world.x - CENTRE) / (1f - breath / 2f), FEET + (world.y - FEET) / (1f + breath))
+        val end = pose(t, v, rig.body.kind).fromWorld(clip(t, v), rig.body)
         val slack = 1f - tug(seconds(t, v))
         val sag = Offset(side(v) * (20f + 3f * wave(t, 1.7f)) * slack, (16f + 3f * wave(t + 0.4f, 1.7f)) * slack)
         curve(hand, (hand + end) / 2f + sag, end, colour, 4.5f)

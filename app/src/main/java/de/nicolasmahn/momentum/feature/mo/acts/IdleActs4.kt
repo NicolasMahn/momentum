@@ -46,10 +46,13 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -57,6 +60,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -77,10 +81,6 @@ import kotlin.math.sin
 private const val TURN = 2f * PI.toFloat()
 
 private val TallOnly = setOf(MoBodyKind.Tall)
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
 
 /** This point turned by [degrees] about [pivot], clockwise on screen like a canvas rotation. */
 private fun Offset.turned(degrees: Float, pivot: Offset = Offset.Zero): Offset {
@@ -235,7 +235,7 @@ private object MagnifyingGlass : MoAct("idle_magnifying_glass", MoOccasion.Idle,
             rightArm = if (s > 0f) glass else MoArm.Hip,
             armsInFront = true,
             tilt = 3f * s * lean,
-            offset = Offset(0f, -3f * lean),
+            hips = Offset(0f, -3f * lean),
         )
     }
 
@@ -522,7 +522,7 @@ private object SockPuppetChat : MoAct("idle_sock_puppet_chat", MoOccasion.Idle, 
             leftArm = if (s < 0f) puppet else free,
             rightArm = if (s > 0f) puppet else free,
             tilt = 2f * s,
-            offset = Offset(0f, if (listening) 1.5f * pulse(local, 1.2f) else 0f),
+            hips = Offset(0f, if (listening) 1.5f * pulse(local, 1.2f) else 0f),
         )
     }
 
@@ -577,6 +577,10 @@ private object RolaBola : MoAct("idle_rola_bola", MoOccasion.Idle, MoBodies.Burn
     // The plank's underside rests on the roller: its top, plus the plank and its ledge under his feet.
     private const val RAISED = 2f * ROLLER + 2f + 14f
 
+    // Where his heel and his ball stand on the plank, out from its middle.
+    private const val HEEL = 18f
+    private const val BALL = 42f
+
     private fun slide(v: MoVariant) = v.between(10f, 14f, salt = 4)
 
     private fun scary(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
@@ -589,6 +593,11 @@ private object RolaBola : MoAct("idle_rola_bola", MoOccasion.Idle, MoBodies.Burn
         val panic = ease((abs(w) - 0.78f) / 0.17f) * if (thisSide) 1f else 0.3f
         val relief = if (leaving && thisSide) sin(((0.95f - abs(w)) / 0.8f).coerceIn(0f, 1f) * PI.toFloat()) else 0f
         val spin = cycle(t, 0.45f) * TURN
+        // The plank tips a moment after he gets there.
+        val tilt = (5f + 3f * panic) * wave(t - 0.2f, PERIOD)
+        val slope = sin(tilt / 360f * TURN)
+        // Both feet lie on the slope: the low one on its ball, the high one on its heel.
+        fun foot(side: Float): MoLeg = MoLeg(lift = if (side * slope < 0f) (BALL + HEEL) * abs(slope) else 0f, roll = -side * tilt)
 
         fun arm(side: Float): MoArm {
             val steady = Offset(32f - 6f * abs(w), -4f + 8f * w * side)
@@ -611,10 +620,13 @@ private object RolaBola : MoAct("idle_rola_bola", MoOccasion.Idle, MoBodies.Burn
                 },
                 leftArm = arm(-1f),
                 rightArm = arm(1f),
-                // His flame trails behind the slide, and the plank tips a moment after he gets there.
+                legs = MoLegs(foot(-1f), foot(1f)),
+                // His flame trails behind the slide.
                 sway = idle.sway - 10f * w,
-                tilt = (5f + 3f * panic) * wave(t - 0.2f, PERIOD),
-                offset = Offset(slide(v) * w, -RAISED),
+                tilt = tilt,
+                // The feet are measured up from the lower one, his body from the middle of the plank.
+                offset = Offset(slide(v) * w, BALL * abs(slope) - RAISED),
+                hips = Offset(0f, -BALL * abs(slope)),
                 squash = idle.squash - 0.015f * abs(w) - 0.03f * relief,
             )
         }
@@ -672,7 +684,8 @@ private object CarefulWithTheBalloon : MoAct("idle_careful_with_the_balloon", Mo
                 sway = idle.sway * 0.4f - s * (10f + 8f * breeze),
                 tilt = tilt(t, s),
                 // Up on his toes, giving way.
-                offset = Offset(0f, -5f * breeze),
+                legs = MoLeg(roll = -24f * breeze).both(),
+                hips = Offset(0f, -5f * breeze),
                 squash = idle.squash + 0.03f * breeze,
             )
         }

@@ -27,16 +27,21 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.toWorld
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
@@ -52,12 +57,6 @@ import kotlin.math.sin
 /** How far [x] has come from [from] to [to], held at 0 before and at 1 after. */
 private fun span(x: Float, from: Float, to: Float): Float =
     if (to - from < 1e-4f) (if (x >= to) 1f else 0f) else ((x - from) / (to - from)).coerceIn(0f, 1f)
-
-private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
-
-private fun mix(a: Offset, b: Offset, k: Float): Offset = Offset(mix(a.x, b.x, k), mix(a.y, b.y, k))
-
-private fun mix(a: MoArm, b: MoArm, k: Float): MoArm = MoArm(mix(a.reach, b.reach, k), mix(a.bend, b.bend, k))
 
 /** Half a sine over [x] from 0 to 1: up and back down once. */
 private fun arc(x: Float): Float = sin(x.coerceIn(0f, 1f) * PI.toFloat())
@@ -76,12 +75,22 @@ private object BreathCheck : MoAct("stinky_breath_check", MoOccasion.Stinky) {
     private const val REVOLTED = 0.60f
     private const val RETRY = 0.87f
 
+    /** How long the foot he catches himself with is in the air, and how far behind him it comes down. */
+    private const val STEP = 0.05f
+    private const val BACK = 14f
+
+    /** How he leans to his mitten while he checks, in degrees. */
+    private const val CHECKING = 3f
+
     private fun phase(t: Float) = cycle(t, 5.8f, offset = 0.12f)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
     /** The end of the beat in which nothing happens yet. */
     private fun hit(v: MoVariant) = SNIFFED + v.between(0.04f, 0.09f, salt = 4)
+
+    /** How far back that foot has come: his body goes first, and it follows. Then he steps up to his mitten again. */
+    private fun caught(p: Float, hit: Float) = span(p, hit + 0.01f, hit + 0.01f + STEP) - span(p, RETRY + 0.03f, RETRY + 0.03f + STEP)
 
     // Level with his mouth, and only as close to it as leaves the breath between them to be seen.
     private fun cupped(body: MoBody) = MoArm(Offset(66f - body.shoulderHalf, body.mouth.y - body.shoulderY + 12f), bend = 0.7f)
@@ -91,6 +100,11 @@ private object BreathCheck : MoAct("stinky_breath_check", MoOccasion.Stinky) {
         val s = side(v)
         val hit = hit(v)
         val recoil = ease(span(p, hit, hit + 0.05f)) * (1f - ease(span(p, RETRY, 0.98f)))
+        // He is knocked flat for a moment and then holds a smaller slump.
+        val knocked = recoil * (1f - ease(span(p, hit + 0.04f, hit + 0.16f)))
+        val caught = caught(p, hit)
+        val behind = MoLeg(lift = 9f * arc(caught), swing = BACK * ease(caught))
+        val rocked = MoLeg(roll = 24f * knocked)
         val checking = mix(cupped(MoBodies.of(body)), MoArm.Out, ease(span(p, hit, hit + 0.04f)) * (1f - ease(span(p, RETRY, 0.99f))))
         val idle = moIdle(t, energy = 0.8f)
         val sniffs = arc(span(p, 0.22f, 0.28f)) + arc(span(p, 0.29f, 0.35f))
@@ -116,10 +130,10 @@ private object BreathCheck : MoAct("stinky_breath_check", MoOccasion.Stinky) {
             rightArm = if (s > 0f) checking else MoArm.Down,
             armsInFront = true,
             sway = idle.sway - 14f * s * recoil,
-            // He is knocked flat for a moment and then holds a smaller slump.
-            squash = idle.squash + 0.012f * sniffs - recoil * (0.02f + 0.03f * (1f - ease(span(p, hit + 0.04f, hit + 0.16f)))),
-            tilt = mix(3f * s, -7f * s, recoil),
-            offset = Offset(-8f * s * recoil, 0f),
+            legs = if (s < 0f) MoLegs(left = rocked, right = behind) else MoLegs(left = behind, right = rocked),
+            squash = idle.squash + 0.012f * sniffs - 0.02f * recoil - 0.03f * knocked,
+            tilt = mix(CHECKING * s, -7f * s, recoil),
+            hips = Offset(-9f * s * recoil, 0f),
             shake = if (p >= REVOLTED) wave(t, 0.09f) * 2f * (1f - span(p, REVOLTED, REVOLTED + 0.14f)) else 0f,
         )
     }
@@ -131,11 +145,16 @@ private object BreathCheck : MoAct("stinky_breath_check", MoOccasion.Stinky) {
         val palm = handOf(rig.body, cupped(rig.body), s)
         val huff = 1f - ease(span(p, HUFF - 0.04f, HUFF + 0.03f))
         stinkBreath(rig.mouth + Offset(s * 5f, 4f), palm - Offset(s * 6f, 4f), t, spread = 17f, out = ease(span(p, 0f, 0.08f)), strength = huff)
-        // It gathers in his palm and spills over it, and once it has hit him it drifts off.
+        // It gathers in his palm and spills over it. Once it has hit him it hangs where it was, clear
+        // of him as he is knocked away from it, and drifts off.
         val gone = span(p, hit, hit + 0.2f)
         val size = v.between(17f, 21f, salt = 2) * ease(span(p, 0.04f, HUFF - 0.04f))
-        stinkCloud(palm + Offset(s * (16f + 14f * gone), 2f - 26f * gone), size, t, strength = 1f - ease(gone))
-        if (p < hit) grippingMitten(rig, s)
+        val pose = pose(t, v, rig.body.kind)
+        val checking = moIdle(t).copy(tilt = CHECKING * s)
+        val spilt = palm + Offset(s * (16f + 14f * gone), 2f - 26f * gone)
+        stinkCloud(pose.fromWorld(checking.toWorld(spilt, rig.body), rig.body), size, t, strength = 1f - ease(gone))
+        // Over the cloud, both while it is cupped and as he snatches it out.
+        grippingMitten(rig, s)
     }
 }
 
@@ -168,7 +187,8 @@ private object TipLeansAway : MoAct("stinky_tip_leans_away", MoOccasion.Stinky, 
         // From the breath that slips out of him up to his tip, which will have none of it. On some
         // days he cannot take his eyes off the smell.
         val atTip = if (v.chance(30, salt = 4)) 0f else 1f - ease(span(turn, 0f, 0.07f)) + ease(span(turn, 0.18f, 0.32f))
-        val gaze = mix(Offset(side(t, v) * 0.9f, -0.2f), Offset(lean * 0.55f, -0.9f), atTip)
+        val atSmell = side(t, v) * mix(-0.9f, 0.9f, ease(span(turn, 0f, 0.05f)))
+        val gaze = mix(Offset(atSmell, -0.2f), Offset(lean * 0.55f, -0.9f), atTip)
         return idle.eyes(MoEye(gaze = gaze, iris = 0.7f)).copy(
             brows = MoBrows(MoBrowKind.Worried, lift = 3f + 3f * hurry),
             mouth = if (turn in 0.03f..0.21f) MoMouth.Oh(size = 4f + 3f * arc(span(turn, 0.03f, 0.21f))) else MoMouth.Pout,

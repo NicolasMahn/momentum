@@ -60,10 +60,13 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.onHisToes
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -84,12 +87,6 @@ private const val PI_F = PI.toFloat()
 /** The blank stare he falls back into between ideas: each eye on its own errand. */
 private val DRIFT_LEFT = Offset(-0.7f, -0.3f)
 private val DRIFT_RIGHT = Offset(0.8f, 0.4f)
-
-private fun mix(from: Float, to: Float, k: Float): Float = from + (to - from) * k
-
-private fun mix(from: Offset, to: Offset, k: Float): Offset = Offset(mix(from.x, to.x, k), mix(from.y, to.y, k))
-
-private fun mix(from: MoArm, to: MoArm, k: Float): MoArm = MoArm(mix(from.reach, to.reach, k), mix(from.bend, to.bend, k))
 
 /** 0 before [at] and 1 once [over] of the cycle has passed it, eased. */
 private fun step(p: Float, at: Float, over: Float = 0.04f): Float = ease((p - at) / over)
@@ -212,7 +209,7 @@ private object SittingOnTheBook : MoAct("dumb_sitting_on_the_book", MoOccasion.D
             leftArm = arm(-1f),
             rightArm = arm(1f),
             // His feet hang over the front of the book and swing.
-            legs = MoLegs(MoLeg(lift = 3f * wave(t, 1.3f) - 6f), MoLeg(lift = -3f * wave(t, 1.3f) - 6f), sitting = true),
+            legs = MoLegs(MoLeg(lift = 4f * wave(t, 1.3f) - 10f), MoLeg(lift = -4f * wave(t, 1.3f) - 10f), sitting = true),
             tilt = 2f * look,
             squash = idle.squash + 0.02f * shrug,
             offset = Offset(0f, -THICK),
@@ -385,8 +382,9 @@ private object BiggestBlockOnTop : MoAct("dumb_biggest_block_on_top", MoOccasion
 
     private fun p(t: Float) = cycle(t, 5f, offset = 0.12f)
 
-    // As far out as the picture allows, so the whole tower stands clear of him.
+    // As far apart as the picture allows, so the whole tower stands clear of him.
     private const val TOWER = 132f
+    private const val ASIDE = 18f
 
     /** How far the top block has drifted toward him. It is 0 at both ends of the cycle. */
     private fun lean(t: Float, v: MoVariant): Float {
@@ -400,26 +398,31 @@ private object BiggestBlockOnTop : MoAct("dumb_biggest_block_on_top", MoOccasion
         val side = towerSide(v)
         val p = p(t)
         val sizes = sizes(v)
-        val topBlockY = FEET - 2f - sizes.sum() + sizes.last() / 2f
-        // The mitten lands flat on the top block and rides it back as the tower straightens.
-        val build = MoBodies.of(body)
-        val steady = MoArm(Offset(TOWER - build.shoulderHalf - lean(t, v), topBlockY - build.shoulderY), bend = 0.3f)
-        val reach = step(p, 0.55f, over = 0.07f) * (1f - step(p, 0.85f, over = 0.15f))
-        val towerArm = mix(MoArm.Down, steady, reach)
+        val topBlock = Offset(CENTRE + side * (TOWER - lean(t, v)), FEET - 2f - sizes.sum() + sizes.last() / 2f)
         val alarm = span(p, 0.4f, 0.78f)
         val alarmed = alarm > 0.5f
         val idle = moIdle(t)
-        return idle.copy(
+        val farFoot = MoLeg(roll = -24f * alarm)
+        val stance = idle.copy(
+            // He leans back to admire it, then goes over on one leg to save it.
+            legs = if (side < 0f) MoLegs(right = farFoot) else MoLegs(left = farFoot),
+            hips = Offset(side * 8f * alarm, 0f),
+            tilt = side * mix(-2f, 4f, alarm),
+            // A proud little bounce while all is well.
+            squash = idle.squash + 0.018f * pulse(t, 0.62f) * (1f - alarm),
+            offset = Offset(-side * ASIDE, 0f),
+        )
+        // The mitten lands flat on the top block and rides it back as the tower straightens.
+        val steady = MoArm(stance.reachTo(topBlock, side, MoBodies.of(body)), bend = 0.3f)
+        val reach = step(p, 0.55f, over = 0.07f) * (1f - step(p, 0.85f, over = 0.15f))
+        val towerArm = mix(MoArm.Down, steady, reach)
+        return stance.copy(
             leftEye = if (alarmed) MoEye(iris = 0.5f, gaze = Offset(side * 0.9f, -0.2f)) else MoEye(shape = MoEyeShape.Happy),
             rightEye = if (alarmed) MoEye(iris = 0.5f, gaze = Offset(side * 0.9f, -0.2f)) else MoEye(shape = MoEyeShape.Happy),
             brows = if (alarmed) MoBrows(MoBrowKind.Raised, lift = 6f) else MoBrows(),
             mouth = if (alarmed) MoMouth.Oh(8f) else MoMouth.Beam,
             leftArm = if (side < 0f) towerArm else MoArm.Hip,
             rightArm = if (side > 0f) towerArm else MoArm.Hip,
-            // Leaning back to admire it, then toward it to save it.
-            tilt = side * mix(-2f, 3f, alarm),
-            // A proud little bounce while all is well.
-            squash = idle.squash + 0.018f * pulse(t, 0.62f) * (1f - alarm),
         )
     }
 
@@ -451,8 +454,13 @@ private object ChasingHisTip : MoAct("dumb_chasing_his_tip", MoOccasion.Dumb) {
     private const val FREEZE = 1.7f
 
     // Far enough that the tip plainly gets away from the net, even at the size of a thumbnail. The low
-    // body's tip curls over already, and is a long flat smear if it goes as far.
-    private fun duck(body: MoBodyKind) = if (body == MoBodyKind.Tall) Offset(50f, 38f) else Offset(30f, 20f)
+    // body's tip curls over to the right: that way it is a long flat smear if it goes as far, and the
+    // other way it has the curl to make up for.
+    private fun duck(body: MoBodyKind, side: Float) = when {
+        body == MoBodyKind.Tall -> Offset(50f, 38f)
+        side < 0f -> Offset(30f, 20f)
+        else -> Offset(54f, 26f)
+    }
 
     /**
      * How far the net has come over his tip, how far the tip has ducked away from it and his free
@@ -485,7 +493,7 @@ private object ChasingHisTip : MoAct("dumb_chasing_his_tip", MoOccasion.Dumb) {
         val side = netSide(v)
         val idle = moIdle(t, energy = 0.6f)
         val gaze = Offset(-side * 0.6f * m.duck, -1f)
-        val duck = duck(body)
+        val duck = duck(body, side)
         // At the ready for as long as he is after it, so that throwing it up at the end is giving up.
         val ready = MoArm(Offset(20f, -30f), bend = 0.5f)
         val thrown = MoArm(Offset(38f, -34f), bend = 0.5f)
@@ -500,6 +508,9 @@ private object ChasingHisTip : MoAct("dumb_chasing_his_tip", MoOccasion.Dumb) {
             sway = -side * duck.x * m.duck + 5f * m.taunt + wave(t, 0.83f) * 1.2f,
             // It ducks as well as leans, which is what makes it dodging.
             flare = -duck.y * m.duck,
+            // Every swipe has him up on his toes after it.
+            legs = onHisToes(m.net),
+            hips = Offset(0f, -8f * m.net),
             tilt = -side * 2f * m.net,
         )
     }
@@ -509,7 +520,10 @@ private object ChasingHisTip : MoAct("dumb_chasing_his_tip", MoOccasion.Dumb) {
         // The flick of the tip as it gets away, on the side the net does not cover.
         val flick = moment(t, v).flick
         val swish = MoPropWhite.copy(alpha = 0.85f * flick)
-        val tip = rig.tip
+        // The tall body's tip is a clean point only to the right. Leaning left it is a broad shoulder,
+        // and the low body's curls over, so there the marks stand further out and up to be clear of him.
+        val pointed = side < 0f && rig.body.kind == MoBodyKind.Tall
+        val tip = if (pointed) rig.tip else rig.tip - Offset(side * 20f, 10f)
         curve(tip + Offset(-side * 20f, -12f), tip + Offset(-side * 36f, 6f), tip + Offset(-side * 24f, 28f), swish, 5.5f)
         curve(tip + Offset(-side * 36f, -2f), tip + Offset(-side * 46f, 10f), tip + Offset(-side * 38f, 24f), swish, 4.5f)
 
@@ -610,6 +624,9 @@ private object FanningTheFlame : MoAct("dumb_fanning_the_flame", MoOccasion.Dumb
             leftArm = if (side < 0f) fanning else MoArm.Down,
             rightArm = if (side > 0f) fanning else MoArm.Down,
             flare = maxFlare * max(wafted, last),
+            // The last one shoots up so high that it takes him along onto his toes.
+            legs = onHisToes(last),
+            hips = Offset(0f, -8f * last),
             squash = idle.squash + 0.03f * last,
             tilt = -side * 2f * (1f - step(p, 0.5f)) * step(p, 0f),
         )

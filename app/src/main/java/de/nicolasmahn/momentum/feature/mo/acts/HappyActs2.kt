@@ -39,7 +39,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoSpark
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
-import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
@@ -54,11 +53,14 @@ import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -82,21 +84,6 @@ import kotlin.math.sqrt
  */
 
 private const val TURN = 2f * PI.toFloat()
-
-private fun mix(from: MoArm, to: MoArm, amount: Float) =
-    MoArm(lerp(from.reach, to.reach, amount), lerp(from.bend, to.bend, amount))
-
-/**
- * Where a point of the still world lies in Mo's own space, so something in his hand can reach a
- * thing that does not lean and hop with him.
- */
-private fun MoPose.toHeld(world: Offset): Offset {
-    val moved = world - offset - Offset(shake, 0f) - Offset(CENTRE, FEET)
-    val back = -tilt * PI.toFloat() / 180f
-    val x = moved.x * cos(back) - moved.y * sin(back)
-    val y = moved.x * sin(back) + moved.y * cos(back)
-    return Offset(CENTRE + x / (1f - squash / 2f).coerceAtLeast(0.5f), FEET + y / (1f + squash).coerceAtLeast(0.5f))
-}
 
 /** A finished day: he holds a pinwheel up beside his tip, and his own warm air keeps it turning. */
 private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy, intensity = MoIntensity.Mild) {
@@ -144,8 +131,9 @@ private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy,
         val hub = Offset(hand.x + side * 3f, rig.body.top + 30f)
 
         // The warm air off his tip, on its way to the wheel: long level waves, because a short
-        // bent stroke in the air is a bird. He slopes away further on his left, so there it starts further out.
-        val clear = if (side < 0f) 34f else 22f
+        // bent stroke in the air is a bird. It starts further out where he slopes away further, on his
+        // left, and where his tip curls over to the right when he is low.
+        val clear = if (side < 0f || rig.body.kind == MoBodyKind.Low) 36f else 22f
         for (index in 0..1) {
             val drift = cycle(t, 1.7f, offset = 0.2f + index * 0.5f)
             val from = rig.tip + Offset(side * (clear + 16f * drift), 1f + index * 13f)
@@ -176,7 +164,7 @@ private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy,
     override val sparkles get() = false
 }
 
-/** A finished day: he plays a little squeezebox with his eyes shut, and breathes with its bellows. */
+/** A finished day: he plays a little squeezebox with his eyes shut, and rises on his toes with every breath of its bellows. */
 private object Squeezebox : MoAct("happy_squeezebox", MoOccasion.Happy, intensity = MoIntensity.Mild) {
     /** One breath of the bellows: a waltz or a polka. */
     private fun tempo(v: MoVariant) = if (v.chance(50, salt = 3)) 1.8f else 1.1f
@@ -200,7 +188,8 @@ private object Squeezebox : MoAct("happy_squeezebox", MoOccasion.Happy, intensit
             armsInFront = true,
             squash = 0.045f * p - 0.025f,
             flare = 12f * p,
-            offset = Offset(0f, -4f * p),
+            legs = MoLeg(roll = -18f * p).both(),
+            hips = Offset(0f, -5f * p),
             // He rocks over three breaths, so the lean and the bellows never line up the same way twice in a row.
             tilt = lean * 4f * wave(t, tempo(v) * 3f),
             blinks = false,
@@ -302,7 +291,7 @@ private object SparklerDrawing : MoAct("happy_sparkler_drawing", MoOccasion.Happ
         val side = side(v)
         val colour = v.of(listOf(MoPropGold, MoPropPink, MoPropSky, MoPropMint), salt = 2)
         // The figure hangs still in the air while he leans into it.
-        fun lit(back: Float) = pose.toHeld(light(u - back, v))
+        fun lit(back: Float) = pose.fromWorld(light(u - back, v), rig.body)
 
         // Bands with flat ends, so the fading stroke never overlaps itself into beads.
         val step = TRAIL / (BANDS * STEPS)
@@ -366,7 +355,7 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
             leftArm = MoArm(Offset(ROPE_HALF - MoBodies.of(body).shoulderHalf, -44f), bend = 0.45f),
             rightArm = MoArm(Offset(ROPE_HALF - MoBodies.of(body).shoulderHalf, -44f), bend = 0.45f),
             armsInFront = true,
-            legs = MoLegs(MoLeg(lift = 5f * s * s), MoLeg(lift = 5f * swing(t - 0.12f, v).let { it * it })),
+            legs = MoLegs(dangling(t, v, -1f), dangling(t - 0.12f, v, 1f)),
             // The tip streams behind the motion.
             sway = idle.sway - 16f * speed,
             squash = 0.02f * s * s,
@@ -374,6 +363,12 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
             offset = Offset(rope * sin(angle), -SEAT_LIFT - rope * (1f - cos(angle)) - 8f * s * s),
             blinks = false,
         )
+    }
+
+    /** The leg on his [side]: it hangs free under the seat, so it flies out past each end and tips up with it. */
+    private fun dangling(t: Float, v: MoVariant, side: Float): MoLeg {
+        val s = swing(t, v)
+        return MoLeg(lift = 6f * s * s, swing = side * 10f * s, roll = side * 20f * s)
     }
 
     /**
@@ -401,7 +396,7 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
         )
         val rope = v.of(listOf(MoPropSand, MoPropCream), salt = 2)
         for (side in listOf(-1f, 1f)) {
-            val knot = pose.toHeld(Offset(CENTRE + side * ROPE_HALF, BEAM))
+            val knot = pose.fromWorld(Offset(CENTRE + side * ROPE_HALF, BEAM), rig.body)
             val hand = if (side < 0f) rig.leftHand else rig.rightHand
             limb(knot, hand, rope, 5f)
             limb(hand, Offset(CENTRE + side * ROPE_HALF, SEAT_Y), rope, 5f)
@@ -415,7 +410,7 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
     override val sparkles get() = false
 }
 
-/** A day to dance: under a turning mirror ball he strikes the pose, and swaps sides on every beat. */
+/** A day to dance: under a turning mirror ball he strikes the pose, hip out and one foot on its toes, and swaps sides on every beat. */
 private object MirrorBall : MoAct("happy_mirror_ball", MoOccasion.Happy) {
     private const val BALL_TURN = 3.6f
     private const val RADIUS = 30f
@@ -446,8 +441,9 @@ private object MirrorBall : MoAct("happy_mirror_ball", MoOccasion.Happy) {
             mouth = MoMouth.Grin(open = 0.8f),
             leftArm = mix(MoArm.Hip, point, 1f - right),
             rightArm = mix(MoArm.Hip, point, right),
-            // The foot under the hip arm comes off the floor a little.
-            legs = MoLegs(MoLeg(lift = 3f * right, swing = 5f * right), MoLeg(lift = 3f * (1f - right), swing = 5f * (1f - right))),
+            // His weight is under the pointing arm. The other foot is out to the side on its toes.
+            legs = MoLegs(MoLeg(swing = 10f * right, roll = -26f * right), MoLeg(swing = 10f * (1f - right), roll = -26f * (1f - right))),
+            hips = Offset(7f * pointing(t, v), 0f),
             // The tip snaps over a moment after the body.
             sway = idle.sway + 12f * pointing(t - 0.1f, v),
             tilt = -5f * pointing(t, v),
@@ -505,7 +501,7 @@ private object MirrorBall : MoAct("happy_mirror_ball", MoOccasion.Happy) {
     override val sparkles get() = false
 }
 
-/** Your win: a pom-pom on each mitten, one up and one down, swap, both up, and a shake with a hop. */
+/** Your win: a pom-pom on each mitten, one up and one down, swap, both up, and a shake with a jump and a kick. */
 private object PomPoms : MoAct("happy_pom_poms", MoOccasion.Happy) {
     private const val BEAT = 0.8f
     private const val LAG = 0.018f
@@ -522,23 +518,27 @@ private object PomPoms : MoAct("happy_pom_poms", MoOccasion.Happy) {
         return lerp(marks[(beat + 3) % 4], marks[beat], ease((at - beat) * BEAT / 0.28f))
     }
 
-    /** The shake and the hop both live in beat four, and swell and fade inside it. */
-    private fun finale(t: Float) = pulse((routine(t) - 3f).coerceIn(0f, 1f), 1f)
+    /** How far into beat four he is, where the shake and the jump are. */
+    private fun last(t: Float) = (routine(t) - 3f).coerceIn(0f, 1f)
 
     private fun arm(t: Float, v: MoVariant, side: Float): MoArm {
         val leads = (side < 0f) == v.chance(50, salt = 2)
         val up = raised(t, if (leads) listOf(1f, 0f, 1f, 1f) else listOf(0f, 1f, 1f, 1f))
-        val shake = 5f * finale(t) * wave(t + if (side < 0f) 0f else 0.05f, 0.12f)
+        val shake = 5f * pulse(last(t), 1f) * wave(t + if (side < 0f) 0f else 0.05f, 0.12f)
         return mix(Low, High, up).let { it.copy(reach = it.reach + Offset(shake, 0f)) }
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val hop = finale(t)
+        val last = last(t)
+        val jump = ((last - 0.26f) / 0.52f).coerceIn(0f, 1f).let { 4f * it * (1f - it) }
+        // He gathers himself for the jump and gives as he lands.
+        val dip = pulse((last / 0.26f).coerceIn(0f, 1f), 1f) + pulse(((last - 0.78f) / 0.22f).coerceIn(0f, 1f), 1f)
         val idle = moIdle(t, energy = 1.5f)
-        val kick = MoLeg(lift = 12f * hop, swing = 10f * hop)
+        val kick = MoLeg(lift = 10f * jump, swing = 12f * jump, roll = 22f * jump)
+        val push = MoLeg(roll = -22f * jump)
         val kicksLeft = v.chance(50, salt = 3)
         val you = MoEye(iris = 0.8f, scale = 1.04f)
-        val lean = raised(t, listOf(0f, 1f, 1f, 1f)) - raised(t, listOf(1f, 0f, 1f, 1f))
+        val lean = (raised(t, listOf(0f, 1f, 1f, 1f)) - raised(t, listOf(1f, 0f, 1f, 1f))) * if (v.chance(50, salt = 2)) 1f else -1f
         return idle.copy(
             palette = MoPalettes.Golden.takeIf { v.chance(30, salt = 4) },
             leftEye = you,
@@ -547,11 +547,12 @@ private object PomPoms : MoAct("happy_pom_poms", MoOccasion.Happy) {
             mouth = MoMouth.Beam,
             leftArm = arm(t, v, -1f),
             rightArm = arm(t, v, 1f),
-            legs = MoLegs(if (kicksLeft) kick else MoLeg(), if (kicksLeft) MoLeg() else kick),
-            squash = idle.squash + 0.03f * hop,
+            legs = MoLegs(if (kicksLeft) kick else push, if (kicksLeft) push else kick),
+            squash = idle.squash + 0.04f * jump - 0.03f * dip,
             // Toward the high arm, which also carries the low pom-pom away from the edge of the picture.
-            tilt = 2.5f * lean * if (v.chance(50, salt = 2)) 1f else -1f,
-            offset = Offset(0f, -14f * hop),
+            tilt = 2.5f * lean,
+            hips = Offset(0f, 5f * dip),
+            offset = Offset(0f, -22f * jump),
         )
     }
 

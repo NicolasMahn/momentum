@@ -50,18 +50,23 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stance
+import de.nicolasmahn.momentum.feature.mo.turnedBy
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -78,19 +83,18 @@ import kotlin.math.sin
 
 private const val TURN = 2f * PI.toFloat()
 
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
-
 /** One beat of a longer cycle: 0 before [from], 1 after [to], eased in between. */
 private fun span(x: Float, from: Float, to: Float): Float = ease((x - from) / (to - from))
 
 /** A bump from 0 up to 1 and back while [x] crosses [from]..[to], and 0 outside it. */
 private fun bump(x: Float, from: Float, to: Float): Float =
     if (x > from && x < to) sin((x - from) / (to - from) * PI.toFloat()) else 0f
+
+/** How high he is in a jump that leaves the floor at [from] and lands at [to]: 1 at its top, and 0 outside it. */
+private fun leap(x: Float, from: Float, to: Float): Float {
+    val p = ((x - from) / (to - from)).coerceIn(0f, 1f)
+    return 4f * p * (1f - p)
+}
 
 /**
  * His outer flame as it stands in [pose], for hiding whatever passes behind him. The kit keeps the
@@ -100,6 +104,25 @@ private fun bump(x: Float, from: Float, to: Float): Float =
 private fun silhouette(body: MoBody, pose: MoPose): Path = body.outer.toPath { point ->
     val height = ((body.pivot - point.y) / (body.pivot - body.top)).coerceIn(0f, 1.2f)
     Offset(point.x + pose.sway * height * height, point.y - pose.flare * height * height)
+}
+
+/**
+ * His legs as they stand in [pose], for hiding whatever passes behind them. The kit says where they
+ * are but keeps their outline to itself, so this repeats how thick a leg and how big a foot is.
+ */
+private fun legs(body: MoBody, pose: MoPose): Path = Path().apply {
+    fun outline(corners: List<Offset>) {
+        val points = corners.map { pose.fromWorld(it, body) }
+        moveTo(points.first().x, points.first().y)
+        points.drop(1).forEach { lineTo(it.x, it.y) }
+        close()
+    }
+    for (foot in stance(body, pose).feet) {
+        val along = foot.ankle - foot.hip
+        val across = Offset(along.y, -along.x) / along.getDistance() * 15f
+        outline(listOf(foot.hip + across, foot.ankle + across, foot.ankle - across, foot.hip - across))
+        outline(List(24) { foot.at + Offset(19f * cos(it * TURN / 24f), 12f * sin(it * TURN / 24f)).turnedBy(foot.angle) })
+    }
 }
 
 /** A stroke with square ends, for a stripe that has to stop exactly where the next one starts. */
@@ -214,14 +237,14 @@ private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, inten
     }
 }
 
-/** A round streak: he crouches, shoots a spark off his tip, and throws his arms up when it bursts into a ring. */
+/** A round streak: he crouches, shoots a spark off his tip, and jumps for joy when it bursts into a ring. */
 private object OwnFireworks : MoAct("happy_own_fireworks", MoOccasion.Happy, intensity = MoIntensity.Strong) {
     private const val LAUNCH_SECONDS = 2.4f
     private val armsUp = MoArm(Offset(32f, -64f), bend = 0.3f)
     private val fistsTucked = MoArm(Offset(-4f, 26f), bend = 0.6f)
     private val colours = listOf(MoPropPink, MoPropSky, MoPropMint, MoPropGold, MoPropPurple)
 
-    // Half way in at t = 0: the ring is already open in a corner and his arms are up.
+    // Half way in at t = 0: the ring is already open in a corner and he is in the air, arms up.
     private fun launch(t: Float) = cycle(t, LAUNCH_SECONDS, offset = 0.5f)
 
     /** Which upper corner this launch bursts in; they take turns. */
@@ -236,10 +259,15 @@ private object OwnFireworks : MoAct("happy_own_fireworks", MoOccasion.Happy, int
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val c = launch(t)
         val corner = corner(t, v)
-        val crouch = span(c, 0.85f, 1f)
         val spring = span(c, 0f, 0.05f)
+        val crouch = if (c < 0.5f) 1f - spring else span(c, 0.85f, 1f)
         val cheer = span(c, 0.24f, 0.34f) * (1f - span(c, 0.76f, 0.86f))
-        val hop = bump(c, 0.3f, 0.55f)
+        val leap = leap(c, 0.3f, 0.42f) + leap(c, 0.45f, 0.58f)
+        // Down on bent legs before the first jump, between the two and after the second.
+        val dip = bump(c, 0.24f, 0.3f) + bump(c, 0.42f, 0.45f) + bump(c, 0.58f, 0.68f)
+        // The launch pulls him up on his toes.
+        val tiptoe = spring * (1f - span(c, 0.12f, 0.24f))
+        val foot = MoLeg(lift = 4f * leap, roll = -26f * tiptoe - 20f * leap)
         val eye = when {
             c >= 0.85f -> MoEye(shape = MoEyeShape.Shut)
             c < 0.3f -> MoEye(gaze = Offset(corner * 0.8f * (c / 0.3f), -0.9f), iris = 0.6f)
@@ -260,7 +288,8 @@ private object OwnFireworks : MoAct("happy_own_fireworks", MoOccasion.Happy, int
             },
             leftArm = arm,
             rightArm = arm,
-            legs = MoLegs(MoLeg(lift = 5f * hop), MoLeg(lift = 5f * hop)),
+            legs = foot.both(),
+            hips = Offset(0f, 7f * crouch + 5f * dip - 8f * tiptoe),
             // He gathers himself, springs, and the flame that shot up settles while the ring fades.
             squash = idle.squash + when {
                 c >= 0.85f -> -0.07f * crouch
@@ -272,7 +301,7 @@ private object OwnFireworks : MoAct("happy_own_fireworks", MoOccasion.Happy, int
                 c < 0.05f -> mix(-8f, 26f, spring)
                 else -> mix(26f, 6f, span(c, 0.05f, 0.3f)) * (1f - span(c, 0.3f, 0.85f))
             },
-            offset = Offset(0f, -8f * hop),
+            offset = Offset(0f, -20f * leap),
             blinks = false,
         )
     }
@@ -280,12 +309,15 @@ private object OwnFireworks : MoAct("happy_own_fireworks", MoOccasion.Happy, int
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val c = launch(t)
         if (c < 0.03f || c >= 0.3f) return
+        val pose = pose(t, v, rig.body.kind)
+        val corner = corner(t, v)
+        // Up off the tip in a high lob, and over into the corner, which is no higher than he is when he is tall.
         val from = rig.tip + Offset(-4f, -10f)
-        val to = burst(corner(t, v))
-        // Straight up off the tip first, then over into the corner.
+        val over = pose.fromWorld(Offset(CENTRE + corner * 30f, -20f), rig.body)
+        val to = pose.fromWorld(burst(corner), rig.body)
         fun at(progress: Float): Offset {
             val p = progress.coerceIn(0f, 1f)
-            return Offset(mix(from.x, to.x, p * p), mix(from.y, to.y, 1f - (1f - p) * (1f - p)))
+            return mix(mix(from, over, p), mix(over, to, p), p)
         }
         val rise = (c - 0.03f) / 0.27f
         limb(at(rise - 0.2f), at(rise), MoSpark.copy(alpha = 0.6f), 6f)
@@ -350,9 +382,9 @@ private object HulaHoop : MoAct("happy_hula_hoop", MoOccasion.Happy) {
             mouth = if (showingOff) MoMouth.Grin(open = 0.7f) else MoMouth.TongueOut,
             leftArm = MoArm(Offset(34f + 4f * sin(a), -46f + 4f * cos(a)), bend = 0.6f),
             rightArm = MoArm(Offset(34f - 4f * sin(a), -46f - 4f * cos(a)), bend = 0.6f),
-            // The feet swing against the hips, which keeps them planted while he circles.
-            legs = MoLegs(MoLeg(swing = 7f * hips), MoLeg(swing = -7f * hips)),
-            offset = Offset(7f * hips, 0f),
+            // The heel his weight has left comes up.
+            legs = MoLegs(MoLeg(roll = -16f * max(0f, hips)), MoLeg(roll = -16f * max(0f, -hips))),
+            hips = Offset(7f * hips, 0f),
             sway = idle.sway - 10f * hips,
             squash = idle.squash + 0.01f * cos(2f * a),
         )
@@ -415,7 +447,7 @@ private object SkippingRope : MoAct("happy_skipping_rope", MoOccasion.Happy) {
         val landing = bump(r, 0.75f, 0.87f)
         val wrist = MoArm(Offset(40f + 3f * sin(a), 8f - 4f * cos(a)), bend = 0.5f)
         val eye = if (high && up > 0.15f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(0f, -0.8f * cos(a)))
-        val tuck = MoLeg(lift = up * if (high) 14f else 8f)
+        val tuck = MoLeg(lift = up * if (high) 14f else 8f, roll = -18f * up)
         val idle = moIdle(t, energy = 1.3f)
         return idle.copy(
             leftEye = eye,
@@ -423,7 +455,7 @@ private object SkippingRope : MoAct("happy_skipping_rope", MoOccasion.Happy) {
             mouth = MoMouth.Grin(open = 0.7f),
             leftArm = wrist,
             rightArm = wrist,
-            legs = MoLegs(tuck, tuck),
+            legs = tuck.both(),
             offset = Offset(0f, -lift(t, v)),
             squash = idle.squash + 0.04f * up - 0.02f * gather - 0.035f * landing,
             // His flame lags behind him: pressed down on the way up, streaming on the way down.
@@ -456,14 +488,9 @@ private object SkippingRope : MoAct("happy_skipping_rope", MoOccasion.Happy) {
             drawPath(rope, colour, style = stroke)
         } else {
             // On its way up it is behind him: hidden by his body and legs, in sight again over his tip.
-            clipPath(silhouette(rig.body, pose(t, v, rig.body.kind)), clipOp = ClipOp.Difference) {
-                val legs = Path().apply {
-                    for ((foot, legX) in listOf(rig.leftFoot to rig.body.leftLegX, rig.rightFoot to rig.body.rightLegX)) {
-                        addRect(Rect(legX, rig.body.legTop - (413f - foot.y), legX + 30f, foot.y))
-                        addOval(Rect(foot.x - 19f, foot.y - 12f, foot.x + 19f, foot.y + 12f))
-                    }
-                }
-                clipPath(legs, clipOp = ClipOp.Difference) {
+            val pose = pose(t, v, rig.body.kind)
+            clipPath(silhouette(rig.body, pose), clipOp = ClipOp.Difference) {
+                clipPath(legs(rig.body, pose), clipOp = ClipOp.Difference) {
                     drawPath(rope, colour, style = stroke)
                 }
             }
@@ -480,12 +507,16 @@ private object SkippingRope : MoAct("happy_skipping_rope", MoOccasion.Happy) {
     override val ownsTheFloor get() = true
 }
 
-/** A finished day: a beach ball bounces on the very top of his flame, and he shuffles to stay under it. */
+/** A finished day: a beach ball bounces on the very top of his flame, now to one side and now to the other, and he shuffles after it. */
 private object BeachBallOnTip : MoAct("happy_beach_ball_on_tip", MoOccasion.Happy, intensity = MoIntensity.Mild) {
     private const val RADIUS = 26f
 
     // How far his tip gives under the ball: the duck in the pose, as the rig's tip feels it.
     private const val DUCK = 8.6f
+
+    // How far to either side of his place he goes, and how much further his tip leans that way.
+    private const val REACH = 11f
+    private const val LEAN = 5f
     private val wedges = listOf(MoPropRed, MoPropYellow, MoPropBlue, MoPropGreen, MoPropPink)
 
     // The tall body leaves little room under the top of the frame, so there the bounce is low and quick.
@@ -494,24 +525,40 @@ private object BeachBallOnTip : MoAct("happy_beach_ball_on_tip", MoOccasion.Happ
     /** 0 as the ball touches his tip and 0.5 at the top of its arc, which is where t = 0 is. */
     private fun bounce(t: Float, body: MoBodyKind) = cycle(t, period(body), offset = 0.5f)
 
+    /** The side this bounce goes to. The next one comes back. */
+    private fun heading(t: Float, body: MoBodyKind) = if (cycle(t, period(body) * 2f, offset = 0.25f) < 0.5f) 1f else -1f
+
+    /** From -1 at the spot he starts this bounce from to 1 at the other, for a part of him that crosses over while [b] goes [from]..[to]. */
+    private fun crossing(b: Float, from: Float, to: Float) = 2f * span(b, from, to) - 1f
+
+    // He sees where the ball is going before he goes after it.
+    private fun follow(b: Float) = crossing(b, 0.2f, 0.84f)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val b = bounce(t, body)
+        val heading = heading(t, body)
+        val place = heading * follow(b)
         val touching = ease(1f - min(b, 1f - b) / 0.09f)
         val flick = bump(b, 0.05f, 0.25f)
-        val shuffle = wave(t, period(body) * 2f)
-        val step = wave(t, period(body))
-        val eye = MoEye(gaze = Offset(0.2f * shuffle, -1f), iris = 0.7f)
+        val balance = wave(t, period(body))
+        val eye = MoEye(gaze = Offset(0.3f * heading * crossing(b, 0f, 0.4f), -1f), iris = 0.7f)
+        // Two steps to the side: the foot on that side first, then the other one after it.
+        fun foot(side: Float): MoLeg {
+            val from = if (side == heading) 0.2f else 0.54f
+            val to = from + 0.3f
+            return MoLeg(lift = 9f * bump(b, from, to), swing = side * heading * REACH * crossing(b, from, to))
+        }
         val idle = moIdle(t, energy = 1.2f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Raised, lift = 3f),
             mouth = if (touching > 0.4f) MoMouth.TongueOut else MoMouth.Grin(open = 0.6f),
-            leftArm = MoArm(Offset(36f, -14f + 5f * step), bend = 0.2f),
-            rightArm = MoArm(Offset(36f, -14f - 5f * step), bend = 0.2f),
-            legs = MoLegs(MoLeg(lift = 5f * max(0f, step)), MoLeg(lift = 5f * max(0f, -step))),
-            offset = Offset(10f * shuffle, 0f),
-            sway = idle.sway + 5f * shuffle,
+            leftArm = MoArm(Offset(36f, -14f + 5f * balance), bend = 0.2f),
+            rightArm = MoArm(Offset(36f, -14f - 5f * balance), bend = 0.2f),
+            legs = MoLegs(foot(-1f), foot(1f)),
+            hips = Offset(REACH * place, 0f),
+            sway = idle.sway + LEAN * place,
             // The tip gives as the ball lands and flicks it back up. He stands a little low, for balance.
             flare = -10f * touching + 8f * flick,
             squash = idle.squash - 0.03f - 0.03f * touching,
@@ -527,9 +574,9 @@ private object BeachBallOnTip : MoAct("happy_beach_ball_on_tip", MoOccasion.Happ
         // The top of his flame sits beside the rig's tip: left of it when tall, right of it when low.
         val crownX = rig.tip.x + if (body == MoBodyKind.Low) 15f else -5f
         val landing = rig.body.top + DUCK
-        // It wanders off while it is in the air and comes back to the tip to land.
-        val drift = 14f * wave(t + 0.3f, period(body) * 2f) * arc
-        val centre = Offset(crownX + drift, landing - RADIUS - 1f - (height + DUCK) * arc)
+        // It flies straight across while he comes after it on his own time, and he is there when it lands.
+        val ahead = heading(t, body) * (REACH + LEAN) * (2f * b - 1f - follow(b))
+        val centre = Offset(crownX + ahead, landing - RADIUS - 1f - (height + DUCK) * arc)
 
         val direction = if (v.chance(50, salt = 3)) 1f else -1f
         val spin = cycle(t, 4.5f) * TURN * direction
@@ -589,7 +636,8 @@ private object BalloonLift : MoAct("happy_balloon_lift", MoOccasion.Happy, inten
             mouth = if (down > 0.5f) MoMouth.Oh(size = 8f) else MoMouth.Grin(open = 0.8f),
             leftArm = if (side < 0f) holding else balance,
             rightArm = if (side > 0f) holding else balance,
-            legs = MoLegs(MoLeg(lift = 5f + 5f * paddle), MoLeg(lift = 5f - 5f * paddle)),
+            // His feet hang by their toes and tread the air.
+            legs = MoLegs(MoLeg(lift = 5f + 5f * paddle, roll = -20f + 14f * paddle), MoLeg(lift = 5f - 5f * paddle, roll = -20f - 14f * paddle)),
             offset = Offset(0f, -v.between(16f, 28f, salt = 6) - 9f * pulse(t, 3.4f)),
             // He hangs from the hand that holds them, stretched a little by the pull.
             tilt = -3f * side + 1.5f * wave(t, 3.4f),

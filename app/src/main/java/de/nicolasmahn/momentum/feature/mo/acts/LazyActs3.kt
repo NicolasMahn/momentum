@@ -29,6 +29,7 @@ import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
+import de.nicolasmahn.momentum.feature.mo.FOOTING
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
@@ -47,6 +48,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -65,9 +67,6 @@ import kotlin.math.sin
  */
 
 private fun side(right: Boolean) = if (right) 1f else -1f
-
-/** An arm on its way from one pose to another. */
-private fun between(from: MoArm, to: MoArm, by: Float) = MoArm(lerp(from.reach, to.reach, by), lerp(from.bend, to.bend, by))
 
 /** 0 up to [start], eased to 1 by [end]; the building block of every timeline below. */
 private fun ramp(x: Float, start: Float, end: Float): Float = if (end <= start) 0f else ease((x - start) / (end - start))
@@ -96,14 +95,15 @@ private object WarmSpot : MoAct("lazy_warm_spot", MoOccasion.Lazy, intensity = M
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val up = shrug(t, v)
-        val arm = between(MoArm.Down, shrugArm, up)
+        val arm = mix(MoArm.Down, shrugArm, up)
         return moIdle(t, energy = 0.5f).copy(
             mouth = MoMouth.Smile(width = lerp(13f, 10f, up), depth = lerp(9f, 4f, up)),
             brows = if (up > 0.3f) MoBrows(MoBrowKind.Worried, lift = 3f * up) else MoBrows(),
             leftArm = arm,
             rightArm = arm,
             // He stands aside, so the cat has the floor and his other foot is there to be seen.
-            offset = Offset(-catSide(v) * ASIDE, -2f * up),
+            offset = Offset(-catSide(v) * ASIDE, 0f),
+            hips = Offset(0f, -2f * up),
         ).eyes(MoEye(lidDrop = 0.3f * (1f - up), gaze = lerp(Offset(catSide(v) * 0.7f, 1f), Offset(0f, -0.2f), up)))
     }
 
@@ -293,9 +293,15 @@ private object SideBendNap : MoAct("lazy_side_bend_nap", MoOccasion.Lazy) {
 
         // The arm is all the way over by the time the deliberate part of the lean is done.
         val reach = (b / STRETCH).coerceAtMost(1f)
-        val stretching = between(MoArm.Down, overhead, reach)
+        val stretching = mix(MoArm.Down, overhead, reach)
+        // As he tips over, the foot he leans away from comes off the floor. The jolt puts it down again.
+        val tipping = ((b - STRETCH) / (1f - STRETCH)).coerceAtLeast(0f)
+        fun leg(side: Float): MoLeg {
+            val off = if (side == d) 0f else tipping
+            return MoLeg(lift = 16f * off + 5f * hop, swing = 10f * off, roll = -14f * off)
+        }
         // Both arms hang while he stands straight, so nothing jumps when the side flips.
-        val onHip = between(MoArm.Down, MoArm.Hip, reach)
+        val onHip = mix(MoArm.Down, MoArm.Hip, reach)
         val idle = moIdle(t, energy = 0.7f)
         return idle.copy(
             brows = if (startled) MoBrows(MoBrowKind.Raised, lift = 6f) else MoBrows(),
@@ -307,12 +313,13 @@ private object SideBendNap : MoAct("lazy_side_bend_nap", MoOccasion.Lazy) {
             },
             leftArm = if (d > 0f) stretching else onHip,
             rightArm = if (d > 0f) onHip else stretching,
-            legs = MoLegs(MoLeg(lift = 5f * hop), MoLeg(lift = 5f * hop)),
+            legs = MoLegs(leg(-1f), leg(1f)),
             sway = idle.sway - d * 4f * b,
-            // Past about 18 degrees the far side of his flame leaves the visible box and is clipped.
-            tilt = d * v.between(15f, 18f, salt = 2) * b,
+            // As far as he can lean on a foot that lies flat.
+            tilt = d * v.between(12f, FOOTING, salt = 2) * b,
             squash = idle.squash - 0.02f * b,
-            offset = Offset(0f, -12f * b - 10f * hop),
+            offset = Offset(0f, -10f * hop),
+            hips = Offset(d * 10f, -8f) * b,
             shake = if (shaking) wave(t, 0.07f) * 1.6f else 0f,
             blinks = !asleep,
         ).eyes(
