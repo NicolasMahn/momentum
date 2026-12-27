@@ -31,8 +31,6 @@ class ModuleStatisticsTest {
         assertEquals(2 to 3, week.kept to week.counted)
         assertEquals(2f / 7, week.fill, 0f)
         assertEquals(0, counter.counted)
-        assertEquals(ConsistencyUnit.Days, counter.unit)
-        assertEquals(2.0 / 7, counter.rate!!, 1e-6)
     }
 
     @Test fun modulesThatDoNotProvideStatisticsDoNotAcquireInferredFacts() {

@@ -54,6 +54,59 @@ class MeasurementTrendWindowTest {
         assertEquals(100.0, window.trendPoints.first().value, 0.0)
     }
 
+    /** Over one day nothing is smoothed: the line runs through the values themselves. */
+    @Test
+    fun aTrendOverOneDayIsTheValues() {
+        val logs = listOf(record(1, 80.0), record(2, 82.0), record(3, 79.0))
+        assertEquals(listOf(80.0, 82.0, 79.0), measurementHistoryWindow(logs, "2026-09-03", trendDays = 1).trendPoints.map { it.value })
+    }
+
+    /** Half a kilo a week less goes on as half a kilo a week less, told in the steps it is logged in. */
+    @Test
+    fun theLineGoesOnAsTheLastFourWeeksWent() {
+        // The first of August is long ago, and says nothing of how it goes now.
+        val logs = (1..28).map { day -> record(day, 80.0 - day * 0.5 / 7) } + MeasurementRecord("2026-08-01", 0, 120.0)
+        val ahead = requireNotNull(ahead(logs))
+        assertEquals("2026-10-26", ahead.dateKey)
+        assertEquals(28, ahead.days)
+        assertEquals(76.0, ahead.shown, 0.0001)
+        // It begins where the values it follows do.
+        assertEquals(27, ahead.since)
+        assertEquals(80.0 - 0.5 / 7, ahead.valueThen, 0.0001)
+    }
+
+    /** The number is told in steps of half a kilo, and the line stays the one the values make. */
+    @Test
+    fun aCoarseStepDoesNotBendTheLine() {
+        val ahead = requireNotNull(ahead(listOf(80.0, 80.0, 80.5, 80.0, 80.0).mapIndexed { index, value -> record(16 + index * 3, value) }, step = 0.5))
+        assertEquals(80.1, ahead.valueThen, 0.0001)
+        assertEquals(80.1, ahead.value, 0.0001)
+        assertEquals(80.0, ahead.shown, 0.0)
+    }
+
+    @Test
+    fun theLargestValuesHaveALineToo() {
+        val ahead = requireNotNull(ahead(listOf(16, 19, 22, 25, 28).map { record(it, Double.MAX_VALUE) }))
+        assertEquals(Double.MAX_VALUE, ahead.value, 0.0)
+        assertEquals(Double.MAX_VALUE, ahead.shown, 0.0)
+        assertEquals(0.0, requireNotNull(ahead(listOf(16, 19, 22, 25, 28).map { record(it, 0.0) }, policy = MeasurementValuePolicy.Finite)).value, 0.0)
+    }
+
+    @Test
+    fun aFewValuesSayNothingOfWhereTheyGo() {
+        assertNull(ahead(emptyList()))
+        // Four are too few, five within a week are too close together, and older ones are not how it goes now.
+        assertNull(ahead(listOf(1, 10, 20, 28).map { record(it, 80.0 + it) }))
+        assertNull(ahead((22..28).map { record(it, 80.0 + it) }))
+        assertNull(ahead((1..20).map { record(it, 80.0 + it) }, "2026-11-28"))
+        assertNotNull(ahead(listOf(1, 8, 15, 22, 28).map { record(it, 80.0 + it) }))
+        // A weight cannot fall below nothing.
+        assertNull(ahead(listOf(1, 8, 15, 22, 28).map { record(it, 60.0 - 2 * it) }))
+    }
+
+    private fun ahead(logs: List<MeasurementRecord>, todayKey: String = "2026-09-28", step: Double = 0.1, policy: MeasurementValuePolicy = MeasurementValuePolicy.Positive) =
+        measurementProjection(logs, todayKey, daysAhead = 28, policy, step)
+
     private fun record(day: Int, value: Double, timestamp: Long = day.toLong()) =
         MeasurementRecord("2026-09-${day.toString().padStart(2, '0')}", timestamp, value)
 }

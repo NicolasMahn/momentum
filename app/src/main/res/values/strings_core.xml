@@ -39,6 +39,11 @@
     <string name="core_disclosure_show">Show %1$s</string>
     <string name="core_disclosure_hide">Hide %1$s</string>
 
+    <!-- A length of time, for example "2 h 10 min". %1$d: hours; %2$d: minutes. -->
+    <string name="core_duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="core_duration_hours">%d h</string>
+    <string name="core_duration_minutes">%d min</string>
+
     <!-- A list inside a sentence, "a, b and c". %1$s: every item but the last, joined with ", "; %2$s: the last item. -->
     <string name="core_list_and">%1$s and %2$s</string>
     <!-- The arrows at the ends of every tab row, said by TalkBack. -->

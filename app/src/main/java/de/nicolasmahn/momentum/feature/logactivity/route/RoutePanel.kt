@@ -57,7 +57,6 @@ import de.nicolasmahn.momentum.domain.activity.route.RouteRecording
 import de.nicolasmahn.momentum.domain.activity.route.SpeedBars
 import de.nicolasmahn.momentum.domain.activity.route.kilometersPerHour
 import de.nicolasmahn.momentum.domain.activity.route.kilometersPerHourAt
-import de.nicolasmahn.momentum.domain.activity.route.topKilometersPerHour
 import de.nicolasmahn.momentum.domain.activity.route.secondsPerKilometer
 import kotlinx.coroutines.delay
 
@@ -383,21 +382,7 @@ internal fun RecordingBanner(recording: RouteRecording, activityLabel: String, c
 internal fun RouteNumbers(route: Route, seconds: Long, nowSecondsIn: Long, unit: DistanceUnit, modifier: Modifier = Modifier) {
     val locale = currentLocale()
     Column(modifier = modifier.testTag("activity_route_numbers"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Side by side where they fit; a long run at a large font puts the time under the distance.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Text(
-                text = stringResource(unit.words.distance, formatDistance(route.distanceMeters, unit, locale)),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.testTag("activity_route_distance"),
-            )
-            Text(
-                text = formatClock(seconds),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.testTag("activity_route_time"),
-            )
-        }
+        RouteHeadline(meters = route.distanceMeters, seconds = seconds, unit = unit)
         RouteStatRow(
             RouteStat(R.string.activity_route_stat_now, speedText(route.kilometersPerHourAt(nowSecondsIn), unit)),
             RouteStat(R.string.activity_route_stat_average, speedText(route.kilometersPerHour(seconds), unit)),
@@ -407,19 +392,23 @@ internal fun RouteNumbers(route: Route, seconds: Long, nowSecondsIn: Long, unit:
     }
 }
 
-/**
- * A finished route's speeds, each under its name: on average, the time a kilometre took, and its
- * fastest. One a route too short cannot say is left out. How far it went and for how long stand
- * in its entry's row.
- */
+/** How far and for how long, large: side by side where they fit, else the time under the distance. */
 @Composable
-internal fun RouteStats(route: Route, unit: DistanceUnit, modifier: Modifier = Modifier) {
-    RouteStatRow(
-        RouteStat(R.string.activity_route_stat_average, speedText(route.kilometersPerHour(), unit)),
-        RouteStat(unit.words.timePer, route.secondsPerKilometer()?.let { paceText(it, unit) }),
-        RouteStat(R.string.activity_route_stat_top, route.topKilometersPerHour()?.let { speedText(it, unit) }),
-        modifier = modifier,
-    )
+internal fun RouteHeadline(meters: Double, seconds: Long, unit: DistanceUnit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Text(
+            text = stringResource(unit.words.distance, formatDistance(meters, unit, currentLocale())),
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.testTag("activity_route_distance"),
+        )
+        Text(
+            text = formatClock(seconds),
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.testTag("activity_route_time"),
+        )
+    }
 }
 
 /** One number of a route under the word that says what it is; without a [value] it is not shown. */

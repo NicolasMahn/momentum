@@ -228,7 +228,7 @@ class ReadingSettingsFlowTest {
         composeRule.onNodeWithTag("top_back").performClick()
 
         composeRule.onNodeWithTag("home_statistics").performClick()
-        composeRule.onNodeWithTag("statistics_consistency_time_reading").performScrollTo().assert(hasContentDescription(name, substring = true))
+        composeRule.onNodeWithTag("statistics_open_time_reading").performScrollTo().assertTextContains(name)
         composeRule.onNodeWithTag("top_back").performClick()
 
         // Opened again, the page shows what was stored and has nothing left to save.

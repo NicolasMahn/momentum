@@ -97,7 +97,6 @@ class ActivityRoutineChoiceTest {
     @Test
     fun theRemindersTapChoosesTheActivityItNamedWhereverItIs() {
         show()
-        compose.onNodeWithTag("activity_choice_gym").assertIsSelected()
 
         compose.runOnIdle { request = AppNavigationRequest(AppDestination.Activity, activityTarget = ActivityLaunchTarget.Activity("act_yoga")) }
         compose.waitForIdle()

@@ -67,7 +67,7 @@ internal val fixtureActivityGrid by lazy {
     activityHistoryGrid(fixtureAppState, FixtureTodayKey)
 }
 internal val fixtureActivityTimeline by lazy {
-    // Expand the ride to check the map, both markers and the speed bars without starting GPS.
+    // A ride with its route, so its card and its page can be seen without starting GPS.
     val ride = ActivityEntry(
         id = "gallery-ride",
         activityId = CyclingActivityId,

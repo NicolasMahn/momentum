@@ -102,15 +102,23 @@ internal fun ActivityConfiguration.lookOf(mark: ActivityMark): ActivityLook = wh
     ActivityMark.Other -> CustomTileHue.look(OtherActivityIcon.vector, testTag = "activity_choice_custom")
 }
 
+/** What an activity wears on a page of its own: its icon, and the whole identity of the color its tile has. */
+internal fun ActivityConfiguration.identityOf(activityId: String): ViewIdentity =
+    ViewIdentity(iconOf(activityId).vector, hueOf(activityId).viewColors())
+
 private fun ActivityConfiguration.listedLook(activityId: String): ActivityLook {
-    val icon = activity(activityId)?.icon ?: OtherActivityIcon
-    return when (icon) {
-        ViewIcon.Dumbbell -> GymStep.look(icon.vector)
-        ViewIcon.Bouldering -> MomentumHues.Indigo.look(icon.vector)
-        ViewIcon.Bicycle -> MomentumHues.Yellow.look(icon.vector)
-        ViewIcon.Running -> MomentumHues.Purple.look(icon.vector)
-        else -> CustomActivityHues[Math.floorMod(activityId.hashCode(), CustomActivityHues.size)].look(icon.vector)
-    }
+    val icon = iconOf(activityId)
+    return if (icon == ViewIcon.Dumbbell) GymStep.look(icon.vector) else hueOf(activityId).look(icon.vector)
+}
+
+private fun ActivityConfiguration.iconOf(activityId: String): ViewIcon = activity(activityId)?.icon ?: OtherActivityIcon
+
+private fun ActivityConfiguration.hueOf(activityId: String): MomentumHue = when (iconOf(activityId)) {
+    ViewIcon.Dumbbell -> MomentumHues.Green
+    ViewIcon.Bouldering -> MomentumHues.Indigo
+    ViewIcon.Bicycle -> MomentumHues.Yellow
+    ViewIcon.Running -> MomentumHues.Purple
+    else -> CustomActivityHues[Math.floorMod(activityId.hashCode(), CustomActivityHues.size)]
 }
 
 private fun MomentumHue.look(icon: ImageVector, testTag: String = "") = ActivityLook(icon, containerColor = face, contentColor = ink, testTag = testTag)

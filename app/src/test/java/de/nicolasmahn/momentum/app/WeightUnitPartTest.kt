@@ -152,12 +152,12 @@ class WeightUnitPartTest {
         assertEquals(listOf("text=\"−0.1 ⁨lb⁩\"", "text=\"+0.1 ⁨lb⁩\""), screen.filter { it.startsWith("text=\"−") || it.startsWith("text=\"+") })
         assertTrue(screen.toString(), "spoken=\"181.5 lb\"" in screen)
 
-        // Statistics: the caption and the chart say the unit too.
+        // Statistics: the number on its button says the unit too.
         click("top_back")
         click("home_statistics")
         val statistics = compose.transcript()
         assertNoKilograms(statistics)
-        assertTrue(statistics.toString(), "text=\"Weight trend · now 181.5 ⁨lb⁩\"" in statistics)
+        assertTrue(statistics.toString(), "text=\"181.5 ⁨lb⁩\"" in statistics)
 
         // Back on the page the part shows what is stored, and kilograms bring Weight's own words back.
         click("top_back")

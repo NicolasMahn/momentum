@@ -71,7 +71,6 @@ class ActivityOtherTest {
     private fun overflowChoicesOnlyAppearUnderOther() {
         show(AppState(activity = testActivityConfiguration().let { it.copy(activities = it.activities + ListedActivity("act_yoga", "Yoga", ViewIcon.Bolt)) }))
         tap("home_log_activity")
-        compose.onNodeWithTag("activity_choice_gym").assertIsSelected()
         assertOtherChoicesAbsent()
 
         tap("activity_choice_bouldering")

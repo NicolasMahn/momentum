@@ -11,9 +11,6 @@
         <item quantity="one">%d set</item>
         <item quantity="other">%d sets</item>
     </plurals>
-    <!-- %s: the record's title, for example "Gym · Day A" or "Bowling". -->
-    <string name="activity_entry_show_sets">Show sets for %s</string>
-    <string name="activity_entry_hide_sets">Hide sets for %s</string>
     <string name="activity_entry_remove">Remove %s</string>
     <string name="activity_entry_remove_failed">Couldn\'t remove this record. Try again.</string>
 
@@ -241,7 +238,6 @@
     <string name="activity_route_stat_now">Now</string>
     <string name="activity_route_stat_average">Average</string>
     <string name="activity_route_stat_pace">Time per km</string>
-    <string name="activity_route_stat_top">Top speed</string>
     <!-- Over the bars that show a route's speed over its time. %d: how long one bar stands for. -->
     <string name="activity_route_bars_seconds">Speed, one bar per %d s</string>
     <string name="activity_route_bars_minutes">Speed, one bar per %d min</string>
@@ -249,14 +245,51 @@
     <string name="activity_route_bars_top">up to %s km/h</string>
     <string name="activity_route_location_needed">Allow precise location for Momentum to record the route. If Android no longer asks, allow it in the phone\'s settings.</string>
     <string name="activity_route_location_off">Turn on location to record the route.</string>
+    <!-- After Finish, where GPS never found the place. -->
+    <string name="activity_route_none_recorded">Saved without a route: the phone found no GPS.</string>
     <!-- The phone could not keep the recording in its file; it lives only while the app does. -->
     <string name="activity_route_unsaved">This recording cannot be kept on the phone right now. Finish it to save it.</string>
     <!-- In a corner of every route map: the map data's licence asks for it. -->
     <string name="activity_route_map_attribution">©\u00a0OpenStreetMap contributors</string>
-    <!-- The quiet button that opens a recorded entry's map and speed. %s: the activity's name. -->
-    <string name="activity_entry_show_route">Show the route of %s</string>
-    <string name="activity_entry_hide_route">Hide the route of %s</string>
     <!-- The ongoing notification while a route is recorded. -->
+    <!-- A recording beside the one before it. %s: how much, with its unit. -->
+    <string name="activity_route_further">%s further</string>
+    <string name="activity_route_shorter">%s shorter</string>
+    <string name="activity_route_same_distance">Same distance</string>
+    <!-- %s: seconds or a clock time, for example "6 s". -->
+    <string name="activity_route_faster">%s per km faster</string>
+    <string name="activity_route_slower">%s per km slower</string>
+    <string name="activity_route_same_pace">same time per km</string>
+    <string name="activity_route_faster_miles">%s per mile faster</string>
+    <string name="activity_route_slower_miles">%s per mile slower</string>
+    <string name="activity_route_same_pace_miles">same time per mile</string>
+    <string name="activity_route_seconds">%d s</string>
+    <!-- %1$s: the date of the recording before; %2$s: its distance. -->
+    <string name="activity_route_compared">Compared with %1$s, %2$s</string>
+    <string name="activity_route_first">The first one recorded. The next is compared with it here.</string>
+    <!-- %2$s: the date of the first. -->
+    <!-- A route's time per kilometre or mile in full, on its own. %s: a clock, for example "7:05". -->
+    <string name="activity_route_pace_kilometer">%s min per km</string>
+    <string name="activity_route_pace_mile">%s min per mile</string>
+    <!-- A workout: %1$d of %2$d exercises were done. -->
+    <plurals name="activity_exercises_of">
+        <item quantity="one">%1$d of %2$d exercise</item>
+        <item quantity="other">%1$d of %2$d exercises</item>
+    </plurals>
+    <!-- In place of the sets of an exercise a workout went without. -->
+    <string name="activity_exercise_skipped">Skipped</string>
+    <!-- An action TalkBack offers on the chart of the last workouts. %s: the date of one, for example "8 Dec". -->
+    <string name="activity_workout_compare">Compare with %s</string>
+    <plurals name="activity_workouts_since">
+        <item quantity="one">%1$d workout since %2$s</item>
+        <item quantity="other">%1$d workouts since %2$s</item>
+    </plurals>
+    <plurals name="activity_route_recordings_since">
+        <item quantity="one">%1$d recording since %2$s</item>
+        <item quantity="other">%1$d recordings since %2$s</item>
+    </plurals>
+    <!-- Closes the page of a recording that was just finished. -->
+    <string name="activity_route_done">Done</string>
     <string name="activity_route_channel_name">Route recording</string>
     <string name="activity_route_channel_description">Shows while Momentum records a route with GPS.</string>
     <string name="activity_route_notification_title">Recording your route</string>

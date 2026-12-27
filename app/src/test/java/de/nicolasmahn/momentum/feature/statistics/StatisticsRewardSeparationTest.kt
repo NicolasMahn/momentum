@@ -128,8 +128,8 @@ class StatisticsRewardSeparationTest {
         val activity = summary.activity!!
         val activeDays = activity.days.filter { it.kinds.isNotEmpty() }.map { it.dateKey }
         assertEquals(listOf("2026-09-07", "2026-09-08", "2026-09-10", "2026-09-11"), activeDays)
-        assertEquals(4, activity.consistency.kept)
-        assertEquals(listOf(4), activity.kinds.map { it.days })
+        assertEquals(4, activity.frequency.total)
+        assertEquals(listOf(4), activity.kinds.map { it.frequency.total })
         val weight = summary.consistency.single { it.ref == MoNeed.Weight.view.trackerRef }
         assertEquals(6, weight.kept)
 
@@ -202,7 +202,7 @@ class StatisticsRewardSeparationTest {
         StatisticsRange.entries.forEach { range ->
             val plain = historicalSummary(records, today.toString(), range, visibility, before.history)
             val other = historicalSummary(changed, today.toString(), range, visibility, after.history)
-            assertEquals(plain.consistency.associate { it.ref to (it.unit to it.weeks) }, other.consistency.associate { it.ref to (it.unit to it.weeks) })
+            assertEquals(plain.consistency.associate { it.ref to it.weeks }, other.consistency.associate { it.ref to it.weeks })
             assertEquals(plain.measurements.map { Triple(it.window, it.latestValue, it.change) }, other.measurements.map { Triple(it.window, it.latestValue, it.change) })
             assertEquals("Scale", other.measurements.single { it.configuration.id == WeightMeasurementId }.configuration.label)
             assertEquals(plain.activity, other.activity)

@@ -107,6 +107,11 @@ internal data class MeasurementWords(
     fun selectedWithTrend(day: UiText, value: Double, trend: Double) =
         uiText(R.string.measurement_chart_selected_with_trend, day, said(value), said(trend))
 
+    /** The day of a value the chart leads to, and what that follows from. */
+    fun aheadOn(day: UiText) = uiText(R.string.measurement_ahead_on, day)
+
+    fun chartAhead(day: UiText, value: Double) = uiText(R.string.measurement_chart_ahead, said(value), day)
+
     /** A reply is read as the field is, so it is asked for and refused in the field's words. */
     val replyPrompt get() = fieldLabel
     val replyInvalid get() = error(MeasurementScreenError.Invalid)
@@ -119,10 +124,8 @@ internal data class MeasurementWords(
     fun stepButton(delta: Double, locale: Locale): UiText =
         withUnit(UiText.Verbatim((if (delta > 0) "+" else "−") + formatMetricNumber(abs(delta), locale)), isolated(unit))
 
-    fun statisticsChange(change: Double) = shown(change, signed = true)
-
-    fun statisticsCaption(latest: Double?) =
-        latest?.let { uiText(R.string.measurement_statistics_caption, name, shown(it)) } ?: uiText(R.string.measurement_statistics_caption_nothing, name)
+    /** A value or how far it moved, alone on screen with its unit, as Statistics shows it. */
+    fun value(value: Double): UiText = shown(value)
 
     /** A value as a sentence on screen shows it. */
     private fun shown(value: Double, signed: Boolean = false): UiText = withUnit(UiText.Number(value, signed), isolated(unit))

@@ -26,6 +26,11 @@
     <string name="core_disclosure_show">%1$s einblenden</string>
     <string name="core_disclosure_hide">%1$s ausblenden</string>
 
+    <!-- A length of time, for example "2 h 10 min". %1$d: hours; %2$d: minutes. -->
+    <string name="core_duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="core_duration_hours">%d h</string>
+    <string name="core_duration_minutes">%d min</string>
+
     <string name="core_list_and">%1$s und %2$s</string>
     <!-- The arrows at the ends of every tab row, said by TalkBack. -->
     <!-- The step of a row of − and + buttons, changed in place: the pencil that opens its field, the check that saves it, and what the field says when the store refused it. -->

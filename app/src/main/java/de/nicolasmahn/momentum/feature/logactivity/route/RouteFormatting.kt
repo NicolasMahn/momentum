@@ -20,14 +20,49 @@ internal fun formatSpeed(kilometersPerHour: Double, unit: DistanceUnit, locale: 
 /** The seconds one of [unit] took, from the seconds a kilometre took. */
 internal fun secondsPer(unit: DistanceUnit, secondsPerKilometer: Long): Long = (secondsPerKilometer * unit.meters / 1_000).roundToLong()
 
-/** The words a unit's numbers stand in: a distance, a speed, what the time per distance is called, and the bars' tallest. */
-internal class DistanceWords(@param:StringRes val distance: Int, @param:StringRes val speed: Int, @param:StringRes val timePer: Int, @param:StringRes val barsTop: Int)
+/** The words a unit's numbers stand in, each a whole phrase, since a language may bend the unit inside it. */
+internal class DistanceWords(
+    @param:StringRes val distance: Int,
+    @param:StringRes val speed: Int,
+    /** What the time per distance is called, over its number. */
+    @param:StringRes val timePer: Int,
+    /** That time in full, on its own: "7:05 min per km". */
+    @param:StringRes val pace: Int,
+    /** The speed bars' tallest. */
+    @param:StringRes val barsTop: Int,
+    /** The time per distance beside another recording's. */
+    @param:StringRes val faster: Int,
+    @param:StringRes val slower: Int,
+    @param:StringRes val samePace: Int,
+)
 
 internal val DistanceUnit.words: DistanceWords
     get() = when (this) {
-        DistanceUnit.Kilometers -> DistanceWords(R.string.activity_route_kilometers, R.string.activity_route_speed, R.string.activity_route_stat_pace, R.string.activity_route_bars_top)
-        DistanceUnit.Miles -> DistanceWords(R.string.activity_route_miles, R.string.activity_route_speed_miles, R.string.activity_route_stat_pace_miles, R.string.activity_route_bars_top_miles)
+        DistanceUnit.Kilometers -> KilometerWords
+        DistanceUnit.Miles -> MileWords
     }
+
+private val KilometerWords = DistanceWords(
+    distance = R.string.activity_route_kilometers,
+    speed = R.string.activity_route_speed,
+    timePer = R.string.activity_route_stat_pace,
+    pace = R.string.activity_route_pace_kilometer,
+    barsTop = R.string.activity_route_bars_top,
+    faster = R.string.activity_route_faster,
+    slower = R.string.activity_route_slower,
+    samePace = R.string.activity_route_same_pace,
+)
+
+private val MileWords = DistanceWords(
+    distance = R.string.activity_route_miles,
+    speed = R.string.activity_route_speed_miles,
+    timePer = R.string.activity_route_stat_pace_miles,
+    pace = R.string.activity_route_pace_mile,
+    barsTop = R.string.activity_route_bars_top_miles,
+    faster = R.string.activity_route_faster_miles,
+    slower = R.string.activity_route_slower_miles,
+    samePace = R.string.activity_route_same_pace_miles,
+)
 
 /** A clock: "12:04" below an hour, "1:02:03" from one on. */
 internal fun formatClock(seconds: Long): String {

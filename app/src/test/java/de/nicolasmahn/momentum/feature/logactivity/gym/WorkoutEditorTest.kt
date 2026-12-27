@@ -57,7 +57,7 @@ class WorkoutEditorTest {
 
     private var state by mutableStateOf(AppState())
     private var writes = 0
-    private var finishedWith: Int? = null
+    private var finishedWith: String? = null
 
     private fun show(sessions: List<WorkoutSession> = emptyList(), exercises: List<RoutineExercise> = session.exercises) {
         val sport = bouldering.copy(routine = Routine(listOf(session.copy(exercises = exercises))))
@@ -95,6 +95,13 @@ class WorkoutEditorTest {
     }
 
     private fun input(tag: String): String = compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    /** Finishing hands over the workout it stored, whose page opens next. */
+    private fun assertFinishedWith(sets: Int) {
+        val workout = state.sessions.single()
+        assertEquals(workout.id, finishedWith)
+        assertEquals(sets, workout.totalLoggedSets)
+    }
 
     private fun storedSets(exerciseId: String): List<LoggedSet> =
         state.sessionFor(bouldering, session, Today)?.exerciseLogs?.first { it.exerciseId == exerciseId }?.sets.orEmpty()
@@ -151,7 +158,7 @@ class WorkoutEditorTest {
 
         click("finish_workout")
         assertEquals(0, writes)
-        assertEquals(2, finishedWith)
+        assertFinishedWith(sets = 2)
         assertEquals(listOf(recorded), state.sessions)
         compose.onNodeWithTag("finish_workout_error").assertDoesNotExist()
     }
@@ -172,7 +179,7 @@ class WorkoutEditorTest {
         compose.waitForIdle()
         click("finish_workout")
         assertEquals(listOf(LoggedSet(22.125, 7.0), LoggedSet(null, 5.0)), storedSets("ex_campus"))
-        assertEquals(2, finishedWith)
+        assertFinishedWith(sets = 2)
     }
 
     /**
@@ -246,7 +253,7 @@ class WorkoutEditorTest {
         type("workout_ex_hang_reps_0", "6")
         click("finish_workout")
         assertEquals(listOf(LoggedSet(20.0, 6.0)), storedSets("ex_hang"))
-        assertEquals(1, finishedWith)
+        assertFinishedWith(sets = 1)
     }
 
     /**
@@ -264,7 +271,7 @@ class WorkoutEditorTest {
 
         click("finish_workout")
         compose.onNodeWithTag("finish_workout_error").assertDoesNotExist()
-        assertEquals(3, finishedWith)
+        assertFinishedWith(sets = 3)
         assertEquals(listOf(LoggedSet(null, 6.0), LoggedSet(null, 6.0), LoggedSet(20.0, 7.0)), storedSets("ex_hang"))
     }
 
@@ -281,7 +288,7 @@ class WorkoutEditorTest {
         type("workout_ex_hang_weight_0", "20")
         click("finish_workout")
         assertEquals(listOf(LoggedSet(20.0, 8.0), LoggedSet(null, 6.0)), storedSets("ex_hang"))
-        assertEquals(2, finishedWith)
+        assertFinishedWith(sets = 2)
     }
 
     /**

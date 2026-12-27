@@ -3,7 +3,6 @@
     <string name="app_back">Zurück</string>
     <string name="app_pin_home">Startseite anheften</string>
     <string name="app_unpin_home">Startseite lösen</string>
-    <string name="app_workout_saved">Training gespeichert</string>
     <string name="app_workout_finished">Training beendet</string>
 
     <string name="app_home_task_done">Heute erledigt</string>

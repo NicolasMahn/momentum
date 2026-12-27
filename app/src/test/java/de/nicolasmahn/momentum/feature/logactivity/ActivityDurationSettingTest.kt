@@ -54,7 +54,7 @@ class ActivityDurationSettingTest {
     private fun show() {
         compose.setContent {
             WorkoutTrackerTheme {
-                ActivityLogScreen(state = state, onStateChange = { state = it; true }, onWorkoutFinished = {}, todayKey = "2026-10-21")
+                ActivityLogScreen(state = state, onStateChange = { state = it; true }, onEmptyWorkoutFinished = {}, onOpenWorkout = { _, _ -> }, onOpenRoute = { _, _ -> }, todayKey = "2026-10-21")
             }
         }
         compose.waitForIdle()
@@ -161,7 +161,7 @@ class ActivityDurationSettingTest {
         show()
         click("activity_history_$recordedDay")
         assertTrue(shows("90 min"))
-        assertTrue(shows("50 min · 1 set"))
+        assertTrue(shows("1 set · 50 min"))
     }
 
     /** A session finished again keeps its minutes: with the setting off, the form never reads what the session holds. */

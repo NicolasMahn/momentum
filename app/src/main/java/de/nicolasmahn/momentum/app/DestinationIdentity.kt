@@ -21,7 +21,8 @@ import de.nicolasmahn.momentum.feature.substances.substanceFeaturePresentation
 internal fun AppDestination.viewIdentity(): ViewIdentity = when (this) {
     AppDestination.Activity -> logActivityPresentation()
     AppDestination.Substances -> substanceFeaturePresentation()
-    AppDestination.Statistics -> statisticsPresentation()
+    // A page of Statistics wears what it is about, which its header reads from the page itself.
+    AppDestination.Statistics, AppDestination.StatisticsPage -> statisticsPresentation()
     AppDestination.Streak -> streakPresentation()
     // Tracker screens obtain the selected instance's configured identity
     // from its module. Without an instance, the destination can supply

@@ -5,10 +5,6 @@ import de.nicolasmahn.momentum.domain.measurement.EarlierWeeks
 import de.nicolasmahn.momentum.domain.measurement.MeasurementBank
 import de.nicolasmahn.momentum.domain.measurement.recordsOf
 
-import java.time.LocalTime
-import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
-import de.nicolasmahn.momentum.domain.checklist.Checkpoint
-import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
@@ -25,6 +21,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -46,32 +43,36 @@ import de.nicolasmahn.momentum.core.time.currentDateKey
 import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.checklist.Checkpoint
+import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
+import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
 import de.nicolasmahn.momentum.domain.measurement.MeasurementLog
-import de.nicolasmahn.momentum.testfixtures.WeightMeasurementId
 import de.nicolasmahn.momentum.domain.measurement.applyingMeasurementEdits
-import de.nicolasmahn.momentum.testfixtures.defaultWeightMeasurement
-import de.nicolasmahn.momentum.testfixtures.weightMeasurement
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.persistence.TrackerRepository
 import de.nicolasmahn.momentum.persistence.TrackerUpdateResult
-import de.nicolasmahn.momentum.reminder.ReminderNotificationChannel
 import de.nicolasmahn.momentum.reminder.AndroidChecklistReminderGateway
 import de.nicolasmahn.momentum.reminder.ChecklistReminderCoordinator
 import de.nicolasmahn.momentum.reminder.ChecklistReminderNotification
 import de.nicolasmahn.momentum.reminder.FeatureVisibilitySource
 import de.nicolasmahn.momentum.reminder.PreferencesChecklistReminderRuntime
 import de.nicolasmahn.momentum.reminder.ReminderDays
+import de.nicolasmahn.momentum.reminder.ReminderNotificationChannel
 import de.nicolasmahn.momentum.reminder.ReminderViewKind
 import de.nicolasmahn.momentum.reminder.slotKey
+import de.nicolasmahn.momentum.testfixtures.WeightMeasurementId
+import de.nicolasmahn.momentum.testfixtures.defaultWeightMeasurement
+import de.nicolasmahn.momentum.testfixtures.weightMeasurement
 import de.nicolasmahn.momentum.testing.appString
 import de.nicolasmahn.momentum.testing.assertInputEquals
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -241,7 +242,7 @@ class WeightSettingsFlowTest {
         composeRule.onNodeWithTag("top_back").performClick()
 
         composeRule.onNodeWithTag("home_statistics").performClick()
-        composeRule.onNodeWithTag("statistics_consistency_measurement_weight").performScrollTo().assert(hasContentDescription(name, substring = true))
+        composeRule.onNodeWithTag("statistics_open_measurement_weight").performScrollTo().assertTextContains(name)
         composeRule.onNodeWithTag("top_back").performClick()
 
         // Opened again, the page shows what was stored and has nothing left to save.
@@ -453,11 +454,13 @@ class WeightSettingsFlowTest {
         composeRule.onNodeWithTag("measurement_save").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(180.0, state.recordsOf("weight").first { it.dateKey == currentDateKey() }.value, 0.0) }
 
-        // Statistics: the caption says the unit, and nothing there says kilograms either.
+        // Statistics: Weight's button and its page say the unit, and nothing there says kilograms either.
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("home_statistics").performClick()
-        composeRule.onNodeWithTag("statistics_measurement_weight").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(appString(R.string.measurement_statistics_caption, "Weight", appString(R.string.measurement_value_with_unit, number(180.0), isolated("lb")))).assertExists()
+        composeRule.onNodeWithTag("statistics_open_measurement_weight").performScrollTo()
+            .assertTextContains(appString(R.string.measurement_value_with_unit, number(180.0), isolated("lb")))
+            .performClick()
+        composeRule.onNodeWithTag("statistics_page_measurement").assertExists()
         composeRule.onAllNodes(hasText("kg", substring = true, ignoreCase = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasContentDescription("kilogram", substring = true, ignoreCase = true)).assertCountEquals(0)
     }

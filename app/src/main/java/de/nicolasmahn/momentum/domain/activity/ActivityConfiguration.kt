@@ -133,6 +133,12 @@ data class ActivityConfiguration(
         return daysAWeekOn(monday.plusDays(DaysToSunday))
     }
 
+    /** How often the week starting on [monday] plans [activityId], by the plan its Sunday has, as [daysAWeekOf] reads a week. */
+    fun timesPlanned(activityId: String, monday: LocalDate): Int {
+        require(monday.dayOfWeek == DayOfWeek.MONDAY)
+        return week.on(monday.plusDays(DaysToSunday)).days.count { it.activityId == activityId }
+    }
+
     /** Whether [day] is an away day the view is not due on, by the rule of that day. A sick day asks nothing anyway. */
     fun isNotDueAwayOn(day: LocalDate, daysOff: HolidaySchedule): Boolean = daysOff.isHoliday(day) && whenAway.on(day) == WhenAway.Excused
 

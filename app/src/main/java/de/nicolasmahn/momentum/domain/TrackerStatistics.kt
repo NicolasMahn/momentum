@@ -15,7 +15,6 @@ import java.time.LocalDate
 /** Factual recorded days supplied by a tracker module, independent of rewards and protection. */
 data class TrackerStatistics(
     val recordedDateKeys: Set<String>,
-    val unit: TrackerStatisticsUnit = TrackerStatisticsUnit.RecordedDays,
     /** A delayed record is assigned once, including on a transition between today and yesterday. */
     private val recordDateForDisplayDay: (LocalDate) -> LocalDate? = { it },
 ) {
@@ -26,9 +25,6 @@ data class TrackerStatistics(
     fun isRecordedFor(dateKey: String): Boolean =
         parseDateKey(dateKey)?.let { recordDateForDisplayDay(it)?.toString() in recordedDateKeys } ?: false
 }
-
-/** A daily share or recorded days per week; the tracker chooses how its facts are best understood. */
-enum class TrackerStatisticsUnit { RecordedDays, DaysPerWeek }
 
 /** Configuration names the tracker; facts describe only records that actually exist. */
 data class TrackerStatisticsContribution(

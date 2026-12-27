@@ -375,7 +375,7 @@ class ActivitySettingsFlowTest {
             assertEquals(listOf(LoggedSet(weightKg = 20.0, reps = 10.0)), log.sets)
         }
         tap("finish_workout")
-        composeRule.onNodeWithTag("gym_plan_a").assertExists()
+        composeRule.onNodeWithTag("workout_page").assertExists()
         composeRule.runOnIdle { assertEquals(1, state.sessions.single().totalLoggedSets) }
     }
 

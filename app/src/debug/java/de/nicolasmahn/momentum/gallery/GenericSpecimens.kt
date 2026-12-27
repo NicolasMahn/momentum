@@ -1,5 +1,10 @@
 package de.nicolasmahn.momentum.gallery
 
+import de.nicolasmahn.momentum.core.ui.AxisDate
+import de.nicolasmahn.momentum.core.ui.AxisNumber
+import de.nicolasmahn.momentum.core.ui.BarChart
+import de.nicolasmahn.momentum.core.ui.GoalBars
+import de.nicolasmahn.momentum.core.ui.LineChart
 import de.nicolasmahn.momentum.core.ui.LocalCompactActions
 import de.nicolasmahn.momentum.feature.settings.ViewDeleteButton
 import de.nicolasmahn.momentum.domain.trackerRef
@@ -58,10 +63,16 @@ import de.nicolasmahn.momentum.core.time.calendarWeekdayShortLabel
 import de.nicolasmahn.momentum.core.ui.CalendarWeekdayHeader
 import de.nicolasmahn.momentum.core.ui.CompletionButton
 import de.nicolasmahn.momentum.core.ui.CompletionButtonColors
+import de.nicolasmahn.momentum.core.ui.MiniLine
+import de.nicolasmahn.momentum.core.ui.MomentumNumberCard
+import de.nicolasmahn.momentum.core.ui.ValuePoint
 import de.nicolasmahn.momentum.core.ui.DayCover
 import de.nicolasmahn.momentum.core.ui.DayCoverMark
 import de.nicolasmahn.momentum.core.ui.DayCoverSeal
 import de.nicolasmahn.momentum.core.ui.NavigationRow
+import de.nicolasmahn.momentum.core.ui.axisNumbers
+import de.nicolasmahn.momentum.core.ui.barPlace
+import de.nicolasmahn.momentum.core.ui.countingSteps
 import de.nicolasmahn.momentum.core.ui.sealInk
 import de.nicolasmahn.momentum.core.ui.blankDayStyle
 import de.nicolasmahn.momentum.core.ui.MomentumBlockingDialog
@@ -193,6 +204,9 @@ internal val genericSpecimens: List<GallerySpecimen> = homeRowSpecimens + listOf
             testTag = "gallery_momentary",
         )
     },
+    GallerySpecimen("MomentumNumberCard, with bars, a line and nothing yet") { NumberCardSpecimen() },
+    GallerySpecimen("BarChart, a few weeks with a goal, and a year") { BarChartSpecimen() },
+    GallerySpecimen("LineChart") { LineChartSpecimen() },
     GallerySpecimen("RecentDayCalendar, today mid-week") {
         RecentDayCalendarSpecimen(FixtureMidWeekTodayKey)
     },
@@ -1044,6 +1058,58 @@ private fun RewardBadgeSpecimen() {
 @Composable
 private fun CardBody(text: String) {
     Text(text = text, modifier = Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun NumberCardSpecimen() {
+    val colors = LocalViewColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        MomentumNumberCard("Jogging", "3 times a week", onClick = {}, testTag = "gallery_number_bars") { GoalBars(listOf(0.66f, 1f, null, 0.33f), colors, it) }
+        MomentumNumberCard("Bench press", "62.5 kg", onClick = {}, testTag = "gallery_number_line", line = "7.5 kg more than on 2 Nov") { MiniLine(listOf(55.0, 57.5, 57.5, 62.5), colors, it) }
+        MomentumNumberCard("Reading", "Nothing logged yet", onClick = {}, testTag = "gallery_number_empty")
+    }
+}
+
+/** With a goal and a bar already touched, and with a bar for every week of a year. */
+@Composable
+private fun BarChartSpecimen() {
+    val amounts = listOf(45.0, 90.0, 60.0, 75.0, 20.0)
+    val axis = axisNumbers(0.0, 90.0, countingSteps(from = 1.0)).map { AxisNumber(it, it.toInt().toString()) }
+    var week by remember { mutableStateOf<Int?>(1) }
+    var weekOfYear by remember { mutableStateOf<Int?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        BarChart(
+            values = amounts,
+            axis = axis,
+            dates = amounts.indices.map { AxisDate(barPlace(it, amounts.size), "W${it + 1}") },
+            description = "Minutes in five weeks",
+            selected = week,
+            onSelect = { week = it },
+            goal = AxisNumber(60.0, "Goal 60"),
+        )
+        BarChart(
+            values = List(52) { amounts[it % amounts.size] },
+            axis = axis,
+            dates = (0 until 52 step 13).map { AxisDate(barPlace(it, 52), "W${it + 1}") },
+            description = "Minutes in a year",
+            selected = weekOfYear,
+            onSelect = { weekOfYear = it },
+        )
+    }
+}
+
+@Composable
+private fun LineChartSpecimen() {
+    val weights = listOf(55.0, 57.5, 57.5, 60.0, 62.5)
+    var touched by remember { mutableStateOf<Int?>(null) }
+    LineChart(
+        points = weights.mapIndexed { index, value -> ValuePoint(index / 4f, value) },
+        axis = axisNumbers(55.0, 62.5, countingSteps(from = 1.0)).map { AxisNumber(it, it.toInt().toString()) },
+        dates = listOf(AxisDate(0f, "2 Nov"), AxisDate(1f, "14 Dec")),
+        description = "From 55 to 62.5 kilograms",
+        selected = touched,
+        onSelect = { touched = it },
+    )
 }
 
 @Composable

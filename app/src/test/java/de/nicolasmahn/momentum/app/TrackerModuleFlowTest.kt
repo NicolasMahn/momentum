@@ -128,7 +128,7 @@ class TrackerModuleFlowTest {
         )
         compose.setContent { App(TestTrackerModule(views = listOf(counted)), showStatistics = true) }
         click("home_statistics")
-        compose.onNodeWithTag("statistics_consistency_counter_water").assertExists()
+        compose.onNodeWithTag("statistics_open_counter_water").assertExists()
     }
 
     @Test
