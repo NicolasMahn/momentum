@@ -1,6 +1,5 @@
 package de.nicolasmahn.momentum.reminder
 
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
@@ -57,23 +56,11 @@ internal interface WorkoutReminderAlarmGateway {
 private class AndroidWorkoutReminderAlarmGateway(
     context: Context,
 ) : WorkoutReminderAlarmGateway {
-    private val applicationContext = context.applicationContext
-    private val alarms = ReminderAlarms(applicationContext)
+    private val alarm = ReminderAlarm(context, WorkoutAlarmKey, WorkoutReminderRequestCode, Intent(context, WorkoutReminderReceiver::class.java))
 
-    override fun cancel() {
-        alarms.cancel(WorkoutAlarmKey, reminderPendingIntent())
-    }
+    override fun cancel() = alarm.cancel()
 
-    override fun setAlarm(triggerAtMillis: Long) {
-        alarms.set(WorkoutAlarmKey, triggerAtMillis, reminderPendingIntent())
-    }
+    override fun setAlarm(triggerAtMillis: Long) = alarm.set(triggerAtMillis)
 
-    override fun overdue(now: ZonedDateTime): Instant? = alarms.overdue(WorkoutAlarmKey, now)
-
-    private fun reminderPendingIntent(): PendingIntent = PendingIntent.getBroadcast(
-        applicationContext,
-        WorkoutReminderRequestCode,
-        Intent(applicationContext, WorkoutReminderReceiver::class.java),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
+    override fun overdue(now: ZonedDateTime): Instant? = alarm.overdue(now)
 }

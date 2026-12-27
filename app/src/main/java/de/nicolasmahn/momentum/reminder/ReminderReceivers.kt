@@ -30,7 +30,7 @@ class MoCheckInReceiver : BroadcastReceiver() {
 class ReminderRescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (!isReminderRescheduleAction(intent.action)) return
-        if (intent.action in AlarmDroppingActions) ReminderAlarms(context).forgetAll()
+        if (intent.action in AlarmDroppingActions) forgetReminderAlarms(context)
         context.reconcileEveryReminder()
     }
 }

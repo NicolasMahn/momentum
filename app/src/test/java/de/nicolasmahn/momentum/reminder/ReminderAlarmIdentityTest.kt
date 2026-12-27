@@ -26,6 +26,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -107,11 +108,19 @@ class ReminderAlarmIdentityTest {
         )
     }
 
-    @Test fun afterARestartNoAlarmIsStillToRing() {
+    /** A stopped app loses its alarms, so nothing waits for one that will never ring. */
+    @Test fun anAlarmThePhoneDroppedIsSetAgain() {
         val now = ZonedDateTime.now()
-        ReminderAlarms(context).set(MoCheckInAlarmKey, now.minusMinutes(1).toInstant().toEpochMilli(), PendingIntent.getBroadcast(context, 1, Intent("x"), PendingIntent.FLAG_IMMUTABLE))
-        ReminderRescheduleReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
-        assertNull(ReminderAlarms(context).overdue(MoCheckInAlarmKey, now))
+        val alarm = ReminderAlarm(context, "test", 1, Intent("test"))
+        alarm.set(now.minusMinutes(1).toInstant().toEpochMilli())
+        assertNotNull(alarm.overdue(now))
+
+        PendingIntent.getBroadcast(context, 1, Intent("test"), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE).cancel()
+        assertNull(alarm.overdue(now))
+
+        alarm.set(now.minusMinutes(1).toInstant().toEpochMilli())
+        ReminderRescheduleReceiver().onReceive(context, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+        assertNull(alarm.overdue(now))
     }
 
     /** The intent of a checklist's alarm exactly as the version before this block built it. */

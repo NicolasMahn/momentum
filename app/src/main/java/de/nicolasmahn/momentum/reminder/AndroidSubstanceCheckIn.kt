@@ -82,7 +82,6 @@ internal class AndroidSubstanceCheckInGateway(
 ) : SubstanceCheckInGateway {
     private val applicationContext = context.applicationContext
     private val alarmManager = applicationContext.getSystemService(AlarmManager::class.java)
-    private val alarms = ReminderAlarms(applicationContext)
 
     override fun schedule(at: CheckpointTime, earliestDate: LocalDate?, fallbackAlarmTime: ReminderTime, fixedBedtime: ReminderTime?): Boolean = runCatching {
         val current = now()
@@ -92,21 +91,21 @@ internal class AndroidSubstanceCheckInGateway(
                 nextCheckpointReminderInstant(searchFrom, at, fallbackAlarmTime, fixedBedtime, nextSystemAlarm, earliestDate ?: from.toLocalDate())
             }
         }
-        if (isStillToRing(alarms.overdue(SubstanceCheckInAlarmKey, current), current, nextAfter)) return true
+        if (isStillToRing(alarm().overdue(current), current, nextAfter)) return true
         val instant = nextAfter(current) ?: return false
-        alarms.set(SubstanceCheckInAlarmKey, instant.toEpochMilli(), alarm())
+        alarm().set(instant.toEpochMilli())
     }.isSuccess
 
     override fun cancel() {
-        alarms.cancel(SubstanceCheckInAlarmKey, alarm())
+        alarm().cancel()
         NotificationManagerCompat.from(applicationContext).cancel(SubstanceCheckInNotification.NotificationId)
     }
 
-    private fun alarm(): PendingIntent = PendingIntent.getBroadcast(
+    private fun alarm() = ReminderAlarm(
         applicationContext,
+        SubstanceCheckInAlarmKey,
         SubstanceCheckInRequestCode,
         Intent(applicationContext, SubstanceCheckInReceiver::class.java),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 }
 
