@@ -18,6 +18,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.format.formatMetricNumber
+import de.nicolasmahn.momentum.core.format.parseMetricNumber
 import de.nicolasmahn.momentum.core.locale.currentLocale
 import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.text.pluralText
@@ -330,10 +333,14 @@ private fun SetPage(
                     style = MaterialTheme.typography.bodyLarge,
                     color = quiet,
                 )
-                if (increaseWeight) GymInfoPill(
-                    text = stringResource(R.string.activity_gym_increase_weight),
-                    containerColor = IncreaseWeightAccent.containerColor,
-                    contentColor = IncreaseWeightAccent.contentColor,
+                val before = (last.getOrNull(index) ?: last.last()).weightKg
+                if (increaseWeight && before != null && stepKg != null) IncreaseWeight(
+                    before = before,
+                    step = stepKg,
+                    current = parseMetricNumber(set.weightText),
+                    unit = weightUnit,
+                    onIncrease = { onWeight(formatMetricNumber(it, locale)) },
+                    testTag = "workout_${exercise.id}_increase",
                 )
             }
         }
@@ -493,6 +500,31 @@ private fun NumberEntry(
             )
         }
         if (onStep != null) StepButton(1)
+    }
+}
+
+/**
+ * The next weight, offered beside the last one: a tap loads it. Once the set holds more than last
+ * time, the same place says so with that weight and nothing is left to press.
+ */
+@Composable
+private fun IncreaseWeight(before: Double, step: Double, current: Double?, unit: String, onIncrease: (Double) -> Unit, testTag: String) {
+    val locale = currentLocale()
+    val raised = current != null && current > before
+    val weight = stringResource(R.string.activity_gym_weight, formatMetricNumber(if (raised) current else before + step, locale), unit)
+    val spoken = stringResource(R.string.activity_gym_increase_weight, weight)
+    MomentumButton(
+        onClick = { onIncrease(before + step) },
+        colors = IncreaseWeightColors,
+        enabled = !raised,
+        raised = !raised,
+        testTag = testTag,
+        faceModifier = if (raised) Modifier else Modifier.semantics { contentDescription = spoken },
+        contentPadding = PaddingValues(horizontal = 14.dp),
+    ) {
+        Icon(if (raised) Icons.Rounded.Check else Icons.Rounded.ArrowUpward, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(6.dp))
+        MomentumButtonLabel(stringResource(R.string.activity_gym_weight_now, weight))
     }
 }
 

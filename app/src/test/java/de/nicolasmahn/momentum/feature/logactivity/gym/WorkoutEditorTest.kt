@@ -10,6 +10,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -127,6 +129,21 @@ class WorkoutEditorTest {
         assertEquals(2, writes)
         click("finish_workout")
         assertFinishedWith(sets = 6)
+    }
+
+    /** Once the plan's reps were reached, the next weight is one tap away for every open set, and nothing is raised without it. */
+    @Test
+    fun aReachedTargetOffersTheNextWeight() {
+        show(listOf(workout("2026-10-07", "ex_hang", *Array(3) { LoggedSet(25.0, 8.0) })), exercises = listOf(hang))
+        assertEquals("25", input("workout_ex_hang_weight_0"))
+        click("workout_ex_hang_increase")
+        assertEquals(0, writes)
+        compose.onNodeWithTag("workout_ex_hang_increase").assertIsNotEnabled()
+        click("workout_ex_hang_weight_down")
+        compose.onNodeWithTag("workout_ex_hang_increase").assertIsEnabled()
+        click("workout_ex_hang_increase")
+        click("workout_exercise_done")
+        assertEquals(List(3) { LoggedSet(27.5, 8.0) }, storedSets("ex_hang"))
     }
 
     /** The next exercise's button stands where the last one's was, so the second tap of a double tap records nothing. */

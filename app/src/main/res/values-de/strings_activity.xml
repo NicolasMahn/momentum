@@ -86,7 +86,10 @@
     <string name="activity_gym_weight_more">Mehr Gewicht</string>
     <string name="activity_gym_reps_less">Weniger Wiederholungen</string>
     <string name="activity_gym_reps_more">Mehr Wiederholungen</string>
-    <string name="activity_gym_increase_weight">Gewicht erhöhen</string>
+    <!-- Beside "Last 70 kg × 10", once the plan's reps were reached: the weight to go on with. %s: for example "72.5 kg". -->
+    <string name="activity_gym_weight_now">Jetzt %s</string>
+    <!-- What TalkBack says for that button. -->
+    <string name="activity_gym_increase_weight">Gewicht auf %s erhöhen</string>
     <!-- %s: the step in kilograms, for example "2.5". -->
     <string name="activity_gym_weight">%1$s %2$s</string>
     <string name="activity_gym_weight_field">kg</string>
