@@ -44,7 +44,6 @@
     <string name="settings_error_features">Couldn\'t apply feature settings</string>
     <string name="settings_error_open_notifications">Couldn\'t open notification settings</string>
     <string name="settings_error_notifications_off">Notifications are off</string>
-    <string name="settings_error_precise_timing_off">Precise timing is off</string>
     <string name="settings_error_open_precise_timing">Couldn\'t open precise timing settings</string>
     <!-- The bar of a view's page when its settings could not be stored. -->
     <string name="settings_error_view">Couldn\'t save. Try again.</string>
@@ -66,7 +65,7 @@
     <string name="settings_allow_notifications">Allow notifications</string>
     <string name="settings_allow_notifications_note">Needs notifications. Without this no reminder can reach you.</string>
     <string name="settings_precise_timing">Precise timing</string>
-    <string name="settings_precise_timing_note">Needs precise timing. Reminders may arrive late or not at all.</string>
+    <string name="settings_precise_timing_note">Reminders can arrive up to an hour late without it.</string>
     <!-- Spoken for a time button. %1$s: what the time belongs to, e.g. "Workout reminder"; %2$s: a time of day, e.g. "19:30" -->
     <string name="settings_time_at">%1$s at %2$s</string>
     <string name="settings_time_hour">Hour</string>
@@ -77,7 +76,6 @@
     <string name="settings_show_feature_on_home">Show %1$s on Home</string>
     <!-- %1$s: feature name, e.g. "Reading" -->
     <string name="settings_turn_feature_on">Turn %1$s on to use this reminder</string>
-    <string name="settings_needs_precise_timing">Needs precise timing</string>
     <string name="settings_needs_notifications">Needs notifications</string>
     <!-- Sends a reminder now, as it would arrive at its time, so it can be tried out. -->
     <string name="settings_send_test">Send a test</string>

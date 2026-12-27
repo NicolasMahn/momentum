@@ -62,6 +62,18 @@ class ReminderAlarmIdentityTest {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
     }
 
+    /** Without exact alarms a reminder still rings, when Android finds the moment for it. */
+    @Test fun aReminderNeedsNoExactAlarmsAndUsesThemWhereAllowed() {
+        val windowAndroidChooses = -1L
+        fun window(exactAllowed: Boolean): Long {
+            ShadowAlarmManager.setCanScheduleExactAlarms(exactAllowed)
+            assertTrue(AndroidChecklistReminderGateway(context).schedule(plantsSlot, null, ReminderTime(7, 0), null))
+            return shadowOf(alarms).scheduledAlarms.single().windowLengthMs
+        }
+        assertEquals(windowAndroidChooses, window(exactAllowed = false))
+        assertEquals(0L, window(exactAllowed = true))
+    }
+
     /** The intent of a checklist's alarm exactly as the version before this block built it. */
     private fun alarmIntentSetBefore() = Intent(context, ChecklistReminderReceiver::class.java).apply {
         action = "de.nicolasmahn.momentum.action.CHECKLIST_REMINDER"

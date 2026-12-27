@@ -99,8 +99,6 @@ internal class AndroidChecklistReminderGateway(
     private val applicationContext = context.applicationContext
     private val alarmManager = applicationContext.getSystemService(AlarmManager::class.java)
 
-    override fun canScheduleExact(): Boolean = canScheduleExactReminders(applicationContext)
-
     override fun shown(): Set<String> = runCatching {
         applicationContext.getSystemService(NotificationManager::class.java).activeNotifications
             .filter { it.id == ChecklistReminderRequestCode }
@@ -118,7 +116,7 @@ internal class AndroidChecklistReminderGateway(
         val at = nextReminderOnOrAfterHabitDate(current, earliestDate) { searchFrom ->
             nextCheckpointReminderInstant(searchFrom, slot.at, fallbackAlarmTime, fixedBedtime, nextSystemAlarm, earliestDate ?: current.toLocalDate())
         } ?: return false
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), alarm(slot.key, slot))
+        alarmManager.setReminder(applicationContext, at.toEpochMilli(), alarm(slot.key, slot))
     }.isSuccess
 
     override fun cancel(key: String) {

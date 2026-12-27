@@ -45,8 +45,6 @@
     <string name="setup_saved">Gespeichert</string>
     <string name="setup_more">Noch etwas erfassen</string>
     <string name="setup_home">Zur Startseite</string>
-    <string name="setup_ask_notifications_title">Darf Mo dich erinnern?</string>
-    <string name="setup_ask_alarms_title">Schalte noch „Wecker und Erinnerungen“ ein</string>
-    <string name="setup_ask_alarms_allow">Erinnerungen erlauben</string>
+    <string name="setup_ask_notifications">Darf Mo dich erinnern?</string>
     <string name="setup_ask_later">Nicht jetzt</string>
 </resources>

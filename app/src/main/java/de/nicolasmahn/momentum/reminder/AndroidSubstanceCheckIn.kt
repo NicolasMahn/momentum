@@ -83,15 +83,13 @@ internal class AndroidSubstanceCheckInGateway(
     private val applicationContext = context.applicationContext
     private val alarmManager = applicationContext.getSystemService(AlarmManager::class.java)
 
-    override fun canScheduleExact(): Boolean = canScheduleExactReminders(applicationContext)
-
     override fun schedule(at: CheckpointTime, earliestDate: LocalDate?, fallbackAlarmTime: ReminderTime, fixedBedtime: ReminderTime?): Boolean = runCatching {
         val current = now()
         val nextSystemAlarm = alarmManager.nextAlarmClock?.triggerTime
         val instant = nextReminderOnOrAfterHabitDate(current, earliestDate) { searchFrom ->
             nextCheckpointReminderInstant(searchFrom, at, fallbackAlarmTime, fixedBedtime, nextSystemAlarm, earliestDate ?: current.toLocalDate())
         } ?: return false
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, instant.toEpochMilli(), alarm())
+        alarmManager.setReminder(applicationContext, instant.toEpochMilli(), alarm())
     }.isSuccess
 
     override fun cancel() {

@@ -36,7 +36,6 @@ import java.time.LocalDate
 internal abstract class LoggedViewCommands<C : LoggedView, E, D : DayChange>(
     private val repository: TrackerRepository,
     private val reconcile: (AppState) -> Boolean,
-    private val exactAlarmsAllowed: () -> Boolean,
     private val refresh: () -> Unit,
     private val stored: (AppState) -> Unit,
     private val hidden: () -> Set<String>,
@@ -104,7 +103,7 @@ internal abstract class LoggedViewCommands<C : LoggedView, E, D : DayChange>(
      * store could not write or the records had changed, is still there and is said to be.
      */
     private fun settled(updated: AppState, needsAnAlarm: Boolean, holdsTheWrite: (AppState) -> Boolean, takenBack: (AppState) -> AppState): ViewWrite = when {
-        repository.settle(updated, needsAnAlarm, reconcile, exactAlarmsAllowed, refresh, takenBack) -> ViewWrite.Stored
+        repository.settle(updated, needsAnAlarm, reconcile, refresh, takenBack) -> ViewWrite.Stored
         holdsTheWrite(repository.load()) -> ViewWrite.StoredWithoutAlarm
         else -> ViewWrite.NotStored
     }

@@ -1,6 +1,5 @@
 package de.nicolasmahn.momentum.app
 
-import android.app.Activity
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
@@ -72,27 +71,24 @@ class NewInstallationStartTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Before
-    fun phoneAllowsReminders() = phoneAllows(notifications = true, alarms = true)
+    fun allowNotifications() = phoneAllowsNotifications(true)
 
-    private fun phoneAllows(notifications: Boolean, alarms: Boolean) {
-        shadowOf(context.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(notifications)
-        ShadowAlarmManager.setCanScheduleExactAlarms(alarms)
+    private fun phoneAllowsNotifications(allowed: Boolean) {
+        shadowOf(context.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(allowed)
+        // As Android 14 leaves a new installation, whatever the person answers.
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
     }
 
     @Test
-    fun anExampleAsksForBothPermissionsBeforeHome() {
-        phoneAllows(notifications = false, alarms = false)
+    fun anExampleAsksForNotificationsBeforeHomeAndNothingElse() {
+        phoneAllowsNotifications(false)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             click("example_Jonas")
             click("example_create")
             compose.onNodeWithTag("home_settings").assertDoesNotExist()
-            compose.onNodeWithText(context.getString(R.string.setup_ask_notifications_title)).assertExists()
+            compose.onNodeWithTag("notification_ask").assertExists()
 
-            phoneAllows(notifications = true, alarms = false)
-            returnToApp(scenario)
-            compose.onNodeWithText(context.getString(R.string.setup_ask_alarms_title)).assertExists()
-
-            phoneAllows(notifications = true, alarms = true)
+            phoneAllowsNotifications(true)
             returnToApp(scenario)
             compose.onNodeWithTag("home_settings").assertExists()
             assertTrue(shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.isNotEmpty())
@@ -101,17 +97,17 @@ class NewInstallationStartTest {
 
     @Test
     fun theQuestionBeforeHomeOutlivesAClosedAppAndNotNowEndsIt() {
-        phoneAllows(notifications = false, alarms = false)
+        phoneAllowsNotifications(false)
         ActivityScenario.launch(MainActivity::class.java).use {
             click("start_scratch")
             scrollAndClick("settings_time_new")
             click("time_setup_create")
             click("setup_home")
-            compose.onNodeWithTag("reminder_access").assertExists()
+            compose.onNodeWithTag("notification_ask").assertExists()
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
-            click("reminder_access_later")
+            click("notification_ask_later")
             compose.onNodeWithTag("home_settings").assertExists()
         }
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -122,7 +118,7 @@ class NewInstallationStartTest {
 
     @Test
     fun anInstallationPastItsSetupIsNotAsked() {
-        phoneAllows(notifications = false, alarms = false)
+        phoneAllowsNotifications(false)
         FirstStartLocal(context).answer()
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
@@ -131,27 +127,19 @@ class NewInstallationStartTest {
     }
 
     @Test
-    fun dismissingThePhonesDialogLeadsHome() = assertAnswerLeadsHome(notifications = false) { activity ->
-        val asked = requireNotNull(shadowOf(activity).lastRequestedPermission)
-        // The phone's dialog is itself the first activity started.
-        shadowOf(activity).nextStartedActivityForResult
-        activity.activityResultRegistry.dispatchResult(asked.requestCode, false)
-        assertNull(shadowOf(activity).nextStartedActivityForResult)
-    }
-
-    @Test
-    fun returningWithAlarmsStillOffLeadsHome() = assertAnswerLeadsHome(notifications = true) { activity ->
-        val opened = requireNotNull(shadowOf(activity).nextStartedActivityForResult)
-        activity.activityResultRegistry.dispatchResult(opened.requestCode, Activity.RESULT_CANCELED, null)
-    }
-
-    private fun assertAnswerLeadsHome(notifications: Boolean, answer: (MainActivity) -> Unit) {
-        phoneAllows(notifications = notifications, alarms = false)
+    fun dismissingThePhonesDialogLeadsHome() {
+        phoneAllowsNotifications(false)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             click("example_Jonas")
             click("example_create")
-            click("reminder_access_allow")
-            scenario.onActivity(answer)
+            click("notification_ask_allow")
+            scenario.onActivity { activity ->
+                val asked = requireNotNull(shadowOf(activity).lastRequestedPermission)
+                // The phone's dialog is itself the first activity started.
+                shadowOf(activity).nextStartedActivityForResult
+                activity.activityResultRegistry.dispatchResult(asked.requestCode, false)
+                assertNull(shadowOf(activity).nextStartedActivityForResult)
+            }
             compose.waitForIdle()
             compose.onNodeWithTag("home_settings").assertExists()
         }

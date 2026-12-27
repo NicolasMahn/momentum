@@ -50,8 +50,7 @@ import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.acts.MoScene
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import de.nicolasmahn.momentum.feature.settings.FirstStart
-import de.nicolasmahn.momentum.feature.settings.ReminderAccessPage
-import de.nicolasmahn.momentum.feature.settings.ReminderAccessStep
+import de.nicolasmahn.momentum.feature.settings.NotificationAskPage
 
 internal val moSpecimens: List<GallerySpecimen> = listOf(
     GallerySpecimen("Mo's friends and their example setups") {
@@ -59,12 +58,8 @@ internal val moSpecimens: List<GallerySpecimen> = listOf(
             FirstStart(onRestore = {}, onChooseExample = {}, offerActivity = true, onScratch = {})
         }
     },
-    GallerySpecimen("Setup asks for what reminders need (either button for the next)") {
-        ScreenFrame(height = 720.dp) {
-            var step by remember { mutableStateOf(ReminderAccessStep.Notifications) }
-            val next = { step = ReminderAccessStep.entries[(step.ordinal + 1) % ReminderAccessStep.entries.size] }
-            ReminderAccessPage(step, onAllow = next, onLater = next)
-        }
+    GallerySpecimen("Setup asks for notifications before Home") {
+        ScreenFrame(height = 720.dp) { NotificationAskPage(onAllow = {}, onLater = {}) }
     },
     GallerySpecimen("Mo event, a special moment takes over Home (tap Continue for the next)") {
         ScreenFrame(height = 720.dp) {

@@ -27,7 +27,6 @@ internal class AndroidWorkoutReminderScheduler(
             alarmGateway.cancel()
             return@runCatching
         }
-        if (!alarmGateway.canScheduleExact()) return false
 
         val currentTime = now()
         val instant = nextReminderOnOrAfterHabitDate(currentTime, earliestLocalDate) { searchFrom ->
@@ -38,16 +37,14 @@ internal class AndroidWorkoutReminderScheduler(
                 earliestLocalDate = earliestLocalDate ?: currentTime.toLocalDate(),
             )
         } ?: return false
-        alarmGateway.setExact(instant.toEpochMilli())
+        alarmGateway.setAlarm(instant.toEpochMilli())
     }.isSuccess
 }
 
 internal interface WorkoutReminderAlarmGateway {
-    fun canScheduleExact(): Boolean
-
     fun cancel()
 
-    fun setExact(triggerAtMillis: Long)
+    fun setAlarm(triggerAtMillis: Long)
 }
 
 private class AndroidWorkoutReminderAlarmGateway(
@@ -56,18 +53,12 @@ private class AndroidWorkoutReminderAlarmGateway(
     private val applicationContext = context.applicationContext
     private val alarmManager = applicationContext.getSystemService(AlarmManager::class.java)
 
-    override fun canScheduleExact(): Boolean = canScheduleExactReminders(applicationContext)
-
     override fun cancel() {
         alarmManager.cancel(reminderPendingIntent())
     }
 
-    override fun setExact(triggerAtMillis: Long) {
-        alarmManager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            triggerAtMillis,
-            reminderPendingIntent(),
-        )
+    override fun setAlarm(triggerAtMillis: Long) {
+        alarmManager.setReminder(applicationContext, triggerAtMillis, reminderPendingIntent())
     }
 
     private fun reminderPendingIntent(): PendingIntent = PendingIntent.getBroadcast(

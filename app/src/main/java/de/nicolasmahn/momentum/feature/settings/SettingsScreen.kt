@@ -158,7 +158,6 @@ import java.util.Locale
 internal fun SettingsScreen(
     settings: ReminderSettings,
     onSettingsChange: (ReminderSettings) -> Boolean,
-    onReminderAccessGranted: () -> Unit,
     todayKey: String,
     trackerModules: TrackerModules,
     onActivitySave: (edits: List<ActivityEdit>) -> ViewWrite,
@@ -209,13 +208,7 @@ internal fun SettingsScreen(
     var pendingNotificationSettings by rememberSaveable(stateSaver = ReminderSettingsSaver) {
         mutableStateOf<ReminderSettings?>(null)
     }
-    var pendingExactAlarmSettings by rememberSaveable(stateSaver = ReminderSettingsSaver) {
-        mutableStateOf<ReminderSettings?>(null)
-    }
     var pendingNotificationVisibility by rememberSaveable(stateSaver = FeatureVisibilitySettingsSaver) {
-        mutableStateOf<FeatureVisibilitySettings?>(null)
-    }
-    var pendingExactAlarmVisibility by rememberSaveable(stateSaver = FeatureVisibilitySettingsSaver) {
         mutableStateOf<FeatureVisibilitySettings?>(null)
     }
     val trackerReminderFlow = rememberSaveable(saver = TrackerReminderFlow.Saver) { TrackerReminderFlow() }
@@ -241,11 +234,8 @@ internal fun SettingsScreen(
     }
 
     fun refreshAccess() {
-        val hadAccess = notificationsAllowed && exactAlarmAllowed
         notificationsAllowed = notificationsEnabled(context)
         exactAlarmAllowed = canScheduleExactReminders(context)
-        // Gaining access can wake existing alarms. A draft has no settings change to save.
-        if (creatingTracker && !hadAccess && notificationsAllowed && exactAlarmAllowed) onReminderAccessGranted()
     }
 
     // Both permissions can be changed in system settings while this screen is only stopped, so the
@@ -313,7 +303,7 @@ internal fun SettingsScreen(
         when (effect) {
             is TrackerVisibilityEffect.RequestAccess -> trackerAccessRequest = effect.requirement
             is TrackerVisibilityEffect.Changed -> errorRes = if (effect.stored) null else R.string.settings_error_features
-            is TrackerVisibilityEffect.Refused -> errorRes = if (canScheduleExactReminders(context)) R.string.settings_error_notifications_off else R.string.settings_error_precise_timing_off
+            is TrackerVisibilityEffect.Refused -> errorRes = R.string.settings_error_notifications_off
             is TrackerVisibilityEffect.Unavailable -> errorRes = R.string.settings_error_features
             TrackerVisibilityEffect.None -> Unit
         }
@@ -340,11 +330,11 @@ internal fun SettingsScreen(
     ) { granted ->
         refreshAccess()
         if (trackerReminderFlow.pending?.waitingFor == ReminderAccessRequirement.Notifications) {
-            applyTrackerEffect(trackerReminderFlow.answer(canScheduleExactReminders(context), granted, trackerModules))
+            applyTrackerEffect(trackerReminderFlow.answer(granted, trackerModules))
             return@rememberLauncherForActivityResult
         }
         if (trackerVisibilityFlow.pending?.waitingFor == ReminderAccessRequirement.Notifications) {
-            applyTrackerVisibilityEffect(trackerVisibilityFlow.answer(canScheduleExactReminders(context), granted, trackerModules))
+            applyTrackerVisibilityEffect(trackerVisibilityFlow.answer(granted, trackerModules))
             return@rememberLauncherForActivityResult
         }
         val pendingSettings = pendingNotificationSettings
@@ -379,86 +369,21 @@ internal fun SettingsScreen(
 
     val exactAlarmAccessLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
-    ) {
-        refreshAccess()
-        if (trackerReminderFlow.pending?.waitingFor == ReminderAccessRequirement.ExactAlarm) {
-            applyTrackerEffect(trackerReminderFlow.answer(canScheduleExactReminders(context), notificationsEnabled(context), trackerModules))
-            return@rememberLauncherForActivityResult
-        }
-        if (trackerVisibilityFlow.pending?.waitingFor == ReminderAccessRequirement.ExactAlarm) {
-            applyTrackerVisibilityEffect(trackerVisibilityFlow.answer(canScheduleExactReminders(context), notificationsEnabled(context), trackerModules))
-            return@rememberLauncherForActivityResult
-        }
-        val pendingSettings = pendingExactAlarmSettings
-        val pendingVisibility = pendingExactAlarmVisibility
-        pendingExactAlarmSettings = null
-        pendingExactAlarmVisibility = null
-        if (creatingTracker || pendingSettings != null || pendingVisibility != null) {
-            when (
-                reminderAccessAfterExactAlarm(
-                    granted = canScheduleExactReminders(context),
-                    notificationsAllowed = notificationsEnabled(context),
-                )
-            ) {
-                ReminderAccessRequirement.Ready -> {
-                    pendingSettings?.let(::persist)
-                    pendingVisibility?.let(::persistVisibility)
-                }
-                ReminderAccessRequirement.Notifications -> {
-                    pendingNotificationSettings = pendingSettings
-                    pendingNotificationVisibility = pendingVisibility
-                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-                ReminderAccessRequirement.Stop -> if (!creatingTracker) errorRes = R.string.settings_error_precise_timing_off
-                else -> error("Unexpected exact alarm permission step")
-            }
-        }
-        if (activityPageSave != null) {
-            when (activityPageSave.exactAlarmAnswered(canScheduleExactReminders(context), notificationsEnabled(context), settings, ::persist)) {
-                BuiltInViewSaveStep.AskNotifications -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                BuiltInViewSaveStep.ReminderRefused -> errorRes = R.string.settings_error_precise_timing_off
-                BuiltInViewSaveStep.Close -> onClosePage()
-                else -> Unit
-            }
-            return@rememberLauncherForActivityResult
-        }
-        when (
-            featureDraft?.exactAlarmAnswered(
-                granted = canScheduleExactReminders(context),
-                notificationsAllowed = notificationsEnabled(context),
-                stored = settings,
-                store = ::persist,
-            )
-        ) {
-            FeatureSaveStep.AskNotifications -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            FeatureSaveStep.Refused -> errorRes = R.string.settings_error_precise_timing_off
-            FeatureSaveStep.Stored -> onClosePage()
-            // Not stored, storing said so itself; and no Save may have waited at all.
-            else -> Unit
-        }
-    }
+    ) { refreshAccess() }
 
     LaunchedEffect(trackerAccessRequest) {
-        val access = trackerAccessRequest ?: return@LaunchedEffect
+        if (trackerAccessRequest == null) return@LaunchedEffect
         trackerAccessRequest = null
-        val opened = runCatching {
-            if (access == ReminderAccessRequirement.Notifications) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            else exactAlarmAccessLauncher.launch(exactAlarmAccessIntent(context))
-        }.isSuccess
-        if (!opened) {
+        if (runCatching { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }.isFailure) {
             trackerReminderFlow.cancel()
             trackerVisibilityFlow.cancel()
-            errorRes = if (access == ReminderAccessRequirement.Notifications) R.string.settings_error_open_notifications else R.string.settings_error_open_precise_timing
+            errorRes = R.string.settings_error_open_notifications
         }
     }
 
     fun requestNotificationAccess() {
         when (notificationAccessAction(Build.VERSION.SDK_INT, notificationsEnabled(context))) {
             NotificationAccessAction.RequestPermission -> {
-                // Carrying the current settings makes the grant reschedule whatever is already on.
-                // Without precise timing nothing can be scheduled yet, and its own row says so:
-                // allowing that reschedules instead.
-                pendingNotificationSettings = settings.takeIf { !creatingTracker && canScheduleExactReminders(context) }
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             NotificationAccessAction.OpenSystemSettings -> openNotificationSettings()
@@ -488,19 +413,12 @@ internal fun SettingsScreen(
     fun sendTest(test: TestReminder) = sendTestCommand { context.sendTestReminder(test) }
 
     fun requestExactAlarmAccess() {
-        pendingExactAlarmSettings = settings.takeUnless { creatingTracker }
-        val launched = runCatching {
-            exactAlarmAccessLauncher.launch(exactAlarmAccessIntent(context))
-        }.isSuccess
-        if (!launched) {
-            pendingExactAlarmSettings = null
-            errorRes = R.string.settings_error_open_precise_timing
-        }
+        val launched = runCatching { exactAlarmAccessLauncher.launch(exactAlarmAccessIntent(context)) }.isSuccess
+        errorRes = if (launched) null else R.string.settings_error_open_precise_timing
     }
 
     fun requestAccessFor(dependency: ReminderDependency) {
         when (dependency) {
-            ReminderDependency.PreciseTiming -> requestExactAlarmAccess()
             ReminderDependency.Notifications -> requestNotificationAccess()
             ReminderDependency.Hidden, ReminderDependency.Ready -> Unit
         }
@@ -512,7 +430,6 @@ internal fun SettingsScreen(
                 enabled = settingsChangeNeedsPlatformAccess(settings, updated) ||
                     ((settings.fallbackAlarmTime != updated.fallbackAlarmTime || settings.fixedBedtime != updated.fixedBedtime) &&
                         trackerModules.views.any { it.visible && it.reminders.any { reminder -> reminder.enabled } }),
-                exactAlarmAllowed = canScheduleExactReminders(context),
                 notificationsAllowed = notificationsEnabled(context),
             )
         ) {
@@ -520,16 +437,6 @@ internal fun SettingsScreen(
             ReminderAccessRequirement.Notifications -> {
                 pendingNotificationSettings = updated
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            ReminderAccessRequirement.ExactAlarm -> {
-                pendingExactAlarmSettings = updated
-                val launched = runCatching {
-                    exactAlarmAccessLauncher.launch(exactAlarmAccessIntent(context))
-                }.isSuccess
-                if (!launched) {
-                    pendingExactAlarmSettings = null
-                    errorRes = R.string.settings_error_open_precise_timing
-                }
             }
             ReminderAccessRequirement.Stop -> Unit
         }
@@ -542,17 +449,8 @@ internal fun SettingsScreen(
      * Stored, the page has done its work and returns to the list, as every view's page does.
      */
     fun saveFeaturePage(draft: FeatureSettingsDraft) {
-        when (draft.save(settings, canScheduleExactReminders(context), notificationsEnabled(context), ::persist)) {
+        when (draft.save(settings, notificationsEnabled(context), ::persist)) {
             FeatureSaveStep.AskNotifications -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            FeatureSaveStep.AskExactAlarm -> {
-                val launched = runCatching {
-                    exactAlarmAccessLauncher.launch(exactAlarmAccessIntent(context))
-                }.isSuccess
-                if (!launched) {
-                    draft.notAsked()
-                    errorRes = R.string.settings_error_open_precise_timing
-                }
-            }
             FeatureSaveStep.Stored -> onClosePage()
             FeatureSaveStep.Failed, FeatureSaveStep.Refused -> Unit
         }
@@ -567,7 +465,6 @@ internal fun SettingsScreen(
     fun <E> saveActivityPage(save: BuiltInViewSave<*, E, *>, store: (edits: List<E>) -> ViewWrite) {
         val step = save.save(
             settings = settings,
-            exactAlarmAllowed = canScheduleExactReminders(context),
             notificationsAllowed = notificationsEnabled(context),
             // Alarm access belongs to the separate reminder write, not the configuration write.
             storeConfiguration = { edits ->
@@ -577,15 +474,6 @@ internal fun SettingsScreen(
         )
         when (step) {
             BuiltInViewSaveStep.AskNotifications -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            BuiltInViewSaveStep.AskExactAlarm -> {
-                val launched = runCatching {
-                    exactAlarmAccessLauncher.launch(exactAlarmAccessIntent(context))
-                }.isSuccess
-                if (!launched) {
-                    save.notAsked()
-                    errorRes = R.string.settings_error_open_precise_timing
-                }
-            }
             BuiltInViewSaveStep.Close -> onClosePage()
             // What went wrong is on the bar already, said by whichever store failed.
             BuiltInViewSaveStep.ConfigurationFailed, BuiltInViewSaveStep.ReminderFailed, BuiltInViewSaveStep.ReminderRefused, BuiltInViewSaveStep.Stay -> Unit
@@ -596,7 +484,6 @@ internal fun SettingsScreen(
         when (
             reminderAccessRequirement(
                 enabled = resumesReminder,
-                exactAlarmAllowed = canScheduleExactReminders(context),
                 notificationsAllowed = notificationsEnabled(context),
             )
         ) {
@@ -604,16 +491,6 @@ internal fun SettingsScreen(
             ReminderAccessRequirement.Notifications -> {
                 pendingNotificationVisibility = updated
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            ReminderAccessRequirement.ExactAlarm -> {
-                pendingExactAlarmVisibility = updated
-                val launched = runCatching {
-                    exactAlarmAccessLauncher.launch(exactAlarmAccessIntent(context))
-                }.isSuccess
-                if (!launched) {
-                    pendingExactAlarmVisibility = null
-                    errorRes = R.string.settings_error_open_precise_timing
-                }
             }
             ReminderAccessRequirement.Stop -> Unit
         }
@@ -628,7 +505,6 @@ internal fun SettingsScreen(
 
     fun dependencyOf(feature: DashboardFeature): ReminderDependency = reminderDependency(
         featureVisible = creatingTracker || featureVisibility.isVisible(feature),
-        exactAlarmAllowed = exactAlarmAllowed,
         notificationsAllowed = notificationsAllowed,
     )
 
@@ -688,7 +564,7 @@ internal fun SettingsScreen(
         selected = page?.let { it.trackerRef == view.ref },
         onVisibleChange = { visible ->
             trackerReminderFlow.cancel()
-            applyTrackerVisibilityEffect(trackerVisibilityFlow.change(view, visible, canScheduleExactReminders(context), notificationsEnabled(context)))
+            applyTrackerVisibilityEffect(trackerVisibilityFlow.change(view, visible, notificationsEnabled(context)))
         },
         onOpen = { open(SettingsPage.Tracker(view.ref), match) },
         showSwitch = showHomeSwitch(match),
@@ -853,10 +729,9 @@ internal fun SettingsScreen(
                     summary = detail ?: when {
                         enabled == 0 -> remindersOnSummary(0)
                         !notificationsAllowed -> stringResource(R.string.settings_needs_notifications)
-                        !exactAlarmAllowed -> stringResource(R.string.settings_needs_precise_timing)
                         else -> remindersOnSummary(enabled)
                     },
-                    summaryIsWarning = detail == null && trackerReminders > 0 && (!notificationsAllowed || !exactAlarmAllowed),
+                    summaryIsWarning = detail == null && trackerReminders > 0 && !notificationsAllowed,
                     onClick = openPage,
                     selected = showing(SettingsPage.Reminders),
                     testTag = "settings_open_reminders",
@@ -998,7 +873,6 @@ internal fun SettingsScreen(
             )
         }
 
-        val remindersAllowed = exactAlarmAllowed && notificationsAllowed
         val trackerHost = TrackerSettingsHost(
             opensOn = start.tab,
             exampleEntry = exampleEntry,
@@ -1012,7 +886,7 @@ internal fun SettingsScreen(
             onCreated = onCreated,
             message = errorRes?.let { stringResource(it) },
             modifier = modifier.fillMaxSize(),
-            remindersAllowed = remindersAllowed,
+            remindersAllowed = notificationsAllowed,
             reminderRow = { row, onChange ->
                 FeatureReminder(
                     label = stringResource(R.string.checklist_settings_reminder),
@@ -1020,7 +894,6 @@ internal fun SettingsScreen(
                     onCheckedChange = onChange,
                     dependency = reminderDependency(
                         featureVisible = creatingTracker || trackerModules.view(row.target.view)?.visible != false,
-                        exactAlarmAllowed = exactAlarmAllowed,
                         notificationsAllowed = notificationsAllowed,
                     ),
                     featureLabel = row.label,
@@ -1033,7 +906,7 @@ internal fun SettingsScreen(
             sendTest = ::sendTestCommand,
             saveWithAccess = { target, saveOrdinary, saveAll ->
                 trackerVisibilityFlow.cancel()
-                val result = trackerReminderFlow.start(target, canScheduleExactReminders(context), notificationsEnabled(context), saveOrdinary, saveAll)
+                val result = trackerReminderFlow.start(target, notificationsEnabled(context), saveOrdinary, saveAll)
                 (result.effect as? TrackerReminderEffect.RequestAccess)?.let(::applyTrackerEffect)
                 result.write
             },
@@ -1091,7 +964,7 @@ internal fun SettingsScreen(
                 activityConfiguration, onActivitySave, { activate(DashboardFeature.Activity, ActivityTrackerRef) },
                 leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
                 today = today, named = activityNamedIds, modifier = modifier,
-                reminderSettings = settings, remindersAllowed = remindersAllowed,
+                reminderSettings = settings, remindersAllowed = notificationsAllowed,
                 saveReminder = onSettingsChange, reminderRow = workoutReminder,
                 onApplyExample = examplePreview?.takeIf { exampleEntry == ActivityTrackerRef }?.let { preview ->
                     { preview.onChange(preview.state.copy(activity = it)) }
@@ -1100,7 +973,7 @@ internal fun SettingsScreen(
             page == SettingsPage.NewSubstances || exampleEntry == SubstancesTrackerRef -> SubstanceSetup(
                 substanceSettings, today, onSubstancesSave, { activate(DashboardFeature.Substances, SubstancesTrackerRef) },
                 leaveRequested, onLeaveAnswered, onUnsavedWorkChange,
-                bedtime = bedtime, remindersAllowed = remindersAllowed,
+                bedtime = bedtime, remindersAllowed = notificationsAllowed,
                 reminderRow = substanceReminder, modifier = modifier,
                 onApplyExample = examplePreview?.takeIf { exampleEntry == SubstancesTrackerRef }?.let { preview ->
                     { preview.onChange(preview.state.copy(substances = it)) }
@@ -1240,7 +1113,6 @@ internal fun SettingsScreen(
                             // Mo belongs to no feature, so hiding one can never take his check-in away.
                             dependency = reminderDependency(
                                 featureVisible = true,
-                                exactAlarmAllowed = exactAlarmAllowed,
                                 notificationsAllowed = notificationsAllowed,
                             ),
                             featureLabel = stringResource(R.string.settings_reminder_mo_feature),
@@ -1474,8 +1346,9 @@ private enum class TimePickerTarget {
 }
 
 /**
- * Everything the app as a whole needs before any reminder can arrive. It sits in one place so no
- * feature group has to explain a permission that is not its own.
+ * What reminders need from the phone as a whole: notifications, without which none arrives, and
+ * precise timing, without which they may arrive late. It sits in one place so no feature group has
+ * to explain a permission that is not its own.
  *
  * A permission that is already granted leaves the screen entirely: from then on it belongs to the
  * phone's own settings, and a row saying "allowed" is only noise between the reader and the things
@@ -1503,6 +1376,7 @@ private fun NotificationsGroup(
                 actionLabel = stringResource(R.string.settings_allow),
                 onAction = onRequestNotifications,
                 actionTestTag = "settings_allow_notifications",
+                noteColor = MaterialTheme.colorScheme.error,
             )
         }
 
@@ -1529,6 +1403,7 @@ private fun AppWideRow(
     actionLabel: String,
     onAction: () -> Unit,
     actionTestTag: String,
+    noteColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1551,8 +1426,7 @@ private fun AppWideRow(
                 testTag = actionTestTag,
             )
         }
-        // A row is here only while its permission is missing, so the sentence says so in error.
-        NoteText(text = note, testTag = noteTestTag, color = MaterialTheme.colorScheme.error)
+        NoteText(text = note, testTag = noteTestTag, color = noteColor)
     }
 }
 
@@ -1610,12 +1484,9 @@ private fun FeatureReminder(
             }
             Switch(
                 checked = checked,
-                // Switched on, it asks at once for notifications, the question the phone asks in
-                // place; precise timing opens the phone's settings, which is left to Save and the
-                // Reminders step, as is whatever was refused here.
                 onCheckedChange = { on ->
                     onCheckedChange(on)
-                    if (on && !accessAskedAbove && dependency != ReminderDependency.Ready) onRequestAccess(ReminderDependency.Notifications)
+                    if (on && !accessAskedAbove && dependency != ReminderDependency.Ready) onRequestAccess(dependency)
                 },
                 enabled = usable,
                 modifier = Modifier
@@ -1653,7 +1524,6 @@ private fun FeatureReminder(
                 NoteText(
                     text = when (dependency) {
                         ReminderDependency.Hidden -> stringResource(R.string.settings_turn_feature_on, featureLabel)
-                        ReminderDependency.PreciseTiming -> stringResource(R.string.settings_needs_precise_timing)
                         ReminderDependency.Notifications -> stringResource(R.string.settings_needs_notifications)
                         ReminderDependency.Ready -> ""
                     },

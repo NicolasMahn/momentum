@@ -54,11 +54,10 @@ class ActivityPageSaveTest {
     private fun ActivityPageSave.shown(day: LocalDate = today) = apply { configuration.follow(activity, day) }
 
     private fun ActivityPageSave.save(
-        exactAlarm: Boolean = true,
         notifications: Boolean = true,
         configurationStore: (List<ActivityEdit>) -> Boolean = storeConfiguration,
         reminderStore: (ReminderSettings) -> Boolean = storeReminder,
-    ) = save(reminders, exactAlarm, notifications, configurationStore, reminderStore)
+    ) = save(reminders, notifications, configurationStore, reminderStore)
 
     private fun restored(page: ActivityPageSave) = ActivityPageSave(
         requireNotNull(ActivitySettingsDraft.Saver.restore(requireNotNull(with(ActivitySettingsDraft.Saver) { SaverScopeStub.save(page.configuration) }))),
@@ -132,7 +131,7 @@ class ActivityPageSaveTest {
         page.configuration.edit(ActivityEdit.Rename("Scale"))
         page.configuration.edit(ActivityEdit.SetBankSize(2))
 
-        assertEquals(BuiltInViewSaveStep.Close, page.save(exactAlarm = false, notifications = false))
+        assertEquals(BuiltInViewSaveStep.Close, page.save(notifications = false))
         assertEquals(listOf("configuration"), calls)
         assertEquals("Scale", activity.label)
         assertEquals(2, activity.rewards.maxPasses.on(today))
@@ -187,14 +186,14 @@ class ActivityPageSaveTest {
         page.reminder.remind(true)
         page.configuration.edit(ActivityEdit.SetBankSize(2))
 
-        assertEquals(BuiltInViewSaveStep.AskExactAlarm, page.save(exactAlarm = false, notifications = false))
+        assertEquals(BuiltInViewSaveStep.AskNotifications, page.save(notifications = false))
         assertEquals(listOf("configuration"), calls)
         assertEquals(2, activity.rewards.maxPasses.on(today))
         assertFalse(page.shown().configuration.hasUnsavedWork)
         // While the phone is asked, the reminder is still to be stored, so leaving would lose it.
         assertTrue(page.hasUnsavedWork(reminders))
 
-        assertEquals(BuiltInViewSaveStep.ReminderRefused, page.exactAlarmAnswered(granted = false, notificationsAllowed = false, reminders, storeReminder))
+        assertEquals(BuiltInViewSaveStep.ReminderRefused, page.notificationsAnswered(granted = false, reminders, storeReminder))
         assertEquals(listOf("configuration"), calls)
         assertEquals(2, activity.rewards.maxPasses.on(today))
         assertFalse(reminders.workout.enabled)
@@ -219,13 +218,10 @@ class ActivityPageSaveTest {
         page.reminder.remind(true)
         page.configuration.edit(ActivityEdit.SetWhenAway(WhenAway.Due))
 
-        assertEquals(BuiltInViewSaveStep.AskExactAlarm, page.save(exactAlarm = false, notifications = false))
-        assertEquals(BuiltInViewSaveStep.AskNotifications, page.exactAlarmAnswered(granted = true, notificationsAllowed = false, reminders, storeReminder))
+        assertEquals(BuiltInViewSaveStep.AskNotifications, page.save(notifications = false))
         assertEquals(ReminderAccessRequirement.Notifications, page.reminder.waitingFor)
         assertFalse(reminders.workout.enabled)
         assertTrue(page.shown().hasUnsavedWork(reminders))
-        // No Save waits for exact alarms any more, so that answer is nobody's.
-        assertNull(page.exactAlarmAnswered(granted = true, notificationsAllowed = true, reminders, storeReminder))
 
         assertEquals(BuiltInViewSaveStep.Close, page.notificationsAnswered(granted = true, reminders, storeReminder))
         assertEquals(listOf("configuration", "reminder"), calls)
@@ -238,7 +234,7 @@ class ActivityPageSaveTest {
         reminders = reminders.copy(workout = reminders.workout.copy(enabled = false))
         refused.reminder.remind(true)
         refused.configuration.edit(ActivityEdit.SetHue(ViewHue.Navy))
-        assertEquals(BuiltInViewSaveStep.AskNotifications, refused.save(exactAlarm = true, notifications = false))
+        assertEquals(BuiltInViewSaveStep.AskNotifications, refused.save(notifications = false))
         assertEquals(BuiltInViewSaveStep.ReminderRefused, refused.notificationsAnswered(granted = false, reminders, storeReminder))
         assertEquals(ViewHue.Navy, activity.hue)
         assertFalse(reminders.workout.enabled)
@@ -287,7 +283,7 @@ class ActivityPageSaveTest {
         page.configuration.edit(ActivityEdit.SetBankSize(2))
         // Kept as it was before the press, edits and all, then the Save stores the configuration and waits.
         val keptBeforeThePress = restored(page)
-        assertEquals(BuiltInViewSaveStep.AskNotifications, page.save(exactAlarm = true, notifications = false))
+        assertEquals(BuiltInViewSaveStep.AskNotifications, page.save(notifications = false))
         val keptWhileWaiting = restored(page)
 
         listOf(keptBeforeThePress, keptWhileWaiting).forEach { back ->
@@ -346,7 +342,7 @@ class ActivityPageSaveTest {
     fun aNameClearedWhileThePhoneWasAskedKeepsThePageOpen() {
         val page = page()
         page.reminder.remind(true)
-        assertEquals(BuiltInViewSaveStep.AskNotifications, page.save(exactAlarm = true, notifications = false))
+        assertEquals(BuiltInViewSaveStep.AskNotifications, page.save(notifications = false))
         page.configuration.named(ActivityViewId, null)
 
         assertEquals(BuiltInViewSaveStep.Stay, page.notificationsAnswered(granted = true, reminders, storeReminder))

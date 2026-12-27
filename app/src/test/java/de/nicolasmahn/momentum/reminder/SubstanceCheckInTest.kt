@@ -31,10 +31,9 @@ class SubstanceCheckInTest {
     private val on = SubstanceSettings.Legacy.copy(checkIn = SubstanceCheckIn(remind = true, at = at))
     private val use = SubstanceLog("c1", SubstanceKind.CANNABIS.id, askedKey, 1L)
 
-    private class FakeGateway(var exact: Boolean = true) : SubstanceCheckInGateway {
+    private class FakeGateway : SubstanceCheckInGateway {
         val scheduled = mutableListOf<Triple<CheckpointTime, LocalDate?, ReminderTime?>>()
         var cancelled = 0
-        override fun canScheduleExact() = exact
         override fun schedule(at: CheckpointTime, earliestDate: LocalDate?, fallbackAlarmTime: ReminderTime, fixedBedtime: ReminderTime?) = true.also { scheduled += Triple(at, earliestDate, fixedBedtime) }
         override fun cancel() { cancelled++ }
     }
@@ -100,16 +99,12 @@ class SubstanceCheckInTest {
         assertEquals(emptyList<String>(), notifier.shown)
     }
 
-    @Test fun itSchedulesTheStoredTimeAgainstTheNightsSettingsAndNeedsExactAlarms() {
+    @Test fun itSchedulesTheStoredTimeAgainstTheNightsSettings() {
         val gateway = FakeGateway()
         val settings = ReminderSettings(fallbackAlarmTime = ReminderTime(6, 30), fixedBedtime = ReminderTime(22, 45))
         val beforeSleep = on.copy(checkIn = on.checkIn.copy(at = CheckpointTime.BeforeSleep(30)))
         assertTrue(coordinator(AppState(substances = beforeSleep), gateway, settings = settings).reconcile())
         assertEquals(listOf(Triple<CheckpointTime, LocalDate?, ReminderTime?>(CheckpointTime.BeforeSleep(30), null, ReminderTime(22, 45))), gateway.scheduled)
-
-        val inexact = FakeGateway(exact = false)
-        assertFalse(coordinator(AppState(substances = on), inexact).reconcile())
-        assertEquals(0, inexact.scheduled.size)
     }
 
     @Test fun noneTodayRecordsNoneAndNeverOverwritesAUse() {

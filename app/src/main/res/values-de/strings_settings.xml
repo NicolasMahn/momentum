@@ -44,7 +44,6 @@
     <string name="settings_error_features">Die Einstellungen der Bereiche ließen sich nicht übernehmen</string>
     <string name="settings_error_open_notifications">Die Benachrichtigungseinstellungen ließen sich nicht öffnen</string>
     <string name="settings_error_notifications_off">Benachrichtigungen sind aus</string>
-    <string name="settings_error_precise_timing_off">Genaue Zeitplanung ist aus</string>
     <string name="settings_error_open_precise_timing">Die Einstellungen für genaue Zeitplanung ließen sich nicht öffnen</string>
     <string name="settings_error_view">Konnte nicht speichern. Versuch es noch einmal.</string>
     <!-- Save on the page of a view that runs on no checklist, such as Weight. -->
@@ -62,7 +61,7 @@
     <string name="settings_allow_notifications">Benachrichtigungen erlauben</string>
     <string name="settings_allow_notifications_note">Braucht Benachrichtigungen. Ohne sie erreicht dich keine Erinnerung.</string>
     <string name="settings_precise_timing">Genaue Zeitplanung</string>
-    <string name="settings_precise_timing_note">Braucht genaue Zeitplanung. Erinnerungen kommen sonst verspätet oder gar nicht.</string>
+    <string name="settings_precise_timing_note">Ohne sie kommen Erinnerungen manchmal bis zu einer Stunde später.</string>
     <!-- Spoken for a time button. %1$s: what the time belongs to, e.g. "Workout reminder"; %2$s: a time of day, e.g. "19:30" -->
     <string name="settings_time_at">%1$s um %2$s</string>
     <string name="settings_time_hour">Stunde</string>
@@ -73,7 +72,6 @@
     <string name="settings_show_feature_on_home">%1$s auf der Startseite zeigen</string>
     <!-- %1$s: feature name, e.g. "Reading" -->
     <string name="settings_turn_feature_on">Schalte %1$s ein, um diese Erinnerung zu nutzen</string>
-    <string name="settings_needs_precise_timing">Braucht genaue Zeitplanung</string>
     <string name="settings_needs_notifications">Braucht Benachrichtigungen</string>
     <string name="settings_send_test">Test senden</string>
     <string name="settings_error_test">Der Test ließ sich nicht senden</string>

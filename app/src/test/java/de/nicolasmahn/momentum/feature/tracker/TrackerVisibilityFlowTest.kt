@@ -16,25 +16,19 @@ class TrackerVisibilityFlowTest {
     private val ref = TrackerRef(TrackerTypeId("counter"), "water")
 
     @Test
-    fun showingARemindingTrackerWaitsForExactAccessThenNotificationsAndWritesOnce() {
+    fun showingARemindingTrackerWaitsForNotificationsAndWritesOnce() {
         val view = CounterView()
         val flow = TrackerVisibilityFlow()
 
         assertEquals(
-            TrackerVisibilityEffect.RequestAccess(ReminderAccessRequirement.ExactAlarm),
-            flow.change(view, visible = true, exactAlarmAllowed = false, notificationsAllowed = false),
-        )
-        assertTrue(view.writes.isEmpty())
-        assertEquals(PendingTrackerVisibility(ref, ReminderAccessRequirement.ExactAlarm), flow.pending)
-        assertEquals(
             TrackerVisibilityEffect.RequestAccess(ReminderAccessRequirement.Notifications),
-            flow.answer(true, false, modules(view)),
+            flow.change(view, visible = true, notificationsAllowed = false),
         )
         assertTrue(view.writes.isEmpty())
         assertEquals(PendingTrackerVisibility(ref, ReminderAccessRequirement.Notifications), flow.pending)
-        assertEquals(TrackerVisibilityEffect.Changed(ref, true), flow.answer(true, true, modules(view)))
+        assertEquals(TrackerVisibilityEffect.Changed(ref, true), flow.answer(true, modules(view)))
         assertNull(flow.pending)
-        assertEquals(TrackerVisibilityEffect.None, flow.answer(true, true, modules(view)))
+        assertEquals(TrackerVisibilityEffect.None, flow.answer(true, modules(view)))
         assertEquals(listOf(true), view.writes)
     }
 
@@ -44,40 +38,22 @@ class TrackerVisibilityFlowTest {
         val flow = awaitingNotifications(old)
         val current = CounterView(beforeWrite = {
             assertNull(flow.pending)
-            assertEquals(TrackerVisibilityEffect.None, flow.answer(true, true, modules(old)))
+            assertEquals(TrackerVisibilityEffect.None, flow.answer(true, modules(old)))
         })
 
-        assertEquals(TrackerVisibilityEffect.Changed(ref, true), flow.answer(true, true, modules(current)))
+        assertEquals(TrackerVisibilityEffect.Changed(ref, true), flow.answer(true, modules(current)))
 
         assertEquals(listOf(true), current.writes)
         assertTrue(old.writes.isEmpty())
     }
 
     @Test
-    fun denialAtEitherStageLeavesTheTrackerHiddenAndDiscardsTheIntent() {
+    fun denialLeavesTheTrackerHiddenAndDiscardsTheIntent() {
         val view = CounterView()
-        val exact = TrackerVisibilityFlow()
-        exact.change(view, true, false, false)
-        assertEquals(TrackerVisibilityEffect.Refused(ref), exact.answer(false, true, modules(view)))
-        assertNull(exact.pending)
-        assertEquals(TrackerVisibilityEffect.None, exact.answer(true, true, modules(view)))
-
         val notifications = awaitingNotifications(view)
-        assertEquals(TrackerVisibilityEffect.Refused(ref), notifications.answer(true, false, modules(view)))
+        assertEquals(TrackerVisibilityEffect.Refused(ref), notifications.answer(false, modules(view)))
         assertNull(notifications.pending)
-        assertTrue(view.writes.isEmpty())
-    }
-
-    @Test
-    fun notificationAnswersRecheckExactAccessInsteadOfAssumingItIsStillGranted() {
-        val view = CounterView()
-        val flow = awaitingNotifications(view)
-
-        assertEquals(
-            TrackerVisibilityEffect.RequestAccess(ReminderAccessRequirement.ExactAlarm),
-            flow.answer(false, true, modules(view)),
-        )
-        assertEquals(PendingTrackerVisibility(ref, ReminderAccessRequirement.ExactAlarm), flow.pending)
+        assertEquals(TrackerVisibilityEffect.None, notifications.answer(true, modules(view)))
         assertTrue(view.writes.isEmpty())
     }
 
@@ -86,7 +62,7 @@ class TrackerVisibilityFlowTest {
         val deleted = CounterView()
         val flow = awaitingNotifications(deleted)
 
-        assertEquals(TrackerVisibilityEffect.Unavailable(ref), flow.answer(true, true, modules()))
+        assertEquals(TrackerVisibilityEffect.Unavailable(ref), flow.answer(true, modules()))
         assertNull(flow.pending)
         assertTrue(deleted.writes.isEmpty())
     }
@@ -96,10 +72,10 @@ class TrackerVisibilityFlowTest {
         val view = CounterView()
         val flow = awaitingNotifications(view)
 
-        assertEquals(TrackerVisibilityEffect.Changed(ref, true), flow.change(view, false, false, false))
+        assertEquals(TrackerVisibilityEffect.Changed(ref, true), flow.change(view, false, false))
         assertEquals(listOf(false), view.writes)
         assertNull(flow.pending)
-        assertEquals(TrackerVisibilityEffect.None, flow.answer(true, true, modules(view)))
+        assertEquals(TrackerVisibilityEffect.None, flow.answer(true, modules(view)))
     }
 
     @Test
@@ -108,35 +84,23 @@ class TrackerVisibilityFlowTest {
             val view = CounterView(reminders = reminders)
             val flow = TrackerVisibilityFlow()
 
-            assertEquals(TrackerVisibilityEffect.Changed(ref, true), flow.change(view, true, false, false))
+            assertEquals(TrackerVisibilityEffect.Changed(ref, true), flow.change(view, true, false))
             assertEquals(listOf(true), view.writes)
             assertNull(flow.pending)
         }
     }
 
     @Test
-    fun theCurrentConfigurationCanRemoveTheNeedForTheNextPermission() {
-        val old = CounterView()
-        val flow = TrackerVisibilityFlow()
-        flow.change(old, true, false, false)
-        val current = CounterView(reminders = emptyList())
-
-        assertEquals(TrackerVisibilityEffect.Changed(ref, true), flow.answer(true, false, modules(current)))
-        assertEquals(listOf(true), current.writes)
-        assertTrue(old.writes.isEmpty())
-    }
-
-    @Test
     fun aStorageFailureIsReportedAndCancelMakesLaterAnswersInert() {
         val refusingStore = CounterView(stored = false)
         val flow = awaitingNotifications(refusingStore)
-        assertEquals(TrackerVisibilityEffect.Changed(ref, false), flow.answer(true, true, modules(refusingStore)))
+        assertEquals(TrackerVisibilityEffect.Changed(ref, false), flow.answer(true, modules(refusingStore)))
         assertNull(flow.pending)
 
         val cancelled = awaitingNotifications(refusingStore)
         cancelled.cancel()
         assertNull(cancelled.pending)
-        assertEquals(TrackerVisibilityEffect.None, cancelled.answer(true, true, modules(refusingStore)))
+        assertEquals(TrackerVisibilityEffect.None, cancelled.answer(true, modules(refusingStore)))
         assertEquals(listOf(true), refusingStore.writes)
     }
 
@@ -153,14 +117,14 @@ class TrackerVisibilityFlowTest {
         assertEquals(flow.pending, restored.pending)
         val current = CounterView()
 
-        assertEquals(TrackerVisibilityEffect.Changed(ref, true), restored.answer(true, true, modules(current)))
+        assertEquals(TrackerVisibilityEffect.Changed(ref, true), restored.answer(true, modules(current)))
         assertTrue(old.writes.isEmpty())
         assertEquals(listOf(true), current.writes)
         assertNull(restored.pending)
     }
 
     private fun awaitingNotifications(view: TrackerView): TrackerVisibilityFlow = TrackerVisibilityFlow().also {
-        it.change(view, true, true, false)
+        it.change(view, true, false)
     }
 
     /** The app can discover a fourth kind without adding its identity to a closed kind switch. */

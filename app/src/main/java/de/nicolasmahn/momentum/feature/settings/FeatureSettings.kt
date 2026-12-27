@@ -27,9 +27,6 @@ internal enum class FeatureSaveStep {
     /** Storing reported a failure. Whether the values were stored all the same is read from the settings. */
     Failed,
 
-    /** The Save waits, and the phone has to be asked for exact alarms. */
-    AskExactAlarm,
-
     /** The Save waits, and the phone has to be asked for notifications. */
     AskNotifications,
 
@@ -47,9 +44,9 @@ internal enum class FeatureSaveStep {
  * values differ from what is stored now. Once they are stored, by whatever route, the page is
  * clean, and while they are not, whatever went wrong, it has unsaved work.
  *
- * Switching a reminder on may need a permission, exact alarms before notifications. Then [save]
+ * Switching a reminder on may need the notification permission. Then [save]
  * stores nothing and the Save waits ([waitingFor]); the phone's answer finishes it over the
- * settings stored by then ([exactAlarmAnswered], [notificationsAnswered]). The wanted values and
+ * settings stored by then ([notificationsAnswered]). The wanted values and
  * a waiting Save are kept across process death, as the permission screen may outlive the process.
  */
 internal class FeatureSettingsDraft(
@@ -92,45 +89,30 @@ internal class FeatureSettingsDraft(
     /**
      * Save was pressed. The wanted values go over [stored], the settings as they are now, through
      * [store], unless switching a reminder on needs a permission the phone has not given: then
-     * nothing is stored yet and the answer says which one to ask for. With nothing to save,
+     * nothing is stored yet and the answer says to ask for it. With nothing to save,
      * nothing is stored or asked.
      */
     fun save(
         stored: ReminderSettings,
-        exactAlarmAllowed: Boolean,
         notificationsAllowed: Boolean,
         store: (ReminderSettings) -> Boolean,
     ): FeatureSaveStep {
         if (!hasUnsavedWork(stored)) return FeatureSaveStep.Stored
         val needsAccess = settingsChangeNeedsPlatformAccess(stored, appliedTo(stored))
-        return when (reminderAccessRequirement(needsAccess, exactAlarmAllowed, notificationsAllowed)) {
-            ReminderAccessRequirement.ExactAlarm -> waitFor(ReminderAccessRequirement.ExactAlarm)
-            ReminderAccessRequirement.Notifications -> waitFor(ReminderAccessRequirement.Notifications)
+        return when (reminderAccessRequirement(needsAccess, notificationsAllowed)) {
+            ReminderAccessRequirement.Notifications -> {
+                waitingFor = ReminderAccessRequirement.Notifications
+                FeatureSaveStep.AskNotifications
+            }
             ReminderAccessRequirement.Ready, ReminderAccessRequirement.Stop -> finish(stored, store)
         }
     }
 
     /**
-     * The phone's exact-alarm screen was left. If exact alarms were [granted], the waiting Save
-     * goes on: it stores the wanted values over [stored], the settings as they are stored at this
-     * moment, or waits on for notifications. Otherwise it is over with nothing stored. Null where
-     * no Save waited for this.
+     * The phone answered the notification request. If [granted], the waiting Save stores the wanted
+     * values over [stored], the settings as they are stored at this moment. Otherwise it is over
+     * with nothing stored. Null where no Save waited for this.
      */
-    fun exactAlarmAnswered(
-        granted: Boolean,
-        notificationsAllowed: Boolean,
-        stored: ReminderSettings,
-        store: (ReminderSettings) -> Boolean,
-    ): FeatureSaveStep? {
-        if (waitingFor != ReminderAccessRequirement.ExactAlarm) return null
-        return when (reminderAccessAfterExactAlarm(granted, notificationsAllowed)) {
-            ReminderAccessRequirement.Ready -> finish(stored, store)
-            ReminderAccessRequirement.Notifications -> waitFor(ReminderAccessRequirement.Notifications)
-            else -> refused()
-        }
-    }
-
-    /** The phone answered the notification request, as [exactAlarmAnswered] reads its own. */
     fun notificationsAnswered(granted: Boolean, stored: ReminderSettings, store: (ReminderSettings) -> Boolean): FeatureSaveStep? {
         if (waitingFor != ReminderAccessRequirement.Notifications) return null
         return if (reminderAccessAfterNotifications(granted) == ReminderAccessRequirement.Ready) finish(stored, store) else refused()
@@ -139,11 +121,6 @@ internal class FeatureSettingsDraft(
     /** The phone could not be asked at all, so the Save is over with nothing stored. */
     fun notAsked() {
         waitingFor = null
-    }
-
-    private fun waitFor(access: ReminderAccessRequirement): FeatureSaveStep {
-        waitingFor = access
-        return if (access == ReminderAccessRequirement.ExactAlarm) FeatureSaveStep.AskExactAlarm else FeatureSaveStep.AskNotifications
     }
 
     private fun finish(stored: ReminderSettings, store: (ReminderSettings) -> Boolean): FeatureSaveStep {

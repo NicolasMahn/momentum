@@ -26,24 +26,21 @@ internal class AndroidMoCheckInScheduler(
             alarmGateway.cancel()
             return@runCatching
         }
-        if (!alarmGateway.canScheduleExact()) return false
 
         val currentTime = now()
         val nudge = nextMoNudge(
             now = currentTime,
             firedNudge = firedNudge,
         )
-        alarmGateway.setExact(nudge.atZone(currentTime.zone).toInstant().toEpochMilli(), nudge)
+        alarmGateway.setAlarm(nudge.atZone(currentTime.zone).toInstant().toEpochMilli(), nudge)
     }.isSuccess
 }
 
 internal interface MoCheckInAlarmGateway {
-    fun canScheduleExact(): Boolean
-
     fun cancel()
 
     /** [nudge] travels with the alarm, so a late delivery still knows which moment it speaks for. */
-    fun setExact(triggerAtMillis: Long, nudge: LocalDateTime)
+    fun setAlarm(triggerAtMillis: Long, nudge: LocalDateTime)
 }
 
 private class AndroidMoCheckInAlarmGateway(
@@ -52,18 +49,12 @@ private class AndroidMoCheckInAlarmGateway(
     private val applicationContext = context.applicationContext
     private val alarmManager = applicationContext.getSystemService(AlarmManager::class.java)
 
-    override fun canScheduleExact(): Boolean = canScheduleExactReminders(applicationContext)
-
     override fun cancel() {
         alarmManager.cancel(reminderPendingIntent())
     }
 
-    override fun setExact(triggerAtMillis: Long, nudge: LocalDateTime) {
-        alarmManager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            triggerAtMillis,
-            reminderPendingIntent(nudge),
-        )
+    override fun setAlarm(triggerAtMillis: Long, nudge: LocalDateTime) {
+        alarmManager.setReminder(applicationContext, triggerAtMillis, reminderPendingIntent(nudge))
     }
 
     private fun reminderPendingIntent(nudge: LocalDateTime? = null): PendingIntent =

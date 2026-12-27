@@ -60,7 +60,6 @@ class TimeCommandsTest {
                 afterAlarms()
                 alarmsSet
             },
-            exactAlarmsAllowed = { true },
             refresh = { refreshed++ },
             stored = { handedOver += it },
             hidden = { hidden },

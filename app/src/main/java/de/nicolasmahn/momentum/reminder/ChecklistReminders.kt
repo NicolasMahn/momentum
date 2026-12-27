@@ -161,8 +161,6 @@ internal fun reminderSlots(state: AppState, visibility: FeatureVisibilitySetting
     checklistReminderSlots(state, visibility, today) + loggedReminderSlots(state, visibility)
 
 internal interface ChecklistReminderGateway {
-    fun canScheduleExact(): Boolean
-
     /** The keys of the slots whose notification is on show now, not swiped away or tapped. */
     fun shown(): Set<String>
 
@@ -397,8 +395,7 @@ internal class ChecklistReminderCoordinator(
         gateway.shown().filterNot { key -> slotNamed(key)?.let { state.holds(it, visibility) } == true }.forEach(::takeDown)
         val settings = reminderSettings()
         val earliest = runtime.earliest()
-        val scheduled = wanted.isEmpty() || gateway.canScheduleExact() &&
-            wanted.map { gateway.schedule(it, earliest[it.key], settings.fallbackAlarmTime, settings.fixedBedtime) }.all { it }
+        val scheduled = wanted.map { gateway.schedule(it, earliest[it.key], settings.fallbackAlarmTime, settings.fixedBedtime) }.all { it }
         runtime.record(wantedKeys)
         return scheduled
     }

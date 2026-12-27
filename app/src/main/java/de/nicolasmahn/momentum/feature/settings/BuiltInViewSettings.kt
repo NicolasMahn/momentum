@@ -19,9 +19,6 @@ internal enum class BuiltInViewSaveStep {
     /** The configuration could not be stored. The Save stopped there, so the reminder was not attempted. */
     ConfigurationFailed,
 
-    /** The Save waits, and the phone has to be asked for exact alarms. */
-    AskExactAlarm,
-
     /** The Save waits, and the phone has to be asked for notifications. */
     AskNotifications,
 
@@ -61,11 +58,10 @@ internal class BuiltInViewSave<C, E, D : ConfigurationDraft<C, E>>(val configura
     /**
      * Save was pressed. The configuration's edits go through [storeConfiguration] first, then the
      * reminder's wanted values over [settings] through [storeReminder], unless switching it on
-     * needs a permission the phone has not given: then the answer says which one to ask for.
+     * needs a permission the phone has not given: then the answer says to ask for it.
      */
     fun save(
         settings: ReminderSettings,
-        exactAlarmAllowed: Boolean,
         notificationsAllowed: Boolean,
         storeConfiguration: (List<E>) -> Boolean,
         storeReminder: (ReminderSettings) -> Boolean,
@@ -74,16 +70,8 @@ internal class BuiltInViewSave<C, E, D : ConfigurationDraft<C, E>>(val configura
             if (!storeConfiguration(configuration.edits)) return BuiltInViewSaveStep.ConfigurationFailed
             configuration.saved()
         }
-        return finished(reminder.save(settings, exactAlarmAllowed, notificationsAllowed, storeReminder))
+        return finished(reminder.save(settings, notificationsAllowed, storeReminder))
     }
-
-    /** The phone's exact-alarm screen was left; null where no Save waited for it. See [FeatureSettingsDraft.exactAlarmAnswered]. */
-    fun exactAlarmAnswered(
-        granted: Boolean,
-        notificationsAllowed: Boolean,
-        settings: ReminderSettings,
-        storeReminder: (ReminderSettings) -> Boolean,
-    ): BuiltInViewSaveStep? = reminder.exactAlarmAnswered(granted, notificationsAllowed, settings, storeReminder)?.let(::finished)
 
     /** The phone answered the notification request; null where no Save waited for it. */
     fun notificationsAnswered(granted: Boolean, settings: ReminderSettings, storeReminder: (ReminderSettings) -> Boolean): BuiltInViewSaveStep? =
@@ -96,7 +84,6 @@ internal class BuiltInViewSave<C, E, D : ConfigurationDraft<C, E>>(val configura
         // The reminder holds nothing more; the configuration may, if it was changed while the phone was asked.
         FeatureSaveStep.Stored -> if (configuration.hasUnsavedWork) BuiltInViewSaveStep.Stay else BuiltInViewSaveStep.Close
         FeatureSaveStep.Failed -> BuiltInViewSaveStep.ReminderFailed
-        FeatureSaveStep.AskExactAlarm -> BuiltInViewSaveStep.AskExactAlarm
         FeatureSaveStep.AskNotifications -> BuiltInViewSaveStep.AskNotifications
         FeatureSaveStep.Refused -> BuiltInViewSaveStep.ReminderRefused
     }

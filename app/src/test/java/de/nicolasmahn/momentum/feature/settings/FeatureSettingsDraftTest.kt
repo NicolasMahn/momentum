@@ -24,10 +24,9 @@ class FeatureSettingsDraftTest {
     }
 
     private fun FeatureSettingsDraft.save(
-        exactAlarm: Boolean = true,
         notifications: Boolean = true,
         store: (ReminderSettings) -> Boolean = this@FeatureSettingsDraftTest.store,
-    ) = save(stored, exactAlarm, notifications, store)
+    ) = save(stored, notifications, store)
 
     @Test
     fun aSwitchedReminderIsStoredOnlyOnSave() {
@@ -52,7 +51,7 @@ class FeatureSettingsDraftTest {
         draft.remind(true)
         draft.remind(false)
         assertFalse(draft.hasUnsavedWork(stored))
-        assertEquals(FeatureSaveStep.Stored, draft.save(exactAlarm = false, notifications = false, store = { error("Nothing is left to store.") }))
+        assertEquals(FeatureSaveStep.Stored, draft.save(notifications = false, store = { error("Nothing is left to store.") }))
         assertNull(draft.waitingFor)
 
         // Stored by another route, the wanted value is no work left either.
@@ -62,15 +61,11 @@ class FeatureSettingsDraftTest {
     }
 
     @Test
-    fun switchingOnAsksForExactAlarmsBeforeNotificationsAndSwitchingOffAsksForNothing() {
+    fun switchingOnAsksForNotificationsAndSwitchingOffAsksForNothing() {
         val draft = FeatureSettingsDraft()
         draft.remind(true)
 
-        assertEquals(FeatureSaveStep.AskExactAlarm, draft.save(exactAlarm = false, notifications = false))
-        assertEquals(ReminderAccessRequirement.ExactAlarm, draft.waitingFor)
-        assertFalse(stored.workout.enabled)
-
-        assertEquals(FeatureSaveStep.AskNotifications, draft.exactAlarmAnswered(granted = true, notificationsAllowed = false, stored, store))
+        assertEquals(FeatureSaveStep.AskNotifications, draft.save(notifications = false))
         assertEquals(ReminderAccessRequirement.Notifications, draft.waitingFor)
         assertFalse(stored.workout.enabled)
 
@@ -79,7 +74,7 @@ class FeatureSettingsDraftTest {
         assertTrue(stored.workout.enabled)
 
         draft.remind(false)
-        assertEquals(FeatureSaveStep.Stored, draft.save(exactAlarm = false, notifications = false))
+        assertEquals(FeatureSaveStep.Stored, draft.save(notifications = false))
         assertFalse(stored.workout.enabled)
     }
 
@@ -89,19 +84,14 @@ class FeatureSettingsDraftTest {
         val draft = FeatureSettingsDraft()
         draft.remind(true)
 
-        assertEquals(FeatureSaveStep.AskExactAlarm, draft.save(exactAlarm = false))
-        assertEquals(FeatureSaveStep.Refused, draft.exactAlarmAnswered(granted = false, notificationsAllowed = true, stored, store))
+        assertEquals(FeatureSaveStep.AskNotifications, draft.save(notifications = false))
+        assertEquals(FeatureSaveStep.Refused, draft.notificationsAnswered(granted = false, stored, store))
         assertNull(draft.waitingFor)
-        assertFalse(stored.workout.enabled)
         assertTrue(draft.enabledIn(stored))
+        assertFalse(stored.workout.enabled)
         assertTrue(draft.hasUnsavedWork(stored))
 
         assertEquals(FeatureSaveStep.AskNotifications, draft.save(notifications = false))
-        assertEquals(FeatureSaveStep.Refused, draft.notificationsAnswered(granted = false, stored, store))
-        assertFalse(stored.workout.enabled)
-        assertTrue(draft.hasUnsavedWork(stored))
-
-        assertEquals(FeatureSaveStep.AskExactAlarm, draft.save(exactAlarm = false))
         draft.notAsked()
         assertNull(draft.waitingFor)
         assertTrue(draft.hasUnsavedWork(stored))
@@ -147,12 +137,7 @@ class FeatureSettingsDraftTest {
     fun aChangeStoredDuringThePermissionWaitIsNotOverwritten() {
         val draft = FeatureSettingsDraft()
         draft.remind(true)
-        assertEquals(FeatureSaveStep.AskExactAlarm, draft.save(exactAlarm = false, notifications = false))
-
-        val duringExactAlarm = stored.copy(fixedBedtime = ReminderTime(23, 15))
-        stored = duringExactAlarm
-        assertEquals(FeatureSaveStep.AskNotifications, draft.exactAlarmAnswered(granted = true, notificationsAllowed = false, stored, store))
-        assertEquals(duringExactAlarm, stored)
+        assertEquals(FeatureSaveStep.AskNotifications, draft.save(notifications = false))
 
         val duringNotifications = stored.copy(moCheckIn = MoCheckInSettings(enabled = false), fallbackAlarmTime = ReminderTime(6, 30))
         stored = duringNotifications
@@ -183,7 +168,6 @@ class FeatureSettingsDraftTest {
         draft.remind(true)
 
         assertNull(draft.notificationsAnswered(granted = true, stored, store))
-        assertNull(draft.exactAlarmAnswered(granted = true, notificationsAllowed = true, stored, store))
 
         assertFalse(stored.workout.enabled)
         assertTrue(draft.hasUnsavedWork(stored))
@@ -195,17 +179,17 @@ class FeatureSettingsDraftTest {
         val draft = FeatureSettingsDraft()
         draft.remind(true)
         draft.at(ReminderTime(6, 15))
-        assertEquals(FeatureSaveStep.AskExactAlarm, draft.save(exactAlarm = false))
+        assertEquals(FeatureSaveStep.AskNotifications, draft.save(notifications = false))
 
         val restored = restored(draft)
 
         assertEquals(true, restored.enabled)
         assertEquals(ReminderTime(6, 15), restored.time)
-        assertEquals(ReminderAccessRequirement.ExactAlarm, restored.waitingFor)
+        assertEquals(ReminderAccessRequirement.Notifications, restored.waitingFor)
 
         val meanwhile = stored.copy(fixedBedtime = ReminderTime(23, 0))
         stored = meanwhile
-        assertEquals(FeatureSaveStep.Stored, restored.exactAlarmAnswered(granted = true, notificationsAllowed = true, stored, store))
+        assertEquals(FeatureSaveStep.Stored, restored.notificationsAnswered(granted = true, stored, store))
         assertEquals(meanwhile.copy(workout = WorkoutReminderSettings(enabled = true, fixedTime = ReminderTime(6, 15))), stored)
 
         // A switch set to off is a wanted value too, and an untouched page comes back untouched.

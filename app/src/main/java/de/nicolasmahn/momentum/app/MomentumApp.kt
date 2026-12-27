@@ -215,7 +215,7 @@ import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.core.text.titleRes
 import de.nicolasmahn.momentum.feature.settings.LocalRecordsExist
 import de.nicolasmahn.momentum.feature.settings.LocalExampleDraft
-import de.nicolasmahn.momentum.feature.settings.ReminderAccessAsk
+import de.nicolasmahn.momentum.feature.settings.NotificationAsk
 import de.nicolasmahn.momentum.feature.settings.SettingsPage
 import de.nicolasmahn.momentum.feature.settings.SettingsSearchField
 import de.nicolasmahn.momentum.feature.settings.SettingsStart
@@ -273,7 +273,6 @@ internal fun MomentumApp(
     onFeatureVisibilityChange: (FeatureVisibilitySettings) -> Boolean = { true },
     reminderSettings: ReminderSettings = ReminderSettings(),
     onReminderSettingsChange: (ReminderSettings) -> Boolean = { true },
-    onReminderAccessGranted: () -> Unit = {},
     /** Stores a checklist's page as saved: the edits made on it, applied on the day they are saved. */
     onChecklistSave: (checklistId: String, edits: List<ChecklistEdit>) -> Boolean = { _, _ -> true },
     /** Stores a new checklist: its starter, and the edits the setup made to it. */
@@ -355,8 +354,8 @@ internal fun MomentumApp(
     /** The first start was finished, and never comes again. */
     onFirstStartAnswered: () -> Unit = {},
     /** The setup's last question, shown in Home's place until it is answered. */
-    asksForReminders: Boolean = false,
-    onRemindersAnswered: () -> Unit = {},
+    asksForNotifications: Boolean = false,
+    onNotificationsAnswered: () -> Unit = {},
 ) {
     var selectedScreenName by rememberSaveable {
         mutableStateOf(when {
@@ -1142,7 +1141,7 @@ internal fun MomentumApp(
                     }
                 }
 
-                val asking = asksForReminders && selectedScreen == AppDestination.Home
+                val asking = asksForNotifications && selectedScreen == AppDestination.Home
                 if (!LocalInspectionMode.current && !firstStartOpen && !asking && examplePreview == null) {
                     val context = LocalContext.current
                     val backupManager = remember(context) { DurableBackupManager.get(context) }
@@ -1172,7 +1171,7 @@ internal fun MomentumApp(
                 ) { (screen, setupOverview, shownStatistics, _, cameFrom) ->
                     when (screen) {
                         AppDestination.Home ->
-                            if (asksForReminders) ReminderAccessAsk(onReminderAccessGranted, onAnswered = onRemindersAnswered)
+                            if (asksForNotifications) NotificationAsk(onAnswered = onNotificationsAnswered)
                             else Dashboard()
 
                         AppDestination.Activity -> ActivityLogScreen(
@@ -1303,7 +1302,6 @@ internal fun MomentumApp(
                                 holidayStartsToday = holidayFor != null,
                                 settings = reminderSettings,
                                 onSettingsChange = onReminderSettingsChange,
-                                onReminderAccessGranted = onReminderAccessGranted,
                                 featureVisibility = featureVisibility,
                                 onFeatureVisibilityChange = onFeatureVisibilityChange,
                                 visibilityInUse = shownVisibility,

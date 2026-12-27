@@ -98,7 +98,6 @@ class ChecklistReminderPreviewTest {
         trackerRepository = readOnly(state),
         featureVisibility = FeatureVisibilitySource { FeatureVisibilitySettings() },
         gateway = object : ChecklistReminderGateway {
-            override fun canScheduleExact() = true
                 override fun shown() = emptySet<String>()
             override fun schedule(slot: ReminderSlot, earliestDate: LocalDate?, fallbackAlarmTime: ReminderTime, fixedBedtime: ReminderTime?) = true
             override fun cancel(key: String) = Unit

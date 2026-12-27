@@ -22,13 +22,12 @@ class ActivityCommandsTest {
     private val toSundays = listOf(ActivityEdit.SetWeek(WeekPlan.of(DayOfWeek.SUNDAY)))
     private val entry = ActivityEntry("e1", "bouldering", "Bouldering", "2026-10-05", 1L)
 
-    private inner class Fixture(state: AppState, val alarmsSet: Boolean = true, val exactAllowed: Boolean = true, val reminderOn: Boolean = true) {
+    private inner class Fixture(state: AppState, val alarmsSet: Boolean = true, val reminderOn: Boolean = true) {
         val repository = FakeTrackerRepository(state)
         val reconciled = mutableListOf<AppState>()
         val commands = ActivityCommands(
             repository = repository,
             reconcile = { reconciled += it; alarmsSet },
-            exactAlarmsAllowed = { exactAllowed },
             refresh = {},
             reminderOn = { reminderOn },
             today = { today },
@@ -57,10 +56,6 @@ class ActivityCommandsTest {
         assertEquals(ViewWrite.NotStored, fixture.commands.save(toSundays))
         assertEquals(mondays, fixture.repository.load())
         assertEquals(listOf(setOf(DayOfWeek.SUNDAY), setOf(DayOfWeek.MONDAY)), fixture.reconciled.map { it.activityDays() })
-
-        val noAccess = Fixture(mondays, alarmsSet = false, exactAllowed = false)
-        assertEquals(ViewWrite.Stored, noAccess.commands.save(toSundays))
-        assertEquals(setOf(DayOfWeek.SUNDAY), noAccess.repository.load().activityDays())
 
         // With the reminder off there is no alarm to move: a failure elsewhere keeps the week.
         val reminderOff = Fixture(mondays, alarmsSet = false, reminderOn = false)
