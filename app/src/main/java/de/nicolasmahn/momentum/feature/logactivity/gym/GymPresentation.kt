@@ -9,18 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import de.nicolasmahn.momentum.core.ui.MomentumButtonColors
-import de.nicolasmahn.momentum.core.ui.theme.MomentumReward
-import de.nicolasmahn.momentum.core.ui.theme.MomentumTransparent
-
-/** Adding weight is a reward, so its button takes the gold of a completed action; once taken, the gold stays in the words alone. */
-internal val IncreaseWeightColors = MomentumButtonColors(
-    container = MomentumReward.face,
-    content = MomentumReward.ink,
-    ledge = MomentumReward.ledge,
-    disabledContainer = MomentumTransparent,
-    disabledContent = MomentumReward.face,
-)
 
 /** A short fact on a pill, in the colors of what it belongs to: a day's place, an exercise's progress, a reward. */
 @Composable

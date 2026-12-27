@@ -4,7 +4,6 @@
     <string name="app_back">Back</string>
     <string name="app_pin_home">Pin Home</string>
     <string name="app_unpin_home">Unpin Home</string>
-    <string name="app_workout_finished">Workout finished</string>
 
     <!-- What a Home tile's corner badge means, for TalkBack. -->
     <string name="app_home_task_done">Done today</string>

@@ -12,7 +12,7 @@ import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
  * or one the routine never knew. [rows] is the larger of the sets recorded and the sets the
  * routine asks now, so a recorded session is never cut to the routine. [configured] carries the
  * routine's numbers; it is null for an exercise the routine never knew, which has no step and no
- * rep range, and so no "−", "+" and no "Increase weight".
+ * rep range, and so nothing of the plan to edit and no next weight.
  */
 internal data class SessionExercise(
     val id: String,
@@ -56,12 +56,7 @@ data class ExerciseWorkoutSummary(
     val setCount: Int,
     /** Whether an earlier session recorded the exercise; without one the summary is its starting set. */
     val fromHistory: Boolean,
-) {
-    fun asLoggedSet(): LoggedSet = LoggedSet(
-        weightKg = averageWeightKg,
-        reps = averageReps,
-    )
-}
+)
 
 /**
  * Each exercise's summary from the newest session that logged a set of it, or its starting set

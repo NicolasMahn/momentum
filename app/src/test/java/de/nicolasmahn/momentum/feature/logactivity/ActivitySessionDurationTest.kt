@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
 /**
  * A duration belongs to the record it was recorded with or typed for, as the record's sets do: a
  * session opens on its own minutes whether it is reached through the day's records or through its
- * activity's days, finishing it untouched keeps them, and leaving it leaves them behind instead of
+ * activity's days, leaving it untouched keeps them, and leaving it leaves them behind instead of
  * carrying them to another day or session.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -91,7 +91,7 @@ class ActivitySessionDurationTest {
     private fun show() {
         restoration.setContent {
             WorkoutTrackerTheme {
-                ActivityLogScreen(state = state, onStateChange = { state = it; true }, onEmptyWorkoutFinished = {}, onOpenWorkout = { _, _ -> }, onOpenRoute = { _, _ -> }, todayKey = today)
+                ActivityLogScreen(state = state, onStateChange = { state = it; true }, onOpenWorkout = { _, _ -> }, onOpenRoute = { _, _ -> }, todayKey = today)
             }
         }
         compose.waitForIdle()
@@ -124,12 +124,12 @@ class ActivitySessionDurationTest {
 
     /** A recorded session is opened again through its activity's days, and holds its minutes there. */
     @Test
-    fun aSessionOpensOnItsMinutesAndFinishingItUntouchedKeepsThem() {
+    fun aSessionOpensOnItsMinutesAndLeavingItUntouchedKeepsThem() {
         show()
         openMobilityOn(sunday)
         click("gym_plan_day_desk")
         click("workout_open_ex_hips")
-        assertEquals("9", input("workout_ex_hips_reps_0"))
+        assertEquals("9 reps", compose.onNodeWithTag("workout_ex_hips_reps_0").fetchSemanticsNode().config[SemanticsProperties.StateDescription])
         back()
         assertEquals("9", input("activity_duration"))
 
@@ -137,7 +137,7 @@ class ActivitySessionDurationTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
         assertEquals("9", input("activity_duration"))
-        click("finish_workout")
+        back()
         assertEquals(recorded, state.sessions)
     }
 
@@ -154,11 +154,9 @@ class ActivitySessionDurationTest {
         assertEquals("", input("activity_duration"))
         click("gym_plan_day_desk")
         click("workout_exercise_done")
-        // The buttons rest for a moment after recording.
-        compose.mainClock.advanceTimeBy(1_000)
         back()
         assertEquals("", input("activity_duration"))
-        click("finish_workout")
+        back()
         assertEquals(null, sessionOn(monday).durationMinutes)
         assertEquals(listOf(sundaySession, thursdaySession), state.sessions.filter { it.dateKey != monday })
     }
@@ -193,18 +191,16 @@ class ActivitySessionDurationTest {
         type("activity_duration", "20")
         click("gym_plan_day_desk")
         click("workout_exercise_done")
-        // The buttons rest for a moment after recording.
-        compose.mainClock.advanceTimeBy(1_000)
         back()
         assertEquals("20", input("activity_duration"))
-        click("finish_workout")
+        back()
         assertEquals(20, sessionOn(monday).durationMinutes)
 
         click("activity_history_$sunday")
         type("activity_duration", "20")
         click("gym_plan_day_desk")
         assertEquals("9", input("activity_duration"))
-        click("finish_workout")
+        back()
         assertEquals(sundaySession, sessionOn(sunday))
     }
 
@@ -214,13 +210,13 @@ class ActivitySessionDurationTest {
         openMobilityOn(sunday)
         click("gym_plan_day_desk")
         type("activity_duration", "12")
-        click("finish_workout")
+        back()
         assertEquals(sundaySession.copy(durationMinutes = 12), sessionOn(sunday))
 
         click("gym_plan_day_desk")
         assertEquals("12", input("activity_duration"))
         type("activity_duration", "")
-        click("finish_workout")
+        back()
         assertEquals(sundaySession.copy(durationMinutes = null), sessionOn(sunday))
         assertEquals(thursdaySession, sessionOn(thursday))
     }

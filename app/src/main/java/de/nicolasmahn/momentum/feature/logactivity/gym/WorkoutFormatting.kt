@@ -5,7 +5,6 @@ import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.format.formatMetricNumber
 import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.text.joinedBy
-import de.nicolasmahn.momentum.core.text.pluralText
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import de.nicolasmahn.momentum.domain.activity.routine.LoggedSet
@@ -40,21 +39,6 @@ internal fun formatSetReps(reps: Double): UiText = UiText.Number(reps)
 /** One set in full: its load and its reps, or its reps alone where it recorded no weight. */
 private fun formatSet(weightKg: Double?, reps: Double, unit: WeightUnit): UiText =
     weightKg?.let { uiText(R.string.activity_gym_set, formatSetLoad(it, unit), formatSetReps(reps)) } ?: formatSetReps(reps)
-
-/**
- * A workout's average set, in the same words as a single set, "25 kg × 10". Where no set recorded
- * a weight it is the reps named as reps, "6 reps": a bare number on its own line says nothing.
- */
-internal fun formatAverageWorkoutSummary(summary: ExerciseWorkoutSummary, unit: WeightUnit): UiText =
-    summary.averageWeightKg?.let { formatSet(it, summary.averageReps, unit) }
-        ?: pluralText(R.plurals.activity_gym_reps, pluralCountOf(summary.averageReps), formatSetReps(summary.averageReps))
-
-/**
- * The count that picks the plural of [value] as it is shown. Android picks a plural by a whole
- * count; a number shown with a fraction, "1.5", takes the plural of many in English and German,
- * as two does.
- */
-private fun pluralCountOf(value: Double): Int = formatMetricNumber(value, Locale.ROOT).toIntOrNull() ?: 2
 
 /**
  * Every set of one exercise on one line. A working set is usually the same load for a few sets,

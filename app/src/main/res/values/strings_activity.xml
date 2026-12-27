@@ -59,29 +59,24 @@
     </plurals>
     <!-- Under an exercise a recorded session holds that the plan does not know. -->
     <string name="activity_gym_exercise_not_in_plan">Not in the plan</string>
+    <!-- The button that records the exercise as its table shows it, and closes what edits its plan. -->
+    <string name="activity_gym_finished">Finished</string>
+    <string name="activity_gym_weight_missing">Choose a weight first.</string>
+    <string name="activity_gym_save_failed">Couldn\'t save this exercise. Try again.</string>
+    <!-- What TalkBack calls the column of the table under "kg". -->
+    <string name="activity_gym_weight_column">Weight</string>
+    <!-- What TalkBack says for the dash of a set. -->
+    <string name="activity_gym_set_left_out">Not done</string>
+    <!-- What TalkBack says before the step or the rep range on the two edit buttons. -->
+    <string name="activity_gym_edit_weight">Edit weight</string>
+    <string name="activity_gym_edit_reps">Edit sets and reps</string>
+    <!-- %s: the unit, for example "kg". -->
+    <string name="activity_gym_weight_in">Weight (%s)</string>
+    <string name="activity_gym_step_in">Step (%s)</string>
+    <string name="activity_gym_weight_invalid">Enter a number</string>
     <string name="activity_gym_set_number">Set %d</string>
-    <!-- The button that records every set of the exercise still open. -->
-    <plurals name="activity_gym_sets_done">
-        <item quantity="one">Set done</item>
-        <item quantity="other">%d sets done</item>
-    </plurals>
-    <!-- The button that records the set on screen alone. -->
-    <string name="activity_gym_set_only">Only set %d</string>
-    <!-- What the workout goes on to. %s: an exercise, or "Finish workout". -->
-    <string name="activity_gym_then">Then: %s</string>
-    <!-- In its place on a set already recorded: on to the next open one. -->
-    <string name="activity_gym_next">Next</string>
-    <string name="activity_gym_set_remove">Remove set %d</string>
-    <string name="activity_gym_all_exercises">All exercises</string>
-    <!-- What the weight's − and + buttons change it by, for example "± 2.5". -->
-    <string name="activity_gym_step">± %1$s</string>
-    <!-- Short enough to fit the label line they borrow inside their fields. %s: the weight's unit, for example "kg". -->
-    <string name="activity_gym_weight_missing">%s missing</string>
-    <string name="activity_gym_reps_missing">Reps missing</string>
-    <string name="activity_gym_weight_less">Less weight</string>
-    <string name="activity_gym_weight_more">More weight</string>
-    <string name="activity_gym_reps_less">Fewer reps</string>
-    <string name="activity_gym_reps_more">More reps</string>
+    <!-- How far apart the numbers on the weight's wheel are, for example "± 2.5". -->
+    <string name="activity_gym_step">± %s</string>
     <!-- What TalkBack says for that button. -->
     <string name="activity_gym_increase_weight">Increase weight to %s</string>
     <!-- %s: the step in kilograms, for example "2.5". -->
@@ -89,12 +84,6 @@
     <string name="activity_gym_weight">%1$s %2$s</string>
     <string name="activity_gym_weight_field">kg</string>
     <string name="activity_gym_weight_field_lb">lb</string>
-    <string name="activity_gym_reps_field">reps</string>
-    <string name="activity_gym_save_set_failed">Couldn\'t save this set. Try again.</string>
-    <string name="activity_gym_finish">Finish workout</string>
-    <string name="activity_gym_finish_duration_invalid">Enter duration as a positive whole number of minutes.</string>
-    <string name="activity_gym_finish_no_sets">Complete at least one set to finish.</string>
-    <string name="activity_gym_finish_failed">Couldn\'t finish the workout. Your draft is still here.</string>
 
     <!-- A set's load. BW is bodyweight: nothing on the bar. -->
     <string name="activity_gym_load_bodyweight">BW</string>

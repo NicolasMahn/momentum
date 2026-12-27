@@ -1,73 +1,65 @@
 package de.nicolasmahn.momentum.feature.logactivity.gym
 
-import de.nicolasmahn.momentum.core.format.formatMetricNumber
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.SeededGym
 import de.nicolasmahn.momentum.domain.activity.routine.ExerciseLog
 import de.nicolasmahn.momentum.domain.activity.routine.LoggedSet
 import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
-import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkoutDraftTest {
-    private val swedish = Locale.forLanguageTag("sv")
-
-    @Test
-    fun aStepAdjustsAValueWrittenWithARealMinusSign() {
-        assertEquals(formatted(-0.5), steppedNumber(formatted(-3.0), 2.5, swedish))
-    }
-
-    @Test
-    fun anEmptyFieldStartsFromZeroButUnreadableTextIsLeftAlone() {
-        assertEquals("2,5", steppedNumber("", 2.5, swedish))
-        assertEquals("abc", steppedNumber("abc", 2.5, swedish))
-        assertEquals("1", steppedNumber("1", -1.0, swedish, least = 1.0))
-    }
-
     /**
-     * A recorded session opens with every set it recorded: a fourth and fifth set stay as rows of a
-     * three-set exercise, an exercise the routine never knew has its recorded rows and no weight to
-     * start an empty one from, and a new row of a known exercise starts from the last recorded weight.
+     * A recorded session opens with every set it recorded: a fourth and fifth set stay beside a
+     * three-set plan, and an exercise the routine never knew has its recorded ones.
      */
     @Test
-    fun theDraftHoldsEveryRecordedSetAndStartsEmptyRowsFromTheLastWeight() {
+    fun theDraftHoldsEveryRecordedSetAndSuggestsTheRest() {
         val day = SeededGym.day("A")!!
-        val bench = day.exercises.first { it.id == "bench_press" }
+        val bench = listOf(LoggedSet(20.0, 8.0), LoggedSet(20.0, 8.0), LoggedSet(20.0, 8.0), LoggedSet(22.5, 6.0), LoggedSet(22.5, 5.0))
         val recorded = WorkoutSession(
             "s", "gym", "A", "2026-09-07", 1L,
-            listOf(
-                ExerciseLog("bench_press", "Bench Press", listOf(LoggedSet(20.0, 8.0), LoggedSet(20.0, 8.0), LoggedSet(20.0, 8.0), LoggedSet(22.5, 6.0), LoggedSet(22.5, 5.0))),
-                ExerciseLog("ex_gone", "Leg press", listOf(LoggedSet(80.0, 12.0))),
-            ),
+            listOf(ExerciseLog("bench_press", "Bench Press", bench), ExerciseLog("ex_gone", "Leg press", listOf(LoggedSet(80.0, 12.0)))),
         )
         val state = AppState(sessions = listOf(recorded))
-        val exercises = state.sessionExercises(SeededGym, day, "2026-09-07")
 
-        val draft = createDraft(SeededGym, day, exercises, state, "2026-09-07", swedish)
+        val draft = createDraft(SeededGym, day, state.sessionExercises(SeededGym, day, "2026-09-07"), state, "2026-09-07")
 
-        assertEquals(5, draft.setsByExercise.getValue("bench_press").size)
-        assertEquals(listOf("20", "20", "20", "22,5", "22,5"), draft.setsByExercise.getValue("bench_press").map(SetDraft::weightText))
-        assertEquals(listOf("8", "8", "8", "6", "5"), draft.setsByExercise.getValue("bench_press").map(SetDraft::repsText))
-        assertEquals(listOf(SetDraft("80", "12", recorded = LoggedSet(80.0, 12.0))), draft.setsByExercise.getValue("ex_gone"))
+        assertEquals(ExerciseDraft(bench.map { SetDraft(it.weightKg, it.reps) }, bench), draft.getValue("bench_press"))
+        assertEquals(bench, draft.getValue("bench_press").doneSets)
+        assertEquals(listOf(LoggedSet(80.0, 12.0)), draft.getValue("ex_gone").recorded)
         // The other exercises of the day suggest their starting set, with nothing recorded.
         val squat = day.exercises.first { it.id == "back_squat" }
-        assertEquals(List(squat.sets) { SetDraft(formatted(requireNotNull(squat.weight?.startKg)), formatted(squat.startReps.toDouble())) }, draft.setsByExercise.getValue("back_squat"))
-        assertEquals(bench.sets, 3)
+        assertEquals(ExerciseDraft(List(squat.sets) { SetDraft(squat.weight?.startKg, squat.startReps.toDouble()) }), draft.getValue("back_squat"))
     }
 
-    /** A recorded number the field shows rounded, or no longer shows at all, is written back exactly when only the other one is corrected. */
     @Test
-    fun aCorrectionKeepsTheRecordedNumberItDidNotTouch() {
-        val recorded = LoggedSet(22.125, 6.0)
-        val shown = SetDraft(formatted(22.125), "7", recorded)
-        assertEquals(LoggedSet(22.125, 7.0), shown.toLoggedSetOrNull(weighted = true, swedish))
-        assertEquals(LoggedSet(22.125, 7.0), shown.copy(weightText = "").toLoggedSetOrNull(weighted = false, swedish))
-        // Recorded without a weight, before the exercise had one.
-        assertEquals(LoggedSet(null, 7.0), SetDraft("", "7", LoggedSet(null, 6.0)).toLoggedSetOrNull(weighted = true, swedish))
-        assertEquals(null, SetDraft("", "7").toLoggedSetOrNull(weighted = true, swedish))
+    fun aPlanOfFewerSetsNeverCutsRecordedOnes() {
+        val recorded = ExerciseDraft.of(List(3) { LoggedSet(20.0, 8.0) }, rows = 3)
+        assertEquals(recorded, recorded.withRows(2))
+        assertEquals(listOf(8.0, 8.0, 8.0, 0.0), recorded.withRows(4).sets.map { it.reps })
+        val suggested = ExerciseDraft(List(3) { SetDraft(20.0, 8.0) })
+        assertEquals(2, suggested.withRows(2).sets.size)
+        assertEquals(List(5) { SetDraft(20.0, 8.0) }, suggested.withRows(5).sets)
     }
 
-    private fun formatted(value: Double) =
-        formatMetricNumber(value, swedish)
+    @Test
+    fun aWeightIsAskedForOnlyWhereASetIsDoneAndNoneWasRecordedWithout() {
+        val blank = ExerciseDraft(List(2) { SetDraft(null, 8.0) })
+        assertTrue(blank.lacksWeight(weighted = true))
+        assertFalse(blank.lacksWeight(weighted = false))
+        assertFalse(blank.withReps(0, 0.0).withReps(1, 0.0).lacksWeight(weighted = true))
+        assertFalse(ExerciseDraft.of(listOf(LoggedSet(null, 8.0)), rows = 1).withReps(0, 9.0).lacksWeight(weighted = true))
+    }
+
+    /** The wheel stands exactly on the number it opened with, however it was recorded, and holds the offered one beside its steps. */
+    @Test
+    fun theWheelsHoldTheNumbersTheyOpenWith() {
+        val weights = wheelWeights(aroundKg = 22.125, stepKg = 2.5, alsoKg = 23.0)
+        assertEquals(listOf(24.625, 23.0, 22.125, 19.625), weights.filter { it in 19.0..25.0 })
+        assertEquals(0.3, steppedWeight(0.1, 0.1, 2), 0.0)
+        assertEquals(listOf(7.0, 6.5, 6.0), wheelReps(most = 100, recorded = 6.5).filter { it in 6.0..7.0 })
+    }
 }

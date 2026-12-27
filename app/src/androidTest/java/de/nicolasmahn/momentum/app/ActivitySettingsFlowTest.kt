@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.app
 
+import androidx.compose.ui.test.onAllNodesWithTag
 import de.nicolasmahn.momentum.domain.activity.ActivityEntry
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import androidx.compose.runtime.Composable
@@ -28,7 +29,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
@@ -51,6 +51,7 @@ import de.nicolasmahn.momentum.domain.reminder.ReminderTime
 import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
 import de.nicolasmahn.momentum.testing.appString
 import de.nicolasmahn.momentum.testing.assertInputEquals
+import de.nicolasmahn.momentum.testing.turnWheel
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.Locale
@@ -362,21 +363,22 @@ class ActivitySettingsFlowTest {
         composeRule.onNode(hasTestTag("gym_plan_a") and hasAnyDescendant(hasText("Push")), useUnmergedTree = true).performScrollTo().assertExists()
         composeRule.onNodeWithTag("gym_plan_${addedDayId.lowercase(Locale.ROOT)}").performScrollTo().assertIsDisplayed()
         tap("gym_plan_a")
-        composeRule.onNodeWithText("Squat").performScrollTo().assertIsDisplayed()
-        val reps = composeRule.onNodeWithTag("workout_${squatId}_reps_0")
-        reps.performScrollTo()
-        reps.performTextReplacement("10")
-        reps.performImeAction()
+        composeRule.onNodeWithTag("top_back").performClick()
+        tap("workout_open_$squatId")
+        composeRule.onNodeWithText("Squat").assertIsDisplayed()
+        composeRule.turnWheel("workout_${squatId}_reps_0", 10)
+        tap("workout_exercise_done")
         composeRule.runOnIdle {
             val session = state.sessions.single()
             assertEquals("gym" to "A", session.activityId to session.day)
             val log = session.exerciseLogs.first { it.exerciseId == squatId }
             assertEquals("Squat", log.exerciseName)
-            assertEquals(listOf(LoggedSet(weightKg = 20.0, reps = 10.0)), log.sets)
+            assertEquals(LoggedSet(weightKg = 20.0, reps = 10.0), log.sets.first())
         }
-        tap("finish_workout")
+        // Over the list, if the squat was not the last exercise left, and out of the workout.
+        if (composeRule.onAllNodesWithTag("workout_overview").fetchSemanticsNodes().isEmpty()) composeRule.onNodeWithTag("top_back").performClick()
+        composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("workout_page").assertExists()
-        composeRule.runOnIdle { assertEquals(1, state.sessions.single().totalLoggedSets) }
     }
 
     /**
@@ -467,9 +469,10 @@ class ActivitySettingsFlowTest {
         tap("gym_plan_${day.id.lowercase(Locale.ROOT)}")
         val strides = day.exercises.single().id
         composeRule.onNodeWithTag("workout_${strides}_reps_0").performScrollTo().assertExists()
-        composeRule.onNodeWithTag("workout_${strides}_weight_0").assertDoesNotExist()
+        composeRule.onNodeWithTag("workout_${strides}_weight").assertDoesNotExist()
 
-        // The arrow closes the open day first, as the system's Back does, then leaves the screen.
+        // The arrow leads to the workout's list, out of the workout and then out of the screen, as the system's Back does.
+        composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("home_settings").performClick()
