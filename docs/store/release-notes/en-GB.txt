@@ -1,8 +1,10 @@
-Statistics is now a list: tap a view for its own page. New: runs, gym exercises, Substances.
+Statistics is now a list: tap a view for its page. New: runs, gym exercises, Substances.
 
-Runs and workouts are compared with the one before.
+Runs and workouts compare with the last.
 
-Weight: choose the trend and see where it leads. On holiday, Zz can skip a day.
+Icons show without names.
+
+Weight: pick the trend and see where it leads. On holiday, Zz can skip a day.
 
 Activity no longer starts on Gym.
 

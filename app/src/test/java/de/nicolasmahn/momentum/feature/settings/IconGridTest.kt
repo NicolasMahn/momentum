@@ -5,15 +5,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.activity.NamedActivityIds
@@ -22,8 +19,6 @@ import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,9 +27,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Every tile of an icon grid is one size, its icon over one line: a label too long for the tile
- * shrinks to fit it and is read whole, on the narrowest phone, in English and in German. Activity's
- * pickers list the sport icons first.
+ * An icon grid shows the icons alone, every tile one size, and still names each for TalkBack.
+ * Activity's pickers list the sport icons first.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w320dp-h2400dp-xhdpi")
@@ -61,41 +55,27 @@ class IconGridTest {
         compose.onNodeWithTag("new_hue_rust").assertExists()
     }
 
-    private fun showGrid() {
-        val labels = mutableMapOf<ViewIcon, String>()
+    @Test
+    @Config(qualifiers = "+de", fontScale = 2f)
+    fun fourTilesOfOneSizeFillARowAndSpeakTheirNamesWithoutShowingThem() {
+        val names = mutableMapOf<ViewIcon, String>()
         compose.setContent {
             WorkoutTrackerTheme {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    ViewIcon.entries.forEach { labels[it] = stringResource(it.labelRes) }
+                    ViewIcon.entries.forEach { names[it] = stringResource(it.labelRes) }
                     IconGrid(selected = ViewIcon.Dumbbell, testTag = tag) {}
                 }
             }
         }
-        compose.waitForIdle()
-        val heights = ViewIcon.entries.map { compose.onNodeWithTag("${tag}_icon_${it.storageId}").fetchSemanticsNode().boundsInRoot.height }
-        assertEquals("Every tile is one height", 1, heights.distinct().size)
-        ViewIcon.entries.forEach { icon ->
-            val label = labels.getValue(icon)
-            val layout = layoutOf(label, "${tag}_icon_${icon.storageId}")
-            assertEquals(label, 1, layout.lineCount)
-            assertFalse(label, layout.isLineEllipsized(0))
-            assertTrue("$label ends at ${layout.getLineRight(0)} px in ${layout.size.width} px", layout.getLineRight(0) <= layout.size.width)
+        val tiles = ViewIcon.entries.map { icon ->
+            val name = names.getValue(icon)
+            compose.onNodeWithTag("${tag}_icon_${icon.storageId}").assertContentDescriptionEquals(name)
+            compose.onNodeWithText(name).assertDoesNotExist()
+            compose.onNodeWithTag("${tag}_icon_${icon.storageId}").fetchSemanticsNode().boundsInRoot
         }
+        assertEquals("Every tile is one height", 1, tiles.distinctBy { it.height }.size)
+        assertEquals("Every row holds four", setOf(4), tiles.groupBy { it.top }.values.map { it.size }.toSet())
     }
-
-    private fun layoutOf(text: String, tile: String): TextLayoutResult {
-        val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(tile)), useUnmergedTree = true)
-            .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
-        return layouts.single()
-    }
-
-    @Test
-    fun everyTileIsOneSizeWithItsLabelReadWholeInEnglish() = showGrid()
-
-    @Test
-    @Config(qualifiers = "+de")
-    fun everyTileIsOneSizeWithItsLabelReadWholeInGerman() = showGrid()
 
     @Test
     fun aNarrowActivityButtonShowsTwoRowsWithTheCurrentIconFirst() {
@@ -107,10 +87,10 @@ class IconGridTest {
             }
         }
         compose.onNodeWithTag("${tag}_icon_tennis").assertIsSelected()
-        compose.onNodeWithTag("${tag}_icon_bicycle").assertExists()
-        compose.onNodeWithTag("${tag}_icon_running").assertDoesNotExist()
+        compose.onNodeWithTag("${tag}_icon_swimming").assertExists()
+        compose.onNodeWithTag("${tag}_icon_ball").assertDoesNotExist()
         compose.onNodeWithTag("${tag}_icons_more").performClick()
-        compose.onNodeWithTag("${tag}_icon_running").assertExists()
+        compose.onNodeWithTag("${tag}_icon_ball").assertExists()
         compose.onNodeWithTag("${tag}_icon_tennis").assertIsSelected()
     }
 
