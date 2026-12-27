@@ -7,8 +7,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -222,10 +229,11 @@ internal fun ActivityLogScreen(
         durationText = ""
     }
 
-    // Back and Change plan close the day, so they ask first while its minutes are not saved.
+    // Back closes the day, so it asks first while its minutes are not saved.
     var closeDayAsked by remember { mutableStateOf(false) }
 
     BackHandler(enabled = openDay != null) {
+        pickerReturns = true
         if (unsaved) closeDayAsked = true else closeDay()
     }
 
@@ -481,6 +489,62 @@ internal fun ActivityLogScreen(
             )
             return@ViewTheme
         }
+        @Composable
+        fun DurationField() = MomentumTextField(
+            value = durationText,
+            onValueChange = {
+                keepPlannedChoice()
+                durationText = it
+                if (message?.errorField == ActivityFormField.Duration) message = null
+            },
+            label = stringResource(R.string.activity_duration_label),
+            error = (
+                message?.takeIf { it.errorField == ActivityFormField.Duration }?.text
+                    ?: R.string.activity_duration_invalid.takeIf { !durationIsValid }
+                )?.let { stringResource(it) },
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "activity_duration",
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next,
+            ),
+        )
+
+        // A workout has the screen to itself, as a recording does: during a set there is nothing
+        // else to do here. Back leads out of it, onto the routine's days.
+        if (openDay != null) {
+            val workoutScroll = rememberScrollState()
+            Box(modifier.fillMaxSize().imePadding().verticalScroll(workoutScroll), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = WorkoutWidth)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .unfoldingFrom(key = openDay.day.id, fromY = unfoldFrom, animate = unfoldFrom >= 0f),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SelectedDayLine(selectedDateKey = selectedDateKey, openingDateKey = todayKey, testTag = "activity_selected_day")
+                    GymWorkoutEditor(
+                        configuration = rules,
+                        activity = openDay.activity,
+                        selectedDay = openDay.day.id,
+                        dateKey = selectedDateKey,
+                        durationMinutes = durationToStore(recorded = state.sessionFor(openDay.activity, openDay.day, selectedDateKey)?.durationMinutes),
+                        durationIsValid = durationIsValid,
+                        state = state,
+                        onStateChange = onStateChange,
+                        onFinished = { sessionId ->
+                            selectedRoutineDayId = null
+                            durationText = ""
+                            finishedWorkoutId = sessionId
+                            if (sessionId == null) onEmptyWorkoutFinished()
+                        },
+                        onPlaceChange = { coroutineScope.launch { workoutScroll.scrollTo(0) } },
+                        durationField = if (logsDuration) ({ DurationField() }) else null,
+                    )
+                }
+            }
+            return@ViewTheme
+        }
         MomentumPanes(
             modifier = modifier,
             scroll = screenScrollState,
@@ -493,8 +557,6 @@ internal fun ActivityLogScreen(
                     selectedDateKey = selectedDateKey,
                     todayKey = todayKey,
                     onDayClick = { day ->
-                        // Minutes from an open session belong to its own day.
-                        if (openDay != null) durationText = ""
                         selectedDateKey = day.dateKey
                         selectedRoutineDayId = null
                         message = null
@@ -546,8 +608,8 @@ internal fun ActivityLogScreen(
             )
 
             // Until something is chosen there is nothing to fill in.
-            if (openDay != null || selectedMark != null) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (openDay == null && (selectedMark == ActivityMark.Other || !hasRoutine)) {
+            if (selectedMark != null) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (selectedMark == ActivityMark.Other || !hasRoutine) {
                     // Other owns the overflow picker, including activities with a routine.
                     val other = selectedMark == ActivityMark.Other
                     val underOther = rules.activitiesUnderOther()
@@ -574,25 +636,7 @@ internal fun ActivityLogScreen(
 
                 // Only where Settings asks for it. The duration belongs to the entry the button
                 // below saves, so it stands above it.
-                if (logsDuration) MomentumTextField(
-                    value = durationText,
-                    onValueChange = {
-                        keepPlannedChoice()
-                        durationText = it
-                        if (message?.errorField == ActivityFormField.Duration) message = null
-                    },
-                    label = stringResource(R.string.activity_duration_label),
-                    error = (
-                        message?.takeIf { it.errorField == ActivityFormField.Duration }?.text
-                            ?: R.string.activity_duration_invalid.takeIf { !durationIsValid }
-                        )?.let { stringResource(it) },
-                    modifier = Modifier.fillMaxWidth(),
-                    testTag = "activity_duration",
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Next,
-                    ),
-                )
+                if (logsDuration) DurationField()
 
                 // A recording measures what happens now, so it is offered on today alone, above
                 // whatever else logs the activity: its routine's days, or the plain save. It is a
@@ -600,7 +644,7 @@ internal fun ActivityLogScreen(
                 // does, the card leads back to it, since this is where a person looks for it. What
                 // the phone still needs before it can record, such as location, the card says itself.
                 val recordable = selectedActivity?.takeIf {
-                    openDay == null && it.recordsRoute && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
+                    it.recordsRoute && selectedDateKey == todayKey && RouteRecordingService.phoneHasGps(context)
                 }
                 val recordingCard: (@Composable () -> Unit)? = recordable?.takeIf { current == null || current.activityId == it.id }?.let { activity ->
                     {
@@ -631,39 +675,7 @@ internal fun ActivityLogScreen(
                     }
                 }
 
-                if (openDay != null) {
-                    Column(
-                        modifier = Modifier.unfoldingFrom(key = openDay.day.id, fromY = unfoldFrom, animate = unfoldFrom >= 0f),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        MomentumButton(
-                            text = stringResource(R.string.activity_change_plan),
-                            onClick = {
-                                pickerReturns = true
-                                if (unsaved) closeDayAsked = true else closeDay()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            variant = MomentumButtonVariant.Secondary,
-                            testTag = "gym_change_plan",
-                        )
-                        GymWorkoutEditor(
-                            configuration = rules,
-                            activity = openDay.activity,
-                            selectedDay = openDay.day.id,
-                            dateKey = selectedDateKey,
-                            durationMinutes = durationToStore(recorded = state.sessionFor(openDay.activity, openDay.day, selectedDateKey)?.durationMinutes),
-                            durationIsValid = durationIsValid,
-                            state = state,
-                            onStateChange = onStateChange,
-                            onFinished = { sessionId ->
-                                selectedRoutineDayId = null
-                                durationText = ""
-                                finishedWorkoutId = sessionId
-                                if (sessionId == null) onEmptyWorkoutFinished()
-                            },
-                        )
-                    }
-                } else if (hasRoutine) {
+                if (hasRoutine) {
                     val activity = requireNotNull(selectedActivity)
                     // The ways today's log begins stand as one list, as far apart as the days are.
                     Column(verticalArrangement = Arrangement.spacedBy(LogStartCardSpacing)) {
@@ -730,6 +742,9 @@ internal fun ActivityLogScreen(
 
 /** Every line the route's reserved message may show, so its space fits the longest at any font. */
 private val RouteMessages = listOf(R.string.activity_route_location_needed, R.string.activity_route_location_off, R.string.activity_save_failed, R.string.activity_route_unsaved)
+
+/** As wide as a workout gets on an open or large screen, so its buttons stay within reach of each other. */
+private val WorkoutWidth = 520.dp
 
 /** The routine day the editor is open on, with the activity whose routine it belongs to. */
 private data class OpenRoutineDay(val activity: ListedActivity, val day: RoutineDay)

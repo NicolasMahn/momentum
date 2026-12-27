@@ -1,12 +1,13 @@
 package de.nicolasmahn.momentum.feature.logactivity
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -42,7 +43,7 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w411dp-h1600dp-xhdpi")
 class ActivitySessionDurationTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val today = "2026-11-17"
     private val sunday = "2026-11-15"
@@ -96,6 +97,11 @@ class ActivitySessionDurationTest {
         compose.waitForIdle()
     }
 
+    private fun back() {
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
     private fun click(tag: String) {
         compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
@@ -122,8 +128,9 @@ class ActivitySessionDurationTest {
         show()
         openMobilityOn(sunday)
         click("gym_plan_day_desk")
+        click("workout_open_ex_hips")
         assertEquals("9", input("workout_ex_hips_reps_0"))
-        assertEquals("10", input("workout_ex_wall_reps_0"))
+        back()
         assertEquals("9", input("activity_duration"))
 
         // The screen recreated keeps whose minutes the field holds.
@@ -142,11 +149,13 @@ class ActivitySessionDurationTest {
         click("gym_plan_day_desk")
         assertEquals("9", input("activity_duration"))
 
+        back()
         click("activity_history_$monday")
         assertEquals("", input("activity_duration"))
         click("gym_plan_day_desk")
+        click("workout_set_done")
+        back()
         assertEquals("", input("activity_duration"))
-        type("workout_ex_hips_reps_0", "8")
         click("finish_workout")
         assertEquals(null, sessionOn(monday).durationMinutes)
         assertEquals(listOf(sundaySession, thursdaySession), state.sessions.filter { it.dateKey != monday })
@@ -158,11 +167,12 @@ class ActivitySessionDurationTest {
         show()
         openMobilityOn(sunday)
         click("gym_plan_day_desk")
-        click("gym_change_plan")
+        back()
         assertEquals("", input("activity_duration"))
 
         click("gym_plan_day_desk")
         assertEquals("9", input("activity_duration"))
+        back()
         click("activity_choice_cycling")
         assertEquals("", input("activity_duration"))
         click("activity_save")
@@ -180,8 +190,9 @@ class ActivitySessionDurationTest {
         openMobilityOn(monday)
         type("activity_duration", "20")
         click("gym_plan_day_desk")
+        click("workout_set_done")
+        back()
         assertEquals("20", input("activity_duration"))
-        type("workout_ex_hips_reps_0", "8")
         click("finish_workout")
         assertEquals(20, sessionOn(monday).durationMinutes)
 

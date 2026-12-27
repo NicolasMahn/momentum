@@ -1,12 +1,13 @@
 package de.nicolasmahn.momentum.feature.logactivity
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -40,7 +41,7 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w411dp-h1600dp-xhdpi")
 class ActivityDurationSettingTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val recordedDay = "2026-10-19"
     private val bouldering = ActivityEntry("entry-b", BoulderingActivityId, "Bouldering", recordedDay, 100L, durationMinutes = 90)
@@ -66,6 +67,11 @@ class ActivityDurationSettingTest {
         compose.waitForIdle()
     }
 
+    private fun back() {
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
     private fun click(tag: String) {
         compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
@@ -84,9 +90,10 @@ class ActivityDurationSettingTest {
         compose.onNodeWithTag("gym_plan_a").assertExists()
         assertNoField()
         click("gym_plan_a")
+        back()
         compose.onNodeWithTag("finish_workout").assertExists()
         assertNoField()
-        click("gym_change_plan")
+        back()
         click("activity_choice_cycling")
         compose.onNodeWithTag("activity_save").assertExists()
         assertNoField()
@@ -96,6 +103,7 @@ class ActivityDurationSettingTest {
         click("activity_choice_gym")
         assertTrue(top("activity_duration") < top("gym_plan_a"))
         click("gym_plan_a")
+        back()
         assertTrue(top("activity_duration") < top("finish_workout"))
 
         logDurations(false)
@@ -118,7 +126,7 @@ class ActivityDurationSettingTest {
         click("gym_plan_a")
         compose.onNodeWithTag("activity_duration").assertExists()
         assertTrue(shows("50"))
-        click("gym_change_plan")
+        back()
         click("activity_choice_cycling")
         assertNoField()
         click("activity_save")
@@ -172,7 +180,10 @@ class ActivityDurationSettingTest {
         click("activity_choice_gym")
         click("gym_plan_a")
         assertNoField()
+        click("workout_open_bench_press")
+        click("workout_bench_press_set_0")
         compose.onNodeWithTag("workout_bench_press_reps_0").performTextReplacement("11")
+        back()
         click("finish_workout")
         assertEquals(50, state.sessions.single().durationMinutes)
         assertEquals(11.0, state.sessions.single().exerciseLogs.single { it.exerciseId == "bench_press" }.sets.first().reps, 0.0)

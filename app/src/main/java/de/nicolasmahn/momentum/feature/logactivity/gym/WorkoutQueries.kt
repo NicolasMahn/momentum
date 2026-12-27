@@ -105,6 +105,20 @@ private fun latestWorkoutSummaryIn(
 }
 
 /**
+ * What each of [exercises] recorded in the workout before [dateKey], set by set; empty where none
+ * did. The day itself and later ones do not count, so an earlier day filled in late suggests what
+ * came before it.
+ */
+internal fun lastSets(state: AppState, exercises: List<SessionExercise>, dateKey: String): Map<String, List<LoggedSet>> {
+    val newestFirst = state.sessions.filter { it.dateKey < dateKey }.sortedWith(WorkoutSession.ByDate.reversed())
+    return exercises.associate { exercise ->
+        exercise.id to newestFirst.firstNotNullOfOrNull { session ->
+            session.exerciseLogs.firstOrNull { it.exerciseId == exercise.id }?.sets?.takeIf { it.isNotEmpty() }
+        }.orEmpty()
+    }
+}
+
+/**
  * Only after an earlier session of the exercise that recorded a weight, and only where the
  * routine gives it a weight and a rep range: its top reached on average.
  */

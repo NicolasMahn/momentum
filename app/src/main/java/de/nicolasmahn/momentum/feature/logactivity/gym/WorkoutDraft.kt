@@ -8,129 +8,113 @@ import de.nicolasmahn.momentum.domain.activity.routine.LoggedSet
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import java.util.Locale
 
+/**
+ * One set of an open workout: the numbers its page shows and, once it was done, the set recorded
+ * for it. Numbers without a [recorded] set are a suggestion and never count as done.
+ */
 internal data class SetDraft(
     val weightText: String = "",
     val repsText: String = "",
-    /**
-     * The set this row shows as it was recorded, until the row is changed: it is written back as
-     * it was, whatever the exercise asks of a new set now, so a set recorded without a weight
-     * stays a set on an exercise done with one since.
-     */
     val recorded: LoggedSet? = null,
-    /**
-     * The weight a set recorded on an exercise done without one since, which the row does not
-     * show: the reps typed into the row are written with it, exactly as it was recorded.
-     */
-    val unseenWeightKg: Double? = null,
 )
 
-internal data class WorkoutDraft(
-    val setsByExercise: Map<String, List<SetDraft>>,
-)
+/** Where in a workout the person is: a set of an exercise, both by index. */
+internal data class SetPlace(val exercise: Int, val set: Int)
+
+internal data class WorkoutDraft(val setsByExercise: Map<String, List<SetDraft>>) {
+    fun sets(exerciseId: String): List<SetDraft> = setsByExercise[exerciseId].orEmpty()
+
+    /** The sets done, in order, as the session stores them. */
+    fun recordedSets(exerciseId: String): List<LoggedSet> = sets(exerciseId).mapNotNull { it.recorded }
+}
 
 /**
- * The rows of [exercises] as the editor opens them: each exercise's recorded sets as they were
- * recorded and carrying them, then empty rows up to its count. On an exercise done with a weight
- * a set without one shows an empty weight field; on one done without, a set's recorded weight
- * stays with its row unseen ([SetDraft.unseenWeightKg]). An empty row of an exercise done with a
- * weight starts from the last recorded weight, else the last workout's average weight, else the
- * routine's starting weight; one of an exercise done without starts from nothing. The fields are
- * written in [locale]'s decimal style; parsing accepts either separator.
+ * The sets of [exercises] as a workout opens them: the recorded ones as they were recorded, then
+ * open ones up to each exercise's count. An open set suggests what the same set of the last workout
+ * was ([lastSets]), or the last one it had, and the routine's start where there is no workout yet.
+ * After a set recorded today the weight goes on from that one.
  */
 internal fun createDraft(
     activity: ListedActivity,
     day: RoutineDay,
     exercises: List<SessionExercise>,
     state: AppState,
-    todayKey: String,
+    dateKey: String,
     locale: Locale,
 ): WorkoutDraft {
-    val currentSession = state.sessionFor(activity, day, todayKey)
-    val lastSummaries = latestWorkoutSummaries(state, exercises)
-
+    val session = state.sessionFor(activity, day, dateKey)
+    val last = lastSets(state, exercises, dateKey)
     return WorkoutDraft(
-        setsByExercise = exercises.associate { exercise ->
-            val savedSets = currentSession
-                ?.exerciseLogs
-                ?.firstOrNull { it.exerciseId == exercise.id }
-                ?.sets
-                .orEmpty()
-            val fallbackWeight = if (!exercise.weighted) null else savedSets.lastOrNull()?.weightKg ?: lastSummaries[exercise.id]?.averageWeightKg ?: exercise.configured?.weight?.startKg
-
+        exercises.associate { exercise ->
+            val recorded = session?.exerciseLogs?.firstOrNull { it.exerciseId == exercise.id }?.sets.orEmpty()
+            val before = last.getValue(exercise.id)
             exercise.id to List(exercise.rows) { index ->
-                val savedSet = savedSets.getOrNull(index)
-                SetDraft(
-                    weightText = (if (savedSet != null) savedSet.weightKg else fallbackWeight)?.takeIf { exercise.weighted }?.let { formatMetricNumber(it, locale) }.orEmpty(),
-                    repsText = savedSet?.reps?.let { formatMetricNumber(it, locale) }.orEmpty(),
-                    recorded = savedSet,
-                    unseenWeightKg = savedSet?.weightKg?.takeUnless { exercise.weighted },
-                )
+                recorded.getOrNull(index)?.asDraft(exercise.weighted, locale) ?: run {
+                    val same = before.getOrNull(index) ?: before.lastOrNull()
+                    val weight = recorded.lastOrNull()?.weightKg ?: same?.weightKg ?: exercise.configured?.weight?.startKg
+                    val reps = same?.reps ?: exercise.configured?.startReps?.toDouble()
+                    SetDraft(
+                        weightText = weight.takeIf { exercise.weighted }.asText(locale),
+                        repsText = reps.asText(locale),
+                    )
+                }
             }
         },
     )
 }
 
-/** The row at [index] as typed: a row changed by hand is a new set and no longer the one it was recorded as. */
-internal fun WorkoutDraft.updateSet(
-    exerciseId: String,
-    index: Int,
-    updated: SetDraft,
-): WorkoutDraft {
-    val currentSets = setsByExercise[exerciseId] ?: return this
-    if (index !in currentSets.indices) return this
-    val updatedSets = currentSets.toMutableList().also { it[index] = updated.copy(recorded = null) }
-    return copy(setsByExercise = setsByExercise + (exerciseId to updatedSets))
-}
+private fun LoggedSet.asDraft(weighted: Boolean, locale: Locale) =
+    SetDraft(weightText = weightKg.takeIf { weighted }.asText(locale), repsText = reps.asText(locale), recorded = this)
 
-/**
- * Every row of [exercise] as [set]: its reps, and its weight where the exercise has a weight to
- * record. On one done without, "Last" fills reps alone: a row keeps the weight it was recorded
- * with, unseen, since that weight is a fact, and a new row stays without one.
- */
-internal fun WorkoutDraft.fillExerciseWith(
-    exercise: SessionExercise,
-    set: LoggedSet,
-    locale: Locale,
-): WorkoutDraft {
-    val rows = setsByExercise[exercise.id].orEmpty()
-    val weightText = set.weightKg?.let { formatMetricNumber(it, locale) }.orEmpty()
-    return copy(
+private fun Double?.asText(locale: Locale): String = this?.let { formatMetricNumber(it, locale) }.orEmpty()
+
+internal fun WorkoutDraft.withSet(exerciseId: String, index: Int, change: (SetDraft) -> SetDraft): WorkoutDraft =
+    copy(setsByExercise = setsByExercise + (exerciseId to sets(exerciseId).mapIndexed { at, set -> if (at == index) change(set) else set }))
+
+/** The weight of the set at [index] as [text], which the open sets after it take over: a bar once loaded stays loaded. */
+internal fun WorkoutDraft.withWeight(exerciseId: String, index: Int, text: String): WorkoutDraft =
+    copy(
         setsByExercise = setsByExercise + (
-            exercise.id to List(exercise.rows) { index ->
-                SetDraft(
-                    weightText = if (exercise.weighted) weightText else "",
-                    repsText = formatMetricNumber(set.reps, locale),
-                    unseenWeightKg = rows.getOrNull(index)?.unseenWeightKg.takeUnless { exercise.weighted },
-                )
+            exerciseId to sets(exerciseId).mapIndexed { at, set ->
+                if (at == index || (at > index && set.recorded == null)) set.copy(weightText = text) else set
             }
             ),
     )
-}
-
-internal fun WorkoutDraft.adjustExerciseWeight(
-    exerciseId: String,
-    delta: Double,
-    locale: Locale,
-): WorkoutDraft {
-    val updatedSets = setsByExercise[exerciseId]?.map { draft ->
-        // An empty field starts from the bar; text that does not read as a number is left for the
-        // user to fix rather than silently counted as zero.
-        val current = if (draft.weightText.isBlank()) 0.0 else parseMetricNumber(draft.weightText)
-        if (current == null) draft else draft.copy(weightText = formatMetricNumber(current + delta, locale), recorded = null)
-    } ?: return this
-    return copy(setsByExercise = setsByExercise + (exerciseId to updatedSets))
-}
 
 /**
- * The set this row holds, or null while it is no set: the set it was recorded as while it is
- * unchanged, else reps above zero with, on an exercise done with a weight ([weighted]), the
- * weight typed beside them, and on one done without, the weight the row carries unseen, which a
- * new row has none of.
+ * [text] moved by [delta], but not below [least]. An empty field starts from zero; text that does
+ * not read as a number is left for the person to fix rather than silently counted as zero.
  */
-internal fun SetDraft.toLoggedSetOrNull(weighted: Boolean = true): LoggedSet? {
-    if (recorded != null) return recorded
-    val weight = if (weighted) parseMetricNumber(weightText) ?: return null else unseenWeightKg
-    val reps = parseMetricNumber(repsText) ?: return null
-    if (reps <= 0.0) return null
+internal fun steppedNumber(text: String, delta: Double, locale: Locale, least: Double = Double.NEGATIVE_INFINITY): String {
+    val current = if (text.isBlank()) 0.0 else parseMetricNumber(text) ?: return text
+    return formatMetricNumber((current + delta).coerceAtLeast(least), locale)
+}
+
+/** Whether the set still needs a weight before it can be recorded. A set recorded without one stays as it is. */
+internal fun SetDraft.lacksWeight(weighted: Boolean): Boolean =
+    weighted && parseMetricNumber(weightText) == null && !(recorded != null && recorded.weightKg == null && weightText.isBlank())
+
+/**
+ * The set these numbers say, or null while they say none: reps above zero, with a weight where the
+ * exercise is done with one ([weighted]). A number left as it was recorded stays exactly that
+ * number, though the field shows it rounded, and a weight the exercise no longer asks for stays
+ * with its set.
+ */
+internal fun SetDraft.toLoggedSetOrNull(weighted: Boolean, locale: Locale): LoggedSet? {
+    if (lacksWeight(weighted)) return null
+    val reps = recorded?.reps?.takeIf { it.asText(locale) == repsText } ?: parseMetricNumber(repsText)?.takeIf { it > 0.0 } ?: return null
+    val weight = if (!weighted || (recorded != null && recorded.weightKg.asText(locale) == weightText)) recorded?.weightKg else parseMetricNumber(weightText)
     return LoggedSet(weightKg = weight, reps = reps)
 }
+
+/** The first open set of the exercise at [index], or its first set where all are done. */
+internal fun WorkoutDraft.placeIn(exercises: List<SessionExercise>, index: Int): SetPlace =
+    SetPlace(index, sets(exercises[index].id).indexOfFirst { it.recorded == null }.coerceAtLeast(0))
+
+/** The next open set after [place], in this exercise and then in those after it; null once there is none. */
+internal fun WorkoutDraft.nextOpen(exercises: List<SessionExercise>, place: SetPlace): SetPlace? =
+    exercises.indices.asSequence()
+        .flatMap { exercise -> sets(exercises[exercise].id).indices.asSequence().map { SetPlace(exercise, it) } }
+        .dropWhile { it != place }
+        .drop(1)
+        .firstOrNull { sets(exercises[it.exercise].id)[it.set].recorded == null }

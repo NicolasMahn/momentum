@@ -1,15 +1,15 @@
 package de.nicolasmahn.momentum.feature.logactivity.gym
 
-import de.nicolasmahn.momentum.domain.activity.WeightUnit
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,63 +17,76 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
-import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.format.formatMetricNumber
 import de.nicolasmahn.momentum.core.locale.currentLocale
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.yield
-import de.nicolasmahn.momentum.core.ui.MomentumButton
-import de.nicolasmahn.momentum.core.ui.MomentumButtonDefaults
-import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
-import de.nicolasmahn.momentum.core.ui.MomentumPopOutGroup
-import de.nicolasmahn.momentum.core.ui.MomentumStepPopOut
-import de.nicolasmahn.momentum.core.ui.StepRefusal
+import de.nicolasmahn.momentum.core.text.UiText
+import de.nicolasmahn.momentum.core.text.pluralText
+import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.time.currentHabitDate
-import de.nicolasmahn.momentum.domain.activity.ActivityEdit
-import de.nicolasmahn.momentum.domain.activity.applyingActivityEdits
-import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft
+import de.nicolasmahn.momentum.core.ui.GoalBars
+import de.nicolasmahn.momentum.core.ui.LocalViewColors
+import de.nicolasmahn.momentum.core.ui.MomentumButton
+import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
+import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
+import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
+import de.nicolasmahn.momentum.core.ui.MomentumNumberCard
+import de.nicolasmahn.momentum.core.ui.MomentumPopOutGroup
+import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
+import de.nicolasmahn.momentum.core.ui.MomentumStepPopOut
+import de.nicolasmahn.momentum.core.ui.MomentumTextField
+import de.nicolasmahn.momentum.core.ui.MomentumTileGrid
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
+import de.nicolasmahn.momentum.core.ui.StepRefusal
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
+import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
-import de.nicolasmahn.momentum.feature.logactivity.ActivityMark
-import de.nicolasmahn.momentum.feature.logactivity.lookOf
+import de.nicolasmahn.momentum.domain.activity.WeightUnit
+import de.nicolasmahn.momentum.domain.activity.applyingActivityEdits
+import de.nicolasmahn.momentum.domain.activity.routine.LoggedSet
+import de.nicolasmahn.momentum.feature.settings.ActivitySettingsDraft
 
-/** The editor of [activity]'s session of [selectedDay], a day of its routine, on [dateKey]. */
+/**
+ * [activity]'s workout of [selectedDay], a day of its routine, on [dateKey]: one set at a time,
+ * with the screen to itself, and behind it the list of all exercises, which finishes the workout.
+ *
+ * A new workout opens on its first set and goes on to the next open one each time a set is done; a
+ * recorded one opens on the list. Back leads from a set to the list, and from there out. A set is
+ * stored the moment it is done, so leaving loses nothing; a correction to a done set is stored as
+ * it is made. [onPlaceChange] says that another page shows, for whoever scrolls this one.
+ */
 @Composable
 internal fun GymWorkoutEditor(
     configuration: ActivityConfiguration,
@@ -86,505 +99,397 @@ internal fun GymWorkoutEditor(
     onStateChange: (AppState) -> Boolean,
     /** The finished session's ID, or null where it holds no set. */
     onFinished: (sessionId: String?) -> Unit,
+    onPlaceChange: () -> Unit = {},
+    /** The field for how long it took, where Activity asks for it: it stands above Finish, which stores it. */
+    durationField: (@Composable () -> Unit)? = null,
 ) {
     val day = activity.day(selectedDay) ?: return
     val locale = currentLocale()
-    val gymLook = configuration.lookOf(ActivityMark.RoutineDay(activity.id, selectedDay))
-    // The exercises as the session had them when the editor opened, with the draft: a set saved or
-    // a step changed while editing changes neither the rows, their order nor what is typed.
-    val exercises = remember(activity.id, day.id, dateKey) { state.sessionExercises(activity, day, dateKey) }
-    // What the last workout before the open day was: neither the one being edited nor a later one
-    // when an earlier day is filled in. It only changes with the history, so typing a set does not
-    // sort the history again.
-    val lastSummaries = remember(state.sessions, exercises, dateKey) {
-        val earlier = state.copy(sessions = state.sessions.filter { it.dateKey < dateKey })
-        latestWorkoutSummaries(earlier, exercises)
-    }
-    var draft by remember(activity.id, day.id, dateKey) { mutableStateOf(createDraft(activity, day, exercises, state, dateKey, locale)) }
-    var finishError by remember(selectedDay, dateKey) { mutableStateOf<Int?>(null) }
-    var isFinishing by remember(selectedDay, dateKey) { mutableStateOf(false) }
-
-    fun persistCompletedExerciseDraft(exercise: SessionExercise, candidate: WorkoutDraft): Boolean {
-        val exerciseDrafts = candidate.setsByExercise[exercise.id].orEmpty()
-        if (exerciseDrafts.any { it.repsText.isNotBlank() && it.toLoggedSetOrNull(exercise.weighted) == null }) {
-            return false
-        }
-        val completedSets = exerciseDrafts.mapNotNull { it.toLoggedSetOrNull(exercise.weighted) }
-        val updatedState = state.withReplacedWorkoutSets(
-            activity = activity,
-            day = day,
-            exercise = exercise,
-            sets = completedSets,
-            todayKey = dateKey,
-        )
-        return onStateChange(updatedState)
-    }
-
-    fun finishWorkout() {
-        isFinishing = true
-        if (!durationIsValid) {
-            finishError = R.string.activity_gym_finish_duration_invalid
-            isFinishing = false
-            return
-        }
-        fun rows(exercise: SessionExercise) = draft.setsByExercise[exercise.id].orEmpty()
-        fun savedSets(exercise: SessionExercise) = state.sessionFor(activity, day, dateKey)?.exerciseLogs?.firstOrNull { it.exerciseId == exercise.id }?.sets.orEmpty()
-        val attemptedInvalidSet = exercises.any { exercise ->
-            rows(exercise).any { setDraft -> setDraft.repsText.isNotBlank() && setDraft.toLoggedSetOrNull(exercise.weighted) == null }
-        }
-        if (attemptedInvalidSet) {
-            finishError = R.string.activity_gym_finish_invalid_set
-            isFinishing = false
-            return
-        }
-        val completedSetCount = exercises.sumOf { exercise -> rows(exercise).count { it.toLoggedSetOrNull(exercise.weighted) != null } }
-        if (completedSetCount == 0) {
-            finishError = R.string.activity_gym_finish_no_sets
-            isFinishing = false
-            return
-        }
-        // A recorded session finished untouched writes nothing: its rows still hold the sets they
-        // were recorded as.
-        val updatedState = exercises.fold(state) { candidateState, exercise ->
-            val completedSets = rows(exercise).mapNotNull { it.toLoggedSetOrNull(exercise.weighted) }
-            if (completedSets == savedSets(exercise)) {
-                candidateState
-            } else {
-                candidateState.withReplacedWorkoutSets(
-                    activity = activity,
-                    day = day,
-                    exercise = exercise,
-                    sets = completedSets,
-                    todayKey = dateKey,
-                )
-            }
-        }.withWorkoutDuration(activity, day, dateKey, durationMinutes)
-        if (updatedState == state || onStateChange(updatedState)) {
-            finishError = null
-            onFinished(updatedState.sessionFor(activity, day, dateKey)?.takeIf { it.totalLoggedSets > 0 }?.id)
-        } else {
-            finishError = R.string.activity_gym_finish_failed
-            isFinishing = false
-        }
-    }
-
-    // One exercise's step is open at a time, and Back closes it before it leaves the editor.
-    MomentumPopOutGroup {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            exercises.forEachIndexed { index, exercise ->
-                // Exercises are sections, as a schedule's times are: a hairline where the next begins.
-                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                val lastWorkoutSummary = lastSummaries[exercise.id]
-                ExerciseEntryCard(
-                    exercise = exercise,
-                    unit = configuration.weightUnit,
-                    lastWorkoutSummary = lastWorkoutSummary,
-                    drafts = draft.setsByExercise[exercise.id].orEmpty(),
-                    onSetChange = { index, updated ->
-                        draft = draft.updateSet(exercise.id, index, updated)
-                    },
-                    onFillLast = {
-                        val candidate = draft.fillExerciseWith(
-                            exercise,
-                            requireNotNull(lastWorkoutSummary).asLoggedSet(),
-                            locale,
-                        )
-                        if (persistCompletedExerciseDraft(exercise, candidate)) {
-                            draft = candidate
-                            true
-                        } else {
-                            false
-                        }
-                    },
-                    onCommitSet = { index ->
-                        if (draft.setsByExercise[exercise.id]?.getOrNull(index) == null) {
-                            false
-                        } else {
-                            persistCompletedExerciseDraft(exercise, draft)
-                        }
-                    },
-                    onAdjustWeight = { delta ->
-                        val candidate = draft.adjustExerciseWeight(exercise.id, delta, locale)
-                        if (persistCompletedExerciseDraft(exercise, candidate)) {
-                            draft = candidate
-                            true
-                        } else {
-                            false
-                        }
-                    },
-                    // The step as stored now, not as the editor opened with it.
-                    stepKg = state.activity?.routineExercise(exercise.id)?.weight?.stepKg,
-                    onSaveStep = { typed -> state.savingStep(exercise.id, typed, onStateChange) },
-                    shouldCommitOnBlur = { !isFinishing },
-                    onFieldFocused = { isFinishing = false },
-                    progressContainerColor = gymLook.containerColor,
-                    progressContentColor = gymLook.contentColor,
-                )
-            }
-            ReservedMessage(
-                text = finishError?.let { stringResource(it) },
-                testTag = "finish_workout_error",
-            )
-            MomentumButton(
-                text = stringResource(R.string.activity_gym_finish),
-                onClick = ::finishWorkout,
-                modifier = Modifier.fillMaxWidth(),
-                testTag = "finish_workout",
-            )
-        }
-    }
-}
-
-/**
- * One exercise's sets with its presets. What the card offers follows what the exercise has: the
- * routine's weight gives the kg field, "−" and "+" by its step with the pencil that changes it,
- * and "Increase weight" by its rep range, while an exercise done without one shows reps alone; an
- * earlier session or a starting set gives "Last"; an exercise the routine never knew keeps its
- * rows and says so. [stepKg] is the routine's step as stored now, and [onSaveStep] stores a typed one.
- */
-@Composable
-private fun ExerciseEntryCard(
-    exercise: SessionExercise,
-    lastWorkoutSummary: ExerciseWorkoutSummary?,
-    drafts: List<SetDraft>,
-    onSetChange: (Int, SetDraft) -> Unit,
-    onFillLast: () -> Boolean,
-    onCommitSet: (Int) -> Boolean,
-    onAdjustWeight: (Double) -> Boolean,
-    stepKg: Double?,
-    /** The unit the weights are said in, as Activity's settings say. */
-    unit: WeightUnit,
-    onSaveStep: (String) -> StepRefusal?,
-    shouldCommitOnBlur: () -> Boolean,
-    onFieldFocused: () -> Unit,
-    progressContainerColor: Color,
-    progressContentColor: Color,
-) {
-    val filledSets = drafts.count { it.toLoggedSetOrNull(exercise.weighted) != null }
-    val weightUnit = stringResource(unit.symbol)
     val focusManager = LocalFocusManager.current
-    val coroutineScope = rememberCoroutineScope()
-    val repFocusRequesters = remember(drafts.size) { List(drafts.size) { FocusRequester() } }
-    var saveError by remember { mutableStateOf<Int?>(null) }
-    val locale = currentLocale()
-    val configured = exercise.configured
-    val step = configured?.weight?.let { stepKg ?: it.stepKg }
-    val quickStep = step?.let { formatMetricNumber(it, locale) }
-    var stepOpen by remember { mutableStateOf(false) }
-    val suppressRepsBlurCommit = remember { mutableSetOf<Int>() }
+    // The exercises as the session had them when the workout opened, with the draft: a set saved or
+    // a step changed meanwhile changes neither the sets, their order nor what is typed.
+    val exercises = remember(activity.id, day.id, dateKey) { state.sessionExercises(activity, day, dateKey) }
+    var draft by remember(activity.id, day.id, dateKey) { mutableStateOf(createDraft(activity, day, exercises, state, dateKey, locale)) }
+    // Null is the list of all exercises.
+    var place by rememberSaveable(activity.id, day.id, dateKey, stateSaver = PlaceSaver) {
+        mutableStateOf(if (state.sessionFor(activity, day, dateKey) == null && exercises.isNotEmpty()) draft.placeIn(exercises, 0) else null)
+    }
+    var error by remember(activity.id, day.id, dateKey) { mutableStateOf<Int?>(null) }
 
-    fun commit(index: Int, advance: Boolean) {
-        if (onCommitSet(index)) {
-            saveError = null
-            if (advance) {
-                suppressRepsBlurCommit += index
-                repFocusRequesters.getOrNull(index + 1)?.requestFocus() ?: focusManager.clearFocus()
-            }
+    fun goTo(next: SetPlace?) {
+        focusManager.clearFocus()
+        error = null
+        place = next
+        onPlaceChange()
+    }
+
+    /** Stores [candidate]'s done sets of [exercise] and shows it, or keeps the draft and says why not. */
+    fun store(candidate: WorkoutDraft, exercise: SessionExercise): Boolean {
+        val sets = candidate.recordedSets(exercise.id)
+        val stored = sets == draft.recordedSets(exercise.id) || onStateChange(
+            state.withReplacedWorkoutSets(activity = activity, day = day, exercise = exercise, sets = sets, todayKey = dateKey),
+        )
+        error = if (stored) null else R.string.activity_gym_save_set_failed
+        if (stored) draft = candidate
+        return stored
+    }
+
+    /** Shows [candidate]; where its set at [index] is a done one, the correction is stored with it. */
+    fun change(candidate: WorkoutDraft, exercise: SessionExercise, index: Int) {
+        val set = candidate.sets(exercise.id)[index]
+        val corrected = set.takeIf { it.recorded != null }?.toLoggedSetOrNull(exercise.weighted, locale)
+        error = null
+        if (corrected == null || !store(candidate.withSet(exercise.id, index) { it.copy(recorded = corrected) }, exercise)) draft = candidate
+    }
+
+    fun finish() {
+        if (!durationIsValid) {
+            error = R.string.activity_gym_finish_duration_invalid
+            return
+        }
+        if (exercises.all { draft.recordedSets(it.id).isEmpty() }) {
+            error = R.string.activity_gym_finish_no_sets
+            return
+        }
+        // The sets are stored already; a workout finished untouched writes nothing.
+        val finished = state.withWorkoutDuration(activity, day, dateKey, durationMinutes)
+        if (finished == state || onStateChange(finished)) {
+            error = null
+            onFinished(finished.sessionFor(activity, day, dateKey)?.id)
         } else {
-            saveError = R.string.activity_gym_save_set_failed
+            error = R.string.activity_gym_finish_failed
         }
     }
 
-    fun commitAfterFocusChange(index: Int) {
-        coroutineScope.launch {
-            yield()
-            if (shouldCommitOnBlur()) commit(index, advance = false)
-        }
+    BackHandler(enabled = place != null) { goTo(null) }
+
+    val open = place?.takeIf { at -> exercises.getOrNull(at.exercise)?.let { at.set < draft.sets(it.id).size } == true }
+    if (open == null) {
+        WorkoutOverview(
+            exercises = exercises,
+            draft = draft,
+            unit = configuration.weightUnit,
+            error = error,
+            durationField = durationField,
+            onOpen = { goTo(draft.placeIn(exercises, it)) },
+            onFinish = ::finish,
+        )
+        return
     }
 
-    fun runPreset(action: () -> Boolean, @StringRes failure: Int) {
-        saveError = if (action()) null else failure
+    val exercise = exercises[open.exercise]
+    val last = remember(state.sessions, exercises, dateKey) { lastSets(state, exercises, dateKey) }
+    val summaries = remember(state.sessions, exercises, dateKey) {
+        latestWorkoutSummaries(state.copy(sessions = state.sessions.filter { it.dateKey < dateKey }), exercises)
     }
-
-    // On the page itself, as every section is; the hairline before the next exercise keeps its set rows apart.
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        // Tight: the presets' row and every field's floating label bring their own room.
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = exercise.label,
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Text(
-                    text = if (configured != null) {
-                        pluralStringResource(
-                            R.plurals.activity_gym_exercise_target,
-                            configured.sets,
-                            configured.sets,
-                            configured.reps.first,
-                            configured.reps.last,
-                        )
-                    } else {
-                        stringResource(R.string.activity_gym_exercise_not_in_plan)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            GymInfoPill(
-                text = stringResource(R.string.activity_gym_progress, filledSets, exercise.rows),
-                containerColor = progressContainerColor,
-                contentColor = progressContentColor,
-            )
-        }
-
-        // The last workout's average, or the routine's starting set until there is one; "Increase
-        // weight" only after an earlier session reached the top of the rep range with a weight.
-        if (lastWorkoutSummary != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = stringResource(
-                        if (lastWorkoutSummary.fromHistory) R.string.activity_gym_last_average else R.string.activity_gym_start_set,
-                        formatAverageWorkoutSummary(lastWorkoutSummary, unit).resolve(),
-                    ),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (shouldIncreaseWeight(lastWorkoutSummary, exercise)) {
-                    GymInfoPill(
-                        text = stringResource(R.string.activity_gym_increase_weight),
-                        containerColor = IncreaseWeightAccent.containerColor,
-                        contentColor = IncreaseWeightAccent.contentColor,
-                    )
+    key(exercise.id) {
+        SetPage(
+            exercise = exercise,
+            position = open.exercise + 1,
+            count = exercises.size,
+            sets = draft.sets(exercise.id),
+            index = open.set,
+            last = last.getValue(exercise.id),
+            increaseWeight = shouldIncreaseWeight(summaries[exercise.id], exercise),
+            // The step as stored now, not as the workout opened with it.
+            stepKg = exercise.configured?.weight?.let { state.activity?.routineExercise(exercise.id)?.weight?.stepKg ?: it.stepKg },
+            unit = configuration.weightUnit,
+            error = error,
+            onSelect = { goTo(SetPlace(open.exercise, it)) },
+            onWeight = { change(draft.withWeight(exercise.id, open.set, it), exercise, open.set) },
+            onReps = { text -> change(draft.withSet(exercise.id, open.set) { it.copy(repsText = text) }, exercise, open.set) },
+            onSaveStep = { typed -> state.savingStep(exercise.id, typed, onStateChange) },
+            onDone = {
+                val set = draft.sets(exercise.id)[open.set]
+                val done = set.toLoggedSetOrNull(exercise.weighted, locale)
+                when {
+                    set.recorded != null -> goTo(draft.nextOpen(exercises, open))
+                    done == null -> error = if (set.lacksWeight(exercise.weighted)) R.string.activity_gym_weight_missing else R.string.activity_gym_reps_missing
+                    store(draft.withSet(exercise.id, open.set) { it.copy(recorded = done) }, exercise) -> goTo(draft.nextOpen(exercises, open))
                 }
-            }
-        }
-
-        val presets = listOfNotNull(
-            lastWorkoutSummary?.takeIf { !exercise.weighted || it.averageWeightKg != null }?.let {
-                Preset(
-                    label = stringResource(R.string.activity_gym_preset_last),
-                    icon = Icons.Rounded.History,
-                    // The button shows a short label, so the full action lives here.
-                    iconDescription = stringResource(R.string.activity_gym_preset_last_description),
-                    testTag = "workout_${exercise.id}_use_last",
-                ) { runPreset(onFillLast, R.string.activity_gym_save_sets_failed) }
             },
-        ) + if (step != null && quickStep != null) {
-            listOf(
-                Preset(
-                    label = stringResource(R.string.activity_gym_weight, quickStep, weightUnit),
-                    icon = Icons.Rounded.Remove,
-                    iconDescription = stringResource(R.string.activity_gym_weight_down, quickStep, weightUnit),
-                    testTag = "workout_${exercise.id}_weight_down",
-                ) { runPreset({ onAdjustWeight(-step) }, R.string.activity_gym_weight_change_failed) },
-                Preset(
-                    label = stringResource(R.string.activity_gym_weight, quickStep, weightUnit),
-                    icon = Icons.Rounded.Add,
-                    iconDescription = stringResource(R.string.activity_gym_weight_up, quickStep, weightUnit),
-                    testTag = "workout_${exercise.id}_weight_up",
-                ) { runPreset({ onAdjustWeight(step) }, R.string.activity_gym_weight_change_failed) },
-                Preset(
-                    label = null,
-                    icon = Icons.Rounded.Edit,
-                    iconDescription = stringResource(R.string.core_step_edit),
-                    testTag = "workout_${exercise.id}_step",
-                ) { stepOpen = true },
-            )
-        } else {
-            emptyList()
-        }
-
-        if (step != null && quickStep != null) {
-            MomentumStepPopOut(
-                open = stepOpen,
-                onClose = { stepOpen = false },
-                step = quickStep,
-                unit = weightUnit,
-                label = stringResource(R.string.measurement_settings_step),
-                invalidMessage = stringResource(R.string.activity_settings_step_invalid, weightUnit),
-                onSave = onSaveStep,
-                testTag = "workout_${exercise.id}_step",
-            ) { PresetRows(presets) }
-        } else if (presets.isNotEmpty()) {
-            PresetRows(presets)
-        }
-
-        drafts.forEachIndexed { index, draft ->
-            var repsHadFocus by remember { mutableStateOf(false) }
-            var weightHadFocus by remember { mutableStateOf(false) }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "${index + 1}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.width(22.dp),
-                )
-                // A recorded weight on an exercise done without one now stays in the row
-                // unseen, and is written back as it was when the reps are retyped.
-                if (exercise.weighted) {
-                    OutlinedTextField(
-                        value = draft.weightText,
-                        onValueChange = { onSetChange(index, draft.copy(weightText = it)) },
-                        label = { Text(weightUnit) },
-                        singleLine = true,
-                        textStyle = NumberEntryStyle(),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal,
-                            imeAction = ImeAction.Next,
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("workout_${exercise.id}_weight_$index")
-                            .onFocusChanged { focusState ->
-                                if (weightHadFocus && !focusState.isFocused) {
-                                    commitAfterFocusChange(index)
-                                }
-                                weightHadFocus = focusState.isFocused
-                                if (focusState.isFocused) onFieldFocused()
-                            },
-                    )
-                }
-                OutlinedTextField(
-                    value = draft.repsText,
-                    onValueChange = { onSetChange(index, draft.copy(repsText = it)) },
-                    label = { Text(stringResource(R.string.activity_gym_reps_field)) },
-                    singleLine = true,
-                    textStyle = NumberEntryStyle(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal,
-                        imeAction = if (index == drafts.lastIndex) ImeAction.Done else ImeAction.Next,
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onNext = { commit(index, advance = true) },
-                        onDone = { commit(index, advance = true) },
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("workout_${exercise.id}_reps_$index")
-                        .focusRequester(repFocusRequesters[index])
-                        .onFocusChanged { focusState ->
-                            if (repsHadFocus && !focusState.isFocused) {
-                                if (index in suppressRepsBlurCommit) {
-                                    suppressRepsBlurCommit -= index
-                                } else if (shouldCommitOnBlur()) {
-                                    commit(index, advance = false)
-                                }
-                            }
-                            repsHadFocus = focusState.isFocused
-                            if (focusState.isFocused) onFieldFocused()
-                        },
-                )
-            }
-        }
-        // A preset that failed to save says so under the sets it rewrote. One line per exercise,
-        // so its tag is unique, and kept free at the section's end, where it is the space before
-        // the next exercise rather than a gap inside this one.
-        ReservedMessage(
-            text = saveError?.let { stringResource(it) },
-            testTag = "workout_save_error_${exercise.id}",
+            onRemove = { store(draft.withSet(exercise.id, open.set) { it.copy(recorded = null) }, exercise) },
+            onAll = { goTo(null) },
         )
     }
 }
 
-/** What the user typed is the point of a set row, so entered numbers carry the heaviest weight. */
-@Composable
-private fun NumberEntryStyle() =
-    LocalTextStyle.current.copy(fontWeight = FontWeight.ExtraBold)
-
-/**
- * One quick action on an exercise, as its button says it: [label], after [icon] where it has one,
- * which TalkBack hears as [iconDescription]. Without a label it is the icon alone, in a square.
- */
-private class Preset(
-    val label: String?,
-    val testTag: String,
-    val icon: ImageVector? = null,
-    val iconDescription: String? = null,
-    val onClick: () -> Unit,
+/** A place as one number, so the page a person was on outlives the activity; the list is −1. */
+private val PlaceSaver = Saver<SetPlace?, Int>(
+    save = { it?.let { place -> place.exercise * PlacesAnExercise + place.set } ?: -1 },
+    restore = { if (it < 0) null else SetPlace(it / PlacesAnExercise, it % PlacesAnExercise) },
 )
 
+private const val PlacesAnExercise = 1_000
+
 /**
- * An exercise's presets as one strip while every label fits its column whole: the labelled ones in
- * equal columns, an icon alone in a square. Where a label would be cut, as with German labels on
- * a 320 dp phone, two rows of two. Decided from the widest preset, measured with its padding and
- * its icon, so no column is ever narrower than what it says.
+ * One set, large enough to read and press mid-workout. The exercise's sets stand as tiles, done or
+ * open, and lead to each other; the numbers are typed or stepped; and the one filled button records
+ * the set. Within an exercise nothing moves from set to set, so the button stays under the thumb.
  */
 @Composable
-private fun PresetRows(presets: List<Preset>) {
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelMedium
-    val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val labelled = presets.filter { it.label != null }
-        val widest = labelled.maxOfOrNull { preset ->
-            val text = with(density) { measurer.measure(preset.label.orEmpty(), style).size.width.toDp() }
-            text + (if (preset.icon != null) PresetIconSize + PresetIconGap else 0.dp) + PresetPadding * 2
-        } ?: 0.dp
-        val squares = presets.size - labelled.size
-        val fitsOneRow = widest * labelled.size + PresetSquare * squares + PresetGap * (presets.size - 1) <= maxWidth
-        val perRow = if (fitsOneRow) presets.size else PresetsAtTheNarrowest
-        Column(verticalArrangement = Arrangement.spacedBy(PresetGap)) {
-            presets.chunked(perRow).forEach { row ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PresetGap)) {
-                    row.forEach { QuickPreset(it) }
-                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
-                }
+private fun SetPage(
+    exercise: SessionExercise,
+    position: Int,
+    count: Int,
+    sets: List<SetDraft>,
+    index: Int,
+    last: List<LoggedSet>,
+    increaseWeight: Boolean,
+    stepKg: Double?,
+    unit: WeightUnit,
+    @StringRes error: Int?,
+    onSelect: (Int) -> Unit,
+    onWeight: (String) -> Unit,
+    onReps: (String) -> Unit,
+    onSaveStep: (String) -> StepRefusal?,
+    onDone: () -> Unit,
+    onRemove: () -> Unit,
+    onAll: () -> Unit,
+) {
+    val locale = currentLocale()
+    val focusManager = LocalFocusManager.current
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val set = sets[index]
+    val weightUnit = stringResource(unit.symbol)
+    val configured = exercise.configured
+
+    Column(Modifier.fillMaxWidth().testTag("workout_set_page"), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(R.string.activity_gym_exercise_position, position, count),
+                style = MaterialTheme.typography.labelLarge,
+                color = quiet,
+            )
+            Text(
+                text = exercise.label,
+                modifier = Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Text(
+                text = if (configured != null) {
+                    pluralStringResource(R.plurals.activity_gym_exercise_target, configured.sets, configured.sets, configured.reps.first, configured.reps.last)
+                } else {
+                    stringResource(R.string.activity_gym_exercise_not_in_plan)
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = quiet,
+            )
+            if (last.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.activity_gym_last_sets, setsText(last, unit).resolve()),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = quiet,
+                )
+                if (increaseWeight) GymInfoPill(
+                    text = stringResource(R.string.activity_gym_increase_weight),
+                    containerColor = IncreaseWeightAccent.containerColor,
+                    contentColor = IncreaseWeightAccent.contentColor,
+                )
+            }
+        }
+
+        MomentumTileGrid(items = sets.indices.toList(), columns = sets.size.coerceIn(3, MostTilesInARow)) { at, tile ->
+            val done = sets[at].recorded
+            val name = stringResource(R.string.activity_gym_set_number, at + 1)
+            MomentumChoiceTile(
+                label = (at + 1).toString(),
+                selected = at == index,
+                onClick = { onSelect(at) },
+                modifier = tile,
+                icon = if (done != null) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                spoken = listOfNotNull(name, done?.let { setsText(listOf(it), unit).resolve() }).joinToString(", "),
+                testTag = "workout_${exercise.id}_set_$at",
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (exercise.weighted) Column {
+                NumberEntry(
+                    value = set.weightText,
+                    label = weightUnit,
+                    error = if (error == R.string.activity_gym_weight_missing) stringResource(error, weightUnit) else null,
+                    lessLabel = R.string.activity_gym_weight_less,
+                    moreLabel = R.string.activity_gym_weight_more,
+                    onValueChange = onWeight,
+                    // An exercise the routine never knew has no step, so its weight is only typed.
+                    onStep = stepKg?.let { step -> { direction -> onWeight(steppedNumber(set.weightText, direction * step, locale)) } },
+                    imeAction = ImeAction.Next,
+                    testTag = "workout_${exercise.id}_weight",
+                    index = index,
+                )
+                if (stepKg != null) WeightStep(formatMetricNumber(stepKg, locale), weightUnit, onSaveStep, testTag = "workout_${exercise.id}_step")
+            }
+            NumberEntry(
+                value = set.repsText,
+                label = stringResource(R.string.activity_gym_reps_field),
+                error = if (error == R.string.activity_gym_reps_missing) stringResource(error) else null,
+                lessLabel = R.string.activity_gym_reps_less,
+                moreLabel = R.string.activity_gym_reps_more,
+                onValueChange = onReps,
+                onStep = { direction -> onReps(steppedNumber(set.repsText, direction.toDouble(), locale, least = 1.0)) },
+                imeAction = ImeAction.Done,
+                onDone = { focusManager.clearFocus() },
+                testTag = "workout_${exercise.id}_reps",
+                index = index,
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MomentumButton(
+                    text = stringResource(if (set.recorded == null) R.string.activity_gym_set_done else R.string.activity_gym_next),
+                    onClick = onDone,
+                    modifier = Modifier.weight(1f),
+                    testTag = "workout_set_done",
+                )
+                if (set.recorded != null) MomentumRemoveButton(
+                    description = stringResource(R.string.activity_gym_set_remove, index + 1),
+                    onRemove = onRemove,
+                    testTag = "workout_set_remove",
+                    resetKey = index,
+                )
+            }
+            MomentumButton(
+                text = stringResource(R.string.activity_gym_all_exercises),
+                onClick = onAll,
+                modifier = Modifier.fillMaxWidth(),
+                variant = MomentumButtonVariant.Secondary,
+                testTag = "workout_all_exercises",
+            )
+            ReservedMessage(
+                text = error?.takeUnless { it == R.string.activity_gym_weight_missing || it == R.string.activity_gym_reps_missing }?.let { stringResource(it) },
+                testTag = "workout_save_error_${exercise.id}",
+            )
+        }
+    }
+}
+
+/** One of a set's two numbers: typed in the middle, or changed by the buttons beside it where there is a step ([onStep], −1 or 1). */
+@Composable
+private fun NumberEntry(
+    value: String,
+    label: String,
+    error: String?,
+    @StringRes lessLabel: Int,
+    @StringRes moreLabel: Int,
+    onValueChange: (String) -> Unit,
+    onStep: ((Int) -> Unit)?,
+    imeAction: ImeAction,
+    testTag: String,
+    index: Int,
+    onDone: (() -> Unit)? = null,
+) {
+    @Composable
+    fun StepButton(direction: Int) {
+        val spoken = stringResource(if (direction < 0) lessLabel else moreLabel)
+        MomentumButton(
+            onClick = { onStep?.invoke(direction) },
+            modifier = Modifier.width(StepButtonWidth).heightIn(min = StepButtonHeight),
+            variant = MomentumButtonVariant.Secondary,
+            testTag = "${testTag}_${if (direction < 0) "down" else "up"}",
+            faceModifier = Modifier.semantics { contentDescription = spoken },
+            contentPadding = PaddingValues(0.dp),
+        ) { Icon(if (direction < 0) Icons.Rounded.Remove else Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(28.dp)) }
+    }
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (onStep != null) StepButton(-1)
+        ProvideTextStyle(MaterialTheme.typography.displaySmall) {
+            MomentumTextField(
+                value = value,
+                onValueChange = onValueChange,
+                label = label,
+                error = error,
+                modifier = Modifier.weight(1f).padding(bottom = 5.dp),
+                testTag = "${testTag}_$index",
+                textAlign = TextAlign.Center,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
+                keyboardActions = if (onDone != null) KeyboardActions(onDone = { onDone() }) else KeyboardActions.Default,
+            )
+        }
+        if (onStep != null) StepButton(1)
+    }
+}
+
+/** What the weight's two buttons add and take, which a tap changes in place. */
+@Composable
+private fun WeightStep(step: String, unit: String, onSave: (String) -> StepRefusal?, testTag: String) {
+    var open by remember { mutableStateOf(false) }
+    val change = stringResource(R.string.core_step_edit)
+    MomentumPopOutGroup {
+        MomentumStepPopOut(
+            open = open,
+            onClose = { open = false },
+            step = step,
+            unit = unit,
+            label = stringResource(R.string.measurement_settings_step),
+            invalidMessage = stringResource(R.string.activity_settings_step_invalid, unit),
+            onSave = onSave,
+            testTag = testTag,
+        ) {
+            MomentumButton(onClick = { open = true }, variant = MomentumButtonVariant.Quiet, testTag = testTag) {
+                MomentumButtonLabel(stringResource(R.string.activity_gym_step, step, unit))
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Rounded.Edit, contentDescription = change, modifier = Modifier.size(18.dp))
             }
         }
     }
 }
 
-private const val PresetsAtTheNarrowest = 2
-private val PresetGap = 6.dp
-private val PresetIconSize = 16.dp
-private val PresetIconGap = 3.dp
-private val PresetSquareIconSize = 20.dp
-
-/** The side of a preset that is an icon alone: as wide as a raised button's face is tall. */
-private val PresetSquare = MomentumButtonDefaults.MinHeight
-
-/** What a button keeps clear on either side of its content. */
-private val PresetPadding = 10.dp
-
-/**
- * One quick action on an exercise's sets, raised as every button is, so the row reads as the
- * things on the page that can be pressed.
- */
+/** Every exercise of the workout with what was done of it. A tap opens it, in any order, and Finish ends the workout. */
 @Composable
-private fun RowScope.QuickPreset(preset: Preset) {
-    MomentumButton(
-        onClick = preset.onClick,
-        modifier = if (preset.label == null) Modifier.width(PresetSquare) else Modifier.weight(1f),
-        variant = MomentumButtonVariant.Secondary,
-        testTag = preset.testTag,
-        contentPadding = PaddingValues(horizontal = if (preset.label == null) 0.dp else PresetPadding),
-    ) {
-        if (preset.icon != null) {
-            Icon(
-                imageVector = preset.icon,
-                contentDescription = preset.iconDescription,
-                modifier = Modifier.size(if (preset.label == null) PresetSquareIconSize else PresetIconSize),
+private fun WorkoutOverview(
+    exercises: List<SessionExercise>,
+    draft: WorkoutDraft,
+    unit: WeightUnit,
+    @StringRes error: Int?,
+    durationField: (@Composable () -> Unit)?,
+    onOpen: (Int) -> Unit,
+    onFinish: () -> Unit,
+) {
+    val colors = LocalViewColors.current
+    Column(Modifier.fillMaxWidth().testTag("workout_overview"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        exercises.forEachIndexed { index, exercise ->
+            val done = draft.recordedSets(exercise.id)
+            val asked = exercise.configured
+            MomentumNumberCard(
+                title = exercise.label,
+                value = when {
+                    done.isNotEmpty() -> setsText(done, unit).resolve()
+                    asked != null -> pluralStringResource(R.plurals.activity_gym_exercise_target, asked.sets, asked.sets, asked.reps.first, asked.reps.last)
+                    else -> stringResource(R.string.activity_gym_exercise_not_in_plan)
+                },
+                onClick = { onOpen(index) },
+                testTag = "workout_open_${exercise.id}",
+                // One bar for each set, full once it is done.
+                picture = { size -> GoalBars(draft.sets(exercise.id).map { if (it.recorded != null) 1f else 0f }, colors, size) },
             )
         }
-        if (preset.label != null) {
-            if (preset.icon != null) Spacer(Modifier.width(PresetIconGap))
-            Text(
-                text = preset.label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
+        durationField?.invoke()
+        MomentumButton(
+            text = stringResource(R.string.activity_gym_finish),
+            onClick = onFinish,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "finish_workout",
+        )
+        ReservedMessage(text = error?.let { stringResource(it) }, testTag = "finish_workout_error")
     }
 }
+
+/** Sets on one line; without a weight the reps are named, since bare numbers say nothing. */
+private fun setsText(sets: List<LoggedSet>, unit: WeightUnit): UiText {
+    val text = formatExerciseSets(sets, unit)
+    return if (sets.any { it.weightKg != null }) text else pluralText(R.plurals.activity_gym_reps, if (sets.size == 1 && sets.single().reps == 1.0) 1 else 2, text)
+}
+
+private const val MostTilesInARow = 5
+private val StepButtonWidth = 76.dp
+
+/** As tall as the field beside it, with the ledge under it. */
+private val StepButtonHeight = 81.dp
 
 /**
  * [typed] stored as the step of the routine's exercise [exerciseId] through [store], or why not.

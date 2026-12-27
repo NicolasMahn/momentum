@@ -180,7 +180,7 @@ class UnsavedDayWorkTest {
         compose.waitForIdle()
         systemBack()
         click("activity_discard_stay")
-        compose.onNodeWithTag("gym_change_plan").assertExists()
+        compose.onNodeWithTag("workout_overview").assertExists()
         systemBack()
         click("activity_discard_confirm")
         compose.onNodeWithTag("gym_plan_day_flow").assertExists()

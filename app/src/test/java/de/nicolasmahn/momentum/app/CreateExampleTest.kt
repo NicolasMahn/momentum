@@ -125,8 +125,8 @@ class CreateExampleTest {
         val rows = createDraft(gym, day, exercises, state, key, Locale.ENGLISH).setsByExercise
         val bench = rows.getValue(day.exercises.first().id).first()
         assertEquals("", bench.weightText)
-        assertNull(bench.copy(repsText = "8").toLoggedSetOrNull())
-        assertEquals(LoggedSet(0.0, 8.0), bench.copy(repsText = "8", weightText = "0").toLoggedSetOrNull())
+        assertNull(bench.copy(repsText = "8").toLoggedSetOrNull(weighted = true, Locale.ENGLISH))
+        assertEquals(LoggedSet(0.0, 8.0), bench.copy(repsText = "8", weightText = "0").toLoggedSetOrNull(weighted = true, Locale.ENGLISH))
     }
 
     @Test

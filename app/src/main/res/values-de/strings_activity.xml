@@ -27,7 +27,6 @@
     <string name="activity_duration_label">Dauer in Minuten (optional)</string>
     <!-- Short enough to fit the label line it borrows inside the duration field. -->
     <string name="activity_duration_invalid">Gib ganze Minuten über 0 ein</string>
-    <string name="activity_change_plan">Tag wechseln</string>
     <string name="activity_save">Aktivität speichern</string>
     <string name="activity_saved">Gespeichert</string>
     <string name="activity_save_failed">Die Aktivität konnte nicht gespeichert werden. Versuch es noch einmal.</string>
@@ -53,12 +52,6 @@
     <string name="activity_gym_plan_more">+%d weitere</string>
     <!-- Marks the gym day next in turn on the picker. -->
     <string name="activity_gym_plan_next">Als Nächstes</string>
-    <!-- Sets filled out of the exercise's sets, for example "2/3". -->
-    <string name="activity_gym_progress">%1$d/%2$d</string>
-    <!-- %s: the last workout's average set, for example "25 kg × 10", or "6 reps" where no set recorded a weight. -->
-    <string name="activity_gym_last_average">Zuletzt im Schnitt %s</string>
-    <!-- %s: the plan's starting set, shown until a session of the exercise was recorded. -->
-    <string name="activity_gym_start_set">Start %s</string>
     <!-- %s: reps without a weight, for example "6" or "6.5", as the average or the starting set above. -->
     <plurals name="activity_gym_reps">
         <item quantity="one">%s Wdh.</item>
@@ -66,22 +59,35 @@
     </plurals>
     <!-- Under an exercise a recorded session holds that the plan does not know. -->
     <string name="activity_gym_exercise_not_in_plan">Nicht im Plan</string>
+    <!-- %s: the sets of the last workout, for example "25 kg × 10 · 9 · 9". -->
+    <string name="activity_gym_last_sets">Zuletzt %s</string>
+    <!-- Where in the workout the exercise on screen is. -->
+    <string name="activity_gym_exercise_position">Übung %1$d von %2$d</string>
+    <string name="activity_gym_set_number">Satz %d</string>
+    <!-- The button that records the set on screen. -->
+    <string name="activity_gym_set_done">Satz geschafft</string>
+    <!-- In its place on a set already recorded: on to the next open one. -->
+    <string name="activity_gym_next">Weiter</string>
+    <string name="activity_gym_set_remove">Satz %d entfernen</string>
+    <string name="activity_gym_all_exercises">Alle Übungen</string>
+    <!-- What the weight's − and + buttons change it by, for example "± 2.5 kg". -->
+    <string name="activity_gym_step">± %1$s %2$s</string>
+    <!-- Short enough to fit the label line they borrow inside their fields. %s: the weight's unit, for example "kg". -->
+    <string name="activity_gym_weight_missing">%s fehlt</string>
+    <string name="activity_gym_reps_missing">Wdh. fehlen</string>
+    <string name="activity_gym_weight_less">Weniger Gewicht</string>
+    <string name="activity_gym_weight_more">Mehr Gewicht</string>
+    <string name="activity_gym_reps_less">Weniger Wiederholungen</string>
+    <string name="activity_gym_reps_more">Mehr Wiederholungen</string>
     <string name="activity_gym_increase_weight">Gewicht erhöhen</string>
-    <string name="activity_gym_preset_last">Zuvor</string>
-    <string name="activity_gym_preset_last_description">Letztes Training übernehmen</string>
     <!-- %s: the step in kilograms, for example "2.5". -->
     <string name="activity_gym_weight">%1$s %2$s</string>
-    <string name="activity_gym_weight_down">Jeden Satz um %1$s %2$s verringern</string>
-    <string name="activity_gym_weight_up">Jeden Satz um %1$s %2$s erhöhen</string>
     <string name="activity_gym_weight_field">kg</string>
     <string name="activity_gym_weight_field_lb">lb</string>
     <string name="activity_gym_reps_field">Wdh.</string>
     <string name="activity_gym_save_set_failed">Der Satz konnte nicht gespeichert werden. Versuch es noch einmal.</string>
-    <string name="activity_gym_save_sets_failed">Die Sätze konnten nicht gespeichert werden. Versuch es noch einmal.</string>
-    <string name="activity_gym_weight_change_failed">Die Gewichtsänderung konnte nicht gespeichert werden. Versuch es noch einmal.</string>
     <string name="activity_gym_finish">Training beenden</string>
     <string name="activity_gym_finish_duration_invalid">Gib die Dauer in ganzen Minuten über 0 ein.</string>
-    <string name="activity_gym_finish_invalid_set">Prüf die angefangenen Sätze, bevor du das Training beendest.</string>
     <string name="activity_gym_finish_no_sets">Trag mindestens einen Satz ein, um das Training zu beenden.</string>
     <string name="activity_gym_finish_failed">Das Training konnte nicht beendet werden. Deine Eingaben sind noch da.</string>
 

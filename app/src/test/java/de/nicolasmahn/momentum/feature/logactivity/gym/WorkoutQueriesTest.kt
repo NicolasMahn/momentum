@@ -86,7 +86,7 @@ class WorkoutQueriesTest {
             assertEquals(ExerciseWorkoutSummary(6.0, 9.0, setCount = 1, fromHistory = true), last.getValue(press.id))
             assertTrue(shouldIncreaseWeight(last.getValue(press.id), press.planned))
             val newSession = createDraft(mobility, deskBreak, exercises, state, "2026-06-06", Locale.GERMAN)
-            assertEquals(SetDraft("6", ""), newSession.setsByExercise.getValue(press.id).single())
+            assertEquals(SetDraft("6", "9"), newSession.setsByExercise.getValue(press.id).single())
         }
 
         // Of two sessions on one date the one saved last is newest, in whichever order they are
