@@ -113,7 +113,7 @@ internal val activitySettingsSpecimens = listOf(
     GallerySpecimen("ActivityStreak, out of the streak since last week") { ActivityStreakSpecimen(fixtureAppState.activityRules, left = true) },
     GallerySpecimen("ActivityStreak, steps at the days and two days more") { ActivityStreakSpecimen(fixtureAppState.activityRules, steps = ActivityTokenSteps(listOf(ActivityTokenStep(0, 1), ActivityTokenStep(1, 2), ActivityTokenStep(2, 1)))) },
     GallerySpecimen("ActivityNameRow, name beside the open icon picker") { ActivityNameRowSpecimen() },
-    GallerySpecimen("IconGrid, the longest labels on one line in English and German, at full width and at 320 dp") { OneLineIconGridSpecimen() },
+    GallerySpecimen("IconGrid, one chosen, at full width and at 320 dp") { IconGridSpecimen() },
     GallerySpecimen("SettingsLinkRow, an icon in a color, a line kept at its tallest, and an action") { SettingsLinkRowSpecimen() },
 )
 
@@ -225,25 +225,13 @@ private fun ActivityNameRowSpecimen() {
     }
 }
 
-/**
- * The icon grid's tiles with the longest labels either language has, each on one line, shrunk
- * where the tile is too narrow: in English and in German, at the gallery's width and in the width
- * a 320 dp phone leaves a page. Every tile is one size, in every row.
- */
+/** The icon grid at the gallery's width and in the width a 320 dp phone leaves a page. */
 @Composable
-private fun OneLineIconGridSpecimen() {
-    val longest = listOf(
-        ViewIcon.MartialArts, ViewIcon.Skateboarding, ViewIcon.Basketball, ViewIcon.Bouldering,
-        ViewIcon.Swimming, ViewIcon.Skiing, ViewIcon.Language, ViewIcon.Mood,
-    )
+private fun IconGridSpecimen() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        listOf("en", "de").forEach { language ->
-            InLanguage(language) {
-                IconGrid(selected = ViewIcon.Bouldering, testTag = "gallery_icons_$language", icons = longest) {}
-                Box(Modifier.width(288.dp)) {
-                    IconGrid(selected = ViewIcon.Bouldering, testTag = "gallery_icons_narrow_$language", icons = longest) {}
-                }
-            }
+        IconGrid(selected = ViewIcon.Water, testTag = "gallery_icons") {}
+        Box(Modifier.width(288.dp)) {
+            IconGrid(selected = ViewIcon.Water, testTag = "gallery_icons_narrow") {}
         }
     }
 }
