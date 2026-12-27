@@ -242,7 +242,7 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
     private val PILLOW = Size(82f, 48f)
 
     /** He is too tired to pick his feet up: they stay down for long and hardly leave the floor. */
-    private val Trudge = MoGait(reach = 15f, grounded = 0.66f, tuck = 4f, bounce = 2.5f, push = 16f, spring = 2f)
+    private val Trudge = MoGait(reach = 15f, grounded = 0.66f, tuck = 5.5f, bounce = 2.5f, push = 16f, spring = 2f)
 
     private fun dir(v: MoVariant) = v.side(salt = 1)
 

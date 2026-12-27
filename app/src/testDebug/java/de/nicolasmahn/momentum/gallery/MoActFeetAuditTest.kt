@@ -22,6 +22,7 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.onHisToes
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.stance
+import de.nicolasmahn.momentum.feature.mo.wave
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
@@ -54,7 +55,7 @@ import org.robolectric.annotation.GraphicsMode
 class MoActFeetAuditTest {
     @Test
     fun feetBelongToTheFloor() {
-        val findings = MoActBook.flatMap { act -> read(act, listOf(1, 4), step = 1f / 15f) }
+        val findings = MoActBook.flatMap { act -> read(act, listOf(1, 4)) }
         val wrong = findings.filterNot { it.kind == "hover" && offTheFloor.keys.any(it.act.id::startsWith) || it.kind == "stretched" && it.act.id in hipsOutOfSight }
         assertTrue(wrong.joinToString("", prefix = "Look at these with scripts/mo_acts.py film:\n") { it.line() }, wrong.isEmpty())
     }
@@ -67,12 +68,10 @@ class MoActFeetAuditTest {
             "turned the way he goes" to skater { copy(legs = MoLegs(turned = 1f), offset = Offset(6f * it, 0f)) },
             "on the heels of his shoes" to skater { copy(legs = MoLeg(roll = 18f).both(), shoes = MoTrainer(MoPropTeal, MoPropTealDark), offset = Offset(6f * it, 0f)) },
             "standing on a floor that passes" to skater(floor = 6f) { this },
-            "as his shoe rolls onto its toes" to skater { t ->
-                val pushed = ease(t / 0.1f)
-                copy(legs = MoLegs(right = MoLeg(swing = 7f * pushed, roll = -46f * pushed)), shoes = MoTrainer(MoPropTeal, MoPropTealDark))
-            },
+            "as his bare foot rolls onto its toes" to skater { pushingOff(it) },
+            "as his shoe rolls onto its toes" to skater { pushingOff(it).copy(shoes = MoTrainer(MoPropTeal, MoPropTealDark)) },
         )
-        for ((how, act) in slides) assertEquals(how, setOf("skate"), read(act, listOf(1), step = 1f / 15f).map { it.kind }.toSet())
+        for ((how, act) in slides) assertEquals(how, setOf("skate"), read(act, listOf(1)).map { it.kind }.toSet())
     }
 
     @Test
@@ -80,10 +79,13 @@ class MoActFeetAuditTest {
         val stands = mapOf(
             "standing" to skater { this },
             "carried by the floor" to skater(floor = 6f) { copy(offset = Offset(6f * it, 0f)) },
+            "rocking his shoe to a beat" to skater { copy(legs = MoLegs(right = MoLeg(roll = 24f * wave(it, 0.6f))), shoes = MoTrainer(MoPropTeal, MoPropTealDark)) },
             "up on his toes and down again" to skater { onHisToes(pulse(it, 2f)).let { legs -> copy(legs = legs, hips = Offset(0f, -ON_HIS_TOES * pulse(it, 2f))) } },
         )
-        for ((how, act) in stands) assertEquals(how, emptySet<String>(), read(act, listOf(1), step = 1f / 15f).map { it.kind }.toSet())
+        for ((how, act) in stands) assertEquals(how, emptySet<String>(), read(act, listOf(1)).map { it.kind }.toSet())
     }
+
+    private fun MoPose.pushingOff(t: Float) = ease(t / 0.1f).let { copy(legs = MoLegs(right = MoLeg(swing = 7f * it, roll = -46f * it))) }
 
     private fun skater(floor: Float = 0f, pose: MoPose.(Float) -> MoPose) = object : MoAct("skater", MoOccasion.Idle) {
         override fun pose(t: Float, v: MoVariant, body: MoBodyKind) = moIdle(t).pose(t)
@@ -97,7 +99,7 @@ class MoActFeetAuditTest {
         assumeTrue(out != null)
         val wanted = System.getProperty("mo.acts.only").orEmpty().split(',').filter { it.isNotBlank() }
         val acts = MoActBook.filter { act -> wanted.isEmpty() || wanted.any { act.id.startsWith(it) } }
-        val findings = acts.flatMap { act -> read(act, DAYS, step = 1f / 30f) }
+        val findings = acts.flatMap { act -> read(act, DAYS) }
         out!!.mkdirs()
         File(out, "feet.tsv").writeText(
             "kind\tact\tbody\tseed\tseconds\tsize\tlasts\tdetail\n" +
@@ -105,14 +107,14 @@ class MoActFeetAuditTest {
         )
     }
 
-    private fun read(act: MoAct, days: List<Int>, step: Float) = (act.bodies - MoBodyKind.Husk).flatMap { read(act, it, days, step) }
+    private fun read(act: MoAct, days: List<Int>) = (act.bodies - MoBodyKind.Husk).flatMap { read(act, it, days) }
 
-    private fun read(act: MoAct, kind: MoBodyKind, days: List<Int>, step: Float): List<Finding> {
+    private fun read(act: MoAct, kind: MoBodyKind, days: List<Int>): List<Finding> {
         val body = MoBodies.of(kind)
         val worst = mutableMapOf<String, Finding>()
         val lasting = mutableMapOf<String, Float>()
         fun found(what: String, seed: Int, seconds: Float, size: Float, detail: String) {
-            lasting.merge(what, step / days.size, Float::plus)
+            lasting.merge(what, STEP / days.size, Float::plus)
             if (size > (worst[what]?.size ?: 0f)) worst[what] = Finding(what, act, kind, seed, seconds, size, detail)
         }
         for (seed in days) {
@@ -122,8 +124,8 @@ class MoActFeetAuditTest {
             var hanging = 0f
             var before: List<MoFoot>? = null
             var floor = act.floor(0f, variant)
-            for (frame in 0..(SECONDS / step).toInt()) {
-                val seconds = frame * step
+            for (frame in 0..(SECONDS / STEP).toInt()) {
+                val seconds = frame * STEP
                 val pose = act.pose(seconds, variant, kind)
                 val passed = act.floor(seconds, variant) - floor
                 floor += passed
@@ -143,14 +145,14 @@ class MoActFeetAuditTest {
                     } else {
                         val slides = before?.get(index)?.let { foot.slidesFrom(it, passed) } ?: 0f
                         slid[index] += slides
-                        if (abs(slides) > STANDS && abs(slid[index]) > SKATE) found("skate", seed, seconds, abs(slid[index]), "$name foot")
+                        if (abs(slides) > STANDS * STEP && abs(slid[index]) > SKATE) found("skate", seed, seconds, abs(slid[index]), "$name foot")
                     }
                     val leg = (foot.ankle - foot.hip).getDistance()
                     if (leg > LEG && !pose.legs.sitting) found("stretched", seed, seconds, leg, "$name leg")
                 }
-                val still = before?.let { was -> feet.indices.all { (feet[it].at - was[it].at).getDistance() < MOVING * step } } == true
+                val still = before?.let { was -> feet.indices.all { (feet[it].at - was[it].at).getDistance() < MOVING * STEP } } == true
                 val height = feet.minOf { FEET - it.lowest() }
-                hanging = if (still && height > HOVER) hanging + step else 0f
+                hanging = if (still && height > HOVER) hanging + STEP else 0f
                 if (hanging > TOP_OF_A_HOP) found("hover", seed, seconds, height, "both feet")
                 before = feet
             }
@@ -161,18 +163,17 @@ class MoActFeetAuditTest {
     private fun MoFoot.lowest(): Float = sole().maxOf { it.y }
 
     /**
-     * How far this foot has moved over a floor that has [passed] on since it was [before]. Only the
-     * spot that stands tells: the rest of a foot that rolls moves too. The spot changes on the way
-     * from the heel to the toes, so it is looked up again in small parts of the time between the
-     * two. A foot that is just landing or leaving is not standing.
+     * How far this foot has moved over a floor that has [passed] on since it was [before], a [STEP]
+     * ago: by the spot of its sole that was on the floor then and is now, and has moved least,
+     * because the rest of a foot that rolls moves too. A foot that is just landing or leaving is
+     * not standing.
      */
     private fun MoFoot.slidesFrom(before: MoFoot, passed: Float): Float {
-        if (FEET - before.lowest() > ON_THE_FLOOR || abs(lowest() - before.lowest()) > LANDS) return 0f
-        val moves = before.sole().zip(sole())
-        return List(PARTS) { (it + 0.5f) / PARTS }.map { part ->
-            val (was, now) = moves.maxBy { (was, now) -> was.y + (now.y - was.y) * part }
-            now.x - was.x - passed
-        }.average().toFloat()
+        if (abs(lowest() - before.lowest()) > LANDS * STEP) return 0f
+        return before.sole().zip(sole())
+            .filter { (was, now) -> FEET - was.y <= ON_THE_FLOOR && FEET - now.y <= ON_THE_FLOOR }
+            .map { (was, now) -> now.x - was.x - passed }
+            .minByOrNull(::abs) ?: 0f
     }
 
     private data class Finding(
@@ -200,12 +201,13 @@ class MoActFeetAuditTest {
         const val HOVER = 3f
         const val LEG = 60f
 
-        // From one moment to the next.
-        const val STANDS = 0.01f
-        const val LANDS = 0.5f
-        const val PARTS = 8
+        // In design units a second.
+        const val STANDS = 0.15f
+        const val LANDS = 7.5f
 
-        // In seconds.
+        // In seconds. In coarser steps a foot rolls from its heel to its toes between two of them,
+        // and nothing tells that from a slide.
+        const val STEP = 1f / 60f
         const val TOP_OF_A_HOP = 0.1f
 
         /** What holds him up where both his feet are off the floor. */
