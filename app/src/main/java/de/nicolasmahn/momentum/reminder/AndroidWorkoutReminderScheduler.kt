@@ -1,11 +1,11 @@
 package de.nicolasmahn.momentum.reminder
 
-import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -29,14 +29,18 @@ internal class AndroidWorkoutReminderScheduler(
         }
 
         val currentTime = now()
-        val instant = nextReminderOnOrAfterHabitDate(currentTime, earliestLocalDate) { searchFrom ->
-            nextWorkoutReminderInstant(
-                now = searchFrom,
-                settings = settings,
-                days = days,
-                earliestLocalDate = earliestLocalDate ?: currentTime.toLocalDate(),
-            )
-        } ?: return false
+        val nextAfter = { from: ZonedDateTime ->
+            nextReminderOnOrAfterHabitDate(from, earliestLocalDate) { searchFrom ->
+                nextWorkoutReminderInstant(
+                    now = searchFrom,
+                    settings = settings,
+                    days = days,
+                    earliestLocalDate = earliestLocalDate ?: from.toLocalDate(),
+                )
+            }
+        }
+        if (isStillToRing(alarmGateway.overdue(currentTime), currentTime, nextAfter)) return true
+        val instant = nextAfter(currentTime) ?: return false
         alarmGateway.setAlarm(instant.toEpochMilli())
     }.isSuccess
 }
@@ -45,21 +49,26 @@ internal interface WorkoutReminderAlarmGateway {
     fun cancel()
 
     fun setAlarm(triggerAtMillis: Long)
+
+    /** The time the alarm is set for, once that has come by [now]. */
+    fun overdue(now: ZonedDateTime): Instant?
 }
 
 private class AndroidWorkoutReminderAlarmGateway(
     context: Context,
 ) : WorkoutReminderAlarmGateway {
     private val applicationContext = context.applicationContext
-    private val alarmManager = applicationContext.getSystemService(AlarmManager::class.java)
+    private val alarms = ReminderAlarms(applicationContext)
 
     override fun cancel() {
-        alarmManager.cancel(reminderPendingIntent())
+        alarms.cancel(WorkoutAlarmKey, reminderPendingIntent())
     }
 
     override fun setAlarm(triggerAtMillis: Long) {
-        alarmManager.setReminder(applicationContext, triggerAtMillis, reminderPendingIntent())
+        alarms.set(WorkoutAlarmKey, triggerAtMillis, reminderPendingIntent())
     }
+
+    override fun overdue(now: ZonedDateTime): Instant? = alarms.overdue(WorkoutAlarmKey, now)
 
     private fun reminderPendingIntent(): PendingIntent = PendingIntent.getBroadcast(
         applicationContext,

@@ -77,9 +77,6 @@ internal class BuiltInViewSave<C, E, D : ConfigurationDraft<C, E>>(val configura
     fun notificationsAnswered(granted: Boolean, settings: ReminderSettings, storeReminder: (ReminderSettings) -> Boolean): BuiltInViewSaveStep? =
         reminder.notificationsAnswered(granted, settings, storeReminder)?.let(::finished)
 
-    /** The phone could not be asked at all, so the Save is over with the reminder not stored. */
-    fun notAsked() = reminder.notAsked()
-
     private fun finished(reminderStep: FeatureSaveStep): BuiltInViewSaveStep = when (reminderStep) {
         // The reminder holds nothing more; the configuration may, if it was changed while the phone was asked.
         FeatureSaveStep.Stored -> if (configuration.hasUnsavedWork) BuiltInViewSaveStep.Stay else BuiltInViewSaveStep.Close

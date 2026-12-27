@@ -61,7 +61,7 @@
     <string name="settings_allow_notifications">Benachrichtigungen erlauben</string>
     <string name="settings_allow_notifications_note">Braucht Benachrichtigungen. Ohne sie erreicht dich keine Erinnerung.</string>
     <string name="settings_precise_timing">Genaue Zeitplanung</string>
-    <string name="settings_precise_timing_note">Ohne sie kommen Erinnerungen manchmal bis zu einer Stunde später.</string>
+    <string name="settings_precise_timing_note">Ohne sie kommen Erinnerungen manchmal später.</string>
     <!-- Spoken for a time button. %1$s: what the time belongs to, e.g. "Workout reminder"; %2$s: a time of day, e.g. "19:30" -->
     <string name="settings_time_at">%1$s um %2$s</string>
     <string name="settings_time_hour">Stunde</string>

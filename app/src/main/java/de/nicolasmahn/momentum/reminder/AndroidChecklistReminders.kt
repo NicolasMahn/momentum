@@ -98,6 +98,7 @@ internal class AndroidChecklistReminderGateway(
 ) : ChecklistReminderGateway {
     private val applicationContext = context.applicationContext
     private val alarmManager = applicationContext.getSystemService(AlarmManager::class.java)
+    private val alarms = ReminderAlarms(applicationContext)
 
     override fun shown(): Set<String> = runCatching {
         applicationContext.getSystemService(NotificationManager::class.java).activeNotifications
@@ -113,14 +114,19 @@ internal class AndroidChecklistReminderGateway(
     ): Boolean = runCatching {
         val current = now()
         val nextSystemAlarm = alarmManager.nextAlarmClock?.triggerTime
-        val at = nextReminderOnOrAfterHabitDate(current, earliestDate) { searchFrom ->
-            nextCheckpointReminderInstant(searchFrom, slot.at, fallbackAlarmTime, fixedBedtime, nextSystemAlarm, earliestDate ?: current.toLocalDate())
-        } ?: return false
-        alarmManager.setReminder(applicationContext, at.toEpochMilli(), alarm(slot.key, slot))
+        val key = slotAlarmKey(slot.key)
+        val nextAfter = { from: ZonedDateTime ->
+            nextReminderOnOrAfterHabitDate(from, earliestDate) { searchFrom ->
+                nextCheckpointReminderInstant(searchFrom, slot.at, fallbackAlarmTime, fixedBedtime, nextSystemAlarm, earliestDate ?: from.toLocalDate())
+            }
+        }
+        if (isStillToRing(alarms.overdue(key, current), current, nextAfter)) return true
+        val at = nextAfter(current) ?: return false
+        alarms.set(key, at.toEpochMilli(), alarm(slot.key, slot))
     }.isSuccess
 
     override fun cancel(key: String) {
-        alarmManager.cancel(alarm(key, slot = null))
+        alarms.cancel(slotAlarmKey(key), alarm(key, slot = null))
         dismissChecklistReminder(applicationContext, key)
     }
 

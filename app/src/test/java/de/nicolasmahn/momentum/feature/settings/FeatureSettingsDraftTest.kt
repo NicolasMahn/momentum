@@ -78,7 +78,7 @@ class FeatureSettingsDraftTest {
         assertFalse(stored.workout.enabled)
     }
 
-    /** Refused, or not even openable: nothing is stored, the Save is over and the wanted value stays on the page. */
+    /** Refused: nothing is stored, the Save is over and the wanted value stays on the page. */
     @Test
     fun aRefusalLeavesThePageWithUnsavedWork() {
         val draft = FeatureSettingsDraft()
@@ -89,11 +89,6 @@ class FeatureSettingsDraftTest {
         assertNull(draft.waitingFor)
         assertTrue(draft.enabledIn(stored))
         assertFalse(stored.workout.enabled)
-        assertTrue(draft.hasUnsavedWork(stored))
-
-        assertEquals(FeatureSaveStep.AskNotifications, draft.save(notifications = false))
-        draft.notAsked()
-        assertNull(draft.waitingFor)
         assertTrue(draft.hasUnsavedWork(stored))
 
         // A second try, with the permissions given, stores it.

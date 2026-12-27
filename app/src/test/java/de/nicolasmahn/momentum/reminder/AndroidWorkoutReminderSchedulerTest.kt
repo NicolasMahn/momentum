@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.ZonedDateTime
 
 class AndroidWorkoutReminderSchedulerTest {
@@ -79,6 +80,8 @@ class AndroidWorkoutReminderSchedulerTest {
     private class FakeAlarmGateway(
         private val failWrite: Boolean = false,
     ) : WorkoutReminderAlarmGateway {
+        override fun overdue(now: ZonedDateTime): Instant? = null
+
         var cancelCalls = 0
         val triggers = mutableListOf<Long>()
 

@@ -2,11 +2,9 @@ Statistics is now a list: tap a view for its page. New: runs, gym exercises, Sub
 
 Runs and workouts compare with the last.
 
-Icons show without names.
+Reminders only need notifications allowed.
 
 Weight: pick the trend and see where it leads. On holiday, Zz can skip a day.
-
-Activity no longer starts on Gym.
 
 Substance goals count on the recorded day. Logging yesterday checks Substances off on Home.
 

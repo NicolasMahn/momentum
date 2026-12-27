@@ -21,8 +21,10 @@ import de.nicolasmahn.momentum.domain.measurement.testMadeMeasurement
 import de.nicolasmahn.momentum.domain.measurement.withWeight
 import de.nicolasmahn.momentum.domain.reminder.ReminderTime
 import de.nicolasmahn.momentum.persistence.PreferencesTrackerRepository
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -72,6 +74,44 @@ class ReminderAlarmIdentityTest {
         }
         assertEquals(windowAndroidChooses, window(exactAllowed = false))
         assertEquals(0L, window(exactAllowed = true))
+    }
+
+    /** Opening the app sets every alarm again, which must not lose one Android has not delivered yet. */
+    @Test fun aReminderStillToRingSurvivesTheAppBeingOpened() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        fun setAt(time: String, slot: ReminderSlot = plantsSlot): String {
+            val now = ZonedDateTime.parse("2026-12-28T$time:00+01:00[Europe/Berlin]")
+            assertTrue(AndroidChecklistReminderGateway(context) { now }.schedule(slot, null, ReminderTime(7, 0), null))
+            return Instant.ofEpochMilli(shadowOf(alarms).scheduledAlarms.single().triggerAtMs).atZone(now.zone).toLocalDateTime().toString()
+        }
+        assertEquals("2026-12-28T08:00", setAt("07:30"))
+        assertEquals("2026-12-28T08:00", setAt("08:05"))
+        // Another time chosen meanwhile is the one that counts.
+        assertEquals("2026-12-28T20:00", setAt("08:06", plantsSlot.copy(at = CheckpointTime.Fixed(LocalTime.of(20, 0)))))
+
+    }
+
+    /** Two views remind at one time: the first to ring leaves the other's alarm alone and moves on to its own next day. */
+    @Test fun aReminderThatRangMovesOnWhileAnotherIsStillToRing() {
+        val now = ZonedDateTime.parse("2026-12-28T08:00:01+01:00[Europe/Berlin]")
+        val gateway = AndroidChecklistReminderGateway(context) { now }
+        val other = plantsSlot.copy(viewId = "chk_other")
+        listOf(plantsSlot, other).forEach { AndroidChecklistReminderGateway(context) { now.minusMinutes(5) }.schedule(it, null, ReminderTime(7, 0), null) }
+
+        gateway.schedule(plantsSlot, now.toLocalDate().plusDays(1), ReminderTime(7, 0), null)
+        gateway.schedule(other, null, ReminderTime(7, 0), null)
+
+        assertEquals(
+            listOf("2026-12-28", "2026-12-29"),
+            shadowOf(alarms).scheduledAlarms.map { Instant.ofEpochMilli(it.triggerAtMs).atZone(now.zone).toLocalDate().toString() }.sorted(),
+        )
+    }
+
+    @Test fun afterARestartNoAlarmIsStillToRing() {
+        val now = ZonedDateTime.now()
+        ReminderAlarms(context).set(MoCheckInAlarmKey, now.minusMinutes(1).toInstant().toEpochMilli(), PendingIntent.getBroadcast(context, 1, Intent("x"), PendingIntent.FLAG_IMMUTABLE))
+        ReminderRescheduleReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertNull(ReminderAlarms(context).overdue(MoCheckInAlarmKey, now))
     }
 
     /** The intent of a checklist's alarm exactly as the version before this block built it. */

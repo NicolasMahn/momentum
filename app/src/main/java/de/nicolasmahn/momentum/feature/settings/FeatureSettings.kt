@@ -118,11 +118,6 @@ internal class FeatureSettingsDraft(
         return if (reminderAccessAfterNotifications(granted) == ReminderAccessRequirement.Ready) finish(stored, store) else refused()
     }
 
-    /** The phone could not be asked at all, so the Save is over with nothing stored. */
-    fun notAsked() {
-        waitingFor = null
-    }
-
     private fun finish(stored: ReminderSettings, store: (ReminderSettings) -> Boolean): FeatureSaveStep {
         waitingFor = null
         return if (store(appliedTo(stored))) FeatureSaveStep.Stored else FeatureSaveStep.Failed

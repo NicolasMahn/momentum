@@ -1,10 +1,10 @@
 package de.nicolasmahn.momentum.reminder
 
-import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import de.nicolasmahn.momentum.domain.reminder.MoCheckInSettings
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -28,10 +28,9 @@ internal class AndroidMoCheckInScheduler(
         }
 
         val currentTime = now()
-        val nudge = nextMoNudge(
-            now = currentTime,
-            firedNudge = firedNudge,
-        )
+        val nudgeAfter = { from: ZonedDateTime -> nextMoNudge(now = from, firedNudge = firedNudge) }
+        if (isStillToRing(alarmGateway.overdue(currentTime), currentTime) { nudgeAfter(it).atZone(it.zone).toInstant() }) return true
+        val nudge = nudgeAfter(currentTime)
         alarmGateway.setAlarm(nudge.atZone(currentTime.zone).toInstant().toEpochMilli(), nudge)
     }.isSuccess
 }
@@ -41,21 +40,26 @@ internal interface MoCheckInAlarmGateway {
 
     /** [nudge] travels with the alarm, so a late delivery still knows which moment it speaks for. */
     fun setAlarm(triggerAtMillis: Long, nudge: LocalDateTime)
+
+    /** The time the alarm is set for, once that has come by [now]. */
+    fun overdue(now: ZonedDateTime): Instant?
 }
 
 private class AndroidMoCheckInAlarmGateway(
     context: Context,
 ) : MoCheckInAlarmGateway {
     private val applicationContext = context.applicationContext
-    private val alarmManager = applicationContext.getSystemService(AlarmManager::class.java)
+    private val alarms = ReminderAlarms(applicationContext)
 
     override fun cancel() {
-        alarmManager.cancel(reminderPendingIntent())
+        alarms.cancel(MoCheckInAlarmKey, reminderPendingIntent())
     }
 
     override fun setAlarm(triggerAtMillis: Long, nudge: LocalDateTime) {
-        alarmManager.setReminder(applicationContext, triggerAtMillis, reminderPendingIntent(nudge))
+        alarms.set(MoCheckInAlarmKey, triggerAtMillis, reminderPendingIntent(nudge))
     }
+
+    override fun overdue(now: ZonedDateTime): Instant? = alarms.overdue(MoCheckInAlarmKey, now)
 
     private fun reminderPendingIntent(nudge: LocalDateTime? = null): PendingIntent =
         PendingIntent.getBroadcast(

@@ -65,7 +65,7 @@
     <string name="settings_allow_notifications">Allow notifications</string>
     <string name="settings_allow_notifications_note">Needs notifications. Without this no reminder can reach you.</string>
     <string name="settings_precise_timing">Precise timing</string>
-    <string name="settings_precise_timing_note">Reminders can arrive up to an hour late without it.</string>
+    <string name="settings_precise_timing_note">Reminders can arrive late without it.</string>
     <!-- Spoken for a time button. %1$s: what the time belongs to, e.g. "Workout reminder"; %2$s: a time of day, e.g. "19:30" -->
     <string name="settings_time_at">%1$s at %2$s</string>
     <string name="settings_time_hour">Hour</string>

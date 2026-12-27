@@ -3,6 +3,7 @@ package de.nicolasmahn.momentum.reminder
 import de.nicolasmahn.momentum.domain.reminder.MoCheckInSettings
 import de.nicolasmahn.momentum.domain.reminder.ReminderTime
 import java.time.LocalDateTime
+import java.time.Instant
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -82,6 +83,8 @@ class AndroidMoCheckInSchedulerTest {
     private class FakeAlarmGateway(
         private val failWrite: Boolean = false,
     ) : MoCheckInAlarmGateway {
+        override fun overdue(now: ZonedDateTime): Instant? = null
+
         var cancelCalls = 0
         val triggers = mutableListOf<Long>()
         val nudges = mutableListOf<LocalDateTime>()
