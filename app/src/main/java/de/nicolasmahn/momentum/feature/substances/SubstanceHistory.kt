@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +27,9 @@ import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.CountUpText
 import de.nicolasmahn.momentum.core.ui.MomentumTileGrid
 import de.nicolasmahn.momentum.core.ui.NoValueText
+import de.nicolasmahn.momentum.core.ui.LocalViewColors
 import de.nicolasmahn.momentum.core.ui.RecentDayCalendar
+import de.nicolasmahn.momentum.core.ui.RecentDayCalendarStyle
 import de.nicolasmahn.momentum.core.ui.LocalDayCovers
 import de.nicolasmahn.momentum.core.ui.blankDayStyle
 import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
@@ -126,9 +126,6 @@ private fun countUpStart(target: Int): Int {
 private const val SummaryColumns = 3
 private val MarkerSize = 34.dp
 
-/** A day that said "none": one quiet dash where the substances' dots would be, in no reward color. */
-private val NoneMarkWidth = 10.dp
-private val NoneMarkHeight = 3.dp
 private val SubstanceDotSize = 6.dp
 private val MarkerIconSize = 20.dp
 private const val CountUpMillis = 420
@@ -141,6 +138,7 @@ internal fun SubstanceHistory(
     onDayClick: (SubstanceHistoryDay) -> Unit,
 ) {
     val resources = LocalResources.current
+    val none = LocalViewColors.current
     val covers = LocalDayCovers.current[SubstancesTrackerRef].orEmpty()
     RecentDayCalendar(
         days = window.days,
@@ -148,9 +146,9 @@ internal fun SubstanceHistory(
         selectedDateKey = selectedDateKey,
         todayKey = todayKey,
         onDayClick = onDayClick,
-        // Every day keeps the neutral ground: a use is recorded, never celebrated, so it is a small
-        // dot per substance and never a bright cell to collect.
-        dayStyle = { blankDayStyle() },
+        // A use is recorded, never celebrated, so it is a small dot per substance on the neutral
+        // ground. The bright cell is for a day that said "none".
+        dayStyle = { day -> if (day.none) RecentDayCalendarStyle(none.accent, none.onAccent) else blankDayStyle() },
         statusDescription = { day -> window.statusDescription(day).resolve(resources) },
         actionDescription = { day ->
             resources.getString(
@@ -159,16 +157,7 @@ internal fun SubstanceHistory(
         },
         testTagPrefix = "substance_history",
         cover = { day -> covers[day.dateKey] },
-        decoration = { day, ink ->
-            if (day.none) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .width(NoneMarkWidth)
-                        .height(NoneMarkHeight)
-                        .background(ink, CircleShape),
-                )
-            }
+        decoration = { day, _ ->
             val substances = window.substancesOn(day)
             if (substances.isNotEmpty()) {
                 Row(

@@ -176,11 +176,17 @@ internal sealed interface DayLook {
     /** How much of what the day asked was done: the cell is full up to that share. */
     data class Done(val share: Float) : DayLook
 
+    /** The day asked for it and went without. */
+    data object Skipped : DayLook
+
     /** The one answer of several the day was given, in that answer's color. */
     data class Answered(val step: MomentumRampStep) : DayLook
 
-    /** A logged day with a dot in the color of each thing logged, or a dash for a day logged with none. */
-    data class Logged(val dots: List<Color>, val none: Boolean = false) : DayLook
+    /** A day logged with nothing: full, as a day everything was done on. */
+    data object None : DayLook
+
+    /** A logged day with a dot in the color of each thing logged. */
+    data class Logged(val dots: List<Color>) : DayLook
 }
 
 internal data class DayOfCalendar(val dateKey: String, val look: DayLook, val upcoming: Boolean)
@@ -242,19 +248,26 @@ internal fun DayCalendarGrid(
                     say(colors.onAccent)
                 }
             }
+            DayLook.None -> {
+                drawCell(colors.accent)
+                say(colors.onAccent)
+            }
+            DayLook.Skipped -> {
+                drawCell(colors.container)
+                say(colors.onContainer, centre = MarkedNumberAt)
+                val arm = minOf(CrossArm.toPx(), size.height * 0.24f)
+                val middle = Offset(size.width / 2f, if (number == null) size.height / 2f else size.height * MarkAt)
+                drawLine(colors.onContainer, middle + Offset(-arm, -arm), middle + Offset(arm, arm), CrossStroke.toPx(), StrokeCap.Round)
+                drawLine(colors.onContainer, middle + Offset(-arm, arm), middle + Offset(arm, -arm), CrossStroke.toPx(), StrokeCap.Round)
+            }
             is DayLook.Answered -> {
                 drawCell(look.step.fill)
                 say(look.step.ink)
             }
             is DayLook.Logged -> {
                 drawCell(logged)
-                val marked = look.none || look.dots.isNotEmpty()
-                say(quiet, centre = if (marked) 0.4f else 0.5f)
-                val foot = if (number == null) size.height / 2f else size.height * 0.8f
-                if (look.none) {
-                    val dash = Size(DashWidth.toPx(), DashHeight.toPx())
-                    drawRoundRect(quiet, Offset((size.width - dash.width) / 2f, foot - dash.height / 2f), dash, CornerRadius(dash.height / 2f))
-                }
+                say(quiet, centre = if (look.dots.isNotEmpty()) MarkedNumberAt else 0.5f)
+                val foot = if (number == null) size.height / 2f else size.height * MarkAt
                 val radius = minOf(DotRadius.toPx(), size.height * 0.3f)
                 val step = minOf(radius * 2.6f, size.width / look.dots.size.coerceAtLeast(1))
                 look.dots.forEachIndexed { index, color ->
@@ -265,11 +278,12 @@ internal fun DayCalendarGrid(
     }
 }
 
-/** The days of the substances as a small picture of four rows, for a button: a dot is a day with a use. */
+/** The days of the substances as a small picture of four rows, for a button: full is a day without, a dot one with a use. */
 @Composable
 internal fun MiniDays(days: List<SubstanceCalendarDay>, colors: ViewColors, modifier: Modifier = Modifier) {
     val outline = MaterialTheme.colorScheme.outline
     val logged = MaterialTheme.colorScheme.surfaceVariant
+    val use = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(modifier) {
         val gap = 2.dp.toPx()
         val rows = days.chunked(DaysPerWeek)
@@ -278,9 +292,13 @@ internal fun MiniDays(days: List<SubstanceCalendarDay>, colors: ViewColors, modi
             week.forEachIndexed { column, day ->
                 if (day.mark == SubstanceDayMark.Nothing) return@forEachIndexed
                 val at = Offset(column * (cell.width + gap), row * (cell.height + gap))
-                val ground = if (day.mark == SubstanceDayMark.NotLogged) outline.copy(alpha = GhostAlpha) else logged
+                val ground = when (day.mark) {
+                    SubstanceDayMark.Without -> colors.accent
+                    SubstanceDayMark.NotLogged -> outline.copy(alpha = GhostAlpha)
+                    else -> logged
+                }
                 drawRoundRect(ground, topLeft = at, size = cell, cornerRadius = CornerRadius(2.dp.toPx()))
-                if (day.mark == SubstanceDayMark.WithUse) drawCircle(colors.accent, radius = cell.minDimension * 0.36f, center = Offset(at.x + cell.width / 2f, at.y + cell.height / 2f))
+                if (day.mark == SubstanceDayMark.WithUse) drawCircle(use, radius = cell.minDimension * 0.36f, center = Offset(at.x + cell.width / 2f, at.y + cell.height / 2f))
             }
         }
     }
@@ -476,5 +494,9 @@ private val CompactRow = 20.dp
 private val CellCorner = 6.dp
 private val MinimumStampedToken = 22.dp
 private val DotRadius = 3.5.dp
-private val DashWidth = 10.dp
-private val DashHeight = 3.dp
+
+/** Where a date and the mark under it stand in a cell that is tall enough for both. */
+private const val MarkedNumberAt = 0.4f
+private const val MarkAt = 0.8f
+private val CrossArm = 4.dp
+private val CrossStroke = 2.dp

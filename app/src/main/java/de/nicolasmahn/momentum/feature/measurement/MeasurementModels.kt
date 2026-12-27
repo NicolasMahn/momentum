@@ -14,6 +14,7 @@ import de.nicolasmahn.momentum.domain.measurement.DefaultMeasurementTrendDays
 import de.nicolasmahn.momentum.domain.measurement.measurementTrendSeries
 import de.nicolasmahn.momentum.domain.measurement.measurementTrendSmoothing
 import java.time.LocalDate
+import kotlin.math.round
 import java.time.temporal.ChronoUnit
 
 internal const val MeasurementHistoryDayCount = 28
@@ -171,33 +172,43 @@ internal fun measurementHistoryWindow(
     return MeasurementHistoryWindow(days = days, trendPoints = trendPoints, smoothed = smoothed)
 }
 
-/** Where a measurement would be [days] from now if it went on moving as it has lately. A guess, and always shown as one. */
-internal data class MeasurementProjection(val days: Int, val value: Double)
+/**
+ * Where a measurement would be [days] from now if it went on as in the last four weeks: the
+ * straight line through their values, from [since] days ago. A guess, and always shown as one.
+ */
+internal data class MeasurementProjection(val dateKey: String, val days: Int, val value: Double, val since: Int, val valueThen: Double)
 
 /**
- * Carries the line on from where it ends today, by the slope of the records of the last four weeks.
- * Null where those are too few or too close together to have a slope worth following, and where it
- * would lead to a value the measurement cannot have.
+ * The straight line that fits the values of the last four weeks best, followed [daysAhead] on. It
+ * is a line of its own, so it is the same whichever trend the chart shows, and where it ends is told
+ * in the [step] the values are logged in: a guess is no finer than what it is made from.
+ * Null where those are too few or too close together to say where they go, and where they would
+ * lead to a value the measurement cannot have.
  */
 internal fun measurementProjection(
     logs: List<MeasurementRecord>,
-    window: MeasurementHistoryWindow,
+    todayKey: String,
     daysAhead: Int,
     valuePolicy: MeasurementValuePolicy,
+    step: Double,
 ): MeasurementProjection? {
-    val from = window.trendPoints.lastOrNull()?.value ?: return null
-    val today = LocalDate.parse(window.days.last().dateKey)
+    val today = LocalDate.parse(todayKey)
     val recent = logs
         .filter { valuePolicy.accepts(it.value) }
         .mapNotNull { log -> parseDateKey(log.dateKey)?.let { daysBetween(it, today) to log } }
         .filter { (ago, _) -> ago in 0 until ProjectionDays }
         .groupBy({ (ago, _) -> ago }) { (_, log) -> log }
-        .map { (ago, sameDay) -> -ago.toDouble() to sameDay.maxBy { it.timestampMillis }.value }
-    if (recent.size < ProjectionRecords || recent.maxOf { it.first } - recent.minOf { it.first } < ProjectionSpan) return null
-    val meanDay = recent.map { it.first }.average()
-    val meanValue = recent.map { it.second }.average()
-    val slope = recent.sumOf { (day, value) -> (day - meanDay) * (value - meanValue) } / recent.sumOf { (day, _) -> (day - meanDay) * (day - meanDay) }
-    return (from + slope * daysAhead).takeIf(valuePolicy::accepts)?.let { MeasurementProjection(daysAhead, it) }
+        .map { (ago, sameDay) -> ago to sameDay.maxBy { it.timestampMillis }.value }
+    if (recent.size < ProjectionRecords) return null
+    val since = recent.maxOf { (ago, _) -> ago }
+    if (since - recent.minOf { (ago, _) -> ago } < ProjectionSpan) return null
+    val meanAgo = recent.map { (ago, _) -> ago }.average()
+    val meanValue = recent.map { (_, value) -> value }.average()
+    val slope = recent.sumOf { (ago, value) -> (meanAgo - ago) * (value - meanValue) } / recent.sumOf { (ago, _) -> (meanAgo - ago) * (meanAgo - ago) }
+    fun at(day: Int): Double = meanValue + slope * (day + meanAgo)
+    return (round(at(daysAhead) / step) * step).takeIf(valuePolicy::accepts)?.let {
+        MeasurementProjection(today.plusDays(daysAhead.toLong()).toString(), daysAhead, it, since, at(-since))
+    }
 }
 
 /** The days whose records say how a measurement is moving now, and how many of them over how long that takes. */

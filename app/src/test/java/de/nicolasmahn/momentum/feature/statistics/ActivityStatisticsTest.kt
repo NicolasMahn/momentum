@@ -97,20 +97,17 @@ class ActivityStatisticsTest {
 
     /** What a workout went without is counted against the workouts that asked for it, those of the range alone. */
     @Test
-    fun theExerciseLeftOutMostIsNamedOnceItWasMoreThanOneTime() {
+    fun aSkipIsCountedAgainstTheWorkoutsThatAskedForIt() {
         val set = listOf(LoggedSet(40.0, 8.0))
-        val workouts = listOf(
+        val exercises = progress(
             workout("2026-10-01", "bench_press" to set, "row" to emptyList()),
             workout("2026-12-01", "bench_press" to set, "row" to emptyList()),
             workout("2026-12-08", "bench_press" to emptyList(), "row" to set),
             workout("2026-12-15", "bench_press" to set, "row" to emptyList()),
-        )
-        fun gym(sessions: List<WorkoutSession>) = AppState(sessions = sessions).withActivity().oneActivityStatistics(GymActivityId, window)
+        ).associateBy { it.exerciseId }
 
-        val statistics = gym(workouts)
-        assertEquals(mapOf("bench_press" to DaysOf(1, 3), "row" to DaysOf(2, 3)), statistics.exercises.associate { it.exerciseId to it.skipped })
-        assertEquals("row", statistics.mostSkipped?.exerciseId)
-        assertNull(gym(workouts.dropLast(1)).mostSkipped)
+        assertEquals(mapOf("bench_press" to DaysOf(1, 3), "row" to DaysOf(2, 3)), exercises.mapValues { (_, exercise) -> exercise.skipped })
+        assertEquals(mapOf("2026-12-01" to false, "2026-12-08" to true, "2026-12-15" to false), exercises.getValue("row").days)
     }
 
     /** A week is measured against what it was asked, so an activity the week plans nothing of has no full bar to show. */

@@ -332,14 +332,17 @@ internal fun MeasurementTrendChart(
     minimumSpacing: Double,
     modifier: Modifier = Modifier,
     selectedValue: Double? = window.loggedOn(selectedDateKey),
-    /** Where it leads if it goes on like this: a dashed line past today, which the chart then makes room for. */
+    /** Where it leads if it goes on like this: a dashed line on past today, which the chart then makes room for. */
     ahead: MeasurementProjection? = null,
 ) {
     val selectDate by rememberUpdatedState(onDateSelected)
+    val currentSelected by rememberUpdatedState(selectedDateKey)
     val interactive = onDateSelected != null
     val geometry = remember(window, minimumSpacing, ahead) { measurementChartGeometry(window, minimumSpacing, ahead) }
-    // A touch counts over the days that were, not over the ones the line only guesses at.
+    // How much of the width the days that were take. Past them a touch means where the line leads.
     val pastShare = window.days.lastIndex.coerceAtLeast(1).toFloat() / geometry.maximumDayIndex
+    fun dayUnder(fraction: Float, lookUp: (Float) -> String?): String? =
+        if (ahead != null && fraction > (1f + pastShare) / 2f) ahead.dateKey else lookUp(fraction / pastShare)
     val axis = geometry.axis
     val maximumDayIndex = geometry.maximumDayIndex
     val linePoints = geometry.linePoints
@@ -352,11 +355,12 @@ internal fun MeasurementTrendChart(
 
     val measurer = rememberTextMeasurer()
     val locale = currentLocale()
-    val summary = chartSummary(window, selectedDateKey, selectedValue, words).resolve()
+    val summary = chartSummary(window, selectedDateKey, selectedValue, words, ahead).resolve()
     val guideColor = MaterialTheme.colorScheme.outlineVariant
     val guideLabelStyle = MaterialTheme.typography.labelSmall.copy(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    val aheadLabel = ahead?.let { measurer.measure(words.value(it.value).resolve(), MaterialTheme.typography.labelLarge.copy(color = colors.label, fontWeight = FontWeight.Bold)) }
     // The dots sit on the app background, so their ring is cut out of the line with that color.
     val ringColor = MaterialTheme.colorScheme.background
     val fillBrush = Brush.verticalGradient(
@@ -379,18 +383,19 @@ internal fun MeasurementTrendChart(
         modifier = modifier
             .fillMaxWidth()
             // A tap picks a day, even one that was never weighed, so it can be filled in now.
-            .pointerInput(window.days, interactive, pastShare) {
+            .pointerInput(window.days, interactive, ahead) {
                 if (!interactive) return@pointerInput
                 detectTapGestures { offset ->
-                    dayAt(offset.x) { measurementDayAtChartFraction(window.days, it / pastShare) }
+                    dayAt(offset.x) { fraction -> dayUnder(fraction) { measurementDayAtChartFraction(window.days, it) } }
                         ?.let { selectDate?.invoke(it) }
                 }
             }
-            .pointerInput(window.days, interactive, pastShare) {
+            .pointerInput(window.days, interactive, ahead) {
                 if (!interactive) return@pointerInput
                 var scrubX = 0f
                 fun scrub() {
-                    dayAt(scrubX) { measurementRecordedDayAtChartFraction(window.days, it / pastShare) }
+                    dayAt(scrubX) { fraction -> dayUnder(fraction) { measurementRecordedDayAtChartFraction(window.days, it) } }
+                        ?.takeIf { it != currentSelected }
                         ?.let { selectDate?.invoke(it) }
                 }
                 detectHorizontalDragGestures(
@@ -493,19 +498,6 @@ internal fun MeasurementTrendChart(
                 }
             }
 
-            if (ahead != null && linePoints.isNotEmpty()) {
-                val end = Offset(right, yForValue(ahead.value))
-                drawLine(
-                    color = colors.accent.copy(alpha = EstimateAlpha),
-                    start = offsetFor(linePoints.last()),
-                    end = end,
-                    strokeWidth = LineStroke.toPx(),
-                    cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(EstimateDash.toPx(), EstimateGap.toPx())),
-                )
-                drawEmptyMarker(end, scale = GuessScale, colors = colors, ringColor = ringColor)
-            }
-
             // Only measured days get a dot; the line may bridge a gap, a dot may never invent one.
             window.recordedDays.forEach { day ->
                 val center = Offset(xForDay(day.dayIndex), yForValue(day.log!!.value))
@@ -531,6 +523,22 @@ internal fun MeasurementTrendChart(
                 }
             }
 
+            if (ahead != null) {
+                // From where the values it follows begin, so the line itself shows what it is a guess from.
+                val end = Offset(right, yForValue(ahead.value))
+                // They may begin a few days before the chart does.
+                clipRect(left = left) {
+                    drawLine(
+                        color = colors.label,
+                        start = Offset(xForDay(window.days.lastIndex - ahead.since), yForValue(ahead.valueThen)),
+                        end = end,
+                        strokeWidth = GuessStroke.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(EstimateDash.toPx(), EstimateGap.toPx())),
+                    )
+                }
+                drawEmptyMarker(end, scale = if (selectedDateKey == ahead.dateKey) selectionPop.value else GuessScale, colors = colors, ringColor = ringColor)
+            }
+
             val selectedDay = window.days.firstOrNull { it.dateKey == selectedDateKey }
             if (selectedDay != null) {
                 val x = xForDay(selectedDay.dayIndex)
@@ -553,6 +561,15 @@ internal fun MeasurementTrendChart(
             drawText(label, color = ringColor, topLeft = at, drawStyle = Stroke(width = GuideLabelRim.toPx(), join = StrokeJoin.Round))
             drawText(label, topLeft = at, drawStyle = Fill)
         }
+        if (aheadLabel != null && ahead != null) {
+            val clearance = (SelectedDotRadius + SelectedDotRing).toPx()
+            val y = yForValue(ahead.value)
+            // Over the point, or under it where the chart ends before the words would.
+            val top = (y - clearance - aheadLabel.size.height).let { if (it >= 0f) it else y + clearance }
+            val at = Offset(size.width - aheadLabel.size.width, top)
+            drawText(aheadLabel, color = ringColor, topLeft = at, drawStyle = Stroke(width = GuideLabelRim.toPx(), join = StrokeJoin.Round))
+            drawText(aheadLabel, topLeft = at, drawStyle = Fill)
+        }
     }
 }
 
@@ -571,7 +588,7 @@ internal fun measurementChartGeometry(
     ahead: MeasurementProjection? = null,
 ): MeasurementChartGeometry {
     val axis = measurementChartAxis(
-        window.trendPoints.map { it.value } + window.recordedDays.map { it.log!!.value } + listOfNotNull(ahead?.value),
+        window.trendPoints.map { it.value } + window.recordedDays.map { it.log!!.value } + listOfNotNull(ahead?.value, ahead?.valueThen),
         minimumSpacing,
     )
     val maximumDayIndex = (window.days.size - 1 + (ahead?.days ?: 0)).coerceAtLeast(1)
@@ -650,7 +667,7 @@ private fun PointerInputScope.dayAt(x: Float, lookUp: (Float) -> String?): Strin
 
 private fun MeasurementHistoryWindow.loggedOn(dateKey: String?): Double? = days.firstOrNull { it.dateKey == dateKey }?.log?.value
 
-private fun chartSummary(window: MeasurementHistoryWindow, selectedDateKey: String?, selectedValue: Double?, words: MeasurementWords): UiText {
+private fun chartSummary(window: MeasurementHistoryWindow, selectedDateKey: String?, selectedValue: Double?, words: MeasurementWords, ahead: MeasurementProjection?): UiText {
     val recorded = window.recordedDays
     val dayCount = window.days.size
     if (window.trendPoints.isEmpty() && recorded.isEmpty()) return words.chartEmpty(dayCount)
@@ -667,8 +684,8 @@ private fun chartSummary(window: MeasurementHistoryWindow, selectedDateKey: Stri
             highest = recorded.maxOf { it.log!!.value },
             smoothed = hasTrend,
         )
-    }
-    if (selectedDateKey == null) return lead
+    }.let { said -> if (ahead == null) said else listOf(said, words.chartAhead(dateText(ahead.dateKey), ahead.value)).joinedBy(". ") }
+    if (selectedDateKey == null || selectedDateKey == ahead?.dateKey) return lead
 
     val selected = window.days.firstOrNull { it.dateKey == selectedDateKey }
     val date = dateText(selectedDateKey)
@@ -703,6 +720,7 @@ private val SelectedDotRadius = 7.dp
 private val SelectedDotRing = 2.5.dp
 private val SelectedDotLedge = 2.5.dp
 private val EmptyMarkerStroke = 2.5.dp
+private val GuessStroke = 2.dp
 private const val GuessScale = 0.8f
 private const val FillTopAlpha = 0.3f
 private const val EstimateAlpha = 0.45f

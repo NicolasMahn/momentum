@@ -61,7 +61,8 @@ internal fun WorkoutPage(
     session: WorkoutSession,
     /** Removes the workout and leaves the page; false where that could not be stored. */
     onRemove: () -> Boolean,
-    onOpenActivity: () -> Unit,
+    /** Opens the statistics of its activity; null where the page was opened from there. */
+    onOpenActivity: (() -> Unit)?,
     /** Closes a workout that was just finished; null where the page was opened to look at one. */
     onDone: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -112,7 +113,7 @@ internal fun WorkoutPage(
         },
     ) {
         ExerciseColumns(exercises, session, other?.let(recent::get), history, rules.weightUnit)
-        MomentumNumberCard(
+        if (onOpenActivity != null) MomentumNumberCard(
             title = label,
             value = pluralStringResource(R.plurals.activity_workouts_since, history.sessions.size, history.sessions.size, dateText(history.sessions.first().dateKey, DateStyle.DayMonth).resolve()),
             onClick = onOpenActivity,

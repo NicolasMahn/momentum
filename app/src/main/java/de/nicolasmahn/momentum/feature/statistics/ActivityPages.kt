@@ -1,7 +1,6 @@
 package de.nicolasmahn.momentum.feature.statistics
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import de.nicolasmahn.momentum.feature.logactivity.gym.SetsText
 import de.nicolasmahn.momentum.feature.logactivity.gym.symbol
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.roundToLong
@@ -10,7 +9,6 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.graphicsLayer
 import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.Row
 import de.nicolasmahn.momentum.core.ui.MomentumTabs
 import androidx.compose.material3.MaterialTheme
 import de.nicolasmahn.momentum.core.ui.GoalBars
@@ -19,7 +17,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
+import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.format.DateStyle
@@ -47,7 +52,6 @@ import de.nicolasmahn.momentum.core.ui.countingSteps
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.activityRules
-import de.nicolasmahn.momentum.feature.logactivity.gym.formatExerciseSets
 import de.nicolasmahn.momentum.feature.logactivity.identityOf
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordedRoute
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteOutline
@@ -137,7 +141,7 @@ internal fun OneActivityPage(state: AppState, activityId: String, period: Period
     }
 }
 
-/** How often a week, beside how often the week's plan has it, and the exercise that is left out most. */
+/** How often a week, beside how often the week's plan has it. */
 @Composable
 private fun TimesAWeek(activity: OneActivityStatistics, period: Period) {
     val picked = rememberPicked(period)
@@ -153,23 +157,37 @@ private fun TimesAWeek(activity: OneActivityStatistics, period: Period) {
         testTag = "statistics_times_weeks",
         goal = activity.goal?.toDouble(),
     )
-    activity.mostSkipped?.let { exercise ->
-        Text(
-            text = pluralStringResource(R.plurals.statistics_most_skipped, exercise.skipped.of, exercise.label, exercise.skipped.days, exercise.skipped.of),
-            modifier = Modifier.testTag("statistics_most_skipped"),
-            style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading),
-        )
-    }
 }
 
-/** Every exercise with its line, a routine day at a time: the day of the newest workout first. */
+private enum class ExerciseView(@param:StringRes val label: Int) {
+    Progress(R.string.statistics_progress),
+    Skipped(R.string.activity_exercise_skipped),
+}
+
+/** Every exercise, a routine day at a time, that of the newest workout first: how it went on, or how often it was left out. */
 @Composable
 private fun Exercises(exercises: List<ExerciseProgress>, unit: WeightUnit, period: Period) {
-    val days = exercises.map { it.day }.distinctBy { it?.id }
-    val newest = exercises.maxByOrNull { it.workouts.lastOrNull()?.dateKey.orEmpty() }?.day
-    var chosen by rememberSaveable { mutableStateOf(newest?.id) }
-    val shown = days.firstOrNull { it?.id == chosen } ?: days.first()
+    var view by rememberSaveable { mutableStateOf(ExerciseView.Progress) }
+    var chosen by rememberSaveable { mutableStateOf(exercises.maxByOrNull { it.workouts.lastOrNull()?.dateKey.orEmpty() }?.day?.id) }
+    // Only a routine asks for an exercise, so without one there is nothing to leave out.
+    val asked = exercises.filter { it.asked }
+    val skipping = view == ExerciseView.Skipped && asked.isNotEmpty()
+    val listed = if (skipping) asked else exercises.filter { it.workouts.isNotEmpty() }
+    val days = listed.map { it.day }.distinctBy { it?.id }
+    val shown = days.firstOrNull { it?.id == chosen } ?: days.firstOrNull()
+    val ofTheDay = listed.filter { it.day?.id == shown?.id }
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        if (asked.isNotEmpty()) MomentumChoiceTileRow {
+            ExerciseView.entries.forEach { option ->
+                MomentumChoiceTile(
+                    label = stringResource(option.label),
+                    selected = option == view,
+                    onClick = { view = option },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    testTag = "statistics_exercises_${option.name.lowercase()}",
+                )
+            }
+        }
         if (days.size > 1) MomentumTabs(
             tabs = days,
             selected = shown,
@@ -177,41 +195,67 @@ private fun Exercises(exercises: List<ExerciseProgress>, unit: WeightUnit, perio
             label = { it?.label ?: stringResource(R.string.statistics_other_exercises) },
             testTag = { "statistics_routine_day_${it?.id}" },
         )
-        exercises.filter { it.day?.id == shown?.id }.forEach { exercise ->
-            key(exercise.exerciseId) { ExerciseBlock(exercise, unit, period) }
+        if (skipping) {
+            key(shown?.id) { SkippedExercises(ofTheDay.sortedByDescending { it.skipped.days }, period) }
+        } else {
+            ofTheDay.forEach { exercise -> key(exercise.exerciseId) { ExerciseBlock(exercise, unit, period) } }
         }
     }
 }
 
-/**
- * One exercise: the sets of its newest workout and the line that led there. Touching a point says
- * that workout's sets instead, so its history needs no page of its own.
- */
+/** How often each exercise was left out, the one left out most first, and the workouts the chosen one was left out of. */
+@Composable
+private fun SkippedExercises(exercises: List<ExerciseProgress>, period: Period) {
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val exercise = exercises.firstOrNull { it.exerciseId == chosen } ?: exercises.first()
+    Column(verticalArrangement = Arrangement.spacedBy(RowSpacing)) {
+        exercises.forEach { one ->
+            CountRow(
+                name = one.label,
+                count = pluralStringResource(R.plurals.statistics_times_of, one.skipped.of, one.skipped.days, one.skipped.of),
+                share = one.skipped.share,
+                selected = one == exercise,
+                onClick = { chosen = one.exerciseId },
+                testTag = "statistics_skipped_${one.exerciseId}",
+            )
+        }
+    }
+    DayCalendarGrid(
+        days = period.window.calendarDays { key ->
+            when (exercise.days[key]) {
+                null -> DayLook.Nothing
+                true -> DayLook.Done(1f)
+                false -> DayLook.Skipped
+            }
+        },
+        range = period.range,
+        description = listOf(
+            UiText.Verbatim(exercise.label),
+            pluralText(R.plurals.statistics_skipped, exercise.skipped.of, exercise.skipped.days, exercise.skipped.of),
+        ).joinedBy(": ").resolve(),
+        testTag = "statistics_skipped_calendar",
+    )
+}
+
+/** One exercise and the line of its workouts. Touching a point says that workout's number beside the name. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExerciseBlock(exercise: ExerciseProgress, unit: WeightUnit, period: Period) {
     val picked = rememberPicked(period)
     val workouts = exercise.workouts
+    val numbers = workouts.map { listOf(exercise.valueText(it, unit), sinceText(it.dateKey, period.today)).joinedBy(", ").resolve() }
+    // One workout is a number, not a line.
+    val said = picked.value ?: 0.takeIf { workouts.size == 1 }
     Column(Modifier.testTag("statistics_exercise_${exercise.exerciseId}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.semantics(mergeDescendants = true) {}) {
-            Text(text = exercise.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (workouts.isNotEmpty()) {
-                val sets = workouts.map { formatExerciseSets(it.sets, unit).resolve() }
-                val shown = picked.value ?: workouts.lastIndex
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // The room of the longest, so touching another workout moves nothing under it.
-                    Box(Modifier.weight(1f)) {
-                        SetsText(sets.maxBy { it.length }, Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { })
-                        SetsText(sets[shown], color = LocalViewColors.current.label)
-                    }
-                    MutedText(sinceText(workouts[shown].dateKey, period.today).resolve(), MaterialTheme.typography.bodyLarge)
-                }
+        // Where the two do not fit beside each other the number goes under the name, which keeps its words whole.
+        FlowRow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(text = exercise.label, modifier = Modifier.padding(end = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            // The room of the longest, so touching a workout moves nothing.
+            Box(contentAlignment = Alignment.TopEnd) {
+                Text(numbers.maxBy { it.length }, Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }, style = MaterialTheme.typography.bodyLarge)
+                if (said != null) Text(numbers[said], color = LocalViewColors.current.label, style = MaterialTheme.typography.bodyLarge)
             }
-            if (exercise.skipped.days > 0) MutedText(
-                pluralStringResource(R.plurals.statistics_skipped, exercise.skipped.of, exercise.skipped.days, exercise.skipped.of),
-                MaterialTheme.typography.bodyLarge,
-            )
         }
-        // One workout is a number, not a line.
         if (workouts.size > 1) DayLineChart(
             dateKeys = workouts.map { it.dateKey },
             values = workouts.map(exercise::valueOf),

@@ -354,6 +354,7 @@ class WeightInAnotherUnitTest {
                     observations = null,
                     daysOff = HolidaySchedule(),
                     onOpen = {},
+                    cameFrom = null,
                     onStateChange = { false },
                     onLeave = {},
                 )

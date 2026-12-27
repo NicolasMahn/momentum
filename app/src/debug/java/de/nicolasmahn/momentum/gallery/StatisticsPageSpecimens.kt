@@ -66,6 +66,7 @@ private fun PageSpecimen(
             observations = remember(state) { MoEvaluation(state, shown, LocalDate.parse(FixtureTodayKey), HolidaySchedule()).observations },
             daysOff = HolidaySchedule(),
             onOpen = {},
+            cameFrom = null,
             onStateChange = { true },
             onLeave = {},
         )

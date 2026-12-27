@@ -1000,6 +1000,7 @@ internal fun MomentumApp(
                     setupOverview = selectedScreen == AppDestination.Settings && reviewingSetup,
                     statisticsPage = statisticsPage,
                     depth = statisticsTrail.places.size,
+                    cameFrom = if (statisticsPage != null) statisticsTrail.back(::canOpen).statisticsPage else null,
                 )
                 val query = settingsQuery.takeIf { selectedScreen == AppDestination.Settings }
                 val shownPage = settingsPage.takeIf { selectedScreen == AppDestination.SettingsPage }
@@ -1163,7 +1164,7 @@ internal fun MomentumApp(
                     contentKey = { if (it.setupOverview) "setup_overview" else it.statisticsPage?.key ?: it.screen },
                     transitionSpec = { destinationTransform(motionEnabled) },
                     label = "destination",
-                ) { (screen, setupOverview, shownStatistics) ->
+                ) { (screen, setupOverview, shownStatistics, _, cameFrom) ->
                     when (screen) {
                         AppDestination.Home -> Dashboard()
 
@@ -1272,6 +1273,7 @@ internal fun MomentumApp(
                                 observations = moEvaluation.observations,
                                 daysOff = holidaySchedule,
                                 onOpen = ::openStatistics,
+                                cameFrom = cameFrom,
                                 onStateChange = onStateChange,
                                 onLeave = ::goBack,
                             )
@@ -1387,7 +1389,14 @@ private fun viewWrite(stored: Boolean): ViewWrite = if (stored) ViewWrite.Stored
  * while the list is leaving, and so can two pages of Statistics, whose [depth] says which of the
  * two is the way back.
  */
-private data class DestinationContent(val screen: AppDestination, val setupOverview: Boolean, val statisticsPage: StatisticsPage?, val depth: Int)
+private data class DestinationContent(
+    val screen: AppDestination,
+    val setupOverview: Boolean,
+    val statisticsPage: StatisticsPage?,
+    val depth: Int,
+    /** The page of Statistics Back leads to, kept while this one leaves. */
+    val cameFrom: StatisticsPage?,
+)
 
 /** Under which a place of Statistics keeps its scroll, or null for a place that is not one. */
 private val NavigationTarget.statisticsKey: String?

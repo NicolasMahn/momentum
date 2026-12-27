@@ -2,7 +2,7 @@ package de.nicolasmahn.momentum.feature.statistics
 
 import androidx.compose.ui.platform.LocalDensity
 import de.nicolasmahn.momentum.feature.substances.presentation
-import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.widthIn
@@ -14,7 +14,7 @@ import de.nicolasmahn.momentum.domain.TrackerStatisticsContribution
 import androidx.compose.ui.text.style.TextAlign
 import de.nicolasmahn.momentum.core.ui.ShareBar
 import de.nicolasmahn.momentum.core.ui.theme.MomentumRampStep
-import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
+import de.nicolasmahn.momentum.feature.measurement.MeasurementProjection
 import de.nicolasmahn.momentum.feature.measurement.MeasurementWords
 import de.nicolasmahn.momentum.feature.measurement.MeasurementHistoryWindow
 import de.nicolasmahn.momentum.feature.measurement.MeasurementHistoryDay
@@ -77,31 +77,31 @@ internal fun MeasurementPage(state: AppState, view: MeasurementConfiguration, pe
     val words = view.words()
     val records = remember(state.measurementLogs, view.id) { state.measurementRecords(view.id) }
     var trendDays by rememberSaveable(view.id) { mutableIntStateOf(view.trendDays) }
-    var goesOn by rememberSaveable(view.id) { mutableStateOf(false) }
     var touched by remember(period.range, period.todayKey) { mutableStateOf<String?>(null) }
     val measurement = remember(records, view, trendDays, period.window) { measurementSummary(records, view, period.todayKey, period.window, trendDays) }
-    val recorded = remember(records, period.window) { recordedDays(records.map { it.dateKey }, period.window) }
-    val ahead = remember(measurement, records) { measurementProjection(records, measurement.window, period.range.daysAhead, view.valuePolicy) }
+    val ahead = remember(records, view, period.range, period.todayKey) { measurementProjection(records, period.todayKey, period.range.daysAhead, view.valuePolicy, view.step.value) }
     StatisticsPanes(
         testTag = "statistics_page_measurement",
         choice = choice,
         leading = {
-            AnswerHeadline(measurement.answer(words, period.today), measurement.window.days.firstOrNull { it.dateKey == touched }?.answer(words))
+            AnswerHeadline(
+                measurement.answer(words, period.today),
+                if (touched != null && touched == ahead?.dateKey) ahead?.answer(words) else measurement.window.days.firstOrNull { it.dateKey == touched }?.answer(words),
+            )
             if (measurement.loggedInRange) {
-                val shown = ahead.takeIf { goesOn }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     MeasurementTrendChart(
                         window = measurement.window,
                         selectedDateKey = touched,
-                        onDateSelected = { key -> touched = measurement.window.recordedDayNearest(key).takeUnless { it == touched } },
+                        onDateSelected = { key -> touched = (if (key == ahead?.dateKey) key else measurement.window.recordedDayNearest(key)).takeUnless { it == touched } },
                         colors = LocalViewColors.current,
                         motionEnabled = platformAnimationsEnabled(),
                         words = words,
                         minimumSpacing = view.chartSpacing,
                         modifier = Modifier.height(MeasurementChartHeight),
-                        ahead = shown,
+                        ahead = ahead,
                     )
-                    MeasurementDateAxis(days = measurement.window.days, daysAhead = shown?.days ?: 0)
+                    MeasurementDateAxis(days = measurement.window.days, daysAhead = ahead?.days ?: 0)
                 }
             }
         },
@@ -123,15 +123,11 @@ internal fun MeasurementPage(state: AppState, view: MeasurementConfiguration, pe
                 )
             }
         }
-        if (ahead != null) MomentumCheckboxRow(checked = goesOn, onCheckedChange = { goesOn = it }, testTag = "statistics_goes_on") {
-            Text(
-                text = stringResource(R.string.statistics_goes_on, words.value(ahead.value).resolve(), dateText(period.today.plusDays(ahead.days.toLong()).toString(), DateStyle.DayMonth).resolve()),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-        if (recorded.days > 0) MutedText(pluralStringResource(R.plurals.statistics_logged_on, recorded.of, recorded.days, recorded.of), MaterialTheme.typography.bodyLarge)
     }
 }
+
+/** "86.8 kg", and under it the day it is for and what it follows from. */
+private fun MeasurementProjection.answer(words: MeasurementWords) = StatisticsAnswer(words.value(value), words.aheadOn(dateText(dateKey, DateStyle.DayMonth)))
 
 /** "86.4 kg", and under it its day and the trend on it. */
 private fun MeasurementHistoryDay.answer(words: MeasurementWords): StatisticsAnswer? = log?.let { logged ->
@@ -357,7 +353,7 @@ internal fun SubstancesPage(state: AppState, period: Period, choice: @Composable
                         selected = chosen == NoneChosen,
                         onClick = { toggle(NoneChosen) },
                         testTag = "statistics_substance_none",
-                        icon = Icons.Rounded.Block,
+                        icon = Icons.Rounded.CheckCircle,
                     )
                     substances.uses.forEach { use ->
                         val look = state.substances.presentation(use.substance)
@@ -387,10 +383,9 @@ internal fun SubstancesPage(state: AppState, period: Period, choice: @Composable
                     when (day.mark) {
                         SubstanceDayMark.Nothing -> DayLook.Nothing
                         SubstanceDayMark.NotLogged -> DayLook.NotLogged
-                        SubstanceDayMark.Without, SubstanceDayMark.WithUse -> DayLook.Logged(
-                            dots = day.used.filter { chosen == null || it == chosen }.mapNotNull(colors::get),
-                            none = day.used.isEmpty() && (chosen == null || chosen == NoneChosen),
-                        )
+                        SubstanceDayMark.Without, SubstanceDayMark.WithUse ->
+                            if (day.used.isEmpty() && (chosen == null || chosen == NoneChosen)) DayLook.None
+                            else DayLook.Logged(day.used.filter { chosen == null || it == chosen }.mapNotNull(colors::get))
                     }
                 },
                 range = period.range,
@@ -432,7 +427,6 @@ private val MinuteSteps: Sequence<Double> = sequenceOf(5.0, 10.0, 15.0, 30.0, 60
 private const val MostTilesInARow = 4
 private const val AnswerLabelShare = 0.36f
 private val CountWidth = 28.dp
-private val RowSpacing = 8.dp
 private val MeasurementChartHeight = 180.dp
 private val AnswerBarHeight = 16.dp
 

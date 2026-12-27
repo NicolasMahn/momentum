@@ -64,7 +64,8 @@ internal fun RoutePage(
     recorded: RecordedRoute,
     /** Removes the recording and leaves the page; false where that could not be stored. */
     onRemove: () -> Boolean,
-    onOpenActivity: () -> Unit,
+    /** Opens the statistics of its activity; null where the page was opened from there. */
+    onOpenActivity: (() -> Unit)?,
     /** Closes a recording that was just finished; null where the page was opened to look at one. */
     onDone: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -142,7 +143,7 @@ internal fun RoutePage(
         },
     ) {
         RouteSplitBars(recorded.splits(unit), unit)
-        MomentumNumberCard(
+        if (onOpenActivity != null) MomentumNumberCard(
             title = label,
             value = pluralStringResource(R.plurals.activity_route_recordings_since, all.size, all.size, dateText(all.last().entry.dateKey, DateStyle.DayMonth).resolve()),
             onClick = onOpenActivity,

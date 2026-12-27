@@ -27,18 +27,6 @@ internal data class DaysOf(val days: Int, val of: Int) {
 internal fun AppState.measurementRecords(measurementId: String): List<MeasurementRecord> =
     measurementLogs.filter { it.measurementId == measurementId }.map { MeasurementRecord(it.dateKey, it.timestampMillis, it.value) }
 
-/**
- * On how many days of the range something was recorded, of those since the first record. Today
- * counts once it holds one: until then it is not over.
- */
-internal fun recordedDays(dateKeys: Collection<String>, window: CalendarWeeksWindow): DaysOf {
-    val recorded = dateKeys.toSet()
-    val first = recorded.filter(::isValidDateKey).minOrNull() ?: return DaysOf(0, 0)
-    val today = window.visibleDateKeys.max()
-    val days = window.visibleDateKeys.filter { it >= first && (it != today || it in recorded) }
-    return DaysOf(days.count { it in recorded }, days.size)
-}
-
 /** A checklist over the range, item by item and day by day. */
 internal data class ChecklistStatistics(
     /** The one left out most often first. */

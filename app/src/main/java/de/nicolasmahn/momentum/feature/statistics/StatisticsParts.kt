@@ -174,3 +174,6 @@ internal val StatisticsRange.calendarRowHeight: Dp
     }
 
 internal val KeySymbolSize = 18.dp
+
+/** Between two [CountRow]s. */
+internal val RowSpacing = 8.dp

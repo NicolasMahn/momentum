@@ -23,10 +23,7 @@ internal data class OneActivityStatistics(
     val exercises: List<ExerciseProgress>,
     /** What a week plans of it, where every week of the range planned the same; null while they differ or plan none. */
     val goal: Int?,
-) {
-    /** The exercise the routine still asks for that was left out most often, once that was more than a single time. */
-    val mostSkipped: ExerciseProgress? = exercises.filter { it.asked && it.skipped.days > 1 }.maxByOrNull { it.skipped.days }
-}
+)
 
 internal fun AppState.oneActivityStatistics(activityId: String, window: CalendarWeeksWindow): OneActivityStatistics {
     val own = activityRecords().filter { it.kind.activityId == activityId }
@@ -102,6 +99,8 @@ internal data class ExerciseProgress(
     val byWeight: Boolean,
     /** The workouts that went without it, of those that asked for it. */
     val skipped: DaysOf,
+    /** The days of the workouts that asked for it, each with whether it was done. */
+    val days: Map<String, Boolean>,
 ) {
     fun valueOf(workout: ExerciseWorkout): Double = if (byWeight) requireNotNull(workout.heaviest) else workout.mostReps
 }
@@ -130,6 +129,7 @@ internal fun AppState.exerciseProgress(activityId: String, window: CalendarWeeks
                 workouts = if (byWeight) done.filter { it.heaviest != null } else done,
                 byWeight = byWeight,
                 skipped = DaysOf(asked.size - done.size, asked.size),
+                days = asked.groupBy({ (dateKey, _) -> dateKey }) { (_, exercise) -> !exercise.skipped }.mapValues { (_, did) -> did.any { it } },
             )
         }
         .sortedBy { order[it.exerciseId] ?: Int.MAX_VALUE }

@@ -53,11 +53,6 @@
     <string name="statistics_same_as_on">Same as on %s</string>
     <!-- Under a measurement not logged in the range. %s: the day of the value shown. -->
     <string name="statistics_last_logged_on">Last logged on %s</string>
-    <!-- %1$d of %2$d: days that hold a record, of those since the first. -->
-    <plurals name="statistics_logged_on">
-        <item quantity="one">Logged on %1$d of %2$d day</item>
-        <item quantity="other">Logged on %1$d of %2$d days</item>
-    </plurals>
     <!-- Beside a chart, at the dashed line of a week's goal. %s: the goal, for example "60". -->
     <string name="statistics_axis_goal">Goal %s</string>
     <!-- What the line of a measurement follows: each value, or a trend over some days. -->
@@ -66,13 +61,14 @@
         <item quantity="one">%d-day trend</item>
         <item quantity="other">%d-day trend</item>
     </plurals>
-    <!-- A checkbox that draws the line on past today. %1$s: the value it would reach; %2$s: the day. -->
-    <string name="statistics_goes_on">If this continues: %1$s on %2$s</string>
-    <!-- %1$s: the exercise; %2$d of %3$d: the workouts that went without it, of those that asked for it. -->
-    <plurals name="statistics_most_skipped">
-        <item quantity="one">Most often skipped: %1$s, %2$d of %3$d time</item>
-        <item quantity="other">Most often skipped: %1$s, %2$d of %3$d times</item>
+    <!-- One of two ways to look at a routine's exercises, beside "Skipped". -->
+    <string name="statistics_progress">Progress</string>
+    <!-- Beside an exercise, under "Skipped". %1$d of %2$d: the workouts that went without it, of those that asked for it. -->
+    <plurals name="statistics_times_of">
+        <item quantity="one">%1$d of %2$d time</item>
+        <item quantity="other">%1$d of %2$d times</item>
     </plurals>
+    <!-- The same, spoken for the calendar of one exercise. -->
     <plurals name="statistics_skipped">
         <item quantity="one">Skipped %1$d of %2$d time</item>
         <item quantity="other">Skipped %1$d of %2$d times</item>

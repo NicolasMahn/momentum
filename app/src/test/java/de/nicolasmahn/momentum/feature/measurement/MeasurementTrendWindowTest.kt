@@ -61,26 +61,34 @@ class MeasurementTrendWindowTest {
         assertEquals(listOf(80.0, 82.0, 79.0), measurementHistoryWindow(logs, "2026-09-03", trendDays = 1).trendPoints.map { it.value })
     }
 
-    /** Half a kilo a week less goes on as half a kilo a week less, from where the line stands. */
+    /** Half a kilo a week less goes on as half a kilo a week less, told in the steps it is logged in. */
     @Test
-    fun theLineGoesOnAsTheLastWeeksWent() {
-        val logs = (1..28).map { day -> record(day, 80.0 - day * 0.5 / 7) }
-        val window = measurementHistoryWindow(logs, "2026-09-28", trendDays = 1)
-        val ahead = requireNotNull(measurementProjection(logs, window, daysAhead = 28, MeasurementValuePolicy.Positive))
+    fun theLineGoesOnAsTheLastFourWeeksWent() {
+        // The first of August is long ago, and says nothing of how it goes now.
+        val logs = (1..28).map { day -> record(day, 80.0 - day * 0.5 / 7) } + MeasurementRecord("2026-08-01", 0, 120.0)
+        val ahead = requireNotNull(ahead(logs))
+        assertEquals("2026-10-26", ahead.dateKey)
         assertEquals(28, ahead.days)
-        assertEquals(window.trendPoints.last().value - 2.0, ahead.value, 0.001)
+        assertEquals(76.0, ahead.value, 0.0001)
+        // It begins where the values it follows do.
+        assertEquals(27, ahead.since)
+        assertEquals(80.0 - 0.5 / 7, ahead.valueThen, 0.0001)
     }
 
     @Test
     fun aFewValuesSayNothingOfWhereTheyGo() {
-        fun ahead(logs: List<MeasurementRecord>) = measurementProjection(logs, measurementHistoryWindow(logs, "2026-09-28"), daysAhead = 28, MeasurementValuePolicy.Positive)
         assertNull(ahead(emptyList()))
         // Four are too few, five within a week are too close together, and older ones are not how it goes now.
         assertNull(ahead(listOf(1, 10, 20, 28).map { record(it, 80.0 + it) }))
         assertNull(ahead((22..28).map { record(it, 80.0 + it) }))
-        assertNull(measurementProjection((1..20).map { record(it, 80.0 + it) }, measurementHistoryWindow((1..20).map { record(it, 80.0 + it) }, "2026-11-28"), 28, MeasurementValuePolicy.Positive))
+        assertNull(ahead((1..20).map { record(it, 80.0 + it) }, "2026-11-28"))
         assertNotNull(ahead(listOf(1, 8, 15, 22, 28).map { record(it, 80.0 + it) }))
+        // A weight cannot fall below nothing.
+        assertNull(ahead(listOf(1, 8, 15, 22, 28).map { record(it, 60.0 - 2 * it) }))
     }
+
+    private fun ahead(logs: List<MeasurementRecord>, todayKey: String = "2026-09-28") =
+        measurementProjection(logs, todayKey, daysAhead = 28, MeasurementValuePolicy.Positive, step = 0.1)
 
     private fun record(day: Int, value: Double, timestamp: Long = day.toLong()) =
         MeasurementRecord("2026-09-${day.toString().padStart(2, '0')}", timestamp, value)

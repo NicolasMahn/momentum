@@ -80,12 +80,15 @@ internal fun StatisticsPageScreen(
     observations: List<TrackerObservation>?,
     daysOff: HolidaySchedule,
     onOpen: (StatisticsPage) -> Unit,
+    /** The page Back leads to, which this one then does not offer a second time; null where that is no page of Statistics. */
+    cameFrom: StatisticsPage?,
     /** Stores a changed state; false when it could not. */
     onStateChange: (AppState) -> Boolean,
     onLeave: () -> Unit,
 ) {
     val period = Period(range, todayKey, remember(todayKey, range) { calendarWeeksWindow(todayKey, range.weekCount) })
     val choice: @Composable () -> Unit = { RangeChoice(range, onRangeChange) }
+    fun openerOf(activityId: String): (() -> Unit)? = StatisticsPage.Activity(activityId).takeUnless { it == cameFrom }?.let { { onOpen(it) } }
     ViewTheme(state.identityOf(page).colors) {
         when (page) {
             is StatisticsPage.Recording -> state.recordedRoute(page.entryId)?.let { recorded ->
@@ -96,7 +99,7 @@ internal fun StatisticsPageScreen(
                         val removed = deleteActivity(state, page.entryId)
                         (removed is DeleteActivityResult.Success && onStateChange(removed.state)).also { stored -> if (stored) onLeave() }
                     },
-                    onOpenActivity = { onOpen(StatisticsPage.Activity(recorded.entry.activityId)) },
+                    onOpenActivity = openerOf(recorded.entry.activityId),
                     onDone = if (page.justFinished) onLeave else null,
                 )
             }
@@ -108,7 +111,7 @@ internal fun StatisticsPageScreen(
                         val removed = deleteWorkoutSession(state, session.id)
                         (removed is DeleteActivityResult.Success && onStateChange(removed.state)).also { stored -> if (stored) onLeave() }
                     },
-                    onOpenActivity = { onOpen(StatisticsPage.Activity(session.activityId)) },
+                    onOpenActivity = openerOf(session.activityId),
                     onDone = if (page.justFinished) onLeave else null,
                 )
             }
