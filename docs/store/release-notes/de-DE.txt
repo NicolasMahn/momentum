@@ -1,13 +1,13 @@
 Statistik ist jetzt eine Liste: Tippe auf etwas für seine eigene Seite. Neu: Läufe, Übungen, Substanzen.
 
-Läufe und Trainings werden mit dem davor verglichen.
+Läufe und Trainings: Vergleich zum letzten.
+
+Erinnerungen brauchen nur noch die Erlaubnis für Benachrichtigungen.
 
 Gewicht: Wähle den Trend und sieh, wohin er führt. Im Urlaub lässt Zz einen Tag aus.
 
-Aktivität startet nicht mehr mit Gym.
-
 Bei Wochenzielen für Substanzen gilt der Konsumtag.
 
-Mos Animationen sind klarer, er läuft rund. Schlechte Zähne nur bei überfälligem Putzen.
+Mos Animationen sind klarer. Schlechte Zähne nur bei überfälligem Putzen.
 
 Fragen: Jede Antwort kann ihre eigene Farbe haben.

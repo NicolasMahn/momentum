@@ -108,8 +108,8 @@ class ActivitySettingsSpecimensTest {
         compose.onNodeWithTag("gallery_activity_away_due").assertExists()
         show("ActivityStreak, steps at the days and two days more")
         compose.onNodeWithTag("gallery_activity_step_3_days").assertTextContains("7 days")
-        show("IconGrid, the longest labels on one line in English and German, at full width and at 320 dp")
-        compose.onNodeWithTag("gallery_icons_narrow_de_icon_martial_arts").assertTextContains("Kampfsport")
+        show("IconGrid, one chosen, at full width and at 320 dp")
+        compose.onNodeWithTag("gallery_icons_narrow_icon_water").assertIsSelected()
         show("SettingsLinkRow, an icon in a color, a line kept at its tallest, and an action")
         compose.onNodeWithTag("gallery_link_plain").assertTextContains("Cycling").assertTextContains("Add a routine")
     }

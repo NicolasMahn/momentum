@@ -37,14 +37,13 @@ class ChecklistCommandsTest {
         items = listOf(ChecklistItem("itm_1", "Water the plants"), ChecklistItem("itm_2", "Feed the plants")),
     )
 
-    private class Fixture(state: AppState, var alarmsSet: Boolean = true, val exactAllowed: Boolean = true) {
+    private class Fixture(state: AppState, var alarmsSet: Boolean = true) {
         val repository = FakeTrackerRepository(state)
         val reconciled = mutableListOf<AppState>()
         var refreshed = 0
         val commands = ChecklistCommands(
             repository = repository,
             reconcile = { reconciled += it; alarmsSet },
-            exactAlarmsAllowed = { exactAllowed },
             refresh = { refreshed++ },
             today = { LocalDate.parse("2026-10-15") },
         )
@@ -135,16 +134,6 @@ class ChecklistCommandsTest {
 
         assertEquals(plants, fixture.stored)
         assertEquals(2, fixture.reconciled.size)
-    }
-
-    /** Without the access to set alarms, the save stands and the reminder's row explains what is missing. */
-    @Test
-    fun withoutAlarmAccessASaveStands() {
-        val fixture = Fixture(AppState(checklists = listOf(plants)), alarmsSet = false, exactAllowed = false)
-
-        assertTrue(fixture.commands.save(plants.id, listOf(ChecklistEdit.SetCheckpointRemind("cpt_1", remind = true))))
-
-        assertTrue(requireNotNull(fixture.stored).checkpoints.single().remind)
     }
 
     private class FakeTrackerRepository(initialState: AppState) : TrackerRepository {

@@ -518,7 +518,7 @@ class MeasurementScreenTest {
     private inner class Stored(initial: AppState) {
         val store = CurrentTrackerStore()
         val repository = trackerRepository(store)
-        val commands = MeasurementCommands(repository, reconcile = { true }, exactAlarmsAllowed = { true }, refresh = {}, stored = { state = it }, hidden = { emptySet() }, forgetHidden = {}, now = { clock++ })
+        val commands = MeasurementCommands(repository, reconcile = { true }, refresh = {}, stored = { state = it }, hidden = { emptySet() }, forgetHidden = {}, now = { clock++ })
         val reply = MeasurementReplyCoordinator(WeightMeasurementId, repository, timestampMillis = { clock++ })
 
         init {

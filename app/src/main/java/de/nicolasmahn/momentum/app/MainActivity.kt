@@ -39,7 +39,6 @@ import de.nicolasmahn.momentum.domain.checklist.deleteChecklist
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.visibilityInUse
 import de.nicolasmahn.momentum.domain.withoutLeftoverEntries
-import de.nicolasmahn.momentum.reminder.canScheduleExactReminders
 import de.nicolasmahn.momentum.reminder.checklistReminderCoordinator
 import de.nicolasmahn.momentum.reminder.AndroidMoCheckInScheduler
 import de.nicolasmahn.momentum.reminder.AndroidWorkoutReminderScheduler
@@ -164,6 +163,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             MainWindow { fold ->
                 var firstStartOpen by remember { mutableStateOf(firstStartWaits) }
+                var asksForNotifications by remember { mutableStateOf(firstStart.asksForNotifications) }
                 var example by rememberSaveable { mutableStateOf<Example?>(null) }
 
                 fun finishFirstStart() {
@@ -219,7 +219,6 @@ class MainActivity : AppCompatActivity() {
                                             featureVisibility = featureVisibilityRepository.load()
                                             configurationsChanged(state)
                                         },
-                                        exactAlarmsAllowed = { canScheduleExactReminders(applicationContext) },
                                     )
                                     if (saved) finishFirstStart()
                                     saved
@@ -234,7 +233,6 @@ class MainActivity : AppCompatActivity() {
                     ChecklistCommands(
                         repository = trackerRepository,
                         reconcile = ::configurationsChanged,
-                        exactAlarmsAllowed = { canScheduleExactReminders(applicationContext) },
                         refresh = refreshTrackerState,
                         hidden = { featureVisibilityRepository.load().namedChecklistIds },
                     )
@@ -257,7 +255,6 @@ class MainActivity : AppCompatActivity() {
                     MeasurementCommands(
                         repository = trackerRepository,
                         reconcile = ::configurationsChanged,
-                        exactAlarmsAllowed = { canScheduleExactReminders(applicationContext) },
                         refresh = refreshTrackerState,
                         stored = ::dayStored,
                         hidden = { featureVisibilityRepository.load().namedIds(LoggedViewKind.Measurement) },
@@ -268,7 +265,6 @@ class MainActivity : AppCompatActivity() {
                     QuestionsCommands(
                         repository = trackerRepository,
                         reconcile = ::configurationsChanged,
-                        exactAlarmsAllowed = { canScheduleExactReminders(applicationContext) },
                         refresh = refreshTrackerState,
                         stored = ::dayStored,
                         hidden = { featureVisibilityRepository.load().namedIds(LoggedViewKind.Questions) },
@@ -279,7 +275,6 @@ class MainActivity : AppCompatActivity() {
                     TimeCommands(
                         repository = trackerRepository,
                         reconcile = ::configurationsChanged,
-                        exactAlarmsAllowed = { canScheduleExactReminders(applicationContext) },
                         refresh = refreshTrackerState,
                         stored = ::dayStored,
                         hidden = { featureVisibilityRepository.load().namedIds(LoggedViewKind.Time) },
@@ -290,7 +285,6 @@ class MainActivity : AppCompatActivity() {
                     SubstanceCommands(
                         repository = trackerRepository,
                         reconcile = ::configurationsChanged,
-                        exactAlarmsAllowed = { canScheduleExactReminders(applicationContext) },
                         refresh = refreshTrackerState,
                     )
                 }
@@ -298,7 +292,6 @@ class MainActivity : AppCompatActivity() {
                     ActivityCommands(
                         repository = trackerRepository,
                         reconcile = ::configurationsChanged,
-                        exactAlarmsAllowed = { canScheduleExactReminders(applicationContext) },
                         refresh = refreshTrackerState,
                         reminderOn = { reminderRepository.load().gatedBy(featureVisibility).workout.enabled },
                     )
@@ -362,7 +355,6 @@ class MainActivity : AppCompatActivity() {
                         saved
                     },
                     reminderSettings = reminderSettings,
-                    onReminderAccessGranted = { configurationsChanged(trackerState) },
                     onReminderSettingsChange = { updated ->
                         val current = reminderSettings
                         var saved = reminderSettingsUpdater.apply(current = current, updated = updated)
@@ -371,8 +363,8 @@ class MainActivity : AppCompatActivity() {
                         if (saved) refreshTrackerState()
                         // A checkpoint after waking or before sleep follows the wake time and bedtime too, as
                         // the check-in does. An alarm that cannot follow takes the change back, as the other
-                        // reminders' alarms do; missing access is shown on the reminder's own row instead.
-                        if (saved && !listOf(checklistReminders.reconcile(), substanceCheckIn.reconcile()).all { it } && canScheduleExactReminders(applicationContext)) {
+                        // reminders' alarms do.
+                        if (saved && !listOf(checklistReminders.reconcile(), substanceCheckIn.reconcile()).all { it }) {
                             val restored = reminderSettingsUpdater.apply(current = updated, updated = current)
                             refreshTrackerState()
                             checklistReminders.reconcile()
@@ -426,6 +418,11 @@ class MainActivity : AppCompatActivity() {
                     onChooseExample = { example = it },
                     firstStartOpen = firstStartOpen,
                     onFirstStartAnswered = ::finishFirstStart,
+                    asksForNotifications = asksForNotifications,
+                    onNotificationsAnswered = {
+                        firstStart.answerNotifications()
+                        asksForNotifications = false
+                    },
                 )
             }
         }

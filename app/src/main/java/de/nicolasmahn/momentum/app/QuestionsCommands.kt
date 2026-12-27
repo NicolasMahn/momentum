@@ -20,14 +20,13 @@ import java.time.LocalDate
 internal class QuestionsCommands(
     repository: TrackerRepository,
     reconcile: (AppState) -> Boolean,
-    exactAlarmsAllowed: () -> Boolean,
     refresh: () -> Unit,
     stored: (AppState) -> Unit,
     hidden: () -> Set<String>,
     forgetHidden: (viewId: String) -> Unit,
     today: () -> LocalDate = ::currentHabitDate,
     now: () -> Long = ::nowMillis,
-) : LoggedViewCommands<QuestionsConfiguration, QuestionsEdit, QuestionsDayChange>(repository, reconcile, exactAlarmsAllowed, refresh, stored, hidden, forgetHidden, today, now) {
+) : LoggedViewCommands<QuestionsConfiguration, QuestionsEdit, QuestionsDayChange>(repository, reconcile, refresh, stored, hidden, forgetHidden, today, now) {
     override fun AppState.view(viewId: String): QuestionsConfiguration? = questions.firstOrNull { it.id == viewId }
 
     override fun AppState.applyingEdits(viewId: String, edits: List<QuestionsEdit>, day: LocalDate): AppState = applyingQuestionsEdits(viewId, edits, day)

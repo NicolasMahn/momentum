@@ -59,7 +59,6 @@ class QuestionsCommandsTest {
                 afterAlarms()
                 alarmsSet
             },
-            exactAlarmsAllowed = { true },
             refresh = { refreshed++ },
             stored = { handedOver += it },
             hidden = { hidden },

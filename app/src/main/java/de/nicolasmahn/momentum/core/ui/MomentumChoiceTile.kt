@@ -49,6 +49,9 @@ internal object MomentumChoiceTileDefaults {
 
 private val ContentPadding = 10.dp
 private val IconSize = 22.dp
+
+/** An icon that stands alone in its tile, larger than one over a label. */
+private val LoneIconSize = 28.dp
 private val SwatchHeight = 5.dp
 private val SwatchTopInset = 6.dp
 
@@ -56,8 +59,8 @@ private val SwatchTopInset = 6.dp
 private val OneLineMinSize = 10.sp
 
 /**
- * What a one-line label keeps clear on either side. Less than the tile's padding, so the longest
- * label, "Schwimmen", still reads at [OneLineMinSize] in a quarter of the narrowest phone.
+ * What a one-line label keeps clear on either side. Less than the tile's padding, so a long label
+ * still reads at [OneLineMinSize] in a quarter of the narrowest phone.
  */
 private val OneLineSidePadding = 3.dp
 
@@ -72,7 +75,7 @@ private val OneLineSidePadding = 3.dp
  * picked.
  *
  * A label wider than the tile wraps once. [oneLine] keeps it on one line instead, shrinking it to
- * fit, for a grid whose tiles must all be one size, as the icon picker's are.
+ * fit, for a grid whose tiles must all be one size, as the color picker's are.
  *
  * Put it in a [MomentumChoiceTileRow] with `Modifier.weight(1f).fillMaxHeight()` to share a row.
  */
@@ -141,6 +144,33 @@ internal fun MomentumChoiceTile(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+/**
+ * A [MomentumChoiceTile] whose option is the [icon] itself, so nothing is written under it. [spoken]
+ * names the icon for TalkBack.
+ */
+@Composable
+internal fun MomentumIconChoiceTile(
+    icon: ImageVector,
+    spoken: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+) {
+    MomentumCard(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = MomentumChoiceTileDefaults.MinHeight),
+        selected = selected,
+        selectedColors = MomentumCardDefaults.selectedColors(MaterialTheme.colorScheme.primary),
+        role = Role.RadioButton,
+        testTag = testTag,
+    ) {
+        Box(Modifier.fillMaxSize().padding(vertical = ContentPadding), contentAlignment = Alignment.Center) {
+            Icon(imageVector = icon, contentDescription = spoken, modifier = Modifier.size(LoneIconSize))
         }
     }
 }

@@ -18,12 +18,11 @@ class TrackerReminderFlowTest {
     private val target = TrackerReminderRef(TrackerRef(counterType, "water"), "daily")
 
     @Test
-    fun ordinaryEditsStandWhileTheSwitchWaitsForExactAccessBeforeNotifications() {
+    fun ordinaryEditsStandWhileTheSwitchWaitsForNotifications() {
         val flow = TrackerReminderFlow()
         var ordinarySaved = false
         val started = flow.start(
             target,
-            exactAlarmAllowed = false,
             notificationsAllowed = false,
             saveOrdinary = { ordinarySaved = true; ViewWrite.Stored },
             saveAll = { error("The reminder cannot be enabled before access.") },
@@ -31,20 +30,15 @@ class TrackerReminderFlowTest {
 
         assertTrue(ordinarySaved)
         assertEquals(ViewWrite.ReminderWaits, started.write)
-        assertEquals(TrackerReminderEffect.RequestAccess(ReminderAccessRequirement.ExactAlarm), started.effect)
-        assertEquals(PendingTrackerReminder(target, ReminderAccessRequirement.ExactAlarm), flow.pending)
+        assertEquals(TrackerReminderEffect.RequestAccess(ReminderAccessRequirement.Notifications), started.effect)
+        assertEquals(PendingTrackerReminder(target, ReminderAccessRequirement.Notifications), flow.pending)
         val enabled = mutableListOf<String>()
         val modules = fourthModule { enabled += "enabled"; ViewWrite.Stored }
 
-        assertEquals(
-            TrackerReminderEffect.RequestAccess(ReminderAccessRequirement.Notifications),
-            flow.answer(exactAlarmAllowed = true, notificationsAllowed = false, modules),
-        )
         assertTrue(enabled.isEmpty())
-        assertEquals(PendingTrackerReminder(target, ReminderAccessRequirement.Notifications), flow.pending)
         assertEquals(
             TrackerReminderEffect.Finished(target, ViewWrite.Stored),
-            flow.answer(exactAlarmAllowed = true, notificationsAllowed = true, modules),
+            flow.answer(notificationsAllowed = true, modules),
         )
         assertEquals(listOf("enabled"), enabled)
         assertNull(flow.pending)
@@ -58,39 +52,23 @@ class TrackerReminderFlowTest {
         val old = fourthModule { enabled += "Water" to 8; ViewWrite.Stored }
         val current = fourthModule {
             assertNull(flow.pending)
-            assertEquals(TrackerReminderEffect.None, flow.answer(true, true, fourthModule { error("Reentrant grant.") }))
+            assertEquals(TrackerReminderEffect.None, flow.answer(true, fourthModule { error("Reentrant grant.") }))
             enabled += "Glasses of water" to 10
             ViewWrite.Stored
         }
 
-        assertEquals(TrackerReminderEffect.Finished(target, ViewWrite.Stored), flow.answer(true, true, current))
-        assertEquals(TrackerReminderEffect.None, flow.answer(true, true, old))
+        assertEquals(TrackerReminderEffect.Finished(target, ViewWrite.Stored), flow.answer(true, current))
+        assertEquals(TrackerReminderEffect.None, flow.answer(true, old))
         assertEquals(listOf("Glasses of water" to 10), enabled)
     }
 
     @Test
-    fun aNotificationGrantRechecksExactAccessWhichMayHaveBeenRevokedMeanwhile() {
-        val flow = awaitingNotifications()
-        val modules = fourthModule { error("Exact alarm access was revoked.") }
-
-        assertEquals(
-            TrackerReminderEffect.RequestAccess(ReminderAccessRequirement.ExactAlarm),
-            flow.answer(exactAlarmAllowed = false, notificationsAllowed = true, modules),
-        )
-        assertEquals(PendingTrackerReminder(target, ReminderAccessRequirement.ExactAlarm), flow.pending)
-    }
-
-    @Test
-    fun denialAtEitherStageLeavesTheSwitchOffAndDiscardsTheIntent() {
+    fun denialLeavesTheSwitchOffAndDiscardsTheIntent() {
         val modules = fourthModule { error("A denied permission cannot enable a reminder.") }
-        val exact = TrackerReminderFlow(PendingTrackerReminder(target, ReminderAccessRequirement.ExactAlarm))
-        assertEquals(TrackerReminderEffect.Refused(target), exact.answer(false, true, modules))
-        assertNull(exact.pending)
-        assertEquals(TrackerReminderEffect.None, exact.answer(true, true, modules))
-
         val notifications = awaitingNotifications()
-        assertEquals(TrackerReminderEffect.Refused(target), notifications.answer(true, false, modules))
+        assertEquals(TrackerReminderEffect.Refused(target), notifications.answer(false, modules))
         assertNull(notifications.pending)
+        assertEquals(TrackerReminderEffect.None, notifications.answer(true, modules))
     }
 
     @Test
@@ -100,7 +78,7 @@ class TrackerReminderFlowTest {
 
         listOf(noView, noReminder).forEach { modules ->
             val flow = awaitingNotifications()
-            assertEquals(TrackerReminderEffect.Unavailable(target), flow.answer(true, true, modules))
+            assertEquals(TrackerReminderEffect.Unavailable(target), flow.answer(true, modules))
             assertNull(flow.pending)
         }
     }
@@ -109,7 +87,7 @@ class TrackerReminderFlowTest {
     fun aFailedOrdinarySaveDoesNotStartAPermissionContinuation() {
         listOf(ViewWrite.NotStored).forEach { failed ->
             val flow = TrackerReminderFlow()
-            val started = flow.start(target, false, false, { failed }, { error("No full save without access.") })
+            val started = flow.start(target, false, { failed }, { error("No full save without access.") })
 
             assertEquals(failed, started.write)
             assertEquals(TrackerReminderEffect.Finished(target, failed), started.effect)
@@ -120,10 +98,10 @@ class TrackerReminderFlowTest {
     @Test
     fun ordinaryEditsStoredWithoutAnAlarmStillAllowThePermissionRetry() {
         val flow = TrackerReminderFlow()
-        val started = flow.start(target, false, false, { ViewWrite.StoredWithoutAlarm }, { error("Access is still missing.") })
+        val started = flow.start(target, false, { ViewWrite.StoredWithoutAlarm }, { error("Access is still missing.") })
 
         assertEquals(ViewWrite.ReminderWaits, started.write)
-        assertEquals(TrackerReminderEffect.RequestAccess(ReminderAccessRequirement.ExactAlarm), started.effect)
+        assertEquals(TrackerReminderEffect.RequestAccess(ReminderAccessRequirement.Notifications), started.effect)
         assertEquals(target, flow.pending?.target)
     }
 
@@ -131,7 +109,7 @@ class TrackerReminderFlowTest {
     fun aReadySaveWritesEverythingImmediatelyAndReturnsTheActualWriteResult() {
         val flow = TrackerReminderFlow()
         val started = flow.start(
-            target, true, true,
+            target, true,
             saveOrdinary = { error("No separate ordinary write when access is already granted.") },
             saveAll = { ViewWrite.NotStored },
         )
@@ -146,9 +124,9 @@ class TrackerReminderFlowTest {
         val flow = awaitingNotifications()
         val modules = fourthModule { ViewWrite.StoredWithoutAlarm }
 
-        assertEquals(TrackerReminderEffect.Finished(target, ViewWrite.StoredWithoutAlarm), flow.answer(true, true, modules))
+        assertEquals(TrackerReminderEffect.Finished(target, ViewWrite.StoredWithoutAlarm), flow.answer(true, modules))
         assertNull(flow.pending)
-        assertEquals(TrackerReminderEffect.None, flow.answer(true, true, modules))
+        assertEquals(TrackerReminderEffect.None, flow.answer(true, modules))
     }
 
     @Test
@@ -156,7 +134,7 @@ class TrackerReminderFlowTest {
         val flow = awaitingNotifications()
         val modules = fourthModule(reminders = listOf(TrackerReminderCommand("daily", enabled = true) { error("Already enabled.") }))
 
-        assertEquals(TrackerReminderEffect.Finished(target, ViewWrite.Stored), flow.answer(true, true, modules))
+        assertEquals(TrackerReminderEffect.Finished(target, ViewWrite.Stored), flow.answer(true, modules))
     }
 
     @Test
@@ -173,7 +151,7 @@ class TrackerReminderFlowTest {
 
         assertEquals(
             TrackerReminderEffect.Finished(target, ViewWrite.Stored),
-            restored.answer(true, true, fourthModule { enabled++; ViewWrite.Stored }),
+            restored.answer(true, fourthModule { enabled++; ViewWrite.Stored }),
         )
         assertEquals(1, enabled)
         assertNull(restored.pending)
@@ -181,7 +159,7 @@ class TrackerReminderFlowTest {
 
     private fun awaitingNotifications(): TrackerReminderFlow {
         val flow = TrackerReminderFlow()
-        flow.start(target, true, false, { ViewWrite.Stored }, { error("Notifications are missing.") })
+        flow.start(target, false, { ViewWrite.Stored }, { error("Notifications are missing.") })
         return flow
     }
 

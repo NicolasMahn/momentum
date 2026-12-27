@@ -30,7 +30,6 @@ import java.time.LocalDate
 internal class ChecklistCommands(
     private val repository: TrackerRepository,
     private val reconcile: (AppState) -> Boolean,
-    private val exactAlarmsAllowed: () -> Boolean,
     private val refresh: () -> Unit,
     private val today: () -> LocalDate = ::currentHabitDate,
     private val hidden: () -> Set<String> = { emptySet() },
@@ -61,7 +60,7 @@ internal class ChecklistCommands(
     }
 
     private fun settle(updated: AppState, needsAnAlarm: Boolean, takenBack: (AppState) -> AppState): Boolean =
-        repository.settle(updated, needsAnAlarm, reconcile, exactAlarmsAllowed, refresh, takenBack)
+        repository.settle(updated, needsAnAlarm, reconcile, refresh, takenBack)
 }
 
 /** Whether a save asks for an alarm it did not have, at any of its checkpoints. */

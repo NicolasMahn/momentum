@@ -12,27 +12,15 @@ import java.time.LocalDate
 
 internal enum class ReminderAccessRequirement {
     Ready,
-    ExactAlarm,
     Notifications,
     Stop,
 }
 
 internal fun reminderAccessRequirement(
     enabled: Boolean,
-    exactAlarmAllowed: Boolean,
     notificationsAllowed: Boolean,
 ): ReminderAccessRequirement = when {
     !enabled -> ReminderAccessRequirement.Ready
-    !exactAlarmAllowed -> ReminderAccessRequirement.ExactAlarm
-    !notificationsAllowed -> ReminderAccessRequirement.Notifications
-    else -> ReminderAccessRequirement.Ready
-}
-
-internal fun reminderAccessAfterExactAlarm(
-    granted: Boolean,
-    notificationsAllowed: Boolean,
-): ReminderAccessRequirement = when {
-    !granted -> ReminderAccessRequirement.Stop
     !notificationsAllowed -> ReminderAccessRequirement.Notifications
     else -> ReminderAccessRequirement.Ready
 }
@@ -47,19 +35,15 @@ internal fun reminderAccessAfterNotifications(granted: Boolean): ReminderAccessR
 internal enum class ReminderDependency {
     /** The feature is hidden on Home, so its reminder is off the table. */
     Hidden,
-    PreciseTiming,
     Notifications,
     Ready,
 }
 
-/** Same order as [reminderAccessRequirement], so the note names the permission asked for first. */
 internal fun reminderDependency(
     featureVisible: Boolean,
-    exactAlarmAllowed: Boolean,
     notificationsAllowed: Boolean,
 ): ReminderDependency = when {
     !featureVisible -> ReminderDependency.Hidden
-    !exactAlarmAllowed -> ReminderDependency.PreciseTiming
     !notificationsAllowed -> ReminderDependency.Notifications
     else -> ReminderDependency.Ready
 }

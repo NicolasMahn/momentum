@@ -1,6 +1,5 @@
 package de.nicolasmahn.momentum.gallery
 
-import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +21,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,16 +30,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.ViewTheme
-import java.util.Locale
 
 /** Building blocks the gallery itself is made of. Product code never uses these. */
 @Composable
@@ -220,24 +214,6 @@ internal fun ScreenFrame(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.background,
         border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant),
-        content = content,
-    )
-}
-
-/**
- * [content] in the language [languageTag] names, whatever the app speaks, so one specimen can set
- * the English words beside the German ones they must fit as well.
- */
-@Composable
-internal fun InLanguage(languageTag: String, content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val base = LocalConfiguration.current
-    val configuration = remember(base, languageTag) { Configuration(base).apply { setLocale(Locale.forLanguageTag(languageTag)) } }
-    val speaking = remember(context, configuration) { context.createConfigurationContext(configuration) }
-    CompositionLocalProvider(
-        LocalContext provides speaking,
-        LocalConfiguration provides configuration,
-        LocalResources provides speaking.resources,
         content = content,
     )
 }

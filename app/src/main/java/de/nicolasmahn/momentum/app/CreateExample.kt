@@ -131,12 +131,11 @@ internal fun TrackerRepository.commitExample(
     show: (FeatureVisibilitySettings, FeatureVisibilitySettings) -> Boolean,
     remind: (ReminderSettings, ReminderSettings) -> Boolean,
     reconcile: (AppState) -> Boolean,
-    exactAlarmsAllowed: () -> Boolean,
 ): Boolean {
     val saved = createExample(selection) ?: return false
     val shown = visibility == selection.visibility || show(visibility, selection.visibility)
     val reminded = shown && (reminders == selection.reminders || remind(reminders, selection.reminders))
-    if (reminded && (reconcile(saved) || !exactAlarmsAllowed() || !selection.needsAlarm)) return true
+    if (reminded && (reconcile(saved) || !selection.needsAlarm)) return true
 
     if (reminded && reminders != selection.reminders) remind(selection.reminders, reminders)
     if (shown && visibility != selection.visibility) show(selection.visibility, visibility)

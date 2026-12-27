@@ -1,10 +1,10 @@
-Statistics is now a list: tap a view for its own page. New: runs, gym exercises, Substances.
+Statistics is now a list: tap a view for its page. New: runs, gym exercises, Substances.
 
-Runs and workouts are compared with the one before.
+Runs and workouts compare with the last.
 
-Weight: choose the trend and see where it leads. On holiday, Zz can skip a day.
+Reminders only need notifications allowed.
 
-Activity no longer starts on Gym.
+Weight: pick the trend and see where it leads. On holiday, Zz can skip a day.
 
 Substance goals count on the recorded day. Logging yesterday checks Substances off on Home.
 

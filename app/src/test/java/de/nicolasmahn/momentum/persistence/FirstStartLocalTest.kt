@@ -40,11 +40,13 @@ class FirstStartLocalTest {
         val restored = AppState(substanceNoneDays = listOf(SubstanceNoneDay(today.toString(), timestampMillis = 1L)))
         assertFalse(local.waitsFor(restored, NewInstallationVisibility, workout))
         assertFalse(local.waitsFor(fresh, NewInstallationVisibility, workout))
+        assertTrue(local.asksForNotifications)
     }
 
     @Test
     fun anInstallationWithRecordsNeverMeetsIt() {
         assertFalse(local.waitsFor(AppState(substanceNoneDays = listOf(SubstanceNoneDay(today.toString(), timestampMillis = 1L))), NewInstallationVisibility, workout))
+        assertFalse(local.asksForNotifications)
     }
 
     @Test

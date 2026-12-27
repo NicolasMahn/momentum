@@ -7,13 +7,13 @@ import de.nicolasmahn.momentum.feature.settings.ReminderAccessRequirement
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.settings.reminderAccessRequirement
 
-/** Only the intent survives a trip through the phone's permission screens, never a draft or command. */
+/** Only the intent survives a trip through the phone's permission dialog, never a draft or command. */
 internal data class PendingTrackerReminder(
     val target: TrackerReminderRef,
     val waitingFor: ReminderAccessRequirement,
 ) {
     init {
-        require(waitingFor == ReminderAccessRequirement.ExactAlarm || waitingFor == ReminderAccessRequirement.Notifications)
+        require(waitingFor == ReminderAccessRequirement.Notifications)
     }
 
 }
@@ -43,13 +43,12 @@ internal class TrackerReminderFlow(initialPending: PendingTrackerReminder? = nul
 
     fun start(
         target: TrackerReminderRef,
-        exactAlarmAllowed: Boolean,
         notificationsAllowed: Boolean,
         saveOrdinary: () -> ViewWrite,
         saveAll: () -> ViewWrite,
     ): TrackerReminderSave {
         pending = null
-        val requirement = reminderAccessRequirement(true, exactAlarmAllowed, notificationsAllowed)
+        val requirement = reminderAccessRequirement(true, notificationsAllowed)
         if (requirement == ReminderAccessRequirement.Ready) {
             val write = saveAll()
             return TrackerReminderSave(write, TrackerReminderEffect.Finished(target, write))
@@ -63,26 +62,15 @@ internal class TrackerReminderFlow(initialPending: PendingTrackerReminder? = nul
     }
 
     fun answer(
-        exactAlarmAllowed: Boolean,
         notificationsAllowed: Boolean,
         modules: TrackerModules,
     ): TrackerReminderEffect {
         val waiting = pending ?: return TrackerReminderEffect.None
         // Consume before calling a module: a duplicate or reentrant answer must not enable twice.
         pending = null
-        val granted = when (waiting.waitingFor) {
-            ReminderAccessRequirement.ExactAlarm -> exactAlarmAllowed
-            ReminderAccessRequirement.Notifications -> notificationsAllowed
-            else -> false
-        }
-        if (!granted) return TrackerReminderEffect.Refused(waiting.target)
+        if (!notificationsAllowed) return TrackerReminderEffect.Refused(waiting.target)
 
         val reminder = modules.reminder(waiting.target) ?: return TrackerReminderEffect.Unavailable(waiting.target)
-        val requirement = reminderAccessRequirement(true, exactAlarmAllowed, notificationsAllowed)
-        if (requirement != ReminderAccessRequirement.Ready) {
-            pending = waiting.copy(waitingFor = requirement)
-            return TrackerReminderEffect.RequestAccess(requirement)
-        }
         val write = if (reminder.enabled) ViewWrite.Stored else reminder.enable()
         return TrackerReminderEffect.Finished(waiting.target, write)
     }

@@ -1,10 +1,9 @@
 package de.nicolasmahn.momentum.reminder
 
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import de.nicolasmahn.momentum.domain.reminder.MoCheckInSettings
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -26,53 +25,42 @@ internal class AndroidMoCheckInScheduler(
             alarmGateway.cancel()
             return@runCatching
         }
-        if (!alarmGateway.canScheduleExact()) return false
 
         val currentTime = now()
-        val nudge = nextMoNudge(
-            now = currentTime,
-            firedNudge = firedNudge,
-        )
-        alarmGateway.setExact(nudge.atZone(currentTime.zone).toInstant().toEpochMilli(), nudge)
+        val nudgeAfter = { from: ZonedDateTime -> nextMoNudge(now = from, firedNudge = firedNudge) }
+        if (isStillToRing(alarmGateway.overdue(currentTime), currentTime) { nudgeAfter(it).atZone(it.zone).toInstant() }) return true
+        val nudge = nudgeAfter(currentTime)
+        alarmGateway.setAlarm(nudge.atZone(currentTime.zone).toInstant().toEpochMilli(), nudge)
     }.isSuccess
 }
 
 internal interface MoCheckInAlarmGateway {
-    fun canScheduleExact(): Boolean
-
     fun cancel()
 
     /** [nudge] travels with the alarm, so a late delivery still knows which moment it speaks for. */
-    fun setExact(triggerAtMillis: Long, nudge: LocalDateTime)
+    fun setAlarm(triggerAtMillis: Long, nudge: LocalDateTime)
+
+    /** The time the alarm is set for, once that has come by [now]. */
+    fun overdue(now: ZonedDateTime): Instant?
 }
 
 private class AndroidMoCheckInAlarmGateway(
     context: Context,
 ) : MoCheckInAlarmGateway {
     private val applicationContext = context.applicationContext
-    private val alarmManager = applicationContext.getSystemService(AlarmManager::class.java)
 
-    override fun canScheduleExact(): Boolean = canScheduleExactReminders(applicationContext)
+    override fun cancel() = alarm().cancel()
 
-    override fun cancel() {
-        alarmManager.cancel(reminderPendingIntent())
-    }
+    override fun setAlarm(triggerAtMillis: Long, nudge: LocalDateTime) = alarm(nudge).set(triggerAtMillis)
 
-    override fun setExact(triggerAtMillis: Long, nudge: LocalDateTime) {
-        alarmManager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            triggerAtMillis,
-            reminderPendingIntent(nudge),
-        )
-    }
+    override fun overdue(now: ZonedDateTime): Instant? = alarm().overdue(now)
 
-    private fun reminderPendingIntent(nudge: LocalDateTime? = null): PendingIntent =
-        PendingIntent.getBroadcast(
-            applicationContext,
-            MoCheckInRequestCode,
-            Intent(applicationContext, MoCheckInReceiver::class.java).apply {
-                nudge?.let { putExtra(MoCheckInNudgeKey, it.toString()) }
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    private fun alarm(nudge: LocalDateTime? = null) = ReminderAlarm(
+        applicationContext,
+        MoCheckInAlarmKey,
+        MoCheckInRequestCode,
+        Intent(applicationContext, MoCheckInReceiver::class.java).apply {
+            nudge?.let { putExtra(MoCheckInNudgeKey, it.toString()) }
+        },
+    )
 }

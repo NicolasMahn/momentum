@@ -2,9 +2,7 @@ package de.nicolasmahn.momentum.app
 
 import android.Manifest
 import android.app.Activity
-import android.app.Application
 import android.app.NotificationManager
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,7 +19,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
-import androidx.lifecycle.Lifecycle
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
@@ -43,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * A logged view's Save that switches its reminder on while the phone does not allow exact alarms
@@ -57,13 +55,17 @@ class ReminderSwitchWaitsForThePhoneTest {
 
     private var state by mutableStateOf(AppState(measurements = listOf(testMadeMeasurement()), questions = listOf(testMadeQuestions()), time = listOf(testMadeTime())))
 
-    @Before fun noExactAlarms() {
-        shadowOf(compose.activity.application as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    @Before fun noNotifications() {
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        allowNotifications(false)
+        // The phone showed its dialog, so a refusal does not lead on to its settings.
+        shadowOf(compose.activity.packageManager).setShouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS, true)
     }
 
+    private fun allowNotifications(allowed: Boolean) =
+        shadowOf(compose.activity.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(allowed)
+
     private var writes = 0
-    private var reconciliations = 0
 
     private fun setApp(restoration: StateRestorationTester? = null) {
         val app = @Composable {
@@ -73,7 +75,6 @@ class ReminderSwitchWaitsForThePhoneTest {
                     onStateChange = { state = it; true },
                     onActivitySave = ActivitySaveNotExpected,
                     onReminderSettingsChange = { writes++; true },
-                    onReminderAccessGranted = { reconciliations++ },
                 )
             }
         }
@@ -96,15 +97,19 @@ class ReminderSwitchWaitsForThePhoneTest {
         compose.onNodeWithTag("${view.page}_name").performTextReplacement("Renamed")
         click("${view.page}_tab_reminders")
         click("${view.page}_reminder")
+        // The switch asks at once. Declined there, Save asks again.
+        answerNotifications(granted = false)
         click("${view.page}_save")
     }
 
-    /** The phone's screen for exact alarms, asked for once, is left with exact alarms [granted] or not. */
-    private fun answerExactAlarms(granted: Boolean) {
-        val asked = requireNotNull(shadowOf(compose.activity).nextStartedActivityForResult) { "The phone was not asked." }
-        assertEquals(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, asked.intent.action)
-        ShadowAlarmManager.setCanScheduleExactAlarms(granted)
-        shadowOf(compose.activity).receiveResult(asked.intent, Activity.RESULT_CANCELED, null)
+    /** The phone's dialog for notifications, asked for once, is left with them [granted] or not. */
+    private fun answerNotifications(granted: Boolean) {
+        val asked = requireNotNull(shadowOf(compose.activity).lastRequestedPermission) { "The phone was not asked." }
+        assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), asked.requestedPermissions.toList())
+        allowNotifications(granted)
+        // Robolectric leaves the dialog open, and an activity asks for one permission at a time.
+        ReflectionHelpers.setField(Activity::class.java, compose.activity, "mHasCurrentPermissionsRequest", false)
+        compose.runOnIdle { compose.activity.activityResultRegistry.dispatchResult(asked.requestCode, granted) }
         compose.waitForIdle()
     }
 
@@ -129,46 +134,23 @@ class ReminderSwitchWaitsForThePhoneTest {
     @Test fun grantingAccessForAnUnsavedTimerDoesNotWriteReminderSettings() {
         val before = state
         openNewTimerReminder()
-        click("time_setup_reminder_allow")
-        answerExactAlarms(granted = false)
+        answerNotifications(granted = false)
         click("time_setup_details_done")
         compose.onNodeWithTag("time_setup_error").assertDoesNotExist()
         compose.onNodeWithTag("time_setup_create").assertIsNotEnabled().performClick()
         compose.onNodeWithTag("time_setup_hint").assertTextEquals(compose.activity.getString(R.string.setup_reminders_blocked))
         click("time_setup_details_reminders")
         click("time_setup_reminder_allow")
-        answerExactAlarms(granted = true)
+        answerNotifications(granted = true)
         compose.onNodeWithTag("time_setup_reminder_dependency").assertDoesNotExist()
         compose.onNodeWithTag("time_setup_reminder").assertIsOn()
         assertEquals(0, writes)
-        assertEquals(1, reconciliations)
         assertEquals(before, state)
     }
 
-    @Test fun returningFromAndroidSettingsWithAccessReschedulesExistingAlarmsOnce() {
-        openNewTimerReminder()
-        val scenario = compose.activityRule.scenario
-        scenario.moveToState(Lifecycle.State.STARTED)
-        ShadowAlarmManager.setCanScheduleExactAlarms(true)
-        scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.onNodeWithTag("time_setup_reminder_dependency").assertDoesNotExist()
-        assertEquals(1, reconciliations)
-        assertEquals(0, writes)
-    }
-
     @Test fun decliningNotificationsAndSwitchingOffTheReminderRestoresTheDraftHint() {
-        ShadowAlarmManager.setCanScheduleExactAlarms(true)
-        val activity = compose.activity
-        val permission = Manifest.permission.POST_NOTIFICATIONS
-        shadowOf(activity.application as Application).denyPermissions(permission)
-        shadowOf(activity.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
-        shadowOf(activity.packageManager).setShouldShowRequestPermissionRationale(permission, true)
         openNewTimerReminder()
-        val asked = requireNotNull(shadowOf(activity).lastRequestedPermission)
-        assertEquals(listOf(permission), asked.requestedPermissions.toList())
-        compose.runOnIdle {
-            activity.activityResultRegistry.dispatchResult(asked.requestCode, false)
-        }
+        answerNotifications(granted = false)
         compose.onNodeWithTag("time_setup_reminder_dependency").assertExists()
         click("time_setup_reminder")
         click("time_setup_details_done")
@@ -202,7 +184,7 @@ class ReminderSwitchWaitsForThePhoneTest {
         renameSwitchOnAndSave(view)
         assertWaiting(view)
 
-        answerExactAlarms(granted = false)
+        answerNotifications(granted = false)
 
         assertFalse(stored(view.ref).checkpoint.remind)
         compose.onNodeWithTag("${view.page}_error").assertTextEquals(compose.activity.getString(R.string.measurement_settings_alarm_not_set))
@@ -215,7 +197,7 @@ class ReminderSwitchWaitsForThePhoneTest {
         renameSwitchOnAndSave(view)
         assertWaiting(view)
 
-        answerExactAlarms(granted = true)
+        answerNotifications(granted = true)
 
         assertTrue(stored(view.ref).checkpoint.remind)
         compose.onNodeWithTag(view.page).assertDoesNotExist()

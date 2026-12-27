@@ -75,6 +75,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTile
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileDefaults
 import de.nicolasmahn.momentum.core.ui.MomentumChoiceTileRow
+import de.nicolasmahn.momentum.core.ui.MomentumIconChoiceTile
 import de.nicolasmahn.momentum.core.ui.MomentumDialog
 import de.nicolasmahn.momentum.core.ui.MomentumDialogAction
 import de.nicolasmahn.momentum.core.ui.MomentumDisclosure
@@ -1818,8 +1819,7 @@ internal fun IconPicker(selected: ViewIcon, testTag: String, icons: List<ViewIco
 
 /**
  * The icon picker's grid alone, for a place that names it otherwise, as an activity's page does.
- * Every tile is one size, its icon over one line, so a long name shrinks rather than make its row
- * taller than the others.
+ * The icons stand alone, so a row holds the same number at every width and font size.
  */
 @Composable
 internal fun IconGrid(
@@ -1828,16 +1828,16 @@ internal fun IconGrid(
     icons: List<ViewIcon> = ViewIcon.entries,
     compact: Boolean = false,
     onSelect: (ViewIcon) -> Unit,
-) = WithPickerColumns { columns ->
+) {
     // A compact picker closes on selection. Pin that icon so reopening always starts at two
     // rows. A persistent picker keeps its order and opens far enough to show the current choice.
     val choices = if (compact && selected != null) listOf(selected) + (icons - selected) else icons
-    val first = choices.take((if (compact) columns else PickerColumns) * IconPreviewRows)
+    val first = choices.take(PickerColumns * IconPreviewRows)
     val showAll = LocalSettingToReveal.current?.id == R.string.checklist_editor_icons_more
     var all by if (compact) remember(testTag) { mutableStateOf(false) }
     else rememberSaveable(testTag) { mutableStateOf(showAll || selected != null && selected !in first) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconTiles(if (all) choices else first, columns, selected, testTag, onSelect)
+        IconTiles(if (all) choices else first, selected, testTag, onSelect)
         if (choices.size > first.size) {
             MomentumButton(
                 text = stringResource(if (all) R.string.checklist_editor_icons_fewer else R.string.checklist_editor_icons_more),
@@ -1855,16 +1855,15 @@ internal fun IconGrid(
 private const val IconPreviewRows = 2
 
 @Composable
-private fun IconTiles(icons: List<ViewIcon>, columns: Int, selected: ViewIcon?, testTag: String, onSelect: (ViewIcon) -> Unit) {
-    MomentumTileGrid(icons, columns) { icon, tileModifier ->
-        MomentumChoiceTile(
-            label = stringResource(icon.labelRes),
+private fun IconTiles(icons: List<ViewIcon>, selected: ViewIcon?, testTag: String, onSelect: (ViewIcon) -> Unit) {
+    MomentumTileGrid(icons, PickerColumns) { icon, tileModifier ->
+        MomentumIconChoiceTile(
+            icon = icon.vector,
+            spoken = stringResource(icon.labelRes),
             selected = icon == selected,
             onClick = { onSelect(icon) },
             modifier = tileModifier,
-            icon = icon.vector,
             testTag = "${testTag}_icon_${icon.storageId}",
-            oneLine = true,
         )
     }
 }
@@ -2104,9 +2103,10 @@ internal val ViewIcon.labelRes: Int
         ViewIcon.Sweets -> R.string.checklist_icon_sweets
     }
 
-/** Halve the row for large text on narrow phones. Both catalogues still fill their last row. */
+/** Icons and colors in a full row. Both catalogues fill their last one. */
 internal const val PickerColumns = 4
 
+/** Halves a row of labelled tiles for large text on narrow phones. */
 @Composable
 internal fun WithPickerColumns(content: @Composable (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
