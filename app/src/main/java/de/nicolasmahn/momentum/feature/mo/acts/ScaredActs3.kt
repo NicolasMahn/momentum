@@ -117,7 +117,8 @@ private object TheLastOfTheIce : MoAct("scared_the_last_of_the_ice", MoOccasion.
         // The foot goes up as the ripple arrives at his side of the puddle, not when it starts.
         val lift = twitch(t, period(v), beat = 1.3f, offset = -0.4f)
         val eye = MoEye(iris = 0.6f - 0.08f * lift, gaze = Offset(s * 0.9f, 0.9f), lid = -0.25f)
-        val nearLeg = MoLeg(lift = 20f * lift, swing = -10f * lift)
+        // Toes up, away from the water.
+        val nearLeg = MoLeg(lift = 20f * lift, swing = -10f * lift, roll = 20f * lift)
         val nearArm = MoArm(Offset(-34f, 4f - 10f * lift), bend = 0.5f, warm = 1f)
         val farArm = MoArm(Offset(-40f, 20f), bend = 0.4f)
         return moIdle(t, energy = 0.6f).copy(
@@ -130,8 +131,9 @@ private object TheLastOfTheIce : MoAct("scared_the_last_of_the_ice", MoOccasion.
             armsInFront = true,
             legs = if (s < 0f) MoLegs(left = nearLeg) else MoLegs(right = nearLeg),
             tilt = -s * 2f - s * 3.5f * lift,
-            // He gives the water a little more room as the ripple arrives.
-            offset = Offset(-s * (30f + 8f * lift), 0f),
+            // He keeps away from the water, and leans over the far foot as the other comes up.
+            offset = Offset(-s * 30f, 0f),
+            hips = Offset(-s * 7f * lift, 0f),
         )
     }
 

@@ -49,6 +49,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
@@ -72,6 +73,9 @@ import kotlin.math.sin
  * The spooky night, played warm: the visitors are friendly, the pumpkin is a portrait, and the only
  * thing that burns is Mo.
  */
+
+/** How far [p] is through the stretch from [from] to [to], from 0 to 1. The stretches are constants, never empty. */
+private fun span(p: Float, from: Float, to: Float): Float = ((p - from) / (to - from)).coerceIn(0f, 1f)
 
 /** A point as the pair [shape] takes, for shapes built out of a moving frame. */
 private fun Offset.pair(): Pair<Float, Float> = x to y
@@ -98,6 +102,7 @@ private object CarvedHimself : MoAct("spooky_carved_himself", MoOccasion.Spooky,
         val idle = moIdle(t)
         val eye = MoEye(gaze = Offset(s * 0.9f * atPumpkin, 0.55f * atPumpkin))
         val shape = MoBodies.of(body)
+        val onToes = MoLeg(roll = -26f * bounce)
         // Swept up over the stem, open to his masterpiece, and a little higher with every proud bounce.
         val present = MoArm(
             Offset(PUMPKIN_X + 10f + ASIDE - shape.shoulderHalf, STEM_Y - 34f - shape.shoulderY - 8f * bounce),
@@ -110,8 +115,10 @@ private object CarvedHimself : MoAct("spooky_carved_himself", MoOccasion.Spooky,
             mouth = MoMouth.Grin(open = 0.5f),
             leftArm = if (s < 0f) present else MoArm.Hip,
             rightArm = if (s < 0f) MoArm.Hip else present,
+            legs = onToes.both(),
             tilt = s * 2f,
-            offset = Offset(-s * ASIDE, -4f * bounce),
+            offset = Offset(-s * ASIDE, 0f),
+            hips = Offset(0f, -7f * bounce),
             squash = idle.squash + 0.02f * bounce,
         )
     }
@@ -211,18 +218,20 @@ private object GhostWarmsItsHands : MoAct("spooky_ghost_warms_its_hands", MoOcca
 
         // Its face turns a little toward him, the way anyone at a fire faces it.
         val eyes = g + Offset(-s * 5f, -12f)
+        // Close to him its eyes fall shut for joy and its mouth goes: it has all it came for.
+        val content = ease((near - 0.48f) / 0.12f)
         for (w in listOf(-1f, 1f)) {
             val e = eyes + Offset(w * 11f, 0f)
             if (near > 0.6f) {
                 curve(e + Offset(-6f, 3f), e + Offset(0f, -6f), e + Offset(6f, 3f), MoPropInk, 3.5f)
             } else if (v.chance(50, salt = 4)) {
-                oval(e, 5f, 7f, MoPropInk)
+                oval(e, 5f, 7f * (1f - 0.7f * content), MoPropInk)
             } else {
-                drawCircle(MoPropInk, 5f, e)
+                oval(e, 5f, 5f * (1f - 0.6f * content), MoPropInk)
             }
         }
         if (near > 0.6f) return
-        drawCircle(MoPropInk, 3.5f, g + Offset(-s * 5f, 8f))
+        drawCircle(MoPropInk, 3.5f * (1f - content), g + Offset(-s * 5f, 8f))
         // The shiver itself, for as long as it is cold: on its far side, where he does not reach.
         val chill = MoPropSky.copy(alpha = ease((0.6f - near) / 0.2f) * burst)
         for (m in listOf(g + Offset(s * 34f, -18f), g + Offset(s * 37f, 4f))) {
@@ -350,6 +359,10 @@ private object BatAsleepOnHisArm : MoAct("spooky_bat_asleep_on_his_arm", MoOccas
 private object SpiderDropsIn : MoAct("spooky_spider_drops_in", MoOccasion.Spooky) {
     private const val PERIOD = 6f
 
+    /** How much of the cycle he is in the air, and how far away from it he lands. */
+    private const val HOP = 0.08f
+    private const val AWAY = 16f
+
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) -1f else 1f
 
     /** The jump: full at the drop, which is both the end and the start of the cycle. */
@@ -366,6 +379,19 @@ private object SpiderDropsIn : MoAct("spooky_spider_drops_in", MoOccasion.Spooky
         val s = side(v)
         val p = cycle(t, PERIOD)
         val jump = startle(p)
+        // From the moment he leaves the floor. The spider arrives with him at the top of his hop.
+        val since = cycle(t, PERIOD, offset = HOP / 2f)
+        val hop = span(since, 0f, HOP)
+        val height = sin(hop * PI.toFloat())
+        val landing = span(since, HOP, 1.5f * HOP)
+
+        // He lands well away from it, and creeps back to where he was in two steps while it is up.
+        fun creep(near: Boolean) = if (near) span(since, 0.63f, 0.69f) else span(since, 0.71f, 0.77f)
+        fun away(near: Boolean) = AWAY * (ease(hop) - ease(creep(near)))
+        fun leg(side: Float): MoLeg {
+            val near = side == s
+            return MoLeg(lift = 7f * sin(creep(near) * PI.toFloat()), swing = -s * side * away(near), roll = -24f * height)
+        }
         val eye = MoEye(
             gaze = Offset(s * 0.95f, -0.8f * up(p)),
             iris = 0.76f - 0.26f * jump,
@@ -379,7 +405,9 @@ private object SpiderDropsIn : MoAct("spooky_spider_drops_in", MoOccasion.Spooky
             leftArm = if (s < 0f) shield(jump) else across(jump),
             rightArm = if (s < 0f) across(jump) else shield(jump),
             tilt = -s * (3f + 3f * jump),
-            offset = Offset(-s * (4f + 6f * jump), -10f * jump),
+            legs = MoLegs(leg(-1f), leg(1f)),
+            offset = Offset(-s * 4f, -18f * height),
+            hips = Offset(-s * (away(near = true) + away(near = false)) / 2f, 6f * sin(landing * PI.toFloat())),
             shake = wave(t, 0.07f) * 1.2f * jump,
             flare = 8f * jump,
             blinks = false,
@@ -479,8 +507,12 @@ private object LearnersBroom : MoAct(
             mouth = if (dip > 0.35f) MoMouth.Gritted else MoMouth.Grin(open = 0.8f),
             leftArm = grip(-1f),
             rightArm = grip(1f),
-            // His feet hang over the front of the stick and trail behind the ride.
-            legs = MoLegs(MoLeg(swing = -b * 5f + 4f * wave(t, 0.9f)), MoLeg(swing = b * 5f + 4f * wave(t + 0.45f, 0.9f))),
+            // His feet hang over the front of the stick, toes down, and trail behind the ride. Near the
+            // floor he pulls them up.
+            legs = MoLegs(
+                MoLeg(lift = 8f * dip, swing = -b * 5f + 4f * wave(t, 0.9f), roll = -18f),
+                MoLeg(lift = 8f * dip, swing = b * 5f + 4f * wave(t + 0.45f, 0.9f), roll = -18f),
+            ),
             tilt = flight.tilt,
             offset = flight.at,
             sway = idle.sway + b * 20f,

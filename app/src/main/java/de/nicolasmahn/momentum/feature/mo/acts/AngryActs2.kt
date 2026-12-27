@@ -37,6 +37,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoGait
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -45,19 +46,21 @@ import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.stance
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -83,12 +86,6 @@ private fun window(x: Float, inFrom: Float, inTo: Float, outFrom: Float, outTo: 
 /** One smooth bump from 0 to 1 and back over [from]..[to]. */
 private fun bump(x: Float, from: Float, to: Float): Float = sin(span(x, from, to) * PI.toFloat())
 
-private fun mix(a: Float, b: Float, x: Float): Float = a + (b - a) * x
-
-private fun mix(a: Offset, b: Offset, x: Float): Offset = Offset(mix(a.x, b.x, x), mix(a.y, b.y, x))
-
-private fun mix(a: MoArm, b: MoArm, x: Float): MoArm = MoArm(mix(a.reach, b.reach, x), mix(a.bend, b.bend, x))
-
 /** Blends two round eyes, so a glare can melt into a stare instead of snapping. */
 private fun mix(a: MoEye, b: MoEye, x: Float): MoEye = a.copy(
     gaze = mix(a.gaze, b.gaze, x),
@@ -105,15 +102,17 @@ private fun footX(side: Float): Float = if (side < 0f) MoBodies.Tall.leftFootX e
 
 /** Impatient: he has paced the same few steps for so long that the floor has a rut, and glares out from its ends, steam bursting from his temples. */
 private object PacingARut : MoAct("angry_pacing_a_rut", MoOccasion.Angry, intensity = MoIntensity.Mild) {
-    private const val WALK = 2.2f
+    // From one stop to the next, with the hop that turns him to the side and the one that turns him back.
+    private const val WALK = 1.6f
+    private const val TURN = 0.24f
 
-    // Four whole strides fit one walk, so both feet are down as he stops.
-    private const val STRIDE = 0.55f
+    // His steps are as short as his temper.
+    private val Stomp = MoGait(reach = 16f, grounded = 0.57f, tuck = 15f, bounce = 6f, push = 34f, spring = 8f)
 
     /** Where the pacing has got to: [stood] seconds at [end] (-1 or 1), or [walked] seconds on the way to the other one. */
     private class Pace(val end: Float, val stood: Float, val stay: Float, val walked: Float?, val glares: Boolean)
 
-    private fun reach(v: MoVariant) = v.between(28f, 40f, salt = 2)
+    private fun reach(v: MoVariant) = v.between(34f, 40f, salt = 2)
 
     private fun pace(t: Float, v: MoVariant): Pace {
         val first = if (v.chance(50, salt = 1)) -1f else 1f
@@ -138,36 +137,42 @@ private object PacingARut : MoAct("angry_pacing_a_rut", MoOccasion.Angry, intens
         val pace = pace(t, v)
         val walked = pace.walked
         val heading = -pace.end
-        val going = if (walked == null) 0f else window(walked, 0f, 0.25f, WALK - 0.25f, WALK)
-        val along = if (walked == null) pace.end else pace.end * (1f - 2f * ease(walked / WALK))
-        val step = if (walked == null) 0f else wave(walked, STRIDE)
+        // He turns in the air, where no foot can slide: a hop off his spot, and a stomp onto the next.
+        val turned = if (walked == null) 0f else window(walked, 0f, TURN, WALK - TURN, WALK)
+        val hop = if (walked == null) 0f else bump(walked, 0f, TURN) + bump(walked, WALK - TURN, WALK)
+        val way = if (walked == null) 0f else 2f * reach(v) * walked / WALK
+        val phase = way / Stomp.length
+        val gait = Stomp.legs(phase, heading)
+        fun MoLeg.asFarAsHeTurned() = MoLeg(lift * turned, swing * turned, roll = roll * turned)
         val glare = glare(pace)
 
         // His tip trails behind the walk and whips forward when he stops dead.
         val halt = span(pace.stood, 0f, 0.6f)
-        val tip = pace.end * (14f * going + 12f * sin(halt * PI.toFloat()) * (1f - halt))
+        val tip = pace.end * (14f * turned + 12f * sin(halt * PI.toFloat()) * (1f - halt))
         // Standing, his eyes turn along the rut to where he goes next, unless he is busy glaring.
         val ahead = if (walked == null) mix(pace.end, heading, ease(span(pace.stood, 0.1f, pace.stay - 0.1f))) else heading
         val eye = MoEye(lid = mix(0.6f, 0.95f, glare), iris = 0.6f, gaze = mix(Offset(ahead * 0.7f, 0.8f), Offset(0f, 0.1f), glare))
         val huff = if (pace.glares && walked == null) bump(pace.stood, 0.1f, 0.4f) else 0f
+        val landing = if (walked == null) bump(pace.stood, 0f, 0.2f) else 0f
 
-        // The foot on the side he is heading for leads.
-        val lead = MoLeg(lift = 8f * max(0f, step) * going, swing = 5f * max(0f, step) * going)
-        val trail = MoLeg(lift = 8f * max(0f, -step) * going, swing = -5f * max(0f, -step) * going)
+        // Fists on his hips where he stands, and swinging against his feet where he goes.
+        fun arm(side: Float) = mix(MoArm.Hip, MoArm(Offset(8f + 13f * side * heading * Stomp.arm(phase, side), 30f), bend = 0.2f), turned)
         val idle = moIdle(t, energy = 1.2f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Angry),
             mouth = if (glare > 0.5f) MoMouth.Gritted else MoMouth.Flat(12f),
-            leftArm = MoArm.Hip,
-            rightArm = MoArm.Hip,
-            legs = if (heading > 0f) MoLegs(left = trail, right = lead) else MoLegs(left = lead, right = trail),
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
+            legs = MoLegs(gait.left.asFarAsHeTurned(), gait.right.asFarAsHeTurned(), turned = heading * turned),
             sway = idle.sway + tip,
             flare = 4f + 6f * glare,
-            squash = idle.squash - 0.04f * huff,
-            tilt = heading * 3f * going,
-            offset = Offset(reach(v) * along, -2f * abs(step) * going),
+            squash = idle.squash - 0.04f * huff - 0.05f * landing,
+            facing = heading * 0.8f * turned,
+            tilt = heading * 5f * turned,
+            hips = Stomp.hips(phase) * turned,
+            offset = Offset(pace.end * reach(v) + heading * way, -12f * hop),
         )
     }
 
@@ -305,6 +310,13 @@ private object LiftOff : MoAct("angry_lift_off", MoOccasion.Angry, intensity = M
     private fun wobble(c: Float, v: MoVariant): Float =
         (if (v.chance(50, salt = 3)) 5f else -5f) * sin(span(c, 0.45f, 0.60f) * 2f * PI.toFloat())
 
+    /** With nothing under his soles any more, his feet run for it all the way down. */
+    private fun pedalling(t: Float, c: Float, side: Float): MoLeg {
+        val running = window(c, 0.56f, 0.59f, 0.65f, 0.68f)
+        val step = wave(t, 0.24f) * side
+        return MoLeg(lift = 14f * max(0f, step) * running, swing = 5f * step * running, roll = -18f * running)
+    }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val c = loop(t)
         val fists = MoArm(Offset(8f, 34f), bend = 0.05f)
@@ -340,7 +352,7 @@ private object LiftOff : MoAct("angry_lift_off", MoOccasion.Angry, intensity = M
             },
             leftArm = arm,
             rightArm = arm,
-            legs = MoLegs(MoLeg(lift = -2f * risen(c)), MoLeg(lift = -2f * risen(c))),
+            legs = MoLegs(pedalling(t, c, -1f), pedalling(t, c, 1f)),
             // Kept low on the way up so his tip stays in the picture; it streams up in the fall and is flattened by the plop.
             flare = mix(mix(mix(10f, 20f, ease(span(c, 0.60f, 0.68f))), -6f, ease(span(c, 0.68f, 0.70f))), 10f, ease(span(c, 0.78f, 1f))),
             squash = idle.squash - 0.14f * plop,
@@ -353,17 +365,19 @@ private object LiftOff : MoAct("angry_lift_off", MoOccasion.Angry, intensity = M
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val c = loop(t)
         val lift = height(v) * risen(c)
+        // His jets burn where his soles are, and those are the same on both burning bodies.
+        val feet = stance(MoBodies.Tall, pose(t, v, MoBodyKind.Tall))
         // The thrust gives out while he hovers, a beat before he notices.
         val thrust = ease(span(lift, 4f, 14f)) * (1f - ease(span(c, 0.52f, 0.60f)))
         val puffs = 2 + v.pick(2, salt = 2)
         if (thrust > 0f) {
-            for (side in listOf(-1f, 1f)) {
+            for ((side, foot) in listOf(-1f to feet.left, 1f to feet.right)) {
                 // Where a jet hits the floor its smoke rolls away to either side, clear of his feet.
                 for (index in 0 until puffs) {
                     val roll = cycle(t, 0.7f, offset = index.toFloat() / puffs)
                     puff(Offset(CENTRE + side * (62f + 62f * roll), FEET - 7f - 7f * roll), 8f + 7f * roll, MoPropGrey.faded(0.8f * min(1f, 6f * roll) * (1f - roll * roll) * thrust))
                 }
-                val sole = Offset(footX(side) + wobble(c, v), FEET - lift - 8f)
+                val sole = foot.at + Offset(0f, 4f)
                 rotate(180f, sole) {
                     // No longer than the way down: a jet stops at the floor.
                     val roar = min(17f * thrust * (1f + 0.12f * wave(t + side * 0.03f, 0.11f)), (lift + 7f) / 2.6f)
@@ -442,6 +456,7 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
             armsInFront = true,
             // The glare has built the flame up, and the hiccup lets it out.
             flare = 6f + 10f * if (hic.now < hic.glares) 1f - ease(span(hic.now, 0f, 0.4f)) else hic.glare,
+            legs = MoLeg(roll = -24f * hic.hop).both(),
             squash = idle.squash + 0.06f * hic.hop,
             offset = Offset(0f, -10f * hic.hop),
             shake = wave(t, 0.085f) * 1.6f * hic.glare * ease(span(hic.period - hic.now, 0f, 0.05f)),
@@ -530,8 +545,18 @@ private object PebbleComesBack : MoAct("angry_pebble_comes_back", MoOccasion.Ang
         val kick = kick(t, v)
         val side = kick.side
         val since = kick.since
-        val kicking = MoLeg(lift = mix(4f, 6f, kick.strike) * kick.lowering, swing = mix(-8f, 16f, kick.strike) * kick.lowering)
-        val drawnBack = MoLeg(lift = 4f * kick.windUp, swing = -8f * kick.windUp)
+        // Drawn back onto its toes, and through the pebble with the sole up.
+        val kicking = MoLeg(
+            lift = mix(4f, 13f, kick.strike) * kick.lowering,
+            swing = mix(-10f, 24f, kick.strike) * kick.lowering,
+            roll = mix(-24f, 26f, kick.strike) * kick.lowering,
+        )
+        // The other one gets the bump, which knocks its toes up, and is the next to kick.
+        val drawnBack = MoLeg(
+            lift = 4f * kick.windUp,
+            swing = -10f * kick.windUp,
+            roll = 18f * bump(since, BUMP, BUMP + 0.15f) - 24f * kick.windUp,
+        )
 
         // He watches it go, sulks at nothing in particular, and looks down only when it bumps him.
         val gaze = mix(
@@ -552,8 +577,9 @@ private object PebbleComesBack : MoAct("angry_pebble_comes_back", MoOccasion.Ang
             legs = if (side > 0f) MoLegs(left = drawnBack, right = kicking) else MoLegs(left = kicking, right = drawnBack),
             flare = 4f + 14f * kick.outrage,
             // He leans over the thing while he winds up, and away from it as he strikes.
-            tilt = side * mix(2f, -3f, kick.strike) * kick.lowering - side * 2f * kick.windUp,
-            offset = Offset(0f, -3f * kick.strike * kick.lowering),
+            tilt = side * mix(2f, -6f, kick.strike) * kick.lowering - side * 2f * kick.windUp,
+            // The foot he stands on carries him while the other one is off the floor.
+            hips = Offset(-side * 7f * kick.lowering + side * 7f * kick.windUp, 0f),
             shake = wave(t, 0.08f) * 1.5f * kick.outrage,
         )
     }
@@ -671,6 +697,7 @@ private object ShoutingHimselfEmpty : MoAct("angry_shouting_himself_empty", MoOc
             gasp = MoEye(iris = 0.6f, scale = 1.05f, gaze = Offset(0f, -0.3f)),
             mix = ::mix,
         )
+        val tiptoe = shout.through(roar = 0f, limp = 0f, gasp = 1f, mix = ::mix)
         val voice = 1f - span(shout.now, shout.bellow, shout.bellow + 0.55f)
         return wild.copy(
             palette = MoPalettes.Rage,
@@ -692,6 +719,9 @@ private object ShoutingHimselfEmpty : MoAct("angry_shouting_himself_empty", MoOc
             sway = mix(tired.sway, wild.sway, shout.air),
             flare = shout.through(roar = 30f + 6f * pulse(t, 0.3f), limp = -4f, gasp = 20f, mix = ::mix),
             squash = wild.squash + shout.through(roar = 0.05f, limp = -0.12f, gasp = 0.09f, mix = ::mix),
+            // He gulps the air in on tiptoe, and comes down on his heels with the first of the bellow.
+            legs = MoLeg(roll = -30f * tiptoe).both(),
+            hips = Offset(0f, -9f * tiptoe),
             tilt = mix(3f, -2f, shout.air),
             shake = wave(t, 0.085f) * 1.8f * shout.loud,
             blinks = false,

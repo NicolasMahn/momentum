@@ -1,13 +1,13 @@
-Statistics is now a list: tap a view for its own page, with a chart and a calendar. New there: your runs, your gym exercises and Substances.
+Statistics is now a list: tap a view for its own page. New: runs, gym exercises, Substances.
 
-After a run or a workout you see how it compares with the one before.
+Runs and workouts are compared with the one before.
 
-Weight: choose the trend you want to see, and where it leads.
+Weight: choose the trend and see where it leads. On holiday, Zz can skip a day.
 
-Activity no longer starts on Gym: only a planned activity is chosen.
+Activity no longer starts on Gym.
 
-Mo’s animations are clearer.
+Substance goals count on the recorded day. Logging yesterday checks Substances off on Home.
 
-Weight can be optional on holiday: Zz skips a day.
+Mo’s animations are clearer, his feet behave. Bad teeth only if brushing is late.
 
-Questions: give each answer its own colour.
+Questions: each answer can have its own colour.

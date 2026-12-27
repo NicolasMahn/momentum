@@ -64,6 +64,7 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -82,13 +83,6 @@ import kotlin.math.sin
  * Hungry, first part: A task with the food motif is still open. He is never starving, only theatrically peckish, and
  * every joke ends on an empty plate.
  */
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
 
 private fun MoRig.hand(side: Float): Offset = if (side < 0f) leftHand else rightHand
 
@@ -289,7 +283,7 @@ private object UnderTheCloche : MoAct("hungry_under_the_cloche", MoOccasion.Hung
         )
         // Measured from the stand, so the mitten is on the knob on either body.
         val near = MoArm(Offset(124f + APART - b.shoulderHalf, PLATE - RIM - 44f * lift * dare - b.shoulderY), bend = 0.35f)
-        val tap = MoLeg(lift = 5f * twitch(t, 0.45f, beat = 0.2f) * look)
+        val tap = MoLeg(roll = 18f * twitch(t, 0.45f, beat = 0.2f) * look)
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
@@ -392,7 +386,7 @@ private object TableDrumroll : MoAct("hungry_table_drumroll", MoOccasion.Hungry)
             mouth = if (thump > 0.3f) MoMouth.Oh(4f + 3f * thump) else MoMouth.Smile(13f, 10f),
             leftArm = MoArm(Offset(30f, 4f + 16f * left), bend = 0.6f),
             rightArm = MoArm(Offset(30f, 4f + 16f * right), bend = 0.6f),
-            offset = Offset(0f, 3f * thump),
+            hips = Offset(0f, 3f * thump),
             squash = idle.squash - 0.02f * thump,
         )
     }
@@ -477,7 +471,7 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
             iris = 0.76f - 0.31f * stare,
             lidDrop = 0.3f * (1f - max(stare, sky)),
         )
-        // No tilt: the table he sits at does not lean with him.
+        // The table moves with whatever he does, so he neither tilts nor swells. His flame breathes for him.
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
@@ -490,6 +484,8 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
             leftArm = if (side < 0f) dinner else mix(MoArm.Down, salting, tipped(g, v)),
             rightArm = if (side > 0f) dinner else mix(MoArm.Down, salting, tipped(g, v)),
             armsInFront = true,
+            squash = 0f,
+            flare = 5f * wave(t, 3.2f),
             blinks = stare < 0.3f,
         )
     }

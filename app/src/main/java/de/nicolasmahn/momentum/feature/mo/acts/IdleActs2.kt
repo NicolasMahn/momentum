@@ -63,6 +63,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -84,12 +85,6 @@ import kotlin.math.sin
 
 /** 0 before [from], 1 after [to], eased in between: one beat on an act's timeline. */
 private fun ramp(at: Float, from: Float, to: Float): Float = ease((at - from) / (to - from))
-
-private fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
-
-private fun mix(a: Offset, b: Offset, k: Float): Offset = a + (b - a) * k
-
-private fun mix(a: MoArm, b: MoArm, k: Float): MoArm = MoArm(mix(a.reach, b.reach, k), mix(a.bend, b.bend, k))
 
 /** His eyes wander off one way, then the other, then land on you: brows up, a smile, a shy little wave. */
 private object OhHello : MoAct("idle_oh_hello", MoOccasion.Idle, intensity = MoIntensity.Mild) {
@@ -138,7 +133,7 @@ private object FeatherKeepUp : MoAct("idle_feather_keep_up", MoOccasion.Idle, in
     private const val FALL = 3f
     private const val PUFF = 0.6f
 
-    /** When he stops pursing his lips: a little before the loop ends, so its seam carries no face. */
+    /** When he has blown himself out: a little before the loop ends, so its seam carries no face. The feather sails on. */
     private const val SETTLED = FALL + PUFF * 0.7f
 
     // Far enough out to clear his side at mouth height, near enough to stay in the picture.
@@ -164,7 +159,7 @@ private object FeatherKeepUp : MoAct("idle_feather_keep_up", MoOccasion.Idle, in
         if (at < FALL) 0.5f * (at / FALL) + 0.5f * ease(at / FALL) else 1f - rise(at, twice)
 
     private fun blow(at: Float, twice: Boolean): Float {
-        val k = ((at - FALL) / PUFF).coerceIn(0f, 1f)
+        val k = ((at - FALL) / (SETTLED - FALL)).coerceIn(0f, 1f)
         return abs(sin(k * PI.toFloat() * if (twice) 2f else 1f))
     }
 
@@ -244,10 +239,10 @@ private object FlowerThinksHeIsTheSun : MoAct("idle_flower_thinks_he_is_the_sun"
         val s = side(v)
         val w = wave(t, SWAY)
         val near = near(t)
-        // He only picks his feet up while he is actually moving.
-        val stepping = 5f * abs(cos(t / SWAY * 2f * PI.toFloat()))
         // Lower than the kit's cheek, which would cover the eye he watches the flower with.
-        val cheek = MoArm(Offset(-28f, -4f), bend = 0.5f)
+        val cheek = MoArm(Offset(-28f, -4f), bend = 0.5f, warm = 1f)
+        // His weight goes from one foot to the other, and the heel of the one without it comes up.
+        fun foot(side: Float) = MoLeg(roll = -28f * max(side * s * w, 0f))
         return moIdle(t, energy = 0.8f).copy(
             leftEye = MoEye(gaze = Offset(0.9f * s, 0.1f)),
             rightEye = MoEye(gaze = Offset(0.9f * s, 0.1f)),
@@ -256,8 +251,9 @@ private object FlowerThinksHeIsTheSun : MoAct("idle_flower_thinks_he_is_the_sun"
             leftArm = if (s > 0f) cheek else MoArm.Down,
             rightArm = if (s > 0f) MoArm.Down else cheek,
             armsInFront = true,
-            legs = MoLegs(MoLeg(lift = stepping * max(wave(t, 1f), 0f)), MoLeg(lift = stepping * max(-wave(t, 1f), 0f))),
-            offset = Offset(-s * (5f + 10f * w), 0f),
+            legs = MoLegs(foot(-1f), foot(1f)),
+            hips = Offset(-s * 10f * w, 0f),
+            offset = Offset(-s * 5f, 0f),
             tilt = -s * 3f * w,
         )
     }
@@ -411,6 +407,8 @@ private object LittleCousin : MoAct("idle_little_cousin", MoOccasion.Idle, inten
             leftArm = if (s > 0f) MoArm.Hip else near,
             rightArm = if (s > 0f) near else MoArm.Hip,
             tilt = s * mix(1.5f, 7f, bent),
+            // His hips go back as he bends, or he hides the flame of a candle that stands close to him.
+            hips = Offset(-s * 7f * bent, 0f),
             blinks = !delighted,
         )
     }
@@ -466,6 +464,9 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
     private const val STRETCH = 6f
     private const val LEAN = 6f
 
+    /** How far past the middle of his feet his weight goes, onto the one that stays down. */
+    private const val WEIGHT = 9f
+
     // His feet are 62 apart, which is what times one foot against the other.
     private const val STRIDE = 62f
 
@@ -501,6 +502,14 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
 
     private fun secondUp(near: Float) = ramp(near, -55f, -43f) * (1f - ramp(near, 46f, 58f))
 
+    /** His weight is off a foot a moment before it leaves the floor, and back on it as it lands. */
+    private fun onSecond(near: Float) = ramp(near, -94f, -74f) * (1f - ramp(near, -6f, 10f))
+
+    private fun onFirst(near: Float) = ramp(near, -64f, -46f) * (1f - ramp(near, 48f, 66f))
+
+    /** Once the first foot has come down beside him, the middle of his stance is halfway out to it. */
+    private fun wide(near: Float) = ramp(near, -6f, 10f) * (1f - ramp(near, 118f, 138f))
+
     /** The first foot stays out where it landed until the second is down again, then steps back home. */
     private fun firstOut(near: Float) = ramp(near, -84f, -68f) * (1f - ramp(near, 120f, 136f))
 
@@ -515,6 +524,7 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
         var second = MoLeg()
         var firstRaised = 0f
         var secondRaised = 0f
+        var weight = 0f
         var look = 0f
         var seen = 0f
         for (behind in snails) {
@@ -526,16 +536,16 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
                 lift = max(first.lift, LIFT * one + 7f * stepHome(near)),
                 swing = max(first.swing, ASIDE * firstOut(near)),
             )
-            // The second comes straight back down where it stood, so its swing follows its lift.
-            second = MoLeg(lift = max(second.lift, LIFT * two), swing = max(second.swing, ASIDE * two))
+            // The second comes straight back down where it stood, so its swing follows its lift. He has
+            // his middle halfway out to the first by then, which leaves it only half as far to swing.
+            second = MoLeg(lift = max(second.lift, LIFT * two), swing = max(second.swing, ASIDE / 2f * two))
             firstRaised = max(firstRaised, one)
             secondRaised = max(secondRaised, two)
+            weight += WEIGHT * (onSecond(near) - onFirst(near - STRIDE)) - ASIDE / 2f * wide(near)
             look += direction * ((x - CENTRE) / 150f).coerceIn(-1f, 1f) * attention(x)
             seen += attention(x)
         }
         val up = max(firstRaised, secondRaised)
-        val lean = LEAN * (firstRaised - secondRaised)
-        val legs = listOf(overFloor(first, -1f, lean, STRETCH * up), overFloor(second, 1f, lean, STRETCH * up))
         // Only the arm over the foot in the air goes out, which reads as care and not as a windmill.
         val leftUp = if (direction > 0f) firstRaised else secondRaised
         val rightUp = if (direction > 0f) secondRaised else firstRaised
@@ -549,20 +559,10 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
             mouth = MoMouth.Smile(12f, 8f),
             leftArm = mix(MoArm.Down, balance, leftUp),
             rightArm = mix(MoArm.Down, balance, rightUp),
-            legs = if (direction > 0f) MoLegs(legs[0], legs[1]) else MoLegs(legs[1], legs[0]),
-            offset = Offset(0f, -STRETCH * up),
-            tilt = direction * lean,
+            legs = if (direction > 0f) MoLegs(first, second) else MoLegs(second, first),
+            hips = Offset(direction * weight, -STRETCH * up),
+            tilt = direction * LEAN * (firstRaised - secondRaised),
         )
-    }
-
-    /**
-     * The leg on [side], as far off the floor as [leg] says however he leans and rises: he tilts about
-     * the middle of the floor, and his feet with him.
-     */
-    private fun overFloor(leg: MoLeg, side: Float, lean: Float, risen: Float): MoLeg {
-        val angle = lean * PI.toFloat() / 180f
-        val out = side * (STRIDE / 2f + leg.swing)
-        return leg.copy(lift = (leg.lift - risen + out * sin(angle)) / cos(angle))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) =

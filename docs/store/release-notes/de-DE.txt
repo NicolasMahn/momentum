@@ -1,13 +1,13 @@
-Die Statistik ist jetzt eine Liste: Tippe auf etwas für seine eigene Seite, mit Diagramm und Kalender. Neu: Läufe, Übungen im Gym und Substanzen.
+Statistik ist jetzt eine Liste: Tippe auf etwas für seine eigene Seite. Neu: Läufe, Übungen, Substanzen.
 
-Nach Lauf oder Training siehst du den Vergleich mit dem davor.
+Läufe und Trainings werden mit dem davor verglichen.
 
-Gewicht: Wähle den Trend und sieh, wohin er führt.
+Gewicht: Wähle den Trend und sieh, wohin er führt. Im Urlaub lässt Zz einen Tag aus.
 
-In Aktivität ist nur noch vorausgewählt, was geplant ist.
+Aktivität startet nicht mehr mit Gym.
 
-Mos Animationen sind klarer.
+Bei Wochenzielen für Substanzen gilt der Konsumtag.
 
-Im Urlaub kann Gewicht freiwillig sein: Zz lässt einen Tag aus.
+Mos Animationen sind klarer, er läuft rund. Schlechte Zähne nur bei überfälligem Putzen.
 
-Fragen: Gib jeder Antwort ihre eigene Farbe.
+Fragen: Jede Antwort kann ihre eigene Farbe haben.

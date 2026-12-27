@@ -63,6 +63,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -72,6 +73,7 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -81,7 +83,6 @@ import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -91,8 +92,6 @@ import kotlin.math.sin
  * living flame gets wrong about it. The timings are written as parts of a fixed loop, so the whole
  * act is one cycle and the rest beat is plainly visible in it.
  */
-
-private fun mix(from: Float, to: Float, k: Float): Float = from + (to - from) * k
 
 /** One smooth bump of [height], from nothing at [from] up and back down over [span]. */
 private fun hump(x: Float, from: Float, span: Float, height: Float): Float {
@@ -175,7 +174,7 @@ private object SorryIAmWarm : MoAct("festive_sorry_i_am_warm", MoOccasion.Festiv
         // The drop swells on his shoulder, lets go, and lands in the puddle it has been making all day.
         val hang = Offset(x + n * 22f, 372f)
         when {
-            c < 0.6f -> drop(hang, 3f + 3.5f * c / 0.6f, MoPropWater)
+            c < 0.6f -> drop(hang, 6.5f * ease(c / 0.5f), MoPropWater)
             c < 0.85f -> drop(Offset(hang.x, hang.y + ease((c - 0.6f) / 0.25f) * 36f), 6.5f, MoPropWater)
         }
     }
@@ -466,6 +465,9 @@ private object SledHeadOn : MoAct(
     private const val SEAT = 45f
     private const val SPEED = 430f
 
+    /** From his middle to either of his feet as he sits with his legs out in front of him. */
+    private const val FOOT_ASIDE = 41f
+
     /** From one tree to the next; they stand further off than the bumps and pass by slower. */
     private const val TREE_GAP = 190f
     private const val TREE_SPEED = 170f
@@ -506,6 +508,8 @@ private object SledHeadOn : MoAct(
         val rope = MoArm(Offset(20f, 4f), bend = 0.3f)
         val thrown = MoArm(Offset(27f, -58f + 5f * wave(t, 0.4f) - 10f * air), bend = 0.25f)
         val lean = tilt * PI.toFloat() / 180f
+        // His feet lie on the seat, so the one downhill is lower by as much as the seat is.
+        fun foot(side: Float) = MoLeg(lift = -6f + 10f * air - side * FOOT_ASIDE * sin(lean), swing = 5f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -513,7 +517,7 @@ private object SledHeadOn : MoAct(
             mouth = if (flying) MoMouth.Oh(9f) else MoMouth.Grin(open = 1f),
             leftArm = if (d < 0f) rope else thrown,
             rightArm = if (d < 0f) thrown else rope,
-            legs = MoLegs(MoLeg(lift = -6f + 10f * air, swing = 5f), MoLeg(lift = -6f + 10f * air, swing = 5f), sitting = true),
+            legs = MoLegs(foot(-1f), foot(1f), sitting = true),
             // The wind of the ride lays his flame back; in the air it lets go of him for a moment.
             sway = idle.sway - d * (42f + 4f * wave(t, 0.23f) - 22f * air),
             flare = -8f + 3f * wave(t, 0.12f) + 8f * air,
@@ -650,7 +654,10 @@ private object TheFlakeThatGotAway : MoAct("festive_the_flake_that_got_away", Mo
         val dir = dir(v)
         val c = cycle(t, period(v), offset = 0.4f)
         val f = (c / 0.72f).coerceIn(0f, 1f)
-        val idle = moIdle(t, energy = 0.8f)
+        // He stretches up on his toes for it, and is back on his heels as it goes up in steam.
+        val stretch = ease((f - 0.3f) / 0.6f) * (1f - ease((c - 0.74f) / 0.08f))
+        val foot = MoLeg(roll = -24f * stretch)
+        val idle = moIdle(t, energy = 0.8f).copy(legs = foot.both(), hips = Offset(0f, -7f * stretch))
         return when {
             // The fall: he tracks it in from the side until both eyes are crossed on his own face.
             c < 0.72f -> idle.copy(
@@ -697,7 +704,7 @@ private object TheFlakeThatGotAway : MoAct("festive_the_flake_that_got_away", Mo
         val dir = dir(v)
         val c = cycle(t, period(v), offset = 0.4f)
         // The bridge between his eyes is clear on either face when he straightens to catch the flake.
-        val landing = Offset(CENTRE + 2f, 304f)
+        val landing = Offset(CENTRE + 2f, 297f)
         if (c < 0.72f) {
             val f = c / 0.72f
             // It comes in beside his tip, never across it, and ends on his midline, in the gap
@@ -741,39 +748,77 @@ private object TheFlakeThatGotAway : MoAct("festive_the_flake_that_got_away", Mo
 
 /** A gingerbread man his own shape stands beside him, and copies his step half a beat late. */
 private object GingerbreadTwin : MoAct("festive_gingerbread_twin", MoOccasion.Festive) {
-    /** One beat of the step they share: the two sides, the hop, the lean, and which side he beams on. */
-    private class Step(val left: Float, val right: Float, val hop: Float, val lean: Float, val beam: Float)
+    private const val PERIOD = 2.2f
 
-    private fun stepOf(t: Float, style: Int, s: Float): Step {
-        val raw = wave(t + 0.55f, 2.2f)
-        val toward = if (s > 0f) max(-raw, 0f) else max(raw, 0f)
-        return when (style) {
-            1 -> Step(abs(raw), abs(raw), 8f * abs(raw), 0f, toward)
-            2 -> Step(0f, 0f, 0f, 5f * raw, toward)
-            else -> Step(max(raw, 0f), max(-raw, 0f), 4f * abs(raw), 2f * raw, toward)
+    /** The dances they know, and how many degrees they lean from side to side in each. */
+    private enum class Dance(val degrees: Float) { StepTouch(2f), JumpingJack(0f), Sway(5f) }
+
+    /**
+     * One moment of the step they share: how far the arm and the leg of each side are out, how high
+     * the leap has them, how deep they land in their knees, and how far they [lean] onto one foot.
+     * [beam] is the beat on which he smiles at his twin.
+     */
+    private class Step(
+        val left: Float,
+        val right: Float,
+        val leap: Float = 0f,
+        val dip: Float = 0f,
+        val lean: Float = 0f,
+        val beam: Float,
+    )
+
+    private fun stepOf(t: Float, dance: Dance, s: Float): Step {
+        val raw = wave(t + PERIOD / 4f, PERIOD)
+        val toward = max(-s * raw, 0f)
+        return when (dance) {
+            Dance.StepTouch -> Step(max(raw, 0f), max(-raw, 0f), lean = raw, beam = toward)
+            Dance.JumpingJack -> {
+                // Two leaps in every beat, one to land with everything out and one to land closed.
+                val c = cycle(t, PERIOD / 2f, offset = 0.5f)
+                val out = ease((c - 0.12f) / 0.26f) - ease((c - 0.62f) / 0.26f)
+                val leap = hump(c, 0.12f, 0.26f, 1f) + hump(c, 0.62f, 0.26f, 1f)
+                val dip = hump(c, 0.38f, 0.16f, 1f) + hump(c, 0.88f, 0.16f, 1f)
+                Step(out, out, leap = leap, dip = dip, beam = toward)
+            }
+            Dance.Sway -> Step(0f, 0f, lean = raw, beam = toward)
         }
     }
 
+    /** A foot that goes out to its side leaves the floor on the way, and is back on it once it is there. */
+    private fun stepUp(out: Float) = sin(out * PI.toFloat())
+
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
-    private fun style(v: MoVariant) = v.pick(3, salt = 4)
+    private fun dance(v: MoVariant) = v.of(Dance.entries, salt = 4)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
-        val step = stepOf(t, style(v), s)
+        val dance = dance(v)
+        val step = stepOf(t, dance, s)
         val idle = moIdle(t, energy = 1.2f)
         // He beams sideways at his twin on the beat that faces him, which is every second one.
         val eye = if (step.beam > 0.5f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(s * 0.85f, 0.3f))
-        fun arm(up: Float) = if (style(v) == 2) MoArm.Down else MoArm(Offset(4f + 24f * up, 36f - 88f * up), bend = 0.1f + 0.2f * up)
+        fun arm(up: Float) = if (dance == Dance.Sway) MoArm.Down else MoArm(Offset(4f + 24f * up, 36f - 88f * up), bend = 0.1f + 0.2f * up)
+        fun leg(side: Float, out: Float) = MoLeg(
+            lift = 7f * stepUp(out),
+            swing = 14f * out,
+            roll = when (dance) {
+                Dance.StepTouch -> 24f * out
+                Dance.JumpingJack -> 0f
+                // The heel his weight has left comes up.
+                Dance.Sway -> -20f * max(side * -step.lean, 0f)
+            },
+        )
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             mouth = MoMouth.Grin(open = 0.6f),
             leftArm = arm(step.left),
             rightArm = arm(step.right),
-            legs = MoLegs(MoLeg(lift = 3f * step.left, swing = 10f * step.left), MoLeg(lift = 3f * step.right, swing = 10f * step.right)),
-            offset = Offset(-s * 14f, -step.hop),
-            tilt = step.lean,
+            legs = MoLegs(leg(-1f, step.left), leg(1f, step.right)),
+            offset = Offset(-s * 18f, -11f * step.leap),
+            hips = Offset(7f * step.lean, 4f * step.dip),
+            tilt = dance.degrees * step.lean,
             squash = idle.squash + 0.015f * max(step.left, step.right),
         )
     }
@@ -782,23 +827,24 @@ private object GingerbreadTwin : MoAct("festive_gingerbread_twin", MoOccasion.Fe
         val s = side(v)
         val x = CENTRE + s * 127f
         // The cookie runs the same beat a fraction late, so he plainly echoes without breaking step.
-        val step = stepOf(t - 0.18f, style(v), s)
+        val dance = dance(v)
+        val step = stepOf(t - 0.18f, dance, s)
         val button = v.of(listOf(MoPropRed, MoPropGreen, MoPropPink), salt = 2)
-        fun hand(side: Float, up: Float) = Offset(x + side * (20f + 2f * up), 398f - 58f * up)
+        fun hand(side: Float, up: Float) = Offset(x + side * (20f + 7f * up), 398f - 64f * up)
 
         floorShadow(x, 32f, MoPropShadow)
         withTransform({
-            translate(0f, -step.hop * 0.75f)
+            translate(0f, -9f * step.leap)
             scale(0.88f, 0.88f, Offset(x, FEET))
-            rotate(step.lean, Offset(x, 414f))
+            rotate(dance.degrees * step.lean, Offset(x, 414f))
         }) {
             // Every part is drawn twice: once low in the dark dough as its ledge, then in the light.
             for (pass in 0..1) {
                 val colour = if (pass == 0) MoPropWoodDark else MoPropWood
                 val dy = if (pass == 0) 3f else 0f
                 for (side in listOf(-1f, 1f)) {
-                    val lift = if (side < 0f) step.left else step.right
-                    val foot = Offset(x + side * (13f + 7f * lift), 414f + dy)
+                    val out = if (side < 0f) step.left else step.right
+                    val foot = Offset(x + side * (13f + 9f * out), 414f - 6f * stepUp(out) + dy)
                     limb(Offset(x + side * 11f, 398f + dy), foot, colour, 16f)
                     drawCircle(colour, 10f, foot)
                 }
@@ -814,7 +860,7 @@ private object GingerbreadTwin : MoAct("festive_gingerbread_twin", MoOccasion.Fe
             for (side in listOf(-1f, 1f)) {
                 val up = if (side < 0f) step.left else step.right
                 icing(lerp(Offset(x + side * 19f, 372f), hand(side, up), 0.74f))
-                icing(Offset(x + side * (12f + 6f * up), 407f))
+                icing(Offset(x + side * (12f + 7f * up), 407f - 6f * stepUp(up)))
             }
             repeat(2 + v.pick(2, salt = 3)) { index -> drawCircle(button, 4f, Offset(x, 372f + index * 13f)) }
             drawCircle(MoPropInk, 3f, Offset(x - 7f, 336f))

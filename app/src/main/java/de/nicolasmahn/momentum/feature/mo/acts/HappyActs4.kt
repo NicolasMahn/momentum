@@ -40,6 +40,7 @@ import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
+import de.nicolasmahn.momentum.feature.mo.FOOTING
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
@@ -53,6 +54,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -61,15 +63,19 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.turnedBy
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -79,7 +85,9 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /*
  * Happy acts, part four: things a pleased flame does with a toy or a fine day. A train set, a
@@ -88,16 +96,12 @@ import kotlin.math.sin
 
 private const val TAU = 2f * PI.toFloat()
 
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = Offset(mix(from.x, to.x, amount), mix(from.y, to.y, amount))
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
-
 /** 0 outside [from]..[to], 1 inside, eased over [edge] at both ends: one phase of a cycle. */
 private fun during(c: Float, from: Float, to: Float, edge: Float): Float =
     ease((c - from) / edge) * (1f - ease((c - (to - edge)) / edge))
+
+/** One bump from 0 to 1 and back while [c] runs from [from] to [to], and 0 outside: a hop or a landing. */
+private fun arc(c: Float, from: Float, to: Float): Float = sin(((c - from) / (to - from)).coerceIn(0f, 1f) * PI.toFloat())
 
 /** A fixed number from 0 to 1 for piece [index], so a crowd of things can differ without randomness. */
 private fun scatter(index: Int, salt: Int): Float = (sin(index * 12.9898f + salt * 78.233f) * 43758.547f).mod(1f)
@@ -107,8 +111,12 @@ private object ToyTrainLap : MoAct("happy_toy_train_lap", MoOccasion.Happy, inte
     private const val LAP_SECONDS = 4.8f
     private const val CAR_GAP = 0.42f
     private const val TOY_SCALE = 1.7f
+
+    /** How wide a car is, seen from one of its ends. */
+    private const val WIDE = 14f
+
     private val track = Offset(CENTRE, 410f)
-    private const val TRACK_RX = 140f
+    private const val TRACK_RX = 132f
     private const val TRACK_RY = 14f
 
     private fun direction(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
@@ -153,7 +161,7 @@ private object ToyTrainLap : MoAct("happy_toy_train_lap", MoOccasion.Happy, inte
     private fun DrawScope.train(t: Float, v: MoVariant, far: Boolean) {
         val direction = direction(v)
         val lead = lap(t, v)
-        val (colour, ledge) = v.of(listOf(MoPropRed to MoPropRedDark, MoPropBlue to MoPropBlueDark, MoPropGreen to MoPropGreenDark), salt = 1)
+        val livery = v.of(listOf(MoPropRed to MoPropRedDark, MoPropBlue to MoPropBlueDark, MoPropGreen to MoPropGreenDark), salt = 1)
         val wagons = listOf(MoPropYellow to MoPropYellowDark, MoPropPink to MoPropPinkDark, MoPropTeal to MoPropTealDark)
         val count = 1 + v.pick(3, salt = 2)
         (0..count).map { it to lead - direction * CAR_GAP * it }
@@ -162,41 +170,86 @@ private object ToyTrainLap : MoAct("happy_toy_train_lap", MoOccasion.Happy, inte
             .forEach { (index, angle) ->
                 val at = onTrack(angle)
                 val size = TOY_SCALE * (0.925f + 0.075f * sin(angle))
-                // Seen from the side across the front and the back, and nearly end-on at the two turns.
-                val heading = if (-sin(angle) * direction >= 0f) 1f else -1f
-                val turned = heading * (0.5f + 0.5f * min(1f, abs(sin(angle)) * 2.5f))
+                // Seen from the side across the front and the back, and end-on at the two turns.
+                val along = (-sin(angle) * direction * 2.5f).coerceIn(-1f, 1f)
+                val coming = cos(angle) * direction > 0f
                 withTransform({
                     translate(at.x, at.y)
-                    scale(turned * size, size, Offset.Zero)
+                    scale(size, size, Offset.Zero)
                 }) {
-                    if (index == 0) engine(colour, ledge) else wagons[(index - 1) % wagons.size].let { wagon(it.first, it.second) }
+                    if (index == 0) engine(livery, along, coming) else wagon(wagons[(index - 1) % wagons.size], along, coming)
                 }
                 if (index == 0) {
-                    val funnel = at + Offset(turned * size * 10f, -size * 34f)
+                    val funnel = at + Offset(along * size * 10f, -size * 34f)
                     for (n in 0..2) {
                         val rise = cycle(t, 0.8f, offset = n / 3f)
-                        puff(funnel + Offset(-turned * 16f * rise, -22f * rise), 4f + 4f * rise, MoPropWhite.copy(alpha = 0.9f * (1f - rise)))
+                        puff(funnel + Offset(-along * 16f * rise, -22f * rise), 4f + 4f * rise, MoPropWhite.copy(alpha = 0.9f * (1f - rise)))
                     }
                 }
             }
     }
 
-    // Both cars are drawn facing right with their wheels standing on y = 0.
-    private fun DrawScope.engine(colour: Color, ledge: Color) {
-        block(Offset(10f, -29f), 7f, 10f, MoPropCharcoal, corner = 2f)
-        block(Offset(-9f, -20f), 13f, 24f, colour, corner = 4f)
-        block(Offset(-9f, -25f), 7f, 7f, MoPropCream, corner = 2f)
-        chunk(Offset(3f, -14f), 30f, 14f, colour, ledge, corner = 5f, drop = 4f)
-        drawCircle(MoPropGold, 3f, Offset(14f, -16f))
-        drawCircle(MoPropCharcoal, 4.5f, Offset(-8f, -4.5f))
-        drawCircle(MoPropCharcoal, 4.5f, Offset(9f, -4.5f))
+    // A car stands with its wheels on y = 0 and its middle on x = 0. It is a box that turns: [along]
+    // is how much of its side shows, below zero when it goes left, and what the side loses an end
+    // gains, the front of a car that is [coming] and the back of one that leaves.
+
+    private fun DrawScope.engine(livery: Pair<Color, Color>, along: Float, coming: Boolean) {
+        val (colour, ledge) = livery
+        fun cabEnd() = end(if (coming) -3f else -15f, along) {
+            block(Offset(0f, -20f), WIDE, 24f, colour, corner = 4f)
+            block(Offset(0f, -25f), 8f, 7f, MoPropCream, corner = 2f)
+        }
+        block(Offset(along * 10f, -29f), 7f, 10f, MoPropCharcoal, corner = 2f)
+        if (coming) cabEnd()
+        side(along, coming) {
+            block(Offset(-9f, -20f), 13f, 24f, colour, corner = 4f)
+            block(Offset(-9f, -25f), 7f, 7f, MoPropCream, corner = 2f)
+            chunk(Offset(3f, -14f), 30f, 14f, colour, ledge, corner = 5f, drop = 4f)
+            drawCircle(MoPropGold, 3f, Offset(14f, -16f))
+            drawCircle(MoPropCharcoal, 4.5f, Offset(-8f, -4.5f))
+            drawCircle(MoPropCharcoal, 4.5f, Offset(9f, -4.5f))
+        }
+        if (coming) {
+            end(18f, along) {
+                chunk(Offset(0f, -14f), WIDE, 14f, colour, ledge, corner = 5f, drop = 4f)
+                drawCircle(MoPropGold, 3.5f, Offset(0f, -15f))
+            }
+        } else {
+            cabEnd()
+        }
     }
 
-    private fun DrawScope.wagon(colour: Color, ledge: Color) {
-        chunk(Offset(0f, -12f), 24f, 13f, colour, ledge, corner = 4f, drop = 4f)
-        drawCircle(MoPropCharcoal, 4f, Offset(-7f, -4f))
-        drawCircle(MoPropCharcoal, 4f, Offset(7f, -4f))
+    private fun DrawScope.wagon(livery: Pair<Color, Color>, along: Float, coming: Boolean) {
+        val (colour, ledge) = livery
+        side(along, coming) {
+            chunk(Offset(0f, -12f), 24f, 13f, colour, ledge, corner = 4f, drop = 4f)
+            drawCircle(MoPropCharcoal, 4f, Offset(-7f, -4f))
+            drawCircle(MoPropCharcoal, 4f, Offset(7f, -4f))
+        }
+        end(if (coming) 12f else -12f, along) { chunk(Offset(0f, -12f), WIDE, 13f, colour, ledge, corner = 4f, drop = 4f) }
     }
+
+    /** The side of a car that faces us, drawn for one that goes right. */
+    private fun DrawScope.side(along: Float, coming: Boolean, draw: DrawScope.() -> Unit) {
+        val nearer = sign(along) * endOn(along) * WIDE / 2f
+        withTransform({
+            translate(if (coming) -nearer else nearer)
+            scale(along, 1f, Offset.Zero)
+        }, draw)
+    }
+
+    /** An end of a car on its two wheels, [out] from its middle toward the front. */
+    private fun DrawScope.end(out: Float, along: Float, draw: DrawScope.() -> Unit) {
+        withTransform({
+            translate(out * along)
+            scale(endOn(along), 1f, Offset.Zero)
+        }) {
+            for (wheel in floatArrayOf(-4f, 4f)) block(Offset(wheel, -4.5f), 4f, 9f, MoPropCharcoal, corner = 2f)
+            draw()
+        }
+    }
+
+    private fun endOn(along: Float) = sqrt(1f - along * along)
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         rails(far = true)
@@ -215,6 +268,9 @@ private object ToyTrainLap : MoAct("happy_toy_train_lap", MoOccasion.Happy, inte
 private object AlmostCartwheel : MoAct("happy_almost_cartwheel", MoOccasion.Happy) {
     private const val LEAN = 27f
 
+    /** He hops this far to the other side before he tips, which keeps his flame in the picture. */
+    private const val ASIDE = 46f
+
     private fun attemptSeconds(v: MoVariant) = v.between(3.6f, 4.8f, salt = 3)
 
     // The offset puts t = 0 in the middle of a ta-da, and the two cycles stay in step with each other.
@@ -225,59 +281,77 @@ private object AlmostCartwheel : MoAct("happy_almost_cartwheel", MoOccasion.Happ
         return if (cycle(t, attemptSeconds(v) * 2f, offset = 0.42f) < 0.5f) first else -first
     }
 
-    private fun tipped(h: Float) = ease(h / 0.2f) * (1f - ease((h - 0.6f) / 0.1f))
+    private fun aside(h: Float) = ease((h - 0.02f) / 0.09f) - ease((h - 0.63f) / 0.1f)
 
-    private fun taDa(h: Float) = during(h, 0.7f, 1f, 0.07f)
+    /** The hop that takes him there, and the one with which he pushes himself back up. */
+    private fun hop(h: Float) = arc(h, 0.02f, 0.11f) + arc(h, 0.63f, 0.73f)
+
+    private fun tipped(h: Float) = ease((h - 0.11f) / 0.15f) * (1f - ease((h - 0.6f) / 0.11f))
+
+    private fun wobbling(h: Float) = during(h, 0.24f, 0.62f, 0.04f)
+
+    private fun taDa(h: Float) = during(h, 0.74f, 1f, 0.07f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val h = attempt(t, v)
         val d = side(t, v)
         val over = tipped(h)
         val up = taDa(h)
-        val wobbling = during(h, 0.2f, 0.62f, 0.04f)
-        val degrees = over * (LEAN + 2.5f * wave(t, 0.23f) * wobbling)
-        // Leaning about the middle of his feet would push the near foot through the floor.
-        val raised = 0.75f * degrees
+        val hop = hop(h)
+        val wobbling = wobbling(h)
+        val shape = MoBodies.of(body)
+        val tilt = d * over * (LEAN + 2.5f * wave(t, 0.23f) * wobbling)
+
+        // Past his footing he goes over the foot he tips toward, and that foot stays where it is.
+        val foot = Offset((if (d < 0f) shape.leftFootX else shape.rightFootX) - CENTRE, 0f)
+        val felled = tilt - tilt.coerceIn(-FOOTING, FOOTING)
+        val stands = MoLeg(lift = 6f * hop, roll = -26f * hop - 20f * up)
+        val kicks = stands.copy(
+            lift = stands.lift + 44f * over,
+            swing = 36f * over + 5f * wave(t, 0.31f) * wobbling,
+            roll = stands.roll + 20f * over,
+        )
+        val landing = arc(h, 0.73f, 0.81f)
+        val pose = moIdle(t, energy = 1.2f).let { idle ->
+            idle.copy(
+                legs = if (d < 0f) MoLegs(stands, kicks) else MoLegs(kicks, stands),
+                sway = idle.sway + wave(t, 0.09f) * 5f * wobbling,
+                flare = 14f * up,
+                squash = idle.squash - 0.05f * landing,
+                tilt = tilt,
+                offset = foot - foot.turnedBy(felled) + Offset(-d * ASIDE * aside(h), -14f * hop),
+                hips = Offset(0f, -10f * over - 7f * up),
+                shake = wave(t, 0.07f) * 1.2f * wobbling,
+                blinks = up < 0.5f,
+            )
+        }
 
         // The planted mitten is worked back from the floor, so it stays put while the rest of him wobbles.
-        val shape = MoBodies.of(body)
-        val lean = degrees / 180f * PI.toFloat()
-        val shoulderHeight = (FEET - shape.shoulderY) * cos(lean) - shape.shoulderHalf * sin(lean)
-        val down = shoulderHeight + raised - 12f
-        val planted = MoArm(Offset(18f * cos(lean) + down * sin(lean), down * cos(lean) - 18f * sin(lean)), bend = 0.1f)
+        val lean = LEAN / 180f * PI.toFloat()
+        val out = shape.shoulderHalf * cos(lean) + (FEET - shape.shoulderY) * sin(lean) + 18f - ASIDE
+        val floor = pose.fromWorld(Offset(CENTRE + d * out, FEET - 12f), shape)
+        val planted = MoArm(Offset(d * (floor.x - CENTRE) - shape.shoulderHalf, floor.y - shape.shoulderY), bend = 0.1f)
         val near = mix(MoArm.Down, planted, over)
         val far = mix(MoArm.Down, MoArm(Offset(50f, -30f), bend = 0.2f), over)
         val cheer = MoArm(Offset(40f, -60f), bend = 0.25f)
-        val kick = MoLeg(lift = 26f * over, swing = 16f * over)
 
         val eye = when {
             up > 0.5f -> MoEye(shape = MoEyeShape.Star)
             else -> MoEye(iris = mix(0.76f, 0.6f, over), gaze = Offset(d * 0.8f, 0.8f) * over)
         }
-        val landing = if (h in 0.62f..0.72f) sin((h - 0.62f) / 0.1f * PI.toFloat()) else 0f
-        return moIdle(t, energy = 1.2f).let { idle ->
-            idle.copy(
-                leftEye = eye,
-                rightEye = eye,
-                brows = if (over > 0.5f) MoBrows(MoBrowKind.Raised, skew = 6f) else MoBrows(),
-                mouth = when {
-                    up > 0.5f -> MoMouth.Beam
-                    wobbling > 0.5f -> MoMouth.Gritted
-                    over > 0.05f -> MoMouth.Oh(size = 6f)
-                    else -> MoMouth.Grin(open = 0.6f)
-                },
-                leftArm = mix(if (d < 0f) near else far, cheer, up),
-                rightArm = mix(if (d < 0f) far else near, cheer, up),
-                legs = if (d < 0f) MoLegs(right = kick) else MoLegs(left = kick),
-                sway = idle.sway + wave(t, 0.09f) * 5f * wobbling,
-                flare = 14f * up,
-                squash = idle.squash - 0.05f * landing,
-                tilt = d * degrees,
-                offset = Offset(-d * 56f * over, -raised - 6f * up),
-                shake = wave(t, 0.07f) * 1.2f * wobbling,
-                blinks = up < 0.5f,
-            )
-        }
+        return pose.copy(
+            leftEye = eye,
+            rightEye = eye,
+            brows = if (over > 0.5f) MoBrows(MoBrowKind.Raised, skew = 6f) else MoBrows(),
+            mouth = when {
+                up > 0.5f -> MoMouth.Beam
+                wobbling > 0.5f -> MoMouth.Gritted
+                over > 0.05f -> MoMouth.Oh(size = 6f)
+                else -> MoMouth.Grin(open = 0.6f)
+            },
+            leftArm = mix(if (d < 0f) near else far, cheer, up),
+            rightArm = mix(if (d < 0f) far else near, cheer, up),
+        )
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -292,7 +366,7 @@ private object AlmostCartwheel : MoAct("happy_almost_cartwheel", MoOccasion.Happ
             }
         }
         // Drops of effort fly off beside his brow on the high side, never across his face.
-        val effort = during(h, 0.2f, 0.62f, 0.04f)
+        val effort = wobbling(h)
         if (effort > 0f) {
             val brow = if (d > 0f) rig.leftEye else rig.rightEye
             for (index in 0..1) {
@@ -549,7 +623,10 @@ private object Sunbathing : MoAct("happy_sunbathing", MoOccasion.Happy, intensit
 
     private fun bask(t: Float, v: MoVariant) = cycle(t, v.between(6f, 9f, salt = 4), offset = 0.2f)
 
-    private fun sigh(c: Float) = if (c > 0.9f) sin((c - 0.9f) / 0.1f * PI.toFloat()) else 0f
+    /** One long breath out at the end of the cycle, from 0 to 1. */
+    private fun breathOut(c: Float) = ((c - 0.9f) / 0.1f).coerceIn(0f, 1f)
+
+    private fun sigh(c: Float) = sin(breathOut(c) * PI.toFloat())
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val c = bask(t, v)
@@ -559,7 +636,7 @@ private object Sunbathing : MoAct("happy_sunbathing", MoOccasion.Happy, intensit
         val peeking = if (reach > 0.15f) MoEye(gaze = Offset(s * 0.9f, -0.55f), lidDrop = 1f - 0.7f * peek) else MoEye(shape = MoEyeShape.Shut)
         val shut = MoEye(shape = MoEyeShape.Shut)
         // Mittens folded on his belly, rising and falling with it.
-        val folded = MoArm(Offset(-72f, 34f - 3f * wave(t, 3.4f)), bend = 0.35f)
+        val folded = MoArm(Offset(-72f, 22f - 3f * wave(t, 3.4f)), bend = 0.35f)
         return moIdle(t, energy = 0.5f).let { idle ->
             idle.copy(
                 leftEye = if (s < 0f) peeking else shut,
@@ -568,8 +645,9 @@ private object Sunbathing : MoAct("happy_sunbathing", MoOccasion.Happy, intensit
                 leftArm = folded,
                 rightArm = folded,
                 armsInFront = true,
-                legs = MoLegs(MoLeg(lift = 16f, swing = 7f), MoLeg(lift = 16f, swing = 7f)),
-                offset = Offset(0f, 16f),
+                legs = MoLegs(sitting = true),
+                // Up onto the towel.
+                offset = Offset(0f, -4f),
                 sway = idle.sway + s * 14f * reach,
                 flare = 12f * reach,
                 squash = -0.015f + 0.012f * wave(t, 3.4f) - 0.03f * sigh(c),
@@ -609,12 +687,8 @@ private object Sunbathing : MoAct("happy_sunbathing", MoOccasion.Happy, intensit
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val out = sigh(bask(t, v))
-        if (out > 0f) {
-            val s = sunSide(v)
-            val drift = 1f - out
-            puff(rig.mouth + Offset(-s * (22f + 16f * drift), 2f - 10f * drift), 5f + 3f * drift, MoPropWhite.copy(alpha = 0.7f * out))
-        }
+        val away = -sunSide(v)
+        puffAway(rig.mouth + Offset(away * 20f, 0f), rig.mouth + Offset(away * 62f, -18f), breathOut(bask(t, v)), size = 9f)
     }
 
     override val ownsTheFloor get() = true
@@ -659,6 +733,7 @@ private object ConfettiPopper : MoAct("happy_confetti_popper", MoOccasion.Happy)
                 squash = idle.squash + if (seconds < 0.4f) -0.04f * sin(seconds / 0.4f * TAU) else 0f,
                 flare = 16f * kick,
                 tilt = -s * 2f,
+                legs = MoLeg(roll = -22f * kick).both(),
                 offset = Offset(0f, -8f * kick),
             )
         }

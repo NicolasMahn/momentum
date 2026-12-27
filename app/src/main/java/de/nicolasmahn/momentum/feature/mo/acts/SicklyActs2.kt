@@ -38,6 +38,7 @@ import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
+import de.nicolasmahn.momentum.feature.mo.FOOTING
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
@@ -60,11 +61,13 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.swung
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -79,13 +82,6 @@ import kotlin.math.sin
  * More of a sick day: small games and small defeats. He is poorly, never in danger, and the
  * medicine around him is a prop like any other.
  */
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
 
 /** Rises from 0 to 1 over [start]..[end]; the ends may not coincide, so the division is guarded. */
 private fun ramp(x: Float, start: Float, end: Float): Float = ease((x - start) / max(end - start, 0.0001f))
@@ -136,9 +132,10 @@ private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sic
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val colour = v.of(listOf(MoPropWhite, MoPropPink, MoPropSky), salt = 1)
+        // The two pass each other in the air, so they are not the same colour.
+        val (colour, other) = v.of(listOf(MoPropWhite to MoPropPink, MoPropPink to MoPropSky, MoPropSky to MoPropWhite), salt = 1)
         val apex = v.between(120f, 160f, salt = 3)
-        if (second(v)) tissue(flight(t, behind = 0.5f), rig.rightHand + Offset(-12f, 4f), apex * 0.7f, colour)
+        if (second(v)) tissue(flight(t, behind = 0.5f), rig.rightHand + Offset(-12f, 4f), apex * 0.7f, other)
         tissue(flight(t), rig.rightHand, apex, colour)
         val blow = blow(t, v)
         val lips = rig.mouth + Offset(9f, 6f)
@@ -187,7 +184,8 @@ private object SlowTopple : MoAct("sickly_slow_topple", MoOccasion.Sickly, inten
         val first = if (v.chance(50, salt = 1)) 1f else -1f
         val side = if (h < 0.5f) first else -first
         val q = (h * 2f).mod(1f)
-        val amp = v.between(15f, 17f, salt = 2)
+        // As far as he can lean and still have a foot flat on the floor.
+        val amp = v.between(FOOTING - 1.5f, FOOTING - 0.5f, salt = 2)
         val turns = 1 + v.pick(2, salt = 3)
 
         // The save overshoots to -2, which is the +2 the lean to the other side starts from.
@@ -207,7 +205,7 @@ private object SlowTopple : MoAct("sickly_slow_topple", MoOccasion.Sickly, inten
             val turn = angle + if (armSide > 0f) 0f else PI.toFloat()
             // Low and close to the shoulder: a high mitten has the most leverage under the tilt, and
             // at the far side of a full lean it would be carried out of the frame.
-            val whirl = MoArm(Offset(20f + 12f * cos(turn), -12f + 30f * sin(turn)), bend = 0.3f)
+            val whirl = MoArm(Offset(18f + 12f * cos(turn), -12f + 30f * sin(turn)), bend = 0.3f)
             return mix(resting, whirl, windmill)
         }
 
@@ -222,8 +220,9 @@ private object SlowTopple : MoAct("sickly_slow_topple", MoOccasion.Sickly, inten
                 gaze = mix(Offset(side * 0.3f, -0.3f), Offset(-side * 0.5f, 0.3f), relief),
             )
         }
-        // The foot on the high side leaves the floor while he hangs there.
-        val foot = MoLeg(lift = 14f * windmill, swing = 6f * windmill)
+        // The foot on the high side peels off the floor as his weight leaves it, and kicks out for the save.
+        val peeling = ramp(far, 0.6f, 1f)
+        val foot = MoLeg(lift = 3f * peeling + 13f * windmill, swing = 8f * windmill, roll = 22f * peeling)
         return idle.copy(
             palette = MoPalettes.Queasy,
             leftEye = eye,
@@ -241,8 +240,8 @@ private object SlowTopple : MoAct("sickly_slow_topple", MoOccasion.Sickly, inten
             tilt = side * lean,
             // His flame hangs the other way like a counterweight, but not so far that it hides the lean.
             sway = idle.sway - side * lean * 2.6f,
-            // His feet shuffle under him, which also keeps the leaning mitten inside the frame.
-            offset = Offset(-side * lean * 0.5f, -8f * far),
+            // He hangs over the one leg that still carries him, and it straightens under him.
+            hips = Offset(0f, -8f * far),
             shake = if (q in 0.62f..0.68f) wave(t, 0.06f) * 1.5f else 0f,
             blinks = false,
         )
@@ -501,12 +500,12 @@ private object TooHotTooCold : MoAct("sickly_too_hot_too_cold", MoOccasion.Sickl
         val fan = MoArm(Offset(26f + wave(t, 0.22f) * 12f * hot, -46f + wave(t, 0.44f) * 4f * hot), bend = 0.6f)
         fun arm(side: Float): MoArm = when {
             k < 0f -> mix(MoArm.Down, hug, ease(cold))
-            side == f -> mix(MoArm.Down, fan, ease(hot))
+            side == f -> swung(MoArm.Down, fan, ease(hot))
             else -> MoArm.Down
         }
         val eye = MoEye(lidDrop = 0.5f * hot, iris = mix(0.76f, 0.6f, cold), lid = -0.2f * cold)
-        val knock = wave(t, 0.16f) * 3f * cold
-        val leg = MoLeg(swing = -5f * cold + knock)
+        // In the chills he stamps from one foot to the other.
+        val stamp = wave(t, 0.44f) * cold
         return idle.copy(
             palette = MoPalettes.Queasy,
             leftEye = eye,
@@ -524,7 +523,8 @@ private object TooHotTooCold : MoAct("sickly_too_hot_too_cold", MoOccasion.Sickl
             rightArm = arm(1f),
             // Always in front: the hug needs it, and switching sides of the body mid-loop would show.
             armsInFront = true,
-            legs = MoLegs(leg, leg),
+            legs = MoLegs(MoLeg(lift = 9f * max(stamp, 0f)), MoLeg(lift = 9f * max(-stamp, 0f))),
+            hips = Offset(4f * stamp, 0f),
             flare = 22f * hot - 8f * cold,
             squash = idle.squash + 0.05f * hot - 0.06f * cold,
             shake = wave(t, 0.06f) * 2f * cold,

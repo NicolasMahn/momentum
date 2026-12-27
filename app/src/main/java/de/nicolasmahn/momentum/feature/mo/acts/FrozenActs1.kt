@@ -40,6 +40,7 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.BOX_WIDTH
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
+import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -52,6 +53,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -109,10 +111,6 @@ internal fun DrawScope.besideTheIce(ice: Rect, side: Float, half: Float, draw: D
     withTransform({ translate(ice.wall(side) + side * out, FEET); scale(side * size, size, Offset.Zero) }, draw)
 }
 
-private fun lerp(from: Float, to: Float, by: Float) = from + (to - from) * by
-
-private fun mix(from: Offset, to: Offset, by: Float) = from + (to - from) * by
-
 /** Frozen just as a feather rocked down and stuck to the ice in front of his nose: he can only squint at it until it slides off. */
 private object FrozenFeatherBetweenHisEyes : MoAct("frozen_feather_between_his_eyes", MoOccasion.Frozen, EyesOpen, MoIntensity.Mild) {
     private const val PERIOD = 9f
@@ -124,12 +122,19 @@ private object FrozenFeatherBetweenHisEyes : MoAct("frozen_feather_between_his_e
     /** Between his eyes on every body, whose eyes are level within twenty units of each other, and clear of his mouth. */
     private val stuck = Offset(CENTRE - 2f, 283f)
 
-    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = frozenRest(body).copy(
-        leftEye = MoEye(gaze = Offset(1.1f, 0.1f), iris = 0.6f),
-        rightEye = MoEye(gaze = Offset(-1.1f, 0.1f), iris = 0.6f),
-        brows = MoBrows(MoBrowKind.Raised, lift = 4f),
-        mouth = MoMouth.Oh(size = 5f),
-    )
+    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
+        val shape = MoBodies.of(body)
+        fun squint(eyeX: Float): MoEye {
+            val toFeather = stuck - Offset(eyeX, shape.eyeY)
+            return MoEye(gaze = toFeather / toFeather.getDistance() * 1.1f, iris = 0.6f)
+        }
+        return frozenRest(body).copy(
+            leftEye = squint(shape.leftEyeX),
+            rightEye = squint(shape.rightEyeX),
+            brows = MoBrows(MoBrowKind.Raised, lift = 4f),
+            mouth = MoMouth.Oh(size = 5f),
+        )
+    }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) {
         // Bright ones only, and no red: a white feather between two white eyes is a nose, a red one a cut.
@@ -146,7 +151,7 @@ private object FrozenFeatherBetweenHisEyes : MoAct("frozen_feather_between_his_e
             p < LANDS -> {
                 val fall = p / LANDS
                 val rock = sin((1f - fall) * swings * TAU) * (1f - fall)
-                Offset(stuck.x + dir * 46f * rock, lerp(picture.top - 40f, stuck.y, fall)) to rest + dir * 50f * rock
+                Offset(stuck.x + dir * 46f * rock, mix(picture.top - 40f, stuck.y, fall)) to rest + dir * 50f * rock
             }
             // A corner of it trembles in the draught, but it stays where it is.
             p < LETS_GO -> stuck to rest + 3f * wave(t, 0.5f) * pulse(p - LANDS, (LETS_GO - LANDS) / 2f)
@@ -154,7 +159,7 @@ private object FrozenFeatherBetweenHisEyes : MoAct("frozen_feather_between_his_e
                 val fall = (p - LETS_GO) / (PERIOD - LETS_GO)
                 // Straight down until it is past his eyes, or it hides the one it swings to.
                 val rock = sin(fall * TAU) * ease((fall - 0.55f) / 0.3f)
-                Offset(stuck.x + dir * 40f * rock, lerp(stuck.y, FEET - 34f, fall * fall)) to rest + dir * 40f * rock
+                Offset(stuck.x + dir * 40f * rock, mix(stuck.y, FEET - 34f, fall * fall)) to rest + dir * 40f * rock
             }
         }
         val gone = ease((p - PERIOD + 0.4f) / 0.4f)
@@ -419,7 +424,7 @@ private object FrozenPenguinSled : MoAct("frozen_penguin_sled", MoOccasion.Froze
         for ((index, y) in listOf(0.34f, 0.55f, 0.76f).withIndex()) {
             val travel = cycle(t, 0.7f, offset = index * 0.37f)
             val from = 7f + reach * 0.5f * travel
-            val height = lerp(ice.top, ice.bottom, y)
+            val height = mix(ice.top, ice.bottom, y)
             limb(
                 Offset(wall + behind * from, height),
                 Offset(wall + behind * (from + reach * 0.42f), height),
@@ -489,8 +494,9 @@ private object FrozenStaringContest : MoAct("frozen_staring_contest", MoOccasion
 
         val period = hold + 3f
         val p = cycle(t, period) * period
-        // It leans in to stare, and beaten it sags forward or falls back.
-        val leanIn = -8f
+        // It leans in closer and closer to stare, and beaten it sags forward or falls back.
+        val start = -4f
+        val leanIn = mix(start, -9f, ease(p / hold))
         val leanOut = if (forward) -13f else 7f
         var lean = leanIn
         var squash = 0f
@@ -502,7 +508,7 @@ private object FrozenStaringContest : MoAct("frozen_staring_contest", MoOccasion
             p < hold + 0.3f -> open = 1f - ease((p - hold) / 0.3f)
             p < hold + 1.5f -> {
                 val give = ease((p - hold - 0.3f) / 0.4f)
-                lean = lerp(leanIn, leanOut, give)
+                lean = mix(leanIn, leanOut, give)
                 squash = 0.08f * give
                 open = 0f
                 sag = give * ease((hold + 1.5f - p) / 0.15f)
@@ -515,13 +521,15 @@ private object FrozenStaringContest : MoAct("frozen_staring_contest", MoOccasion
             }
             else -> {
                 val back = ease((p - hold - 2.1f) / 0.9f)
-                lean = lerp(leanOut, leanIn, back)
+                lean = mix(leanOut, start, back)
                 squash = 0.08f * (1f - back)
             }
         }
 
         besideTheIce(ice, v.side(), half = 44f) {
             oval(Offset.Zero, 32f, 5f, MoPropShadow)
+            // Its feet stay flat on the floor, whichever way it leans.
+            for (dx in listOf(-11f, 11f)) oval(Offset(dx, -3f), 9f, 5f, MoPropOrange)
             withTransform({ rotate(lean, Offset.Zero); scale(1f + squash * 0.5f, 1f - squash, Offset.Zero) }) {
                 owl(feathers, shade, open, sag, jitter)
             }
@@ -530,7 +538,6 @@ private object FrozenStaringContest : MoAct("frozen_staring_contest", MoOccasion
 
     /** Its eyes are [open] from 0 to 1; once they are shut, the lids [sag] into the curve of sleep. */
     private fun DrawScope.owl(feathers: Color, shade: Color, open: Float, sag: Float, jitter: Float) {
-        for (dx in listOf(-11f, 11f)) oval(Offset(dx, -3f), 9f, 5f, MoPropOrange)
         for (side in listOf(-1f, 1f)) shape(shade, side * 10f to -80f, side * 25f to -95f, side * 28f to -72f)
         oval(Offset(0f, -41f), 32f, 38f, shade)
         oval(Offset(0f, -45f), 32f, 38f, feathers)
@@ -581,9 +588,9 @@ private object FrozenNorthernLights : MoAct("frozen_northern_lights", MoOccasion
         // Blazing's block reaches almost to the top of the picture. The smaller he is, the more sky
         // there is to fill, and the ribbons grow with it. They stay above his flame on every body.
         val sky = ((picture.width - BOX_WIDTH) / 180f).coerceIn(0f, 1f)
-        val size = lerp(1f, 2.3f, sky)
-        val top = picture.top + lerp(18f, 92f, sky)
-        val gap = lerp(30f, 88f, sky)
+        val size = mix(1f, 2.3f, sky)
+        val top = picture.top + mix(18f, 92f, sky)
+        val gap = mix(30f, 88f, sky)
         ribbon(t, picture, base = top, size, k = 0f, drift, first)
         ribbon(t, picture, base = top + gap, size * 0.85f, k = 2.1f, -drift, second)
         if (sky > 0.5f && v.chance(50, salt = 2)) ribbon(t, picture, base = top + 1.9f * gap, size * 0.6f, k = 4f, drift, first.copy(alpha = 0.6f))
@@ -592,7 +599,7 @@ private object FrozenNorthernLights : MoAct("frozen_northern_lights", MoOccasion
             if (index == skipped) return@forEachIndexed
             val period = floatArrayOf(3f, 4f, 6f)[index % 3]
             val at = Offset(picture.left + picture.width * place.x, picture.top + picture.height * place.y)
-            sparkle(at, lerp(7f, 12f, sky), 0.6f + 0.4f * pulse(t + index, period), MoPropMoon)
+            sparkle(at, mix(7f, 12f, sky), 0.6f + 0.4f * pulse(t + index, period), MoPropMoon)
         }
     }
 
@@ -609,7 +616,7 @@ private object FrozenNorthernLights : MoAct("frozen_northern_lights", MoOccasion
         }
         fun taper(x: Float) = ease(min(x - picture.left, picture.right - x) / (70f * stretch))
         fun curtain(x: Float) = size * taper(x) * (22f + 8f * sin((x - picture.left) / stretch / 24f + k - drift * TAU * t / 9f))
-        val xs = List(STEPS + 1) { lerp(picture.left, picture.right, it / STEPS.toFloat()) }
+        val xs = List(STEPS + 1) { mix(picture.left, picture.right, it / STEPS.toFloat()) }
         fun band(from: (Float) -> Float, to: (Float) -> Float) = Path().apply {
             moveTo(xs.first(), from(xs.first()))
             xs.forEach { lineTo(it, from(it)) }

@@ -70,6 +70,12 @@ private object LikeTheFlamingo : MoAct("weekend_one_leg_like_the_flamingo", MoOc
     /** The near-fall: one wobble too far that swells and settles over [STUMBLE] seconds. */
     private fun tipping(t: Float) = twitch(t, PERIOD, beat = STUMBLE, offset = 0.77f)
 
+    /** The two hops on his one leg that catch him, the second lower than the first. */
+    private fun hop(at: Float): Float {
+        fun leap(from: Float, seconds: Float) = ((at - from) / seconds).let { if (it > 0f && it < 1f) sin(it * PI.toFloat()) else 0f }
+        return 11f * leap(0.14f, 0.34f) + 7f * leap(0.52f, 0.28f)
+    }
+
     /** Straight after catching himself he checks whether anyone saw that. */
     private fun glance(at: Float) = weekendRamp(at, 0.95f, 1.15f) * (1f - weekendRamp(at, 1.5f, 1.7f))
 
@@ -109,7 +115,7 @@ private object LikeTheFlamingo : MoAct("weekend_one_leg_like_the_flamingo", MoOc
             // Two slow wobbles of balance, and the stumble that throws him away from the bird.
             tilt = wave(t, 2.3f) * 2f + wave(t, 0.9f) * 0.8f - s * 7f * k,
             flare = 8f * k,
-            offset = Offset(-s * 14f, -3f * k),
+            offset = Offset(-s * 14f, -hop(at)),
         )
     }
 
@@ -251,12 +257,15 @@ private object ASnailGoesBy : MoAct("weekend_a_snail_goes_by", MoOccasion.Weeken
             oval(Offset(x + d * 6f, 418f), 26f + 5f * stretch, 7f, MoPropCream)
             drawCircle(MoPropCream, 8f, head)
             for (index in 0..1) {
+                // The second stalk sways only a little behind the first, so one eye never covers the other.
                 val tip = head + Offset(
-                    d * (index * 7f - 3f - 4f * lean) + wave(t + index * 0.4f, 1.1f) * 3f,
+                    d * (index * 11f - 5f - 4f * lean) + wave(t + index * 0.15f, 1.1f) * 3f,
                     -15f - 5f * lean,
                 )
                 limb(head, tip, MoPropCream, 3f)
-                drawCircle(MoPropInk, 3f, tip)
+                // An eye on every stalk: a dark dot would be lost on the dark floor, and leave it two ears.
+                drawCircle(MoPropCream, 4.2f, tip)
+                drawCircle(MoPropInk, 2.2f, tip + Offset(d * 1f, 0f))
             }
             val centre = Offset(x - d * 4f, 399f)
             drawCircle(dark, 17f, centre + Offset(0f, 3f))

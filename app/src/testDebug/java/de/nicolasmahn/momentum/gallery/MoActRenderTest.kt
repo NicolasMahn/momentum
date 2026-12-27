@@ -6,6 +6,7 @@ import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import java.io.File
+import java.util.Locale
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -50,8 +51,8 @@ class MoActRenderTest {
     }
 
     /**
-     * A strip of evenly spaced frames, for looking at one stretch of an act closely. Without a
-     * state every state the act plays in gets a row.
+     * Evenly spaced frames, for looking at one stretch of an act closely. Without a state every
+     * state the act plays in gets its rows.
      */
     @Test
     fun film() {
@@ -64,7 +65,37 @@ class MoActRenderTest {
         not.forEach { File(out, "${it.id}.png").delete() }
         playing.forEach { act ->
             val states = act.states().filter { film.state == null || it == film.state }
-            save(moActSheet(act, states.map { state -> film.moments.map { MoActMoment(state, film.seed, it, teeth) } }, scale, close), "${act.id}.png")
+            val long = film.moments.size > IN_A_ROW
+            val inARow = if (close == MoCloseUp.Whole || long) IN_A_ROW else IN_A_ROW / 2
+            val rows = states.flatMap { state -> film.moments.map { MoActMoment(state, film.seed, it, teeth) }.chunked(inARow) }
+            save(moActSheet(act, rows, if (long && close != MoCloseUp.Whole) scale / 2f else scale, close), "${act.id}.png")
+        }
+    }
+
+    /**
+     * Each act as a video, for a reviewer who can watch one: his brightest state on the left and
+     * his dimmest on the right, as on a sheet, with the second written on each frame.
+     */
+    @Test
+    fun video() {
+        assumeTrue(out != null)
+        val film = Film.of(System.getProperty("mo.acts.film")!!)
+        acts.forEach { act ->
+            val states = act.reviewRows(listOf(0f)).map { it.single() }
+            out!!.mkdirs()
+            val encoder = ProcessBuilder(
+                "ffmpeg", "-y", "-v", "error", "-f", "image2pipe", "-framerate", "${film.perSecond}", "-i", "-",
+                "-b:v", "3M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", File(out, "${act.id}.mp4").path,
+            ).redirectErrorStream(true).redirectOutput(File(out, "${act.id}.log")).start()
+            encoder.outputStream.use { pipe ->
+                film.moments.forEach { seconds ->
+                    val shots = states.map { MoShot(MoActMoment(it.state, film.seed, seconds, teeth).look(act), seconds, "%.2f".format(Locale.ROOT, seconds)) }
+                    moSheet(listOf(shots), scale, close).compress(Bitmap.CompressFormat.PNG, 100, pipe)
+                }
+            }
+            val log = File(out, "${act.id}.log")
+            assertTrue("ffmpeg failed on ${act.id}: ${log.readText()}", encoder.waitFor() == 0)
+            log.delete()
         }
     }
 
@@ -88,6 +119,8 @@ class MoActRenderTest {
 
     /** `from,to,frames`, optionally followed by a seed and a state. */
     private class Film(val moments: List<Float>, val seed: Int, val state: MoState?) {
+        val perSecond: Float get() = 1f / (moments[1] - moments[0])
+
         companion object {
             fun of(property: String): Film {
                 val parts = property.split(',')
@@ -100,6 +133,10 @@ class MoActRenderTest {
                 )
             }
         }
+    }
+
+    private companion object {
+        const val IN_A_ROW = 8
     }
 
     private fun save(sheet: Bitmap, name: String) {

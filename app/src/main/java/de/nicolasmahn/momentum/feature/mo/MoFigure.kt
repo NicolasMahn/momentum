@@ -186,49 +186,52 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
     val unit = min(size.width / BOX_WIDTH, size.height / BOX_HEIGHT)
     val figure = Figure.of(look.state)
     val scale = figure.scale
-    val breath = if (look.frozen) 0f else wave(seconds, figure.breathPeriod) * figure.breathDepth
+    val scene = look.playingScene
+    // In an act he breathes for himself, by his pose: his bed and the moon do not breathe with him.
+    val breath = if (look.frozen || scene != null) 0f else wave(seconds, figure.breathPeriod) * figure.breathDepth
     val shiver = if (look.state == MoState.Cold && !look.frozen) wave(seconds, 0.11f) * 1.6f else 0f
+    // Inside the ice nothing moves: he is drawn at rest and only the ice glints.
+    val time = if (look.frozen) 0f else seconds
+    val pose = scene?.pose(look.state, time)?.let { it.copy(shake = it.shake + shiver) }
 
     withTransform({
         translate(size.width / 2f, size.height - FLOOR_MARGIN * unit)
         scale(unit, unit, Offset.Zero)
     }) {
-        val scene = look.playingScene
-        // What lies on the floor stays there when he leaves it, and his shadow draws in under him.
-        val height = lift / unit
-        val shadow = figure.halfWidth * scale * 0.78f * (1f - SHADOW_DRAWS_IN * (height / SHADOW_DRAWN_IN_AT).coerceAtMost(1f))
-        if (!look.frozen && look.state != MoState.Husk) oval(Offset.Zero, shadow, 7f, MoShadow)
+        // What lies on the floor stays there when he leaves it.
+        val rise = lift / unit / scale
+        if (!look.frozen && look.state != MoState.Husk) shadow(figure, pose, rise)
         if (scene?.act?.ownsTheFloor != true) {
             drawProps(look, halfWidth = figure.halfWidth * scale)
             if (!look.frozen) drawLostTeeth(look, besideHisFoot = FOOT_REACH * scale)
         }
         withTransform({
             scale(scale * (1f - breath / 2f), scale * (1f + breath), Offset.Zero)
-            translate(-CENTRE + shiver, -FEET)
+            translate(-CENTRE, -FEET)
         }) {
-            // A hop or a leap takes him off the floor with whatever he holds. The world he stands
-            // in stays where it is: a scale he has jumped off does not come up under his feet.
-            val rise = height / (scale * (1f + breath))
-            // Inside the ice nothing moves: he is drawn at rest and only the ice glints.
-            val time = if (look.frozen) 0f else seconds
             // The smaller he is, the more of his world the picture shows above him.
-            val pictureTop = FEET - (BOX_HEIGHT - FLOOR_MARGIN) / (scale * (1f + breath))
-            // What an act is told of the picture is the picture at rest: a thing that comes in
-            // from its edge should not start a little nearer with every breath he takes.
             val picture = Rect(
                 left = CENTRE - BOX_WIDTH / 2f / scale,
                 top = FEET - (BOX_HEIGHT - FLOOR_MARGIN) / scale,
                 right = CENTRE + BOX_WIDTH / 2f / scale,
                 bottom = FEET + FLOOR_MARGIN / scale,
             )
-            if (scene != null) belowThePictureTop(pictureTop) { with(scene.act) { world(seconds, scene.variant, picture) } }
+            if (scene != null) belowThePictureTop(picture.top) { with(scene.act) { world(seconds, scene.variant, picture) } }
+            // A hop or a leap takes him off the floor with whatever he holds. The world he stands
+            // in stays where it is: a scale he has jumped off does not come up under his feet.
             withTransform({ translate(0f, -rise) }) {
-                if (scene != null) drawSceneBody(scene, look, time, ground, rise) else drawClassicBody(look, time, ground)
+                when {
+                    scene == null -> withTransform({ translate(shiver) }) { drawClassicBody(look, time, ground) }
+                    pose == null -> drawHusk(time, ground)
+                    else -> drawPosed(MoBodies.of(look.state.bodyKind()), pose, time, teeth = look.teethNeglect, lift = rise) { rig ->
+                        with(scene.act) { held(time, scene.variant, rig) }
+                    }
+                }
             }
             val ice = if (look.frozen) iceBounds(figure, look) else null
             if (ice != null) drawIceBlock(ice, seconds)
             if (scene != null) {
-                belowThePictureTop(pictureTop) {
+                belowThePictureTop(picture.top) {
                     with(scene.act) {
                         if (ice != null) atIce(seconds, scene.variant, ice)
                         foreground(seconds, scene.variant, picture)
@@ -268,6 +271,9 @@ private const val PROP_SCALE_BESIDE_TEETH = 1.2f
 /** From his middle to the outside of his foot, in his design space. */
 private const val FOOT_REACH = 51f
 
+/** His shadow is this much narrower than he is. */
+private const val SHADOW_SHARE = 0.78f
+
 // Off the floor his shadow draws in by up to this share of its width, which it has lost once he
 // is this high, in box units.
 private const val SHADOW_DRAWS_IN = 0.3f
@@ -294,17 +300,22 @@ private fun DrawScope.drawClassicBody(look: MoLook, time: Float, ground: Color) 
     }
 }
 
-private fun DrawScope.drawSceneBody(scene: MoScene, look: MoLook, poseTime: Float, ground: Color, lift: Float) {
-    val act = scene.act
-    val variant = scene.variant
-    val kind = look.state.bodyKind()
-    if (kind == MoBodyKind.Husk) {
-        drawHusk(poseTime, ground)
-    } else {
-        drawPosed(MoBodies.of(kind), act.pose(poseTime, variant, kind), poseTime, teeth = look.teethNeglect, lift = lift) { rig ->
-            with(act) { held(poseTime, variant, rig) }
-        }
-    }
+/** How the act has him right now. A burnt-out husk has no pose. */
+private fun MoScene.pose(state: MoState, time: Float): MoPose? =
+    state.bodyKind().takeIf { it != MoBodyKind.Husk }?.let { act.pose(time, variant, it) }
+
+/**
+ * His shadow, under his middle wherever a [pose] has it. It draws in as he leaves the floor, by a
+ * [rise] of his whole picture or a hop of his own, and it is as long as he is once he has fallen over.
+ */
+private fun DrawScope.shadow(figure: Figure, pose: MoPose?, rise: Float) {
+    val middle = pose?.let { it.offset + it.hips }?.x ?: 0f
+    val fallen = pose?.let { sin((it.tilt - it.tilt.coerceIn(-FOOTING, FOOTING)) * PI.toFloat() / 180f) } ?: 0f
+    val tall = (FEET - figure.top) / 2f
+    val halfWidth = figure.halfWidth + (tall - figure.halfWidth) * abs(fallen)
+    val height = (rise + (pose?.offTheFloor ?: 0f) - figure.halfWidth * abs(fallen)).coerceAtLeast(0f)
+    val drawnIn = 1f - SHADOW_DRAWS_IN * (height * figure.scale / SHADOW_DRAWN_IN_AT).coerceAtMost(1f)
+    oval(Offset(middle + tall * fallen, 0f) * figure.scale, halfWidth * figure.scale * SHADOW_SHARE * drawnIn, 7f, MoShadow)
 }
 
 /** A thread or rod from a fixed support above the picture to its visible end. */

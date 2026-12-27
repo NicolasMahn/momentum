@@ -42,15 +42,19 @@ import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.block
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.elbow
+import de.nicolasmahn.momentum.feature.mo.feetMoved
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -76,13 +80,6 @@ private const val MITTEN = 12.5f
 /** How far [at] has got from [from] to [to], as 0 to 1. A stretch of no length is over at once. */
 private fun span(at: Float, from: Float, to: Float): Float =
     if (to > from) ((at - from) / (to - from)).coerceIn(0f, 1f) else if (at >= to) 1f else 0f
-
-private fun mix(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
-
-private fun mix(from: Offset, to: Offset, amount: Float): Offset = from + (to - from) * amount
-
-private fun mix(from: MoArm, to: MoArm, amount: Float): MoArm =
-    MoArm(mix(from.reach, to.reach, amount), mix(from.bend, to.bend, amount))
 
 /** A hit that lands fast and lifts slowly: 0 raised, 1 landed, with the landing [lands] of the way through the [beat]. */
 private fun strike(beat: Float, lands: Float): Float =
@@ -149,6 +146,9 @@ private object HoldingItIn : MoAct("angry_holding_it_in", MoOccasion.Angry, inte
             leftArm = arm,
             rightArm = arm,
             flare = 6f + 4f * pressure + 26f * burst,
+            // It lifts him onto his toes on its way out.
+            legs = MoLeg(roll = -28f * burst).both(),
+            hips = Offset(0f, -8f * burst),
             // Wider and lower while he holds, then up past himself as it all leaves, and down into the sag.
             squash = idle.squash + if (holding) -0.02f - 0.1f * pressure else mix(mix(-0.12f, 0.05f, ease(blown)), -0.02f, sagged),
             shake = wave(t, 0.07f) * 3.5f * pressure,
@@ -273,12 +273,6 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
 
     private fun period(v: MoVariant): Float = v.between(4.5f, 6f, salt = 2)
 
-    // Leaning turns him about the point between his feet, which alone would lift one foot and sink the other.
-    private fun planted(shape: MoBody, tilt: Float): MoLegs {
-        val turned = sin(tilt * PI.toFloat() / 180f)
-        return MoLegs(MoLeg(lift = (shape.leftFootX - CENTRE) * turned), MoLeg(lift = (shape.rightFootX - CENTRE) * turned))
-    }
-
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val away = away(v)
         val period = period(v)
@@ -307,14 +301,14 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
             mouth = MoMouth.Pout,
             leftArm = MoArm(Offset(0f, 40f), bend = 0f),
             rightArm = MoArm(Offset(0f, 40f), bend = 0f),
-            legs = planted(MoBodies.of(body), tilt),
             // His tip flicks back the way he will not look, like the tail of a cross cat.
             sway = idle.sway - away * (14f * twitch(t, 1.7f, beat = 0.45f) + 4f * wave(t, 0.6f)),
             flare = 4f,
             // Chin up, and a short sharp dip with the huff.
             squash = idle.squash + 0.025f - 0.05f * sin(PI.toFloat() * huffed),
             tilt = tilt,
-            offset = Offset(away * 6f, 0f),
+            facing = away * 0.9f,
+            legs = MoLegs(MoLeg(swing = 11f), MoLeg(swing = 11f), turned = away),
             blinks = false,
         )
     }
@@ -322,7 +316,7 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val period = period(v)
         val huff = span(cycle(t, period) * period, HUFFS * period, HUFFS * period + 0.8f)
-        puffAway(rig.mouth + Offset(away(v) * 32f, 2f), rig.mouth + Offset(away(v) * 112f, -22f), huff, size = 12f)
+        puffAway(rig.mouth + Offset(away(v) * 32f, 2f), rig.mouth + Offset(away(v) * 98f, -22f), huff, size = 12f)
     }
 }
 
@@ -539,6 +533,9 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
 private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) {
     private const val PERIOD = 4.2f
     private const val STARTLED = 0.5f
+    private const val JUMP = 0.32f
+    private const val STEPS_BACK = 0.95f
+    private const val STEP = 0.26f
 
     private fun side(v: MoVariant): Float = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -550,6 +547,12 @@ private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) 
 
     /** What builds between two bolts, in him and in the cloud alike: spent in the strike, then slowly back. */
     private fun charge(at: Float): Float = max(1f - span(at, 0f, 0.12f), ease(span(at, 0.6f, PERIOD)))
+
+    /** Where a foot is that jumped aside with him at the bolt and steps back [from] so many seconds after it. */
+    private fun foot(at: Float, from: Float, aside: Float): Offset {
+        val back = span(at, from, from + STEP)
+        return Offset(aside * ease(span(at, 0f, JUMP)) * (1f - ease(back)), -11f * sin(PI.toFloat() * back))
+    }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
@@ -563,6 +566,12 @@ private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) 
             MoEye(lid = 0.8f, iris = 0.56f, gaze = mix(Offset(s * 0.5f, -0.1f), Offset(s * 0.8f, -0.8f), ease(span(at, STARTLED, 0.85f))))
         }
         val arm = mix(MoArm.Hip, MoArm(Offset(20f, 6f), bend = 0.6f), fright)
+        // He lands well clear of it, and stamps back under it: nobody chases him off his own spot.
+        val near = foot(at, STEPS_BACK, aside = -s * 14f)
+        val far = foot(at, STEPS_BACK + STEP, aside = -s * 14f)
+        val jump = sin(PI.toFloat() * span(at, 0f, JUMP))
+        // Nothing under them in the air, so his toes hang.
+        val roll = -24f * jump
         return moIdle(t, energy = 1.4f).copy(
             leftEye = eye,
             rightEye = eye,
@@ -571,7 +580,9 @@ private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) 
             leftArm = arm,
             rightArm = arm,
             flare = 5f + 11f * charge,
-            offset = Offset(-s * 5f * fright, -7f * sin(PI.toFloat() * span(at, 0f, 0.3f))),
+            legs = if (s > 0f) feetMoved(left = far, right = near, roll) else feetMoved(left = near, right = far, roll),
+            hips = Offset((near.x + far.x) / 2f, 0f),
+            offset = Offset(0f, -18f * jump),
             shake = wave(t, 0.085f) * (0.4f + 0.8f * charge) * (1f - fright),
             blinks = false,
         )
@@ -582,9 +593,9 @@ private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) 
         val at = sinceBolt(t)
         val charge = charge(at)
         val now = pose(t, v, rig.body.kind)
-        // The cloud hangs in the room, not on him, so his jump and his trembling are taken back out.
-        val room = Offset(-now.offset.x - now.shake, -now.offset.y)
-        val cloud = Offset(CENTRE + s * 118f + wave(t, 0.1f) * 1.5f, rig.body.top + 38f) + room
+        // The cloud hangs in the room, not on him, so it stays where it is while he jumps and trembles.
+        fun room(point: Offset) = now.fromWorld(point, rig.body)
+        val cloud = room(Offset(CENTRE + s * 118f + wave(t, 0.1f) * 1.5f, rig.body.top + 38f))
         val size = 29f * (0.85f + 0.25f * charge)
         val (top, underside) = v.of(listOf(MoPropGreyDark to MoPropCharcoal, MoPropSteel to MoPropNavy), salt = 3)
 
@@ -595,7 +606,7 @@ private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) 
             // The second flash takes the other zigzag, so it reads as a new bolt and not the old one again.
             val zig = if (index == 0) 10f else -10f
             val x = cloud.x + s * 8f
-            val floor = FEET + room.y
+            val floor = room(Offset(x, FEET)).y
             val points = (0..4).map { step ->
                 val jag = if (step == 4) 0f else if (step % 2 == 0) -zig else zig
                 Offset(x + jag, mix(cloud.y + size * 0.5f, floor, step / 4f))
