@@ -29,9 +29,7 @@ class MoCheckInReceiver : BroadcastReceiver() {
 
 class ReminderRescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (!isReminderRescheduleAction(intent.action)) return
-        if (intent.action in AlarmDroppingActions) forgetReminderAlarms(context)
-        context.reconcileEveryReminder()
+        if (isReminderRescheduleAction(intent.action)) context.reconcileEveryReminder()
     }
 }
 
@@ -80,9 +78,6 @@ private val RescheduleActions = setOf(
     AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
     AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED,
 )
-
-/** After these none of the alarms set before is left. */
-private val AlarmDroppingActions = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
 
 // A feature whose checklist has nothing on it is hidden to every alarm, as it is on Home.
 internal fun Context.featureVisibilitySource() = FeatureVisibilitySource {

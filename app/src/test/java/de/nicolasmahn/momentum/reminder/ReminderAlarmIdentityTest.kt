@@ -108,7 +108,7 @@ class ReminderAlarmIdentityTest {
         )
     }
 
-    /** A stopped app loses its alarms, so nothing waits for one that will never ring. */
+    /** A restart drops every alarm, so nothing waits for one that will never ring. */
     @Test fun anAlarmThePhoneDroppedIsSetAgain() {
         val now = ZonedDateTime.now()
         val alarm = ReminderAlarm(context, "test", 1, Intent("test"))
@@ -116,10 +116,6 @@ class ReminderAlarmIdentityTest {
         assertNotNull(alarm.overdue(now))
 
         PendingIntent.getBroadcast(context, 1, Intent("test"), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE).cancel()
-        assertNull(alarm.overdue(now))
-
-        alarm.set(now.minusMinutes(1).toInstant().toEpochMilli())
-        ReminderRescheduleReceiver().onReceive(context, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
         assertNull(alarm.overdue(now))
     }
 
