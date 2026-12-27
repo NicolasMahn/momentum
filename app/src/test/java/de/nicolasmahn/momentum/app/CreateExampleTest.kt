@@ -193,7 +193,6 @@ class CreateExampleTest {
                     shown = saved
                     failAt != "alarm" || saved == empty
                 },
-                exactAlarmsAllowed = { true },
             )
             assertEquals(failAt == null, result)
             assertEquals(if (result) selection.state else empty, repository.load())

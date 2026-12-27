@@ -442,7 +442,6 @@ class ChecklistRemindersTest {
         val bedtimes = mutableSetOf<ReminderTime?>()
         val cancelled = mutableListOf<String>()
         val dismissed = mutableListOf<String>()
-        override fun canScheduleExact() = true
         override fun shown() = runtime.posted().keys - swiped
         override fun schedule(slot: ReminderSlot, earliestDate: LocalDate?, fallbackAlarmTime: ReminderTime, fixedBedtime: ReminderTime?): Boolean {
             if (slot.key in failing) return false

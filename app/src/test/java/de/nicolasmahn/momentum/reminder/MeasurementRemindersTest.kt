@@ -456,7 +456,6 @@ internal class RecordingReminderGateway(private val runtime: MemoryReminderRunti
     val dismissed = mutableListOf<String>()
     /** Each notification said again where an answer met records it could not read, with why. */
     val keptUnsaved = mutableListOf<Pair<String, UiText>>()
-    override fun canScheduleExact() = true
     override fun shown() = runtime.posted().keys - swiped
     override fun schedule(slot: ReminderSlot, earliestDate: LocalDate?, fallbackAlarmTime: ReminderTime, fixedBedtime: ReminderTime?): Boolean {
         scheduled += slot

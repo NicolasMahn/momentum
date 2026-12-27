@@ -31,14 +31,13 @@ class SubstanceCommandsTest {
     private val remindAt21 = listOf(SubstanceEdit.Remind(true), SubstanceEdit.CheckInAt(CheckpointTime.Fixed(LocalTime.of(21, 0))))
     private val remindingAt21 = SubstanceSettings.Legacy.copy(checkIn = SubstanceCheckIn(remind = true, at = CheckpointTime.Fixed(LocalTime.of(21, 0))))
 
-    private inner class Fixture(state: AppState, var alarmsSet: Boolean = true, val exactAllowed: Boolean = true, val day: LocalDate = today) {
+    private inner class Fixture(state: AppState, var alarmsSet: Boolean = true, val day: LocalDate = today) {
         val repository = FakeTrackerRepository(state)
         val reconciled = mutableListOf<AppState>()
         var refreshed = 0
         val commands = SubstanceCommands(
             repository = repository,
             reconcile = { reconciled += it; alarmsSet },
-            exactAlarmsAllowed = { exactAllowed },
             refresh = { refreshed++ },
             today = { day },
         )
@@ -65,11 +64,7 @@ class SubstanceCommandsTest {
         assertEquals(remindingAt21, moved.stored)
     }
 
-    @Test fun withoutAlarmAccessOrWithoutANewAlarmASaveStands() {
-        val noAccess = Fixture(AppState(substances = SubstanceSettings.Legacy), alarmsSet = false, exactAllowed = false)
-        assertTrue(noAccess.commands.save(remindAt21))
-        assertEquals(remindingAt21, noAccess.stored)
-
+    @Test fun withoutANewAlarmASaveStands() {
         val switchedOff = Fixture(AppState(substances = remindingAt21), alarmsSet = false)
         assertTrue(switchedOff.commands.save(listOf(SubstanceEdit.Remind(false), SubstanceEdit.SetWeeklyGoal(SubstanceKind.CANNABIS.id, null))))
         val off = remindingAt21.copy(

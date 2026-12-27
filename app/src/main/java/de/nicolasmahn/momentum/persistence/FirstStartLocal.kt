@@ -14,13 +14,26 @@ internal class FirstStartLocal(context: Context) {
 
     fun waitsFor(state: AppState, visibility: FeatureVisibilitySettings, workout: WorkoutReminderSettings): Boolean {
         if (preferences.getBoolean("answered", false)) return false
-        if (visibility == NewInstallationVisibility && state.isUntouched(workout)) return true
+        if (visibility == NewInstallationVisibility && state.isUntouched(workout)) {
+            preferences.edit().putBoolean("notifications_to_ask", true).apply()
+            return true
+        }
         answer()
         return false
     }
 
     fun answer() {
         preferences.edit().putBoolean("answered", true).apply()
+    }
+
+    /**
+     * Whether Home still has to ask for notifications. Only a first start sets it, and it
+     * outlives that: a restored backup or a closed app must not skip the question.
+     */
+    val asksForNotifications: Boolean get() = preferences.getBoolean("notifications_to_ask", false)
+
+    fun answerNotifications() {
+        preferences.edit().putBoolean("notifications_to_ask", false).apply()
     }
 }
 

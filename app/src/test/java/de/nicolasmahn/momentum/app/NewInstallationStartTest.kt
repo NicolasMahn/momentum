@@ -1,5 +1,7 @@
 package de.nicolasmahn.momentum.app
 
+import android.app.AlarmManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.R
@@ -42,18 +45,22 @@ import de.nicolasmahn.momentum.domain.trackerRef
 import de.nicolasmahn.momentum.domain.trackerStatisticsContributions
 import de.nicolasmahn.momentum.feature.settings.Example
 import de.nicolasmahn.momentum.persistence.FeatureVisibilitySettingsCodec
+import de.nicolasmahn.momentum.persistence.FirstStartLocal
 import de.nicolasmahn.momentum.persistence.PreferencesFeatureVisibilityRepository
 import de.nicolasmahn.momentum.persistence.PreferencesTrackerRepository
 import de.nicolasmahn.momentum.reminder.ReminderRescheduleReceiver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 
 /** Real activity on empty storage, including a broadcast that initializes storage before launch. */
 @RunWith(RobolectricTestRunner::class)
@@ -62,6 +69,87 @@ class NewInstallationStartTest {
     val compose = createEmptyComposeRule()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Before
+    fun allowNotifications() = phoneAllowsNotifications(true)
+
+    private fun phoneAllowsNotifications(allowed: Boolean) {
+        shadowOf(context.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(allowed)
+        // As Android 14 leaves a new installation, whatever the person answers.
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+    }
+
+    @Test
+    fun anExampleAsksForNotificationsBeforeHomeAndNothingElse() {
+        phoneAllowsNotifications(false)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            click("example_Jonas")
+            click("example_create")
+            compose.onNodeWithTag("home_settings").assertDoesNotExist()
+            compose.onNodeWithTag("notification_ask").assertExists()
+
+            phoneAllowsNotifications(true)
+            returnToApp(scenario)
+            compose.onNodeWithTag("home_settings").assertExists()
+            assertTrue(shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun theQuestionBeforeHomeOutlivesAClosedAppAndNotNowEndsIt() {
+        phoneAllowsNotifications(false)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            click("start_scratch")
+            scrollAndClick("settings_time_new")
+            click("time_setup_create")
+            click("setup_home")
+            compose.onNodeWithTag("notification_ask").assertExists()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            click("notification_ask_later")
+            compose.onNodeWithTag("home_settings").assertExists()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            compose.onNodeWithTag("home_settings").assertExists()
+        }
+    }
+
+    @Test
+    fun anInstallationPastItsSetupIsNotAsked() {
+        phoneAllowsNotifications(false)
+        FirstStartLocal(context).answer()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            compose.onNodeWithTag("home_settings").assertExists()
+        }
+    }
+
+    @Test
+    fun dismissingThePhonesDialogLeadsHome() {
+        phoneAllowsNotifications(false)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            click("example_Jonas")
+            click("example_create")
+            click("notification_ask_allow")
+            scenario.onActivity { activity ->
+                val asked = requireNotNull(shadowOf(activity).lastRequestedPermission)
+                // The phone's dialog is itself the first activity started.
+                shadowOf(activity).nextStartedActivityForResult
+                activity.activityResultRegistry.dispatchResult(asked.requestCode, false)
+                assertNull(shadowOf(activity).nextStartedActivityForResult)
+            }
+            compose.waitForIdle()
+            compose.onNodeWithTag("home_settings").assertExists()
+        }
+    }
+
+    private fun returnToApp(scenario: ActivityScenario<MainActivity>) {
+        scenario.moveToState(Lifecycle.State.STARTED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+    }
 
     @Test
     fun aNewInstallationStartsWithNothingOnHome() = assertNewInstallationOnFirstStart()

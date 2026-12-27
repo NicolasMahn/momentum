@@ -63,7 +63,7 @@ class MeasurementCommandsTest {
         val repository = FakeTrackerRepository(state, updates)
         val handedOver = mutableListOf<AppState>()
 
-        val commands = MeasurementCommands(repository, reconcile = { handedOver += it; true }, exactAlarmsAllowed = { true }, refresh = {}, stored = { handedOver += it }, hidden = { emptySet() }, forgetHidden = {}, today = { day })
+        val commands = MeasurementCommands(repository, reconcile = { handedOver += it; true }, refresh = {}, stored = { handedOver += it }, hidden = { emptySet() }, forgetHidden = {}, today = { day })
     }
 
     @Test fun aSaveAppliesTheEditsOnTheDayItRunsAndHandsTheRecordsOver() {
@@ -140,7 +140,7 @@ class MeasurementCommandsTest {
         val store = CurrentTrackerStore()
         val repository = trackerRepository(store)
         assertTrue(repository.save(repository.load().withWeight().let { it.copy(measurements = it.measurements + waist) }))
-        val commands = MeasurementCommands(repository, reconcile = { true }, exactAlarmsAllowed = { true }, refresh = {}, stored = {}, hidden = { emptySet() }, forgetHidden = {}, today = { today })
+        val commands = MeasurementCommands(repository, reconcile = { true }, refresh = {}, stored = {}, hidden = { emptySet() }, forgetHidden = {}, today = { today })
 
         assertEquals(ViewWrite.Stored, commands.save(waist.id, listOf(MeasurementEdit.JoinRewards, MeasurementEdit.SetWhenAway(WhenAway.Excused))))
 
@@ -174,7 +174,7 @@ class MeasurementCommandsTest {
         assertTrue(repository.save(repository.load().withWeight().let { it.copy(measurements = it.measurements + waist, measurementLogs = records) }))
         fun storedRecords() = storedDocument(store).getJSONArray("measurementLogs").toString()
         val before = storedRecords()
-        val commands = MeasurementCommands(repository, reconcile = { true }, exactAlarmsAllowed = { true }, refresh = {}, stored = {}, hidden = { emptySet() }, forgetHidden = {}, today = { today })
+        val commands = MeasurementCommands(repository, reconcile = { true }, refresh = {}, stored = {}, hidden = { emptySet() }, forgetHidden = {}, today = { today })
 
         listOf(
             listOf(MeasurementEdit.SetUnit("in")),
@@ -512,10 +512,9 @@ class MeasurementCommandsTest {
     }
 
     /**
-     * A write stands in three cases: its alarms were set, the phone does not allow exact alarms,
-     * or it asked for no new alarm. It is so for a Save and for a Create.
+     * A write stands in two cases: its alarms were set, or it asked for no new alarm. It is so for a Save and for a Create.
      */
-    @Test fun aWriteStandsWithItsAlarmSetWithoutAccessOrWithNoNewAlarmAsked() {
+    @Test fun aWriteStandsWithItsAlarmSetOrWithNoNewAlarmAsked() {
         val waist = testMadeMeasurement()
         val switchOn = listOf(MeasurementEdit.SetRemind(true))
 
@@ -523,12 +522,6 @@ class MeasurementCommandsTest {
         assertEquals(ViewWrite.Stored, alarmsSet.commands.save(waist.id, switchOn))
         assertEquals(true, alarmsSet.made(waist.id)?.checkpoint?.remind)
         assertEquals(listOf(alarmsSet.repository.load()), alarmsSet.reconciled)
-
-        val withoutAccess = SettleFixture(listOf(waist), alarmsSet = false, exactAllowed = false)
-        assertEquals(ViewWrite.Stored, withoutAccess.commands.save(waist.id, switchOn))
-        assertEquals(true, withoutAccess.made(waist.id)?.checkpoint?.remind)
-        assertEquals(ViewWrite.Stored, withoutAccess.commands.create(testMadeMeasurement(id = "msr_new1"), switchOn))
-        assertEquals(true, withoutAccess.made("msr_new1")?.checkpoint?.remind)
 
         // No new alarm: a name, the streak, the reminder switched off, or the time it already has.
         val reminding = waist.copy(checkpoint = waist.checkpoint.copy(remind = true))
@@ -740,7 +733,6 @@ class MeasurementCommandsTest {
         made: List<MeasurementConfiguration>,
         records: List<MeasurementLog> = emptyList(),
         var alarmsSet: Boolean = true,
-        val exactAllowed: Boolean = true,
     ) {
         val store = CurrentTrackerStore()
         val repository = trackerRepository(store)
@@ -761,7 +753,6 @@ class MeasurementCommandsTest {
                 afterAlarms()
                 alarmsSet
             },
-            exactAlarmsAllowed = { exactAllowed },
             refresh = { refreshed++ },
             stored = { error("A configuration is shown by setting its alarms.") },
             hidden = { visibility.load().namedIds(LoggedViewKind.Measurement) },
@@ -785,7 +776,7 @@ class MeasurementCommandsTest {
         val store = CurrentTrackerStore()
         val repository = trackerRepository(store)
         val handedOver = mutableListOf<AppState>()
-        val commands = MeasurementCommands(repository, reconcile = { handedOver += it; true }, exactAlarmsAllowed = { true }, refresh = {}, stored = { handedOver += it }, hidden = { emptySet() }, forgetHidden = {}, now = { SaveTime })
+        val commands = MeasurementCommands(repository, reconcile = { handedOver += it; true }, refresh = {}, stored = { handedOver += it }, hidden = { emptySet() }, forgetHidden = {}, now = { SaveTime })
         val reply = MeasurementReplyCoordinator(WeightMeasurementId, repository, timestampMillis = { ReplyTime })
 
         init {

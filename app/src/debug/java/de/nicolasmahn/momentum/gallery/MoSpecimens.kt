@@ -50,12 +50,16 @@ import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.acts.MoScene
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import de.nicolasmahn.momentum.feature.settings.FirstStart
+import de.nicolasmahn.momentum.feature.settings.NotificationAskPage
 
 internal val moSpecimens: List<GallerySpecimen> = listOf(
     GallerySpecimen("Mo's friends and their example setups") {
         ScreenFrame(height = 720.dp) {
             FirstStart(onRestore = {}, onChooseExample = {}, offerActivity = true, onScratch = {})
         }
+    },
+    GallerySpecimen("Setup asks for notifications before Home") {
+        ScreenFrame(height = 720.dp) { NotificationAskPage(onAllow = {}, onLater = {}) }
     },
     GallerySpecimen("Mo event, a special moment takes over Home (tap Continue for the next)") {
         ScreenFrame(height = 720.dp) {

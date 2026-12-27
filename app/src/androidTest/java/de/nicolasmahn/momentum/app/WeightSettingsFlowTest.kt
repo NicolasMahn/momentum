@@ -504,7 +504,6 @@ class WeightSettingsFlowTest {
         val commands = MeasurementCommands(
             repository = records,
             reconcile = { reminders.reconcile().also { reminders.refreshPosted() } },
-            exactAlarmsAllowed = { true },
             refresh = {},
             stored = {},
             hidden = { emptySet() },

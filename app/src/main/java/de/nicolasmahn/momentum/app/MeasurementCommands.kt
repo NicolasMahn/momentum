@@ -19,14 +19,13 @@ import java.time.LocalDate
 internal class MeasurementCommands(
     repository: TrackerRepository,
     reconcile: (AppState) -> Boolean,
-    exactAlarmsAllowed: () -> Boolean,
     refresh: () -> Unit,
     stored: (AppState) -> Unit,
     hidden: () -> Set<String>,
     forgetHidden: (measurementId: String) -> Unit,
     today: () -> LocalDate = ::currentHabitDate,
     now: () -> Long = ::nowMillis,
-) : LoggedViewCommands<MeasurementConfiguration, MeasurementEdit, MeasurementDayChange>(repository, reconcile, exactAlarmsAllowed, refresh, stored, hidden, forgetHidden, today, now) {
+) : LoggedViewCommands<MeasurementConfiguration, MeasurementEdit, MeasurementDayChange>(repository, reconcile, refresh, stored, hidden, forgetHidden, today, now) {
     override fun AppState.view(viewId: String): MeasurementConfiguration? = measurements.firstOrNull { it.id == viewId }
 
     override fun AppState.applyingEdits(viewId: String, edits: List<MeasurementEdit>, day: LocalDate): AppState = applyingMeasurementEdits(viewId, edits, day)

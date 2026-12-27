@@ -99,8 +99,6 @@ internal class AndroidChecklistReminderGateway(
     private val applicationContext = context.applicationContext
     private val alarmManager = applicationContext.getSystemService(AlarmManager::class.java)
 
-    override fun canScheduleExact(): Boolean = canScheduleExactReminders(applicationContext)
-
     override fun shown(): Set<String> = runCatching {
         applicationContext.getSystemService(NotificationManager::class.java).activeNotifications
             .filter { it.id == ChecklistReminderRequestCode }
@@ -115,14 +113,19 @@ internal class AndroidChecklistReminderGateway(
     ): Boolean = runCatching {
         val current = now()
         val nextSystemAlarm = alarmManager.nextAlarmClock?.triggerTime
-        val at = nextReminderOnOrAfterHabitDate(current, earliestDate) { searchFrom ->
-            nextCheckpointReminderInstant(searchFrom, slot.at, fallbackAlarmTime, fixedBedtime, nextSystemAlarm, earliestDate ?: current.toLocalDate())
-        } ?: return false
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), alarm(slot.key, slot))
+        val alarm = alarm(slot.key, slot)
+        val nextAfter = { from: ZonedDateTime ->
+            nextReminderOnOrAfterHabitDate(from, earliestDate) { searchFrom ->
+                nextCheckpointReminderInstant(searchFrom, slot.at, fallbackAlarmTime, fixedBedtime, nextSystemAlarm, earliestDate ?: from.toLocalDate())
+            }
+        }
+        if (isStillToRing(alarm.overdue(current), current, nextAfter)) return true
+        val at = nextAfter(current) ?: return false
+        alarm.set(at.toEpochMilli())
     }.isSuccess
 
     override fun cancel(key: String) {
-        alarmManager.cancel(alarm(key, slot = null))
+        alarm(key, slot = null).cancel()
         dismissChecklistReminder(applicationContext, key)
     }
 
@@ -145,8 +148,9 @@ internal class AndroidChecklistReminderGateway(
      * An alarm is matched by its action and data, never its extras, so the slot key in the data keeps
      * every slot's alarm its own, and cancelling needs only the key. The extras say which view rings.
      */
-    private fun alarm(key: String, slot: ReminderSlot?): PendingIntent = PendingIntent.getBroadcast(
+    private fun alarm(key: String, slot: ReminderSlot?) = ReminderAlarm(
         applicationContext,
+        slotAlarmKey(key),
         ChecklistReminderRequestCode,
         Intent(applicationContext, ChecklistReminderReceiver::class.java).apply {
             action = ActionChecklistReminder
@@ -156,7 +160,6 @@ internal class AndroidChecklistReminderGateway(
                 putExtra(ChecklistReminderReceiver.ExtraCheckpointId, it.checkpointId)
             }
         },
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
     private companion object {

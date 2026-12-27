@@ -17,8 +17,6 @@ import de.nicolasmahn.momentum.persistence.TrackerUpdateResult
 import java.time.LocalDate
 
 internal interface SubstanceCheckInGateway {
-    fun canScheduleExact(): Boolean
-
     /**
      * Sets the check-in's alarm for its next time on or after the habit day [earliestDate],
      * replacing any earlier one. A time relative to waking follows the phone's alarm, or
@@ -58,7 +56,7 @@ internal class SubstanceCheckInCoordinator(
             return true
         }
         val settings = reminderSettings()
-        return gateway.canScheduleExact() && gateway.schedule(checkIn.at, earliestDate, settings.fallbackAlarmTime, settings.fixedBedtime)
+        return gateway.schedule(checkIn.at, earliestDate, settings.fallbackAlarmTime, settings.fixedBedtime)
     }
 
     /** The alarm rang: tomorrow's is set, and it asks only while yesterday is not logged yet and no token is set aside for it. */

@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.app
 
+import android.app.NotificationManager
 import android.Manifest
 import android.app.Application
 import android.content.Context
@@ -127,14 +128,15 @@ class MadeMeasurementHidingTest {
 
     /**
      * Showing a measurement that reminds brings its reminder back, so the phone is asked first for
-     * what that needs: without exact alarms the change waits for the answer instead of being
+     * what that needs: without notifications the change waits for the answer instead of being
      * stored. Hiding one, and showing one that does not remind, ask for nothing.
      */
     @Test
     fun showingAMeasurementThatRemindsAsksForWhatItsReminderNeeds() {
         val bothHidden = FeatureVisibilitySettings(hiddenMeasurements = setOf(waist.id, mood.id))
         visibility = bothHidden
-        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        shadowOf(ApplicationProvider.getApplicationContext<Context>() as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        shadowOf(ApplicationProvider.getApplicationContext<Context>().getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
         compose.setContent { App() }
         click("home_settings")
 

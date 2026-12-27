@@ -83,27 +83,29 @@ internal class AndroidSubstanceCheckInGateway(
     private val applicationContext = context.applicationContext
     private val alarmManager = applicationContext.getSystemService(AlarmManager::class.java)
 
-    override fun canScheduleExact(): Boolean = canScheduleExactReminders(applicationContext)
-
     override fun schedule(at: CheckpointTime, earliestDate: LocalDate?, fallbackAlarmTime: ReminderTime, fixedBedtime: ReminderTime?): Boolean = runCatching {
         val current = now()
         val nextSystemAlarm = alarmManager.nextAlarmClock?.triggerTime
-        val instant = nextReminderOnOrAfterHabitDate(current, earliestDate) { searchFrom ->
-            nextCheckpointReminderInstant(searchFrom, at, fallbackAlarmTime, fixedBedtime, nextSystemAlarm, earliestDate ?: current.toLocalDate())
-        } ?: return false
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, instant.toEpochMilli(), alarm())
+        val nextAfter = { from: ZonedDateTime ->
+            nextReminderOnOrAfterHabitDate(from, earliestDate) { searchFrom ->
+                nextCheckpointReminderInstant(searchFrom, at, fallbackAlarmTime, fixedBedtime, nextSystemAlarm, earliestDate ?: from.toLocalDate())
+            }
+        }
+        if (isStillToRing(alarm().overdue(current), current, nextAfter)) return true
+        val instant = nextAfter(current) ?: return false
+        alarm().set(instant.toEpochMilli())
     }.isSuccess
 
     override fun cancel() {
-        alarmManager.cancel(alarm())
+        alarm().cancel()
         NotificationManagerCompat.from(applicationContext).cancel(SubstanceCheckInNotification.NotificationId)
     }
 
-    private fun alarm(): PendingIntent = PendingIntent.getBroadcast(
+    private fun alarm() = ReminderAlarm(
         applicationContext,
+        SubstanceCheckInAlarmKey,
         SubstanceCheckInRequestCode,
         Intent(applicationContext, SubstanceCheckInReceiver::class.java),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 }
 

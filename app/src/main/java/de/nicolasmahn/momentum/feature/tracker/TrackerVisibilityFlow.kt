@@ -12,7 +12,7 @@ internal data class PendingTrackerVisibility(
     val waitingFor: ReminderAccessRequirement,
 ) {
     init {
-        require(waitingFor == ReminderAccessRequirement.ExactAlarm || waitingFor == ReminderAccessRequirement.Notifications)
+        require(waitingFor == ReminderAccessRequirement.Notifications)
     }
 }
 
@@ -24,7 +24,7 @@ internal sealed interface TrackerVisibilityEffect {
     data object None : TrackerVisibilityEffect
 }
 
-/** A hidden tracker with enabled reminders becomes visible only after its alarms can arrive. */
+/** A hidden tracker with enabled reminders becomes visible only after its reminders can arrive. */
 internal class TrackerVisibilityFlow(initialPending: PendingTrackerVisibility? = null) {
     var pending: PendingTrackerVisibility? = initialPending
         private set
@@ -36,13 +36,11 @@ internal class TrackerVisibilityFlow(initialPending: PendingTrackerVisibility? =
     fun change(
         view: TrackerView,
         visible: Boolean,
-        exactAlarmAllowed: Boolean,
         notificationsAllowed: Boolean,
     ): TrackerVisibilityEffect {
         pending = null
         val requirement = reminderAccessRequirement(
             enabled = visible && view.reminders.any { it.enabled },
-            exactAlarmAllowed = exactAlarmAllowed,
             notificationsAllowed = notificationsAllowed,
         )
         if (requirement == ReminderAccessRequirement.Ready) {
@@ -53,30 +51,15 @@ internal class TrackerVisibilityFlow(initialPending: PendingTrackerVisibility? =
     }
 
     fun answer(
-        exactAlarmAllowed: Boolean,
         notificationsAllowed: Boolean,
         modules: TrackerModules,
     ): TrackerVisibilityEffect {
         val waiting = pending ?: return TrackerVisibilityEffect.None
         // Consume before calling a module so a duplicate or reentrant grant cannot repeat a write.
         pending = null
-        val granted = when (waiting.waitingFor) {
-            ReminderAccessRequirement.ExactAlarm -> exactAlarmAllowed
-            ReminderAccessRequirement.Notifications -> notificationsAllowed
-            else -> false
-        }
-        if (!granted) return TrackerVisibilityEffect.Refused(waiting.view)
+        if (!notificationsAllowed) return TrackerVisibilityEffect.Refused(waiting.view)
         val current = modules.view(waiting.view) ?: return TrackerVisibilityEffect.Unavailable(waiting.view)
         if (current.visible) return TrackerVisibilityEffect.Changed(waiting.view, stored = true)
-        val requirement = reminderAccessRequirement(
-            enabled = current.reminders.any { it.enabled },
-            exactAlarmAllowed = exactAlarmAllowed,
-            notificationsAllowed = notificationsAllowed,
-        )
-        if (requirement != ReminderAccessRequirement.Ready) {
-            pending = waiting.copy(waitingFor = requirement)
-            return TrackerVisibilityEffect.RequestAccess(requirement)
-        }
         return TrackerVisibilityEffect.Changed(current.ref, current.setVisible(true))
     }
 

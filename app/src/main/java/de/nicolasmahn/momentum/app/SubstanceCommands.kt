@@ -25,7 +25,6 @@ import java.time.LocalDate
 internal class SubstanceCommands(
     private val repository: TrackerRepository,
     private val reconcile: (AppState) -> Boolean,
-    private val exactAlarmsAllowed: () -> Boolean,
     private val refresh: () -> Unit,
     private val today: () -> LocalDate = ::currentHabitDate,
 ) {
@@ -38,7 +37,7 @@ internal class SubstanceCommands(
         }.updatedState() ?: return false
         val previous = before ?: return false
         val saved = updated.substances
-        return repository.settle(updated, needsAnAlarm = saved.checkIn.needsANewAlarmSince(previous.checkIn), reconcile, exactAlarmsAllowed, refresh) { state ->
+        return repository.settle(updated, needsAnAlarm = saved.checkIn.needsANewAlarmSince(previous.checkIn), reconcile, refresh) { state ->
             if (state.substances == saved) saveSubstanceSettings(state, previous) else state
         }
     }

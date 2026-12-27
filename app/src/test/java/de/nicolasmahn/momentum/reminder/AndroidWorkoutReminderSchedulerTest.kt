@@ -6,14 +6,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.ZonedDateTime
 
 class AndroidWorkoutReminderSchedulerTest {
     private val now = ZonedDateTime.parse("2026-09-16T17:30:00+02:00[Europe/Berlin]")
 
     @Test
-    fun disabledReminderCancelsWithoutExactAccess() {
-        val gateway = FakeAlarmGateway(exactAllowed = false)
+    fun disabledReminderCancelsItsAlarm() {
+        val gateway = FakeAlarmGateway()
 
         assertEquals(
             true,
@@ -21,22 +22,15 @@ class AndroidWorkoutReminderSchedulerTest {
                 .replace(WorkoutReminderSettings(enabled = false), DefaultActivityWeek.chosen),
         )
         assertEquals(1, gateway.cancelCalls)
-        assertEquals(emptyList<Long>(), gateway.exactTriggers)
+        assertEquals(emptyList<Long>(), gateway.triggers)
     }
 
     @Test
-    fun enabledReminderRequiresExactAccessAndSchedulesItsFixedTime() {
-        val denied = FakeAlarmGateway(exactAllowed = false)
-        assertEquals(
-            false,
-            AndroidWorkoutReminderScheduler(denied) { now }
-                .replace(WorkoutReminderSettings(enabled = true), DefaultActivityWeek.chosen),
-        )
-
-        val allowed = FakeAlarmGateway(exactAllowed = true)
+    fun enabledReminderSchedulesItsFixedTime() {
+        val gateway = FakeAlarmGateway()
         assertEquals(
             true,
-            AndroidWorkoutReminderScheduler(allowed) { now }
+            AndroidWorkoutReminderScheduler(gateway) { now }
                 .replace(WorkoutReminderSettings(enabled = true), DefaultActivityWeek.chosen),
         )
         assertEquals(
@@ -45,14 +39,14 @@ class AndroidWorkoutReminderSchedulerTest {
                     .toInstant()
                     .toEpochMilli(),
             ),
-            allowed.exactTriggers,
+            gateway.triggers,
         )
     }
 
     /** The alarm lands on the reminder's next day, skipping the days it does not come on. */
     @Test
     fun enabledReminderSchedulesTheNextOfItsDays() {
-        val gateway = FakeAlarmGateway(exactAllowed = true)
+        val gateway = FakeAlarmGateway()
 
         assertEquals(
             true,
@@ -61,7 +55,7 @@ class AndroidWorkoutReminderSchedulerTest {
         )
         assertEquals(
             listOf(ZonedDateTime.parse("2026-09-19T18:00:00+02:00[Europe/Berlin]").toInstant().toEpochMilli()),
-            gateway.exactTriggers,
+            gateway.triggers,
         )
     }
 
@@ -72,33 +66,33 @@ class AndroidWorkoutReminderSchedulerTest {
     }
 
     @Test
-    fun exactAlarmWriteFailureIsObservable() {
-        val gateway = FakeAlarmGateway(exactAllowed = true, failExactWrite = true)
+    fun alarmWriteFailureIsObservable() {
+        val gateway = FakeAlarmGateway(failWrite = true)
 
         assertEquals(
             false,
             AndroidWorkoutReminderScheduler(gateway) { now }
                 .replace(WorkoutReminderSettings(enabled = true), DefaultActivityWeek.chosen),
         )
-        assertEquals(emptyList<Long>(), gateway.exactTriggers)
+        assertEquals(emptyList<Long>(), gateway.triggers)
     }
 
     private class FakeAlarmGateway(
-        private val exactAllowed: Boolean,
-        private val failExactWrite: Boolean = false,
+        private val failWrite: Boolean = false,
     ) : WorkoutReminderAlarmGateway {
-        var cancelCalls = 0
-        val exactTriggers = mutableListOf<Long>()
+        override fun overdue(now: ZonedDateTime): Instant? = null
 
-        override fun canScheduleExact(): Boolean = exactAllowed
+        var cancelCalls = 0
+        val triggers = mutableListOf<Long>()
+
 
         override fun cancel() {
             cancelCalls += 1
         }
 
-        override fun setExact(triggerAtMillis: Long) {
-            if (failExactWrite) error("AlarmManager rejected the alarm")
-            exactTriggers += triggerAtMillis
+        override fun setAlarm(triggerAtMillis: Long) {
+            if (failWrite) error("AlarmManager rejected the alarm")
+            triggers += triggerAtMillis
         }
     }
 }

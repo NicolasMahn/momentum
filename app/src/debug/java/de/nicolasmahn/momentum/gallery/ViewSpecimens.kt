@@ -694,7 +694,7 @@ private fun FeatureSettingsPageSpecimen() {
             draft = draft,
             settings = stored,
             colors = logActivityPresentation().colors,
-            onSave = { draft.save(stored, exactAlarmAllowed = true, notificationsAllowed = true) { updated -> stored = updated; true } },
+            onSave = { draft.save(stored, notificationsAllowed = true) { updated -> stored = updated; true } },
             reminder = { SpecimenReminderRow(draft.enabledIn(stored), draft::remind) },
             // The specimen is its own page: nothing asks it to leave.
             leaveRequested = false,
@@ -1028,7 +1028,6 @@ internal fun <C : ViewLook, E, D : ConfigurationDraft<C, E>> BuiltInViewPageSpec
         page(save, reminders) {
             save.save(
                 settings = reminders,
-                exactAlarmAllowed = true,
                 notificationsAllowed = true,
                 storeConfiguration = { edits -> configuration = configuration.applying(edits, today); true },
                 storeReminder = { updated -> reminders = updated; true },

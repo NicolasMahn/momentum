@@ -626,7 +626,6 @@ class ActivityPartsTest {
             onSave = {
                 save.save(
                     settings = ReminderSettings(),
-                    exactAlarmAllowed = true,
                     notificationsAllowed = true,
                     storeConfiguration = { edits -> stored = stored.applyingEdits(edits, today); true },
                     storeReminder = { true },

@@ -22,7 +22,6 @@ import java.time.LocalDate
 internal class ActivityCommands(
     private val repository: TrackerRepository,
     private val reconcile: (AppState) -> Boolean,
-    private val exactAlarmsAllowed: () -> Boolean,
     private val refresh: () -> Unit,
     private val reminderOn: () -> Boolean,
     private val today: () -> LocalDate = ::currentHabitDate,
@@ -37,7 +36,7 @@ internal class ActivityCommands(
         val previous = requireNotNull(before)
         val saved = updated.activity
         return when {
-            repository.settle(updated, needsAnAlarm = updated.activityDays() != previous.activityDays() && reminderOn(), reconcile, exactAlarmsAllowed, refresh) { state ->
+            repository.settle(updated, needsAnAlarm = updated.activityDays() != previous.activityDays() && reminderOn(), reconcile, refresh) { state ->
                 if (state.activity == saved) state.copy(activity = previous.activity) else state
             } -> ViewWrite.Stored
             repository.load().activity == saved -> ViewWrite.StoredWithoutAlarm

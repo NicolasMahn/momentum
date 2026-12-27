@@ -1,5 +1,8 @@
 package de.nicolasmahn.momentum.app
 
+import android.app.NotificationManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,9 +55,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowAlarmManager
 import java.time.LocalTime
 
 /**
@@ -188,7 +191,7 @@ class MadeTimeSettingsTest {
 
     @Test
     fun aReminderWithoutAccessIsOptionalAndCannotSilentlyBreakCreate() {
-        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        shadowOf(ApplicationProvider.getApplicationContext<Context>().getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
         compose.setContent { App() }
         openSetup()
         type("time_setup_name", "Piano")
@@ -244,8 +247,6 @@ class MadeTimeSettingsTest {
      */
     @Test
     fun thePageChangesTheViewOverOneSave() {
-        // Exact alarms allowed, the reminder switched on is stored with the rest of the Save.
-        ShadowAlarmManager.setCanScheduleExactAlarms(true)
         state = withPiano()
         compose.setContent { App() }
         click("home_settings")

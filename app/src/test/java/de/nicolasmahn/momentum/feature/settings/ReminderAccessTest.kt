@@ -11,20 +11,11 @@ import org.junit.Test
 
 class ReminderAccessTest {
     @Test
-    fun enablingRequestsExactAccessBeforeNotificationPermission() {
-        assertEquals(
-            ReminderAccessRequirement.ExactAlarm,
-            reminderAccessRequirement(
-                enabled = true,
-                exactAlarmAllowed = false,
-                notificationsAllowed = false,
-            ),
-        )
+    fun enablingRequestsNotificationPermission() {
         assertEquals(
             ReminderAccessRequirement.Notifications,
             reminderAccessRequirement(
                 enabled = true,
-                exactAlarmAllowed = true,
                 notificationsAllowed = false,
             ),
         )
@@ -32,7 +23,6 @@ class ReminderAccessTest {
             ReminderAccessRequirement.Ready,
             reminderAccessRequirement(
                 enabled = true,
-                exactAlarmAllowed = true,
                 notificationsAllowed = true,
             ),
         )
@@ -44,7 +34,6 @@ class ReminderAccessTest {
             ReminderAccessRequirement.Ready,
             reminderAccessRequirement(
                 enabled = false,
-                exactAlarmAllowed = false,
                 notificationsAllowed = false,
             ),
         )
@@ -54,26 +43,12 @@ class ReminderAccessTest {
     fun denialStopsWithoutReachingPersistence() {
         assertEquals(
             ReminderAccessRequirement.Stop,
-            reminderAccessAfterExactAlarm(
-                granted = false,
-                notificationsAllowed = true,
-            ),
-        )
-        assertEquals(
-            ReminderAccessRequirement.Stop,
             reminderAccessAfterNotifications(granted = false),
         )
     }
 
     @Test
-    fun exactGrantContinuesToNotificationBeforeReady() {
-        assertEquals(
-            ReminderAccessRequirement.Notifications,
-            reminderAccessAfterExactAlarm(
-                granted = true,
-                notificationsAllowed = false,
-            ),
-        )
+    fun aGrantIsReady() {
         assertEquals(
             ReminderAccessRequirement.Ready,
             reminderAccessAfterNotifications(granted = true),
@@ -86,27 +61,17 @@ class ReminderAccessTest {
             ReminderDependency.Hidden,
             reminderDependency(
                 featureVisible = false,
-                exactAlarmAllowed = false,
                 notificationsAllowed = false,
             ),
         )
     }
 
     @Test
-    fun aVisibleFeatureNamesTheAccessItIsAskedForFirst() {
-        assertEquals(
-            ReminderDependency.PreciseTiming,
-            reminderDependency(
-                featureVisible = true,
-                exactAlarmAllowed = false,
-                notificationsAllowed = false,
-            ),
-        )
+    fun aVisibleFeatureNamesTheAccessItNeeds() {
         assertEquals(
             ReminderDependency.Notifications,
             reminderDependency(
                 featureVisible = true,
-                exactAlarmAllowed = true,
                 notificationsAllowed = false,
             ),
         )
@@ -114,7 +79,6 @@ class ReminderAccessTest {
             ReminderDependency.Ready,
             reminderDependency(
                 featureVisible = true,
-                exactAlarmAllowed = true,
                 notificationsAllowed = true,
             ),
         )
