@@ -25,7 +25,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performTextReplacement
@@ -1268,7 +1267,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("gym_plan_c").performScrollTo().performClick()
-        composeRule.onNodeWithText("Overhead Press").assertIsDisplayed()
+        composeRule.onNodeWithText("Barbell Deadlift").assertIsDisplayed()
     }
 
     @Test
@@ -1852,10 +1851,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("activity_choice_gym").performScrollTo().performClick()
         composeRule.onNodeWithTag("activity_selected_day").performScrollTo().assertTextEquals(dayName(pastDate))
         composeRule.onNodeWithTag("gym_plan_a").performScrollTo().performClick()
-        val reps = composeRule.onNodeWithTag("workout_bench_press_reps_0")
-        reps.performScrollTo()
-        reps.performTextReplacement("8")
-        reps.performImeAction()
+        composeRule.onNodeWithTag("workout_exercise_done").performScrollTo().performClick()
 
         composeRule.runOnIdle {
             assertEquals(listOf(pastDate), savedState.sessions.map { it.dateKey }.distinct())
