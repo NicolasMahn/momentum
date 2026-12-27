@@ -46,9 +46,9 @@
     <string name="setup_more">Track something else</string>
     <string name="setup_home">Go to Home</string>
     <string name="setup_ask_notifications_title">Can Mo remind you?</string>
-    <string name="setup_ask_notifications_reason">He nudges you when something is still open. He needs notifications for that.</string>
+    <string name="setup_ask_notifications_reason">He can nudge you when something still needs doing. He needs notifications for that.</string>
     <string name="setup_ask_alarms_title">One more permission</string>
-    <string name="setup_ask_alarms_reason">Without “Alarms &amp; reminders” nothing arrives. Switch it on on the next screen.</string>
+    <string name="setup_ask_alarms_reason">On the next screen, turn on “Alarms &amp; reminders” so Mo can remind you.</string>
     <string name="setup_ask_alarms_allow">Allow reminders</string>
     <string name="setup_ask_later">Not now</string>
 </resources>

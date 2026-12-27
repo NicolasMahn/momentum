@@ -80,16 +80,18 @@ internal fun ReminderAccessAsk(onAccessGranted: () -> Unit, onAnswered: () -> Un
         onAnswered()
     }
 
-    val systemSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { step = currentStep() }
+    // Coming back from the phone's settings with the switch still off is an answer too.
+    val systemSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val left = currentStep()
+        if (left == step) onAnswered() else step = left
+    }
     fun openNotificationSettings() {
         error = if (runCatching { systemSettings.launch(appNotificationSettingsIntent(context)) }.isSuccess) null
             else R.string.settings_error_open_notifications
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        step = currentStep()
-        if (notificationAccessFollowUp(granted, canAskForNotificationsAgain(context)) == NotificationAccessAction.OpenSystemSettings) {
-            openNotificationSettings()
-        }
+        // Android reports a dismissed dialog like one it never showed, so neither leads on into its settings.
+        if (granted) step = currentStep() else onAnswered()
     }
 
     step?.let { asked ->

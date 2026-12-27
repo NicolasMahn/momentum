@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.app
 
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
@@ -51,6 +52,7 @@ import de.nicolasmahn.momentum.persistence.PreferencesTrackerRepository
 import de.nicolasmahn.momentum.reminder.ReminderRescheduleReceiver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -123,6 +125,33 @@ class NewInstallationStartTest {
         phoneAllows(notifications = false, alarms = false)
         FirstStartLocal(context).answer()
         ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            compose.onNodeWithTag("home_settings").assertExists()
+        }
+    }
+
+    @Test
+    fun dismissingThePhonesDialogLeadsHome() = assertAnswerLeadsHome(notifications = false) { activity ->
+        val asked = requireNotNull(shadowOf(activity).lastRequestedPermission)
+        // The phone's dialog is itself the first activity started.
+        shadowOf(activity).nextStartedActivityForResult
+        activity.activityResultRegistry.dispatchResult(asked.requestCode, false)
+        assertNull(shadowOf(activity).nextStartedActivityForResult)
+    }
+
+    @Test
+    fun returningWithAlarmsStillOffLeadsHome() = assertAnswerLeadsHome(notifications = true) { activity ->
+        val opened = requireNotNull(shadowOf(activity).nextStartedActivityForResult)
+        activity.activityResultRegistry.dispatchResult(opened.requestCode, Activity.RESULT_CANCELED, null)
+    }
+
+    private fun assertAnswerLeadsHome(notifications: Boolean, answer: (MainActivity) -> Unit) {
+        phoneAllows(notifications = notifications, alarms = false)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            click("example_Jonas")
+            click("example_create")
+            click("reminder_access_allow")
+            scenario.onActivity(answer)
             compose.waitForIdle()
             compose.onNodeWithTag("home_settings").assertExists()
         }
