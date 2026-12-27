@@ -258,7 +258,8 @@ private fun ExercisePage(
     val locale = currentLocale()
     val symbol = stringResource(unit.symbol)
     val plan = exercise.configured
-    var open by remember { mutableIntStateOf(0) }
+    // A weight never chosen is the one number that has to be, so it is the first asked for.
+    var open by remember { mutableIntStateOf(if (draft.lacksWeight(exercise.weighted)) WeightColumn else 0) }
 
     @Composable
     fun inUnit(kg: Double) = stringResource(R.string.activity_gym_weight, formatMetricNumber(kg, locale), symbol)

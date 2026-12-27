@@ -191,6 +191,7 @@ class WorkoutEditorTest {
     @Test
     fun anExerciseWithoutAFirstWeightAsksForItAndZeroIsAWeight() {
         show(exercises = listOf(hang.copy(weight = ExerciseWeight(null, 2.5))))
+        assertEquals(true, compose.onNodeWithTag("workout_ex_hang_weight").fetchSemanticsNode().config[SemanticsProperties.Selected])
         click("workout_exercise_done")
         assertEquals(0, writes)
         compose.onNodeWithTag("workout_error").assertExists()
