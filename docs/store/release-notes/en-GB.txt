@@ -1,3 +1,5 @@
+Workouts: one exercise per screen, weight and reps on wheels.
+
 Statistics is now a list: tap a view for its page. New: runs, gym exercises, Substances.
 
 Runs and workouts compare with the last.
@@ -9,5 +11,3 @@ Weight: pick the trend and see where it leads. On holiday, Zz can skip a day.
 Substance goals count on the recorded day. Logging yesterday checks Substances off on Home.
 
 Mo’s animations are clearer, his feet behave. Bad teeth only if brushing is late.
-
-Questions: each answer can have its own colour.

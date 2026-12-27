@@ -109,7 +109,8 @@ Mo's game has its own objects. They keep one name in every language, like a bran
 | phone | Handy | |
 | workout | Training | |
 | gym | Gym | |
-| set | Satz, plural Sätze | |
+| set | Satz, plural Sätze | A workout shows one exercise at a time as a table: kg, then the sets 1, 2, 3, one wheel each. The column headers are the numbers alone; TalkBack hears "Set 2", "Satz 2". "–" on a set's wheel is a set that was not done, "Not done", "Nicht gemacht", and is not recorded. |
+| Finished (an exercise) | Fertig | Records the exercise as its table shows it and opens the next one; after the last one, the list of the workout's exercises. Leaving the workout is what ends it: there is no "Training beenden". |
 | reflection (Eating) | Rückblick | Eating's look back at a day. |
 | about today, about yesterday (a checklist) | für heute, für gestern | Which day a checklist's items are about; one about yesterday is ticked the morning after. |
 | only log misses (an item) | nur Verpasstes eintragen | An item kept unless marked missed, chosen per item on a checklist's Streak tab, in the fold "Advanced", "Erweitert", which is closed until opened and pops out as an item's "Wann es fällig ist" does; beside "Advanced" stand the checked items, "Only misses: Brush", "Nur Verpasstes: Brush", and nothing while none is checked. Open, the group wears this name and says first what it is for: "For things you almost always do. A checked item counts as done without a tick. You only mark it when you missed it.", "Für Dinge, die du fast immer tust. Ein ausgewählter Punkt zählt als erledigt, ohne dass du ihn abhakst. Du trägst ihn nur ein, wenn du ihn verpasst hast." An item's summary on the Items tab says "Nur Verpasstes". |
@@ -128,9 +129,9 @@ Mo's game has its own objects. They keep one name in every language, like a bran
 | routine day | Tag | A day of a routine with its exercises, a row on its activity's page and a page of its own: "Tag A", "Tag hinzufügen", "Tag A entfernen", "Eine Routine behält mindestens einen Tag."; the screen's picker and a session say "Gym · Tag A" with the activity's name, and the reminder says the one next in turn: "Tag B ist als Nächstes dran." |
 | exercise | Übung | One exercise of a routine day: "Übung hinzufügen", "Ein Tag behält mindestens eine Übung." An exercise may have no weight, "Mit Gewicht" ("With weight") unchecked in its fold; then it has no kg fields and its sets are reps alone. |
 | target (of an exercise) | Vorgabe | The fold under an exercise that holds its sets, reps and weight, its row reading "Vorgabe" and then the numbers. Never "Plan". |
-| reps | Wdh. | Wiederholungen, shortened wherever a field or a fold holds them: "8–10 Wdh.", "Wdh. von", "Wdh. bis", "Start-Wdh.", and where reps stand without a weight: "Zuletzt im Schnitt 6 Wdh." ("Last avg 6 reps"). |
-| starting set (of an exercise) | Startgewicht, Start-Wdh. | The weight and reps a session starts with until a set has been recorded, for example "Start 22,5 kg × 10". For a weighted exercise, leaving Startgewicht empty asks for the first weight during training. Entering 0 kg means bodyweight. |
-| step (of an exercise's − and + buttons) | Schrittweite | What the − and + buttons of a set add and take, "Schrittweite von − und +" as a measurement's, set in the workout, never in the plan; a new exercise's is 2.5 kg. |
+| reps | Wdh. | Wiederholungen, shortened wherever a field or a fold holds them: "8–10 Wdh.", "Wdh. von", "Wdh. bis", "Start-Wdh.", and on the button that edits them in a workout. |
+| starting set (of an exercise) | Startgewicht, Start-Wdh. | The weight and reps a session starts with until a set has been recorded, suggested on its wheels. For a weighted exercise, leaving Startgewicht empty leaves the kg wheel on "–", which asks for the weight before the exercise is recorded. Entering 0 kg means bodyweight. |
+| step (of an exercise's weight) | Schrittweite | How far apart the numbers on the kg wheel are, "± 2,5 kg" on the button that changes it, set in the workout; a new exercise's is 2.5 kg. |
 
 ## Substances
 

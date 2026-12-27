@@ -123,7 +123,6 @@ private fun RoutineOnScreenSpecimen(initial: AppState, activityId: String) {
         ActivityLogScreen(
             state = state,
             onStateChange = { state = it; true },
-            onEmptyWorkoutFinished = {},
             onOpenWorkout = { _, _ -> },
             onOpenRoute = { _, _ -> },
             todayKey = FixtureTodayKey,
@@ -133,7 +132,7 @@ private fun RoutineOnScreenSpecimen(initial: AppState, activityId: String) {
     }
 }
 
-/** Bouldering's day today, nothing recorded yet: the campus board's rows read reps alone under its last average, the hangboard's keep their kg field. */
+/** Bouldering's day today, nothing recorded yet: the campus board's table holds reps alone, the hangboard's a kg column too. */
 @Composable
 private fun WeightlessEditorSpecimen() {
     var state by remember { mutableStateOf(boulderingRoutineState()) }
@@ -142,11 +141,10 @@ private fun WeightlessEditorSpecimen() {
         activity = requireNotNull(state.activityRules.activity(BoulderingActivityId)),
         selectedDay = "day_boulder",
         dateKey = FixtureTodayKey,
-        durationMinutes = null,
-        durationIsValid = true,
         state = state,
         onStateChange = { state = it; true },
-        onFinished = {},
+        onUnsavedChange = {},
+        onTitleChange = {},
     )
 }
 
@@ -216,11 +214,10 @@ private fun RecordedSessionEditorSpecimen() {
         activity = requireNotNull(state.activityRules.activity(GymActivityId)),
         selectedDay = "A",
         dateKey = FixtureTodayKey,
-        durationMinutes = null,
-        durationIsValid = true,
         state = state,
         onStateChange = { state = it; true },
-        onFinished = {},
+        onUnsavedChange = {},
+        onTitleChange = {},
     )
 }
 

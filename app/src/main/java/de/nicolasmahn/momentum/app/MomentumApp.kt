@@ -103,7 +103,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -173,6 +172,7 @@ import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.applyingSubstanceEdits
 import de.nicolasmahn.momentum.feature.questions.QuestionsDayChange
 import de.nicolasmahn.momentum.feature.logactivity.ActivityLogScreen
+import de.nicolasmahn.momentum.feature.logactivity.WorkoutHeading
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordingBanner
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordingPage
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
@@ -380,6 +380,7 @@ internal fun MomentumApp(
     var createdPageKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedActivityId by rememberSaveable { mutableStateOf<String?>(null) }
     val recordingPage = remember { RecordingPage() }
+    val workoutHeading = remember { WorkoutHeading() }
     var requestedChecklistDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedSubstanceDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedLoggedDateKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -393,7 +394,6 @@ internal fun MomentumApp(
     val statisticsPlaces = rememberSaveableStateHolder()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-    val resources = LocalResources.current
     val motionEnabled = platformAnimationsEnabled()
     // The one place the live day is collected. Every screen receives it as a plain string, so a
     // screen left open for days follows the day without owning a clock of its own.
@@ -1079,14 +1079,16 @@ internal fun MomentumApp(
                         // The arrow is the system's back, so a page that guards unsaved work meets
                         // both the same way; without a dispatcher, as in a preview, it goes back itself.
                         val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                        // A workout has the screen to itself, header included: it is called what is being done.
+                        val workout = workoutHeading.shown.takeIf { selectedScreen == AppDestination.Activity }
                         val narrowPane = pinnedPane != null && pinnedPane.trailingSize < 360.dp
                         TopNavigation(
                             compact = sidebar || narrowPane,
-                            screenLabel = pageActivity?.first ?: shownTracker?.label ?: trackerCreation?.pageTitle?.resolve() ?: shownActivity?.label ?: shownSubstances?.viewLabel()?.resolve() ?: (pageFeature?.titleRes ?: pageTitle ?: selectedScreen.label).let { stringResource(it) },
+                            screenLabel = workout?.title ?: pageActivity?.first ?: shownTracker?.label ?: trackerCreation?.pageTitle?.resolve() ?: shownActivity?.label ?: shownSubstances?.viewLabel()?.resolve() ?: (pageFeature?.titleRes ?: pageTitle ?: selectedScreen.label).let { stringResource(it) },
                             identity = pageActivity?.second
                                 ?: shownTracker?.identity()
                                 ?: trackerCreation?.icon?.let { selectedScreen.viewIdentity().copy(icon = it) }
-                                ?: shownActivity?.presentation()
+                                ?: shownActivity?.presentation()?.let { if (workout != null) it.copy(icon = workout.icon) else it }
                                 ?: shownSubstances?.viewIdentity()
                                 ?: pageFeature?.destination?.viewIdentity()
                                 ?: selectedScreen.viewIdentity(),
@@ -1094,7 +1096,7 @@ internal fun MomentumApp(
                                 IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.testTag("settings_search")) {
                                     Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search))
                                 }
-                            }) else standingRef?.takeIf { bank != null || restDays != null || mood.canQuiet(it) }?.let { ref ->
+                            }) else standingRef?.takeIf { workout == null }?.takeIf { bank != null || restDays != null || mood.canQuiet(it) }?.let { ref ->
                                 {
                                     val command = reservationCommand(ref)
                                     MoTaskStanding(
@@ -1192,8 +1194,8 @@ internal fun MomentumApp(
                             onInitialDateConsumed = { requestedActivityDateKey = null },
                             onOpenRoute = { entryId, justFinished -> openStatistics(StatisticsPage.Recording(entryId, justFinished)) },
                             recordingPage = recordingPage,
+                            workoutHeading = workoutHeading,
                             onOpenWorkout = { sessionId, justFinished -> openStatistics(StatisticsPage.Workout(sessionId, justFinished)) },
-                            onEmptyWorkoutFinished = { coroutineScope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.app_workout_finished)) } },
                         )
 
                         AppDestination.Tracker -> openTracker?.let { view ->

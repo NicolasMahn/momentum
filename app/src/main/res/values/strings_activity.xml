@@ -27,7 +27,6 @@
     <string name="activity_duration_label">Duration in minutes (optional)</string>
     <!-- Short enough to fit the label line it borrows inside the duration field. -->
     <string name="activity_duration_invalid">Enter minutes as a whole number above 0</string>
-    <string name="activity_change_plan">Change day</string>
     <string name="activity_save">Save activity</string>
     <string name="activity_saved">Saved</string>
     <string name="activity_save_failed">Couldn\'t save the activity. Try again.</string>
@@ -53,12 +52,6 @@
     <string name="activity_gym_plan_more">+%d more</string>
     <!-- Marks the gym day next in turn on the picker. -->
     <string name="activity_gym_plan_next">Next</string>
-    <!-- Sets filled out of the exercise's sets, for example "2/3". -->
-    <string name="activity_gym_progress">%1$d/%2$d</string>
-    <!-- %s: the last workout's average set, for example "25 kg × 10", or "6 reps" where no set recorded a weight. -->
-    <string name="activity_gym_last_average">Last avg %s</string>
-    <!-- %s: the plan's starting set, shown until a session of the exercise was recorded. -->
-    <string name="activity_gym_start_set">Start %s</string>
     <!-- %s: reps without a weight, for example "6" or "6.5", as the average or the starting set above. -->
     <plurals name="activity_gym_reps">
         <item quantity="one">%s rep</item>
@@ -66,25 +59,31 @@
     </plurals>
     <!-- Under an exercise a recorded session holds that the plan does not know. -->
     <string name="activity_gym_exercise_not_in_plan">Not in the plan</string>
-    <string name="activity_gym_increase_weight">Increase weight</string>
-    <string name="activity_gym_preset_last">Last</string>
-    <string name="activity_gym_preset_last_description">Use last workout</string>
+    <!-- The button that records the exercise as its table shows it, and closes what edits its plan. -->
+    <string name="activity_gym_finished">Finished</string>
+    <string name="activity_gym_weight_missing">Choose a weight first.</string>
+    <string name="activity_gym_save_failed">Couldn\'t save this exercise. Try again.</string>
+    <!-- What TalkBack calls the column of the table under "kg". -->
+    <string name="activity_gym_weight_column">Weight</string>
+    <!-- What TalkBack says for the dash of a set. -->
+    <string name="activity_gym_set_left_out">Not done</string>
+    <!-- What TalkBack says before the step or the rep range on the two edit buttons. -->
+    <string name="activity_gym_edit_weight">Edit weight</string>
+    <string name="activity_gym_edit_reps">Edit sets and reps</string>
+    <!-- %s: the unit, for example "kg". -->
+    <string name="activity_gym_weight_in">Weight (%s)</string>
+    <string name="activity_gym_step_in">Step (%s)</string>
+    <string name="activity_gym_weight_invalid">Enter a number</string>
+    <string name="activity_gym_set_number">Set %d</string>
+    <!-- How far apart the numbers on the weight's wheel are, for example "± 2.5". -->
+    <string name="activity_gym_step">± %s</string>
+    <!-- What TalkBack says for that button. -->
+    <string name="activity_gym_increase_weight">Increase weight to %s</string>
     <!-- %s: the step in kilograms, for example "2.5". -->
     <!-- %1$s: a weight's number; %2$s: its unit, "kg" or "lb" as Activity's settings say. -->
     <string name="activity_gym_weight">%1$s %2$s</string>
-    <string name="activity_gym_weight_down">Take %1$s %2$s off every set</string>
-    <string name="activity_gym_weight_up">Add %1$s %2$s to every set</string>
     <string name="activity_gym_weight_field">kg</string>
     <string name="activity_gym_weight_field_lb">lb</string>
-    <string name="activity_gym_reps_field">reps</string>
-    <string name="activity_gym_save_set_failed">Couldn\'t save this set. Try again.</string>
-    <string name="activity_gym_save_sets_failed">Couldn\'t save these sets. Try again.</string>
-    <string name="activity_gym_weight_change_failed">Couldn\'t save this weight change. Try again.</string>
-    <string name="activity_gym_finish">Finish workout</string>
-    <string name="activity_gym_finish_duration_invalid">Enter duration as a positive whole number of minutes.</string>
-    <string name="activity_gym_finish_invalid_set">Check the started sets before finishing.</string>
-    <string name="activity_gym_finish_no_sets">Complete at least one set to finish.</string>
-    <string name="activity_gym_finish_failed">Couldn\'t finish the workout. Your draft is still here.</string>
 
     <!-- A set's load. BW is bodyweight: nothing on the bar. -->
     <string name="activity_gym_load_bodyweight">BW</string>

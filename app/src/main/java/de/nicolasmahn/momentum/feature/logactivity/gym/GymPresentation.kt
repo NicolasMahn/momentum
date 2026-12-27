@@ -9,18 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import de.nicolasmahn.momentum.core.ui.theme.MomentumReward
-
-internal data class GymActionAccent(
-    val containerColor: Color,
-    val contentColor: Color,
-)
-
-/** Adding weight is a reward, so the badge takes the same gold pair as a completed action. */
-internal val IncreaseWeightAccent = GymActionAccent(
-    containerColor = MomentumReward.face,
-    contentColor = MomentumReward.ink,
-)
 
 /** A short fact on a pill, in the colors of what it belongs to: a day's place, an exercise's progress, a reward. */
 @Composable

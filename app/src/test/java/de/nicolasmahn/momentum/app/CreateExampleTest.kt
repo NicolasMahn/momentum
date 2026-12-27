@@ -15,7 +15,6 @@ import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
 import de.nicolasmahn.momentum.feature.logactivity.gym.createDraft
 import de.nicolasmahn.momentum.feature.logactivity.gym.sessionExercises
-import de.nicolasmahn.momentum.feature.logactivity.gym.toLoggedSetOrNull
 import de.nicolasmahn.momentum.feature.settings.Example
 import de.nicolasmahn.momentum.domain.reminder.ReminderSettings
 import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
@@ -39,7 +38,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.LocalDate
 import java.time.LocalTime
-import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 class CreateExampleTest {
@@ -122,11 +120,10 @@ class CreateExampleTest {
         val day = requireNotNull(gym.nextRoutineDay(state.sessions))
         val key = today.toString()
         val exercises = state.sessionExercises(gym, day, key)
-        val rows = createDraft(gym, day, exercises, state, key, Locale.ENGLISH).setsByExercise
-        val bench = rows.getValue(day.exercises.first().id).first()
-        assertEquals("", bench.weightText)
-        assertNull(bench.copy(repsText = "8").toLoggedSetOrNull())
-        assertEquals(LoggedSet(0.0, 8.0), bench.copy(repsText = "8", weightText = "0").toLoggedSetOrNull())
+        val bench = createDraft(gym, day, exercises, state, key).getValue(day.exercises.first().id)
+        assertNull(bench.weightKg)
+        assertTrue(bench.lacksWeight(weighted = true))
+        assertEquals(LoggedSet(0.0, 8.0), bench.withWeight(0.0).withReps(0, 8.0).doneSets.first())
     }
 
     @Test

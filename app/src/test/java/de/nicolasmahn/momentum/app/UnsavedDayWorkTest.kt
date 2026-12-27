@@ -168,9 +168,30 @@ class UnsavedDayWorkTest {
         assertEquals(stored, state)
     }
 
-    /** An open routine day's minutes are stored only by Finish, so Back asks before it closes the day. */
+    /** A workout's numbers count once its exercise is recorded, so Back asks before it leaves with some that were not. */
     @Test
-    fun backAsksBeforeAnOpenRoutineDaysChangedMinutesAreLost() {
+    fun backAsksBeforeAnExercisesChangedNumbersAreLost() {
+        setApp()
+        click("home_log_activity")
+        click("activity_choice_custom")
+        click("activity_other_act_yoga")
+        click("gym_plan_day_flow")
+        click("workout_open_ex_sun")
+        compose.onNodeWithTag("workout_ex_sun_reps_0").performSemanticsAction(SemanticsActions.SetProgress) { it(9f) }
+        compose.waitForIdle()
+        systemBack()
+        systemBack()
+        click("activity_discard_stay")
+        compose.onNodeWithTag("workout_overview").assertExists()
+        systemBack()
+        click("activity_discard_confirm")
+        compose.onNodeWithTag("gym_plan_day_flow").assertExists()
+        assertEquals(stored, state)
+    }
+
+    /** The minutes of a recorded workout are stored as they are typed, so there is nothing to ask about. */
+    @Test
+    fun aRecordedWorkoutsMinutesAreStoredAsTheyAreTyped() {
         setApp()
         click("home_log_activity")
         click("activity_choice_custom")
@@ -178,12 +199,9 @@ class UnsavedDayWorkTest {
         click("gym_plan_day_flow")
         compose.onNodeWithTag("activity_duration").performTextReplacement("35")
         compose.waitForIdle()
+        assertEquals(35, state.sessions.single().durationMinutes)
         systemBack()
-        click("activity_discard_stay")
-        compose.onNodeWithTag("gym_change_plan").assertExists()
-        systemBack()
-        click("activity_discard_confirm")
-        compose.onNodeWithTag("gym_plan_day_flow").assertExists()
-        assertEquals(stored, state)
+        compose.onNodeWithTag("activity_discard").assertDoesNotExist()
+        compose.onNodeWithTag("workout_page").assertExists()
     }
 }

@@ -7,16 +7,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
@@ -38,17 +38,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 
-/**
- * The editor on an exercise done without a weight, beside one done with: what its rows show and
- * what its presets write, and what Finish leaves alone. The real editor over a routine held here.
- */
+/** A workout taken one exercise at a time: what its table suggests, when it is stored, and what it leaves alone. The real editor over a routine held here. */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h1600dp-xhdpi")
+@Config(qualifiers = "w411dp-h891dp-xhdpi")
 class WorkoutEditorTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val campus = RoutineExercise("ex_campus", "Campus board", 3, 5..8, weight = null, startReps = 6)
     private val hang = RoutineExercise("ex_hang", "Hangboard", 3, 5..8, ExerciseWeight(20.0, 2.5), startReps = 6)
@@ -57,7 +53,9 @@ class WorkoutEditorTest {
 
     private var state by mutableStateOf(AppState())
     private var writes = 0
-    private var finishedWith: String? = null
+    private var stores = true
+    private var title = ""
+    private var unsaved = false
 
     private fun show(sessions: List<WorkoutSession> = emptyList(), exercises: List<RoutineExercise> = session.exercises) {
         val sport = bouldering.copy(routine = Routine(listOf(session.copy(exercises = exercises))))
@@ -73,291 +71,257 @@ class WorkoutEditorTest {
                         activity = sport,
                         selectedDay = session.id,
                         dateKey = Today,
-                        durationMinutes = null,
-                        durationIsValid = true,
                         state = state,
-                        onStateChange = { state = it; writes += 1; true },
-                        onFinished = { finishedWith = it },
+                        onStateChange = { if (stores && it != state) { state = it; writes += 1 }; stores },
+                        onUnsavedChange = { unsaved = it },
+                        onTitleChange = { title = it },
                     )
                 }
             }
         }
+        compose.waitForIdle()
     }
 
+    /** A tap by someone who looked at the page first: the filled button rests for a moment after each use. */
     private fun click(tag: String) {
+        compose.mainClock.advanceTimeBy(1_000)
+        tapAtOnce(tag)
+    }
+
+    private fun tapAtOnce(tag: String) {
         compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }
 
-    private fun type(tag: String, text: String) {
-        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(text)) }
+    private fun back() {
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
     }
 
-    private fun input(tag: String): String = compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+    /** Turns a column to [number], as TalkBack does. */
+    private fun turn(tag: String, number: Double) {
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(number.toFloat()) }
+        compose.waitForIdle()
+    }
 
-    /** Finishing hands over the workout it stored, whose page opens next. */
-    private fun assertFinishedWith(sets: Int) {
-        val workout = state.sessions.single()
-        assertEquals(workout.id, finishedWith)
-        assertEquals(sets, workout.totalLoggedSets)
+    private fun shown(tag: String): String? = compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+
+    private fun type(tag: String, text: String) {
+        compose.onNodeWithTag(tag).performTextReplacement(text)
+        compose.waitForIdle()
     }
 
     private fun storedSets(exerciseId: String): List<LoggedSet> =
         state.sessionFor(bouldering, session, Today)?.exerciseLogs?.first { it.exerciseId == exerciseId }?.sets.orEmpty()
 
-    @Test
-    fun lastNeedsAWeightForAWeightedExerciseAndZeroIsAWeight() {
-        val blank = hang.copy(weight = ExerciseWeight(null, 2.5))
-        val bodyweight = campus.copy(weight = ExerciseWeight(0.0, 2.5))
-        show(exercises = listOf(blank, bodyweight))
+    private fun workout(dateKey: String, exerciseId: String, vararg sets: LoggedSet) = WorkoutSession(
+        id = "$dateKey-day_s", activityId = BoulderingActivityId, day = session.id, dateKey = dateKey, timestampMillis = 1L,
+        exerciseLogs = listOf(ExerciseLog(exerciseId, exerciseId, sets.toList())),
+    )
 
-        compose.onNodeWithTag("workout_ex_hang_use_last").assertDoesNotExist()
-        assertEquals("", input("workout_ex_hang_weight_0"))
-        click("workout_ex_campus_use_last")
-        assertEquals(List(3) { LoggedSet(0.0, 6.0) }, storedSets("ex_campus"))
+    /** What the table suggests is no record. One tap records an exercise as it shows and goes on, and ends on the list. */
+    @Test
+    fun oneTapRecordsAnExerciseAndGoesOnToTheNext() {
+        show(listOf(workout("2026-10-07", "ex_hang", LoggedSet(25.0, 8.0), LoggedSet(25.0, 7.0), LoggedSet(25.0, 6.0))))
+        assertEquals("Campus board", title)
+        compose.onNodeWithTag("workout_ex_campus_weight").assertDoesNotExist()
+        assertEquals(0, writes)
+        click("workout_exercise_done")
+        assertEquals(List(3) { LoggedSet(null, 6.0) }, storedSets("ex_campus"))
+
+        assertEquals("Hangboard", title)
+        assertEquals("25 kg", shown("workout_ex_hang_weight"))
+        turn("workout_ex_hang_weight", 27.5)
+        turn("workout_ex_hang_reps_2", 5.0)
+        assertTrue(unsaved)
+        click("workout_exercise_done")
+        assertEquals(listOf(LoggedSet(27.5, 8.0), LoggedSet(27.5, 7.0), LoggedSet(27.5, 5.0)), storedSets("ex_hang"))
+        assertEquals(2, writes)
+        assertEquals(false, unsaved)
+        compose.onNodeWithTag("workout_overview").assertExists()
+        assertEquals("Session", title)
     }
 
-    /** Reps alone, with "Last" and no step; the exercise beside it keeps its field, its steps and the pencil. "Last" writes the starting reps without a weight. */
+    /** The next exercise's button stands where the last one's was, so the second tap of a double tap records nothing. */
     @Test
-    fun anExerciseDoneWithoutAWeightShowsRepsAloneAndLastFillsThem() {
+    fun aDoubleTapRecordsOnlyOneExercise() {
         show()
-        compose.onNodeWithTag("workout_ex_campus_weight_0").assertDoesNotExist()
-        compose.onNodeWithTag("workout_ex_campus_reps_0").assertExists()
-        compose.onNodeWithTag("workout_ex_campus_reps_2").assertExists()
-        compose.onNodeWithTag("workout_ex_campus_weight_up").assertDoesNotExist()
-        compose.onNodeWithTag("workout_ex_campus_use_last").assertExists()
-        compose.onNodeWithTag("workout_ex_campus_step").assertDoesNotExist()
-        compose.onNodeWithTag("workout_ex_hang_weight_0").assertExists()
-        compose.onNodeWithTag("workout_ex_hang_weight_up").assertExists()
-        compose.onNodeWithTag("workout_ex_hang_step").assertExists()
-        assertEquals("20", input("workout_ex_hang_weight_0"))
+        click("workout_exercise_done")
+        tapAtOnce("workout_exercise_done")
+        assertEquals(1, writes)
+        assertEquals(emptyList<LoggedSet>(), storedSets("ex_hang"))
+        click("workout_exercise_done")
+        assertEquals(3, storedSets("ex_hang").size)
+    }
 
-        click("workout_ex_campus_use_last")
-        assertEquals(List(3) { LoggedSet(weightKg = null, reps = 6.0) }, storedSets("ex_campus"))
+    /** A finger turns the open column alone: the same swipe on another changes nothing until it is opened. */
+    @Test
+    fun aSwipeTurnsOnlyTheOpenColumn() {
+        show(exercises = listOf(hang))
+        fun swipeUpOneRow(tag: String) {
+            compose.onNodeWithTag(tag).performTouchInput { swipe(start = center, end = center.copy(y = center.y - 60.dp.toPx() - viewConfiguration.touchSlop), durationMillis = 1_000) }
+            compose.waitForIdle()
+        }
+        swipeUpOneRow("workout_ex_hang_weight")
+        assertEquals("20 kg", shown("workout_ex_hang_weight"))
+        assertEquals(false, unsaved)
+        swipeUpOneRow("workout_ex_hang_reps_0")
+        assertEquals("5 reps", shown("workout_ex_hang_reps_0"))
+
+        click("workout_ex_hang_weight")
+        swipeUpOneRow("workout_ex_hang_weight")
+        assertEquals("17.5 kg", shown("workout_ex_hang_weight"))
+        click("workout_exercise_done")
+        assertEquals(listOf(LoggedSet(17.5, 5.0), LoggedSet(17.5, 6.0), LoggedSet(17.5, 6.0)), storedSets("ex_hang"))
+    }
+
+    @Test
+    fun aSetTurnedDownToNoneIsNotRecorded() {
+        show(exercises = listOf(hang))
+        turn("workout_ex_hang_reps_2", 0.0)
+        assertEquals("Not done", shown("workout_ex_hang_reps_2"))
+        click("workout_exercise_done")
+        assertEquals(List(2) { LoggedSet(20.0, 6.0) }, storedSets("ex_hang"))
+        // Opened again, the set left out is not suggested as one to add.
+        click("workout_open_ex_hang")
+        assertEquals("Not done", shown("workout_ex_hang_reps_2"))
+        click("workout_exercise_done")
         assertEquals(1, writes)
     }
 
-    /**
-     * A set recorded without a weight on an exercise done with one since shows an empty field,
-     * never the fallback, which only the empty row takes; finished untouched, the session is left
-     * as it was and counts its recorded sets.
-     */
     @Test
-    fun aSetRecordedWithoutAWeightShowsAnEmptyFieldAndFinishingUntouchedWritesNothing() {
-        val recorded = WorkoutSession(
-            id = "$Today-day_s", activityId = BoulderingActivityId, day = session.id, dateKey = Today, timestampMillis = 1L,
-            exerciseLogs = listOf(ExerciseLog("ex_hang", "Hangboard", listOf(LoggedSet(null, 6.0), LoggedSet(null, 6.0)))),
-        )
-        show(listOf(recorded))
-        assertEquals("", input("workout_ex_hang_weight_0"))
-        assertEquals("6", input("workout_ex_hang_reps_0"))
-        assertEquals("", input("workout_ex_hang_weight_1"))
-        assertEquals("20", input("workout_ex_hang_weight_2"))
-        assertEquals("", input("workout_ex_hang_reps_2"))
-
-        click("finish_workout")
+    fun anExerciseWithoutAFirstWeightAsksForItAndZeroIsAWeight() {
+        show(exercises = listOf(hang.copy(weight = ExerciseWeight(null, 2.5))))
+        assertEquals(true, compose.onNodeWithTag("workout_ex_hang_weight").fetchSemanticsNode().config[SemanticsProperties.Selected])
+        click("workout_exercise_done")
         assertEquals(0, writes)
-        assertFinishedWith(sets = 2)
-        assertEquals(listOf(recorded), state.sessions)
-        compose.onNodeWithTag("finish_workout_error").assertDoesNotExist()
+        compose.onNodeWithTag("workout_error").assertExists()
+
+        click("workout_ex_hang_edit_weight")
+        type("workout_ex_hang_weight_field", "0")
+        click("workout_edit_done")
+        click("workout_exercise_done")
+        assertEquals(List(3) { LoggedSet(0.0, 6.0) }, storedSets("ex_hang"))
     }
 
-    /** A recorded weight on an exercise done without one now is written back exactly as it was when its reps are retyped; the new row records none. */
+    /** The list leads to any exercise in any order; numbers changed and not recorded wait there, and count for nothing. */
     @Test
-    fun aRecordedWeightTravelsUnseenThroughARetypedSet() {
-        val recorded = WorkoutSession(
-            id = "$Today-day_s", activityId = BoulderingActivityId, day = session.id, dateKey = Today, timestampMillis = 1L,
-            exerciseLogs = listOf(ExerciseLog("ex_campus", "Campus board", listOf(LoggedSet(22.125, 6.0)))),
-        )
-        show(listOf(recorded))
-        compose.onNodeWithTag("workout_ex_campus_weight_0").assertDoesNotExist()
-        assertEquals("6", input("workout_ex_campus_reps_0"))
-
-        compose.onNodeWithTag("workout_ex_campus_reps_0").performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("7")) }
-        compose.onNodeWithTag("workout_ex_campus_reps_1").performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("5")) }
-        compose.waitForIdle()
-        click("finish_workout")
-        assertEquals(listOf(LoggedSet(22.125, 7.0), LoggedSet(null, 5.0)), storedSets("ex_campus"))
-        assertFinishedWith(sets = 2)
-    }
-
-    /**
-     * "Last" on an exercise done without a weight fills reps and keeps the weight a recorded set
-     * holds unseen, exactly as recorded, though a field would show it rounded; the rows it adds
-     * record none.
-     */
-    @Test
-    fun lastKeepsTheWeightARecordedSetHoldsUnseen() {
-        val recorded = WorkoutSession(
-            id = "$Today-day_s", activityId = BoulderingActivityId, day = session.id, dateKey = Today, timestampMillis = 1L,
-            exerciseLogs = listOf(ExerciseLog("ex_campus", "Campus board", listOf(LoggedSet(22.125, 8.0)))),
-        )
-        show(listOf(recorded))
-        click("workout_ex_campus_use_last")
-        compose.onNodeWithTag("workout_save_error_ex_campus").assertDoesNotExist()
-        assertEquals(listOf(LoggedSet(22.125, 6.0), LoggedSet(null, 6.0), LoggedSet(null, 6.0)), storedSets("ex_campus"))
-    }
-
-    /**
-     * "Last" is the workout of the latest date, not the one saved last: the earlier day, corrected
-     * after the later one, carries the later timestamp. A new session shows the later day's
-     * averages, offers "Increase weight" from it and starts an empty row from its weight; "Last"
-     * writes its reps, and what this session saves never becomes its own "Last".
-     */
-    @Test
-    fun lastIsTheWorkoutOfTheLatestDateNotTheLatestSave() {
-        fun earlier(dateKey: String, at: Long, campusReps: Double, hang: LoggedSet) = WorkoutSession(
-            id = "$dateKey-day_s", activityId = BoulderingActivityId, day = session.id, dateKey = dateKey, timestampMillis = at,
-            exerciseLogs = listOf(ExerciseLog("ex_campus", "Campus board", List(3) { LoggedSet(null, campusReps) }), ExerciseLog("ex_hang", "Hangboard", List(3) { hang })),
-        )
-        show(listOf(earlier("2026-10-07", at = 20L, campusReps = 8.0, LoggedSet(25.0, 8.0)), earlier("2026-10-04", at = 30L, campusReps = 6.0, LoggedSet(22.5, 6.0))))
-        compose.onNode(hasText("Last avg 8 reps")).assertExists()
-        compose.onNode(hasText("Last avg 25 kg × 8")).assertExists()
-        compose.onNode(hasText("Increase weight")).assertExists()
-        assertEquals("25", input("workout_ex_hang_weight_0"))
-
-        click("workout_ex_campus_use_last")
-        assertEquals(List(3) { LoggedSet(null, 8.0) }, storedSets("ex_campus"))
-        type("workout_ex_campus_reps_0", "5")
-        compose.onNodeWithTag("workout_ex_campus_reps_0").performImeAction()
-        compose.waitForIdle()
-        assertEquals(listOf(5.0, 8.0, 8.0), storedSets("ex_campus").map { it.reps })
-        compose.onNode(hasText("Last avg 8 reps")).assertExists()
-    }
-
-    /** A forgotten earlier day filled in late shows the workout before it as "Last", never one after it. */
-    @Test
-    fun anEarlierDayFilledInLateShowsTheWorkoutBeforeItAsLast() {
-        fun on(dateKey: String, at: Long, campusReps: Double) = WorkoutSession(
-            id = "$dateKey-day_s", activityId = BoulderingActivityId, day = session.id, dateKey = dateKey, timestampMillis = at,
-            exerciseLogs = listOf(ExerciseLog("ex_campus", "Campus board", List(3) { LoggedSet(null, campusReps) })),
-        )
-        show(listOf(on("2026-10-07", at = 10L, campusReps = 8.0), on("2026-10-21", at = 20L, campusReps = 5.0)))
-        compose.onNode(hasText("Last avg 8 reps")).assertExists()
-    }
-
-    /** A set corrected from 6 to 7 and saved, then back to 6, is written as 6 on Finish, though its row reads as the editor opened it. */
-    @Test
-    fun aCorrectionBackToTheOpeningRowsAfterASaveIsWrittenOnFinish() {
-        val recorded = WorkoutSession(
-            id = "$Today-day_s", activityId = BoulderingActivityId, day = session.id, dateKey = Today, timestampMillis = 1L,
-            exerciseLogs = listOf(ExerciseLog("ex_hang", "Hangboard", listOf(LoggedSet(20.0, 6.0)))),
-        )
-        show(listOf(recorded))
-        type("workout_ex_hang_reps_0", "7")
-        compose.onNodeWithTag("workout_ex_hang_reps_0").performImeAction()
-        compose.waitForIdle()
-        assertEquals(listOf(LoggedSet(20.0, 7.0)), storedSets("ex_hang"))
-
-        type("workout_ex_hang_reps_0", "6")
-        click("finish_workout")
-        assertEquals(listOf(LoggedSet(20.0, 6.0)), storedSets("ex_hang"))
-        assertFinishedWith(sets = 1)
-    }
-
-    /**
-     * Sets recorded without a weight on an exercise done with one since stay what they were beside
-     * a new set: a third set with a weight is saved and finished with them, unchanged.
-     */
-    @Test
-    fun setsRecordedWithoutAWeightAreKeptBesideANewWeightedSet() {
-        show(listOf(hangRecordedWithoutWeights()))
-        type("workout_ex_hang_reps_2", "7")
-        compose.onNodeWithTag("workout_ex_hang_reps_2").performImeAction()
-        compose.waitForIdle()
-        compose.onNodeWithTag("workout_save_error_ex_hang").assertDoesNotExist()
-        assertEquals(listOf(LoggedSet(null, 6.0), LoggedSet(null, 6.0), LoggedSet(20.0, 7.0)), storedSets("ex_hang"))
-
-        click("finish_workout")
-        compose.onNodeWithTag("finish_workout_error").assertDoesNotExist()
-        assertFinishedWith(sets = 3)
-        assertEquals(listOf(LoggedSet(null, 6.0), LoggedSet(null, 6.0), LoggedSet(20.0, 7.0)), storedSets("ex_hang"))
-    }
-
-    /** A recorded set whose reps are retyped is a new set, so on an exercise done with a weight it asks for one before it is written. */
-    @Test
-    fun aRecordedSetRetypedIsANewSetAndAsksForItsWeight() {
-        show(listOf(hangRecordedWithoutWeights()))
-        type("workout_ex_hang_reps_0", "8")
-        click("finish_workout")
-        compose.onNodeWithTag("finish_workout_error").assertExists()
-        assertEquals(null, finishedWith)
-        assertEquals(listOf(LoggedSet(null, 6.0), LoggedSet(null, 6.0)), storedSets("ex_hang"))
-
-        type("workout_ex_hang_weight_0", "20")
-        click("finish_workout")
-        assertEquals(listOf(LoggedSet(20.0, 8.0), LoggedSet(null, 6.0)), storedSets("ex_hang"))
-        assertFinishedWith(sets = 2)
-    }
-
-    /**
-     * The pencil changes the routine's step where the presets were: a step the routine cannot have
-     * is refused in the field's label and stores nothing; a stored one is the routine's, and − and
-     * + add it. What was typed in a set and not saved yet stays through the change.
-     */
-    @Test
-    fun theStepIsChangedInPlaceAndKeepsWhatWasTyped() {
+    fun anExerciseCanBeTakenOutOfTurnAndItsNumbersWait() {
         show()
-        type("workout_ex_hang_reps_1", "7")
-        click("workout_ex_hang_step")
-        compose.onNodeWithTag("workout_ex_hang_weight_up").assertDoesNotExist()
-        assertEquals("2.5", input("workout_ex_hang_step_field"))
+        turn("workout_ex_campus_reps_0", 8.0)
+        back()
+        compose.onNodeWithTag("workout_overview").assertExists()
+        assertTrue(unsaved)
+        click("workout_open_ex_hang")
+        click("workout_exercise_done")
+        assertEquals(emptyList<LoggedSet>(), storedSets("ex_campus"))
+        click("workout_open_ex_campus")
+        assertEquals("8 reps", shown("workout_ex_campus_reps_0"))
+        turn("workout_ex_campus_reps_0", 6.0)
+        assertEquals(false, unsaved)
+    }
 
-        val before = writes
+    /** The table has one weight; sets recorded with several keep them until the weight itself is changed. */
+    @Test
+    fun setsRecordedWithDifferentWeightsKeepThem() {
+        val recorded = workout(Today, "ex_hang", LoggedSet(25.125, 6.0), LoggedSet(22.5, 6.5), LoggedSet(null, 5.0))
+        show(listOf(recorded))
+        click("workout_open_ex_hang")
+        click("workout_exercise_done")
+        assertEquals(0, writes)
+        assertEquals(listOf(recorded), state.sessions)
+
+        back()
+        click("workout_open_ex_hang")
+        // Opened and touched where it stands, the weight is not turned.
+        repeat(2) {
+            compose.onNodeWithTag("workout_ex_hang_weight").performTouchInput { click(center.copy(y = center.y + 20.dp.toPx())) }
+            compose.waitForIdle()
+        }
+        assertEquals(false, unsaved)
+        turn("workout_ex_hang_reps_0", 7.0)
+        click("workout_exercise_done")
+        assertEquals(listOf(LoggedSet(25.125, 7.0), LoggedSet(22.5, 6.5), LoggedSet(null, 5.0)), storedSets("ex_hang"))
+    }
+
+    /** Once the plan's reps were reached, the next weight is offered, and nothing is raised without a tap. */
+    @Test
+    fun aReachedTargetOffersTheNextWeight() {
+        show(listOf(workout("2026-10-07", "ex_hang", *Array(3) { LoggedSet(25.0, 8.0) })), exercises = listOf(hang))
+        assertEquals("25 kg", shown("workout_ex_hang_weight"))
+        val offer = compose.onNodeWithTag("workout_ex_hang_weight").fetchSemanticsNode().config[SemanticsActions.CustomActions].single()
+        assertEquals("Increase weight to 27.5 kg", offer.label)
+        compose.runOnIdle { offer.action() }
+        assertEquals("27.5 kg", shown("workout_ex_hang_weight"))
+        assertEquals(null, compose.onNodeWithTag("workout_ex_hang_weight").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions))
+        assertEquals(0, writes)
+    }
+
+    /** Sets suggest the workout before the open day, set by set, never a later one. */
+    @Test
+    fun setsSuggestTheWorkoutBeforeTheOpenDay() {
+        show(
+            listOf(
+                workout("2026-10-07", "ex_hang", LoggedSet(25.0, 8.0), LoggedSet(25.0, 7.0)),
+                workout("2026-10-21", "ex_hang", LoggedSet(40.0, 1.0)),
+            ),
+            exercises = listOf(hang),
+        )
+        assertEquals("25 kg", shown("workout_ex_hang_weight"))
+        assertEquals(listOf("8 reps", "7 reps", "7 reps"), List(3) { shown("workout_ex_hang_reps_$it") })
+    }
+
+    @Test
+    fun anExerciseThatCannotBeStoredStaysOpenAndSaysSo() {
+        stores = false
+        show()
+        turn("workout_ex_campus_reps_0", 8.0)
+        click("workout_exercise_done")
+        compose.onNodeWithTag("workout_error").assertExists()
+        assertEquals("8 reps", shown("workout_ex_campus_reps_0"))
+        assertTrue(unsaved)
+    }
+
+    /** The step is the plan's: a refused one stores nothing, a stored one turns the wheel, and what was dialled stays. */
+    @Test
+    fun theWeightsEditorChangesTheStepAndTakesATypedWeight() {
+        show(exercises = listOf(hang))
+        turn("workout_ex_hang_reps_0", 7.0)
+        click("workout_ex_hang_edit_weight")
         type("workout_ex_hang_step_field", "50")
-        click("workout_ex_hang_step_save")
-        assertEquals(before, writes)
-        compose.onNodeWithTag("workout_ex_hang_step_field").assertExists()
+        click("workout_edit_done")
+        assertEquals(0, writes)
 
         type("workout_ex_hang_step_field", "1,25")
-        click("workout_ex_hang_step_save")
+        type("workout_ex_hang_weight_field", "31")
+        click("workout_edit_done")
         assertEquals(1.25, state.activity!!.routineExercise("ex_hang")!!.weight!!.stepKg, 0.0)
-        compose.onNodeWithTag("workout_ex_hang_step_field").assertDoesNotExist()
-        assertEquals("7", input("workout_ex_hang_reps_1"))
-
-        click("workout_ex_hang_weight_up")
-        assertEquals("21.25", input("workout_ex_hang_weight_0"))
+        assertEquals("7 reps", shown("workout_ex_hang_reps_0"))
+        assertEquals("31 kg", shown("workout_ex_hang_weight"))
+        turn("workout_ex_hang_weight", 32.25)
+        assertEquals("32.25 kg", shown("workout_ex_hang_weight"))
+        assertEquals(emptyList<WorkoutSession>(), state.sessions)
     }
 
-    /** On a 320 dp phone in German a weighted exercise's four presets stand in two rows of two, every label whole. */
+    /** Sets and the rep range are the plan's too; the open exercise follows at once. Back leaves the plan alone. */
     @Test
-    @Config(qualifiers = "de-w320dp-h1600dp-xhdpi")
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun onANarrowPhoneInGermanThePresetsStandInTwoRowsReadWhole() {
-        show()
-        val presets = listOf("use_last" to "Zuvor", "weight_down" to "2,5 kg", "weight_up" to "2,5 kg").map { (preset, label) -> "workout_ex_hang_$preset" to label }
-        presets.forEach { (tag, label) -> assertReadWhole(tag, label) }
-        assertEquals(top("workout_ex_hang_use_last"), top("workout_ex_hang_weight_down"), 0f)
-        assertTrue(top("workout_ex_hang_weight_up") > top("workout_ex_hang_use_last"))
-        assertEquals(top("workout_ex_hang_weight_up"), top("workout_ex_hang_step"), 0f)
+    fun theRepsEditorChangesThePlan() {
+        show(exercises = listOf(hang))
+        click("workout_ex_hang_edit_reps")
+        click("workout_ex_hang_sets_more")
+        back()
+        assertEquals(0, writes)
+
+        click("workout_ex_hang_edit_reps")
+        repeat(3) { click("workout_ex_hang_sets_more") }
+        click("workout_ex_hang_reps_to_more")
+        click("workout_edit_done")
+        val plan = state.activity!!.routineExercise("ex_hang")!!
+        assertEquals(6 to 5..9, plan.sets to plan.reps)
+        assertEquals(false, unsaved)
+        click("workout_exercise_done")
+        assertEquals(6, storedSets("ex_hang").size)
     }
-
-    /** Where every label fits, the three labelled presets and the pencil share one row. */
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun whereTheyFitThePresetsShareOneRow() {
-        show()
-        listOf("use_last" to "Last", "weight_down" to "2.5 kg", "weight_up" to "2.5 kg").forEach { (preset, label) -> assertReadWhole("workout_ex_hang_$preset", label) }
-        val row = top("workout_ex_hang_use_last")
-        listOf("weight_down", "weight_up", "step").forEach { assertEquals(it, row, top("workout_ex_hang_$it"), 0f) }
-    }
-
-    private fun top(tag: String): Float = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top
-
-    private fun assertReadWhole(tag: String, label: String) {
-        val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
-            .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
-        val layout = layouts.single()
-        assertEquals(label, label.length, layout.getLineEnd(0, visibleEnd = true))
-        assertTrue("$label ends at ${layout.getLineRight(0)} px in ${layout.size.width} px", layout.getLineRight(0) <= layout.size.width)
-    }
-
-    private fun hangRecordedWithoutWeights() = WorkoutSession(
-        id = "$Today-day_s", activityId = BoulderingActivityId, day = session.id, dateKey = Today, timestampMillis = 1L,
-        exerciseLogs = listOf(ExerciseLog("ex_hang", "Hangboard", listOf(LoggedSet(null, 6.0), LoggedSet(null, 6.0)))),
-    )
 
     private companion object {
         const val Today = "2026-10-14"

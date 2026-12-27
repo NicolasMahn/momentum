@@ -1,11 +1,12 @@
 package de.nicolasmahn.momentum.app
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -37,7 +38,7 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w411dp-h1600dp-xhdpi")
 class ActivityRoutineChoiceTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val todayKey = currentDateKey()
     private var state by mutableStateOf(AppState())
@@ -64,6 +65,11 @@ class ActivityRoutineChoiceTest {
         compose.waitForIdle()
     }
 
+    private fun back() {
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
     private fun click(tag: String) {
         compose.onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
@@ -84,7 +90,8 @@ class ActivityRoutineChoiceTest {
         click("gym_plan_day_flow")
         compose.onNodeWithTag("workout_ex_sun_reps_0").assertExists()
         compose.onNodeWithTag("activity_name").assertDoesNotExist()
-        click("gym_change_plan")
+        back()
+        back()
         compose.onNodeWithTag("gym_plan_day_flow").assertExists()
         compose.onNodeWithTag("activity_other_act_yoga").assertIsSelected()
 

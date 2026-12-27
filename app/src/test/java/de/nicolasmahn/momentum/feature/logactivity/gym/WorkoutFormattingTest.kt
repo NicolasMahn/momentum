@@ -17,7 +17,6 @@ class WorkoutFormattingTest {
     // Kilograms unless a test says otherwise: the unit is a word beside the number.
     private fun formatSetLoad(weight: Double) = formatSetLoad(weight, WeightUnit.Kilograms)
     private fun formatExerciseSets(sets: List<LoggedSet>) = formatExerciseSets(sets, WeightUnit.Kilograms)
-    private fun formatAverageWorkoutSummary(summary: ExerciseWorkoutSummary) = formatAverageWorkoutSummary(summary, WeightUnit.Kilograms)
 
     @Test
     fun aWeightIsSaidInTheUnitActivityIsSetToAndItsNumberStays() {
@@ -113,15 +112,6 @@ class WorkoutFormattingTest {
     fun formatExerciseSets_leavesASingleSetAsItIs() {
         assertEquals("25 kg × 10", formatExerciseSets(listOf(LoggedSet(25.0, 10.0))))
         assertEquals("", formatExerciseSets(emptyList()))
-    }
-
-    /** Where no set recorded a weight, the average names its reps as reps, one or many as shown. */
-    @Test
-    fun formatAverageWorkoutSummary_namesRepsWithoutAWeight() {
-        assertEquals("25 kg × 10", formatAverageWorkoutSummary(ExerciseWorkoutSummary(25.0, 10.0, setCount = 3, fromHistory = true)))
-        assertEquals("6 reps", formatAverageWorkoutSummary(ExerciseWorkoutSummary(null, 6.0, setCount = 3, fromHistory = true)))
-        assertEquals("1 rep", formatAverageWorkoutSummary(ExerciseWorkoutSummary(null, 1.0, setCount = 1, fromHistory = true)))
-        assertEquals("1.5 reps", formatAverageWorkoutSummary(ExerciseWorkoutSummary(null, 1.5, setCount = 2, fromHistory = true)))
     }
 
     private fun assertEquals(expected: String, actual: UiText) =

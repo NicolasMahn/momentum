@@ -15,7 +15,6 @@ import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
 import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
-import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -85,8 +84,8 @@ class WorkoutQueriesTest {
             assertEquals(ExerciseWorkoutSummary(null, 9.0, setCount = 1, fromHistory = true), last.getValue(circles.id))
             assertEquals(ExerciseWorkoutSummary(6.0, 9.0, setCount = 1, fromHistory = true), last.getValue(press.id))
             assertTrue(shouldIncreaseWeight(last.getValue(press.id), press.planned))
-            val newSession = createDraft(mobility, deskBreak, exercises, state, "2026-06-06", Locale.GERMAN)
-            assertEquals(SetDraft("6", ""), newSession.setsByExercise.getValue(press.id).single())
+            val newSession = createDraft(mobility, deskBreak, exercises, state, "2026-06-06")
+            assertEquals(SetDraft(6.0, 9.0), newSession.getValue(press.id).sets.single())
         }
 
         // Of two sessions on one date the one saved last is newest, in whichever order they are
@@ -163,7 +162,6 @@ class WorkoutQueriesTest {
 
         val summary = latestWorkoutSummaries(trained, listOf(weighted)).getValue("ex_campus")
         assertEquals(ExerciseWorkoutSummary(averageWeightKg = null, averageReps = 8.0, setCount = 3, fromHistory = true), summary)
-        assertEquals(pluralText(R.plurals.activity_gym_reps, 8, UiText.Number(8.0)), formatAverageWorkoutSummary(requireNotNull(summary), WeightUnit.Kilograms))
         assertFalse(shouldIncreaseWeight(summary, weighted))
 
         // With a weight recorded at the top of the range the increase is offered, as ever.

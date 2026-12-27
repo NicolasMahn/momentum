@@ -1,3 +1,5 @@
+Training: eine Übung pro Bildschirm, Gewicht und Wdh. per Rad.
+
 Statistik ist jetzt eine Liste: Tippe auf etwas für seine eigene Seite. Neu: Läufe, Übungen, Substanzen.
 
 Läufe und Trainings: Vergleich zum letzten.
@@ -9,5 +11,3 @@ Gewicht: Wähle den Trend und sieh, wohin er führt. Im Urlaub lässt Zz einen T
 Bei Wochenzielen für Substanzen gilt der Konsumtag.
 
 Mos Animationen sind klarer. Schlechte Zähne nur bei überfälligem Putzen.
-
-Fragen: Jede Antwort kann ihre eigene Farbe haben.

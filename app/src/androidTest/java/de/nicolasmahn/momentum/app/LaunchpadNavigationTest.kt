@@ -25,7 +25,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performTextReplacement
@@ -91,6 +90,8 @@ import de.nicolasmahn.momentum.feature.logactivity.gym.withSavedWorkoutSet
 import de.nicolasmahn.momentum.feature.logactivity.activityHistoryGrid
 import de.nicolasmahn.momentum.feature.time.TimeScreenFixture
 import androidx.test.platform.app.InstrumentationRegistry
+import de.nicolasmahn.momentum.testing.assertWheelSays
+import de.nicolasmahn.momentum.testing.turnWheel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -1234,7 +1235,7 @@ class LaunchpadNavigationTest {
     }
 
     @Test
-    fun gymChoiceKeepsSharedActivityContextAndOpensEachPlanInline() {
+    fun eachGymPlanOpensAsAWorkoutOfItsOwn() {
         composeRule.setContent {
             WorkoutTrackerTheme {
                 MomentumApp(
@@ -1255,14 +1256,18 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("activity_save").assertDoesNotExist()
 
         composeRule.onNodeWithTag("gym_plan_a").performScrollTo().performClick()
-        composeRule.onNodeWithText("Bench Press").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("activity_history").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("gym_change_plan").performScrollTo().performClick()
+        // A workout has the screen to itself, headed by the exercise, and Back leads over its list to the days.
+        composeRule.onNodeWithText("Bench Press").assertIsDisplayed()
+        composeRule.onNodeWithTag("activity_history").assertDoesNotExist()
+        composeRule.onNodeWithTag("top_back").performClick()
+        composeRule.onNodeWithTag("workout_overview").assertIsDisplayed()
+        composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("gym_plan_b").performScrollTo().performClick()
         composeRule.onNodeWithText("Pull Ups").assertIsDisplayed()
-        composeRule.onNodeWithTag("gym_change_plan").performScrollTo().performClick()
+        composeRule.onNodeWithTag("top_back").performClick()
+        composeRule.onNodeWithTag("top_back").performClick()
         composeRule.onNodeWithTag("gym_plan_c").performScrollTo().performClick()
-        composeRule.onNodeWithText("Overhead Press").assertIsDisplayed()
+        composeRule.onNodeWithText("Barbell Deadlift").assertIsDisplayed()
     }
 
     @Test
@@ -1370,7 +1375,7 @@ class LaunchpadNavigationTest {
     }
 
     @Test
-    fun failedGymSaveStaysOnTheSetAndShowsAnError() {
+    fun failedGymSaveStaysOnTheExerciseAndShowsAnError() {
         composeRule.setContent {
             WorkoutTrackerTheme {
                 MomentumApp(
@@ -1384,17 +1389,16 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("home_log_activity").performClick()
         composeRule.onNodeWithTag("activity_choice_gym").performClick()
         composeRule.onNodeWithTag("gym_plan_a").performScrollTo().performClick()
-        val repsField = composeRule.onNodeWithTag("workout_bench_press_reps_0")
-        repsField.performScrollTo()
-        repsField.performTextReplacement("8")
-        repsField.performImeAction()
+        composeRule.turnWheel("workout_bench_press_reps_0", 8)
+        composeRule.onNodeWithTag("workout_exercise_done").performScrollTo().performClick()
 
-        composeRule.onNodeWithTag("workout_save_error_bench_press").assertIsDisplayed()
-        composeRule.onNodeWithText("Bench Press").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("workout_error").assertIsDisplayed()
+        composeRule.onNodeWithText("Bench Press").assertIsDisplayed()
+        composeRule.onNodeWithTag("workout_bench_press_reps_0").assertWheelSays("8 reps")
     }
 
     @Test
-    fun finishWorkoutDurablySavesThenReturnsToActivity() {
+    fun anExerciseIsStoredAtOnceAndLeavingTheWorkoutShowsItsPage() {
         val initial = AppState(activity = SeededActivityRules)
         var persistedState = initial
         var saveCalls = 0
@@ -1417,30 +1421,29 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("home_log_activity").performClick()
         composeRule.onNodeWithTag("activity_choice_gym").performClick()
         composeRule.onNodeWithTag("gym_plan_a").performScrollTo().performClick()
-        val reps = composeRule.onNodeWithTag("workout_bench_press_reps_0")
-        reps.performScrollTo()
-        reps.performTextReplacement("8")
-        reps.performImeAction()
-        // Committing the set is the durable write; it does not wait for Finish.
+        composeRule.onNodeWithTag("workout_exercise_done").performScrollTo().performClick()
+        // Recording an exercise is the durable write; it does not wait for the workout's end.
         composeRule.runOnIdle {
             assertEquals(1, saveCalls)
-            assertEquals(1, persistedState.sessions.single().totalLoggedSets)
+            assertEquals(3, persistedState.sessions.single().totalLoggedSets)
         }
-        composeRule.onNodeWithTag("finish_workout").performScrollTo().performClick()
+        composeRule.onNodeWithTag("top_back").performClick()
+        composeRule.onNodeWithTag("workout_overview").assertIsDisplayed()
+        composeRule.onNodeWithTag("top_back").performClick()
 
-        // A finished workout opens its own page, and Done leads back to the day it is on.
+        // A workout that was left opens its own page, and Done leads back to the day it is on.
         composeRule.onNodeWithTag("workout_page").assertIsDisplayed()
         composeRule.onNodeWithTag("workout_done").performScrollTo().performClick()
         composeRule.onNodeWithTag("activity_history").performScrollTo().assertIsDisplayed()
         composeRule.runOnIdle {
-            assertEquals(1, persistedState.sessions.single().totalLoggedSets)
-            // Finishing had nothing new to store, so it must not rewrite the same state.
+            assertEquals(3, persistedState.sessions.single().totalLoggedSets)
+            // Leaving had nothing new to store, so it must not rewrite the same state.
             assertEquals(1, saveCalls)
         }
     }
 
     @Test
-    fun finishWhileFieldIsFocusedMakesOneFinalAuthoritativeWrite() {
+    fun anExerciseIsRecordedWithTheWorkoutsMinutesInOneWrite() {
         val plannedDay = SeededGym.day("A")!!
         val bench = plannedDay.exercises.first { it.id == "bench_press" }
         val squat = plannedDay.exercises.first { it.id == "back_squat" }
@@ -1491,10 +1494,10 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("activity_choice_gym").performClick()
         composeRule.onNodeWithTag("activity_duration").performScrollTo().performTextReplacement("75")
         composeRule.onNodeWithTag("gym_plan_a").performScrollTo().performClick()
-        composeRule.onNodeWithTag("workout_bench_press_reps_0")
-            .performScrollTo()
-            .performTextReplacement("11")
-        composeRule.onNodeWithTag("finish_workout").performScrollTo().performClick()
+        // The day was recorded before, so it opens on its list.
+        composeRule.onNodeWithTag("workout_open_bench_press").performScrollTo().performClick()
+        composeRule.turnWheel("workout_bench_press_reps_0", 11)
+        composeRule.onNodeWithTag("workout_exercise_done").performScrollTo().performClick()
 
         composeRule.runOnIdle {
             assertEquals(1, writes.size)
@@ -1505,11 +1508,10 @@ class LaunchpadNavigationTest {
             assertEquals(11.0, session.exerciseLogs.first { it.exerciseId == bench.id }.sets.single().reps, 0.0)
             assertEquals(9.0, session.exerciseLogs.first { it.exerciseId == squat.id }.sets.single().reps, 0.0)
         }
-        composeRule.onNodeWithTag("workout_page").assertIsDisplayed()
     }
 
     @Test
-    fun finishUnchangedSavedWorkoutIsIdempotent() {
+    fun leavingAnUnchangedWorkoutWritesNothing() {
         val plannedDay = SeededGym.day("A")!!
         val exercise = plannedDay.exercises.first()
         val initial = AppState(activity = SeededActivityRules).withSavedWorkoutSet(
@@ -1538,67 +1540,12 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("home_log_activity").performClick()
         composeRule.onNodeWithTag("activity_choice_gym").performClick()
         composeRule.onNodeWithTag("gym_plan_a").performScrollTo().performClick()
-        composeRule.onNodeWithTag("finish_workout").performScrollTo().performClick()
+        composeRule.onNodeWithTag("workout_overview").assertIsDisplayed()
+        composeRule.onNodeWithTag("top_back").performClick()
 
         composeRule.runOnIdle { assertEquals(0, saveCalls) }
-        composeRule.onNodeWithTag("workout_page").assertIsDisplayed()
-    }
-
-    @Test
-    fun failedFinishKeepsTheWorkoutEditorAndDraftVisible() {
-        composeRule.setContent {
-            WorkoutTrackerTheme {
-                MomentumApp(
-                    state = AppState(),
-                    onStateChange = { false },
-                    onActivitySave = ActivitySaveNotExpected,
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("home_log_activity").performClick()
-        composeRule.onNodeWithTag("activity_choice_gym").performClick()
-        composeRule.onNodeWithTag("gym_plan_a").performScrollTo().performClick()
-        composeRule.onNodeWithTag("workout_bench_press_reps_0")
-            .performScrollTo()
-            .performTextReplacement("8")
-        composeRule.onNodeWithTag("finish_workout").performScrollTo().performClick()
-
-        // The slot is always laid out, so only its text proves the failure was reported.
-        composeRule.onNodeWithTag("finish_workout_error")
-            .assertTextEquals("Couldn't finish the workout. Your draft is still here.")
-        composeRule.onNodeWithText("Bench Press").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun finishWorkoutKeepsAnInvalidAttemptBesideSavedSets() {
-        composeRule.setContent {
-            WorkoutTrackerTheme {
-                MomentumApp(
-                    state = AppState(),
-                    onStateChange = { true },
-                    onActivitySave = ActivitySaveNotExpected,
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("home_log_activity").performClick()
-        composeRule.onNodeWithTag("activity_choice_gym").performClick()
-        composeRule.onNodeWithTag("gym_plan_a").performScrollTo().performClick()
-        composeRule.onNodeWithTag("workout_bench_press_reps_0")
-            .performScrollTo()
-            .performTextReplacement("8")
-        composeRule.onNodeWithTag("workout_bench_press_weight_1")
-            .performScrollTo()
-            .performTextReplacement("")
-        composeRule.onNodeWithTag("workout_bench_press_reps_1")
-            .performScrollTo()
-            .performTextReplacement("9")
-        composeRule.onNodeWithTag("finish_workout").performScrollTo().performClick()
-
-        composeRule.onNodeWithText("Check the started sets before finishing.").assertIsDisplayed()
-        composeRule.onNodeWithTag("workout_bench_press_reps_1").assertInputEquals("9")
-        composeRule.onNodeWithText("Bench Press").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("activity_discard").assertDoesNotExist()
+        composeRule.onNodeWithTag("gym_plan_a").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -1791,12 +1738,10 @@ class LaunchpadNavigationTest {
             .performScrollTo()
             .performClick()
 
-        composeRule.onNodeWithText("Activity").assertIsDisplayed()
-        composeRule.onNodeWithTag("activity_selected_day").performScrollTo().assertTextEquals(dayName(pastDate))
         composeRule.onNodeWithTag("activity_duration").performScrollTo().assertInputEquals("55")
-        composeRule.onNodeWithTag("activity_history").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("workout_pull_ups_weight_0").assertInputEquals("20")
-        composeRule.onNodeWithTag("workout_pull_ups_reps_0").assertInputEquals("8")
+        composeRule.onNodeWithTag("workout_open_pull_ups").performScrollTo().performClick()
+        composeRule.onNodeWithTag("workout_pull_ups_weight").assertWheelSays("20 kg")
+        composeRule.onNodeWithTag("workout_pull_ups_reps_0").assertWheelSays("8 reps")
     }
 
     @Test
@@ -1906,10 +1851,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("activity_choice_gym").performScrollTo().performClick()
         composeRule.onNodeWithTag("activity_selected_day").performScrollTo().assertTextEquals(dayName(pastDate))
         composeRule.onNodeWithTag("gym_plan_a").performScrollTo().performClick()
-        val reps = composeRule.onNodeWithTag("workout_bench_press_reps_0")
-        reps.performScrollTo()
-        reps.performTextReplacement("8")
-        reps.performImeAction()
+        composeRule.onNodeWithTag("workout_exercise_done").performScrollTo().performClick()
 
         composeRule.runOnIdle {
             assertEquals(listOf(pastDate), savedState.sessions.map { it.dateKey }.distinct())
@@ -1948,7 +1890,7 @@ class LaunchpadNavigationTest {
     }
 
     @Test
-    fun useLastWorkoutPersistsTheCompletedExerciseImmediately() {
+    fun oneTapRecordsTheExerciseAsSuggested() {
         var savedState: AppState? = null
         composeRule.setContent {
             WorkoutTrackerTheme {
@@ -1966,7 +1908,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("home_log_activity").performClick()
         composeRule.onNodeWithTag("activity_choice_gym").performClick()
         composeRule.onNodeWithTag("gym_plan_a").performScrollTo().performClick()
-        composeRule.onNodeWithTag("workout_bench_press_use_last").performScrollTo().performClick()
+        composeRule.onNodeWithTag("workout_exercise_done").performScrollTo().performClick()
 
         composeRule.runOnIdle {
             val benchSets = savedState
@@ -1980,7 +1922,7 @@ class LaunchpadNavigationTest {
     }
 
     @Test
-    fun clearingFirstSetThenEditingSecondReplacesTheExerciseWithoutDuplicates() {
+    fun leavingOutTheFirstSetReplacesTheExerciseWithoutDuplicates() {
         val plannedDay = SeededGym.day("A")!!
         val exercise = plannedDay.exercises.first()
         val initial = AppState().withReplacedWorkoutSets(
@@ -2012,12 +1954,10 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("home_log_activity").performClick()
         composeRule.onNodeWithTag("activity_choice_gym").performClick()
         composeRule.onNodeWithTag("gym_plan_a").performScrollTo().performClick()
-        composeRule.onNodeWithTag("workout_bench_press_reps_0")
-            .performScrollTo()
-            .performTextReplacement("")
-        val secondReps = composeRule.onNodeWithTag("workout_bench_press_reps_1")
-        secondReps.performTextReplacement("11")
-        secondReps.performImeAction()
+        composeRule.onNodeWithTag("workout_open_bench_press").performScrollTo().performClick()
+        composeRule.turnWheel("workout_bench_press_reps_0", 0)
+        composeRule.turnWheel("workout_bench_press_reps_1", 11)
+        composeRule.onNodeWithTag("workout_exercise_done").performScrollTo().performClick()
 
         composeRule.runOnIdle {
             val benchSets = savedState.sessions

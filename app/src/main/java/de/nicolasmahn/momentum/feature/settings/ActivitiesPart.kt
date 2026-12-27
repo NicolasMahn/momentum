@@ -672,7 +672,7 @@ private fun RoutineDayPage(activity: ListedActivity, day: RoutineDay, draft: Act
  * One exercise: its name beside the button that moves it up and the two-step remove, and under
  * them its numbers behind a disclosure that reads like "3 sets · 8–10 reps": the sets as a
  * stepper, the rep range, "With weight", and the starting set and, done with a weight, its
- * optional starting weight as typed fields. The step of the − and + buttons is set in the
+ * optional starting weight as typed fields. The step of the weight's wheel is set in the
  * workout. The disclosure stays open while a field holds an error. Tags follow from [testTag]: the exercise is `<testTag>_exercise_<id>`, its field
  * `…_name`, its buttons `…_up` and `…_remove`, the disclosure `…_plan`, the stepper `…_sets`, the
  * checkbox `…_weight` and each number by its own name.
