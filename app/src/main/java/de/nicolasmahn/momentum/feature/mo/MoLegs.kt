@@ -122,7 +122,7 @@ internal class MoSole(val heel: Float, val ball: Float, private val shod: Boolea
 }
 
 private val BARE = MoSole(heel = 12f, ball = 10f, shod = false, List(17) { (it - 8) / 8f }.map { Offset(FOOT_LONG * it, FOOT_HIGH * sqrt(1f - it * it)) })
-private val SHOD = MoSole(heel = 22f, ball = 24f, shod = true, listOf(Offset(-30f, 5f), Offset(-22f, 12f), Offset(24f, 12f), Offset(33f, 9f)))
+private val SHOD = MoSole(heel = 22f, ball = 24f, shod = true, TRAINER_EDGE)
 
 /** How far each hip is from his middle when he is turned to the side. */
 private const val ONE_BEHIND_THE_OTHER = 9f

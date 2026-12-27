@@ -17,6 +17,7 @@ import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import de.nicolasmahn.momentum.feature.mo.both
+import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.onHisToes
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -66,6 +67,10 @@ class MoActFeetAuditTest {
             "turned the way he goes" to skater { copy(legs = MoLegs(turned = 1f), offset = Offset(6f * it, 0f)) },
             "on the heels of his shoes" to skater { copy(legs = MoLeg(roll = 18f).both(), shoes = MoTrainer(MoPropTeal, MoPropTealDark), offset = Offset(6f * it, 0f)) },
             "standing on a floor that passes" to skater(floor = 6f) { this },
+            "as his shoe rolls onto its toes" to skater { t ->
+                val pushed = ease(t / 0.1f)
+                copy(legs = MoLegs(right = MoLeg(swing = 7f * pushed, roll = -46f * pushed)), shoes = MoTrainer(MoPropTeal, MoPropTealDark))
+            },
         )
         for ((how, act) in slides) assertEquals(how, setOf("skate"), read(act, listOf(1), step = 1f / 15f).map { it.kind }.toSet())
     }
@@ -156,14 +161,19 @@ class MoActFeetAuditTest {
     private fun MoFoot.lowest(): Float = sole().maxOf { it.y }
 
     /**
-     * How far this foot has moved over a floor that has [passed] on since it was [before]: by the
-     * spot of its sole that was on the floor then and is now, and has moved least. The rest of a foot
-     * that rolls moves too, and one that is just landing or leaving is not standing yet.
+     * How far this foot has moved over a floor that has [passed] on since it was [before]. Only the
+     * spot that stands tells: the rest of a foot that rolls moves too. The spot changes on the way
+     * from the heel to the toes, so it is looked up again in small parts of the time between the
+     * two. A foot that is just landing or leaving is not standing.
      */
-    private fun MoFoot.slidesFrom(before: MoFoot, passed: Float): Float = before.sole().zip(sole())
-        .filter { (was, now) -> FEET - was.y <= ON_THE_FLOOR && FEET - now.y <= ON_THE_FLOOR && abs(now.y - was.y) < LANDS }
-        .map { (was, now) -> now.x - was.x - passed }
-        .minByOrNull(::abs) ?: 0f
+    private fun MoFoot.slidesFrom(before: MoFoot, passed: Float): Float {
+        if (FEET - before.lowest() > ON_THE_FLOOR || abs(lowest() - before.lowest()) > LANDS) return 0f
+        val moves = before.sole().zip(sole())
+        return List(PARTS) { (it + 0.5f) / PARTS }.map { part ->
+            val (was, now) = moves.maxBy { (was, now) -> was.y + (now.y - was.y) * part }
+            now.x - was.x - passed
+        }.average().toFloat()
+    }
 
     private data class Finding(
         val kind: String,
@@ -193,6 +203,7 @@ class MoActFeetAuditTest {
         // From one moment to the next.
         const val STANDS = 0.01f
         const val LANDS = 0.5f
+        const val PARTS = 8
 
         // In seconds.
         const val TOP_OF_A_HOP = 0.1f

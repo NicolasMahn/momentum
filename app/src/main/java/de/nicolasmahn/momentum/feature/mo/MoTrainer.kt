@@ -1,6 +1,7 @@
 package de.nicolasmahn.momentum.feature.mo
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
@@ -78,14 +79,27 @@ private val Trim by lazy {
     }
 }
 
+/** A curve from one point to another that is pulled towards a third. */
+private class Curve(val from: Offset, val pull: Offset, val to: Offset) {
+    fun at(part: Float) = lerp(lerp(from, pull, part), lerp(pull, to, part), part)
+}
+
+/** The sole from the tip of the toe to the back of the heel, as far as the shoe can stand on it. */
+private val Underside = listOf(
+    Curve(Offset(-33f, 5f), Offset(-38f, 7f), Offset(-33f, 10.5f)),
+    Curve(Offset(-33f, 10.5f), Offset(-30f, 12f), Offset(-24f, 12f)),
+    Curve(Offset(-24f, 12f), Offset(-1f, 12f), Offset(22f, 12f)),
+    Curve(Offset(22f, 12f), Offset(30f, 12f), Offset(30f, 5f)),
+)
+
+/** The edge of the sole around the middle of the foot, for a shoe that points to the right. */
+internal val TRAINER_EDGE: List<Offset> = Underside.flatMap { curve -> List(6) { curve.at(it / 5f) } }.map { Offset(-it.x, it.y) }
+
 /** Thick under the heel and turned up at the toe, which is what makes it a shoe to run in. */
 private val Sole by lazy {
     Path().apply {
-        moveTo(-33f, 5f)
-        quadraticTo(-38f, 7f, -33f, 10.5f)
-        quadraticTo(-30f, 12f, -24f, 12f)
-        lineTo(22f, 12f)
-        quadraticTo(30f, 12f, 30f, 5f)
+        moveTo(Underside.first().from.x, Underside.first().from.y)
+        for (curve in Underside) quadraticTo(curve.pull.x, curve.pull.y, curve.to.x, curve.to.y)
         quadraticTo(30f, 1f, 27f, 0f)
         quadraticTo(0f, 7f, -33f, 5f)
         close()
