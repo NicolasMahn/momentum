@@ -57,7 +57,7 @@ class IconGridTest {
 
     @Test
     @Config(qualifiers = "+de", fontScale = 2f)
-    fun everyTileIsOneSizeAndSpeaksItsNameWithoutShowingIt() {
+    fun fourTilesOfOneSizeFillARowAndSpeakTheirNamesWithoutShowingThem() {
         val names = mutableMapOf<ViewIcon, String>()
         compose.setContent {
             WorkoutTrackerTheme {
@@ -67,13 +67,14 @@ class IconGridTest {
                 }
             }
         }
-        val sizes = ViewIcon.entries.map { icon ->
+        val tiles = ViewIcon.entries.map { icon ->
             val name = names.getValue(icon)
             compose.onNodeWithTag("${tag}_icon_${icon.storageId}").assertContentDescriptionEquals(name)
             compose.onNodeWithText(name).assertDoesNotExist()
-            compose.onNodeWithTag("${tag}_icon_${icon.storageId}").fetchSemanticsNode().size.height
+            compose.onNodeWithTag("${tag}_icon_${icon.storageId}").fetchSemanticsNode().boundsInRoot
         }
-        assertEquals("Every tile is one height", 1, sizes.distinct().size)
+        assertEquals("Every tile is one height", 1, tiles.distinctBy { it.height }.size)
+        assertEquals("Every row holds four", setOf(4), tiles.groupBy { it.top }.values.map { it.size }.toSet())
     }
 
     @Test
