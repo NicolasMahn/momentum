@@ -46,9 +46,7 @@
     <string name="setup_more">Noch etwas erfassen</string>
     <string name="setup_home">Zur Startseite</string>
     <string name="setup_ask_notifications_title">Darf Mo dich erinnern?</string>
-    <string name="setup_ask_notifications_reason">Er stupst dich an, wenn noch etwas offen ist. Dafür braucht er Benachrichtigungen.</string>
-    <string name="setup_ask_alarms_title">Noch eine Erlaubnis</string>
-    <string name="setup_ask_alarms_reason">Schalte im nächsten Fenster „Wecker und Erinnerungen“ ein, damit Mo dich erinnern kann.</string>
+    <string name="setup_ask_alarms_title">Schalte noch „Wecker und Erinnerungen“ ein</string>
     <string name="setup_ask_alarms_allow">Erinnerungen erlauben</string>
     <string name="setup_ask_later">Nicht jetzt</string>
 </resources>

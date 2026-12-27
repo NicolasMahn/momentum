@@ -43,11 +43,11 @@ import de.nicolasmahn.momentum.reminder.canScheduleExactReminders
 import de.nicolasmahn.momentum.reminder.exactAlarmAccessIntent
 
 /** What the phone still has to allow before a reminder can arrive, one question at a time. */
-internal enum class ReminderAccessStep(@StringRes val title: Int, @StringRes val reason: Int, @StringRes val allow: Int) {
-    Notifications(R.string.setup_ask_notifications_title, R.string.setup_ask_notifications_reason, R.string.settings_allow_notifications),
+internal enum class ReminderAccessStep(@StringRes val title: Int, @StringRes val allow: Int) {
+    Notifications(R.string.setup_ask_notifications_title, R.string.settings_allow_notifications),
 
     /** Every reminder is an exact alarm, which Android 14 and later refuse a new installation. */
-    ExactAlarm(R.string.setup_ask_alarms_title, R.string.setup_ask_alarms_reason, R.string.setup_ask_alarms_allow),
+    ExactAlarm(R.string.setup_ask_alarms_title, R.string.setup_ask_alarms_allow),
 }
 
 /** Null when nothing is left to ask. Someone who [declined] the phone's own question is not asked again. */
@@ -128,12 +128,6 @@ internal fun ReminderAccessPage(step: ReminderAccessStep, onAllow: () -> Unit, o
             ) {
                 if (!besideMo) Mo(look = MoLook(state = MoState.Blazing), modifier = Modifier.padding(bottom = 18.dp).size(MoWidth, MoWidth / MoAspectRatio))
                 Text(stringResource(step.title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                Text(
-                    stringResource(step.reason),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
             }
             ReservedMessage(text = message, testTag = "reminder_access_error")
             MomentumButton(
