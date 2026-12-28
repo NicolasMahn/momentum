@@ -460,7 +460,7 @@ internal class MoRig(
      * Where something that lies on his front is seen, now that he has turned: a drop on his forehead, crumbs on his cheek. Its
      * [point] is where it lies on a Mo who looks at the viewer, and it reaches [half] of its width to each side.
      */
-    fun seen(point: Offset, half: Float = 6f): MoSpot = body.turned(point, half, radians(facing), radians(nod))
+    fun seen(point: Offset, half: Float = 6f): MoSpot = body.seen(point, half, facing, nod)
 }
 
 /**
@@ -499,7 +499,7 @@ internal fun DrawScope.drawPosed(
         if (pose.legs.sitting) for (foot in stance.feet) light.foot.draw(this) { inset, colour -> oval(pose.fromWorld(foot.at, body), 21f - inset, 13f - inset, colour) }
 
         val blink = if (pose.blinks) blink(t) else 1f
-        fun turned(point: Offset, half: Float) = body.turned(point, half, turn, radians(pose.nod))
+        fun turned(point: Offset, half: Float) = body.seen(point, half, pose.facing, pose.nod)
         val left = turned(Offset(body.leftEyeX, body.eyeY), body.eyeRadius * pose.leftEye.scale)
         val right = turned(Offset(body.rightEyeX, body.eyeY), body.eyeRadius * pose.rightEye.scale)
         val lips = turned(body.mouth, half = 19f)
@@ -553,17 +553,18 @@ internal fun DrawScope.drawPosed(
 internal class MoSpot(val at: Offset, val narrow: Float, val low: Float)
 
 /**
- * Where a [point] of his front is once he has tipped his face down by [nod] and turned to the right by [turn], both in radians:
- * it goes round his body and does not slide over it. What reaches [half] of its width to each side ends where he does.
+ * Where a [point] of his front is once he has turned and tipped his face, as [MoPose.facing] and [MoPose.nod] say it: it goes
+ * round his body and does not slide over it. What reaches [half] of its width to each side ends where he does.
  */
-private fun MoBody.turned(point: Offset, half: Float, turn: Float, nod: Float): MoSpot {
+internal fun MoBody.seen(point: Offset, half: Float, facing: Float, nod: Float = 0f): MoSpot {
+    val tipped = radians(nod)
     val skin = flamesOf(kind).first()
     val x = point.x - CENTRE
     val up = FEET - point.y - skin.low.z
     val near = sqrt((skin.halfWidthAt(FEET - point.y).let { it * it } - x * x).coerceAtLeast(0f))
-    val nearNow = near * cos(nod) + up * sin(nod)
-    val upNow = up * cos(nod) - near * sin(nod)
-    val angle = atan2(x, nearNow) + turn
+    val nearNow = near * cos(tipped) + up * sin(tipped)
+    val upNow = up * cos(tipped) - near * sin(tipped)
+    val angle = atan2(x, nearNow) + radians(facing)
     // From the front a thing looks as high as it is drawn, wherever it is on him.
     val low = if (nod == 0f) 1f else (cos(atan2(upNow, nearNow)) / cos(atan2(up, near))).coerceIn(0f, 1.1f)
     val round = skin.halfWidthAt(skin.low.z + upNow)
@@ -578,7 +579,7 @@ private fun MoBody.turned(point: Offset, half: Float, turn: Float, nod: Float): 
 }
 
 /** Draws what lies on him at [spot], unless he has turned it away. */
-private inline fun DrawScope.on(spot: MoSpot, draw: DrawScope.(Offset) -> Unit) {
+internal inline fun DrawScope.on(spot: MoSpot, draw: DrawScope.(Offset) -> Unit) {
     if (spot.narrow > 0.05f) withTransform({ scale(spot.narrow, spot.low, spot.at) }) { draw(spot.at) }
 }
 

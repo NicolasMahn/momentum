@@ -478,7 +478,7 @@ private object SnowOnTheIce : MoAct("frozen_snow_on_the_ice", MoOccasion.Frozen,
 }
 
 /** A triumph: golden, star-eyed, leaping with both arms up. The act of his biggest days. */
-private object Triumph : MoAct("proud_triumph", MoOccasion.Proud, intensity = MoIntensity.Strong) {
+internal object Triumph : MoAct("proud_triumph", MoOccasion.Proud, intensity = MoIntensity.Strong) {
     private const val LEAP = 0.74f
 
     /** The share of a leap he is on the floor for, from landing through his knees to the next one. */
@@ -520,7 +520,7 @@ private object Triumph : MoAct("proud_triumph", MoOccasion.Proud, intensity = Mo
 }
 
 /** Relief after a bad day: eyes squeezed shut in joy, tears rolling, hugging himself. */
-private object TearsOfJoy : MoAct("happy_tears_of_joy", MoOccasion.Happy, intensity = MoIntensity.Strong) {
+internal object TearsOfJoy : MoAct("happy_tears_of_joy", MoOccasion.Happy, intensity = MoIntensity.Strong) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = moIdle(t, energy = 1.2f).copy(
         leftEye = MoEye(shape = MoEyeShape.Happy, tear = cycle(t, 1.9f)),
         rightEye = MoEye(shape = MoEyeShape.Happy, tear = cycle(t, 1.9f, offset = 0.5f)),

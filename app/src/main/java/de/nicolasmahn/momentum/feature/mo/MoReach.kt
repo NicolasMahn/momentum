@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.feature.mo
 
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 /*
@@ -30,6 +31,12 @@ internal fun swung(from: MoArm, to: MoArm, amount: Float): MoArm {
     val arc = sin(amount.coerceIn(0f, 1f) * PI.toFloat())
     return mix(from, to, amount).let { it.copy(reach = it.reach + Offset(SWING_ROUND * arc, 0f)) }
 }
+
+/**
+ * An arm that goes round with all of him, for a Mo who spins: given as he holds it looking at the viewer, as he is seen
+ * [facing] another way. Its reach is on the picture, so beside him it gets short and behind him it is on the other side.
+ */
+internal fun MoArm.goneRound(facing: Float): MoArm = copy(reach = Offset(reach.x * cos(radians(facing)), reach.y))
 
 /** The [MoArm.reach] that puts the hand on his [side] on a [point] of him, his cheek or his belly, on any body [facing] any way. */
 internal fun MoBody.reachTo(point: Offset, side: Float, facing: Float = 0f): Offset =

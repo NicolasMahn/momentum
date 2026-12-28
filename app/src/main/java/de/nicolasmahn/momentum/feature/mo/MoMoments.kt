@@ -103,6 +103,12 @@ import de.nicolasmahn.momentum.domain.mo.MoLevelArrival
 import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.domain.mo.MoStreakLoss
 import de.nicolasmahn.momentum.domain.mo.MoThrivingLook
+import de.nicolasmahn.momentum.feature.mo.acts.BurningDown
+import de.nicolasmahn.momentum.feature.mo.acts.LeapInto
+import de.nicolasmahn.momentum.feature.mo.acts.MoAct
+import de.nicolasmahn.momentum.feature.mo.acts.MoScene
+import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
+import de.nicolasmahn.momentum.feature.mo.acts.Triumph
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -189,11 +195,7 @@ private fun BoxScope.DrawnLeap(level: MoLevel) {
     val progress = remember { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(Unit) { progress.animateTo(1f, tween(LeapMillis, easing = LinearEasing)) }
     Canvas(Modifier.fillMaxSize()) { drawRays(progress.value) }
-    Mo(
-        look = MoAtHisBest,
-        modifier = Modifier.fillMaxHeight(StageFigureHeight).leaping { progress.value },
-        lift = { leapLift(progress.value) },
-    )
+    Mo(look = remember { leapInto(Triumph, motion) }, modifier = Modifier.fillMaxHeight(StageFigureHeight))
     LevelMedal(level) { progress.value }
 }
 
@@ -252,7 +254,7 @@ internal fun MoLossTakeover(
                     else -> MoState.Cold
                 }
                 Mo(
-                    look = MoLook(state),
+                    look = MoLook(state, scene = if (state == MoState.Cold) null else MoScene(BurningDown, MoVariant.Plain)),
                     modifier = Modifier
                         .fillMaxHeight(LossFigureHeight)
                         .graphicsLayer {
@@ -501,18 +503,11 @@ private fun DrawScope.drawSmoke(progress: Float) {
 }
 
 /**
- * The crouch and the stretch of his leap. How high it carries him is [leapLift], which Mo draws
- * himself, so that his shadow stays on the floor.
+ * How he stands on the stage of a special moment: the brightest version of himself, whatever his heat was a moment ago. He
+ * leaps [into] what he does there, unless nothing on this phone is in [motion].
  */
-internal fun Modifier.leaping(progress: () -> Float): Modifier = graphicsLayer {
-    val squash = leap(progress()).second
-    scaleY = squash
-    scaleX = 2f - squash
-    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-}
-
-/** How far off the floor his leap has him, in pixels of the canvas he is drawn on. */
-internal fun DrawScope.leapLift(progress: Float): Float = leap(progress).first * minOf(40.dp.toPx(), size.height * 0.09f)
+internal fun leapInto(into: MoAct, motion: Boolean, variant: MoVariant = MoVariant.Plain) =
+    MoLook(MoState.Blazing, scene = MoScene(if (motion) LeapInto(into) else into, variant))
 
 /** What a moment hands over lands at Mo's side after he does, with an overshoot. */
 internal fun Modifier.landing(progress: () -> Float): Modifier = graphicsLayer {
@@ -521,19 +516,6 @@ internal fun Modifier.landing(progress: () -> Float): Modifier = graphicsLayer {
     scaleX = landed
     scaleY = landed
     alpha = (landed * 2f).coerceAtMost(1f)
-}
-
-/** How high he is in his leap, and how squashed: a crouch, the jump, the landing. */
-private fun leap(progress: Float): Pair<Float, Float> = when {
-    progress < 0.12f -> 0f to 1f - 0.10f * sin(progress / 0.12f * PI.toFloat() / 2f)
-    progress < 0.42f -> {
-        val t = (progress - 0.12f) / 0.30f
-        val lift = sin(t * PI.toFloat())
-        val crouch = (1f - t * 4f).coerceAtLeast(0f)
-        lift to 1f - 0.10f * crouch + 0.035f * lift
-    }
-    progress < 0.52f -> 0f to 1f - 0.06f * sin(((progress - 0.42f) / 0.1f) * PI.toFloat())
-    else -> 0f to 1f
 }
 
 private fun medalArrival(progress: Float): Float {
@@ -583,10 +565,10 @@ internal fun renderStreakShareImage(context: Context, look: MoLook, days: Int): 
 internal const val StageFigureHeight = 0.92f
 
 /** How long the leap and what lands after it play. */
-internal const val LeapMillis = 1_800
+internal const val LeapMillis = 2_100
 
 /** How far that is when he has the floor back and the medal comes. */
-private const val MedalComes = 0.5f
+private const val MedalComes = LeapInto.LANDS * 1000f / LeapMillis
 private const val LossMillis = 1_600
 private const val Rays = 14
 private const val LossFigureHeight = 0.94f

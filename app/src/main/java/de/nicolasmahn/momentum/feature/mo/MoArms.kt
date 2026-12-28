@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
 /*
  * His arms. An arm grows out of him: broad where it leaves his body, one soft bow without an elbow joint, slim at the
@@ -54,10 +55,10 @@ private const val ELBOW_HANG = 0.5f
 private const val ELBOW_REACHES = 0.2f
 
 /** Whether [arm] on his [side] is before him: where the act wants it, and else where his turn brings it. The far one goes behind him. */
-internal fun MoPose.isInFront(arm: MoArm, side: Float): Boolean = arm.inFront ?: (armsInFront || side * facing < -A_GLANCE)
+internal fun MoPose.isInFront(arm: MoArm, side: Float): Boolean = arm.inFront ?: (armsInFront || side * sin(radians(facing)) < -A_GLANCE)
 
-/** So many degrees to a side leave both his arms where they are. */
-private const val A_GLANCE = 8.6f
+/** Turned this little to a side, both his arms stay where they are. */
+private const val A_GLANCE = 0.15f
 
 /** An arm and its mitten. Over his body, which has its colour, it needs the ledge everything solid in his world has. */
 internal fun DrawScope.arm(body: MoBody, arm: MoArm, side: Float, facing: Float, light: MoLight, overHim: Boolean = false) =
