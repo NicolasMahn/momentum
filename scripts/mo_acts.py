@@ -19,6 +19,7 @@ pictures. These are drawn by the app's own code, run in a unit test with real gr
     scripts/mo_acts.py classic                    his looks without an act: plain, angry, frozen,
                                                   thriving and neglected
     scripts/mo_acts.py reference                  his five states, the picture docs/mo.md opens with
+    scripts/mo_acts.py icon                       the launcher icon and its one-colour form
     scripts/mo_acts.py film doing_brushing --from 0 --to 0.4 --frames 8 --close face
     scripts/mo_acts.py kit                        every mouth, eye and arm of the kit, on every body
     scripts/mo_acts.py audit                      measure every act: what leaves his box, what jumps
@@ -63,8 +64,8 @@ in front while over his body) and `long` (an arm longer than he can reach).
 without a step), `sunk` (a foot below the floor), `hover` (both feet off the floor while nothing
 moves) and `stretched` (a leg longer than he has).
 
-Pictures land in `app/build/mo-acts/<command>/` unless `--out` names another directory, and the
-reference in `docs/pet/`.
+Pictures land in `app/build/mo-acts/<command>/` unless `--out` names another directory, the
+reference in `docs/pet/`, and the icon where the app takes it from.
 """
 
 import argparse
@@ -82,6 +83,7 @@ TESTS = {
     "variants": "MoActRenderTest.variants",
     "classic": "MoActRenderTest.classic",
     "reference": "MoActRenderTest.reference",
+    "icon": "MoActRenderTest.icon",
     "kit": "MoActRenderTest.kit",
     "audit": "MoActAuditTest",
     "poses": "MoActPoseAuditTest",
@@ -162,6 +164,7 @@ def main():
     close_up(classic)
 
     command("reference", "his five states, the picture docs/mo.md opens with")
+    command("icon", "the launcher icon and its one-colour form")
 
     kit = command("kit", "every mouth, eye and arm of the kit, on every body")
     kit.add_argument("ids", nargs="*", help="name prefixes, such as mouths_tall or arms; all sheets without one")
@@ -185,7 +188,8 @@ def main():
         properties["film"] = ",".join(str(part) for part in [args.start, args.end, args.frames, args.seed, getattr(args, "state", None)] if part is not None)
     if args.command == "classic" and args.end is not None:
         properties["film"] = f"{args.start or 0.0},{args.end},{args.frames}"
-    usual = ROOT / "docs/pet" if args.command == "reference" else ROOT / "app/build/mo-acts" / args.command
+    kept = {"reference": ROOT / "docs/pet", "icon": ROOT / "app/src/main/res/drawable-nodpi"}
+    usual = kept.get(args.command, ROOT / "app/build/mo-acts" / args.command)
     run(args.command, args.out or usual, properties)
 
 

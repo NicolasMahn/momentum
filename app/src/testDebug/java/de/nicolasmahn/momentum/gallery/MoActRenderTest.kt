@@ -1,21 +1,38 @@
 package de.nicolasmahn.momentum.gallery
 
 import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import de.nicolasmahn.momentum.core.ui.theme.MomentumDarkBackground
 import de.nicolasmahn.momentum.domain.mo.MoNeglect
 import de.nicolasmahn.momentum.domain.mo.MoState
+import de.nicolasmahn.momentum.feature.mo.CENTRE
+import de.nicolasmahn.momentum.feature.mo.MoArm
+import de.nicolasmahn.momentum.feature.mo.MoBodies
+import de.nicolasmahn.momentum.feature.mo.MoBody
+import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLook
+import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
+import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.drawMo
+import de.nicolasmahn.momentum.feature.mo.drawPosed
 import java.io.File
 import java.util.Locale
 import org.junit.Assert.assertTrue
@@ -146,6 +163,50 @@ class MoActRenderTest {
         save(picture.asAndroidBitmap(), "mo-reference.png")
     }
 
+    /**
+     * Him in the launcher icon and on the splash screen, and as the one colour of a themed icon, whose eyes and mouth are holes.
+     * He has no limbs there: at the size of an icon they are only bumps on his outline.
+     */
+    @Test
+    fun icon() {
+        assumeTrue(out != null)
+        val body = MoBodies.Tall.run {
+            MoBody(
+                kind, top, pivot, eyeY, leftEyeX, rightEyeX, eyeRadius, mouth, shoulderY, shoulderHalf = 40f,
+                legTop, bottom, leftLegX, rightLegX, leftFootX, rightFootX, defaultPalette,
+            )
+        }
+        val pose = MoPose(legs = MoLeg(lift = 60f).both(), blinks = false).arms(MoArm(Offset(-20f, -30f), bend = 0f, inFront = false))
+        fun picture(content: DrawScope.() -> Unit) = ImageBitmap(ICON.toInt(), ICON.toInt()).also {
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(it), Size(ICON, ICON), content)
+        }
+        fun DrawScope.inPlace(content: DrawScope.() -> Unit) = withTransform({
+            translate(ICON / 2f, ICON / 2f)
+            scale(ICON_SCALE, ICON_SCALE, Offset.Zero)
+            translate(-CENTRE, -ICON_MIDDLE)
+        }) { content() }
+
+        val him = picture { inPlace { drawPosed(body, pose, ICON_MOMENT) } }
+        val mark = picture {
+            drawImage(him, colorFilter = ColorFilter.tint(Color.White))
+            inPlace {
+                for (x in listOf(body.leftEyeX, body.rightEyeX)) {
+                    val eye = Offset(x, body.eyeY)
+                    drawCircle(Color.White, body.eyeRadius, eye, blendMode = BlendMode.Clear)
+                    drawCircle(Color.White, 8f, eye + Offset(-7f, -9f))
+                    drawCircle(Color.White, 4.5f, eye + Offset(9f, 10f))
+                }
+                val lips = Path().apply {
+                    moveTo(body.mouth.x - 19f, body.mouth.y - 5f)
+                    quadraticTo(body.mouth.x, body.mouth.y + 17f, body.mouth.x + 19f, body.mouth.y - 5f)
+                }
+                drawPath(lips, Color.White, style = Stroke(9f, cap = StrokeCap.Round), blendMode = BlendMode.Clear)
+            }
+        }
+        save(him.asAndroidBitmap(), "mo_icon.webp")
+        save(mark.asAndroidBitmap(), "mo_icon_monochrome.webp")
+    }
+
     /** `from,to,frames`, optionally followed by a seed and a state. */
     private class Film(val moments: List<Float>, val seed: Int, val state: MoState?) {
         val perSecond: Float get() = 1f / (moments[1] - moments[0])
@@ -168,10 +229,20 @@ class MoActRenderTest {
         const val IN_A_ROW = 8
         const val REFERENCE_SCALE = 1.25f
         const val REFERENCE_MARGIN = 40f
+
+        /** The splash screen shows the icon 288 dp wide: sharp there on a screen of three pixels to a dp. */
+        const val ICON = 864f
+
+        /** He fills the middle two thirds, which is all a launcher shows. */
+        const val ICON_SCALE = 1.66f
+        const val ICON_MIDDLE = 238f
+
+        /** One tall flame with a small one on either side, and nothing that has let go of him. */
+        const val ICON_MOMENT = 8.3f
     }
 
     private fun save(sheet: Bitmap, name: String) {
         out!!.mkdirs()
-        File(out, name).outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(out, name).outputStream().use { sheet.compress(if (name.endsWith(".webp")) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.PNG, 95, it) }
     }
 }

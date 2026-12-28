@@ -51,9 +51,9 @@ import de.nicolasmahn.momentum.feature.tracker.trackerTokenEarnedLine
 
 /**
  * A special moment takes over Home on the stage a level stands on: Mo leaps, turns once round himself
- * in the air and blazes in front of the rays, what he earned lands at his side, and the words under him say what happened. It is an
- * overlay and only ever drawn, so nothing under it moves; with animations off it is the final
- * frame. It is rare by design, and it waits for a tap, as the level does.
+ * in the air and blazes in front of the rays, what he earned lands at his side, and the words under
+ * him say what happened. It is an overlay and only ever drawn, so nothing under it moves; with
+ * animations off it is the final frame. It is rare by design, and it waits for a tap, as the level does.
  */
 @Composable
 internal fun MoEventTakeover(

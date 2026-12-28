@@ -1,3 +1,4 @@
+import base64
 import sys
 import tempfile
 import unittest
@@ -88,14 +89,12 @@ class WebsiteTest(unittest.TestCase):
             self.assertFalse((Path(directory) / "legal-notice").exists())
             self.assertNotIn("legal-notice", (Path(directory) / "index.html").read_text(encoding="utf-8"))
 
-    def test_the_icon_is_drawn_from_every_path_of_the_launcher_icon(self):
+    def test_the_icon_holds_the_picture_of_the_launcher_icon(self):
         icon = ElementTree.fromstring(website.icon_svg())
-        launcher = ElementTree.parse(website.RESOURCES / "drawable/ic_launcher_foreground.xml").getroot()
 
-        svg = "{http://www.w3.org/2000/svg}"
-        drawn = [path for path in icon.iter(f"{svg}path")]
-        self.assertEqual(len(list(launcher.iter("path"))) + len(list(launcher.iter("clip-path"))), len(drawn))
-        self.assertFalse([path for path in drawn if "@color" in "".join(path.attrib.values())])
+        [mo] = icon.iter("{http://www.w3.org/2000/svg}image")
+        picture = (website.RESOURCES / "drawable-nodpi/mo_icon.webp").read_bytes()
+        self.assertEqual(f"data:image/webp;base64,{base64.b64encode(picture).decode()}", mo.get("href"))
 
 
 if __name__ == "__main__":

@@ -22,6 +22,7 @@ container.
 """
 
 import argparse
+import base64
 import html
 import os
 import posixpath
@@ -55,7 +56,6 @@ LANGUAGES = {"en": "English", "de": "Deutsch"}
 # The same blank `checkPrivacyPolicyIsFinal` in app/build.gradle.kts looks for.
 BLANK = re.compile(r"<[a-z][a-z ]*>")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
-ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 
 def app_colors():
@@ -65,57 +65,9 @@ def app_colors():
 
 
 def mo_figure():
-    """Mo as the app's launcher icon draws him: SVG markup in the icon's 108-unit square.
-
-    It reads the part of Android's vector format the icon uses and stops at anything else, so a
-    changed icon cannot come out wrong without anyone noticing.
-    """
-    colors = app_colors()
-    clips = []
-
-    def color(value):
-        return colors[value.removeprefix("@color/")] if value.startswith("@color/") else value
-
-    def attributes(node, allowed):
-        given = {name.removeprefix(ANDROID): value for name, value in node.attrib.items()}
-        unknown = set(given) - set(allowed)
-        if unknown:
-            sys.exit(f"The launcher icon uses something this script cannot draw: {sorted(unknown)}")
-        return given
-
-    def draw(node):
-        kind = node.tag
-        if kind == "path":
-            a = attributes(node, ["pathData", "fillColor", "fillAlpha", "strokeColor", "strokeWidth", "strokeLineCap", "strokeAlpha"])
-            shown = {
-                "d": a["pathData"],
-                "fill": color(a["fillColor"]) if "fillColor" in a else "none",
-                "fill-opacity": a.get("fillAlpha"),
-                "stroke": color(a["strokeColor"]) if "strokeColor" in a else None,
-                "stroke-width": a.get("strokeWidth"),
-                "stroke-linecap": a.get("strokeLineCap"),
-                "stroke-opacity": a.get("strokeAlpha"),
-            }
-            return "<path " + " ".join(f'{name}="{value}"' for name, value in shown.items() if value is not None) + "/>"
-        if kind == "group":
-            a = attributes(node, ["scaleX", "scaleY", "translateX", "translateY"])
-            shown = []
-            if a:
-                # Android scales a group first and moves it afterwards.
-                shown.append(f'transform="translate({a.get("translateX", 0)} {a.get("translateY", 0)}) scale({a.get("scaleX", 1)} {a.get("scaleY", 1)})"')
-            inside = []
-            for child in node:
-                if child.tag == "clip-path":
-                    clips.append(f'<clipPath id="clip{len(clips)}"><path d="{attributes(child, ["pathData"])["pathData"]}"/></clipPath>')
-                    shown.append(f'clip-path="url(#clip{len(clips) - 1})"')
-                else:
-                    inside.append(draw(child))
-            return f"<g {' '.join(shown)}>" + "".join(inside) + "</g>"
-        sys.exit(f"The launcher icon uses something this script cannot draw: <{kind}>")
-
-    foreground = ElementTree.parse(RESOURCES / "drawable/ic_launcher_foreground.xml").getroot()
-    drawn = "".join(draw(child) for child in foreground)
-    return f"<defs>{''.join(clips)}</defs>{drawn}"
+    """Mo as the launcher icon shows him, in its square of 108 units."""
+    picture = base64.b64encode((RESOURCES / "drawable-nodpi/mo_icon.webp").read_bytes()).decode()
+    return f'<image href="data:image/webp;base64,{picture}" width="108" height="108"/>'
 
 
 def icon_svg():
