@@ -233,7 +233,8 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
             rightArm = if (s > 0f) holding else free,
             armsInFront = true,
             facing = facing,
-            nod = 11f * atTheBell - 5f * k,
+            // No deeper, or the bell lies on his eye: from there on only his pupils go down to it.
+            nod = 5f * atTheBell - 5f * k,
             legs = MoLeg(lift = 8f * k).both(),
             sway = idle.sway + wave(t, 0.09f) * 5f * ring,
             flare = 26f * k,
@@ -586,7 +587,8 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
         val nod = 5f * out
         val lips = figure.seen(figure.mouth, half = 6f, facing, nod).at
         // From below: a mitten is as big as the ball is at first, and would hide it from the front.
-        val grip = centre(lips, f, spin) + Offset(radius(f) * 0.45f, radius(f) * squeeze(f) * 0.6f + 8f)
+        // Turned to it he holds it from his side, or the ball would hide all of the arm but the mitten.
+        val grip = centre(lips, f, spin) + Offset(radius(f) * mix(-0.35f, 0.45f, spin), radius(f) * squeeze(f) * mix(0.85f, 0.6f, spin) + 8f)
         // Dizzy, he staggers from one foot to the other, less and less, until his head clears.
         val reeling = ((p - 0.60f) / 0.30f).coerceIn(0f, 1f)
         val stagger = wobble * sin(reeling * 4f * PI.toFloat()) * (1f - reeling * reeling * reeling) * spin
@@ -602,7 +604,7 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
                 else -> MoMouth.Oh(size = 6f + breath)
             },
             leftArm = mix(MoArm.Hip, MoArm(Offset(26f, -10f + wave(t, 0.5f) * 6f), bend = 0.1f), spin),
-            rightArm = MoArm(figure.reachTo(grip, side = 1f, facing), bend = 0.4f),
+            rightArm = MoArm(figure.reachTo(grip, side = 1f, facing), bend = mix(1f, 0.6f, spin)),
             facing = facing,
             nod = nod,
             offset = Offset(-STANDS_ASIDE, 0f),

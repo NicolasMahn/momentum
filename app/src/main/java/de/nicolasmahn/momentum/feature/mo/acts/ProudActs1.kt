@@ -375,9 +375,9 @@ private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Pr
             },
             leftArm = hands,
             rightArm = hands,
-            // Down to the medal, round to see who saw it get out, and then his chin is up again.
+            // Down to the medal, where a smile gets past him, up again before all of it is out, round to see who saw, and his chin is up.
             facing = glance * 20f * span(at, 0.08f, 0.33f) * (1f - span(at, 0.52f, 0.78f)),
-            nod = room * track(at, 0f to 3f, 0.25f to 0f, 1.2f to 0f, 1.7f to -5f, period - 1.1f to -5f, period - 0.75f to 10f, period - 0.3f to 10f, period to 3f),
+            nod = room * track(at, 0f to 0f, 1.2f to 0f, 1.7f to -5f, period - 1.1f to -5f, period - 0.75f to 10f, period - 0.35f to 10f, period to 0f),
             squash = wave(t, 3.2f) * 0.01f + 0.02f * (1f - k),
             flare = 13f * k,
             offset = Offset(0f, -STEP),

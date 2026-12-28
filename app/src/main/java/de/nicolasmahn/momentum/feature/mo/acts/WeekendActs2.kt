@@ -228,7 +228,7 @@ private object ASnailGoesBy : MoAct("weekend_a_snail_goes_by", MoOccasion.Weeken
         val figure = MoBodies.of(body)
         val facing = 30f * gazeX
         // Least where it passes, or its shell would hide his smile.
-        val nod = mix(5f, 15f, abs(gazeX))
+        val nod = mix(-1f, 15f, abs(gazeX))
         // Beside his mouth, wherever his head goes.
         fun arm(side: Float): MoArm {
             val chin = figure.seen(Offset(CENTRE + side * 32f, figure.shoulderY + 16f), half = 6f, facing, nod).at

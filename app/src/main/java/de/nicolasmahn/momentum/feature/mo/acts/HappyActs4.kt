@@ -166,7 +166,8 @@ private object ToyTrainLap : MoAct("happy_toy_train_lap", MoOccasion.Happy, inte
             // His feet stay where the engine comes past them: only the rest of him goes round.
             legs = MoLegs(MoLeg(lift = lift(shape.leftFootX)), MoLeg(lift = lift(shape.rightFootX)), turned = 0f),
             facing = facing,
-            nod = 12f * front,
+            // Less where it passes his middle, or it steams into his mouth.
+            nod = mix(2f, 12f, abs(after)) * front,
         )
     }
 
