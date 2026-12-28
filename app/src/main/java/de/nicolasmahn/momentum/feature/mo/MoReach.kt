@@ -31,12 +31,12 @@ internal fun swung(from: MoArm, to: MoArm, amount: Float): MoArm {
     return mix(from, to, amount).let { it.copy(reach = it.reach + Offset(SWING_ROUND * arc, 0f)) }
 }
 
-/** The [MoArm.reach] that puts the hand on his [side] on a [point] of him, his cheek or his belly, on any body. */
-internal fun MoBody.reachTo(point: Offset, side: Float): Offset =
-    Offset((point.x - CENTRE) * side - shoulderHalf, point.y - shoulderY)
+/** The [MoArm.reach] that puts the hand on his [side] on a [point] of him, his cheek or his belly, on any body [facing] any way. */
+internal fun MoBody.reachTo(point: Offset, side: Float, facing: Float = 0f): Offset =
+    (point - shoulder(this, side, facing)).let { Offset(it.x * side, it.y) }
 
 /** The [MoArm.reach] that puts the hand on his [side] on a [point] of the still world, however he leans and wherever he stands. */
-internal fun MoPose.reachTo(point: Offset, side: Float, body: MoBody): Offset = body.reachTo(fromWorld(point, body), side)
+internal fun MoPose.reachTo(point: Offset, side: Float, body: MoBody): Offset = body.reachTo(fromWorld(point, body), side, facing)
 
 /**
  * Both feet on their toes by [amount], from 0 to 1. It goes with [MoPose.hips] that rise by

@@ -307,7 +307,7 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
             // Chin up, and a short sharp dip with the huff.
             squash = idle.squash + 0.025f - 0.05f * sin(PI.toFloat() * huffed),
             tilt = tilt,
-            facing = away * 0.9f,
+            facing = away * 32f,
             legs = MoLegs(MoLeg(swing = 11f), MoLeg(swing = 11f), turned = away),
             blinks = false,
         )

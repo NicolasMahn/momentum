@@ -278,7 +278,7 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
             armsInFront = true,
             legs = Trudge.legs(strides, dir),
             hips = Trudge.hips(strides),
-            facing = dir * 0.8f,
+            facing = dir * 28f,
             // The tip trails behind the walk and hangs; only the yawn lifts it.
             sway = idle.sway - dir * 12f,
             flare = -16f + 10f * yawn,

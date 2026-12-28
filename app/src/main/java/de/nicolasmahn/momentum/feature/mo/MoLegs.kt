@@ -10,6 +10,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -34,10 +35,14 @@ internal class MoStance(val left: MoFoot, val right: MoFoot) {
     val feet get() = listOf(left, right)
 }
 
+/** How far his hips face to one side, from -1 to 1. His feet stay where they are for a glance and come along when he turns further. */
+private val MoPose.hipsTurned: Float
+    get() = if (legs.turned != 0f) legs.turned else sign(facing) * ease((abs(facing) - 30f) / 35f)
+
 internal fun stance(body: MoBody, pose: MoPose) = MoStance(foot(body, pose, pose.legs.left, -1f), foot(body, pose, pose.legs.right, 1f))
 
 private fun foot(body: MoBody, pose: MoPose, leg: MoLeg, side: Float): MoFoot {
-    val turned = pose.legs.turned
+    val turned = pose.hipsTurned
     val toe = leg.toe ?: (side + (turned - side) * abs(turned))
     val standing = (if (side < 0f) body.leftLegX else body.rightLegX) + LEG / 2f
     val hipX = standing + (CENTRE + side * ONE_BEHIND_THE_OTHER - standing) * abs(turned)
@@ -74,7 +79,7 @@ internal val MoPose.offTheFloor: Float
 
 /** Both legs and what he wears on his feet. Turned to one side, the far leg is behind the near one and darker. */
 internal fun DrawScope.legs(stance: MoStance, pose: MoPose, light: MoLight) {
-    val turned = pose.legs.turned
+    val turned = pose.hipsTurned
     val far = if (turned > 0f) stance.right else stance.left
     for (foot in if (turned > 0f) stance.feet.reversed() else stance.feet) {
         val behind = if (foot === far) abs(turned) else 0f

@@ -54,10 +54,12 @@ import de.nicolasmahn.momentum.core.ui.theme.MoSlateLedge
 import de.nicolasmahn.momentum.domain.mo.MoNeglect
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /*
  * The kit every act is built from. An act never draws Mo himself: it describes a pose in the words
@@ -333,7 +335,8 @@ internal data class MoLeg(val lift: Float = 0f, val swing: Float = 0f, val toe: 
 
 /**
  * Both legs. [turned] is how far his hips face to one side, from -1 left to 1 right: turned, his
- * feet stand one behind the other and point the way he goes. [sitting] puts his feet in front of him.
+ * feet stand one behind the other and point the way he goes. Left at 0 they follow [MoPose.facing], once that is more than a
+ * glance. [sitting] puts his feet in front of him.
  */
 internal data class MoLegs(
     val left: MoLeg = MoLeg(),
@@ -358,8 +361,10 @@ internal fun MoLeg.both(): MoLegs = MoLegs(this, this)
  * stands. A weight that shifts or knees that bend are [hips], which move his body over feet that
  * stay where they are. Feet that slide over the floor without a step are never right.
  *
- * [facing] turns him to a side, from -1 left to 1 right: his face moves over on his body. Eyes that
- * only glance are the eye's own gaze; a Mo who goes somewhere faces the way he goes.
+ * [facing] turns him, in degrees from the viewer: to the right for more than 0, to the left for less. His flames, his face and
+ * his shoulders go round with him. At 60 his far eye is all but gone and his mouth is still read, at 90 he is seen from the
+ * side and past 100 from behind. [nod] tips his face, in degrees: down for more than 0, up for less. Eyes that only glance are
+ * the eye's own gaze; a Mo who goes somewhere faces the way he goes, and one who does something looks at it.
  */
 internal data class MoPose(
     val palette: MoPalette? = null,
@@ -378,6 +383,7 @@ internal data class MoPose(
     val offset: Offset = Offset.Zero,
     val hips: Offset = Offset.Zero,
     val facing: Float = 0f,
+    val nod: Float = 0f,
     val shake: Float = 0f,
     val blinks: Boolean = true,
     /** The running shoes he wears. The kit draws them, because only it knows how his feet lie. */
@@ -429,9 +435,12 @@ internal class MoRig(
      * his squash, where straight down is no longer the way back to the floor.
      */
     val lift: Float = 0f,
+    /** The way he is turned and how far his face is tipped, as in [MoPose.facing] and [MoPose.nod]. */
+    val facing: Float = 0f,
+    val nod: Float = 0f,
 ) {
-    val leftHand = hand(body, leftArm, side = -1f)
-    val rightHand = hand(body, rightArm, side = 1f)
+    val leftHand = hand(body, leftArm, side = -1f, facing)
+    val rightHand = hand(body, rightArm, side = 1f, facing)
 
     fun arm(side: Float) = if (side < 0f) leftArm else rightArm
 
@@ -444,8 +453,14 @@ internal class MoRig(
     fun temple(side: Float = 1f): Offset {
         val tall = body.kind == MoBodyKind.Tall
         val out = if (side < 0f) -28f else if (tall) 46f else 36f
-        return Offset(CENTRE + out, if (tall) 206f else 229f)
+        return seen(Offset(CENTRE + out, if (tall) 206f else 229f)).at
     }
+
+    /**
+     * Where something that lies on his front is seen, now that he has turned: a drop on his forehead, crumbs on his cheek. Its
+     * [point] is where it lies on a Mo who looks at the viewer, and it reaches [half] of its width to each side.
+     */
+    fun seen(point: Offset, half: Float = 6f): MoSpot = body.turned(point, half, radians(facing), radians(nod))
 }
 
 /**
@@ -463,7 +478,7 @@ internal fun DrawScope.drawPosed(
 ) {
     val palette = pose.palette ?: body.defaultPalette
     val light = MoLight.of(body.kind, palette)
-    val turn = pose.facing * FACE_TURN
+    val turn = radians(pose.facing)
     val fire = MoFlames.here().burn(body.kind, temper, t, turn, pose.sway, pose.flare) { pose.toWorld(it, body) }
     fun placed(arm: MoArm, side: Float) = arm.copy(inFront = pose.isInFront(arm, side))
     val leftArm = placed(pose.leftArm, side = -1f)
@@ -471,7 +486,7 @@ internal fun DrawScope.drawPosed(
     val (front, behind) = listOf(leftArm to -1f, rightArm to 1f).partition { (arm) -> arm.inFront == true }
     val stance = stance(body, pose)
 
-    withTransform({ leaning(pose, body) }) { behind.forEach { (arm, side) -> arm(body, arm, side, light) } }
+    withTransform({ leaning(pose, body) }) { behind.forEach { (arm, side) -> arm(body, arm, side, pose.facing, light) } }
     if (!pose.legs.sitting) legs(stance, pose, light)
 
     withTransform({ leaning(pose, body) }) {
@@ -484,15 +499,16 @@ internal fun DrawScope.drawPosed(
         if (pose.legs.sitting) for (foot in stance.feet) light.foot.draw(this) { inset, colour -> oval(pose.fromWorld(foot.at, body), 21f - inset, 13f - inset, colour) }
 
         val blink = if (pose.blinks) blink(t) else 1f
-        val left = body.turned(Offset(body.leftEyeX, body.eyeY), turn)
-        val right = body.turned(Offset(body.rightEyeX, body.eyeY), turn)
-        val lips = body.turned(body.mouth, turn)
+        fun turned(point: Offset, half: Float) = body.turned(point, half, turn, radians(pose.nod))
+        val left = turned(Offset(body.leftEyeX, body.eyeY), body.eyeRadius * pose.leftEye.scale)
+        val right = turned(Offset(body.rightEyeX, body.eyeY), body.eyeRadius * pose.rightEye.scale)
+        val lips = turned(body.mouth, half = 19f)
         on(left) { eye(it, pose.leftEye, side = -1f, body.eyeRadius, light, blink) }
         on(right) { eye(it, pose.rightEye, side = 1f, body.eyeRadius, light, blink) }
         // His forehead is narrower than his cheeks, so a brow does not turn as far out as the eye under it.
+        val aboveTheEye = body.eyeRadius + 9f
         for ((x, side) in listOf(body.leftEyeX to -1f, body.rightEyeX to 1f)) {
-            val above = body.turned(Offset(x, body.eyeY - body.eyeRadius - 9f), turn)
-            on(above) { brow(Offset(it.x, body.eyeY), body.eyeRadius, pose.brows, side, palette.ink) }
+            on(turned(Offset(x, body.eyeY - aboveTheEye), half = 0.75f * body.eyeRadius)) { brow(it + Offset(0f, aboveTheEye), body.eyeRadius, pose.brows, side, palette.ink) }
         }
         on(lips) {
             when {
@@ -509,7 +525,7 @@ internal fun DrawScope.drawPosed(
 
         // His fire is now a core he has to hold. It never goes out while he is Cold.
         if (body.kind == MoBodyKind.Droplet) ember(EmberAt, ember)
-        front.forEach { (arm, side) -> arm(body, arm, side, light, overHim = true) }
+        front.forEach { (arm, side) -> arm(body, arm, side, pose.facing, light, overHim = true) }
 
         held(
             MoRig(
@@ -526,24 +542,44 @@ internal fun DrawScope.drawPosed(
                 leftFoot = pose.fromWorld(stance.left.at, body),
                 rightFoot = pose.fromWorld(stance.right.at, body),
                 lift = lift,
+                facing = pose.facing,
+                nod = pose.nod,
             ),
         )
     }
 }
 
-/** A place on the front of his body as the viewer sees it, and how [narrow] things look there, because it turns away from him. */
-private class Spot(val at: Offset, val narrow: Float)
+/** A place on his body as the viewer sees it, and how [narrow] and how [low] things look there, because it turns away from him. */
+internal class MoSpot(val at: Offset, val narrow: Float, val low: Float)
 
-/** Where a [point] of his front is once he has turned by [turn] radians: it goes round his body and does not slide over it. */
-private fun MoBody.turned(point: Offset, turn: Float): Spot {
-    val round = flamesOf(kind).first().halfWidthAt(FEET - point.y)
-    val angle = asin(((point.x - CENTRE) / round).coerceIn(-1f, 1f)) + turn
-    return Spot(Offset(CENTRE + round * sin(angle), point.y), cos(angle))
+/**
+ * Where a [point] of his front is once he has tipped his face down by [nod] and turned to the right by [turn], both in radians:
+ * it goes round his body and does not slide over it. What reaches [half] of its width to each side ends where he does.
+ */
+private fun MoBody.turned(point: Offset, half: Float, turn: Float, nod: Float): MoSpot {
+    val skin = flamesOf(kind).first()
+    val x = point.x - CENTRE
+    val up = FEET - point.y - skin.low.z
+    val near = sqrt((skin.halfWidthAt(FEET - point.y).let { it * it } - x * x).coerceAtLeast(0f))
+    val nearNow = near * cos(nod) + up * sin(nod)
+    val upNow = up * cos(nod) - near * sin(nod)
+    val angle = atan2(x, nearNow) + turn
+    // From the front a thing looks as high as it is drawn, wherever it is on him.
+    val low = if (nod == 0f) 1f else (cos(atan2(upNow, nearNow)) / cos(atan2(up, near))).coerceIn(0f, 1.1f)
+    val round = skin.halfWidthAt(skin.low.z + upNow)
+    val aside = round * abs(sin(angle))
+    // How much of it has gone round his edge.
+    val gone = (aside + half * cos(angle) - round).coerceAtLeast(0f)
+    return MoSpot(
+        at = Offset(CENTRE + (aside - gone / 2f) * sign(sin(angle)), FEET - skin.low.z - upNow),
+        narrow = if (cos(angle) <= 0f) 0f else cos(angle) - gone / 2f / half,
+        low = low,
+    )
 }
 
 /** Draws what lies on him at [spot], unless he has turned it away. */
-private inline fun DrawScope.on(spot: Spot, draw: DrawScope.(Offset) -> Unit) {
-    if (spot.narrow > 0.05f) withTransform({ scale(spot.narrow, 1f, spot.at) }) { draw(spot.at) }
+private inline fun DrawScope.on(spot: MoSpot, draw: DrawScope.(Offset) -> Unit) {
+    if (spot.narrow > 0.05f) withTransform({ scale(spot.narrow, spot.low, spot.at) }) { draw(spot.at) }
 }
 
 // How far above the floor his body rests when he sits: the ledge at its base still shows.
@@ -551,8 +587,7 @@ private const val SEAT_GAP = 3f
 
 private val EmberAt = Offset(CENTRE, 366f)
 
-/** How far he turns to a side at most, in radians: his far eye is still seen. */
-internal const val FACE_TURN = 0.62f
+internal fun radians(degrees: Float): Float = degrees * PI.toFloat() / 180f
 
 /** Sitting, he comes down this far, until his body rests on the floor and his feet stick out in front of it. */
 private fun MoPose.seat(body: MoBody) = if (legs.sitting) FEET - SEAT_GAP - body.bottom else 0f

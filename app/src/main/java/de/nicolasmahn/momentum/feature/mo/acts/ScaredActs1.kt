@@ -334,7 +334,7 @@ private object TheShapeBehindHim : MoAct("scared_the_shape_behind_him", MoOccasi
             squash = -0.03f,
             shake = wave(t, 0.06f) * 1.4f * loom,
             // Not a glance but a look: it takes his whole face round to send the shape back down.
-            facing = side(v) * 0.7f * look,
+            facing = side(v) * 25f * look,
             blinks = false,
             // No loose flame gets in front of the eyes behind him.
             temper = MoTempers.Shy.copy(lick = 0.5f),

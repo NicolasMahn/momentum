@@ -145,7 +145,7 @@ private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
             armsInFront = true,
             legs = MoGait.Walk.legs(phase, dir),
             hips = MoGait.Walk.hips(phase),
-            facing = dir * 0.8f,
+            facing = dir * 28f,
             tilt = dir * 1.5f + 2.5f * step,
             // The flame trails behind the walk.
             sway = idle.sway - dir * 6f,

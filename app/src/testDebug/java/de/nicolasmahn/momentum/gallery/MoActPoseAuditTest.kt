@@ -15,6 +15,7 @@ import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import de.nicolasmahn.momentum.feature.mo.elbow
+import de.nicolasmahn.momentum.feature.mo.hand
 import de.nicolasmahn.momentum.feature.mo.isInFront
 import de.nicolasmahn.momentum.feature.mo.likeness
 import java.io.File
@@ -84,10 +85,9 @@ class MoActPoseAuditTest {
                 val shape = BodyShape(body, pose)
                 val overHim = mutableListOf<Float>()
                 for ((name, arm, side) in listOf(Triple("left", pose.leftArm, -1f), Triple("right", pose.rightArm, 1f))) {
-                    val shoulder = Offset(CENTRE + side * body.shoulderHalf, body.shoulderY)
-                    val hand = shoulder + Offset(side * arm.reach.x, arm.reach.y)
+                    val hand = hand(body, arm, side, pose.facing)
                     val length = arm.reach.getDistance()
-                    val elbow = elbow(body, arm, side)
+                    val elbow = elbow(body, arm, side, pose.facing)
                     val hidden = shape.share(hand, MITTEN)
                     overHim += hidden
                     if (length > REACH) found("long", seed, seconds, length, "$name arm ${arm.describe()}")

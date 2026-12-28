@@ -538,7 +538,7 @@ private object TreadmillDoesTheWalking : MoAct("lazy_treadmill_does_the_walking"
             leftArm = arm,
             rightArm = arm,
             legs = MoLegs(left = leg(if (c > 0f) 0 else 1), right = leg(if (c > 0f) 1 else 0), turned = turned),
-            facing = 0.7f * turned,
+            facing = 25f * turned,
             tilt = 4f * turned,
             squash = idle.squash - 0.025f * arrival,
             offset = Offset(c * x, BELT_TOP - FEET + 3f),
