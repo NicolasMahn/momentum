@@ -62,7 +62,9 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.shoulder
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.swung
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
 import de.nicolasmahn.momentum.feature.mo.track
@@ -70,7 +72,6 @@ import de.nicolasmahn.momentum.feature.mo.turnedBy
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -174,26 +175,38 @@ private object GhostWarmsItsHands : MoAct("spooky_ghost_warms_its_hands", MoOcca
 
     private fun driftSeconds(v: MoVariant) = v.between(5.6f, 7.2f, salt = 3)
 
+    /** How far he turns to his guest, and what is left of it when he looks at us. */
+    private const val AT_HIS_GUEST = 30f
+    private const val AT_US = 11f
+
+    /** He makes room for it: its hands are at his belly, and his face is clear of them. */
+    private const val ASIDE = 30f
+
     /** 1 when it is up against him, 0 at the far end of its drift. */
     private fun near(t: Float, v: MoVariant) = 1f - pulse(t, driftSeconds(v))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val near = near(t, v)
-        // He watches it while it is close and lets his eyes go back to us while it drifts off.
+        // He turns to it while it is close and comes back to us while it drifts off.
         val glance = ease(near * 1.6f - 0.3f)
-        val eye = MoEye(gaze = Offset(s * 0.85f * glance, 0.35f * glance))
-        // The far arm opens in welcome. The near one waves above his guest, straight and close to him:
+        val eye = MoEye(gaze = Offset(s * 0.6f * glance, 0.4f * glance))
+        val figure = MoBodies.of(body)
+        val facing = s * mix(AT_US, AT_HIS_GUEST, glance)
+        // One arm opens in welcome. The one on its side waves above his guest, straight and close to him:
         // hanging it would be behind the sheet all loop, and further out it grows from the sheet.
-        val welcome = MoArm(Offset(24f, 14f), bend = 0.3f)
-        val waving = MoArm(Offset(26f + 5f * wave(t, 1.05f), -58f), bend = 0.05f)
+        val welcome = MoArm(Offset(14f, 14f), bend = 0.3f).stayingPut(figure, -s, facing)
+        val waving = MoArm(Offset(26f + 5f * wave(t, 1.05f), -58f), bend = 0.05f).stayingPut(figure, s, facing)
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
             mouth = MoMouth.Smile(width = 19f, depth = 16f),
             leftArm = if (s < 0f) waving else welcome,
             rightArm = if (s < 0f) welcome else waving,
-            offset = Offset(-s * 18f, 0f),
+            facing = facing,
+            nod = (if (body == MoBodyKind.Low) 5f else 10f) * glance,
+            legs = MoLegs(turned = s * 0.3f),
+            offset = Offset(-s * ASIDE, 0f),
             tilt = s * (1f + 1.5f * near),
         )
     }
@@ -211,7 +224,7 @@ private object GhostWarmsItsHands : MoAct("spooky_ghost_warms_its_hands", MoOcca
         // Beside his belly on both bodies, well off the floor so it plainly floats, and under the
         // eyes of both; the foreground has no rig, so this is the one fixed number here.
         val g = Offset(
-            CENTRE + s * (107f + 8f * far) + wave(t, 0.07f) * 2.2f * far * burst,
+            CENTRE + s * (110f + 6f * far) + wave(t, 0.07f) * 2.2f * far * burst,
             352f + 4f * wave(t, 2.1f),
         )
         floorShadow(g.x, 20f, MoPropShadow.copy(alpha = 0.16f))
@@ -256,6 +269,16 @@ private object GhostWarmsItsHands : MoAct("spooky_ghost_warms_its_hands", MoOcca
 private object BatAsleepOnHisArm : MoAct("spooky_bat_asleep_on_his_arm", MoOccasion.Spooky, intensity = MoIntensity.Mild) {
     private const val PERIOD = 5.2f
 
+    /** How far he turns to the bat, and what is left of it when he looks at us. */
+    private const val AT_THE_BAT = 34f
+    private const val AT_US = 11f
+
+    /** He stands aside, for his arm has to stick out past him with a whole bat under it. */
+    private const val ASIDE = 18f
+
+    /** Where on his arm it hangs, measured from the middle of his hand. */
+    private const val FROM_HIS_HAND = 21f
+
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) -1f else 1f
 
     /** How far the arm has given way, 0 to 1: slowly down all cycle, then hauled back up. */
@@ -278,9 +301,12 @@ private object BatAsleepOnHisArm : MoAct("spooky_bat_asleep_on_his_arm", MoOccas
         // A glance at us in the middle of the cycle: look what has happened to me.
         val toViewer = ease((p - 0.3f) / 0.08f) - ease((p - 0.5f) / 0.08f)
         // Held out high, which is the only way a whole bat fits between his hand and the floor.
-        val perch = MoArm(Offset(44f, -40f + sag + wave(t, 0.09f) * 1.5f * droop(t)), bend = 0.05f)
+        val figure = MoBodies.of(body)
+        val facing = s * mix(AT_THE_BAT, AT_US, toViewer)
+        val hand = Offset(CENTRE + s * 156f, figure.shoulderY - 40f + sag + wave(t, 0.09f) * 1.5f * droop(t))
+        val perch = MoArm(figure.reachTo(hand, s, facing), bend = 0.05f)
         val eye = MoEye(
-            gaze = Offset(s * 0.9f * (1f - toViewer), 0.3f * (1f - toViewer)),
+            gaze = Offset(s * 0.6f, 0.4f) * (1f - toViewer),
             open = 1f - 0.85f * heave,
         )
         return moIdle(t, energy = 0.6f).copy(
@@ -290,6 +316,10 @@ private object BatAsleepOnHisArm : MoAct("spooky_bat_asleep_on_his_arm", MoOccas
             mouth = if (heave > 0.3f) MoMouth.Flat(width = 10f) else MoMouth.Smile(width = 10f, depth = 8f),
             leftArm = if (s < 0f) perch else MoArm.Down,
             rightArm = if (s < 0f) MoArm.Down else perch,
+            facing = facing,
+            nod = (if (body == MoBodyKind.Low) 5f else 9f) * (1f - toViewer),
+            legs = MoLegs(turned = s * 0.35f),
+            offset = Offset(-s * ASIDE, 0f),
             tilt = -s * 1.5f,
         )
     }
@@ -300,12 +330,11 @@ private object BatAsleepOnHisArm : MoAct("spooky_bat_asleep_on_his_arm", MoOccas
             listOf(MoPropPurple to MoPropPurpleDark, MoPropPink to MoPropPinkDark, MoPropTeal to MoPropTealDark),
             salt = 2,
         )
-        val shoulder = Offset(CENTRE + s * rig.body.shoulderHalf, rig.body.shoulderY)
-        val hand = if (s < 0f) rig.leftHand else rig.rightHand
+        val hand = rig.hand(s)
+        val along = (shoulder(rig.body, s, rig.facing) - hand).let { it / it.getDistance() }
         val wing = if (v.chance(50, salt = 5)) 1f else -1f
         // One bat only: the arm is not long enough for two to hang side by side without overlapping.
-        val anchor = shoulder + (hand - shoulder) * 0.62f
-        bat(anchor, (hand - shoulder) * 0.12f, 0.15f * wave(t, PERIOD / 2f), 1.1f, colour, dark, twitch(t, PERIOD, beat = 1.4f, offset = 0.55f), wing)
+        bat(hand + along * FROM_HIS_HAND, along * 7f, 0.15f * wave(t, PERIOD / 2f), 1.1f, colour, dark, twitch(t, PERIOD, beat = 1.4f, offset = 0.55f), wing)
     }
 
     /** One bat asleep upside down at [anchor], [angle] radians off vertical, at [scale]. */
@@ -370,6 +399,10 @@ private object SpiderDropsIn : MoAct("spooky_spider_drops_in", MoOccasion.Spooky
     private const val HOP = 0.08f
     private const val AWAY = 16f
 
+    /** Where he stands, with room for it before his face, and how far he turns to it. He does not dare to look away. */
+    private const val ASIDE = 24f
+    private const val FACING = 32f
+
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) -1f else 1f
 
     /** The jump: full at the drop, which is both the end and the start of the cycle. */
@@ -400,31 +433,34 @@ private object SpiderDropsIn : MoAct("spooky_spider_drops_in", MoOccasion.Spooky
             return MoLeg(lift = 7f * sin(creep(near) * PI.toFloat()), swing = -s * side * away(near), roll = -24f * height)
         }
         val eye = MoEye(
-            gaze = Offset(s * 0.95f, -0.8f * up(p)),
+            gaze = Offset(s * 0.65f, -0.7f * up(p)),
             iris = 0.76f - 0.26f * jump,
             scale = 1f + 0.06f * jump,
         )
+        val figure = MoBodies.of(body)
+        // The mitten on its side keeps it off, from behind him: before him it would be before his face.
+        val before = Offset(CENTRE + s * 119f, figure.shoulderY + 6f - 14f * jump)
+        val shield = MoArm(figure.reachTo(before, s, s * FACING), bend = 0.2f)
+        // The other one he holds before his chest, and it flies out when he jumps.
+        val timid = mix(MoArm(Offset(-46f, 20f), bend = -0.4f), MoArm(Offset(12f, -10f), bend = 0.3f), jump)
         return moIdle(t, energy = 0.8f).copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Worried, lift = 3f + 4f * jump, skew = 3f),
             mouth = if (jump > 0.4f) MoMouth.Oh(size = 10f) else MoMouth.Wavy,
-            leftArm = if (s < 0f) shield(jump) else across(jump),
-            rightArm = if (s < 0f) across(jump) else shield(jump),
+            leftArm = if (s < 0f) shield else timid,
+            rightArm = if (s < 0f) timid else shield,
+            facing = s * FACING,
+            nod = -16f * up(p),
             tilt = -s * (3f + 3f * jump),
-            legs = MoLegs(leg(-1f), leg(1f)),
-            offset = Offset(-s * 4f, -18f * height),
+            legs = MoLegs(leg(-1f), leg(1f), turned = s * 0.3f),
+            offset = Offset(-s * ASIDE, -18f * height),
             hips = Offset(-s * (away(near = true) + away(near = false)) / 2f, 6f * sin(landing * PI.toFloat())),
             shake = wave(t, 0.07f) * 1.2f * jump,
             flare = 8f * jump,
             blinks = false,
         )
     }
-
-    /** The near mitten, up between him and it, clear of both his eye and its legs. */
-    private fun shield(jump: Float) = MoArm(Offset(11f, -30f - 8f * jump), bend = 0.45f, inFront = true, thumb = 0.2f)
-
-    private fun across(jump: Float) = MoArm(Offset(18f, 10f - 20f * jump), bend = 0.3f)
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val s = side(v)
@@ -636,23 +672,25 @@ private object WispCousins : MoAct("spooky_wisp_cousins", MoOccasion.Spooky, int
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val h = host(v)
         val a = angle(t, 0, v)
-        // His eyes sweep with the wisp crossing in front and settle while it is behind him. The
-        // quarter guards the division and keeps the sweep from snapping as it passes the edges.
-        val follow = 0.85f * cos(a) * sin(a) / (abs(sin(a)) + 0.25f)
-        val lookUp = twitch(t, PERIOD, beat = 1f, offset = 0.5f)
-        val eye = MoEye(
-            gaze = Offset(
-                follow * (1f - lookUp) + h * 0.9f * lookUp,
-                0.55f * (1f - lookUp) - 0.45f * lookUp,
-            ),
-        )
-        val offered = MoArm(Offset(34f, -40f), bend = 0.5f)
+        // His face goes along with the wisp that crosses in front, and while that one is behind him it is
+        // the turn of the one on his mitten. On the way from one to the other he is all smiles at us.
+        val down = ease((sin(a) + 0.1f) / 0.5f)
+        val follow = cos(a) * down
+        val atHisHand = ease((-sin(a) - 0.35f) / 0.4f)
+        val eye = MoEye(gaze = Offset(0.6f * follow + h * 0.6f * atHisHand, 0.6f * down - 0.35f * atHisHand))
+        val facing = 14f * follow + h * 30f * atHisHand
+        val offered = MoArm(Offset(36f, -40f), bend = 0.5f, inFront = false).stayingPut(MoBodies.of(body), h, facing)
+        // Before him whichever way he looks, or it would jump there and back.
+        val hanging = MoArm(Offset(9f, 35f), bend = 0.1f, inFront = true)
         return moIdle(t, energy = 1.1f).copy(
             leftEye = eye,
             rightEye = eye,
             mouth = MoMouth.Grin(open = 0.6f),
-            leftArm = if (h < 0f) offered else MoArm.Down,
-            rightArm = if (h < 0f) MoArm.Down else offered,
+            leftArm = if (h < 0f) offered else hanging,
+            rightArm = if (h < 0f) hanging else offered,
+            facing = facing,
+            // No further down, or the wisp crosses his mouth.
+            nod = (if (body == MoBodyKind.Low) 0f else 8f) * down - 6f * atHisHand,
             tilt = 1.5f * wave(t, 2.6f),
         )
     }
