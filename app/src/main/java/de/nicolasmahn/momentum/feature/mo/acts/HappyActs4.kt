@@ -488,6 +488,7 @@ private object SkyLanterns : MoAct("happy_sky_lanterns", MoOccasion.Happy, inten
             leftArm = cupped(-1f),
             rightArm = cupped(1f),
             armsInFront = true,
+            legs = MoLegs(turned = 0f),
             facing = facing,
             // His face comes up with the paper as it fills, goes on up after it, and sinks to the next one.
             nod = mix(track(c, 0f to 17f, WARMING to 0f, 0.9f to 0f, 1f to 17f), -16f * up, away),

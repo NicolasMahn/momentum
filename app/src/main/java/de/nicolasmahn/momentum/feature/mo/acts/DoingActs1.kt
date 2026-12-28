@@ -148,7 +148,7 @@ private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doi
             leftArm = MoArm.Hip,
             brows = if (toUs > 0f) MoBrows(MoBrowKind.Raised, lift = 4f * toUs) else MoBrows(),
             mouth = if (toUs > 0.5f) MoMouth.Grin(open = 0.5f) else MoMouth.Smile(width = 15f, depth = 10f),
-        ).eyes(MoEye(gaze = mix(Offset(0.6f - 0.3f * p, 0.6f), Offset.Zero, toUs)))
+        ).eyes(MoEye(gaze = mix(Offset(0.6f - 0.3f * p * (1f - back), 0.6f), Offset.Zero, toUs)))
         return pose.copy(rightArm = MoArm(pose.reachTo(reach, 1f, frame), bend = 0.3f, hold = MoHold.Over))
     }
 

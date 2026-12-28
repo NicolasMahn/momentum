@@ -610,7 +610,7 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
             offset = Offset(-STANDS_ASIDE, 0f),
             squash = idle.squash - 0.05f * out + 0.04f * breath,
             flare = -8f * out + 12f * breath,
-            legs = MoLegs(MoLeg(lift = 10f * max(stagger, 0f)), MoLeg(lift = 10f * max(-stagger, 0f))),
+            legs = MoLegs(MoLeg(lift = 10f * max(stagger, 0f)), MoLeg(lift = 10f * max(-stagger, 0f)), turned = 0f),
             hips = Offset(9f * stagger, 0f),
             tilt = 5f * stagger,
             shake = wave(t, 0.08f) * 2f * shiver,

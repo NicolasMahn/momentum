@@ -430,6 +430,9 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
     private const val SECOND = 0.42f
     private const val JERK = 34f
 
+    /** How big the second one of two is, its fire and its jerk. */
+    private const val SMALLER = 0.8f
+
     /** The seconds since the hiccup, and what this day's hiccup is like. */
     private class Hiccup(val now: Float, val period: Float, val double: Boolean, val hand: Float) {
         val covers = if (double) 0.74f else 0.34f
@@ -438,7 +441,7 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
         val covering = window(now, covers, covers + 0.14f, covers + 0.85f, covers + 1.05f)
 
         /** How far each hiccup has jerked his face round, the way its fire goes. He is back before the mitten lands. */
-        val jerk = window(now, 0f, 0.09f, 0.18f, 0.34f) + if (double) 0.8f * window(now, SECOND, SECOND + 0.08f, SECOND + 0.14f, SECOND + 0.3f) else 0f
+        val jerk = window(now, 0f, 0.09f, 0.18f, 0.34f) + if (double) SMALLER * window(now, SECOND, SECOND + 0.08f, SECOND + 0.14f, SECOND + 0.3f) else 0f
         val glare = ease(span(now, glares, period))
     }
 
@@ -495,7 +498,7 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
         // It pops up with the glare and is gone with the next hiccup.
         angerMark(rig.temple(), (0.6f + 0.25f * hic.glare) * window(hic.now, hic.glares, hic.glares + 0.12f, hic.period - 0.1f, hic.period))
         burpOfFire(t, rig, -hic.hand, hic.now, size = 1f)
-        if (hic.double) burpOfFire(t, rig, -hic.hand, hic.now - SECOND, size = 0.75f)
+        if (hic.double) burpOfFire(t, rig, -hic.hand, hic.now - SECOND, size = SMALLER)
     }
 
     /**
@@ -515,8 +518,8 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
         if (stray <= 0f || stray >= 1f) return
         val flown = 1f - (1f - stray) * (1f - stray) * (1f - stray)
         // It left the way he faced then, and does not turn back with him.
-        val brokeOff = rig.body.seen(rig.body.mouth, half = 12f, side * JERK).at
-        val at = brokeOff + Offset(side * (52f + 24f * flown), -58f * stray * stray)
+        val brokeOff = rig.body.seen(rig.body.mouth, half = 12f, side * JERK * size).at
+        val at = brokeOff + Offset(side * (52f * size + 24f * flown), -58f * stray * stray)
         val fade = min(1f, 8f * stray) * (1f - ease(span(stray, 0.75f, 1f)))
         // It leaves lying on its side, and stands up as it slows down.
         rotate(side * 90f * (1f - ease(stray * 1.6f)), at) {
