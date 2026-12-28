@@ -57,6 +57,7 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -73,7 +74,7 @@ import kotlin.math.sin
 /** Eased progress of [p] through the window from [from] to [to]: 0 before it, 1 after it. */
 private fun ramp(p: Float, from: Float, to: Float): Float = ease((p - from) / max(to - from, 0.001f))
 
-/** He hugs a mug to his belly until it boils, sips, finds it cooling, and warms it up again. */
+/** He hugs a mug to his belly and looks into it until it boils, sips, beams at us, finds it cooling, and warms it up again. */
 private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning, intensity = MoIntensity.Mild) {
     private const val PERIOD = 6f
 
@@ -88,25 +89,40 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
     /** The low body is smaller all over, and so is the mug it can hold. */
     private fun mugScale(body: MoBodyKind) = if (body == MoBodyKind.Low) 0.82f else 1f
 
-    /** How far the mug travels to reach his lips, which sit lower on the low body. */
+    /** How far the mug travels to reach his lips while he holds his head straight. They sit lower on the low body. */
     private fun sipLift(body: MoBodyKind) = if (body == MoBodyKind.Low) 28f else 36f
+
+    /** How far he turns aside with it, in degrees, and how far before him he holds it then, which leaves his mouth clear of its steam. */
+    private const val ASIDE = 18f
+    private const val BEFORE_HIM = 52f
+
+    /** The side he is turned to with his mug, and off which it boils over. */
+    private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) -1f else 1f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val p = cycle(t, PERIOD)
         val w = warmth(p)
         val q = sip(p)
         val low = body == MoBodyKind.Low
-        val pleased = if (low) 0f else ramp(p, 0.53f, 0.59f) * (1f - ramp(p, 0.76f, 0.86f))
+        val atUs = ramp(p, 0.51f, 0.59f) * (1f - ramp(p, 0.76f, 0.86f))
+        val pleased = if (low) 0f else atUs
+        val aside = side(v) * (1f - atUs)
+        val facing = ASIDE * aside
+        val nod = mix(5f * (1f - atUs), -9f, q)
         // One warm flare that straddles the wrap, as he hugs the mug close again.
         val hug = (p - 0.8f).mod(1f) / 0.3f
         val flare = if (hug < 1f) 0.5f - 0.5f * cos(hug * 2f * PI.toFloat()) else 0f
         val idle = moIdle(t, energy = 0.6f)
         val eye = when {
             q > 0.4f -> MoEye(shape = MoEyeShape.Shut)
-            else -> MoEye(lidDrop = 0.45f - 0.15f * pleased, gaze = Offset(0f, 0.8f * (1f - pleased)))
+            else -> MoEye(lidDrop = 0.45f - 0.15f * pleased, gaze = Offset(0f, 0.8f * (1f - atUs)))
         }
-        val shoulderY = MoBodies.of(body).shoulderY
-        val hold = MoArm(Offset(37f * mugScale(body) - MoBodies.of(body).shoulderHalf, mugY(body) + 2f - shoulderY - sipLift(body) * q - 3f * w), bend = 0.3f + 0.15f * w)
+        // It comes up to where his lips are by then.
+        val shape = MoBodies.of(body)
+        val lips = shape.seen(shape.mouth, half = 6f, facing, nod).at
+        val hugged = Offset(CENTRE + BEFORE_HIM * mugScale(body) * aside, mugY(body) - 3f * w)
+        val mug = mix(hugged, Offset(lips.x, hugged.y - sipLift(body) + lips.y - shape.mouth.y), q)
+        fun hold(side: Float) = MoArm(shape.reachTo(mug + Offset(side * 37f * mugScale(body), 2f), side, facing), bend = 0.3f + 0.15f * w)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -115,9 +131,11 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
                 low -> MoMouth.Smile(12f, 8f)
                 else -> MoMouth.Smile(15f + 3f * pleased, 12f + 3f * pleased)
             },
-            leftArm = hold,
-            rightArm = hold,
+            leftArm = hold(-1f),
+            rightArm = hold(1f),
             armsInFront = true,
+            facing = facing,
+            nod = nod,
             flare = 8f * flare,
             squash = idle.squash + 0.015f * w,
             tilt = 2f * wave(t, 3f),
@@ -132,7 +150,7 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
             listOf(MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark, MoPropBlue to MoPropBlueDark, MoPropPurple to MoPropPurpleDark),
             salt = 1,
         )
-        val side = if (v.chance(50, salt = 2)) -1f else 1f
+        val side = side(v)
         val c = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, -2f)
         val scale = mugScale(rig.body.kind)
         val width = 62f * scale
@@ -157,16 +175,17 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
         grip(rig, -1f)
         grip(rig, 1f)
 
-        // It stands on the mug itself, too short to reach his mouth, and is gone while he sips.
+        // It stands on the mug itself, too short to reach his mouth and off to the far side of it when he is
+        // turned, and is gone while he sips.
         val rising = if (rig.body.kind == MoBodyKind.Low) 19f else 30f
-        steam(rim, t, strength = w * (1f - sip(p)), height = rising, strands = 2 + v.pick(2, salt = 3))
+        steam(rim + Offset(0.4f * rig.facing, 0f), t, strength = w * (1f - sip(p)), height = rising, strands = 2 + v.pick(2, salt = 3))
 
-        // His flare brings it to the boil, and two puffs get away: they swing wide of his cheek and climb
-        // beside his face, where they are seen against the night.
+        // His flare brings it to the boil, and two puffs get away: they swing wide of his cheek, low enough to
+        // pass under his eye, and climb beside his face, where they are seen against the night.
         for (index in 0..1) {
             val boil = ((p - 0.84f).mod(1f) - 0.09f * index) / 0.36f
             if (boil <= 0f || boil >= 1f) continue
-            val at = rim + Offset(side * (20f + 92f * ease(boil * 2.4f) + 14f * boil), -8f - 135f * boil)
+            val at = Offset(mix(rim.x + side * 20f, CENTRE + side * 112f, ease(boil * 2.4f)) + side * 14f * boil, rim.y - 6f - 137f * boil * ease(1.6f * boil))
             val size = (12f + 11f * boil) * (1f - 0.25f * index) * scale
             fading(ramp(boil, 0f, 0.1f) * (1f - ramp(boil, 0.7f, 1f)), Rect(at, size * 2f)) { puff(at, size, MoPropWhite) }
         }
