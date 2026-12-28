@@ -1,7 +1,7 @@
 # Momentum's website on the web server: the static files `scripts/website.py publish` puts into
-# ./public, served on the network of the server's only Caddy. That Caddy belongs to the
-# AV_Stuttgart repository, whose deployment/Caddyfile sends momentum.nicolas-mahn.de here. This
-# container's own Caddyfile also passes the route map's tiles on to the map stack (deploy/maps).
+# ./public. The web server's Caddy (github.com/NicolasMahn/devops) sends momentum.nicolas-mahn.de
+# here over the network they share. This container's own Caddyfile also passes the route map's
+# tiles on to the map stack (deploy/maps), which is on that network too.
 services:
   site:
     image: caddy:2-alpine
@@ -18,5 +18,4 @@ services:
 
 networks:
   edge:
-    name: av-stuttgart_default
     external: true

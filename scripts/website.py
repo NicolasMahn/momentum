@@ -16,8 +16,8 @@ reviewers are sent to: the video the foreground-service declaration in the Play 
 `<postal code>`; `--unfinished` publishes the finished texts and leaves the others out.
 
 The site is static files in `/opt/momentum-site/public` on the web server, served by a small
-container (`deploy/website/docker-compose.yml`). The server's only Caddy belongs to the
-AV_Stuttgart repository; its `deployment/Caddyfile` sends `momentum.nicolas-mahn.de` to that
+container (`deploy/website/docker-compose.yml`). The web server's Caddy belongs to the devops
+repository; its `web-server/caddy/sites/momentum.caddy` sends `momentum.nicolas-mahn.de` to that
 container.
 """
 
