@@ -1,8 +1,5 @@
 package de.nicolasmahn.momentum.feature.mo
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -15,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,21 +59,20 @@ internal fun MoEventTakeover(
     modifier: Modifier = Modifier,
 ) {
     val motion = platformAnimationsEnabled()
-    val progress = remember(event) { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(event) { progress.animateTo(1f, tween(LeapMillis, easing = LinearEasing)) }
+    val progress = rememberMoment(event, LeapMillis)
     val words = event.words(mood)
-    val look = remember(event) { leapInto(event.act(), motion, MoVariant(moHash(event.hashCode().toLong()))) }
+    val look = remember(event, motion) { leapInto(event.act(), motion, MoVariant(moHash(event.hashCode().toLong()))) }
     MomentStage(
         light = StageLight.Warm, testTag = "home_mo_event", modifier = modifier,
         figure = {
             MomentKicker(event.kicker(), MoCoin)
             // Mo takes the height the words and the button leave, so nothing below him is ever squeezed out.
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
-                Canvas(Modifier.fillMaxSize()) { drawRays(progress.value) }
+                Canvas(Modifier.fillMaxSize()) { drawRays(progress.floatValue) }
                 Mo(look = look, modifier = Modifier.fillMaxHeight(StageFigureHeight), restart = event)
                 event.prize()?.let { prize ->
                     Canvas(
-                        Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).size(PrizeSize).landing { progress.value },
+                        Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).size(PrizeSize).landing { progress.floatValue },
                     ) { prize() }
                 }
             }

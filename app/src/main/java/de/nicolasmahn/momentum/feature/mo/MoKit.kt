@@ -56,6 +56,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sign
 import kotlin.math.sin
@@ -499,10 +500,20 @@ internal fun DrawScope.drawPosed(
         if (pose.legs.sitting) for (foot in stance.feet) light.foot.draw(this) { inset, colour -> oval(pose.fromWorld(foot.at, body), 21f - inset, 13f - inset, colour) }
 
         val blink = if (pose.blinks) blink(t) else 1f
-        fun turned(point: Offset, half: Float) = body.seen(point, half, pose.facing, pose.nod)
-        val left = turned(Offset(body.leftEyeX, body.eyeY), body.eyeRadius * pose.leftEye.scale)
-        val right = turned(Offset(body.rightEyeX, body.eyeY), body.eyeRadius * pose.rightEye.scale)
-        val lips = turned(body.mouth, half = 19f)
+        fun turned(point: Offset, half: Float, tall: Float = 0f) = body.seen(point, half, pose.facing, pose.nod, tall)
+        fun eyeAt(x: Float, eye: MoEye) = (body.eyeRadius * eye.scale).let { turned(Offset(x, body.eyeY), it, tall = 0.6f * it) }
+        val left = eyeAt(body.leftEyeX, pose.leftEye)
+        val right = eyeAt(body.rightEyeX, pose.rightEye)
+        val neglected = teeth?.let {
+            when (body.kind) {
+                MoBodyKind.Tall -> MoTeeth(below = 4f, width = 56f)
+                MoBodyKind.Low -> MoTeeth(below = 4f, width = 44f)
+                // Between his eyes and his core there is room for a small mouth only.
+                MoBodyKind.Droplet, MoBodyKind.Husk -> MoTeeth(below = -1f, width = 36f)
+            }
+        }
+        val spans = if (pose.mouth == MoMouth.Hidden) null else neglected?.extent ?: pose.mouth.extent
+        val lips = turned(body.mouth, half = spans?.half ?: 19f, tall = spans?.run { max(-top, bottom) } ?: 0f)
         on(left) { eye(it, pose.leftEye, side = -1f, body.eyeRadius, light, blink) }
         on(right) { eye(it, pose.rightEye, side = 1f, body.eyeRadius, light, blink) }
         // His forehead is narrower than his cheeks, so a brow does not turn as far out as the eye under it.
@@ -513,12 +524,7 @@ internal fun DrawScope.drawPosed(
         on(lips) {
             when {
                 pose.mouth == MoMouth.Hidden -> Unit
-                teeth != null -> when (body.kind) {
-                    MoBodyKind.Tall -> teeth(it + Offset(0f, 4f), teeth, t, width = 56f)
-                    MoBodyKind.Low -> teeth(it + Offset(0f, 4f), teeth, t, width = 44f)
-                    // Between his eyes and his core there is room for a small mouth only.
-                    MoBodyKind.Droplet, MoBodyKind.Husk -> teeth(it - Offset(0f, 1f), teeth, t, width = 36f)
-                }
+                teeth != null && neglected != null -> teeth(it + Offset(0f, neglected.below), teeth, t, neglected.width)
                 else -> mouth(it, pose.mouth, light, t)
             }
         }
@@ -554,9 +560,10 @@ internal class MoSpot(val at: Offset, val narrow: Float, val low: Float)
 
 /**
  * Where a [point] of his front is once he has turned and tipped his face, as [MoPose.facing] and [MoPose.nod] say it: it goes
- * round his body and does not slide over it. What reaches [half] of its width to each side ends where he does.
+ * round his body and does not slide over it. What reaches [half] of its width to each side ends where he does, and what
+ * reaches [tall] up and down stays inside him there too, where his cheek curves away above and below it.
  */
-internal fun MoBody.seen(point: Offset, half: Float, facing: Float, nod: Float = 0f): MoSpot {
+internal fun MoBody.seen(point: Offset, half: Float, facing: Float, nod: Float = 0f, tall: Float = 0f): MoSpot {
     val tipped = radians(nod)
     val skin = flamesOf(kind).first()
     val x = point.x - CENTRE
@@ -567,12 +574,15 @@ internal fun MoBody.seen(point: Offset, half: Float, facing: Float, nod: Float =
     val angle = atan2(x, nearNow) + radians(facing)
     // From the front a thing looks as high as it is drawn, wherever it is on him.
     val low = if (nod == 0f) 1f else (cos(atan2(upNow, nearNow)) / cos(atan2(up, near))).coerceIn(0f, 1.1f)
-    val round = skin.halfWidthAt(skin.low.z + upNow)
+    val height = skin.low.z + upNow
+    val round = skin.halfWidthAt(height)
     val aside = round * abs(sin(angle))
     // How much of it has gone round his edge.
     val gone = (aside + half * cos(angle) - round).coerceAtLeast(0f)
+    val cheek = min(skin.halfWidthAt(height - tall * low), skin.halfWidthAt(height + tall * low))
+    val outside = (min(aside + half * cos(angle), round) - cheek).coerceAtLeast(0f)
     return MoSpot(
-        at = Offset(CENTRE + (aside - gone / 2f) * sign(sin(angle)), FEET - skin.low.z - upNow),
+        at = Offset(CENTRE + (aside - gone / 2f - outside) * sign(sin(angle)), FEET - skin.low.z - upNow),
         narrow = if (cos(angle) <= 0f) 0f else cos(angle) - gone / 2f / half,
         low = low,
     )

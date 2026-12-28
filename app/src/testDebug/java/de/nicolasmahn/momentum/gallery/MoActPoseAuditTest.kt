@@ -15,9 +15,11 @@ import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import de.nicolasmahn.momentum.feature.mo.elbow
+import de.nicolasmahn.momentum.feature.mo.extent
 import de.nicolasmahn.momentum.feature.mo.hand
 import de.nicolasmahn.momentum.feature.mo.isInFront
 import de.nicolasmahn.momentum.feature.mo.likeness
+import de.nicolasmahn.momentum.feature.mo.seen
 import java.io.File
 import java.util.Locale
 import kotlin.math.cos
@@ -97,17 +99,20 @@ class MoActPoseAuditTest {
                     }
                     for ((eye, x) in listOf(pose.leftEye to body.leftEyeX, pose.rightEye to body.rightEyeX)) {
                         if (eye.shape in SHUT_EYES || eye.open < 0.3f) continue
-                        val centre = Offset(x, body.eyeY)
                         val radius = body.eyeRadius * eye.scale
+                        val seen = body.seen(Offset(x, body.eyeY), radius, pose.facing, pose.nod)
+                        if (seen.narrow < TURNED_AWAY) continue
+                        val centre = seen.at
                         val over = maxOf(radius + MITTEN - (hand - centre).getDistance(), radius + ARM - distance(centre, elbow, hand))
                         if (over > TOUCH) found("on-eye", seed, seconds, over, "$name arm ${arm.describe()}")
                     }
-                    if (pose.mouth != MoMouth.Hidden) {
-                        val over = MITTEN + MOUTH - (hand - (body.mouth + Offset(0f, 4f))).getDistance()
+                    val lips = body.seen(body.mouth + Offset(0f, 4f), MOUTH, pose.facing, pose.nod)
+                    if (pose.mouth != MoMouth.Hidden && lips.narrow >= TURNED_AWAY) {
+                        val over = MITTEN + MOUTH - (hand - lips.at).getDistance()
                         if (over > TOUCH) found("on-mouth", seed, seconds, over, "$name hand ${arm.describe()}, mouth ${pose.mouth}")
                     }
                 }
-                val mouth = extent(pose.mouth)
+                val mouth = pose.mouth.extent
                 if (mouth != null) {
                     val under = body.mouth.y + mouth.bottom - (CORE_Y - CORE)
                     if (kind == MoBodyKind.Droplet && under > 1f) found("under-core", seed, seconds, under, "${pose.mouth}")
@@ -158,30 +163,6 @@ class MoActPoseAuditTest {
         fun line() = String.format(Locale.ROOT, "%s\t%s\t%s\t%d\t%.2f\t%.2f\t%.2f\t%s\n", kind, act.id, body, seed, seconds, size, lasts, detail)
     }
 
-    /** How far a mouth reaches from where the body keeps it: up, down and to each side. */
-    private class Extent(val top: Float, val bottom: Float, val half: Float)
-
-    private fun extent(mouth: MoMouth): Extent? = when (mouth) {
-        is MoMouth.Smile -> Extent(-7.75f, maxOf(mouth.depth / 2f - 2.25f, -2.25f), mouth.width + 2.75f)
-        is MoMouth.Grin -> (8f + 26f * mouth.open.coerceIn(0f, 1f)).let { Extent(-0.3f * it, 0.7f * it, 21f) }
-        is MoMouth.Frown -> Extent(-0.25f, 11.75f, mouth.width + 2.75f)
-        is MoMouth.Flat -> Extent(-0.75f, 4.75f, mouth.width + 2.75f)
-        is MoMouth.Oh -> Extent(4f - mouth.size, 4f + mouth.size, mouth.size * 0.78f)
-        MoMouth.Gritted -> Extent(-6f, 18f, 27f)
-        MoMouth.Beam -> Extent(-10.2f, 23.8f, 25f)
-        MoMouth.Wavy -> Extent(-3.5f, 9.5f, 22.5f)
-        MoMouth.Zigzag -> Extent(-2.25f, 9.25f, 20.25f)
-        MoMouth.TongueOut -> Extent(-7.75f, 18f, 19.75f)
-        // The drop falls on behind whatever is below; the mouth itself is what counts.
-        MoMouth.Drool -> Extent(-3f, 11f, 9f)
-        is MoMouth.Chew -> (4f + 9f * mouth.open.coerceIn(0f, 1f)).let { Extent(2f - it, 2f + it, 15f) }
-        is MoMouth.Yawn -> mouth.open.coerceIn(0f, 1f).let { Extent(-16f * it, 16f + 16f * it, 13f + 5f * it) }
-        MoMouth.Whistle -> Extent(-3.75f, 11.75f, 16.75f)
-        MoMouth.Pout -> Extent(-0.25f, 19f, 12.75f)
-        MoMouth.Smirk -> Extent(-8.75f, 9f, 19.75f)
-        MoMouth.Hidden -> null
-    }
-
     private fun MoArm.describe() = String.format(Locale.ROOT, "reach %.0f, %.0f bend %.2f", reach.x, reach.y, bend)
 
     private fun distance(point: Offset, from: Offset, to: Offset): Float {
@@ -209,6 +190,9 @@ class MoActPoseAuditTest {
         // Where the droplet holds his core, and its radius at its brightest.
         const val CORE_Y = 366f
         const val CORE = 26.75f
+
+        // An eye or a mouth that has gone round him this far is not covered by a hand any more.
+        const val TURNED_AWAY = 0.2f
 
         // Less than this between a mouth's corner and an eye reads as the two touching.
         const val HAIR = 2f

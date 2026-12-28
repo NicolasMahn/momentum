@@ -405,7 +405,7 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
         val d = ahead(v)
         val near = side != d
         val kick = kick(if (near) t - 0.1f else t)
-        val foot = mix(-26f, if (near) 48f else 66f, kick)
+        val foot = if (near) mix(-28f, 48f, kick) else mix(-6f, 66f, kick)
         // A swing counts outward from under his hip, and turned like this the hips are 9 to either side of his middle.
         return MoLeg(lift = mix(4f, 26f, kick), swing = side * d * (foot - 6f) - 9f, roll = mix(-20f, 30f, kick))
     }

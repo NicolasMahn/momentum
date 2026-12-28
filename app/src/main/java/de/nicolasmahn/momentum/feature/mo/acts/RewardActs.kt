@@ -19,7 +19,6 @@ import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.goneRound
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -38,12 +37,12 @@ import kotlin.math.sin
  */
 
 /**
- * How a reward begins: he crouches, springs up, turns once all the way round in the air and has the floor back [LANDS] seconds
- * later, where [then] begins. A phone without animations shows [then] itself and never this.
+ * How a reward begins: he crouches, springs up, turns once all the way round in the air, has the floor back [LANDS] seconds
+ * later and goes over into [then], which begins once he stands. A phone without animations shows [then] itself and never this.
  */
 internal class LeapInto(private val then: MoAct) : MoAct("leap_into_${then.id}", then.occasion, then.bodies, then.intensity) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val next = then.pose((t - LANDS).coerceAtLeast(0f), v, body)
+        val next = then.pose((t - STANDS).coerceAtLeast(0f), v, body)
         val handedOver = ease((t - LANDS) / HANDS_OVER)
         if (handedOver == 1f) return next
 
@@ -53,10 +52,12 @@ internal class LeapInto(private val then: MoAct) : MoAct("leap_into_${then.id}",
         val knees = if (t > LANDS) sin(PI.toFloat() * (t - LANDS) / HANDS_OVER) else 0f
         // Once round and front on again a moment before he lands, so he comes down looking at whoever earned it.
         val facing = 360f * ease((flight - 0.04f) / 0.84f)
-        val raised = if (t < SPRINGS) mix(MoArm.Down, Gathering, crouch) else swung(Gathering, Raised, ease((t - SPRINGS) / 0.16f))
+        val raised = if (t < SPRINGS) mix(MoArm.Down, Gathering, ease(t / 0.2f)) else swung(Gathering, Raised, ease((t - SPRINGS) / 0.16f))
         fun arm(landed: MoArm) = mix(raised.goneRound(facing), landed, handedOver)
         val joy = MoEye(shape = MoEyeShape.Happy)
-        return moIdle(t, energy = 1.6f).copy(
+        val flying = MoLeg(lift = 9f * height, swing = 6f * height, roll = -24f * height)
+        val idle = moIdle(t, energy = 1.6f)
+        return idle.copy(
             palette = next.palette,
             leftEye = if (t < SPRINGS) MoEye(gaze = Offset(0f, -0.7f * crouch)) else if (t < LANDS) joy else next.leftEye,
             rightEye = if (t < SPRINGS) MoEye(gaze = Offset(0f, -0.7f * crouch)) else if (t < LANDS) joy else next.rightEye,
@@ -64,24 +65,26 @@ internal class LeapInto(private val then: MoAct) : MoAct("leap_into_${then.id}",
             leftArm = arm(next.leftArm),
             rightArm = arm(next.rightArm),
             armsInFront = t > LANDS && next.armsInFront,
-            legs = MoLeg(lift = 9f * height, swing = 6f * height, roll = -24f * height).both(),
+            legs = next.legs.copy(left = mix(flying, next.legs.left, handedOver), right = mix(flying, next.legs.right, handedOver)),
+            hips = next.hips * handedOver,
             offset = next.offset * handedOver - Offset(0f, HIGH * height),
-            squash = -0.13f * crouch + 0.07f * height * (1f - flight) - 0.1f * knees,
+            sway = mix(idle.sway, next.sway, handedOver),
+            squash = mix(-0.13f * crouch + 0.07f * height * (1f - flight), next.squash, handedOver) - 0.1f * knees,
             tilt = next.tilt * handedOver,
-            flare = 26f * height,
+            flare = mix(26f * height, next.flare, handedOver),
             facing = if (t < LANDS) facing else next.facing * handedOver,
             nod = 10f * crouch - 6f * height + next.nod * handedOver,
             blinks = false,
         )
     }
 
-    override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) = with(then) { world(t - LANDS, v, picture) }
+    override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) = with(then) { world(t - STANDS, v, picture) }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        if (t >= LANDS) with(then) { held(t - LANDS, v, rig) }
+        if (t >= LANDS) with(then) { held(t - STANDS, v, rig) }
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) = with(then) { foreground(t - LANDS, v, picture) }
+    override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) = with(then) { foreground(t - STANDS, v, picture) }
 
     override val ownsTheFloor get() = then.ownsTheFloor
     override val sparkles get() = then.sparkles
@@ -92,6 +95,7 @@ internal class LeapInto(private val then: MoAct) : MoAct("leap_into_${then.id}",
         /** When he has the floor back, and what he brings can land beside him. */
         const val LANDS = 1.26f
         private const val HANDS_OVER = 0.3f
+        private const val STANDS = LANDS + HANDS_OVER
         private const val HIGH = 58f
         private val Gathering = MoArm(Offset(26f, 26f), bend = 0.3f)
         private val Raised = MoArm(Offset(34f, -62f), bend = 0.3f)

@@ -91,6 +91,9 @@ private fun ramp(x: Float, start: Float, end: Float): Float = ease((x - start) /
 private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sickly, intensity = MoIntensity.Mild) {
     private const val FACING = 40f
 
+    /** The second tissue goes up less high than the first. */
+    private const val SECOND_RISES = 0.7f
+
     private fun second(v: MoVariant) = v.chance(25, salt = 4)
 
     // The first frame is just after a landing: the breath that sends the tissue up again is in it.
@@ -99,6 +102,14 @@ private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sic
     /** Shot up in the first fifth of the flight, then the long float back down to the mitten. */
     private fun rise(u: Float): Float =
         if (u < 0.22f) sin(u / 0.22f * PI.toFloat() / 2f) else 1f - ease((u - 0.22f) / 0.78f)
+
+    /** How high the tissue he looks at is. With two in the air he looks to the one that comes down to his hand next. */
+    private fun watched(t: Float, v: MoVariant): Float {
+        val u = flight(t)
+        if (!second(v)) return rise(u)
+        val first = 1f - ease((u - 0.1f) / 0.12f) + ease((u - 0.6f) / 0.12f)
+        return mix(SECOND_RISES * rise(flight(t, behind = 0.5f)), rise(u), first)
+    }
 
     /** His breath sits astride the landing, so the tissue never quite touches his mitten. */
     private fun blow(u: Float): Float {
@@ -112,7 +123,7 @@ private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sic
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val idle = moIdle(t, energy = 0.7f)
         val blow = blow(t, v)
-        val rise = rise(flight(t))
+        val rise = watched(t, v)
         val watch = MoEye(lidDrop = 0.35f, gaze = Offset(0.7f, 0.3f - 1.1f * rise))
         // An open mitten held out clear of his silhouette, for the tissue to land on.
         val figure = MoBodies.of(body)
@@ -144,7 +155,7 @@ private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sic
         // The two pass each other in the air, so they are not the same colour.
         val (colour, other) = v.of(listOf(MoPropWhite to MoPropPink, MoPropPink to MoPropSky, MoPropSky to MoPropWhite), salt = 1)
         val apex = v.between(120f, 160f, salt = 3)
-        if (second(v)) tissue(flight(t, behind = 0.5f), rig.rightHand + Offset(0f, 4f), apex * 0.7f, other)
+        if (second(v)) tissue(flight(t, behind = 0.5f), rig.rightHand + Offset(0f, 4f), apex * SECOND_RISES, other)
         tissue(flight(t), rig.rightHand, apex, colour)
         // In under the tissue, which carries it up and stays clear of his far eye.
         breath(rig.mouth + Offset(7f, 4f), rig.rightHand + Offset(0f, -8f), t, strength = blow(t, v))

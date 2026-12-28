@@ -38,13 +38,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -192,11 +195,10 @@ internal fun MoLevelTakeover(
 @Composable
 private fun BoxScope.DrawnLeap(level: MoLevel) {
     val motion = platformAnimationsEnabled()
-    val progress = remember { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, tween(LeapMillis, easing = LinearEasing)) }
-    Canvas(Modifier.fillMaxSize()) { drawRays(progress.value) }
-    Mo(look = remember { leapInto(Triumph, motion) }, modifier = Modifier.fillMaxHeight(StageFigureHeight))
-    LevelMedal(level) { progress.value }
+    val progress = rememberMoment(level, LeapMillis)
+    Canvas(Modifier.fillMaxSize()) { drawRays(progress.floatValue) }
+    Mo(look = remember(motion) { leapInto(Triumph, motion) }, modifier = Modifier.fillMaxHeight(StageFigureHeight))
+    LevelMedal(level) { progress.floatValue }
 }
 
 /** The leap itself is in the film, so what is left of the moment's progress is the part in which the medal lands. */
@@ -235,9 +237,7 @@ internal fun MoLossTakeover(
     onTalk: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val motion = platformAnimationsEnabled()
-    val progress = remember(loss) { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(loss) { progress.animateTo(1f, tween(LossMillis, easing = LinearEasing)) }
+    val progress = rememberMoment(loss, LossMillis)
     var listing by remember(loss) { mutableStateOf(false) }
     val locale = currentLocale()
     MomentStage(
@@ -246,11 +246,11 @@ internal fun MoLossTakeover(
             MomentKicker(stringResource(R.string.mo_lost_title), MaterialTheme.colorScheme.onSurfaceVariant)
             // Mo takes the height the words and actions leave, so every action keeps its room.
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
-                Canvas(Modifier.fillMaxSize()) { drawSmoke(progress.value) }
+                Canvas(Modifier.fillMaxSize()) { drawSmoke(progress.floatValue) }
                 // He burns down through his own states, so every frame is a drawing he already has.
                 val state = when {
-                    progress.value < 0.3f -> MoState.Steady
-                    progress.value < 0.6f -> MoState.Dimming
+                    progress.floatValue < 0.3f -> MoState.Steady
+                    progress.floatValue < 0.6f -> MoState.Dimming
                     else -> MoState.Cold
                 }
                 Mo(
@@ -259,7 +259,7 @@ internal fun MoLossTakeover(
                         .fillMaxHeight(LossFigureHeight)
                         .graphicsLayer {
                             // Shrink towards the height of the next body before handing the pose to it.
-                            val p = progress.value
+                            val p = progress.floatValue
                             val shrink = when (state) {
                                 MoState.Steady -> 1f - 0.29f * ((p - 0.18f) / 0.12f).coerceIn(0f, 1f)
                                 MoState.Dimming -> 1f - 0.17f * ((p - 0.48f) / 0.12f).coerceIn(0f, 1f)
@@ -500,6 +500,23 @@ private fun DrawScope.drawSmoke(progress: Float) {
         val radius = minOf(20.dp.toPx(), figureHeight * 0.075f) * (0.22f + t)
         drawCircle(MoSmoke.copy(alpha = 0.32f * sin(t * PI.toFloat())), radius, at)
     }
+}
+
+/**
+ * How much of a moment that takes [millis] has passed, from 0 to 1. It runs on the frames, as Mo's own clock does, so what
+ * lands beside him keeps time with him also on a phone that plays animations at another speed. A new [moment] starts it over;
+ * without animations it has passed from the start.
+ */
+@Composable
+internal fun rememberMoment(moment: Any, millis: Int): FloatState {
+    val motion = platformAnimationsEnabled()
+    val progress = remember(moment, motion) { mutableFloatStateOf(if (motion) 0f else 1f) }
+    LaunchedEffect(progress) {
+        if (progress.floatValue == 1f) return@LaunchedEffect
+        val start = withFrameNanos { it }
+        while (progress.floatValue < 1f) withFrameNanos { progress.floatValue = ((it - start) / 1_000_000f / millis).coerceAtMost(1f) }
+    }
+    return progress
 }
 
 /**

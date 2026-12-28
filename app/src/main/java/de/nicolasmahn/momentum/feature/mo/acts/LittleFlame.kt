@@ -28,12 +28,12 @@ internal fun DrawScope.littleFlame(base: Offset, height: Float, colour: Color, b
     littleFlame(base, height, colour, belly, t) {
         val body = MoBodies.Tall
         for (x in listOf(body.leftEyeX, body.rightEyeX)) {
-            on(body.seen(Offset(x, body.eyeY - 6f), half = 34f, facing)) { eye ->
+            on(body.seen(Offset(x, body.eyeY - 6f), half = 34f, facing, tall = 20f)) { eye ->
                 drawCircle(MoEyeWhite, 34f, eye)
                 drawCircle(MoInk, 23f, eye)
             }
         }
-        on(body.seen(body.mouth, half = 26f, facing)) { mouth ->
+        on(body.seen(body.mouth, half = 26f, facing, tall = 20f)) { mouth ->
             curve(mouth + Offset(-26f, 4f), mouth + Offset(0f, 38f), mouth + Offset(26f, 4f), MoInk, 14f)
         }
     }

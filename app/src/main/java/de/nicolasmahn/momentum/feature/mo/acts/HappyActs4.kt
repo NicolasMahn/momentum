@@ -522,6 +522,9 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
     /** How far from his middle he holds the ring while he is turned [ASIDE]: right before his lips. */
     private const val RING_ASIDE = 83f
 
+    /** Which way the wand points once it is down: away from him and to the floor. */
+    private const val LOWERED = 0.94f
+
     private fun round(t: Float) = cycle(t, ROUND_SECONDS, offset = 0.4f)
 
     private fun wandSide(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
@@ -534,7 +537,7 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
     private fun visiting(c: Float) = during(c, BLOWING, 1f, 0.08f)
 
     /** How far the wand is down from his lips, so that it is out of the way of his smile. */
-    private fun lowered(c: Float) = ease((c - BLOWING) / 0.05f) * (1f - ease((c - 0.95f) / 0.05f))
+    private fun lowered(c: Float) = ease((c - BLOWING) / 0.09f) * (1f - ease((c - 0.91f) / 0.09f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val c = round(t)
@@ -597,7 +600,10 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
         // Where he blows, and not where his mouth is now: the bubbles on their way do not come round with him.
         val blown = Offset(CENTRE + s * RING_ASIDE, rig.body.mouth.y + 4f)
         val lowered = lowered(c)
-        val ring = mix(blown, hand + Offset(s * 22f, 30f), lowered)
+        // It swings round his hand on its handle, over the top and away from him, so it never passes through his mitten.
+        val toLips = blown - hand
+        val angle = mix(atan2(toLips.y, s * toLips.x), LOWERED, lowered)
+        val ring = hand + Offset(s * cos(angle), sin(angle)) * mix(toLips.getDistance(), 37f, lowered)
         // He blows through it, so it is seen from half a side as he is.
         val narrow = mix(cos(ASIDE * PI.toFloat() / 180f), 1f, lowered)
         val handle = (hand - ring).let { it / it.getDistance() }

@@ -162,8 +162,10 @@ private object PolishingAToken : MoAct("idle_polishing_a_token", MoOccasion.Idle
         )
         val atHisMouth = Offset(-9f, frame.mouth.y + 32f)
         val besideHisFace = Offset(-4f, frame.mouth.y - 8f)
-        return stance.eyes(MoEye(gaze = Offset(-0.9f * (1f - showing), 0.1f))).copy(
-            brows = if (clock(t) in CLEAR..DONE) MoBrows(MoBrowKind.Raised, lift = 3f) else MoBrows(),
+        // A connoisseur's look at the token, wide for the breath and wide again for us.
+        val knowing = 0.2f * (1f - huff) * (1f - showing)
+        return stance.eyes(MoEye(gaze = Offset(-0.9f * (1f - showing), 0.1f), lidDrop = knowing)).copy(
+            brows = if (showing > 0.3f) MoBrows(MoBrowKind.Raised, lift = 3f) else MoBrows(),
             mouth = when {
                 huff > 0.2f -> MoMouth.Oh(size = 6f + 4f * huff)
                 showing > 0.5f -> MoMouth.Smile(width = 17f, depth = 14f)

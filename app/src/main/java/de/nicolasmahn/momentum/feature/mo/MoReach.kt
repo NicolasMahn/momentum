@@ -23,6 +23,14 @@ internal fun mix(from: MoArm, to: MoArm, amount: Float): MoArm = MoArm(
     hold = if (amount < 0.5f) from.hold else to.hold,
 )
 
+/** A leg on its way from one place to another. */
+internal fun mix(from: MoLeg, to: MoLeg, amount: Float): MoLeg = MoLeg(
+    lift = mix(from.lift, to.lift, amount),
+    swing = mix(from.swing, to.swing, amount),
+    toe = if (amount < 0.5f) from.toe else to.toe,
+    roll = mix(from.roll, to.roll, amount),
+)
+
 /**
  * [mix] for an arm that goes from hanging to raised: the mitten swings round his shoulder. The
  * straight way leads right past it, and half way up his arm would be a stump.
