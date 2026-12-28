@@ -640,16 +640,18 @@ private class Skin {
             while (out > 0) {
                 val way = ways[number[out]]
                 val far = side * beside(out)
+                // What has gone out of the way does not come back further up, or it would end in a claw.
+                var gone = 0f
                 for (i in first[out] until first[out + 1]) {
-                    var needed = away(i, side, first[1] + CREST_NARROWS, first[2]) * min(far / NEIGHBOURS, 1f)
+                    gone = max(gone, away(i, side, first[1] + CREST_NARROWS, first[2]) * min(far / NEIGHBOURS, 1f))
                     for (chain in 2 until chains) if (isAtHisSide(chain)) {
                         val between = far - side * beside(chain)
                         if (between <= 0f || between >= far) continue
-                        needed = max(needed, away(i, side, first[chain], first[chain + 1]) * grown(chain) * min(between / NEIGHBOURS, 1f) * (1f - 5f * behind[chain]))
+                        gone = max(gone, away(i, side, first[chain], first[chain + 1]) * grown(chain) * min(between / NEIGHBOURS, 1f) * (1f - 5f * behind[chain]))
                     }
-                    needed = needed.coerceAtMost(view.roomBeside(x[i], y[i], r[i], side))
+                    val by = gone.coerceAtMost(view.roomBeside(x[i], y[i], r[i], side))
                     val along = (i - first[out]) / (LICK_BALLS - 1f)
-                    way.go(i - first[out], y[i], side * needed * grown(out) * ease((along - 0.2f) / 0.5f) * (1f - 5f * behind[out]).coerceAtLeast(0f))
+                    way.go(i - first[out], y[i], side * by * grown(out) * ease((along - 0.2f) / 0.5f) * (1f - 5f * behind[out]).coerceAtLeast(0f))
                 }
                 // Those further out give way to where this one is now.
                 follow(out, way)
