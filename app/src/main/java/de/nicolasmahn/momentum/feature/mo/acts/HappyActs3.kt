@@ -67,6 +67,7 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.stance
@@ -474,13 +475,21 @@ private object FlyingAKite : MoAct("happy_flying_a_kite", MoOccasion.Happy) {
     /** 0 in the calm, 1 at the height of a gust, sharpened so the gust is short. It starts mid-gust. */
     private fun gust(t: Float): Float = pulse(t + 1.5f, 3f).let { it * it }
 
+    /** He looks up at it, and only in every other calm round at the viewer, to see that they have seen it too. */
+    private fun glance(t: Float): Float = window(cycle(t, 6f), 0.16f, 0.38f, 0.07f)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val side = side(v)
         val gust = gust(t)
         val pull = gust * v.between(0.7f, 1.2f, salt = 5)
-        val eye = if (v.chance(50, salt = 6)) MoEye(shape = MoEyeShape.Star) else MoEye(gaze = Offset(side * 0.8f, -0.9f), iris = 0.8f)
+        val glance = glance(t)
+        val facing = side * mix(38f, 10f, glance)
+        val eye = if (v.chance(50, salt = 6)) MoEye(shape = MoEyeShape.Star) else MoEye(gaze = Offset(side * 0.5f, -0.9f) * (1f - glance), iris = 0.8f)
         val idle = moIdle(t)
-        val string = MoArm(Offset(21f + 6f * pull, -58f - 6f * pull), bend = 0.25f)
+        // The hand with the string is the far one once he has turned, so it goes out until it shows beside his flames.
+        val figure = MoBodies.of(body)
+        val inTheAir = Offset(CENTRE + side * (116f + 4f * pull), figure.shoulderY - 58f - 6f * pull)
+        val string = MoArm(figure.reachTo(inTheAir, side, facing), bend = 0.25f)
         val balance = MoArm(Offset(46f, 4f + 8f * pull), bend = 0.2f)
         // It pulls him up on the toes of the foot under the kite, and the other one off the floor.
         val tiptoe = MoLeg(roll = -22f * pull)
@@ -491,7 +500,10 @@ private object FlyingAKite : MoAct("happy_flying_a_kite", MoOccasion.Happy) {
             mouth = MoMouth.Grin(open = 0.6f + 0.3f * gust),
             leftArm = if (side < 0f) string else balance,
             rightArm = if (side > 0f) string else balance,
-            legs = MoLegs(left = if (side > 0f) dangling else tiptoe, right = if (side < 0f) dangling else tiptoe),
+            // They stay turned his way: he twists on them for the glance.
+            legs = MoLegs(left = if (side > 0f) dangling else tiptoe, right = if (side < 0f) dangling else tiptoe, turned = side * 0.3f),
+            facing = facing,
+            nod = mix(-14f - 10f * pull, 0f, glance),
             // The wind that carries the kite streams his flame the same way.
             sway = idle.sway + side * (6f + 10f * pull),
             tilt = side * (1.5f + 3f * pull),

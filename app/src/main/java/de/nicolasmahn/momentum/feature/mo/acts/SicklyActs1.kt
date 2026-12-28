@@ -137,6 +137,11 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
     private const val HOME = 0.72f
     private const val STEP = 0.08f
 
+    private const val ASIDE = 44f
+
+    /** How far from his middle his lips are while he is turned [ASIDE], and how much lower than at rest. */
+    private val LipsAside = Offset(63f, 20f)
+
     private fun p(t: Float) = cycle(t, PERIOD, offset = 0.2f)
 
     /** The way the flame is blown; the tissue waits in the mitten on the other side. */
@@ -156,6 +161,12 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
     private fun thrown(p: Float, v: MoVariant) = 14f * (ease(span(p, BLAST, BLAST + 0.05f)) + again(v) * ease(span(p, AGAIN, AGAIN + 0.04f)))
 
     private fun hop(p: Float, v: MoVariant) = 12f * (bump(p, BLAST, BLAST + 0.05f) + again(v) * bump(p, AGAIN, AGAIN + 0.04f))
+
+    /** He whips away right before each of them, for it leaves him sideways, and comes back to the viewer more slowly: 1 is all the way. */
+    private fun turnedAside(p: Float, v: MoVariant): Float {
+        fun turn(from: Float, back: Float) = ease(span(p, from - 0.017f, from + 0.003f)) * (1f - ease(span(p, back, back + 0.08f)))
+        return if (again(v) > 0f) max(turn(BLAST, back = 0.54f), turn(AGAIN, back = 0.71f)) else turn(BLAST, back = 0.6f)
+    }
 
     /** The tissue comes up beside the mouth only once it is all over. */
     private fun tooLate(p: Float) = ease(span(p, 0.60f, 0.76f)) * (1f - ease(span(p, 0.86f, 1f)))
@@ -183,8 +194,13 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
         val waiting = MoArm(Offset(-32f, figure.mouth.y + 24f - figure.shoulderY), bend = 0.5f)
         val tissueArm = mix(waiting, atTheMouth, tooLate(p))
         val flung = span(p, BLAST, BLAST + 0.015f) * (1f - ease(span(p, 0.52f, 0.74f)))
-        // Straight out, under what leaves his mouth.
-        val freeArm = mix(MoArm.Down, MoArm(Offset(46f, 12f), bend = 0.1f), flung)
+        val turned = turnedAside(p, v)
+        // The last of the breath takes him a little the other way first.
+        val drawnBack = tickle * ease(span(p, BLAST - 0.1f, BLAST - 0.02f)) * (1f - turned)
+        val facing = dir * (ASIDE * turned - 10f * drawnBack)
+        // Under what leaves his mouth.
+        val underIt = figure.reachTo(Offset(CENTRE + dir * 126f, figure.shoulderY + 42f), dir, facing)
+        val freeArm = mix(MoArm.Down, MoArm(underIt, bend = 0.1f), flung).copy(inFront = false)
         val away = -dir * thrown(p, v)
         val hop = hop(p, v)
         fun leg(side: Float): MoLeg {
@@ -210,12 +226,16 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
             leftArm = if (dir > 0f) tissueArm else freeArm,
             rightArm = if (dir > 0f) freeArm else tissueArm,
             armsInFront = true,
-            legs = MoLegs(leg(-1f), leg(1f)),
+            // His feet stay where the hop lands them, however he turns over them.
+            legs = MoLegs(leg(-1f), leg(1f), turned = dir * 0.1f),
+            facing = facing,
+            nod = mix(-15f * tickle, 10f, turned),
             sway = moIdle(t, 0.8f).sway * (1f - tickle) - dir * 10f * tickle + dir * 85f * whip,
             flare = 14f * tickle - 12f * blast,
             squash = moIdle(t, 0.8f).squash + 0.05f * tickle - 0.10f * blast,
             tilt = -dir * 3f * tickle + dir * 5f * blast,
-            offset = Offset(0f, -hop),
+            // Aside, for what he lets fly to have its room in the picture.
+            offset = Offset(-dir * 14f, -hop),
             hips = Offset(away * (1f - ease(span(p, HOME, HOME + 2f * STEP))), 0f),
             blinks = !shut,
         )
@@ -231,8 +251,10 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
             blown = wave(t, 1.7f) * 2f + dir * 12f * blast(p, v),
         )
         grip(rig, -dir)
-        gust(rig.mouth, dir, span(p, BLAST, BLAST + 0.24f), 1f)
-        if (again(v) > 0f) gust(rig.mouth, dir, span(p, AGAIN, AGAIN + 0.20f), 0.6f)
+        // It is on its own once it has left him, and does not come round with him.
+        val lips = Offset(CENTRE + dir * LipsAside.x, rig.body.mouth.y + LipsAside.y)
+        gust(lips, dir, span(p, BLAST, BLAST + 0.24f), 1f)
+        if (again(v) > 0f) gust(lips, dir, span(p, AGAIN, AGAIN + 0.20f), 0.6f)
     }
 
     /**
@@ -245,8 +267,8 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
             // A little upward, which leaves the arm to be seen, and no steeper, or it goes through his eye.
             val angle = fan * 0.13f - 0.17f
             val way = Offset(dir * cos(angle), sin(angle))
-            val reach = (if (fan % 2 == 0) 112f else 90f) * size
-            val lips = mouth + Offset(dir * 5f, 6f) + way * 10f
+            val reach = (if (fan % 2 == 0) 76f else 60f) * size
+            val lips = mouth + way * 12f
             val front = lips + way * (reach * ease(u * 2.4f))
             limb(lips + way * (reach * ease(u * 2.6f - 0.5f)), front, MoPropWhite.copy(alpha = 1f - u), 6f * size)
             drawCircle(MoPropSky, 5f * size * (1f - u), front + way * 10f)

@@ -136,8 +136,12 @@ private object FeatherKeepUp : MoAct("idle_feather_keep_up", MoOccasion.Idle, in
     /** When he has blown himself out: a little before the loop ends, so its seam carries no face. The feather sails on. */
     private const val SETTLED = FALL + PUFF * 0.7f
 
-    // Far enough out to clear his side at mouth height, near enough to stay in the picture.
-    private const val FEATHER_OUT = 75f
+    /** He faces it all along, and its way lies far enough from his middle to clear his cheek. */
+    private const val FACING = 40f
+    private const val FEATHER_OUT = 136f
+
+    /** How far from his middle his face is while he is turned. */
+    private const val FACE_OUT = 66f
 
     // Half a loop in, so the first frame has the feather beside his eye, well into its fall.
     private fun at(t: Float) = cycle(t, FALL + PUFF, offset = 0.5f) * (FALL + PUFF)
@@ -168,13 +172,13 @@ private object FeatherKeepUp : MoAct("idle_feather_keep_up", MoOccasion.Idle, in
         val at = at(t)
         val f = fallen(at, twice(v))
         val drift = if (at < FALL) v.between(5f, 9f, salt = 2) * sin(f * 6f * PI.toFloat()) else 0f
-        return Offset(body.rightEyeX + FEATHER_OUT + drift, mix(body.eyeY - 120f, body.mouth.y + 10f, f))
+        return Offset(CENTRE + FEATHER_OUT + drift, mix(body.eyeY - 120f, body.mouth.y + 6f, f))
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val shape = MoBodies.of(body)
         val at = at(t)
-        val toFeather = feather(t, v, shape) - Offset(shape.rightEyeX, shape.eyeY)
+        val toFeather = feather(t, v, shape) - Offset(CENTRE + FACE_OUT, shape.eyeY)
         val eye = MoEye(gaze = toFeather / max(toFeather.getDistance(), 1f))
         val breathIn = ramp(at, FALL - 0.3f, FALL) * (1f - ramp(at, FALL, FALL + 0.1f))
         val blow = blow(at, twice(v))
@@ -193,6 +197,9 @@ private object FeatherKeepUp : MoAct("idle_feather_keep_up", MoOccasion.Idle, in
             leftArm = MoArm.Hip,
             squash = idle.squash + 0.04f * breathIn - 0.05f * blow,
             tilt = 1.5f * blow,
+            offset = Offset(-14f, 0f),
+            facing = FACING,
+            nod = mix(-20f, 5f, fallen(at, twice(v))),
         )
     }
 
@@ -201,7 +208,7 @@ private object FeatherKeepUp : MoAct("idle_feather_keep_up", MoOccasion.Idle, in
         val twice = twice(v)
         val feather = feather(t, v, rig.body)
         // From the ring of his whistling mouth, which purses to the right, to where the feather was caught.
-        breath(rig.mouth + Offset(12f, 4f), Offset(rig.rightEye.x + FEATHER_OUT, rig.mouth.y - 4f), t, strength = blow(at, twice))
+        breath(rig.mouth + Offset(8f, 4f), Offset(CENTRE + FEATHER_OUT, rig.mouth.y - 4f), t, strength = blow(at, twice))
         // It rocks as it falls and spins once on the way up, which lands it back on the rocking angle.
         val turn = if (at < FALL) 25f * cos(fallen(at, twice) * 6f * PI.toFloat()) else 25f + 360f * rise(at, twice)
         withTransform({ rotate(turn, feather) }) {

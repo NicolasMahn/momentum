@@ -74,6 +74,7 @@ import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.turnedBy
@@ -516,6 +517,10 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
     private const val STREAM_SECONDS = 2.6f
     private const val BLOWING = 0.55f
     private const val VISITOR = 16f
+    private const val ASIDE = 40f
+
+    /** How far from his middle he holds the ring while he is turned [ASIDE]: right before his lips. */
+    private const val RING_ASIDE = 83f
 
     private fun round(t: Float) = cycle(t, ROUND_SECONDS, offset = 0.4f)
 
@@ -525,7 +530,8 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
 
     private fun bubbles(v: MoVariant) = 4 + v.pick(3, salt = 3)
 
-    private fun visiting(c: Float) = during(c, 0.5f, 1f, 0.1f)
+    /** From the last breath on he is there for the one that comes back. */
+    private fun visiting(c: Float) = during(c, BLOWING, 1f, 0.08f)
 
     /** How far the wand is down from his lips, so that it is out of the way of his smile. */
     private fun lowered(c: Float) = ease((c - BLOWING) / 0.05f) * (1f - ease((c - 0.95f) / 0.05f))
@@ -535,12 +541,17 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
         val s = wandSide(v)
         val visit = visiting(c)
         // He beams at it as it lands, and then does not dare to breathe.
-        val sitting = c in 0.72f..0.9f
-        val free = if (onTheTip(v)) MoArm.Hip else mix(MoArm.Hip, MoArm(Offset(44f, -8f), bend = 0.1f), visit)
-        val wand = mix(MoArm(Offset(-24f, 24f), bend = 0.55f), MoArm(Offset(-16f, 32f), bend = 0.55f), lowered(c))
-        val stream = Offset(s * 0.7f, -0.3f)
+        val sitting = c in 0.74f..0.9f
+        val facing = s * mix(ASIDE, if (onTheTip(v)) 0f else -25f, visit)
+        val free = if (onTheTip(v)) MoArm.Hip.copy(inFront = true) else mix(MoArm.Hip, MoArm(Offset(38f, -8f), bend = 0.1f), visit)
+        // The far hand comes round his side with the wand, and lets it hang there while the bubbles rise.
+        val figure = MoBodies.of(body)
+        val atHisLips = Offset(CENTRE + s * 118f, figure.mouth.y + 32f)
+        val aside = Offset(CENTRE + s * 116f, figure.mouth.y + 28f)
+        val wand = MoArm(figure.reachTo(mix(atHisLips, aside, lowered(c)), s, facing), bend = 0.3f, inFront = false)
+        val stream = Offset(s * 0.6f, -0.2f)
         fun eye(side: Float) = MoEye(
-            gaze = mix(stream, if (onTheTip(v)) Offset(-side * 0.35f, -1f) else Offset(-s * 0.95f, 0.15f), visit),
+            gaze = mix(stream, if (onTheTip(v)) Offset(-side * 0.35f, -1f) else Offset(-s * 0.7f, 0.15f), visit),
         )
         // His cheeks give a little with every bubble he sends off.
         val huff = twitch(t, STREAM_SECONDS / bubbles(v), beat = 0.3f) * (1f - visit)
@@ -552,13 +563,15 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
                 mouth = when {
                     sitting -> MoMouth.Oh(size = 6f)
                     lowered(c) > 0.9f -> MoMouth.Smile()
-                    s > 0f -> MoMouth.Whistle
-                    // The whistling mouth purses to the right, so blowing to the left takes a plain round one.
-                    else -> MoMouth.Oh(size = 5.5f)
+                    else -> MoMouth.Oh(size = 6.5f)
                 },
                 leftArm = if (s < 0f) wand else free,
                 rightArm = if (s < 0f) free else wand,
-                armsInFront = true,
+                legs = MoLegs(turned = s * 0.3f),
+                // Aside, for the stream to have its room in the picture.
+                offset = Offset(-s * 14f, 0f),
+                facing = facing,
+                nod = if (onTheTip(v)) -20f * visit else 0f,
                 // He holds himself still and gentle so the bubble can sit.
                 sway = idle.sway * (1f - 0.5f * visit),
                 flare = -4f * visit,
@@ -581,13 +594,19 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
         val s = wandSide(v)
         val colour = v.of(listOf(MoPropPink, MoPropSky, MoPropMint), salt = 1)
         val hand = if (s < 0f) rig.leftHand else rig.rightHand
-        // Right at his lips. The whistling mouth purses to the right, the round one does not.
-        val lips = rig.mouth + Offset(if (s > 0f) 31f else -23f, 6f)
-        val ring = mix(lips, rig.mouth + Offset(s * 46f, 13f), lowered(c))
-        limb(hand, ring + Offset(s * 13f, 0f), colour, 5f)
+        // Where he blows, and not where his mouth is now: the bubbles on their way do not come round with him.
+        val blown = Offset(CENTRE + s * RING_ASIDE, rig.body.mouth.y + 4f)
+        val lowered = lowered(c)
+        val ring = mix(blown, hand + Offset(s * 22f, 30f), lowered)
+        // He blows through it, so it is seen from half a side as he is.
+        val narrow = mix(cos(ASIDE * PI.toFloat() / 180f), 1f, lowered)
+        val handle = (hand - ring).let { it / it.getDistance() }
+        limb(hand, ring + Offset(narrow * handle.x, handle.y) * 13f, colour, 5f)
         grip(rig, s)
-        drawCircle(MoBubble.copy(alpha = 0.35f), 12f, ring)
-        drawCircle(colour, 13f, ring, style = Stroke(width = 5f))
+        withTransform({ scale(narrow, 1f, ring) }) {
+            drawCircle(MoBubble.copy(alpha = 0.35f), 12f, ring)
+            drawCircle(colour, 13f, ring, style = Stroke(width = 5f))
+        }
 
         val total = bubbles(v)
         for (index in 0 until total) {
@@ -596,20 +615,20 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
             val bornAt = (c - r * STREAM_SECONDS / ROUND_SECONDS).mod(1f)
             if (bornAt !in 0.01f..BLOWING) continue
             // Blown out level past his side first, and only then up, so none crosses his eye.
-            val out = ease(r / 0.4f) * 98f
+            val out = ease(r / 0.4f) * 52f
             val up = (r - 0.16f).coerceAtLeast(0f) / 0.84f
-            val at = lips + Offset(s * out + 6f * up * sin(r * 7f + index), -215f * up * (0.35f + 0.65f * up))
+            val at = blown + Offset(s * out + 6f * up * sin(r * 7f + index), -215f * up * (0.35f + 0.65f * up))
             bubble(at, 7f + 11f * ease(r / 0.5f), alpha = min(1f, r / 0.04f) * (1f - ease((r - 0.85f) / 0.15f)))
         }
 
         // The one that comes back, settles for a moment, and floats on without popping.
-        val arrive = ease((c - 0.44f) / 0.18f)
+        val arrive = ease((c - 0.54f) / 0.16f)
         val leave = ease((c - 0.9f) / 0.1f)
         if (arrive > 0f) {
             val freeHand = if (s < 0f) rig.rightHand else rig.leftHand
             // rig.tip lies a little inside the flame, so the bubble sits higher, on its very top.
             val seat = if (onTheTip(v)) rig.tip + Offset(4f, -22f) else freeHand + Offset(0f, -12.5f - VISITOR + 2f)
-            val from = if (onTheTip(v)) seat + Offset(s * 96f, 34f) else seat + Offset(s * 14f, -110f)
+            val from = if (onTheTip(v)) seat + Offset(s * 96f, 34f) else seat + Offset(-s * 12f, -110f)
             val wobble = Offset(2f * wave(t, 1.1f), 1.5f * wave(t, 0.7f))
             val at = mix(from, seat, arrive) + wobble * arrive + Offset(-s * 12f, -38f) * leave
             bubble(at, VISITOR, alpha = min(1f, arrive * 2f) * (1f - leave))

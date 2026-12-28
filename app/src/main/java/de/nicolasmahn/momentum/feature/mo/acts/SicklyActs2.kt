@@ -52,7 +52,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
+import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -66,6 +66,7 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.swung
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -88,6 +89,8 @@ private fun ramp(x: Float, start: Float, end: Float): Float = ease((x - start) /
 
 /** Sickly: he keeps a tissue in the air with his breath, and his tired eyes ride up and down with it. */
 private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sickly, intensity = MoIntensity.Mild) {
+    private const val FACING = 40f
+
     private fun second(v: MoVariant) = v.chance(25, salt = 4)
 
     // The first frame is just after a landing: the breath that sends the tissue up again is in it.
@@ -109,17 +112,23 @@ private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sic
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val idle = moIdle(t, energy = 0.7f)
         val blow = blow(t, v)
-        val watch = MoEye(lidDrop = 0.35f, gaze = Offset(0.9f, 0.4f - 1.3f * rise(flight(t))))
+        val rise = rise(flight(t))
+        val watch = MoEye(lidDrop = 0.35f, gaze = Offset(0.7f, 0.3f - 1.1f * rise))
+        // An open mitten held out clear of his silhouette, for the tissue to land on.
+        val figure = MoBodies.of(body)
+        val open = figure.reachTo(Offset(CENTRE + 138f, figure.shoulderY - 6f + 3f * blow), side = 1f, FACING)
         return idle.copy(
             leftEye = watch,
             rightEye = watch,
             mouth = if (blow > 0f) MoMouth.Whistle else MoMouth.Flat(10f),
             leftArm = MoArm.Hip,
-            // An open mitten held out clear of his silhouette, for the tissue to land on.
-            rightArm = MoArm(Offset(32f, -16f + 3f * blow), bend = 0.25f),
+            rightArm = MoArm(open, bend = 0.25f),
             sway = idle.sway - 12f * blow,
             squash = idle.squash - 0.02f * blow,
             tilt = wave(t, 3f),
+            offset = Offset(-14f, 0f),
+            facing = FACING,
+            nod = mix(5f, -22f, rise),
         )
     }
 
@@ -135,11 +144,10 @@ private object TissueInTheAir : MoAct("sickly_tissue_in_the_air", MoOccasion.Sic
         // The two pass each other in the air, so they are not the same colour.
         val (colour, other) = v.of(listOf(MoPropWhite to MoPropPink, MoPropPink to MoPropSky, MoPropSky to MoPropWhite), salt = 1)
         val apex = v.between(120f, 160f, salt = 3)
-        if (second(v)) tissue(flight(t, behind = 0.5f), rig.rightHand + Offset(-12f, 4f), apex * 0.7f, other)
+        if (second(v)) tissue(flight(t, behind = 0.5f), rig.rightHand + Offset(0f, 4f), apex * 0.7f, other)
         tissue(flight(t), rig.rightHand, apex, colour)
-        val blow = blow(t, v)
-        val lips = rig.mouth + Offset(9f, 6f)
-        breathOverHisFace(t, blow) { lips + (rig.rightHand + Offset(-8f, -24f) - lips) * it }
+        // In under the tissue, which carries it up and stays clear of his far eye.
+        breath(rig.mouth + Offset(7f, 4f), rig.rightHand + Offset(0f, -8f), t, strength = blow(t, v))
     }
 
     private fun DrawScope.tissue(u: Float, hand: Offset, apex: Float, colour: Color) {
