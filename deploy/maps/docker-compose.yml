@@ -17,5 +17,4 @@ services:
 
 networks:
   edge:
-    name: av-stuttgart_default
     external: true
