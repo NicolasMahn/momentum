@@ -24,8 +24,10 @@ import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.grip
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.wave
 
@@ -61,14 +63,31 @@ private class BrushTeeth(id: String, private val showSmile: Boolean) : MoAct(id,
 private object FollowTheLine : MoAct("doing_reading_follow_the_line", MoOccasion.Doing, saveAct = MoSaveAct.Reading) {
     override val forASession get() = true
 
+    private const val LINE = 3.6f
+
+    /** After so many lines he looks up at us, pleased with what he has just read. */
+    private const val LINES = 3
+    private const val LOOKS_UP = 2 * LINE - 0.6f
+
+    /** Where the middle of the book is: under his smile, which comes down as he bends over it. */
+    private const val BOOK_Y = 385f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val sweep = cycle(t, 3.6f)
-        val gaze = ease(sweep / 0.85f) - ease((sweep - 0.85f) / 0.15f)
-        val arm = MoArm(Offset(-40f, 39f), bend = 0.64f, inFront = true)
-        return moIdle(t, 0.45f).arms(arm).eyes(MoEye(gaze = Offset(-0.6f + 1.2f * gaze, 0.85f))).copy(
-            mouth = MoMouth.Smile(width = 12f, depth = 9f),
+        val sweep = cycle(t, LINE)
+        val along = -1f + 2f * (ease(sweep / 0.85f) - ease((sweep - 0.85f) / 0.15f))
+        val into = cycle(t, LINES * LINE) * LINES * LINE - LOOKS_UP
+        val up = ease(into / 0.3f) - ease((into - 1.1f) / 0.4f)
+        val frame = MoBodies.of(body)
+        val facing = 8f * along * (1f - up)
+        fun arm(side: Float) = MoArm(frame.reachTo(Offset(CENTRE + side * 52f, BOOK_Y - 7f), side, facing), bend = 0.6f, inFront = true)
+        return moIdle(t, 0.45f).copy(
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
+            mouth = MoMouth.Smile(width = mix(10f, 14f, up), depth = mix(7f, 11f, up)),
             tilt = 1.1f * wave(t, 7.2f),
-        )
+            facing = facing,
+            nod = (if (body == MoBodyKind.Low) 6f else 14f) * (1f - up),
+        ).eyes(MoEye(gaze = mix(Offset(0.5f * along, 1.15f), Offset.Zero, up)))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {

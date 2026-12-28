@@ -1,7 +1,6 @@
 package de.nicolasmahn.momentum.feature.mo.acts
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
@@ -24,19 +23,23 @@ import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
+import de.nicolasmahn.momentum.feature.mo.MoBrowKind
+import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoHold
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
+import de.nicolasmahn.momentum.feature.mo.breath
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drawWorldRestToken
 import de.nicolasmahn.momentum.feature.mo.drawWorldToken
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grip
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.onHisToes
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -123,24 +126,51 @@ private object TokenTower : MoAct("proud_token_tower", MoOccasion.Proud, intensi
     private const val CHIP_WIDTH = 60f
 }
 
-/** An ordinary moment: he holds one of his tokens out beside him, breathes on it and watches it gleam. */
+/** An ordinary moment: he breathes on one of his tokens, watches it gleam and turns round to show it to us. */
 private object PolishingAToken : MoAct("idle_polishing_a_token", MoOccasion.Idle, intensity = MoIntensity.Mild) {
-    private const val LOOP = 3.4f
+    private const val LOOP = 4.8f
+    private const val HUFF = 1f
 
-    private fun clock(t: Float) = cycle(t, LOOP, offset = 0.15f)
+    /** When the breath has cleared off the token, and when he turns to us with it and back again. */
+    private const val CLEAR = 1.6f
+    private const val SHOWS = 2.3f
+    private const val DONE = 4.2f
 
-    private fun huff(t: Float) = clock(t).let { if (it < 0.3f) sin(it / 0.3f * PI.toFloat()) else 0f }
+    private const val AT_THE_TOKEN = -42f
+    private const val AT_US = -12f
+
+    /** He stands aside, so the token has room before his mouth. */
+    private const val ASIDE = 24f
+
+    // It starts in the middle of a breath.
+    private fun clock(t: Float) = cycle(t, LOOP, offset = 0.5f * HUFF / LOOP) * LOOP
+
+    private fun huff(t: Float) = clock(t).let { if (it < HUFF) sin(it / HUFF * PI.toFloat()) else 0f }
+
+    private fun showing(t: Float) = clock(t).let { ease((it - SHOWS) / 0.4f) - ease((it - DONE) / 0.45f) }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val huff = huff(t)
-        val look = Offset(-0.9f, 0.1f)
-        return moIdle(t, energy = 0.8f).copy(
-            leftEye = MoEye(gaze = look, lidDrop = 0.2f * (1f - huff)),
-            rightEye = MoEye(gaze = look, lidDrop = 0.2f * (1f - huff)),
-            mouth = if (huff > 0.2f) MoMouth.Oh(size = 6f + 4f * huff) else MoMouth.Smile(width = 12f, depth = 8f),
-            leftArm = MoArm(Offset(19f, -27f), bend = 0.2f, hold = MoHold.Pinched),
+        val showing = showing(t)
+        val frame = MoBodies.of(body)
+        val stance = moIdle(t, energy = 0.8f).copy(
+            // His feet stay as they are when he looks round.
+            legs = MoLegs(turned = -0.35f),
+            tilt = -2f - 3f * huff + 4f * showing,
+            offset = Offset(ASIDE, 0f),
+            facing = mix(AT_THE_TOKEN, AT_US, showing),
+        )
+        val atHisMouth = Offset(-9f, frame.mouth.y + 32f)
+        val besideHisFace = Offset(-4f, frame.mouth.y - 8f)
+        return stance.eyes(MoEye(gaze = Offset(-0.9f * (1f - showing), 0.1f))).copy(
+            brows = if (clock(t) in CLEAR..DONE) MoBrows(MoBrowKind.Raised, lift = 3f) else MoBrows(),
+            mouth = when {
+                huff > 0.2f -> MoMouth.Oh(size = 6f + 4f * huff)
+                showing > 0.5f -> MoMouth.Smile(width = 17f, depth = 14f)
+                else -> MoMouth.Smile(width = 12f, depth = 8f)
+            },
+            leftArm = MoArm(stance.reachTo(mix(atHisMouth, besideHisFace, showing), -1f, frame), bend = 0.3f, hold = MoHold.Pinched),
             rightArm = MoArm.Hip,
-            tilt = -4f - 3f * huff,
         )
     }
 
@@ -148,16 +178,16 @@ private object PolishingAToken : MoAct("idle_polishing_a_token", MoOccasion.Idle
         val (face, ledge) = v.of(TokenHues, salt = 1)
         val token = rig.leftHand + Offset(-3f, -23f)
         drawWorldToken(token, 27f, face, ledge, MoPropWhite.copy(alpha = 0.45f))
-        val lips = rig.mouth + Offset(-8f, 4f)
-        // Below his eye on the way.
-        breathOverHisFace(t, huff(t)) { lerp(lips, token, it) + Offset(0f, 40f * it * (1f - it)) }
+        // Level, below his far eye.
+        val lips = rig.mouth + Offset(0f, 5f)
+        breath(lips, Offset(token.x, lips.y + 8f), t, huff(t))
         val c = clock(t)
         // The breath fogs the token, and as it clears the token catches the light.
-        if (c < 0.45f) {
-            val fog = ease(c / 0.15f) * (1f - ease((c - 0.15f) / 0.3f))
+        if (c < CLEAR) {
+            val fog = ease(c / (0.5f * HUFF)) * (1f - ease((c - 0.5f * HUFF) / (CLEAR - 0.5f * HUFF)))
             oval(token + Offset(0f, 2f), 20f, 14f, MoPropWhite.copy(alpha = 0.45f * fog))
         } else {
-            val gleam = sin((c - 0.45f) / 0.55f * PI.toFloat())
+            val gleam = sin((c - CLEAR) / (LOOP - CLEAR) * PI.toFloat())
             sparkle(token + Offset(-12f, -16f), 10f, gleam, MoPropWhite)
             sparkle(token + Offset(14f, 10f), 6f, gleam * 0.8f, MoPropWhite)
         }

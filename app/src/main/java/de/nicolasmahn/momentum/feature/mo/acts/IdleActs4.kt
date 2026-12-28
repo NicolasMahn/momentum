@@ -65,6 +65,7 @@ import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -474,8 +475,22 @@ private object EndlessHankies : MoAct("idle_endless_hankies", MoOccasion.Idle, T
 
 /** He and the sock puppet on his mitten are deep in conversation, taking turns forever, and neither wins. */
 private object SockPuppetChat : MoAct("idle_sock_puppet_chat", MoOccasion.Idle, TallOnly, MoIntensity.Mild) {
-    private const val LOOP = 6.4f
+    private const val LOOP = 7.3f
     private const val FLAP = 0.3f
+
+    /** How far he is turned to the puppet, and what is left of it when he looks round at us. */
+    private const val AT_THE_PUPPET = 43f
+    private const val AT_US = 12f
+
+    /** Once both have had their say he looks round at us, from here to there: do you hear that? */
+    private const val LOOKS_ROUND = 5.5f
+    private const val LOOKS_BACK = 6.8f
+
+    /** He stands aside, so the puppet has room before his face. */
+    private const val ASIDE = 32f
+
+    /** When it shakes its head, on the days it will have none of what he says. */
+    private const val NO = 5f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
@@ -489,41 +504,53 @@ private object SockPuppetChat : MoAct("idle_sock_puppet_chat", MoOccasion.Idle, 
         return if (flap == 4) 0f else pulse(since, FLAP) * (0.65f + 0.35f * sin(flap * 2.1f))
     }
 
-    private fun shakes(v: MoVariant, local: Float) = if (v.chance(40, salt = 4)) twitch(local - 5f, LOOP, beat = 0.6f) else 0f
+    private fun disagrees(v: MoVariant) = v.chance(40, salt = 4)
+    private fun shakes(v: MoVariant, local: Float) = if (disagrees(v)) twitch(local - NO, LOOP, beat = 0.6f) else 0f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val local = local(t)
         val listening = local < 2.4f
-        val talking = local in 3.2f..5.6f && shakes(v, local) == 0f
+        val isHurt = disagrees(v) && local in NO..LOOKS_BACK + 0.25f
+        val talking = local in 3.2f..5.6f && !isHurt
         val answer = talk(local - 3.2f)
         // One slow blink in the pause, as he gathers what to say.
         val lids = 1f - twitch(local - 2.6f, LOOP, beat = 0.3f)
-        val eye = MoEye(gaze = Offset(0.9f * s, -0.1f), open = lids)
-        val puppet = MoArm(Offset(24f, -48f), bend = 0.6f)
+        val lookingRound = ease((local - LOOKS_ROUND) / 0.35f) - ease((local - LOOKS_BACK) / 0.4f)
+        val eye = MoEye(gaze = Offset(0.9f * s * (1f - lookingRound), -0.1f), open = lids)
+        val stance = moIdle(t).copy(
+            // His feet stay turned to the puppet when the rest of him looks round.
+            legs = MoLegs(turned = 0.4f * s),
+            tilt = 2f * s,
+            hips = Offset(0f, if (listening) 1.5f * pulse(local, 1.2f) else 0f),
+            offset = Offset(-s * ASIDE, 0f),
+            facing = s * mix(AT_THE_PUPPET, AT_US, lookingRound),
+            nod = -4f * (1f - lookingRound),
+        )
+        val puppet = MoArm(stance.reachTo(Offset(CENTRE + s * 127f, 302f), s, MoBodies.of(body)), bend = 0.6f)
         // The free hand rises into its gesture and settles back, rather than snapping off his hip.
         val raise = ease((local - 3.2f) / 0.35f) * ease((5.6f - local) / 0.35f)
         val free = MoArm(
-            mix(MoArm.Hip.reach, Offset(30f, -6f + 8f * wave(local - 3.2f, 0.8f)), raise),
+            mix(MoArm.Hip.reach, Offset(-34f, 22f + 8f * wave(local - 3.2f, 0.8f)), raise),
             bend = mix(MoArm.Hip.bend, 0.4f, raise),
         )
-        return moIdle(t).copy(
+        return stance.copy(
             leftEye = eye,
             rightEye = eye,
             brows = when {
                 listening -> MoBrows(MoBrowKind.Raised, lift = 4f)
-                shakes(v, local) > 0f -> MoBrows(MoBrowKind.Flat)
+                isHurt -> MoBrows(MoBrowKind.Flat)
+                lookingRound > 0.5f -> MoBrows(MoBrowKind.Raised, lift = 1f, skew = 7f)
                 else -> MoBrows()
             },
             mouth = when {
                 talking -> MoMouth.Chew(open = answer)
-                shakes(v, local) > 0f -> MoMouth.Pout
+                isHurt -> MoMouth.Pout
+                lookingRound > 0.5f -> MoMouth.Smirk
                 else -> MoMouth.Smile(12f, 8f)
             },
             leftArm = if (s < 0f) puppet else free,
             rightArm = if (s > 0f) puppet else free,
-            tilt = 2f * s,
-            hips = Offset(0f, if (listening) 1.5f * pulse(local, 1.2f) else 0f),
         )
     }
 
@@ -538,7 +565,7 @@ private object SockPuppetChat : MoAct("idle_sock_puppet_chat", MoOccasion.Idle, 
         val jaw = 40f * talk(local)
         // It nods along while he talks, four times, and on some days shakes its head at the end.
         val nod = if (local in 3.2f..5.6f) -11f * pulse(local - 3.2f, 0.6f) * (1f - ease((local - 4.7f) / 0.3f)) else 0f
-        val no = shakes(v, local) * wave(local - 5f, 0.2f) * 4f
+        val no = shakes(v, local) * wave(local - NO, 0.2f) * 4f
 
         // Drawn facing left, for the puppet on his right mitten; mirrored about the hand for the other.
         withTransform({ scale(s, 1f, h) }) {
