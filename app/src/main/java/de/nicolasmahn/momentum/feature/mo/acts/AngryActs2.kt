@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
@@ -44,12 +43,14 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.angerMark
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.flameJet
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -231,10 +232,10 @@ private object CountingToTen : MoAct("angry_counting_to_ten", MoOccasion.Angry) 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val count = count(t, v)
         val shape = MoBodies.of(body)
-        // The mittens start just under his eyes and press down from there, clear of his mouth.
+        // The mittens start just under his eyes and press down from there, clear of his mouth. They press with a flat hand.
         val top = shape.eyeY + shape.eyeRadius + 16f - shape.shoulderY
-        val raised = MoArm(Offset(-42f, top), bend = 0.5f)
-        val pressed = MoArm(Offset(-42f, top + 40f), bend = 0.3f)
+        val raised = MoArm(Offset(-42f, top), bend = 0.5f, thumb = 0.2f)
+        val pressed = MoArm(Offset(-42f, top + 40f), bend = 0.3f, thumb = 0.2f)
         val shut = MoEye(shape = MoEyeShape.Shut)
         val idle = moIdle(t, energy = 0.5f)
         val tremble = wave(t, 0.07f)
@@ -251,6 +252,8 @@ private object CountingToTen : MoAct("angry_counting_to_ten", MoOccasion.Angry) 
                 leftArm = mix(raised, pressed, down),
                 rightArm = mix(raised, pressed, down),
                 armsInFront = true,
+                // He holds his fire down as he does his anger, and it goes up when the eye snaps open.
+                temper = MoTempers.Drowsy,
                 flare = 2f + 4f * simmer(count),
                 squash = idle.squash - 0.03f * down + 0.025f * bump(breath, 0.81f, 1f),
                 shake = tremble * 0.9f * simmer(count),
@@ -381,8 +384,7 @@ private object LiftOff : MoAct("angry_lift_off", MoOccasion.Angry, intensity = M
                 rotate(180f, sole) {
                     // No longer than the way down: a jet stops at the floor.
                     val roar = min(17f * thrust * (1f + 0.12f * wave(t + side * 0.03f, 0.11f)), (lift + 7f) / 2.6f)
-                    flameTongue(sole, roar, MoRageMiddle)
-                    flameTongue(sole, 0.7f * roar, MoFlameBelly, MoPropWhite)
+                    flameTongue(sole, roar, MoRageMiddle, MoFlameBelly)
                 }
             }
         }
@@ -430,7 +432,7 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
         val shape = MoBodies.of(body)
         // The reach that lays this hand's mitten flat over his mouth, on either body.
         val over = MoArm(Offset(-shape.shoulderHalf + hic.hand * (shape.mouth.x - CENTRE), shape.mouth.y + 4f - shape.shoulderY), bend = 0.6f)
-        val covering = mix(MoArm.Hip, over, hic.covering).copy(warm = hic.covering)
+        val covering = mix(MoArm.Hip, over, hic.covering)
         val startled = hic.now < hic.covers
         val caught = !startled && hic.now < hic.glares
         // Did anyone see that? One look to each side.
@@ -468,8 +470,8 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
         val hic = hiccup(t, v)
         // It pops up with the glare and is gone with the next hiccup.
         angerMark(rig.temple(), (0.6f + 0.25f * hic.glare) * window(hic.now, hic.glares, hic.glares + 0.12f, hic.period - 0.1f, hic.period))
-        burpOfFire(rig, -hic.hand, hic.now, size = 1f)
-        if (hic.double) burpOfFire(rig, -hic.hand, hic.now - SECOND, size = 0.75f)
+        burpOfFire(t, rig, -hic.hand, hic.now, size = 1f)
+        if (hic.double) burpOfFire(t, rig, -hic.hand, hic.now - SECOND, size = 0.75f)
     }
 
     /**
@@ -477,21 +479,13 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
      * that is coming, and is swallowed again. The tip of it breaks off, and hangs in the dark beside
      * him for as long as the mitten is on his mouth: it gives him away.
      */
-    private fun DrawScope.burpOfFire(rig: MoRig, side: Float, since: Float, size: Float) {
+    private fun DrawScope.burpOfFire(t: Float, rig: MoRig, side: Float, since: Float, size: Float) {
         val lips = rig.mouth + Offset(side * 2f, 6f)
         val out = size * ease(span(since, 0f, 0.09f)) * (1f - ease(span(since, 0.16f, 0.3f)))
         if (out > 0.02f) {
-            // Red round orange round yellow: three tiers read as fire on his belly, on his orange and on the ground alike.
-            for ((colour, share) in tiers) {
-                // Three licks out of one root are a flame. One alone is a chilli in his mouth.
-                for ((turn, reach) in listOf(-15f to 0.74f, 17f to 0.7f, 0f to 1f)) {
-                    withTransform({
-                        // Just below level, so it passes under his eye.
-                        rotate(side * 94f + turn, lips)
-                        scale(1f, 1.7f, lips)
-                    }) { flameTongue(lips, 21f * out * share * reach, colour) }
-                }
-            }
+            // Just below level, so it passes under his eye.
+            val spine = List(3) { lips + Offset(side * 21f * it, 1.5f * it) * out }
+            flameJet(spine, 7f * out, 20f * out, t, MoRageOuter, MoFlameBelly)
         }
         val stray = span(since, 0.12f, 1.15f)
         if (stray <= 0f || stray >= 1f) return
@@ -500,11 +494,9 @@ private object FireHiccups : MoAct("angry_fire_hiccups", MoOccasion.Angry) {
         val fade = min(1f, 8f * stray) * (1f - ease(span(stray, 0.75f, 1f)))
         // It leaves lying on its side, and stands up as it slows down.
         rotate(side * 90f * (1f - ease(stray * 1.6f)), at) {
-            for ((colour, share) in tiers) flameTongue(at, 15f * size * share * fade, colour)
+            flameTongue(at, 15f * size * fade, MoRageOuter, MoFlameBelly)
         }
     }
-
-    private val tiers = listOf(MoRageOuter to 1f, MoPropOrange to 0.72f, MoPropYellow to 0.4f)
 
     override val sparkles get() = false
 }
@@ -717,7 +709,7 @@ private object ShoutingHimselfEmpty : MoAct("angry_shouting_himself_empty", MoOc
             leftArm = arm,
             rightArm = arm,
             sway = mix(tired.sway, wild.sway, shout.air),
-            flare = shout.through(roar = 30f + 6f * pulse(t, 0.3f), limp = -4f, gasp = 20f, mix = ::mix),
+            flare = shout.through(roar = 30f + 6f * pulse(t, 0.3f), limp = -4f, gasp = 14f, mix = ::mix),
             squash = wild.squash + shout.through(roar = 0.05f, limp = -0.12f, gasp = 0.09f, mix = ::mix),
             // He gulps the air in on tiptoe, and comes down on his heels with the first of the bellow.
             legs = MoLeg(roll = -30f * tiptoe).both(),

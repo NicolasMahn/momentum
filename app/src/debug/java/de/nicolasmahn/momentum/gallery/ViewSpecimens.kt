@@ -357,7 +357,7 @@ private fun ownSpecimens(destination: AppDestination): List<GallerySpecimen> = w
                 )
             }
         },
-    ) + moSpecimens + moMomentSpecimens + moActSpecimens
+    ) + moSpecimens + moMomentSpecimens
 
     AppDestination.Streak -> listOf(
         GallerySpecimen("MoStreakScreen") {

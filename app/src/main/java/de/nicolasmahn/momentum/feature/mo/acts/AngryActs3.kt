@@ -40,6 +40,7 @@ import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
+import de.nicolasmahn.momentum.feature.mo.MoBody
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -50,7 +51,9 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.angerMark
+import de.nicolasmahn.momentum.feature.mo.balancing
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -59,9 +62,10 @@ import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.feetMoved
+import de.nicolasmahn.momentum.feature.mo.flameJet
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -82,6 +86,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /*
  * Angry, third batch: his own heat put to work. A kettle that boils in his fist, a clock he cannot
@@ -115,7 +120,7 @@ private object KettleInHisFist : MoAct("angry_kettle_in_his_fist", MoOccasion.An
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val burst = burst(t)
-        val holding = MoArm(Offset(48f, -8f - 3f * burst), bend = 0.18f)
+        val holding = MoArm(Offset(48f, -8f - 3f * burst), bend = 0.18f, thumb = 0f)
         val free = if (v.chance(50, salt = 4)) MoArm.Hip else MoArm(Offset(8f, 34f), bend = 0.05f)
         val glare = MoEye(lid = 0.7f, iris = 0.6f, gaze = Offset(-s * 0.2f, 0.3f))
         return moIdle(t, energy = 1.1f).copy(
@@ -161,7 +166,7 @@ private object KettleInHisFist : MoAct("angry_kettle_in_his_fist", MoOccasion.An
         block(at(0f, 42f + lidHop), 34f, 8f, dark, corner = 4f)
         drawCircle(MoPropSand, 5.5f, at(0f, 49f + lidHop))
         // His mitten closes over the handle, so the kettle hangs from his fist and not in front of it.
-        grippingMitten(rig, s)
+        grip(rig, s)
 
         // It simmers between his bursts, and every one of his is one of the kettle's.
         val since = cycle(t, BURST_EVERY, offset = START) * BURST_EVERY
@@ -184,7 +189,7 @@ private object LookAtThatClock : MoAct("angry_look_at_that_clock", MoOccasion.An
     private const val JAB_EVERY = 1.2f
     private const val RING_EVERY = 0.6f
     private const val START = 0.1f
-    private const val STANDS_ASIDE = 20f
+    private const val STANDS_ASIDE = 36f
     private const val TABLE_TOP = FEET - 51f
     private const val HUB = TABLE_TOP - 29f
 
@@ -203,7 +208,7 @@ private object LookAtThatClock : MoAct("angry_look_at_that_clock", MoOccasion.An
         val jab = jab(t)
         // The nightstand lifts the clock to the height of his shoulder on either body, so a straight
         // jab points at it, and the mitten stops at its rim: he raps on it, he does not cover it.
-        val pointing = MoArm(Offset(18f + 14f * jab, HUB - MoBodies.of(body).shoulderY), bend = 0.15f)
+        val pointing = MoArm(Offset(21f + 14f * jab, HUB - MoBodies.of(body).shoulderY), bend = 0.15f)
         val eye = MoEye(lid = 1f, iris = 0.56f, gaze = mix(Offset(0f, 0.1f), Offset(s * 0.9f, 0.5f), onTheClock(t)))
         return moIdle(t, energy = 1.6f).copy(
             leftEye = eye,
@@ -316,6 +321,8 @@ private object LittleVolcano : MoAct("angry_little_volcano", MoOccasion.Angry, i
         val base = moIdle(t, energy = 1.4f)
         return base.copy(
             palette = MoPalettes.Rage,
+            // The lava leaves from where his tip is.
+            temper = MoTempers.Raging.balancing(),
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Angry, lift = 4f * erupt),
@@ -422,7 +429,9 @@ private object LittleVolcano : MoAct("angry_little_volcano", MoOccasion.Angry, i
 /** Furious: he rears back, lunges, and roars a jet of fire at nothing at all, then stands there smoking. */
 private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, intensity = MoIntensity.Strong) {
     private const val EVERY = 4.2f
-    private const val BLOBS = 18
+
+    /** How many spots the jet runs through. */
+    private const val SPOTS = 7
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -508,26 +517,18 @@ private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, int
             val from = rig.mouth + Offset(s * (2f + 5f * jet), 3f)
             val reach = v.between(120f, 140f, salt = 3) * jet
             // Aimed a little upward in his own frame, because he is leaning into it.
-            fun blob(index: Int): Pair<Offset, Float> {
-                val grow = index / BLOBS.toFloat()
-                val along = reach * 0.8f * grow
-                return from + Offset(s * along, -along * 0.06f + wave(t, 0.1f + 0.004f * index) * 4f * grow) to grow
+            val spine = List(SPOTS) { spot ->
+                val grow = spot / (SPOTS - 1f)
+                val along = reach * 0.62f * grow
+                from + Offset(s * along, -along * 0.06f + 5f * grow * wave(t - 0.025f * spot, 0.32f))
             }
-            // Three nested flames, like him. The blobs sit closer than the thinnest layer is wide, and
-            // each layer is drawn whole, so the jet is one fat shape and not a row of beads.
-            for ((colour, share) in listOf(MoRageMiddle to 1f, MoRageBelly to 0.68f, MoFlameBelly to 0.36f)) {
-                for (index in 0..BLOBS) {
-                    val (at, grow) = blob(index)
-                    val size = share * (0.5f + 0.5f * jet) * ease(jet / 0.25f)
-                    // The near end stays slim enough to pass under his eye.
-                    oval(at, (11f + 20f * grow) * size, (8f + 21f * grow * grow) * size, colour)
-                }
-            }
-            val end = blob(BLOBS).first
-            for (index in 0..2) {
-                val u = cycle(t, 0.5f, offset = index / 3f)
-                val fade = (1f - u) * jet
-                flameTongue(end + Offset(s * (18f + 14f * u), (index - 1) * 18f + 10f - 24f * u), 9f - 4f * u, MoRageMiddle.copy(alpha = fade), MoRageBelly.copy(alpha = fade))
+            val size = (0.5f + 0.5f * jet) * ease(jet / 0.25f)
+            // The near end stays slim enough to pass under his eye.
+            flameJet(spine, 8f * size, 27f * size, t, MoRageMiddle, MoFlameBelly)
+            for (index in 0..1) {
+                val u = cycle(t, 0.6f, offset = index / 2f)
+                val at = spine.last() + Offset(s * (30f + 22f * u), (index - 0.5f) * 56f - 26f * u)
+                flameTongue(at, 11f * sqrt(1f - u) * jet, MoRageMiddle, MoFlameBelly)
             }
         }
 
@@ -607,6 +608,12 @@ private object TooHotToCry : MoAct("angry_too_hot_to_cry", MoOccasion.Angry) {
     override val sparkles get() = false
 }
 
+/**
+ * How far below his shoulders his hands are when he folds his arms: clear of his mouth, a full row of bad teeth included. A low
+ * body has them right under it, or two slate mittens lie on two slate legs.
+ */
+internal fun foldedUnderHisMouth(body: MoBody) = body.mouth.y + (if (body.kind == MoBodyKind.Low) 29f else 34f) - body.shoulderY
+
 /** Mildly cross: arms crossed, lids low, foot tapping, he watches a cheerful snail take forever. */
 private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity = MoIntensity.Mild) {
     private const val STEPS = 32
@@ -631,6 +638,9 @@ private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity =
         return step + ease(into * 2f - 1f) to step + ease(into * 2f)
     }
 
+    /** The foot that taps, and the arm that lies on top of the other, are on the same side of him. */
+    private fun leftTaps(v: MoVariant) = v.chance(50, salt = 4)
+
     /** How far from his middle it is after so many [steps], from -1 on the side it comes from to 1. */
     private fun across(steps: Float) = 2f * steps / STEPS - 1f
 
@@ -641,12 +651,12 @@ private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity =
         val since = cycle(t, 2f, offset = 0.03f) * 2f
         val tap = if (since < TAP * 5f) max(0f, sin(since / TAP * 2f * PI.toFloat())) else 0f
         val tapping = MoLeg(roll = 26f * tap)
-        val leftTaps = v.chance(50, salt = 4)
-        // Folded under his mouth, one a little above the other, and low enough to leave a mouthful of bad teeth in view.
+        val leftTaps = leftTaps(v)
+        // Folded under his mouth, one on the other, and the upper hand beside his mouth instead of right below it.
         val shape = MoBodies.of(body)
-        val fold = shape.mouth.y + 34f - shape.shoulderY
-        val upper = MoArm(Offset(-88f, fold), bend = 0.3f)
-        val lower = MoArm(Offset(-88f, fold + 12f), bend = 0.3f)
+        val fold = foldedUnderHisMouth(shape)
+        val upper = MoArm(Offset(-105f, fold), bend = 0.3f, thumb = 0.2f)
+        val lower = MoArm(Offset(-92f, fold + 5f), bend = 0.3f, thumb = 0.2f)
         val base = moIdle(t, energy = 0.9f)
         return base.copy(
             leftEye = eye,
@@ -663,6 +673,8 @@ private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity =
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        // The kit draws his right arm last, which would always put that one on top.
+        if (leftTaps(v)) grip(rig, -1f)
         angerMark(rig.temple(), 0.6f + 0.1f * pulse(t, 2f))
     }
 

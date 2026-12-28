@@ -51,6 +51,7 @@ import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -60,8 +61,8 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
-import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.onHisToes
@@ -73,6 +74,7 @@ import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /*
  * A task with the book motif is open and his head is empty, part two: things he nearly works out, and things he is
@@ -129,12 +131,14 @@ private object NearlyAnIdea : MoAct("dumb_nearly_an_idea", MoOccasion.Dumb, inte
             // Hope has him up on his toes, and he comes down with it.
             legs = onHisToes(hope),
             hips = Offset(side(v) * 3f * hope, -8f * hope),
+            // Small flames that stay below the bulb.
+            temper = MoTempers.Calm.copy(lick = 0.7f),
         )
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         // The bulb hangs still while he sways under it and rises to it.
-        val c = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE + side(v) * 88f, rig.body.top - 15f), rig.body)
+        val c = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE + side(v) * 102f, rig.body.top - 24f), rig.body)
         val on = lit(t, v)
         val glass = if (on) v.of(listOf(MoPropYellow, MoPropMoon, MoPropMint), salt = 3) else MoPropGrey
         if (on) {
@@ -180,7 +184,7 @@ private object OneBigEye : MoAct("dumb_one_big_eye", MoOccasion.Dumb, intensity 
         val eye = Offset(if (side > 0f) b.rightEyeX else b.leftEyeX, b.eyeY)
         val hand = eye + handle(side) * (b.eyeRadius * scale + 58f)
         val shoulder = Offset(CENTRE + side * b.shoulderHalf, b.shoulderY)
-        val glassArm = MoArm(Offset(side * (hand.x - shoulder.x), hand.y - shoulder.y), bend = 0.5f)
+        val glassArm = MoArm(Offset(side * (hand.x - shoulder.x), hand.y - shoulder.y), bend = 0.5f, inFront = false)
         return moIdle(t, energy = 0.7f).copy(
             leftEye = if (side < 0f) big else small,
             rightEye = if (side > 0f) big else small,
@@ -202,7 +206,7 @@ private object OneBigEye : MoAct("dumb_one_big_eye", MoOccasion.Dumb, intensity 
         val end = hand + handle(side) * 17f
         limb(neck, end, MoPropWood, 9f)
         limb(mix(neck, end, 0.55f), end, MoPropWoodDark, 12f)
-        mitten(rig, hand, side)
+        grip(rig, side)
         drawCircle(rim, radius, eye, style = Stroke(width = 7f))
         curve(
             eye + Offset(-radius * 0.55f, -radius * 0.45f),
@@ -294,16 +298,10 @@ private object WhoDidThat : MoAct("dumb_who_did_that", MoOccasion.Dumb) {
                 val from = rig.tip + ray * (20f + 16f * rise)
                 limb(from, from + ray * 12f, burst, 5f)
             }
-            val now = size * (1f - rise * 0.4f)
+            // It stays whole for the first frame and only burns down over the last of its rise.
+            val now = size * (1f - rise * 0.4f) * sqrt(1f - ease((rise - 0.6f) / 0.4f))
             val base = rig.tip + Offset(6f + 5f * sin(rise * 5f), -14f - rise * 40f)
-            // It stays whole for the first frame and only fades over the last of its rise.
-            val alpha = 1f - ease((rise - 0.6f) / 0.4f)
-            flameTongue(
-                base.copy(y = maxOf(base.y, ceiling + now * 2.6f)),
-                now,
-                rig.palette.middle.copy(alpha = alpha),
-                rig.palette.belly.copy(alpha = alpha),
-            )
+            flameTongue(base.copy(y = maxOf(base.y, ceiling + now * 2.6f)), now, rig.palette.middle, rig.palette.belly)
         }
     }
 }
@@ -333,7 +331,9 @@ private object YouCannotSeeMe : MoAct("dumb_you_cannot_see_me", MoOccasion.Dumb)
         val leftCover = Offset(-(b.leftEyeX - (CENTRE - b.shoulderHalf)), b.eyeY - b.shoulderY)
         val rightCover = Offset(-((CENTRE + b.shoulderHalf) - b.rightEyeX), b.eyeY - b.shoulderY)
         // The peeking mitten comes to rest on his cheek, below the eye and clear of the mouth.
-        val rest = Offset(8f, 36f) * slide
+        val rest = Offset(8f, 38f) * slide
+        // Folded in down there, or it would poke him in the eye he peeks with.
+        val thumb = 1f - 0.8f * slide
         val covered = MoEye(shape = MoEyeShape.Happy)
         val peeking = if (slide > 0.4f) {
             MoEye(open = ease((slide - 0.4f) / 0.4f), iris = if (s < 2.4f) 0.5f + 0.26f * ease(s) else 0.5f)
@@ -352,8 +352,8 @@ private object YouCannotSeeMe : MoAct("dumb_you_cannot_see_me", MoOccasion.Dumb)
                 seeing && slide > 0.4f -> MoMouth.Oh(size = 6f)
                 else -> MoMouth.Grin(open = 0.5f)
             },
-            leftArm = MoArm(leftCover + if (peekSide < 0f) rest else Offset.Zero, bend = 0.5f, warm = 1f),
-            rightArm = MoArm(rightCover + if (peekSide > 0f) rest else Offset.Zero, bend = 0.5f, warm = 1f),
+            leftArm = MoArm(leftCover + if (peekSide < 0f) rest else Offset.Zero, bend = 0.5f, thumb = if (peekSide < 0f) thumb else 1f),
+            rightArm = MoArm(rightCover + if (peekSide > 0f) rest else Offset.Zero, bend = 0.5f, thumb = if (peekSide > 0f) thumb else 1f),
             armsInFront = true,
             // Hidden, he holds very still and stands a little taller.
             sway = idle.sway * (0.3f + 0.7f * down),
@@ -437,6 +437,9 @@ private object TheBookworm : MoAct("dumb_the_bookworm", MoOccasion.Dumb, intensi
 private object WateringTheBook : MoAct("dumb_watering_the_book", MoOccasion.Dumb, intensity = MoIntensity.Strong) {
     private const val BOOK_TOP = FEET - 28f
 
+    /** How far he stands from the middle, so that the can hangs beside him and his hand on it is clear of his face. */
+    private const val ASIDE = 28f
+
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
     private fun progress(t: Float) = cycle(t, 4.4f, offset = 0.1f)
@@ -449,7 +452,7 @@ private object WateringTheBook : MoAct("dumb_watering_the_book", MoOccasion.Dumb
         val leanIn = progress(t).let { ease((it - 0.68f) / 0.1f) * (1f - ease((it - 0.9f) / 0.1f)) }
         val eye = MoEye(gaze = Offset(side * 0.9f, 0.8f), scale = 1f + 0.05f * leanIn, iris = 0.74f)
         // High enough on both of his bodies for the spout to clear what grows there.
-        val canArm = MoArm(Offset(-8f, 314f - MoBodies.of(body).shoulderY - 6f * pour), bend = 0.5f)
+        val canArm = MoArm(Offset(ASIDE - 6f, 300f - MoBodies.of(body).shoulderY - 6f * pour), bend = 0.3f)
         return moIdle(t, energy = 0.9f).copy(
             leftEye = eye,
             rightEye = eye,
@@ -462,6 +465,7 @@ private object WateringTheBook : MoAct("dumb_watering_the_book", MoOccasion.Dumb
             leftArm = if (side < 0f) canArm else MoArm.Hip,
             rightArm = if (side > 0f) canArm else MoArm.Hip,
             armsInFront = true,
+            offset = Offset(-side * ASIDE, 0f),
             tilt = side * (1.5f + 3f * leanIn),
         )
     }
@@ -498,7 +502,7 @@ private object WateringTheBook : MoAct("dumb_watering_the_book", MoOccasion.Dumb
             salt = 2,
         )
         val degrees = side * (8f + 22f * pour)
-        val spout = Offset(side * 56f, -12f)
+        val spout = Offset(side * 55f, -12f)
 
         // Drops leave the tipped spout and fall straight onto the cover.
         val turn = degrees * PI.toFloat() / 180f
@@ -510,8 +514,9 @@ private object WateringTheBook : MoAct("dumb_watering_the_book", MoOccasion.Dumb
         }
 
         withTransform({ rotate(degrees, hand) }) {
-            val centre = hand + Offset(side * 24f, -2f)
-            curve(centre + Offset(-side * 20f, -13f), centre + Offset(-side * 42f, 0f), centre + Offset(-side * 20f, 12f), can.ledge, 6f)
+            // Far enough out for his mitten to be round the handle and not over the can, with some of the bow above and below it.
+            val centre = hand + Offset(side * 32f, 0f)
+            for (end in listOf(-1f, 1f)) curve(centre + Offset(-side * 10f, end * 13f), centre + Offset(-side * 33f, end * 25f), hand, can.ledge, 6f)
             shape(
                 can.face,
                 centre.x + side * 10f to centre.y + 11f,
@@ -520,9 +525,9 @@ private object WateringTheBook : MoAct("dumb_watering_the_book", MoOccasion.Dumb
                 hand.x + spout.x + side * 1f to hand.y + spout.y + 3f,
             )
             oval(hand + spout, 5f, 8f, can.ledge)
-            chunk(centre, 31f, 32f, can.face, can.ledge, corner = 6f, drop = 4f)
+            chunk(centre, 29f, 32f, can.face, can.ledge, corner = 6f, drop = 4f)
         }
-        mitten(rig, hand, side)
+        grip(rig, side)
     }
 
     override val ownsTheFloor get() = true

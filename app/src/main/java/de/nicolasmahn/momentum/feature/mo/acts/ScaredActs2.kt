@@ -48,12 +48,14 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
@@ -62,7 +64,8 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.flopped
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -108,8 +111,10 @@ private object CoinTower : MoAct("scared_the_coin_tower", MoOccasion.Scared, int
         val hover = MoArm(
             Offset(24f - 5f * toward + 3f * wave(t, 0.9f), topY(v) - 27f - 8f * toward - b.shoulderY),
             bend = -0.4f,
+            thumb = 0f,
         )
-        val cheek = MoArm(Offset(-24f, -16f), bend = 0.5f, warm = 1f)
+        // Beside his mouth, and clear of his eye on either body.
+        val cheek = MoArm(Offset(-26f, b.eyeY + 38f - b.shoulderY), bend = 0.5f, thumb = 0f)
         val eye = MoEye(iris = 0.55f, gaze = Offset(s, ((topY(v) - b.eyeY) / 110f).coerceIn(-0.2f, 0.8f) - 0.1f * lean))
         val idle = moIdle(t, energy = 0.7f)
         return idle.copy(
@@ -200,9 +205,7 @@ private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared)
         // Pink, because a red one is lost between his mitten and his flame. That he sweats says it is no crush.
         heart(at + Offset(0f, 4f), z + 1f, MoPropPinkDark)
         heart(at, z, MoPropPink)
-        // The mitten's own edge, or a mitten the colour of his fire is a bite out of the heart.
-        drawCircle(rig.palette.limbLedge, 13f, (if (s < 0f) rig.leftHand else rig.rightHand) + Offset(0f, 3.5f))
-        grippingMitten(rig, s)
+        grip(rig, s)
         coldSweat(if (s > 0f) rig.leftEye else rig.rightEye, -s, cycle(t, rate(v), offset = 0.3f))
         if (v.chance(70, salt = 4) && beat > 0.3f) {
             // The mitten has the lower side of the heart, so the thump rings out beside and above it.
@@ -261,7 +264,7 @@ private object TheCuckoo : MoAct("scared_the_cuckoo", MoOccasion.Scared) {
         val landing = if (twice(v)) landed(0f) + 0.7f * landed(SECOND) else landed(0f)
 
         val arm = mix(
-            mix(MoArm(Offset(-14f, 30f), bend = 0.5f), MoArm(Offset(-26f, 24f), bend = 0.5f), tense),
+            mix(MoArm(Offset(-14f, 30f), bend = 0.5f), MoArm(Offset(-26f, 24f), bend = 0.5f, thumb = 0f), tense),
             MoArm(Offset(40f, -50f), bend = 0.2f),
             up,
         )
@@ -355,7 +358,7 @@ private object Draught : MoAct("scared_draught", MoOccasion.Scared, intensity = 
         val b = MoBodies.of(body)
         val shield = MoArm(Offset(28f, -50f - 8f * g), bend = 0.6f)
         // The other arm comes across his chest, below the mouth on either body.
-        val across = MoArm(Offset(-60f, b.mouth.y + 30f - b.shoulderY), bend = 0.4f)
+        val across = MoArm(Offset(-60f, b.mouth.y + 30f - b.shoulderY), bend = 0.4f, thumb = 0f)
         val windward = if (g > 0.5f) {
             MoEye(shape = MoEyeShape.Shut)
         } else {
@@ -365,6 +368,8 @@ private object Draught : MoAct("scared_draught", MoOccasion.Scared, intensity = 
         val idle = moIdle(t, energy = 0.4f)
         return idle.copy(
             palette = MoPalettes.Pale,
+            // A frightened flame is too short for the wind to get hold of, and with small ones beside it the wind bends a stump.
+            temper = MoTempers.Shy.copy(tall = 1f, tongues = 0f).flopped(0.35f + 0.4f * g, d),
             leftEye = if (d > 0f) windward else leeward,
             rightEye = if (d > 0f) leeward else windward,
             brows = MoBrows(MoBrowKind.Worried, lift = 2f),
@@ -374,7 +379,7 @@ private object Draught : MoAct("scared_draught", MoOccasion.Scared, intensity = 
             armsInFront = true,
             legs = MoLeg(swing = 9f).both(),
             // Blown flat and fluttering, never gone; in the lull it springs halfway back.
-            sway = idle.sway * 0.3f + d * (if (d < 0f) 35f + 55f * g else 20f + 40f * g) + wave(t, 0.08f) * 5f * g,
+            sway = idle.sway * 0.3f + d * (12f + 20f * g) + wave(t, 0.08f) * 5f * g,
             flare = -6f - 16f * g,
             tilt = -d * (2f + 6f * g),
             squash = idle.squash - 0.03f * g,
@@ -449,7 +454,7 @@ private object ComfortBlanket : MoAct("scared_comfort_blanket", MoOccasion.Scare
         val first = if (v.chance(50, salt = 3)) 1f else -1f
         // Under his chin at rest, below even a neglected mouth; level with his mouth when he hides,
         // which puts the edge just under his eyes.
-        val hand = MoArm(Offset(-(b.shoulderHalf - 48f), b.mouth.y + 34f - 33f * up - b.shoulderY), bend = 0.55f)
+        val hand = MoArm(Offset(-(b.shoulderHalf - 48f), b.mouth.y + 34f - 33f * up - b.shoulderY), bend = 0.55f, hold = MoHold.Over)
         val eye = MoEye(iris = 0.45f - 0.15f * up, scale = 1.05f, gaze = Offset(first * sin(t * 1.3f + 0.9f) * 0.9f * (1f - up), -0.1f))
         val start = twitch(t, period(v), beat = 0.25f, offset = 0.38f)
         val idle = moIdle(t, energy = 0.5f)
@@ -502,9 +507,6 @@ private object ComfortBlanket : MoAct("scared_comfort_blanket", MoOccasion.Scare
         }
         // The binding round its edge.
         drawPath(blanket, dark, style = Stroke(5f, join = StrokeJoin.Round))
-
-        grippingMitten(rig, -1f)
-        grippingMitten(rig, 1f)
     }
 
     // It hangs almost to the floor, over where his neglected things would lie.

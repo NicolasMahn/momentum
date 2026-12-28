@@ -52,6 +52,7 @@ class GalleryActivity : AppCompatActivity() {
 internal fun GalleryScreen() {
     var openSectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var window by rememberSaveable { mutableStateOf<AdaptiveExample?>(null) }
+    var mo by rememberSaveable { mutableStateOf<MoPage?>(null) }
     val openSection = openSectionId?.let(::gallerySection)
 
     WorkoutTrackerTheme {
@@ -63,6 +64,11 @@ internal fun GalleryScreen() {
                     AdaptiveSpecimen(example, onDone = { window = null })
                     return@Surface
                 }
+                mo?.let { page ->
+                    BackHandler { mo = null }
+                    MoPageScreen(page)
+                    return@Surface
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -71,7 +77,7 @@ internal fun GalleryScreen() {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (openSection == null) {
-                        GalleryIndex(onOpen = { openSectionId = it.id }, onWindow = { window = it })
+                        GalleryIndex(onOpen = { openSectionId = it.id }, onWindow = { window = it }, onMo = { mo = it })
                     } else {
                         BackHandler { openSectionId = null }
                         GallerySectionScreen(
@@ -86,11 +92,19 @@ internal fun GalleryScreen() {
 }
 
 @Composable
-private fun GalleryIndex(onOpen: (GallerySection) -> Unit, onWindow: (AdaptiveExample) -> Unit) {
+private fun GalleryIndex(onOpen: (GallerySection) -> Unit, onWindow: (AdaptiveExample) -> Unit, onMo: (MoPage) -> Unit) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        MoPage.entries.forEach { page ->
+            MomentumButton(
+                text = page.title,
+                onClick = { onMo(page) },
+                modifier = Modifier.fillMaxWidth(),
+                variant = MomentumButtonVariant.Secondary,
+            )
+        }
         gallerySections.forEach { section ->
             GalleryIndexRow(section = section, onClick = { onOpen(section) })
         }

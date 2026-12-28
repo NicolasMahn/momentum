@@ -352,7 +352,7 @@ private object WebbedFoot : MoAct("unweighed_webbed_foot", MoOccasion.Unweighed)
         val eye = MoEye(gaze = mix(Offset(s * 0.7f, 1f), Offset(0f, -0.4f), toViewer), iris = 0.76f - 0.16f * toViewer)
         val straining = p in 0.10f..0.66f
         // Closer to him the further he heaves, which is what keeps his outer hand in the picture.
-        val arm = MoArm(Offset(32f - 14f * pull, 22f - 30f * pull), bend = 0.55f)
+        val arm = MoArm(Offset(32f - 14f * pull, 22f - 42f * pull), bend = 0.2f)
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,

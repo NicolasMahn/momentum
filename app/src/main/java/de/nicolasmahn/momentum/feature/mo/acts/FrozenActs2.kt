@@ -37,6 +37,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
+import de.nicolasmahn.momentum.feature.mo.likeness
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -145,7 +146,7 @@ private object FrozenSnowTwin : MoAct("frozen_the_snow_twin", MoOccasion.Frozen,
                 limb(hand + Offset(-dir * 5f, if (armsUp) 7f else -2f), hand + Offset(dir * 1f, if (armsUp) 10f else -12f), MoPropWood, 4f)
             }
             // His own outline, in snow. A stack of snowballs with a tip on it is a snowman with a rabbit's ear.
-            val snowMo = MoBodies.Tall.outer.toPath { Offset((it.x - CENTRE) * TWIN * s, (it.y - MoBodies.Tall.bottom) * TWIN - 6f) }
+            val snowMo = MoBodyKind.Tall.likeness { Offset((it.x - CENTRE) * TWIN * s, (it.y - MoBodies.Tall.bottom) * TWIN - 6f) }
             withTransform({ translate(0f, 4f) }) { drawPath(snowMo, MoPropGrey) }
             drawPath(snowMo, MoPropSnow)
             oval(Offset(0f, -2f), 40f, 7f, MoPropGrey)

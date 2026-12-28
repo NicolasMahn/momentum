@@ -52,13 +52,14 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -113,7 +114,7 @@ private object BirdOnMitten : MoAct("happy_bird_on_mitten", MoOccasion.Happy, in
         val side = side(v)
         val glance = glance(t, v)
         val eye = MoEye(gaze = lerp(Offset(side, -0.3f), Offset.Zero, glance), iris = 0.82f, scale = 1.06f)
-        val perch = MoArm(Offset(36f, -18f), bend = 0.12f)
+        val perch = MoArm(Offset(40f, -18f), bend = 0.12f)
         return moIdle(t, energy = 0.5f).copy(
             leftEye = eye,
             rightEye = eye,
@@ -265,6 +266,8 @@ private object SunflowerSun : MoAct("happy_sunflower_sun", MoOccasion.Happy, int
             legs = MoLegs(MoLeg(roll = -14f * max(0f, side * lean)), MoLeg(roll = -14f * max(0f, -side * lean))),
             hips = Offset(side * 4f * lean, 0f),
             flare = 6f * max(0f, lean),
+            // His small flames stay low, or they grow over the face of the flower.
+            temper = MoTempers.Tame,
         )
     }
 
@@ -397,9 +400,9 @@ private object SeriousTriangle : MoAct("happy_serious_triangle", MoOccasion.Happ
         val peeksRight = v.chance(50, salt = 4)
         val shut = MoEye(shape = MoEyeShape.Shut)
         val peeking = if (peek > 0.05f) MoEye(open = peek, lidDrop = 0.35f) else shut
-        // Both mittens meet low in front of him, clear of his mouth: the triangle hangs at his side.
-        val holding = MoArm(Offset(-16f, -2f), bend = 0.5f)
-        val striking = MoArm(Offset(-84f - 8f * hit, 34f), bend = 0.3f)
+        // Both mittens meet low in front of him, clear of his mouth.
+        val holding = MoArm(Offset(-34f, 5f), bend = 0.6f)
+        val striking = MoArm(Offset(-66f - 8f * hit, 42f), bend = 0.3f)
         return moIdle(t, energy = 0.5f).copy(
             leftEye = if (peeksRight) shut else peeking,
             rightEye = if (peeksRight) peeking else shut,
@@ -419,7 +422,7 @@ private object SeriousTriangle : MoAct("happy_serious_triangle", MoOccasion.Happ
         val side = side(v)
         val bar = cycle(t, BAR)
         val hand = if (side > 0f) rig.rightHand else rig.leftHand
-        val apex = hand + Offset(0f, 22f)
+        val apex = hand + Offset(0f, 26f)
         val inner = apex + Offset(-side * 23f, 40f)
         val outer = apex + Offset(side * 23f, 40f)
         // It swings a little after each ting and comes to rest before the next.
@@ -437,10 +440,10 @@ private object SeriousTriangle : MoAct("happy_serious_triangle", MoOccasion.Happ
         // The striker is fixed in his mitten: drawn up before the ting, and it lands as the hand flicks in.
         val poised = ease((bar - 0.72f) / 0.2f) * (1f - ease((bar - 0.97f) / 0.03f))
         val mitten = if (side > 0f) rig.leftHand else rig.rightHand
-        val stick = Offset(side * 58f, 8f - 12f * poised)
+        val stick = Offset(side * 58f, 11f - 12f * poised)
         limb(mitten, mitten + stick, MoPropSteel, 4.5f)
-        grippingMitten(rig, side)
-        grippingMitten(rig, -side)
+        grip(rig, side)
+        grip(rig, -side)
 
         val colour = v.of(listOf(MoPropSky, MoPropMint, MoPropGold), salt = 2)
         val struck = apex + Offset(-side * 15f, 22f)
@@ -519,7 +522,7 @@ private object FlyingAKite : MoAct("happy_flying_a_kite", MoOccasion.Happy) {
         val hand = if (side > 0f) rig.rightHand else rig.leftHand
         val slack = 1f - gust
         curve(hand, (hand + bottom) / 2f + Offset(-side * 26f * slack, 18f * slack), bottom, MoPropCream, 2.5f)
-        grippingMitten(rig, side)
+        grip(rig, side)
 
         val bows = 2 + v.pick(3, salt = 4)
         val tail = (0..bows * 2).map { index ->

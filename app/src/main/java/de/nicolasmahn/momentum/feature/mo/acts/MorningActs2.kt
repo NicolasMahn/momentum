@@ -50,7 +50,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -104,7 +104,7 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
             else -> MoEye(lidDrop = 0.45f - 0.15f * pleased, gaze = Offset(0f, 0.8f * (1f - pleased)))
         }
         val shoulderY = MoBodies.of(body).shoulderY
-        val hold = MoArm(Offset(29f * mugScale(body) - MoBodies.of(body).shoulderHalf, mugY(body) + 2f - shoulderY - sipLift(body) * q - 3f * w), bend = 0.3f + 0.15f * w)
+        val hold = MoArm(Offset(37f * mugScale(body) - MoBodies.of(body).shoulderHalf, mugY(body) + 2f - shoulderY - sipLift(body) * q - 3f * w), bend = 0.3f + 0.15f * w)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -130,21 +130,13 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
             listOf(MoPropTeal to MoPropTealDark, MoPropPink to MoPropPinkDark, MoPropBlue to MoPropBlueDark, MoPropPurple to MoPropPurpleDark),
             salt = 1,
         )
-        val handleSide = if (v.chance(50, salt = 2)) 1f else -1f
-        val awaySide = -handleSide
+        val side = if (v.chance(50, salt = 2)) -1f else 1f
         val c = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, -2f)
         val scale = mugScale(rig.body.kind)
         val width = 62f * scale
         val height = 46f * scale
 
-        // The handle bows out past the mitten on its side, so his hand reads as being through it.
-        curve(
-            c + Offset(handleSide * width * 0.48f, -15f * scale),
-            c + Offset(handleSide * width * 1.34f, scale),
-            c + Offset(handleSide * width * 0.48f, 17f * scale),
-            mug,
-            9f * scale,
-        )
+        // It has no handle: under his hand there would be loose ends of one.
         chunk(c, width, height, mug, mugDark, corner = 10f * scale, drop = 5f)
         if (v.chance(50, salt = 4)) block(c + Offset(0f, 5f * scale), width, 9f * scale, v.of(listOf(MoPropCream, MoPropWhite), salt = 6), corner = 0f)
         // A pale ring of rim around the dark drink, so the opening never reads as a second mouth.
@@ -152,16 +144,16 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
         oval(rim, width * 0.42f, 6.5f * scale, MoPropCream)
         oval(rim, width * 0.42f - 5f * scale, 4f * scale, MoPropBrown)
         if (v.chance(30, salt = 5)) {
-            // The tag hangs over the lip and down the outside, away from the handle. Drawn across the
+            // The tag hangs over the lip and down the outside. Drawn across the
             // mug's face it would read as a label painted on the cup instead of a tea bag.
             val swing = wave(t, 3f) * 1.5f
-            val tag = c + Offset(awaySide * (width * 0.5f + 8f * scale) + swing, -height * 0.12f)
-            limb(rim + Offset(awaySide * width * 0.4f, 0f), tag, MoPropCream, 2.5f)
+            val tag = c + Offset(side * (width * 0.5f + 8f * scale) + swing, -height * 0.12f)
+            limb(rim + Offset(side * width * 0.4f, 0f), tag, MoPropCream, 2.5f)
             block(tag + Offset(0f, 6f * scale), 9f * scale, 11f * scale, MoPropCream, corner = 2f)
         }
 
-        grippingMitten(rig, -1f)
-        grippingMitten(rig, 1f)
+        grip(rig, -1f)
+        grip(rig, 1f)
 
         // It stands on the mug itself, too short to reach his mouth, and is gone while he sips.
         val rising = if (rig.body.kind == MoBodyKind.Low) 19f else 30f
@@ -172,7 +164,7 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
         for (index in 0..1) {
             val boil = ((p - 0.84f).mod(1f) - 0.09f * index) / 0.36f
             if (boil <= 0f || boil >= 1f) continue
-            val at = rim + Offset(awaySide * (20f + 92f * ease(boil * 2.4f) + 14f * boil), -8f - 135f * boil)
+            val at = rim + Offset(side * (20f + 92f * ease(boil * 2.4f) + 14f * boil), -8f - 135f * boil)
             val size = (12f + 11f * boil) * (1f - 0.25f * index) * scale
             fading(ramp(boil, 0f, 0.1f) * (1f - ramp(boil, 0.7f, 1f)), Rect(at, size * 2f)) { puff(at, size, MoPropWhite) }
         }
@@ -328,7 +320,7 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
         chunk(mitten, 38f, 11f, MoPropWood, MoPropWoodDark, corner = 5f, drop = 4f)
         val swing = wave(t, 1.1f) * 4f
         curve(mitten + Offset(0f, 9f), mitten + Offset(swing * 0.3f, 22f), mitten + Offset(swing, 32f), MoPropSand, 4f)
-        grippingMitten(rig, s)
+        grip(rig, s)
 
         // While it slips, dashes run up the rope towards the pulley.
         val slip = (p - 0.60f) / 0.12f

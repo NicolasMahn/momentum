@@ -56,7 +56,7 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fromWorld
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -66,6 +66,7 @@ import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.stance
+import de.nicolasmahn.momentum.feature.mo.swung
 import de.nicolasmahn.momentum.feature.mo.turnedBy
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -94,16 +95,6 @@ private fun bump(x: Float, from: Float, to: Float): Float =
 private fun leap(x: Float, from: Float, to: Float): Float {
     val p = ((x - from) / (to - from)).coerceIn(0f, 1f)
     return 4f * p * (1f - p)
-}
-
-/**
- * His outer flame as it stands in [pose], for hiding whatever passes behind him. The kit keeps the
- * lean of the flame to itself, so this repeats it: a point leans and rises with the square of its
- * height above the pivot.
- */
-private fun silhouette(body: MoBody, pose: MoPose): Path = body.outer.toPath { point ->
-    val height = ((body.pivot - point.y) / (body.pivot - body.top)).coerceIn(0f, 1.2f)
-    Offset(point.x + pose.sway * height * height, point.y - pose.flare * height * height)
 }
 
 /**
@@ -137,7 +128,7 @@ private fun DrawScope.band(colour: Color, width: Float, points: List<Offset>) {
 /** A finished day: he roasts a corn cob over his own tip, never past golden, and eats it off the stick. */
 private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, intensity = MoIntensity.Mild) {
     private val overTheFlame = MoArm(Offset(24f, -60f), bend = 0.3f)
-    private val atTheMouth = MoArm(Offset(-6f, 12f), bend = 0.5f)
+    private val atTheMouth = MoArm(Offset(-26f, 20f), bend = 0.5f)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -151,7 +142,7 @@ private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, inten
         val c = round(t, v)
         val side = side(v)
         val down = lowered(c)
-        val stick = mix(overTheFlame, atTheMouth, down).copy(inFront = true)
+        val stick = swung(overTheFlame, atTheMouth, down).copy(inFront = true)
         val chewing = c in 0.74f..0.90f
         val eye = if (c in 0.74f..0.93f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(side * 0.55f, mix(-0.9f, 0.8f, down)))
         val idle = moIdle(t)
@@ -183,7 +174,7 @@ private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, inten
 
         // Beside the tip and above it, so the tip always shows. His tip leans right of where the rig puts it.
         val overTip = rig.tip + Offset(-3f + side * 35f, -24f)
-        val byMouth = rig.mouth + Offset(side * 42f, 6f)
+        val byMouth = rig.mouth + Offset(side * 42f, 11f)
         // It comes down in an arc round the outside of his eye, not across it.
         val outside = Offset(CENTRE + side * 160f, rig.mouth.y + 20f)
         val bitten = span(c, 0.72f, 0.80f)
@@ -197,7 +188,6 @@ private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, inten
             // The stick shortens as it swings down because it then points at the viewer. Its end
             // always shows under his mitten, so the cob is on a stick even when it is close to his hand.
             limb(hand - along / length * 27f, at, MoPropWood, 6f)
-            grippingMitten(rig, side)
         }
 
         // Gone while he chews; the fresh one pops onto the stick as it swings back up.
@@ -208,6 +198,8 @@ private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, inten
             val angle = atan2(along.y, along.x) * 180f / PI.toFloat()
             withTransform({ rotate(angle, at) }) { cob(at, size, gold, peeled) }
         }
+        // Over the leaves, which come down to his mitten on the way to his mouth.
+        grip(rig, side)
     }
 
     /**
@@ -418,7 +410,7 @@ private object HulaHoop : MoAct("happy_hula_hoop", MoOccasion.Happy) {
         }
 
         // The far half only shows where it sticks out beyond him; the near half lies across his belly.
-        clipPath(rig.body.outer.toPath(), clipOp = ClipOp.Difference) { half(TURN / 2f, dark, MoPropGrey) }
+        clipPath(rig.skin, clipOp = ClipOp.Difference) { half(TURN / 2f, dark, MoPropGrey) }
         half(0f, bright, MoPropWhite)
     }
 }
@@ -445,7 +437,8 @@ private object SkippingRope : MoAct("happy_skipping_rope", MoOccasion.Happy) {
         val up = max(0f, -cos(a))
         val gather = bump(r, 0.13f, 0.25f)
         val landing = bump(r, 0.75f, 0.87f)
-        val wrist = MoArm(Offset(40f + 3f * sin(a), 8f - 4f * cos(a)), bend = 0.5f)
+        // His elbows hang and his fists stand up, so that the handles lie across them.
+        val wrist = MoArm(Offset(36f + 3f * sin(a), -8f - 4f * cos(a)), bend = 0.8f, thumb = 0f)
         val eye = if (high && up > 0.15f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(0f, -0.8f * cos(a)))
         val tuck = MoLeg(lift = up * if (high) 14f else 8f, roll = -18f * up)
         val idle = moIdle(t, energy = 1.3f)
@@ -469,8 +462,8 @@ private object SkippingRope : MoAct("happy_skipping_rope", MoOccasion.Happy) {
         val colour = v.of(listOf(MoPropSky, MoPropPink, MoPropMint), salt = 1)
         val (handle, handleLedge) = v.of(listOf(MoPropRed to MoPropRedDark, MoPropYellow to MoPropYellowDark), salt = 2)
 
-        val left = rig.leftHand + Offset(-14f, 0f)
-        val right = rig.rightHand + Offset(14f, 0f)
+        val left = rig.leftHand + Offset(-20f, 0f)
+        val right = rig.rightHand + Offset(20f, 0f)
         val hands = (left.y + right.y) / 2f
         // Its middle clears his tip at the top and brushes the floor at the bottom. Everything here
         // hops with him, so the floor is further down the higher he is.
@@ -489,18 +482,18 @@ private object SkippingRope : MoAct("happy_skipping_rope", MoOccasion.Happy) {
         } else {
             // On its way up it is behind him: hidden by his body and legs, in sight again over his tip.
             val pose = pose(t, v, rig.body.kind)
-            clipPath(silhouette(rig.body, pose), clipOp = ClipOp.Difference) {
+            clipPath(rig.skin, clipOp = ClipOp.Difference) {
                 clipPath(legs(rig.body, pose), clipOp = ClipOp.Difference) {
                     drawPath(rope, colour, style = stroke)
                 }
             }
         }
         for ((hand, side) in listOf(rig.leftHand to -1f, rig.rightHand to 1f)) {
-            val grip = hand + Offset(-side * 13f, 0f)
-            val end = hand + Offset(side * 14f, 0f)
-            limb(grip + Offset(0f, 3f), end + Offset(0f, 3f), handleLedge, 10f)
-            limb(grip, end, handle, 10f)
-            grippingMitten(rig, side)
+            val start = hand - Offset(side * 18f, 0f)
+            val end = hand + Offset(side * 20f, 0f)
+            limb(start + Offset(0f, 3f), end + Offset(0f, 3f), handleLedge, 10f)
+            limb(start, end, handle, 10f)
+            grip(rig, side)
         }
     }
 
@@ -626,7 +619,7 @@ private object BalloonLift : MoAct("happy_balloon_lift", MoOccasion.Happy, inten
         // He looks down at the gap for the first half, then up at the viewer, and back down.
         val down = 1f - span(glance, 0.50f, 0.58f) + span(glance, 0.95f, 1f)
         val eye = MoEye(gaze = Offset(0f, 0.95f * down))
-        val balance = MoArm(Offset(46f, 6f + 6f * wave(t, 1.6f)), bend = 0.2f)
+        val balance = MoArm(Offset(43f, 6f + 6f * wave(t, 1.6f)), bend = 0.2f)
         val paddle = wave(t, 0.7f)
         val idle = moIdle(t)
         return idle.copy(
@@ -660,7 +653,7 @@ private object BalloonLift : MoAct("happy_balloon_lift", MoOccasion.Happy, inten
             val knot = at + Offset(0f, 38f)
             curve(knot, Offset((knot.x + hand.x) / 2f + side * 6f, (knot.y + hand.y) / 2f + 8f), hand, MoPropGrey, 2.5f)
         }
-        grippingMitten(rig, side)
+        grip(rig, side)
         bunch.forEachIndexed { index, at ->
             val (colour, ledge) = v.of(balloons, salt = 2 + index)
             shape(ledge, at.x to at.y + 30f, at.x - 5.5f to at.y + 39f, at.x + 5.5f to at.y + 39f)

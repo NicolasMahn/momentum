@@ -32,11 +32,13 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.flopped
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -52,6 +54,7 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /*
  * Idle acts: nothing is going on, so he amuses himself.
@@ -92,7 +95,7 @@ private object YoyoSleeper : MoAct("idle_yoyo_sleeper", MoOccasion.Idle, setOf(M
         val eye = MoEye(gaze = Offset(0.8f * s, -0.2f + m.depth), iris = if (m.asleep) 0.62f else 0.76f)
         // Held out and high, so the string has room and the disc clears his base. Any further out
         // and the disc leaves the frame when he tilts.
-        val throwing = MoArm(Offset(36f, -56f + 6f * m.dip - 10f * m.flick), bend = 0.3f)
+        val throwing = MoArm(Offset(28f, -52f + 6f * m.dip - 10f * m.flick), bend = -0.55f, thumb = 0.6f)
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
@@ -119,8 +122,11 @@ private object YoyoSleeper : MoAct("idle_yoyo_sleeper", MoOccasion.Idle, setOf(M
         val hand = if (side(v) > 0f) rig.rightHand else rig.leftHand
         // It shivers on the end of the string while it sleeps, and at the bottom it all but
         // touches the floor, which is the length that makes the throw read at a glance.
-        val disc = hand + Offset(if (m.asleep) 1.5f * wave(t, 0.3f) else 0f, 20f + 104f * m.depth)
-        limb(hand, disc, MoPropCream, 4f)
+        val finger = hand + Offset(side(v) * 10f, 6f)
+        val disc = finger + Offset(if (m.asleep) 1.5f * wave(t, 0.3f) else 0f, 14f + 104f * m.depth)
+        // A loop round his fingers, and the rest hangs from it.
+        limb(hand + Offset(side(v) * -1f, -11f), finger, MoPropCream, 4f)
+        limb(finger, disc, MoPropCream, 4f)
         drawCircle(face, 21f, disc)
         drawCircle(hub, 10f, disc)
         // The dot keeps going round while it sleeps, which is what a sleeping yo-yo does.
@@ -298,7 +304,7 @@ private object ConductorOfNobody : MoAct("idle_conductor_of_nobody", MoOccasion.
         val point = hand + Offset(s * (4f + 14f * across(u, v)) + tremble, -58f)
         limb(hand, point, MoPropCream, 5.5f)
         limb(hand, hand + (point - hand) * 0.36f, MoPropWood, 9f)
-        grippingMitten(rig, s)
+        grip(rig, s)
     }
 }
 
@@ -437,8 +443,7 @@ private object Hiccups : MoAct("idle_hiccups", MoOccasion.Idle, intensity = MoIn
         val side = if (v.chance(50, salt = 2)) 1f else -1f
         // His elbow stays low and out, so the forearm comes up to his mouth and does not lie across his face.
         val onMouth = MoArm(Offset(side * (shape.mouth.x - CENTRE) - shape.shoulderHalf, shape.mouth.y + 3f - shape.shoulderY), bend = 0.75f)
-        // On the low flame the cold tip of his mitten would be a dark spot where his mouth is.
-        val covering = mix(MoArm.Down, onMouth, covered).copy(warm = covered)
+        val covering = mix(MoArm.Down, onMouth, covered)
         val idle = moIdle(t)
         return idle.copy(
             leftEye = eye,
@@ -461,6 +466,8 @@ private object Hiccups : MoAct("idle_hiccups", MoOccasion.Idle, intensity = MoIn
             squash = idle.squash + 0.04f * h + 0.03f * covered,
             legs = MoLeg(roll = -34f * h).both(),
             hips = Offset(0f, -9f * h),
+            // Too low for his small flames to let go: the only one that leaves him is the one he hiccups out.
+            temper = MoTempers.Tame,
         )
     }
 
@@ -471,10 +478,8 @@ private object Hiccups : MoAct("idle_hiccups", MoOccasion.Idle, intensity = MoIn
         for ((from, towards) in pops) {
             val rise = (u - from - 0.1f) / 0.7f
             if (rise !in 0f..1f) continue
-            // It stays its own bright self most of the way and only goes out at the end, shrinking
-            // as it fades so the last frames are a vanishing spark and not a dark speck.
-            val fade = 1f - ease(rise)
-            flameTongue(rig.tip + Offset(towards * (18f + 20f * rise), -6f - rise * 14f), 16f * (1f - 0.7f * rise), MoFlameMiddle.copy(alpha = fade), MoFlameBelly.copy(alpha = fade))
+            // It stays its own bright self most of the way and only goes out at the end.
+            flameTongue(rig.tip + Offset(towards * (18f + 20f * rise), -5f - rise * 14f), 15f * sqrt(1f - ease(rise)), MoFlameMiddle, MoFlameBelly)
         }
     }
 }
@@ -502,9 +507,7 @@ private object FloppingTip : MoAct("idle_flopping_tip", MoOccasion.Idle, intensi
         val f = failed(c, v)
         // The whip rings out on a damped wave that ends exactly where the sag begins.
         val whip = exp(-2f * x) * cos(1.5f * TURN * x) * (1f - ease((x - 0.6f) / 0.4f))
-        // The Low tip is already bent over, and pulling it as far as the Tall one draws it out into a spike.
-        val reach = if (body == MoBodyKind.Low) 56f else 84f
-        val sag = reach * if (x > 0f) whip else g - 0.4f * bump(f, 0f, 1f)
+        val sag = if (x > 0f) whip else g - 0.4f * bump(f, 0f, 1f)
         val satisfied = x > 0.3f || c < 0.1f
         val fedUp = f > 0.5f && x == 0f
         val thrown = bump(x, 0f, LANDED)
@@ -521,8 +524,10 @@ private object FloppingTip : MoAct("idle_flopping_tip", MoOccasion.Idle, intensi
             },
             mouth = if (satisfied) MoMouth.Smile(15f, 12f) else MoMouth.Flat(12f),
             leftArm = MoArm.Hip,
-            sway = idle.sway * 0.3f + 8f + sag,
-            flare = -(if (body == MoBodyKind.Low) 32f else 38f) * g * (1f - ease(x / 0.25f)),
+            temper = MoTempers.Calm.flopped(sag),
+            sway = idle.sway * 0.3f + 8f + 26f * sag,
+            // A low flame hangs over anyway, so there the toss has to lift it.
+            flare = -14f * g * (1f - ease(x / 0.25f)) + (if (body == MoBodyKind.Low) 30f else 0f) * bump(x, 0f, 0.8f),
             // He throws himself onto one leg, the other flies up, and he stamps back down on it.
             legs = MoLegs(right = MoLeg(lift = 22f * thrown, swing = 12f * thrown, roll = -16f * thrown - 20f * tried)),
             squash = idle.squash - 0.05f * bump(x, LANDED, LANDED + 0.22f),

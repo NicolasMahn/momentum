@@ -3,6 +3,8 @@ package de.nicolasmahn.momentum.feature.mo.acts
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -44,12 +46,14 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
+import de.nicolasmahn.momentum.feature.mo.balancing
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -72,6 +76,18 @@ import kotlin.math.sin
  */
 
 private fun radians(degrees: Float) = degrees * PI.toFloat() / 180f
+
+/** How far he stands from the middle, so that the hand he holds a line with can reach out level and the line hangs clear of his arm. */
+private const val LINE_ASIDE = 18f
+
+/** Closes his hand on a line that has just been drawn from the middle of it, with [turns] of the line round his mitten. */
+private fun DrawScope.gripLine(rig: MoRig, side: Float, colour: Color, width: Float, turns: Int) {
+    grip(rig, side)
+    for (turn in 0 until turns) {
+        val at = rig.hand(side) + Offset(side * (0.5f + 7f * (turn - (turns - 1) / 2f)), 0f)
+        curve(at + Offset(0f, -12f), at + Offset(side * 6f, 0f), at + Offset(-side * 1f, 12f), colour, width)
+    }
+}
 
 /** A task with the book motif is open: he walks a pet rock with googly eyes, and a gentle tug makes it do its one trick. */
 private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, intensity = MoIntensity.Mild) {
@@ -141,8 +157,8 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
         val out = if (untilTug < STEP) ease(1f - untilTug / STEP) else 1f - ease((s - 0.55f) / STEP)
         val farFoot = MoLeg(lift = 36f * out * (1f - out), swing = 16f * out)
         val away = out * (0.5f + 0.5f * tug(s))
-        // Reaching this far out clears his flame, so the mitten the lead hangs from is actually seen.
-        val lead = MoArm(Offset(28f, -36f - 12f * tug(s)), bend = 0.5f)
+        // Held out level, so that the lead falls from under his fist and not along his arm.
+        val lead = MoArm(Offset(46f, -12f - 14f * tug(s)), bend = 0f)
         val smitten = proud(s) >= 0.5f
         val eye = if (smitten) MoEye(shape = MoEyeShape.Heart) else MoEye(gaze = Offset(side(v) * 0.9f, 0.7f), lidDrop = 0.15f)
         val idle = moIdle(t, energy = 0.8f)
@@ -154,6 +170,7 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
             rightArm = if (side(v) > 0f) lead else MoArm.Down,
             legs = if (side(v) < 0f) MoLegs(right = farFoot) else MoLegs(left = farFoot),
             hips = Offset(-side(v) * 12f * away, 0f),
+            offset = Offset(-side(v) * LINE_ASIDE, 0f),
             tilt = -side(v) * 4f * away,
             squash = idle.squash + 0.02f * proud(s),
             blinks = !smitten,
@@ -202,8 +219,7 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
         val slack = 1f - tug(seconds(t, v))
         val sag = Offset(side(v) * (20f + 3f * wave(t, 1.7f)) * slack, (16f + 3f * wave(t + 0.4f, 1.7f)) * slack)
         curve(hand, (hand + end) / 2f + sag, end, colour, 4.5f)
-        // Small enough to sit inside the mitten, which is what makes the lead read as held.
-        drawCircle(colour, 6f, hand, style = Stroke(3f))
+        gripLine(rig, side(v), colour, 4f, turns = 2)
     }
 
     override val ownsTheFloor get() = true
@@ -219,8 +235,8 @@ private object YoYoSpell : MoAct("dumb_yo_yo_spell", MoOccasion.Dumb, intensity 
     private fun lean(t: Float) = 3.5f * wave(t - 0.3f, SWING)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        // Reaching this far out clears his flame, so the yo-yo hangs from a mitten and not from his side.
-        val holding = MoArm(Offset(28f, -48f), bend = 0.4f)
+        // Held out level, so that the string falls from under his fist and not along his arm.
+        val holding = MoArm(Offset(46f, -20f), bend = 0f)
         return moIdle(t, energy = 0.5f).copy(
             leftEye = MoEye(shape = MoEyeShape.Spiral),
             rightEye = MoEye(shape = MoEyeShape.Spiral),
@@ -229,6 +245,7 @@ private object YoYoSpell : MoAct("dumb_yo_yo_spell", MoOccasion.Dumb, intensity 
             rightArm = if (side(v) > 0f) holding else MoArm.Down,
             sway = 7f * wave(t - 0.6f, SWING),
             tilt = lean(t),
+            offset = Offset(-side(v) * LINE_ASIDE, 0f),
             blinks = false,
         )
     }
@@ -247,8 +264,7 @@ private object YoYoSpell : MoAct("dumb_yo_yo_spell", MoOccasion.Dumb, intensity 
         val along = Offset(sin(angle), cos(angle))
         val disc = hand + along * length
         limb(hand, disc - along * 18f, MoPropCream, 3.5f)
-        // Small enough to sit inside the mitten, so the string reads as looped round his hand.
-        drawCircle(MoPropCream, 5f, hand, style = Stroke(2.5f))
+        gripLine(rig, side(v), MoPropCream, 3.5f, turns = 1)
         drawCircle(rim, 19f, disc)
         drawCircle(hub, 11.5f, disc)
         drawCircle(MoPropWhite, 4.5f, disc)
@@ -281,6 +297,8 @@ private object LodgerInHisTip : MoAct("dumb_lodger_in_his_tip", MoOccasion.Dumb,
         brows = MoBrows(MoBrowKind.Raised),
         mouth = MoMouth.Oh(7f),
         tilt = 1.5f * wave(t, tempo(v)),
+        // Nothing has moved here for long: his tip stands still, and no small flame grows into the web beside it.
+        temper = MoTempers.Calm.copy(tongues = 2f).balancing(),
     )
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -315,19 +333,15 @@ private object LodgerInHisTip : MoAct("dumb_lodger_in_his_tip", MoOccasion.Dumb,
         }
     }
 
-    /**
-     * A small web spun across the crook beside his tip, between the two flame walls that make it.
-     * The points are read off the outlines, and the low body only has a crook under its curl.
-     */
+    /** A web spun across the crook beside his tip, from its side or the end of his hook to his shoulder. The spots are read off his outline, which cuts the threads off. */
     private fun DrawScope.web(t: Float, v: MoVariant, rig: MoRig) {
         if (!v.chance(60, salt = 4)) return
-        val (crook, wall, tongue) = when {
-            rig.body.kind != MoBodyKind.Tall -> Triple(Offset(148f, 180f), Offset(165f, 171f), Offset(170f, 212f))
-            v.chance(50, salt = 5) -> Triple(Offset(161f, 170f), Offset(141f, 138f), Offset(182f, 149f))
-            else -> Triple(Offset(56f, 186f), Offset(70f, 140f), Offset(40f, 162f))
+        val (wall, crook, shoulder) = when (rig.body.kind) {
+            MoBodyKind.Tall -> Triple(Offset(133f, 105f), Offset(139f, 146f), Offset(181f, 184f))
+            else -> rig.tipEnd.let { Triple(it, it + Offset(-15f, 9f), it + Offset(4f, 38f)) }
         }
-        // The web rides on the flame, so it leans with it exactly as the outline under it does.
-        val sway = moIdle(t, energy = 0.5f).sway
+        // The web rides on the flame, so it leans with it exactly as the outline under it does. A hook's end has leant already.
+        val sway = if (rig.body.kind == MoBodyKind.Tall) moIdle(t, energy = 0.5f).sway else 0f
         val reach = (rig.body.pivot - rig.body.top).coerceAtLeast(1f)
         val onFlame: (Offset) -> Offset = { point ->
             val height = ((rig.body.pivot - point.y) / reach).coerceIn(0f, 1.2f)
@@ -335,16 +349,18 @@ private object LodgerInHisTip : MoAct("dumb_lodger_in_his_tip", MoOccasion.Dumb,
         }
         val silk = MoPropSilver.copy(alpha = 0.9f)
         val ends = (0..3).map { index ->
-            val across = wall + (tongue - wall) * (index / 3f)
+            val across = wall + (shoulder - wall) * (index / 3f)
             // The outer thread sags toward the crook between the two walls it hangs from.
             if (index in 1..2) across + (crook - across) * 0.14f else across
         }
-        ends.forEach { limb(onFlame(crook), onFlame(it), silk, 1.6f) }
-        for (ring in floatArrayOf(0.5f, 1f)) {
-            ends.zipWithNext { from, to ->
-                val a = crook + (from - crook) * ring
-                val b = crook + (to - crook) * ring
-                curve(a, crook + ((a + b) / 2f - crook) * 0.82f, b, silk, 1.6f, onFlame)
+        clipPath(rig.skin, ClipOp.Difference) {
+            ends.forEach { limb(onFlame(crook), onFlame(it), silk, 1.6f) }
+            for (ring in floatArrayOf(0.5f, 1f)) {
+                ends.zipWithNext { from, to ->
+                    val a = crook + (from - crook) * ring
+                    val b = crook + (to - crook) * ring
+                    curve(a, crook + ((a + b) / 2f - crook) * 0.82f, b, silk, 1.6f, onFlame)
+                }
             }
         }
     }
@@ -383,10 +399,10 @@ private object RemoteForTheBook : MoAct("dumb_remote_for_the_book", MoOccasion.D
         val shake = shaking(sec)
         val push = press(sec)?.let { sin(it * PI.toFloat()) } ?: 0f
         val aiming = Offset(28f + 4f * push, AIM_FROM - MoBodies.of(body).shoulderY + 6f * push)
-        val remoteArm = MoArm(aiming + Offset(0f, -10f * shake + 7f * shake * wave(t, 0.17f)), bend = 0.5f, inFront = true)
+        val remoteArm = MoArm(aiming + Offset(0f, -10f * shake + 7f * shake * wave(t, 0.17f)), bend = 0.5f)
         // On the belly flame beside his mouth, where an arm in his own colour still shows.
         val tap = abs(sin((sec - 4.9f) / 1.8f * 3f * PI.toFloat()))
-        val chinArm = MoArm(lerp(MoArm.Down.reach, Offset(-56f + 3f * tap, 13f - 7f * tap), ask), bend = 0.1f + 0.5f * ask, inFront = true, warm = ask)
+        val chinArm = MoArm(lerp(MoArm.Down.reach, Offset(-56f + 3f * tap, 13f - 7f * tap), ask), bend = 0.1f + 0.5f * ask, inFront = true)
         val atTheBook = Offset(s * 0.9f, 0.55f)
         val atTheRemote = Offset(s * 0.95f, -0.25f)
         return moIdle(t, energy = 0.8f).copy(
@@ -425,7 +441,7 @@ private object RemoteForTheBook : MoAct("dumb_remote_for_the_book", MoOccasion.D
                 }
             }
         }
-        grippingMitten(rig, s)
+        grip(rig, s)
     }
 
     override val ownsTheFloor get() = true

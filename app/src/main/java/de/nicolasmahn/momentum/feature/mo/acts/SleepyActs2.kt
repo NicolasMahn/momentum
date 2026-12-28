@@ -53,6 +53,7 @@ import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
@@ -61,8 +62,9 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.flopped
 import de.nicolasmahn.momentum.feature.mo.limb
-import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -115,7 +117,10 @@ private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
     /** One stride, both feet, in seconds. */
     private const val STRIDE = 1.4f
 
-    private val PILLOW = Size(76f, 50f)
+    private val PILLOW = Size(70f, 46f)
+
+    /** Where the dragging hand hangs on every body, so that the pillow clears the floor. */
+    private const val HAND_Y = 352f
 
     private fun direction(v: MoVariant) = v.side(salt = 1)
 
@@ -130,7 +135,7 @@ private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
         // The arm on the side he walks to is held straight out ahead of him, the sleepwalker's arm;
         // the other hangs out a little from his side, where the pillow dangles clear of his legs.
         val ahead = MoArm(Offset(41f, -6f + 3f * step), bend = 0.05f)
-        val dragging = MoArm(Offset(10f, 2f * step), bend = 0.15f)
+        val dragging = MoArm(Offset(18f, HAND_Y - MoBodies.of(body).shoulderY + 2f * step), bend = 0.15f)
         return idle.copy(
             leftEye = shutEye,
             rightEye = shutEye,
@@ -166,9 +171,10 @@ private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
             rotate(degrees, Offset.Zero)
         }) {
             val middle = PILLOW / 2f
-            pillow(Offset(middle.width - 4f, middle.height - 3f), PILLOW, cloth, shade, dent = 0.4f)
+            // He has a good fistful of it, not just the tip of its corner.
+            pillow(Offset(middle.width - 14f, middle.height - 9f), PILLOW, cloth, shade, dent = 0.4f)
         }
-        mitten(rig, hand, -dir)
+        grip(rig, hand, -dir)
     }
 
     override fun floor(t: Float, v: MoVariant) = -direction(v) * phase(t, v) * MoGait.Walk.length
@@ -210,7 +216,7 @@ private object UpPastBedtime : MoAct("sleepy_up_past_bedtime", MoOccasion.Sleepy
         val eyeX = if (side < 0f) shape.leftEyeX else shape.rightEyeX
         val circling = Offset(cos(t * 7f), sin(t * 7f)) * (3f * (1f - sunk))
         val onTheEye = Offset(-(shape.shoulderHalf - abs(eyeX - CENTRE)), shape.eyeY - shape.shoulderY) + circling
-        val rubbing = mix(MoArm(onTheEye, bend = 0.5f), MoArm(Offset(-30f, 10f), bend = 0.3f), sunk).copy(warm = 1f)
+        val rubbing = mix(MoArm(onTheEye, bend = 0.5f), MoArm(Offset(-30f, 10f), bend = 0.3f), sunk)
         val toy = MoArm(Offset(8f, TOY_HAND_Y - shape.shoulderY + 4f * droop - 5f * start), bend = 0.1f)
 
         val lid = mix(mix(0.55f, 0.9f, droop), 0.2f, start)
@@ -283,7 +289,7 @@ private object UpPastBedtime : MoAct("sleepy_up_past_bedtime", MoOccasion.Sleepy
                 limb(head + Offset(eye - 1.5f, -3f), head + Offset(eye + 1.5f, -3f), MoPropBrown, 2.5f)
             }
         }
-        mitten(rig, hand, outward)
+        grip(rig, hand, outward)
     }
 
     // The toy dangles just above the floor exactly where a neglected thing would lie beside him.
@@ -317,9 +323,9 @@ private object CatOnTheWarmSpot : MoAct("sleepy_cat_on_the_warm_spot", MoOccasio
         val eye = MoEye(lidDrop = lid, gaze = mix(Offset(side * 0.8f, 0.9f), Offset.Zero, glance), iris = mix(0.76f, 0.65f, clamp))
         // The mitten away from the cat does the stifling, a little below his mouth so the yawn shows.
         val shape = MoBodies.of(body)
-        val hush = MoArm(Offset(-(shape.shoulderHalf - 14f), shape.mouth.y + 12f - shape.shoulderY), bend = 0.45f)
+        val hush = MoArm(Offset(-(shape.shoulderHalf - 26f), shape.mouth.y + 16f - shape.shoulderY), bend = 0.45f, thumb = 0f)
         val stifling = span(p, 0.42f, 0.50f) * (1f - span(p, 0.70f, 0.78f))
-        val hand = mix(MoArm.Down, hush, stifling).copy(warm = stifling)
+        val hand = mix(MoArm.Down, hush, stifling)
         // The other one hangs over the cat if he lets it, so he holds it up, and higher when the yawn nearly got out.
         val clear = MoArm(Offset(26f, -30f - 6f * clamp), bend = 0.6f)
         val idle = moIdle(t, energy = 0.3f)
@@ -515,9 +521,7 @@ private object TipNodsOff : MoAct("sleepy_tip_nods_off", MoOccasion.Sleepy, inte
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val side = droopSide(v, body)
-        // The short tip of the low body tears when it is bent as far as the tall one.
-        val supple = if (body == MoBodyKind.Low) 0.5f else 1f
-        val depth = v.between(80f, 98f, salt = 2) * supple
+        val depth = v.between(22f, 30f, salt = 2)
         val p = progress(t, v)
         val droop = droop(p, v)
         val springing = (p - 0.78f).coerceIn(0f, 0.14f)
@@ -540,8 +544,10 @@ private object TipNodsOff : MoAct("sleepy_tip_nods_off", MoOccasion.Sleepy, inte
                 else -> MoMouth.Flat(width = 10f)
             },
             leftArm = mix(MoArm.Down, MoArm.Hip, looking),
+            temper = MoTempers.Drowsy.flopped(droop, side),
             sway = idle.sway + side * (depth * droop + wobble),
-            flare = -36f * supple * droop + 8f * bump,
+            // A low flame hangs over anyway, so there the puff has to lift it.
+            flare = mix(if (body == MoBodyKind.Low) 22f else 0f, -14f, droop) + 8f * bump,
         )
     }
 
@@ -554,9 +560,7 @@ private object TipNodsOff : MoAct("sleepy_tip_nods_off", MoOccasion.Sleepy, inte
         // The bubble is the tip's own snore: without it the tip is only a strand of hair out of place.
         val asleep = span(droop(p, v), 0.75f, 0.95f)
         val size = asleep * (7f + 6f * pulse(t, 2.4f))
-        // The tip curls to the right by itself, so bent to the left its end lies further out, as the hook of the low body does.
-        val end = if (side < 0f || rig.body.kind == MoBodyKind.Low) 22f else 3f
-        val at = rig.tip + Offset(side * (end + size), 7f)
+        val at = rig.tipEnd + Offset(side * 2f, 6f + size)
         drawCircle(MoPropSky.copy(alpha = 0.85f), size, at)
         drawCircle(MoPropMoon, size * 0.24f, at + Offset(-size * 0.4f, -size * 0.4f))
     }
@@ -567,8 +571,8 @@ private object TipNodsOff : MoAct("sleepy_tip_nods_off", MoOccasion.Sleepy, inte
         // Under his eye and up beside his flame, on the side the tip hangs on.
         val from = rig.mouth + Offset(side * 10f, 3f)
         val cheek = rig.mouth + Offset(side * 125f, 14f)
-        val beside = rig.mouth + Offset(side * 150f, -120f)
-        val to = rig.tip + Offset(side * 10f, 20f)
+        val beside = rig.mouth + Offset(side * 136f, -120f)
+        val to = rig.tipEnd + Offset(-side * 10f, 14f)
         val rest = 1f - k
         val at = from * (rest * rest * rest) + cheek * (3f * rest * rest * k) + beside * (3f * rest * k * k) + to * (k * k * k)
         puff(at, size * (0.35f + 0.65f * ease(k / 0.6f)), MoPropWhite.copy(alpha = ease(k / 0.1f) * (1f - ease((k - 0.85f) / 0.15f))))

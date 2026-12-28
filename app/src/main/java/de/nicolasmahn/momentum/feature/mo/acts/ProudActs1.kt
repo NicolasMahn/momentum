@@ -44,6 +44,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -60,7 +61,7 @@ import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
-import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.onHisToes
@@ -104,8 +105,8 @@ private fun reachFromMouth(body: MoBody, side: Float, fromMouth: Offset): Offset
 private object BitingTheMedal : MoAct("proud_biting_the_medal", MoOccasion.Proud) {
     private const val LOOP = 5.2f
     private const val RADIUS = 29f
-    private val admireGrip = Offset(-2f, -30f)
-    private val biteGrip = Offset(-24f, -12f)
+    private val admireGrip = Offset(-2f, -36f)
+    private val biteGrip = Offset(-31f, -15f)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) -1f else 1f
 
@@ -124,14 +125,15 @@ private object BitingTheMedal : MoAct("proud_biting_the_medal", MoOccasion.Proud
         val daze = dazed(c)
         val ring = ringing(c)
         // Far enough out to be clear of his flame, near enough that the medal stays inside the frame.
-        val admire = MoArm(Offset(26f, -16f), bend = 0.4f)
+        val admire = MoArm(Offset(26f, -10f), bend = 0.4f)
         // Swing below his eye on the way in, then bring the rim up to his teeth.
         val underEye = 22f * 4f * bite * (1f - bite) * (1f - daze)
         val lifting = MoArm(
             admire.reach + Offset(0f, underEye) +
-                (reachFromMouth(shape, side, Offset(56f, 36f)) - admire.reach) * bite +
-                (reachFromMouth(shape, side, Offset(74f, 56f)) - admire.reach) * daze,
-            bend = 0.4f + 0.1f * bite,
+                (reachFromMouth(shape, side, Offset(63f, 39f)) - admire.reach) * bite +
+                (reachFromMouth(shape, side, Offset(83f, 49f)) - admire.reach) * daze,
+            bend = 0.4f + 0.1f * bite + 0.3f * daze,
+            hold = MoHold.Pinched,
         )
         val bites = if (v.chance(40, salt = 4)) 2f else 1f
         val chomp = if (c in 0.45f..0.6f) pulse((c - 0.45f) / 0.15f, 1f / bites) else 0f
@@ -175,7 +177,7 @@ private object BitingTheMedal : MoAct("proud_biting_the_medal", MoOccasion.Proud
         val bite = atMouth(c)
         val ring = ringing(c)
         val hand = if (side < 0f) rig.leftHand else rig.rightHand
-        val grip = mix(admireGrip, biteGrip, bite)
+        val grip = mix(admireGrip, biteGrip, bite + dazed(c))
         val medal = hand + Offset(side * grip.x, grip.y)
 
         val (ribbon, stripe) = v.of(
@@ -193,7 +195,8 @@ private object BitingTheMedal : MoAct("proud_biting_the_medal", MoOccasion.Proud
             // away from him it is taut, and it never hangs lower than his belly, or it lies across his legs.
             val taut = 80f + 2f * (rig.mouth.y - from.y)
             val lowest = 2f * (rig.body.bottom - 10f) - (from.y + medal.y) / 2f - max(from.y, medal.y)
-            val sag = (10f + 0.7f * abs(medal.x - from.x)).coerceAtMost(min(taut, lowest))
+            // The strand beside the medal is taut, or it hangs in a loop over the hand that holds it.
+            val sag = if (shoulder == side) 3f else (10f + 0.7f * abs(medal.x - from.x)).coerceAtMost(min(taut, lowest))
             val control = Offset((from.x + medal.x) / 2f, max(from.y, medal.y) + sag)
             curve(from, control, medal, ribbon, 14f)
             curve(from, control, medal, stripe, 5f)
@@ -207,7 +210,7 @@ private object BitingTheMedal : MoAct("proud_biting_the_medal", MoOccasion.Proud
             1 -> flameTongue(face + Offset(0f, 13f), 10f, MoPropOrange)
             else -> drawCircle(MoPropGoldDark, 13f, face, style = Stroke(width = 6f))
         }
-        mitten(rig, hand, side)
+        grip(rig, hand, side)
 
         val admiring = (1f - bite - dazed(c)).coerceIn(0f, 1f)
         // The glint pops off the rim on the side facing him, not out of the emblem, so the medal
@@ -459,14 +462,14 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
         val k = coin(shape.mouth)
         // High on the coin's face, so the mitten reads as a hand working on it and not as a hole in it.
         val onCoin = MoArm(
-            shape.reachTo(k + Offset(-hold * 13f, -7f), -hold) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
+            shape.reachTo(k + Offset(-hold * 18f, -8f), -hold) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
             bend = 0.5f,
         )
         val hover = MoArm(shape.reachTo(k + Offset(-hold * 48f, -22f), -hold), bend = 0.4f)
         val away = mix(MoArm(Offset(34f, -2f), bend = 0.3f), hover, span(c, 0.69f, 0.76f))
         val polishing = mix(if (c < 0.3f) hover else away, onCoin, rubbing(c))
         // The holding mitten cups the lower edge, so the two arms mirror each other round the coin.
-        val holding = MoArm(shape.reachTo(k + Offset(hold * 20f, 14f), hold), bend = 0.6f)
+        val holding = MoArm(shape.reachTo(k + Offset(hold * 23f, 11f), hold), bend = 0.6f, hold = MoHold.Pinched)
 
         val onTheCoin = Offset(hold * 0.2f, 0.9f)
         val eye = when {
@@ -525,8 +528,8 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
 
         // The kit drew both mittens under the coin, and two mittens on it is the whole gesture: one
         // cups its lower edge, the other rides on top, so the polishing one is drawn last.
-        mitten(rig, if (hold < 0f) rig.leftHand else rig.rightHand, hold)
-        mitten(rig, if (hold < 0f) rig.rightHand else rig.leftHand, -hold)
+        grip(rig, if (hold < 0f) rig.leftHand else rig.rightHand, hold)
+        grip(rig, if (hold < 0f) rig.rightHand else rig.leftHand, -hold)
 
         breath(rig.mouth + Offset(0f, 2f), k + Offset(0f, 18f), t, bump(h, 0f, 1f))
         val glintColour = v.of(listOf(MoPropWhite, MoPropMoon, MoPropSky), salt = 2)
@@ -590,9 +593,9 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
 
         val pats = if (u in 0.72f..0.88f) pulse(u - 0.72f, 0.08f) else 0f
         val stance = moIdle(t).copy(tilt = side * tilt, hips = hips, offset = Offset(-side * ASIDE, 0f))
-        val onCup = Offset(cupX(u, side) + side * 10f, rim(v) - 8f - 8f * pats)
-        val onTheCup = MoArm(stance.reachTo(onCup, side, shape), bend = -0.3f)
-        val slipped = MoArm(Offset(44f, 16f + 12f * wave(t, 0.3f)), bend = 0.1f)
+        val onCup = Offset(cupX(u, side) + side * 6f, rim(v) - 4f - 8f * pats)
+        val onTheCup = MoArm(stance.reachTo(onCup, side, shape), bend = -0.3f, inFront = true, thumb = 0f, hold = MoHold.Over)
+        val slipped = MoArm(Offset(44f, 16f + 12f * wave(t, 0.3f)), bend = 0.1f, inFront = true)
         val leaning = mix(slipped, onTheCup, (1f - span(u, 0.02f, 0.1f)) + span(u, 0.52f, 0.62f))
 
         val flail = span(u, 0.03f, 0.1f) * (1f - span(u, 0.4f, 0.5f))
@@ -690,7 +693,7 @@ private object HisOwnFireworks : MoAct("proud_his_own_fireworks", MoOccasion.Pro
         val clap = if (u < 0.5f) 1f - span(u, 0f, 0.06f) else span(u, 0.72f, 0.78f)
         val beat = pulse(t, 0.22f)
         // The mittens meet in front of his belly, under the beam of his smile.
-        fun clapping(side: Float) = MoArm(reachFromMouth(shape, side, Offset(12f + 20f * (1f - beat), 37f)), bend = 0.4f)
+        fun clapping(side: Float) = MoArm(reachFromMouth(shape, side, Offset(22f + 20f * (1f - beat), 37f)), bend = 0.4f)
         val up = MoEye(scale = 1.05f, gaze = Offset(latestSide(t, v) * 0.8f * span(u, 0.2f, 0.45f), -0.9f))
         val eye = if (u in 0.06f..0.2f) MoEye(shape = MoEyeShape.Happy) else up
         return moIdle(t, energy = 1.6f).copy(

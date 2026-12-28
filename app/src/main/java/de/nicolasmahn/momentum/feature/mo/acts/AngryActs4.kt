@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
@@ -41,8 +40,8 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
-import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -175,7 +174,7 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
             block(pan + Offset(0f, -19f), 76f, 8f, dark, corner = 4f)
             limb(pan + Offset(-inward * 22f, -7f), pan + Offset(-inward * 22f, 5f), MoPropWhite.copy(alpha = 0.45f), 5f)
         }
-        fist(rig, panHand, -inward)
+        grip(rig, -inward)
 
         // The clang rings off the pan's sides, clear of the handle and the floor, and fades as it travels.
         val clang = v.of(listOf(MoPropWhite, MoPropSky), salt = 4).copy(alpha = now.hit)
@@ -191,17 +190,11 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
         val degrees = STRIKE_DEGREES - 25f * now.lift - 200f * now.raise + 3f * wave(t, 0.09f) * now.raise
         rotate(degrees = inward * degrees, pivot = spoonHand) {
             // Pale wood, because a brown spoon is lost against his orange.
-            limb(spoonHand, spoonHand + Offset(0f, SPOON - 8f), MoPropSand, 8f)
+            limb(spoonHand - Offset(0f, 15f), spoonHand + Offset(0f, SPOON - 8f), MoPropSand, 8f)
             oval(spoonHand + Offset(0f, SPOON), 11f, 14f, MoPropSand)
             oval(spoonHand + Offset(0f, SPOON + 0.5f), 7f, 9.5f, MoPropWood)
         }
-        fist(rig, spoonHand, inward)
-    }
-
-    /** A mitten closed round a handle. It lies on his own colour, so it needs the ledge his arm has. */
-    private fun DrawScope.fist(rig: MoRig, at: Offset, side: Float) {
-        drawCircle(rig.palette.limbLedge, 13f, at + Offset(0f, 3.5f))
-        mitten(rig, at, side)
+        grip(rig, inward)
     }
 
     override val sparkles get() = false
@@ -294,16 +287,14 @@ private object HisTemperMarches : MoAct("angry_his_temper_marches", MoOccasion.A
             // The tip trails behind, as a flame's does when it moves.
             rotate(degrees = -9f * heading + 3f * wave(t + index, 0.45f), pivot = base) {
                 // One small fist up, like his.
-                val shoulder = base + Offset(-direction(v) * size * 0.6f, -size * 0.8f)
+                val shoulder = base + Offset(-direction(v) * size * 0.68f, -size * 0.7f)
                 limb(shoulder, shoulder + Offset(-direction(v) * size * 0.3f, -size * (0.25f + 0.3f * max(stride, 0f))), MoFlameOuter, size * 0.24f)
-                flameTongue(base, size, MoFlameOuter)
-                flameTongue(base - Offset(0f, 1f), size * 0.8f, MoFlameMiddle, MoFlameBelly)
-                oval(base - Offset(0f, size * 0.72f), size * 0.56f, size * 0.56f, MoFlameBelly)
-                val face = base + Offset(heading * size * 0.14f, -size * 0.7f)
-                for (side in listOf(-1f, 1f)) {
-                    val eye = face + Offset(side * size * 0.27f, 0f)
-                    drawCircle(MoInk, size * 0.15f, eye)
-                    limb(eye + Offset(side * size * 0.2f, -size * 0.42f), eye + Offset(-side * size * 0.16f, -size * 0.22f), MoInk, size * 0.16f)
+                littleFlame(base, 2.3f * size, MoFlameOuter, MoFlameBelly, t + index) {
+                    for (side in listOf(-1f, 1f)) {
+                        val eye = Offset(CENTRE + 16f * heading + 42f * side, MoBodies.Tall.eyeY + 6f)
+                        drawCircle(MoInk, 21f, eye)
+                        limb(eye + Offset(side * 32f, -62f), eye + Offset(-side * 24f, -34f), MoInk, 22f)
+                    }
                 }
             }
         }

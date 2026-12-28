@@ -42,6 +42,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -55,12 +56,13 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
-import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.swung
@@ -125,7 +127,7 @@ private object NoddingOff : MoAct("sleepy_nodding_off", MoOccasion.Sleepy) {
         val prop = if (propped) ramp(p, 0.08f, 0.20f) * (1f - ramp(p, SINK_END, SINK_END + 0.025f)) else 0f
         // Out on the edge of his face: beside the eye, below it, and far enough that the mitten
         // breaks his outline instead of sitting orange on orange inside it.
-        val onCheek = swung(MoArm.Down, MoArm(Offset(14f, -28f), bend = 0.6f), prop).copy(warm = prop)
+        val onCheek = swung(MoArm.Down, MoArm(Offset(14f, -28f), bend = 0.6f), prop)
         // Asleep he hangs over one leg and the other foot tips up. The jerk has him off the floor, toes last.
         fun leg(on: Float) = MoLeg(roll = (if (on == side) 0f else 22f * ramp(nod, 0.6f, 1f)) * (1f - jerk) - 36f * jerk)
         return idle.copy(
@@ -161,6 +163,9 @@ private object CandleHolderBed : MoAct("sleepy_candle_holder_bed", MoOccasion.Sl
     /** The top of the wax: still under his mouth on the low body, and he plainly sits in it. */
     private const val RIM = 358f
 
+    /** How far from his middle his mittens hang over the wax. */
+    private const val HANDS = 97f
+
     /** Where the wax ran over its edge, off his middle, and how far down it got before it set. */
     private val DRIPS = listOf(-101f to 30f, -74f to 14f, -28f to 24f, 22f to 11f, 58f to 34f, 98f to 19f)
 
@@ -177,16 +182,10 @@ private object CandleHolderBed : MoAct("sleepy_candle_holder_bed", MoOccasion.Sl
         // Half a period in, so the still picture is the settled one.
         val squirm = twitch(t, period, beat = 1.3f, offset = 0.5f)
         val content = twitch(t, period, beat = 1.6f, offset = 0.5f - 1.3f / period)
-        val shoulder = MoBodies.of(body).shoulderY
-        // Out past his own sides, where a mitten on the rim is not orange on orange. The rim is at
-        // the same height for both bodies, so only the reach differs.
-        val onRim = MoArm(Offset(24f, RIM - 8f - shoulder), bend = 0.45f)
-        return moIdle(t, energy = 0.35f).copy(
+        val asleep = moIdle(t, energy = 0.35f).copy(
             leftEye = MoEye(shape = MoEyeShape.Shut),
             rightEye = MoEye(shape = MoEyeShape.Shut),
             mouth = MoMouth.Smile(width = 12f + 3f * content, depth = 9f + 3f * content),
-            leftArm = onRim,
-            rightArm = onRim,
             armsInFront = true,
             flare = v.between(-34f, -24f, salt = 4) + 8f * breath,
             squash = 0.02f * breath - 0.01f,
@@ -194,7 +193,12 @@ private object CandleHolderBed : MoAct("sleepy_candle_holder_bed", MoOccasion.Sl
             hips = Offset(4f * squirm * sin(t * 9f), 0f),
             blinks = false,
         )
+        // He squirms, and his mittens stay where they hang over the rim.
+        fun onRim(side: Float) = MoArm(asleep.reachTo(overRim(side), side, MoBodies.of(body)), bend = 0.2f, hold = MoHold.Over)
+        return asleep.copy(leftArm = onRim(-1f), rightArm = onRim(1f))
     }
+
+    private fun overRim(side: Float) = Offset(CENTRE + side * HANDS, RIM + 2f)
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         floorShadow(CENTRE, 156f, MoPropShadow)
@@ -374,7 +378,7 @@ private object LightsOut : MoAct("sleepy_lights_out", MoOccasion.Sleepy) {
             else -> heavy
         }
         val otherEye = if (dozing || oneEyed) shut else heavy
-        val pulling = MoArm(Offset(30f, ARM_UP + PULL * pull(p)), bend = 0.22f)
+        val pulling = MoArm(Offset(30f, ARM_UP + PULL * pull(p)), bend = 0.22f, hold = MoHold.Pinched)
         val idle = moIdle(t, energy = 0.5f)
         // No tilt, squash, offset or shake at all: the chain in his hand has to meet a moon that hangs in the world.
         return idle.copy(
@@ -421,7 +425,9 @@ private object LightsOut : MoAct("sleepy_lights_out", MoOccasion.Sleepy) {
         val side = side(v)
         val hand = if (side > 0f) rig.rightHand else rig.leftHand
         val top = moon(p, side) + Offset(0f, 26f)
-        val knob = hand + Offset(0f, 24f)
+        val end = v.pick(3, salt = 2)
+        // A tassel is held by its strands, the others by the knob itself.
+        val knob = hand + Offset(0f, if (end == 2) -26f else -12f)
         val beads = 13
         for (index in 0..beads) {
             val at = index.toFloat() / beads
@@ -431,7 +437,7 @@ private object LightsOut : MoAct("sleepy_lights_out", MoOccasion.Sleepy) {
             listOf(MoPropPink to MoPropPinkDark, MoPropTeal to MoPropTealDark, MoPropGold to MoPropGoldDark),
             salt = 3,
         )
-        when (v.pick(3, salt = 2)) {
+        when (end) {
             0 -> {
                 drawCircle(ledge, 8.5f, knob + Offset(0f, 3f))
                 drawCircle(colour, 8.5f, knob)
@@ -441,11 +447,11 @@ private object LightsOut : MoAct("sleepy_lights_out", MoOccasion.Sleepy) {
                 sparkle(knob, 14f, 1f, colour)
             }
             else -> {
-                for (strand in -1..1) limb(knob + Offset(0f, 2f), knob + Offset(strand * 5f, 16f), ledge, 3.5f)
+                for (strand in -1..1) limb(knob + Offset(0f, 2f), knob + Offset(strand * 4f, 18f), ledge, 3.5f)
                 block(knob, 11f, 9f, colour, corner = 4f)
             }
         }
-        mitten(rig, hand, side)
+        grip(rig, side)
     }
 
     override val sparkles get() = false
@@ -568,7 +574,7 @@ private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sl
         val drooping = MoEye(lidDrop = mix(0.6f, 0.78f, up) + heavier, gaze = Offset(0f, mix(0.8f, 1f, up)))
         val wiggle = ramp(up, 0.5f, 1f)
         fun leg(big: Boolean, phase: Float) = MoLeg(roll = (if (big) 30f else 14f) * wiggle * pulse(t + phase, 0.5f))
-        val onTheEdge = MoArm(Offset(-22f, top(body, up) - MoBodies.of(body).shoulderY), bend = 0.5f)
+        val onTheEdge = MoArm(Offset(-22f, top(body, up) - MoBodies.of(body).shoulderY), bend = 0.5f, hold = MoHold.Over)
         return moIdle(t, energy = 0.5f).copy(
             leftEye = if (leftFoot) peeking else drooping,
             rightEye = if (leftFoot) drooping else peeking,
@@ -618,8 +624,6 @@ private object BlanketTooShort : MoAct("sleepy_blanket_too_short", MoOccasion.Sl
         for ((hand, out) in listOf(left to -1f, right to 1f)) for (spread in listOf(-16f, 12f)) {
             fold(hand + Offset(out * spread * 0.4f, 12f), Offset(hand.x + out * spread + sway, top + height * 0.86f), ledge)
         }
-        mitten(rig, rig.leftHand, -1f)
-        mitten(rig, rig.rightHand, 1f)
     }
 
     // The blanket hangs to the floor on both sides of him, over where his neglected things would lie.

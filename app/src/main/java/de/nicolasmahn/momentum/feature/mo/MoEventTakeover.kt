@@ -71,7 +71,7 @@ internal fun MoEventTakeover(
         scene = MoActBook.firstOrNull { it.id == event.actId() }?.let { MoScene(it, MoVariant(moHash(event.hashCode().toLong()))) },
     )
     MomentStage(
-        warm = true, testTag = "home_mo_event", modifier = modifier,
+        light = StageLight.Warm, testTag = "home_mo_event", modifier = modifier,
         figure = {
             MomentKicker(event.kicker(), MoCoin)
             // Mo takes the height the words and the button leave, so nothing below him is ever squeezed out.

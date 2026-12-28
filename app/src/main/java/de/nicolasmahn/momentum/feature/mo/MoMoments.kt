@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,8 +40,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,8 +126,9 @@ internal val MoAtHisBest = MoLook(MoState.Blazing, thriving = MoThrivingLook.ent
 internal class MoBackfill(val label: String, val dateText: String, val onOpen: () -> Unit)
 
 /**
- * A level reached takes over the screen: Mo crouches, leaps and blazes on a warm stage, rays turn
- * behind him and the level's medal lands at his side. Everything moves by drawing only, so nothing
+ * A level reached takes over the screen: Mo crouches, leaps and blazes, and the level's medal lands
+ * at his side. A level with a [film] shows him in the round and brings its own light; on any other
+ * he is drawn on a warm stage and rays turn behind him. Everything moves by drawing only, so nothing
  * is measured again while it plays; with animations off it is the final frame. It waits for a tap.
  */
 @Composable
@@ -135,26 +139,15 @@ internal fun MoLevelTakeover(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val motion = platformAnimationsEnabled()
-    val progress = remember(arrival) { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(arrival) { progress.animateTo(1f, tween(LeapMillis, easing = LinearEasing)) }
     val level = arrival.level
+    val film = level.film
     MomentStage(
-        warm = true, testTag = "mo_level_takeover", modifier = modifier,
+        light = if (film == null) StageLight.Warm else StageLight.None, testTag = "mo_level_takeover", modifier = modifier,
         figure = {
             MomentKicker(stringResource(R.string.mo_level_new, level.ordinal + 1, MoLevel.entries.size), MoCoin)
             // Mo takes the height the words and buttons leave, so nothing below him is ever squeezed out.
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
-                Canvas(Modifier.fillMaxSize()) { drawRays(progress.value) }
-                Mo(
-                    look = MoAtHisBest,
-                    modifier = Modifier.fillMaxHeight(StageFigureHeight).leaping { progress.value },
-                    lift = { leapLift(progress.value) },
-                )
-                Medal(
-                    days = level.days,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).landing { progress.value },
-                )
+                key(arrival) { if (film == null) DrawnLeap(level) else FilmedLeap(film, level) }
             }
         },
     ) {
@@ -178,6 +171,7 @@ internal fun MoLevelTakeover(
             } ?: stringResource(R.string.mo_level_top),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(12.dp))
         ViewTheme(MomentumHues.Yellow.viewColors()) {
@@ -187,6 +181,41 @@ internal fun MoLevelTakeover(
             }
         }
     }
+}
+
+@Composable
+private fun BoxScope.DrawnLeap(level: MoLevel) {
+    val motion = platformAnimationsEnabled()
+    val progress = remember { Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(LeapMillis, easing = LinearEasing)) }
+    Canvas(Modifier.fillMaxSize()) { drawRays(progress.value) }
+    Mo(
+        look = MoAtHisBest,
+        modifier = Modifier.fillMaxHeight(StageFigureHeight).leaping { progress.value },
+        lift = { leapLift(progress.value) },
+    )
+    LevelMedal(level) { progress.value }
+}
+
+/** The leap itself is in the film, so what is left of the moment's progress is the part in which the medal lands. */
+@Composable
+private fun BoxScope.FilmedLeap(film: MoFilm, level: MoLevel) {
+    val motion = platformAnimationsEnabled()
+    var landed by rememberSaveable { mutableStateOf(!motion) }
+    val progress = remember { Animatable(if (landed) 1f else MedalComes) }
+    LaunchedEffect(landed) {
+        if (landed) progress.animateTo(1f, tween((LeapMillis * (1f - MedalComes)).toInt(), easing = LinearEasing))
+    }
+    MoFilmed(film, landed, onLanded = { landed = true }, Modifier.matchParentSize())
+    LevelMedal(level) { progress.value }
+}
+
+@Composable
+private fun BoxScope.LevelMedal(level: MoLevel, progress: () -> Float) {
+    Medal(
+        days = level.days,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).landing(progress),
+    )
 }
 
 /**
@@ -210,7 +239,7 @@ internal fun MoLossTakeover(
     var listing by remember(loss) { mutableStateOf(false) }
     val locale = currentLocale()
     MomentStage(
-        warm = false, testTag = "mo_loss_takeover", modifier = modifier,
+        light = StageLight.Cold, testTag = "mo_loss_takeover", modifier = modifier,
         figure = {
             MomentKicker(stringResource(R.string.mo_lost_title), MaterialTheme.colorScheme.onSurfaceVariant)
             // Mo takes the height the words and actions leave, so every action keeps its room.
@@ -305,10 +334,13 @@ internal fun MoLossTakeover(
     }
 }
 
+/** What shines behind Mo on the stage. With None it is the app's plain ground, for a film of him that brings its own light. */
+internal enum class StageLight { Warm, Cold, None }
+
 /** The stage every moment stands on: a glow behind Mo fading into the dark, over all of Home. */
 @Composable
 internal fun MomentStage(
-    warm: Boolean,
+    light: StageLight,
     testTag: String,
     modifier: Modifier = Modifier,
     figure: @Composable ColumnScope.() -> Unit,
@@ -322,8 +354,13 @@ internal fun MomentStage(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Image, onClick = {}),
     ) {
         val split = LocalPaneSplit.current
+        val ground = MaterialTheme.colorScheme.background
         Canvas(Modifier.fillMaxSize()) {
-            val (glow, mid) = if (warm) MoStageWarmGlow to MoStageWarmMid else MoStageColdGlow to MoStageColdMid
+            val (glow, mid) = when (light) {
+                StageLight.Warm -> MoStageWarmGlow to MoStageWarmMid
+                StageLight.Cold -> MoStageColdGlow to MoStageColdMid
+                StageLight.None -> return@Canvas drawRect(ground)
+            }
             val first = split?.let { (it.trailingSize + it.gap).toPx() } ?: 0f
             val width = if (split?.sideBySide == true) size.width - first else size.width
             val height = if (split?.sideBySide == false) size.height - first else size.height
@@ -500,7 +537,7 @@ private fun leap(progress: Float): Pair<Float, Float> = when {
 }
 
 private fun medalArrival(progress: Float): Float {
-    val t = ((progress - 0.5f) / 0.25f).coerceIn(0f, 1f)
+    val t = ((progress - MedalComes) / 0.25f).coerceIn(0f, 1f)
     val left = 1f - t
     return 1f - left * left * left + 1.25f * t * left * left
 }
@@ -547,6 +584,9 @@ internal const val StageFigureHeight = 0.92f
 
 /** How long the leap and what lands after it play. */
 internal const val LeapMillis = 1_800
+
+/** How far that is when he has the floor back and the medal comes. */
+private const val MedalComes = 0.5f
 private const val LossMillis = 1_600
 private const val Rays = 14
 private const val LossFigureHeight = 0.94f

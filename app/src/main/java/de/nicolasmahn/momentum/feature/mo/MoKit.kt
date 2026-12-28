@@ -4,60 +4,60 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.DrawTransform
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
 import de.nicolasmahn.momentum.core.ui.theme.MoColdInk
-import de.nicolasmahn.momentum.core.ui.theme.MoEyeWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameCore
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameDeep
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
-import de.nicolasmahn.momentum.core.ui.theme.MoFoam
 import de.nicolasmahn.momentum.core.ui.theme.MoGloss
 import de.nicolasmahn.momentum.core.ui.theme.MoGoldenBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoGoldenCore
 import de.nicolasmahn.momentum.core.ui.theme.MoGoldenLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoGoldenMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoGoldenOuter
+import de.nicolasmahn.momentum.core.ui.theme.MoHusk
+import de.nicolasmahn.momentum.core.ui.theme.MoHuskCrack
 import de.nicolasmahn.momentum.core.ui.theme.MoHuskLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoInk
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoPaleCore
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoPaleOuter
-import de.nicolasmahn.momentum.core.ui.theme.MoPropGold
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoQueasyBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoQueasyCore
 import de.nicolasmahn.momentum.core.ui.theme.MoQueasyLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoQueasyMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoQueasyOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoRageBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoRageCore
 import de.nicolasmahn.momentum.core.ui.theme.MoRageLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoRageMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoRageOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoSlate
 import de.nicolasmahn.momentum.core.ui.theme.MoSlateGloss
 import de.nicolasmahn.momentum.core.ui.theme.MoSlateLedge
-import de.nicolasmahn.momentum.core.ui.theme.MoSpark
-import de.nicolasmahn.momentum.core.ui.theme.MoTear
-import de.nicolasmahn.momentum.core.ui.theme.MoTongue
 import de.nicolasmahn.momentum.domain.mo.MoNeglect
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /*
  * The kit every act is built from. An act never draws Mo himself: it describes a pose in the words
@@ -75,9 +75,6 @@ internal enum class MoBodyKind { Tall, Low, Droplet, Husk }
 /** Where a body keeps its parts, so one pose fits them all. */
 internal class MoBody(
     val kind: MoBodyKind,
-    val outer: Outline,
-    val middle: Outline?,
-    val belly: Outline?,
     val top: Float,
     val pivot: Float,
     val eyeY: Float,
@@ -94,7 +91,6 @@ internal class MoBody(
     val rightLegX: Float,
     val leftFootX: Float,
     val rightFootX: Float,
-    val glosses: List<Triple<Offset, Offset, Offset>>,
     val defaultPalette: MoPalette,
 )
 
@@ -103,6 +99,8 @@ internal data class MoPalette(
     val outer: Color,
     val middle: Color,
     val belly: Color,
+    /** The light deep in his belly. */
+    val core: Color,
     val ledge: Color,
     val gloss: Color,
     val limb: Color,
@@ -110,57 +108,65 @@ internal data class MoPalette(
     val limbLedge: Color,
     val feet: Color,
     val ink: Color,
+    /** What his outermost flame turns to where it turns away from the light. */
+    val deep: Color = lerp(outer, ledge, 0.4f),
 )
 
 internal object MoPalettes {
-    val Warm = MoPalette(MoFlameOuter, MoFlameMiddle, MoFlameBelly, MoFlameLedge, MoGloss, MoFlameOuter, MoFlameLedge, MoFlameOuter, MoInk)
+    val Warm = MoPalette(MoFlameOuter, MoFlameMiddle, MoFlameBelly, MoFlameCore, MoFlameLedge, MoGloss, MoFlameOuter, MoFlameLedge, MoFlameOuter, MoInk, MoFlameDeep)
 
     /** Dimming: the cold has reached his feet and the band at his base. */
     val Fading = Warm.copy(ledge = MoSlateLedge, feet = MoSlateLedge)
 
+    /** Dimming in his bed, where the band at his base is still warm. */
+    val Bedded = Fading.copy(ledge = Warm.ledge)
+
     /** Anger: his fire pushed from orange into red. */
-    val Rage = MoPalette(MoRageOuter, MoRageMiddle, MoRageBelly, MoRageLedge, MoGloss, MoRageOuter, MoRageLedge, MoRageOuter, MoInk)
+    val Rage = MoPalette(MoRageOuter, MoRageMiddle, MoRageBelly, MoRageCore, MoRageLedge, MoGloss, MoRageOuter, MoRageLedge, MoRageOuter, MoInk)
 
     /** Fear: washed out, as if the blood had left his face. */
-    val Pale = MoPalette(MoPaleOuter, MoPaleMiddle, MoPaleBelly, MoPaleLedge, MoGloss, MoPaleOuter, MoPaleLedge, MoPaleOuter, MoInk)
+    val Pale = MoPalette(MoPaleOuter, MoPaleMiddle, MoPaleBelly, MoPaleCore, MoPaleLedge, MoGloss, MoPaleOuter, MoPaleLedge, MoPaleOuter, MoInk)
 
     /** Unwell or queasy: off-colour, with a greenish belly. */
-    val Queasy = MoPalette(MoQueasyOuter, MoQueasyMiddle, MoQueasyBelly, MoQueasyLedge, MoGloss, MoQueasyOuter, MoQueasyLedge, MoQueasyOuter, MoInk)
+    val Queasy = MoPalette(MoQueasyOuter, MoQueasyMiddle, MoQueasyBelly, MoQueasyCore, MoQueasyLedge, MoGloss, MoQueasyOuter, MoQueasyLedge, MoQueasyOuter, MoInk)
 
     /** A celebration: brighter and more golden than an ordinary day. */
-    val Golden = MoPalette(MoGoldenOuter, MoGoldenMiddle, MoGoldenBelly, MoGoldenLedge, MoGloss, MoGoldenOuter, MoGoldenLedge, MoGoldenOuter, MoInk)
+    val Golden = MoPalette(MoGoldenOuter, MoGoldenMiddle, MoGoldenBelly, MoGoldenCore, MoGoldenLedge, MoGloss, MoGoldenOuter, MoGoldenLedge, MoGoldenOuter, MoInk)
+
+    /** Somebody of his own kind, whose fire goes from [colour] to [belly]. Take both from the tokens, for the light of every pair is kept. */
+    fun kin(colour: Color, belly: Color) = Warm.copy(
+        outer = colour, middle = lerp(colour, belly, 0.35f), belly = belly, core = lerp(belly, MoFlameCore, 0.5f),
+        ledge = lerp(colour, MoInk, 0.25f), limb = colour, limbLedge = lerp(colour, MoInk, 0.25f), feet = colour, deep = lerp(colour, MoInk, 0.12f),
+    )
 
     /** Cold: all slate. Only the Droplet wears it. */
-    val Slate = MoPalette(MoSlate, MoSlate, MoSlate, MoSlateLedge, MoSlateGloss, MoSlateLedge, MoHuskLedge, MoSlateLedge, MoColdInk)
+    val Slate = MoPalette(MoSlate, MoSlate, MoSlate, MoSlate, MoSlateLedge, MoSlateGloss, MoSlateLedge, MoHuskLedge, MoSlateLedge, MoColdInk)
+
+    /** Burnt out. Only the Husk wears it. */
+    val Ash = MoPalette(MoHusk, MoHusk, MoHusk, MoHusk, MoHuskLedge, MoSlate, MoHuskLedge, MoHuskCrack, MoHuskLedge, MoHuskCrack)
 }
 
 internal object MoBodies {
     val Tall = MoBody(
-        MoBodyKind.Tall, OUTER_FLAME, MIDDLE_FLAME, BELLY_FLAME,
+        MoBodyKind.Tall,
         top = 82f, pivot = 250f, eyeY = 284f, leftEyeX = 71f, rightEyeX = 155f, eyeRadius = 27f,
-        mouth = Offset(113f, 322f), shoulderY = 330f, shoulderHalf = 92f,
+        mouth = Offset(113f, 326f), shoulderY = 330f, shoulderHalf = 92f,
         legTop = 378f, bottom = 394f, leftLegX = 76f, rightLegX = 126f, leftFootX = 85f, rightFootX = 147f,
-        glosses = listOf(
-            Triple(Offset(69f, 151f), Offset(78f, 126f), Offset(92f, 114f)),
-            Triple(Offset(31f, 260f), Offset(38f, 236f), Offset(51f, 219f)),
-        ),
         defaultPalette = MoPalettes.Warm,
     )
     val Low = MoBody(
-        MoBodyKind.Low, LOW_OUTER, LOW_MIDDLE, LOW_BELLY,
+        MoBodyKind.Low,
         top = 150f, pivot = 262f, eyeY = 304f, leftEyeX = 74f, rightEyeX = 152f, eyeRadius = 25f,
         mouth = Offset(113f, 342f), shoulderY = 342f, shoulderHalf = 92f,
         legTop = 384f, bottom = 395f, leftLegX = 76f, rightLegX = 126f, leftFootX = 85f, rightFootX = 147f,
-        glosses = listOf(Triple(Offset(40f, 262f), Offset(50f, 236f), Offset(66f, 218f))),
         defaultPalette = MoPalettes.Fading,
     )
     val Droplet = MoBody(
-        MoBodyKind.Droplet, DROPLET, null, null,
+        MoBodyKind.Droplet,
         top = 157f, pivot = 270f, eyeY = 296f, leftEyeX = 78f, rightEyeX = 150f, eyeRadius = 25f,
         // As high under his eyes as a mouth goes: the core he holds is drawn over whatever reaches it.
         mouth = Offset(114f, 327f), shoulderY = 334f, shoulderHalf = 82f,
         legTop = 388f, bottom = 400f, leftLegX = 80f, rightLegX = 122f, leftFootX = 88f, rightFootX = 142f,
-        glosses = listOf(Triple(Offset(58f, 270f), Offset(66f, 248f), Offset(80f, 232f))),
         defaultPalette = MoPalettes.Slate,
     )
 
@@ -217,14 +223,19 @@ internal data class MoEye(
     val tear: Float? = null,
 )
 
-internal enum class MoBrowKind { None, Angry, Worried, Raised, Flat }
+internal enum class MoBrowKind {
+    None, Angry, Worried, Raised, Flat,
+
+    /** Long and pressed down on the lid of an eye with a [MoEye.lid] of 1: a tantrum. */
+    Glaring,
+}
 
 /** [lift] raises both brows in design units; [skew] raises the right one further, for a quizzical look. */
 internal data class MoBrows(val kind: MoBrowKind = MoBrowKind.None, val lift: Float = 0f, val skew: Float = 0f)
 
 /** Everything his mouth can do. Sizes are in design units around the body's mouth position. */
 internal sealed interface MoMouth {
-    data class Smile(val width: Float = 17f, val depth: Float = 15f) : MoMouth
+    data class Smile(val width: Float = 19f, val depth: Float = 16f) : MoMouth
     data class Grin(val open: Float = 1f, val tongue: Boolean = true) : MoMouth
     data class Frown(val width: Float = 11f) : MoMouth
     data class Flat(val width: Float = 14f) : MoMouth
@@ -268,25 +279,46 @@ internal sealed interface MoMouth {
  * both: a hand on his cheek while the other hangs at his side. A hand that reaches across his body
  * behind it is simply gone, and whatever it holds floats.
  *
- * [warm] takes the cold off this hand: at 1 a Dimming Mo's mitten is drawn without its slate tip.
- * It is for a hand that lies on his face, where the dark tip reads as a hole in it, or as a pupil
- * on a shut eye. Raise it as the hand comes up, so the tip dwindles on the way.
+ * [thumb] is how far his thumb is stuck out: at 1 as on any mitten, at 1.6 on a level arm it is a thumbs up.
+ *
+ * [hold] is how this hand has hold of what an act puts in it, once [grip] closes it.
  */
-internal data class MoArm(val reach: Offset, val bend: Float = 0.22f, val inFront: Boolean? = null, val warm: Float = 0f) {
+internal data class MoArm(
+    val reach: Offset,
+    val bend: Float = 0.22f,
+    val inFront: Boolean? = null,
+    val thumb: Float = 1f,
+    val hold: MoHold = MoHold.Around,
+) {
     companion object {
         val Down = MoArm(Offset(4f, 36f), bend = 0.1f)
         val Up = MoArm(Offset(30f, -62f))
         val Out = MoArm(Offset(52f, -4f), bend = 0.1f)
-        val Hip = MoArm(Offset(-6f, 30f), bend = 0.75f)
+        val Hip = MoArm(Offset(-6f, 30f), bend = 0.75f, thumb = 0f)
         /**
          * A mitten on his cheek: beside his mouth and clear of his eye, on either burning body. The
          * droplet's eyes sit lower against his shoulders, so there this hand lies on an eye: a cold
          * act places its own.
          */
-        val Cheek = MoArm(Offset(-30f, -6f), bend = 0.5f)
+        val Cheek = MoArm(Offset(-30f, 2f), bend = 0.5f, thumb = 0f)
         val Front = MoArm(Offset(-52f, 34f), bend = 0.3f)
         val Flex = MoArm(Offset(34f, -52f), bend = 0.9f)
     }
+}
+
+/** How one of his hands has hold of a thing. */
+internal enum class MoHold {
+    /** His whole hand lies round it, with his thumb behind: a handle, a mug, a cloth. */
+    Around,
+
+    /** By its edge, with his thumb in front and his fingers behind: a coin, a card. */
+    Pinched,
+
+    /**
+     * From behind it, with his fingers over its upper edge: a blanket he pulls up, a wall he looks over. The kit lays them
+     * over everything an act draws, its foreground too, so this one needs no [grip].
+     */
+    Over,
 }
 
 /**
@@ -350,6 +382,8 @@ internal data class MoPose(
     val blinks: Boolean = true,
     /** The running shoes he wears. The kit draws them, because only it knows how his feet lie. */
     val shoes: MoTrainer? = null,
+    /** How his fire burns, where his face and his colours do not say it already (see [temperOf]). */
+    val temper: MoTemper? = null,
 ) {
     /** Both eyes at once, which is what most expressions want. */
     fun eyes(eye: MoEye): MoPose = copy(leftEye = eye, rightEye = eye)
@@ -373,12 +407,17 @@ internal fun moIdle(t: Float, energy: Float = 1f): MoPose = MoPose(
 internal class MoRig(
     val body: MoBody,
     val palette: MoPalette,
-    val leftHand: Offset,
-    val rightHand: Offset,
+    val leftArm: MoArm,
+    val rightArm: MoArm,
     val leftEye: Offset,
     val rightEye: Offset,
     val mouth: Offset,
+    /** A little inside the end of his tall flame as it burns now, or its highest bend once it hangs over: where something lies on him. */
     val tip: Offset,
+    /** The very end of his tall flame, wherever it hangs. */
+    val tipEnd: Offset,
+    /** The outline of all of him as he burns now, for what goes round him and is cut off where he ends. It is good for this frame. */
+    val skin: Path,
     val leftFoot: Offset,
     val rightFoot: Offset,
     /**
@@ -391,6 +430,13 @@ internal class MoRig(
      */
     val lift: Float = 0f,
 ) {
+    val leftHand = hand(body, leftArm, side = -1f)
+    val rightHand = hand(body, rightArm, side = 1f)
+
+    fun arm(side: Float) = if (side < 0f) leftArm else rightArm
+
+    fun hand(side: Float) = if (side < 0f) leftHand else rightHand
+
     /**
      * Where the vein of [angerMark] stands on a burning body, right by default; [side] -1 is his
      * left, where it stands nearer the middle, clear of the gloss.
@@ -410,77 +456,73 @@ internal fun DrawScope.drawPosed(
     body: MoBody,
     pose: MoPose,
     t: Float,
+    temper: MoTemper = temperOf(body.kind, pose),
     teeth: MoNeglect? = null,
     lift: Float = 0f,
     held: DrawScope.(MoRig) -> Unit = {},
 ) {
     val palette = pose.palette ?: body.defaultPalette
-    val flame: (Offset) -> Offset = { point ->
-        val height = ((body.pivot - point.y) / (body.pivot - body.top)).coerceIn(0f, 1.2f)
-        Offset(point.x + pose.sway * height * height, point.y - pose.flare * height * height)
-    }
-    val leftHand = hand(body, pose.leftArm, side = -1f)
-    val rightHand = hand(body, pose.rightArm, side = 1f)
-    val arms = listOf(pose.leftArm to -1f, pose.rightArm to 1f)
-    val (front, behind) = arms.partition { (arm, _) -> arm.inFront ?: pose.armsInFront }
+    val light = MoLight.of(body.kind, palette)
+    val turn = pose.facing * FACE_TURN
+    val fire = MoFlames.here().burn(body.kind, temper, t, turn, pose.sway, pose.flare) { pose.toWorld(it, body) }
+    fun placed(arm: MoArm, side: Float) = arm.copy(inFront = pose.isInFront(arm, side))
+    val leftArm = placed(pose.leftArm, side = -1f)
+    val rightArm = placed(pose.rightArm, side = 1f)
+    val (front, behind) = listOf(leftArm to -1f, rightArm to 1f).partition { (arm) -> arm.inFront == true }
     val stance = stance(body, pose)
 
-    withTransform({ leaning(pose, body) }) { behind.forEach { (arm, side) -> arm(body, arm, side, palette) } }
-    if (!pose.legs.sitting) legs(stance, pose, palette)
+    withTransform({ leaning(pose, body) }) { behind.forEach { (arm, side) -> arm(body, arm, side, light) } }
+    if (!pose.legs.sitting) legs(stance, pose, light)
 
     withTransform({ leaning(pose, body) }) {
-        body(body.outer.toPath(flame), palette.outer, palette.ledge, lift = 11f)
-        // Each flame lies in front of the one before it, so a turn carries it further round.
-        val turn = Offset(FACE_TURN * pose.facing, 0f)
-        body.middle?.let { middle -> drawPath(middle.toPath { point -> flame(point) + turn * 0.35f }, palette.middle) }
-        // The belly holds the face, so it follows the flame only half as far.
-        body.belly?.let { belly ->
-            drawPath(belly.toPath { point -> flame(point).let { Offset((it.x + point.x) / 2f, (it.y + point.y) / 2f) } + turn * 0.7f }, palette.belly)
+        with(light) {
+            fire(fire, turn, temper.bright)
+            glosses(fire, turn)
         }
-        body.glosses.forEachIndexed { index, (from, control, to) ->
-            curve(from, control, to, palette.gloss.copy(alpha = if (index == 0) 1f else 0.85f), 8.5f, if (index == 0) flame else { p -> p })
-        }
-        if (pose.legs.sitting) {
-            for (foot in stance.feet) oval(pose.fromWorld(foot.at, body), 21f, 13f, palette.feet)
-        }
+        val ember = 1f + wave(t, 2.4f) * 0.07f
+        if (body.kind == MoBodyKind.Droplet) emberGlow(EmberAt, ember)
+        if (pose.legs.sitting) for (foot in stance.feet) light.foot.draw(this) { inset, colour -> oval(pose.fromWorld(foot.at, body), 21f - inset, 13f - inset, colour) }
 
         val blink = if (pose.blinks) blink(t) else 1f
-        val left = Offset(body.leftEyeX, body.eyeY) + turn
-        val right = Offset(body.rightEyeX, body.eyeY) + turn
-        eye(left, pose.leftEye, side = -1f, body.eyeRadius, palette.ink, blink)
-        eye(right, pose.rightEye, side = 1f, body.eyeRadius, palette.ink, blink)
-        withTransform({ translate(turn.x) }) { brows(body, pose.brows, palette.ink) }
-        val lips = body.mouth + turn
-        when {
-            pose.mouth == MoMouth.Hidden -> Unit
-            teeth != null -> when (body.kind) {
-                MoBodyKind.Tall -> teeth(lips + Offset(0f, 4f), teeth, t, width = 56f)
-                MoBodyKind.Low -> teeth(lips + Offset(0f, 4f), teeth, t, width = 44f)
-                // Between his eyes and his core there is room for a small mouth only.
-                MoBodyKind.Droplet, MoBodyKind.Husk -> teeth(lips - Offset(0f, 1f), teeth, t, width = 36f)
+        val left = body.turned(Offset(body.leftEyeX, body.eyeY), turn)
+        val right = body.turned(Offset(body.rightEyeX, body.eyeY), turn)
+        val lips = body.turned(body.mouth, turn)
+        on(left) { eye(it, pose.leftEye, side = -1f, body.eyeRadius, light, blink) }
+        on(right) { eye(it, pose.rightEye, side = 1f, body.eyeRadius, light, blink) }
+        // His forehead is narrower than his cheeks, so a brow does not turn as far out as the eye under it.
+        for ((x, side) in listOf(body.leftEyeX to -1f, body.rightEyeX to 1f)) {
+            val above = body.turned(Offset(x, body.eyeY - body.eyeRadius - 9f), turn)
+            on(above) { brow(Offset(it.x, body.eyeY), body.eyeRadius, pose.brows, side, palette.ink) }
+        }
+        on(lips) {
+            when {
+                pose.mouth == MoMouth.Hidden -> Unit
+                teeth != null -> when (body.kind) {
+                    MoBodyKind.Tall -> teeth(it + Offset(0f, 4f), teeth, t, width = 56f)
+                    MoBodyKind.Low -> teeth(it + Offset(0f, 4f), teeth, t, width = 44f)
+                    // Between his eyes and his core there is room for a small mouth only.
+                    MoBodyKind.Droplet, MoBodyKind.Husk -> teeth(it - Offset(0f, 1f), teeth, t, width = 36f)
+                }
+                else -> mouth(it, pose.mouth, light, t)
             }
-            else -> mouth(lips, pose.mouth, palette.ink, t)
         }
 
-        if (body.kind == MoBodyKind.Droplet) {
-            // His fire is now a core he has to hold. It never goes out while he is Cold.
-            val glow = 1f + wave(t, 2.4f) * 0.07f
-            drawCircle(MoFlameOuter, 25f * glow, Offset(115f, 366f))
-            drawCircle(MoSpark, 17f * glow, Offset(115f, 366f))
-            drawCircle(MoFlameBelly, 8f * glow, Offset(115f, 368f))
-        }
-        front.forEach { (arm, side) -> arm(body, arm, side, palette, overHim = true) }
+        // His fire is now a core he has to hold. It never goes out while he is Cold.
+        if (body.kind == MoBodyKind.Droplet) ember(EmberAt, ember)
+        front.forEach { (arm, side) -> arm(body, arm, side, light, overHim = true) }
 
         held(
             MoRig(
                 body = body,
                 palette = palette,
-                leftHand = leftHand,
-                rightHand = rightHand,
-                leftEye = left,
-                rightEye = right,
-                mouth = lips,
-                tip = flame(Offset(128f, body.top + 12f)),
+                leftArm = leftArm,
+                rightArm = rightArm,
+                leftEye = left.at,
+                rightEye = right.at,
+                mouth = lips.at,
+                tip = fire.tip,
+                tipEnd = fire.tipEnd,
+                skin = fire.outline(0).skin,
                 leftFoot = pose.fromWorld(stance.left.at, body),
                 rightFoot = pose.fromWorld(stance.right.at, body),
                 lift = lift,
@@ -489,11 +531,28 @@ internal fun DrawScope.drawPosed(
     }
 }
 
+/** A place on the front of his body as the viewer sees it, and how [narrow] things look there, because it turns away from him. */
+private class Spot(val at: Offset, val narrow: Float)
+
+/** Where a [point] of his front is once he has turned by [turn] radians: it goes round his body and does not slide over it. */
+private fun MoBody.turned(point: Offset, turn: Float): Spot {
+    val round = flamesOf(kind).first().halfWidthAt(FEET - point.y)
+    val angle = asin(((point.x - CENTRE) / round).coerceIn(-1f, 1f)) + turn
+    return Spot(Offset(CENTRE + round * sin(angle), point.y), cos(angle))
+}
+
+/** Draws what lies on him at [spot], unless he has turned it away. */
+private inline fun DrawScope.on(spot: Spot, draw: DrawScope.(Offset) -> Unit) {
+    if (spot.narrow > 0.05f) withTransform({ scale(spot.narrow, 1f, spot.at) }) { draw(spot.at) }
+}
+
 // How far above the floor his body rests when he sits: the ledge at its base still shows.
 private const val SEAT_GAP = 3f
 
-/** How far his face moves over when he turns all the way to a side. */
-private const val FACE_TURN = 15f
+private val EmberAt = Offset(CENTRE, 366f)
+
+/** How far he turns to a side at most, in radians: his far eye is still seen. */
+internal const val FACE_TURN = 0.62f
 
 /** Sitting, he comes down this far, until his body rests on the floor and his feet stick out in front of it. */
 private fun MoPose.seat(body: MoBody) = if (legs.sitting) FEET - SEAT_GAP - body.bottom else 0f
@@ -507,6 +566,10 @@ internal fun MoPose.fromWorld(point: Offset, body: MoBody): Offset {
     val turned = (point - shift(body) - BetweenHisFeet).turnedBy(-tilt)
     return BetweenHisFeet + Offset(turned.x / (1f - squash / 2f), turned.y / (1f + squash))
 }
+
+/** What of him lies in front of all an act draws. */
+internal fun DrawScope.drawInFront(body: MoBody, pose: MoPose) =
+    withTransform({ leaning(pose, body) }) { fingersOver(body, pose, MoLight.of(body.kind, pose.palette ?: body.defaultPalette)) }
 
 /** The way back: where a [point] of him, his hip or his hand, lies in the still world. */
 internal fun MoPose.toWorld(point: Offset, body: MoBody): Offset {
@@ -524,282 +587,6 @@ private fun DrawTransform.leaning(pose: MoPose, body: MoBody) {
 }
 
 private val BetweenHisFeet = Offset(CENTRE, FEET)
-
-private fun shoulder(body: MoBody, side: Float) = Offset(CENTRE + side * body.shoulderHalf, body.shoulderY)
-
-private fun hand(body: MoBody, arm: MoArm, side: Float): Offset =
-    shoulder(body, side) + Offset(side * arm.reach.x, arm.reach.y)
-
-/**
- * Where an arm's elbow is. It bows away from his body for a positive bend, which is what shows on
- * an arm that hangs or is raised. On an arm that runs level that bow falls along the arm itself and
- * shows nothing, so there the elbow hangs below it instead: his shoulders are as high as his mouth,
- * and a hand at his mouth with no elbow under it is a straight rod across his face.
- */
-internal fun elbow(body: MoBody, arm: MoArm, side: Float): Offset {
-    val from = shoulder(body, side)
-    val to = hand(body, arm, side)
-    val length = (to - from).getDistance()
-    // From 0 for an arm that hangs or is raised to 1 for one that points straight sideways, and
-    // close to 0 for everything in between, so only an arm that really runs level is changed by it.
-    val level = if (length > 0f) ((to.x - from.x) / length).let { it * it * it * it } else 0f
-    val hang = ELBOW_SAG + (ELBOW_HANG - ELBOW_SAG) * level
-    return (from + to) / 2f + Offset(side * arm.bend * length * 0.5f, abs(arm.bend) * length * hang)
-}
-
-private const val LIMB_LEDGE = 3.5f
-
-// How far below the middle of his arm the elbow is, as a share of the arm's length at full bend:
-// a slight sag on any arm, and a real hang on a level one.
-private const val ELBOW_SAG = 0.12f
-private const val ELBOW_HANG = 0.5f
-
-/**
- * One arm. [overHim] is an arm in front of his body: his body has the arm's own colour, so it gets
- * a ledge, as everything solid in his world has one, or it melts into him hand and all.
- */
-private fun DrawScope.arm(body: MoBody, arm: MoArm, side: Float, palette: MoPalette, overHim: Boolean = false) {
-    val from = shoulder(body, side)
-    val to = hand(body, arm, side)
-    val elbow = elbow(body, arm, side)
-    if (overHim) {
-        val down = Offset(0f, LIMB_LEDGE)
-        limb(from + down, elbow + down, palette.limbLedge, 20f)
-        limb(elbow + down, to + down, palette.limbLedge, 20f)
-        drawCircle(palette.limbLedge, 12.5f, to + down)
-    }
-    limb(from, elbow, palette.limb, 21f)
-    limb(elbow, to, palette.limb, 20f)
-    mitten(palette, to, side, arm.warm)
-}
-
-/**
- * His mitten at [at], with the cold tip a Dimming Mo's has, less what [warm] takes off it.
- * [side] is -1 for his left hand, 1 for his right.
- */
-internal fun DrawScope.mitten(palette: MoPalette, at: Offset, side: Float, warm: Float = 0f) {
-    drawCircle(palette.limb, 12.5f, at)
-    val tip = 10.5f * (1f - warm.coerceIn(0f, 1f))
-    if (palette.feet != palette.limb && tip > 0.5f) drawCircle(palette.feet, tip, at + Offset(side, 3f))
-}
-
-/**
- * His mitten once more, over something an act has put in it. The kit draws his hand before the act
- * draws what he holds, so the thing would lie on his hand; with the mitten drawn again on top, it
- * sits in his grip. [at] is where that hand is, from the rig.
- */
-internal fun DrawScope.mitten(rig: MoRig, at: Offset, side: Float, warm: Float = 0f) = mitten(rig.palette, at, side, warm)
-
-/** The same for a hand that is where the rig says it is. */
-internal fun DrawScope.grippingMitten(rig: MoRig, side: Float, warm: Float = 0f) =
-    mitten(rig, if (side < 0f) rig.leftHand else rig.rightHand, side, warm)
-
-/** Mo's friends share his eyes and expressions, with their own silhouettes and poses. */
-internal fun DrawScope.friendFace(at: Offset, time: Float, expression: MoMouth, gaze: Offset = Offset.Zero) {
-    val eyes = MoEye(gaze = gaze)
-    val open = blink(time)
-    eye(at - Offset(30f, 0f), eyes, -1f, 24f, MoInk, open)
-    eye(at + Offset(30f, 0f), eyes, 1f, 24f, MoInk, open)
-    mouth(at + Offset(0f, 37f), expression, MoInk, time)
-}
-
-private fun DrawScope.eye(centre: Offset, eye: MoEye, side: Float, bodyRadius: Float, ink: Color, blink: Float) {
-    val r = bodyRadius * eye.scale
-    when (eye.shape) {
-        MoEyeShape.Happy -> curve(centre + Offset(-r * 0.72f, r * 0.25f), centre + Offset(0f, -r * 0.95f), centre + Offset(r * 0.72f, r * 0.25f), ink, 6.5f)
-        MoEyeShape.Shut -> curve(centre + Offset(-r * 0.72f, -r * 0.1f), centre + Offset(0f, r * 0.8f), centre + Offset(r * 0.72f, -r * 0.1f), ink, 6f)
-        MoEyeShape.Cross -> {
-            limb(centre + Offset(-r * 0.55f, -r * 0.55f), centre + Offset(r * 0.55f, r * 0.55f), ink, 6.5f)
-            limb(centre + Offset(r * 0.55f, -r * 0.55f), centre + Offset(-r * 0.55f, r * 0.55f), ink, 6.5f)
-        }
-        else -> roundEye(centre, eye, side, r, ink, blink)
-    }
-    eye.tear?.let { tear(centre + Offset(side * r * 0.75f, r * 0.6f), it.coerceIn(0f, 1f), side) }
-}
-
-private fun DrawScope.roundEye(centre: Offset, eye: MoEye, side: Float, r: Float, ink: Color, blink: Float) {
-    val glare = max(eye.lid, 0f)
-    val sorrow = max(-eye.lid, 0f)
-    val innerX = centre.x - side * (r + 5f)
-    val outerX = centre.x + side * (r + 5f)
-    val innerY = centre.y - r * (1.25f - 1.13f * glare)
-    val outerY = centre.y - r * (1.25f - 1.13f * sorrow)
-    val lids = Path().apply {
-        moveTo(outerX, outerY)
-        lineTo(innerX, innerY)
-        lineTo(innerX, centre.y + r + 6f)
-        lineTo(outerX, centre.y + r + 6f)
-        close()
-    }
-    val openness = max(eye.open * blink, 0.08f)
-    val lidHeight = 1.44f * eye.lidDrop.coerceIn(0f, 1f) - 1f
-    // An eye with its lid raised keeps the whole antialiased edge of its blink.
-    val lidTop = if (eye.lidDrop > 0f) centre.y + r * openness * lidHeight else centre.y - r
-    clipPath(lids) {
-        clipRect(left = centre.x - r - 6f, top = lidTop, right = centre.x + r + 6f, bottom = centre.y + r + 6f) {
-            withTransform({ scale(1f, openness, centre) }) {
-                drawCircle(MoEyeWhite, r, centre)
-                val pupil = centre + Offset(eye.gaze.x, eye.gaze.y) * (r * 0.24f)
-                when (eye.shape) {
-                    MoEyeShape.Spiral -> spiral(centre, r * 0.78f, ink)
-                    MoEyeShape.Star -> sparkle(centre, r * 0.92f, 1f, MoPropGold)
-                    MoEyeShape.Heart -> heart(centre + Offset(0f, r * 0.05f), r * 0.8f, MoTongue)
-                    else -> {
-                        drawCircle(ink, r * eye.iris, pupil)
-                        drawCircle(MoEyeWhite, r * eye.iris * 0.32f, pupil + Offset(-r * eye.iris * 0.34f, -r * eye.iris * 0.43f))
-                        drawCircle(MoEyeWhite, r * eye.iris * 0.18f, pupil + Offset(r * eye.iris * 0.43f, r * eye.iris * 0.43f))
-                    }
-                }
-            }
-        }
-        // The edge follows the chord of the blinking eye, including where a slanted lid hides it.
-        // The edge comes in as the lid comes down. On a lid that is barely lowered it would be a
-        // short dash across the top of a wide eye, which reads as a second little brow.
-        val lidEdge = 3.5f * ease((eye.lidDrop - 0.1f) / 0.15f)
-        if (lidEdge > 0f) {
-            val halfWidth = r * sqrt(1f - lidHeight * lidHeight)
-            limb(Offset(centre.x - halfWidth, lidTop), Offset(centre.x + halfWidth, lidTop), ink, lidEdge)
-        }
-    }
-}
-
-private fun DrawScope.spiral(centre: Offset, radius: Float, ink: Color) {
-    val points = (0..40).map { step ->
-        val turn = step / 40f
-        val angle = turn * 5f * PI.toFloat()
-        centre + Offset(cos(angle), sin(angle)) * (radius * turn)
-    }
-    polyline(ink, 4f, points)
-}
-
-private fun DrawScope.heart(centre: Offset, size: Float, colour: Color) {
-    val heart = Path().apply {
-        moveTo(centre.x, centre.y + size * 0.78f)
-        cubicTo(centre.x - size * 1.3f, centre.y - size * 0.1f, centre.x - size * 0.55f, centre.y - size * 1.05f, centre.x, centre.y - size * 0.35f)
-        cubicTo(centre.x + size * 0.55f, centre.y - size * 1.05f, centre.x + size * 1.3f, centre.y - size * 0.1f, centre.x, centre.y + size * 0.78f)
-        close()
-    }
-    drawPath(heart, colour)
-}
-
-private fun DrawScope.brows(body: MoBody, brows: MoBrows, ink: Color) {
-    if (brows.kind == MoBrowKind.None) return
-    val r = body.eyeRadius
-    for ((x, side) in listOf(body.leftEyeX to -1f, body.rightEyeX to 1f)) {
-        val lift = brows.lift + if (side > 0f) brows.skew else 0f
-        val y = body.eyeY - r - 9f - lift
-        val inner = Offset(x - side * (r * 0.75f), y)
-        val outer = Offset(x + side * (r * 0.75f), y)
-        when (brows.kind) {
-            MoBrowKind.Angry -> limb(outer + Offset(0f, -9f), inner + Offset(0f, 9f), ink, 8.5f)
-            MoBrowKind.Worried -> curve(outer + Offset(0f, 8f), Offset(x, y - 7f), inner + Offset(0f, -7f), ink, 5.5f)
-            MoBrowKind.Raised -> curve(outer + Offset(0f, 2f), Offset(x, y - 13f), inner + Offset(0f, 2f), ink, 5.5f)
-            MoBrowKind.Flat -> limb(outer, inner, ink, 6.5f)
-            MoBrowKind.None -> Unit
-        }
-    }
-}
-
-private fun DrawScope.mouth(m: Offset, mouth: MoMouth, ink: Color, t: Float) {
-    when (mouth) {
-        is MoMouth.Smile -> curve(m + Offset(-mouth.width, -5f), m + Offset(0f, mouth.depth - 5f), m + Offset(mouth.width, -5f), ink, 5.5f)
-        is MoMouth.Grin -> openMouth(m, width = 42f, height = 8f + 26f * mouth.open.coerceIn(0f, 1f), ink, tongue = mouth.tongue)
-        is MoMouth.Frown -> curve(m + Offset(-mouth.width, 9f), m + Offset(0f, -4f), m + Offset(mouth.width, 9f), ink, 5.5f)
-        is MoMouth.Flat -> limb(m + Offset(-mouth.width, 2f), m + Offset(mouth.width, 2f), ink, 5.5f)
-        is MoMouth.Oh -> oval(m + Offset(0f, 4f), mouth.size * 0.78f, mouth.size, ink)
-        MoMouth.Gritted -> grittedTeeth(m + Offset(0f, 6f))
-        MoMouth.Beam -> toothyMouth(mouthShape(m, width = 50f, height = 34f), teethDownTo = m.y - 34f * ABOVE_THE_MOUTH + 15f, ink)
-        MoMouth.Wavy -> polyline(ink, 5f, (0..8).map { m + Offset(-20f + it * 5f, 3f + sin(it * 1.57f) * 4f) })
-        MoMouth.Zigzag -> polyline(ink, 4.5f, (0..6).map { m + Offset(-18f + it * 6f, if (it % 2 == 0) 0f else 7f) })
-        MoMouth.TongueOut -> {
-            val (from, control, to) = Triple(m + Offset(-17f, -5f), m + Offset(0f, 10f), m + Offset(17f, -5f))
-            // The tongue comes out of the smile: it is cut off along the lip, and the lip is drawn
-            // over the cut, so it hangs from his mouth instead of lying beside it.
-            val belowTheLip = Path().apply {
-                moveTo(from.x, from.y)
-                quadTo(this, from, control, to)
-                lineTo(to.x, m.y + 40f)
-                lineTo(from.x, m.y + 40f)
-                close()
-            }
-            clipPath(belowTheLip) {
-                drawRoundRect(MoTongue, m + Offset(-3f, -8f), Size(17f, 26f), CornerRadius(8.5f))
-                limb(m + Offset(5.5f, 2f), m + Offset(5.5f, 10f), ink.copy(alpha = 0.3f), 2.5f)
-            }
-            curve(from, control, to, ink, 5.5f)
-        }
-        MoMouth.Drool -> {
-            oval(m + Offset(0f, 4f), 9f, 7f, ink)
-            val fall = phase(t, 2.2f)
-            // The drop stays its own colour until it is nearly gone: half see-through over his belly it is olive.
-            val gone = ease((fall - 0.8f) / 0.2f)
-            oval(m + Offset(8f, 10f + fall * 22f), 3.5f * (1f - 0.5f * gone), (4.5f + fall * 3f) * (1f - 0.5f * gone), MoTear.copy(alpha = 1f - gone))
-        }
-        is MoMouth.Chew -> {
-            oval(m + Offset(0f, 2f), 15f, 4f + 9f * mouth.open.coerceIn(0f, 1f), ink)
-        }
-        is MoMouth.Yawn -> {
-            val open = mouth.open.coerceIn(0f, 1f)
-            val centre = m + Offset(0f, 8f)
-            val rx = 13f + 5f * open
-            val ry = 8f + 16f * open
-            oval(centre, rx, ry, ink)
-            // The tongue lies on the floor of his mouth, however little of it is open.
-            val inside = Path().apply { addOval(Rect(centre.x - rx, centre.y - ry, centre.x + rx, centre.y + ry)) }
-            clipPath(inside) { oval(centre + Offset(0f, ry * 0.86f), rx * 0.66f, ry * 0.46f, MoTongue) }
-        }
-        MoMouth.Whistle -> drawCircle(ink, 5.5f, m + Offset(9f, 4f), style = Stroke(width = 4.5f))
-        MoMouth.Pout -> {
-            curve(m + Offset(-10f, 7f), m + Offset(0f, -3f), m + Offset(10f, 7f), ink, 5.5f)
-            curve(m + Offset(-6f, 13f), m + Offset(0f, 17f), m + Offset(6f, 13f), ink, 4f)
-        }
-        MoMouth.Smirk -> curve(m + Offset(-13f, 3f), m + Offset(6f, 10f), m + Offset(17f, -6f), ink, 5.5f)
-        MoMouth.Hidden -> Unit
-    }
-}
-
-/**
- * An open mouth with a white row of teeth across its top, down to [teethDownTo]. The ink is drawn
- * only below the teeth: under them it shows past the edge of the white as a dark, broken hairline
- * along his lip.
- */
-internal fun DrawScope.toothyMouth(shape: Path, teethDownTo: Float, ink: Color) {
-    val bounds = shape.getBounds()
-    fun band(top: Float, bottom: Float) = Path.combine(
-        PathOperation.Intersect,
-        shape,
-        Path().apply { addRect(Rect(bounds.left - 2f, top, bounds.right + 2f, bottom)) },
-    )
-    // The ink reaches a little way up under the teeth, so no ground shows where the two meet.
-    drawPath(band(teethDownTo - 1f, bounds.bottom + 2f), ink)
-    drawPath(band(bounds.top - 2f, teethDownTo), MoFoam)
-}
-
-private fun mouthShape(m: Offset, width: Float, height: Float): Path = Path().apply {
-    val left = m.x - width / 2f
-    val top = m.y - height * ABOVE_THE_MOUTH
-    moveTo(left, top)
-    cubicTo(left + width * 0.33f, top - 3f, left + width * 0.67f, top - 3f, left + width, top)
-    cubicTo(left + width * 0.96f, top + height * 0.7f, left + width * 0.8f, top + height, m.x, top + height)
-    cubicTo(left + width * 0.2f, top + height, left + width * 0.04f, top + height * 0.7f, left, top)
-    close()
-}
-
-private fun DrawScope.openMouth(m: Offset, width: Float, height: Float, ink: Color, tongue: Boolean) {
-    val shape = mouthShape(m, width, height)
-    drawPath(shape, ink)
-    // A mouth that is barely open has no room for a tongue: a sliver of it reads as a painted lip.
-    val grown = ease((height - 11f) / 8f)
-    if (tongue && grown > 0f) {
-        clipPath(shape) { oval(Offset(m.x, m.y + height * (0.95f - ABOVE_THE_MOUTH)), width * 0.36f, height * 0.32f * grown, MoTongue) }
-    }
-}
-
-/**
- * How much of an open mouth lies above the place the body keeps its mouth. It opens mostly
- * downward, as a jaw drops: his eyes sit close above it, and wider than the gap between them.
- */
-private const val ABOVE_THE_MOUTH = 0.3f
 
 // ------------------------------------------------------------------------------- things acts draw
 
@@ -849,16 +636,63 @@ internal inline fun DrawScope.fading(alpha: Float, bounds: Rect, block: DrawScop
     }
 }
 
-/** A little flame tongue pointing up, for sparks, candles, and anything else that burns. */
+/**
+ * A little flame, for sparks, candles, and anything else that burns: with a [core] it is flames inside each other, as he is.
+ * Every edge is clear, every tip round, and the light lies inside. It fades as one, by the alpha of its [colour].
+ */
 internal fun DrawScope.flameTongue(base: Offset, size: Float, colour: Color, core: Color? = null) {
-    fun tongue(at: Offset, s: Float) = Path().apply {
-        moveTo(at.x, at.y - s * 2.6f)
-        cubicTo(at.x + s, at.y - s * 1.2f, at.x + s * 0.8f, at.y, at.x, at.y)
-        cubicTo(at.x - s * 0.8f, at.y, at.x - s, at.y - s * 1.2f, at.x, at.y - s * 2.6f)
-        close()
+    if (size < 0.5f) return
+    fading(colour.alpha, Rect(base.x - size, base.y - 3f * size, base.x + size, base.y + size)) {
+        fun flame(share: Float, edge: Color, deep: Color) {
+            val r = 0.62f * size * share
+            val low = Offset(base.x, base.y - r)
+            val light = Brush.radialGradient(0.2f to deep, 1f to edge, center = low, radius = 1.5f * r)
+            drawPath(Path().apply { looseFlame(low.x, low.y, r, low.x, base.y - 2.42f * size * share) }, light)
+        }
+
+        val outer = colour.copy(alpha = 1f)
+        if (core == null) {
+            flame(1f, outer, lerp(outer, MoFlameCore, 0.18f))
+        } else {
+            val inner = core.copy(alpha = 1f)
+            val between = lerp(outer, inner, 0.5f)
+            flame(1f, outer, lerp(outer, between, 0.4f))
+            flame(0.74f, between, lerp(between, inner, 0.4f))
+            flame(0.48f, inner, lerp(inner, MoFlameCore, 0.4f))
+        }
     }
-    drawPath(tongue(base, size), colour)
-    core?.let { drawPath(tongue(base, size * 0.5f), it) }
+}
+
+/**
+ * Fire that is blown: flames inside each other, as in a [flameTongue], along [spine]. They are as thick as [near] where they
+ * start and as [far] at the other end, where they run out into three round tongues. The light lies where the fire comes from.
+ */
+internal fun DrawScope.flameJet(spine: List<Offset>, near: Float, far: Float, t: Float, colour: Color, core: Color) {
+    if (far < 0.5f) return
+    val end = spine.last()
+    val ahead = (end - spine[spine.lastIndex - 1]).let { it / it.getDistance() }
+    val aside = Offset(-ahead.y, ahead.x)
+    fun flame(share: Float, edge: Color, deep: Color) {
+        fun thick(spot: Int): Float {
+            val along = spot / spine.lastIndex.toFloat()
+            return share * mix(near, far, along * along)
+        }
+        val broad = share * far
+        val skin = Path().apply {
+            for (spot in 0 until spine.lastIndex) skinOver(spine[spot], thick(spot), spine[spot + 1], thick(spot + 1))
+            for (tongue in -1..1) {
+                val root = end + aside * (0.36f * broad * tongue)
+                val long = broad * (1.5f - 0.35f * abs(tongue) + 0.25f * wave(t + 0.13f * tongue, 0.31f))
+                skinOver(root, 0.64f * broad, root + ahead * long + aside * (0.3f * broad * tongue) - Offset(0f, 0.3f * broad), 0.27f * broad)
+            }
+        }
+        drawPath(skin, Brush.linearGradient(0f to deep, 1f to edge, start = spine.first(), end = end + ahead * far))
+    }
+
+    val between = lerp(colour, core, 0.5f)
+    flame(1f, colour, between)
+    flame(0.68f, between, core)
+    flame(0.38f, core, lerp(core, MoFlameCore, 0.6f))
 }
 
 /** A puff of cloud, dust or thought: three overlapping circles that fade as one, however see-through [colour] is. */

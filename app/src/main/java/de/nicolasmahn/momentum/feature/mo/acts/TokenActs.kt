@@ -26,6 +26,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -35,8 +36,7 @@ import de.nicolasmahn.momentum.feature.mo.drawWorldRestToken
 import de.nicolasmahn.momentum.feature.mo.drawWorldToken
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
-import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.onHisToes
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -75,16 +75,16 @@ private object TokenTower : MoAct("proud_token_tower", MoOccasion.Proud, intensi
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val up = lift(t)
-        val hand = Offset(TOWER_X - 17f, towerTop(v) - 40f * up)
+        val hand = Offset(TOWER_X - AT_THE_EDGE, towerTop(v) - 40f * up)
         val look = Offset(0.8f, 0.35f - 0.3f * up)
         // The token takes him up onto his toes with it.
-        val stance = moIdle(t).copy(legs = onHisToes(up), hips = Offset(-3f * up, -8f * up))
+        val stance = moIdle(t).copy(legs = onHisToes(up), hips = Offset(-3f * up, -8f * up), offset = Offset(-ASIDE, 0f))
         return stance.copy(
             leftEye = MoEye(gaze = look),
             rightEye = MoEye(gaze = look),
             mouth = MoMouth.Smile(width = 14f, depth = 10f + 4f * up),
             leftArm = MoArm.Hip,
-            rightArm = MoArm(stance.reachTo(hand, 1f, MoBodies.of(body)), bend = 0.2f),
+            rightArm = MoArm(stance.reachTo(hand, 1f, MoBodies.of(body)), bend = 0.2f, hold = MoHold.Pinched),
         )
     }
 
@@ -97,8 +97,8 @@ private object TokenTower : MoAct("proud_token_tower", MoOccasion.Proud, intensi
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        chip(rig.rightHand + Offset(17f, 0f), chips(v), v, lift(t))
-        mitten(rig, rig.rightHand, 1f)
+        chip(rig.rightHand + Offset(AT_THE_EDGE, 0f), chips(v), v, lift(t))
+        grip(rig, 1f)
     }
 
     private fun DrawScope.chip(at: Offset, index: Int, v: MoVariant, lift: Float) {
@@ -112,6 +112,13 @@ private object TokenTower : MoAct("proud_token_tower", MoOccasion.Proud, intensi
     private fun towerTop(v: MoVariant) = FEET - 10f - chips(v) * CHIP_STEP
 
     private const val TOWER_X = 242f
+
+    /** From his mitten to the middle of the token he has by its edge. */
+    private const val AT_THE_EDGE = 24f
+
+    /** He stands away from his tower, or he would have to lift the token with his shoulder. */
+    private const val ASIDE = 18f
+
     private const val CHIP_STEP = 13f
     private const val CHIP_WIDTH = 60f
 }
@@ -131,7 +138,7 @@ private object PolishingAToken : MoAct("idle_polishing_a_token", MoOccasion.Idle
             leftEye = MoEye(gaze = look, lidDrop = 0.2f * (1f - huff)),
             rightEye = MoEye(gaze = look, lidDrop = 0.2f * (1f - huff)),
             mouth = if (huff > 0.2f) MoMouth.Oh(size = 6f + 4f * huff) else MoMouth.Smile(width = 12f, depth = 8f),
-            leftArm = MoArm(Offset(19f, -20f), bend = 0.3f),
+            leftArm = MoArm(Offset(19f, -27f), bend = 0.2f, hold = MoHold.Pinched),
             rightArm = MoArm.Hip,
             tilt = -4f - 3f * huff,
         )
@@ -139,7 +146,7 @@ private object PolishingAToken : MoAct("idle_polishing_a_token", MoOccasion.Idle
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val (face, ledge) = v.of(TokenHues, salt = 1)
-        val token = rig.leftHand + Offset(-4f, -19f)
+        val token = rig.leftHand + Offset(-3f, -23f)
         drawWorldToken(token, 27f, face, ledge, MoPropWhite.copy(alpha = 0.45f))
         val lips = rig.mouth + Offset(-8f, 4f)
         // Below his eye on the way.
@@ -154,7 +161,7 @@ private object PolishingAToken : MoAct("idle_polishing_a_token", MoOccasion.Idle
             sparkle(token + Offset(-12f, -16f), 10f, gleam, MoPropWhite)
             sparkle(token + Offset(14f, 10f), 6f, gleam * 0.8f, MoPropWhite)
         }
-        grippingMitten(rig, -1f)
+        grip(rig, -1f)
     }
 }
 
@@ -169,7 +176,7 @@ private object LeaningOnTheRestToken : MoAct("weekend_leaning_on_the_rest_token"
             mouth = MoMouth.Smile(width = 12f, depth = 7f + 2f * breath),
             leftArm = MoArm(Offset(2f, 30f), bend = 0.2f),
             // Along the top of the token, clear of the moon: that is the face it is known by.
-            rightArm = MoArm(stance.reachTo(TOKEN + Offset(4f, -48f), 1f, MoBodies.of(body)), bend = 0f),
+            rightArm = MoArm(stance.reachTo(TOKEN + Offset(13f, -46f), 1f, MoBodies.of(body)), bend = 0f, thumb = 0f),
             blinks = false,
         )
     }

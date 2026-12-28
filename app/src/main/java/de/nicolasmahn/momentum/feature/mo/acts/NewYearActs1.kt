@@ -42,6 +42,7 @@ import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -49,7 +50,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
-import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -99,7 +100,7 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
     private fun dread(c: Float) = span(c, 0.4f, 0.9f)
 
     /** Where the free mitten ends up: on his cheek just under the eye, never over it. */
-    private val shielding = MoArm(Offset(-30f, -12f), bend = 0.5f)
+    private val shielding = MoArm(Offset(-28f, -3f), bend = 0.5f, thumb = 0f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
@@ -160,6 +161,8 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
             offset = Offset(0f, -14f * jolt),
             shake = wave(t, 0.07f) * 1.4f * dread,
             blinks = false,
+            // An eye he squeezes shut does not say that he is afraid.
+            temper = MoTempers.Shy.takeIf { bracing && dread > 0.3f },
         )
     }
 
@@ -173,7 +176,8 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
         val apex = h + Offset(0f, 4f)
         val m = h + axis * 58f
         // The string he pulls, which is what makes it a popper and not a cone of ice cream.
-        val pulled = apex + Offset(-s * (3f + 2f * wave(t, 1.3f)), 26f + 8f * bump(c, 0f, 0.12f))
+        // On the far side of him, where his own arm does not cover it.
+        val pulled = apex + Offset(s * (12f + 2f * wave(t, 1.3f)), 32f + 8f * bump(c, 0f, 0.12f))
         limb(apex, pulled, MoPropCream, 3f)
         drawCircle(coneDark, 5f, pulled)
         fun rim(u: Float, side: Float) = apex + (m - apex) * u + across * (19f * u * side)
@@ -184,7 +188,7 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
         }
         withTransform({ rotate(s * 17.5f, m) }) { oval(m, 19f, 6f, MoPropInk) }
         // The kit drew the mitten under the cone; painting it again puts his grip around the apex.
-        mitten(rig, h, s)
+        grip(rig, h, s)
 
         // The bang: strokes that fly apart from the rim. A cloud sitting on it would be a scoop.
         val bang = c / 0.12f
@@ -340,8 +344,8 @@ private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasio
         val hop = if (c in 0.88f..0.97f) abs(sin((c - 0.88f) / 0.09f * TURN)) else 0f
         // Both leaps start and end in his knees, or they are no more than a flicker.
         val knees = bump(c, 0.86f, 0.89f) + bump(c, 0.91f, 0.94f) + bump(c, 0.96f, 0.99f)
-        val holding = MoArm(Offset(18f, -16f - 6f * lift), bend = 0.2f)
-        val idleFree = if (v.chance(50, salt = 4)) MoArm.Hip else MoArm(Offset(30f, -40f + 6f * wave(t, 0.9f)), bend = 0.5f)
+        val holding = MoArm(Offset(18f, -16f - 6f * lift), bend = 0.2f, inFront = true)
+        val idleFree = if (v.chance(50, salt = 4)) MoArm.Hip else MoArm(Offset(42f, -42f + 6f * wave(t, 0.9f)), bend = 0.25f)
         val free = mix(idleFree, MoArm.Down, out)
         val atStick = Offset(s * 0.9f, -0.5f)
         val atTip = Offset(0.2f, -1f)
@@ -397,7 +401,7 @@ private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasio
         val e = mix(h + axis * 72f, h + Offset(s * 24f, -42f), wilt)
         limb(h + Offset(0f, 8f), joint, MoPropSilver, 4f)
         curve(joint, h + axis * (52f + 20f * wilt), e, MoPropGreyDark, 7f)
-        mitten(rig, h, s)
+        grip(rig, h, s)
 
         val f = fizz(c)
         if (f > 0.001f) {
@@ -451,7 +455,7 @@ private object NewYearTheLuckyPig : MoAct("newyear_the_lucky_pig", MoOccasion.Ne
         val d = side(v)
         val c = beat(t, v)
         val pat = pat(c)
-        val near = MoArm(Offset(22f, MITTEN_REST_Y - MoBodies.of(body).shoulderY + 21f * pat), bend = 0.3f)
+        val near = MoArm(Offset(26f, MITTEN_REST_Y - MoBodies.of(body).shoulderY + 21f * pat), bend = 0.1f, thumb = 0f)
         val eye = if (pat > 0.5f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(d * 0.8f, 0.9f))
         return moIdle(t, energy = 0.9f).copy(
             leftEye = eye,

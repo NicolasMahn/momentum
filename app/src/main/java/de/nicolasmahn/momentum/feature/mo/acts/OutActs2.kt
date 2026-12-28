@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
@@ -426,9 +425,7 @@ private object OutDreamingOfFire : MoAct("out_dreaming_of_fire", MoOccasion.Out,
             val size = v.between(14f, 17f, salt = 4) * (1f + 0.12f * glow + 0.06f * wave(t, 0.31f) + 0.04f * wave(t, 0.53f))
             val base = centre + Offset(1.5f * wave(t, 0.43f), 21f)
             // Washed into the puff: a memory of fire, never a flame that could be mistaken for one near him.
-            flameTongue(base, size, MoFlameOuter.copy(alpha = 0.62f))
-            flameTongue(base, size * 0.7f, MoFlameMiddle.copy(alpha = 0.62f))
-            flameTongue(base, size * 0.42f, MoFlameBelly.copy(alpha = 0.7f))
+            flameTongue(base, size, MoFlameOuter.copy(alpha = 0.62f), MoFlameBelly)
         }
     }
 }

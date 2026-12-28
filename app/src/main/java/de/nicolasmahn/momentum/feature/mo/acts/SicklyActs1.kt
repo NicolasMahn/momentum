@@ -40,6 +40,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -52,12 +53,13 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.swung
@@ -228,7 +230,7 @@ private object SidewaysSneeze : MoAct("sickly_sideways_sneeze", MoOccasion.Sickl
             v.of(listOf(MoPropWhite, MoPropSky, MoPropPink), salt = 2),
             blown = wave(t, 1.7f) * 2f + dir * 12f * blast(p, v),
         )
-        grippingMitten(rig, -dir)
+        grip(rig, -dir)
         gust(rig.mouth, dir, span(p, BLAST, BLAST + 0.24f), 1f)
         if (again(v) > 0f) gust(rig.mouth, dir, span(p, AGAIN, AGAIN + 0.20f), 0.6f)
     }
@@ -333,7 +335,7 @@ private object SneezeThatNeverComes : MoAct("sickly_sneeze_that_never_comes", Mo
             v.of(listOf(MoPropWhite, MoPropSky, MoPropPink), salt = 2),
             blown = 5f * bump(p, SQUEAK, 0.80f) * wave(t, 0.16f),
         )
-        grippingMitten(rig, side)
+        grip(rig, side)
         puffAway(rig.mouth + Offset(-side * 12f, 8f), rig.mouth + Offset(-side * 38f, 12f), span(p, SQUEAK, 0.82f), size = 7f)
     }
 }
@@ -352,6 +354,9 @@ private object ThermometerTopsOut : MoAct("sickly_thermometer_tops_out", MoOccas
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
+    /** Some days he steadies it, by the broad end, where he leaves the scale to be read. */
+    private fun steadies(v: MoVariant) = v.chance(40, salt = 4)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val breath = breath(t)
@@ -359,10 +364,9 @@ private object ThermometerTopsOut : MoAct("sickly_thermometer_tops_out", MoOccas
         // Both eyes cross down onto the tube, the far one further, until the glance up at the viewer.
         val far = MoEye(gaze = Offset(mix(s * 0.9f, 0f, up), mix(0.9f, -0.3f, up)), lidDrop = 0.25f * (1f - up))
         val near = MoEye(gaze = Offset(mix(s * 0.4f, 0f, up), mix(0.9f, -0.3f, up)), lidDrop = 0.25f * (1f - up))
-        // Some days he steadies it: the mitten carries it from below, where it leaves the scale to be read.
         val figure = MoBodies.of(body)
-        val steady = MoArm(Offset(-44f, figure.mouth.y + 46f - figure.shoulderY), bend = 0.4f)
-        val steadies = v.chance(40, salt = 4)
+        val steady = MoArm(figure.reachTo(figure.mouth + Offset(s * 78f, 48f), s), bend = 0.4f, hold = MoHold.Pinched)
+        val steadies = steadies(v)
 
         return moIdle(t, energy = 0.7f).copy(
             leftEye = if (s > 0f) far else near,
@@ -397,13 +401,16 @@ private object ThermometerTopsOut : MoAct("sickly_thermometer_tops_out", MoOccas
             limb(Offset(24f, -4f), Offset(24f + 44f * level, -4f), colour, 5.5f)
             for (mark in 0..4) limb(Offset(27f + 9.5f * mark, 3.5f), Offset(27f + 9.5f * mark, 6.5f), MoPropGreyDark, 2.2f)
             // Nothing is let off at the end, or he smokes: it only knocks.
+            // Round his mitten where he has that end in it, and lower, clear of the arm above.
+            val held = steadies(v)
             for (knock in -1..1) {
-                val angle = knock * 0.75f
+                val angle = knock * 0.75f + if (held) 0.4f else 0f
                 val way = Offset(cos(angle), sin(angle))
-                val end = Offset(75f, 0f) + way * 7f
+                val end = Offset(75f, 0f) + way * if (held) 26f else 7f
                 limb(end, end + way * 8f, colour.copy(alpha = full), 4f)
             }
         }
+        if (steadies(v)) grip(rig, s)
     }
 }
 

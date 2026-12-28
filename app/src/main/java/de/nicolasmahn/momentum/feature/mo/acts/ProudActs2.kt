@@ -39,7 +39,6 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropYellowDark
 import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.ABOVE_THE_PICTURE
-import de.nicolasmahn.momentum.feature.mo.BELLY_FLAME
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
@@ -49,12 +48,14 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
+import de.nicolasmahn.momentum.feature.mo.MoLight
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
-import de.nicolasmahn.momentum.feature.mo.OUTER_FLAME
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.body
 import de.nicolasmahn.momentum.feature.mo.breath
@@ -64,7 +65,8 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
+import de.nicolasmahn.momentum.feature.mo.likeness
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -313,7 +315,7 @@ private object CurtainCall : MoAct("proud_curtain_call", MoOccasion.Proud) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val d = bow(t)
         val shape = MoBodies.of(body)
-        val belly = MoArm(Offset(-70f, shape.mouth.y + 30f - shape.shoulderY), bend = 0.4f)
+        val belly = MoArm(Offset(-70f, shape.mouth.y + 30f - shape.shoulderY), bend = 0.4f, thumb = 0f)
         val open = mix(MoArm(Offset(50f, -30f), bend = 0.15f), MoArm(Offset(20f, 30f), bend = 0.1f), d)
         val rightOpens = v.chance(50, salt = 6)
         val eye = if (d > 0.3f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(0.5f * wave(t, 3.6f), 0f))
@@ -501,7 +503,9 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
         val shoulder = Offset(CENTRE + side * rig.body.shoulderHalf, rig.body.shoulderY)
         val middle = lerp(shoulder, elbow(rig.body, arm, side), 0.52f)
         val round = 17f * size
-        drawCircle(rig.palette.limb, round, middle - Offset(0f, 12f * size))
+        MoLight.of(rig.body.kind, rig.palette).limb.draw(this) { inset, colour ->
+            drawCircle(colour, round - inset, middle - Offset(0f, 12f * size))
+        }
         curve(
             middle + Offset(-side * round * 0.5f, -12f * size - round * 0.5f),
             middle + Offset(0f, -12f * size - round * 0.95f),
@@ -540,8 +544,8 @@ private object EveryDayTicked : MoAct("proud_every_day_ticked", MoOccasion.Proud
         val counting = counting(sec)
         val showing = 1f - counting
         val along = (day(sec).coerceIn(0f, DAYS - 0.01f) % COLUMNS) / COLUMNS
-        val edge = if (body == MoBodyKind.Low) Offset(-28f, 43f) else Offset(-18f, 42f)
-        val hold = MoArm(edge - Offset(0f, 3f * showing), bend = 0.3f)
+        val edge = if (body == MoBodyKind.Low) Offset(-30f, 33f) else Offset(-20f, 30f)
+        val hold = MoArm(edge - Offset(0f, 3f * showing), bend = 0.3f, hold = MoHold.Pinched)
         val idle = moIdle(t)
         return idle.copy(
             brows = if (showing > 0.5f) MoBrows(MoBrowKind.Raised, lift = 4f * showing) else MoBrows(),
@@ -561,7 +565,7 @@ private object EveryDayTicked : MoAct("proud_every_day_ticked", MoOccasion.Proud
             listOf(MoPropTeal to MoPropTealDark, MoPropBlue to MoPropBlueDark, MoPropPurple to MoPropPurpleDark, MoPropGreen to MoPropGreenDark),
             salt = 1,
         )
-        val page = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, 10f)
+        val page = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, if (rig.body.kind == MoBodyKind.Low) 20f else 22f)
         val top = page.y - TALL / 2f
         // As big as fits between his mouth and his feet, and the low body has less room there.
         val size = if (rig.body.kind == MoBodyKind.Low) 0.8f else 0.92f
@@ -580,8 +584,8 @@ private object EveryDayTicked : MoAct("proud_every_day_ticked", MoOccasion.Proud
                 }
             }
         }
-        grippingMitten(rig, -1f)
-        grippingMitten(rig, 1f)
+        grip(rig, -1f)
+        grip(rig, 1f)
         val glint = (sec - THROUGH) / 0.8f
         if (glint in 0f..1f) sparkle(Offset(page.x + WIDE / 2f - 12f, top + 2f), 24f * sin(glint * PI.toFloat()), 1f, MoPropWhite)
     }
@@ -614,11 +618,11 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
         else -> Hero.Up
     }
 
-    // Straighter than MoArm.Up and tighter than MoArm.Flex: he stands aside for the statue, so his box
+    // Nearer to him than MoArm.Up and MoArm.Flex: he stands aside for the statue, so his box
     // ends just past the far arm and the column begins just past the near one.
     private fun moArm(hero: Hero): MoArm = when (hero) {
-        Hero.Up -> MoArm(Offset(25f, -72f))
-        Hero.Flex -> MoArm(Offset(26f, -56f), bend = 0.5f)
+        Hero.Up -> MoArm(Offset(28f, -70f), bend = 0.25f)
+        Hero.Flex -> MoArm(Offset(22f, -46f), bend = 0.6f, inFront = true)
         Hero.Hip -> AKIMBO
     }
 
@@ -632,7 +636,7 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
         fun arm(armSide: Float): MoArm {
             val base = moArm(hero(v, armSide))
             val k = if (armSide == side) 0f else nudge
-            return MoArm(base.reach + Offset(0f, -9f * k), base.bend)
+            return base.copy(reach = base.reach + Offset(0f, -9f * k))
         }
         val eye = MoEye(gaze = lerp(Offset(-side * 0.3f, -0.45f), Offset(side, -0.6f), ramp(peek, 0.1f, 0.5f)))
         val idle = moIdle(t, energy = 0.7f)
@@ -646,6 +650,7 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
             squash = idle.squash + 0.02f,
             offset = Offset(-side * 27f, 0f),
             shake = wave(t, 0.08f) * 0.7f,
+            temper = MoTempers.Tame,
         )
     }
 
@@ -686,8 +691,8 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
                 limb(Offset(footX, 378f), Offset(footX, 413f), MoPropGold, 24f)
                 oval(Offset(footX, 413f), 19f, 12f, MoPropGold)
             }
-            body(OUTER_FLAME.toPath(), MoPropGold, MoPropGoldDark, lift = 11f)
-            drawPath(BELLY_FLAME.toPath(), MoPropMoon)
+            body(MoBodyKind.Tall.likeness(), MoPropGold, MoPropGoldDark, lift = 11f)
+            drawPath(MoBodyKind.Tall.likeness(flame = 2), MoPropMoon)
             for (eyeSide in listOf(-1f, 1f)) drawCircle(MoPropGoldDark, 11f, Offset(CENTRE + eyeSide * 42f, 284f))
             curve(Offset(96f, 318f), Offset(113f, 334f), Offset(130f, 318f), MoPropGoldDark, 7f)
         }

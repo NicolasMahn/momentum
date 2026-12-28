@@ -43,6 +43,7 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.MoTrainer
 import de.nicolasmahn.momentum.feature.mo.TRAINER_FLOOR
 import de.nicolasmahn.momentum.feature.mo.both
@@ -52,6 +53,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.flopped
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -136,10 +138,11 @@ private object BlowingTipBackUp : MoAct("lazy_blowing_tip_back_up", MoOccasion.L
                 pleased -> MoMouth.Smile(width = 15f, depth = 13f)
                 else -> MoMouth.Flat(12f)
             },
-            // Far over and pulled down: anything less reads as his ordinary lean to the right. The low
-            // body's tip is already a hook, which the same push would draw out into a spike.
-            sway = idle.sway * (1f - d) + (if (body == MoBodyKind.Low) 66f else 100f) * d + wobble,
-            flare = -36f * d,
+            // Far over and pulled down: anything less reads as his ordinary lean to the right.
+            temper = MoTempers.Drowsy.flopped(d),
+            sway = idle.sway * (1f - d) + 26f * d + wobble,
+            // A low flame hangs over anyway, so there the breath has to lift it.
+            flare = mix(if (body == MoBodyKind.Low) 26f else 0f, -14f, d),
             tilt = 1.5f * d,
         )
     }

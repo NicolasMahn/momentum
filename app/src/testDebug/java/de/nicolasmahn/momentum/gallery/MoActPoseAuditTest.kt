@@ -15,9 +15,10 @@ import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import de.nicolasmahn.momentum.feature.mo.elbow
+import de.nicolasmahn.momentum.feature.mo.isInFront
+import de.nicolasmahn.momentum.feature.mo.likeness
 import java.io.File
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -90,7 +91,7 @@ class MoActPoseAuditTest {
                     val hidden = shape.share(hand, MITTEN)
                     overHim += hidden
                     if (length > REACH) found("long", seed, seconds, length, "$name arm ${arm.describe()}")
-                    if (!(arm.inFront ?: pose.armsInFront)) {
+                    if (!pose.isInFront(arm, side)) {
                         if (hidden >= HIDDEN) found("hidden", seed, seconds, hidden, "$name hand ${arm.describe()}")
                         continue
                     }
@@ -116,7 +117,7 @@ class MoActPoseAuditTest {
                         if (gap < HAIR) found("mouth-eye", seed, seconds, HAIR - gap, "${pose.mouth}")
                     }
                 }
-                val inFront = listOf(pose.leftArm, pose.rightArm).map { it.inFront ?: pose.armsInFront }
+                val inFront = listOf(pose.isInFront(pose.leftArm, -1f), pose.isInFront(pose.rightArm, 1f))
                 // The arm that changed sides is the one that has to be over him for it to show.
                 before?.forEachIndexed { arm, was ->
                     if (was != inFront[arm] && overHim[arm] > 0.15f) {
@@ -136,7 +137,7 @@ class MoActPoseAuditTest {
                 val height = ((body.pivot - point.y) / (body.pivot - body.top)).coerceIn(0f, 1.2f)
                 Offset(point.x + pose.sway * height * height, point.y - pose.flare * height * height)
             }
-            setPath(body.outer.toPath(flame).asAndroidPath(), Region(-400, -400, 800, 800))
+            setPath(body.kind.likeness(put = flame).asAndroidPath(), Region(-400, -400, 800, 800))
         }
 
         /** How much of a disc lies over the body, from 0 to 1. */

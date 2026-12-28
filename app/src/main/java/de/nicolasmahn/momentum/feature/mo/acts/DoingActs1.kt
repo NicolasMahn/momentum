@@ -17,14 +17,13 @@ import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoEye
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.elbow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
-import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -55,7 +54,7 @@ private class BrushTeeth(id: String, private val showSmile: Boolean) : MoAct(id,
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
         toothbrush(if (s < 0f) rig.leftHand else rig.rightHand, s, v, salt = 2, angle = -32f * lowered(t))
-        grippingMitten(rig, s)
+        grip(rig, s)
     }
 }
 
@@ -85,8 +84,8 @@ private object FollowTheLine : MoAct("doing_reading_follow_the_line", MoOccasion
             }
             shape(MoPropGold, 28f to -31f, 34f to -32f, 34f to -14f, 31f to -17f, 28f to -14f)
         }
-        grippingMitten(rig, -1f)
-        grippingMitten(rig, 1f)
+        grip(rig, -1f)
+        grip(rig, 1f)
     }
 }
 
@@ -100,17 +99,21 @@ private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doi
     private fun turn(t: Float) = ease((phase(t) - 0.12f) / 0.46f)
     private fun corner(p: Float) = Offset(BOOK_PAGE * (1f - 2f * p), -20f - 22f * 4f * p * (1f - p))
 
+    /** Where his hand is that has the leaf by this corner: over its upper edge, with his fingers in front of it. */
+    private fun atTheCorner(p: Float) = spine + corner(p) + Offset(-9f * (1f - 2f * p), -12f)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val frame = MoBodies.of(body)
         val p = turn(t)
-        val hand = spine + corner(p) + Offset(0f, 5f)
+        val hand = atTheCorner(p)
         val back = ease((phase(t) - 0.64f) / 0.32f)
-        val next = spine + corner(0f) + Offset(0f, 5f)
-        val reach = hand + (next - hand) * back + Offset(0f, 14f * back * (1f - back) * 4f)
+        val next = atTheCorner(0f)
+        // Back along the upper edge of the book: up in the air a hand that holds nothing is a knob.
+        val reach = hand + (next - hand) * back
         return moIdle(t, 0.7f).copy(
             offset = Offset(-STAND_ASIDE, 0f),
             squash = 0f,
-            rightArm = MoArm(reach - Offset(CENTRE - STAND_ASIDE + frame.shoulderHalf, frame.shoulderY), bend = 0.3f, inFront = true),
+            rightArm = MoArm(reach - Offset(CENTRE - STAND_ASIDE + frame.shoulderHalf, frame.shoulderY), bend = 0.3f, inFront = true, hold = MoHold.Over),
             leftArm = MoArm.Hip,
             mouth = MoMouth.Smile(width = 15f, depth = 10f),
         ).eyes(MoEye(gaze = Offset(0.95f - 0.4f * p * (1f - back), 0.65f)))
@@ -121,7 +124,7 @@ private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doi
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        // The book is drawn here so that his mitten can lie on the page, but it stands on its
+        // The book is drawn here so that it covers the arm he reaches over it with, but it stands on its
         // stand: when a hop takes him off the floor, his hand comes away and the book stays.
         withTransform({ translate(spine.x + STAND_ASIDE, spine.y + rig.lift) }) {
             openBook(v.of(BookCovers))
@@ -139,13 +142,6 @@ private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doi
             drawPath(page, lerp(MoPropCream, MoPropSand, arch))
             printed(edge)
         }
-        // His arm reaches across the front of the book. The kit draws it before the book, which
-        // would leave only the mitten of it, lying loose on the page.
-        val arm = pose(t, v, rig.body.kind).rightArm
-        val elbow = elbow(rig.body, arm, 1f)
-        limb(Offset(CENTRE + rig.body.shoulderHalf, rig.body.shoulderY), elbow, rig.palette.limb, 21f)
-        limb(elbow, rig.rightHand, rig.palette.limb, 20f)
-        grippingMitten(rig, 1f)
     }
 }
 

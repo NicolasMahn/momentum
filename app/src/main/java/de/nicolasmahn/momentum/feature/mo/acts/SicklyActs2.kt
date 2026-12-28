@@ -59,7 +59,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -284,7 +284,7 @@ private object VitaminFizz : MoAct("sickly_vitamin_fizz", MoOccasion.Sickly, int
         // He is not suffering, he is unimpressed: the gaze climbs with a bubble and snaps back for the next, like an
         // eye reading lines, and nothing else in his face moves.
         val watch = MoEye(lidDrop = 0.4f, gaze = Offset(s * 0.9f, 0.25f - 0.8f * cycle(t, 2.4f)), open = 1f - 0.8f * splash)
-        val holding = MoArm(Offset(26f, -24f), bend = 0.5f)
+        val holding = MoArm(Offset(28f, -22f), bend = 0.15f, inFront = true)
         return idle.copy(
             leftEye = watch,
             rightEye = watch,
@@ -302,7 +302,7 @@ private object VitaminFizz : MoAct("sickly_vitamin_fizz", MoOccasion.Sickly, int
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
         val hand = if (s > 0f) rig.rightHand else rig.leftHand
-        // His mitten is on the near wall, which leaves the tablet at the bottom of the glass to be seen.
+        // His hand lies round the near wall, which leaves the tablet at the bottom to be seen.
         val top = hand + Offset(s * 24f, -44f)
         val tablet = v.of(listOf(MoPropWhite to MoPropGrey, MoPropPink to MoPropPinkDark, MoPropMint to MoPropTealDark), salt = 2)
         val water = top.y + SURFACE
@@ -333,7 +333,7 @@ private object VitaminFizz : MoAct("sickly_vitamin_fizz", MoOccasion.Sickly, int
         }
         // Light down one side, over everything in the glass.
         limb(top + Offset(-RIM + 8f, 32f), top + Offset(-FOOT + 6f, HEIGHT - 18f), MoPropWhite.copy(alpha = 0.7f), 4f)
-        grippingMitten(rig, s)
+        grip(rig, s)
     }
 
     /** A tumbler of water, its rim's middle at [top]. */
@@ -566,8 +566,8 @@ private object TooHotTooCold : MoAct("sickly_too_hot_too_cold", MoOccasion.Sickl
 
 /** Sickly: a spoonful of medicine creeps toward a mouth clamped shut, and every time he loses his nerve. */
 private object TheSpoonful : MoAct("sickly_the_spoonful", MoOccasion.Sickly) {
-    /** From the mitten to the bowl. A spoon is one rigid thing: only the hand brings it closer. */
-    private val Handle = Offset(74f, -4f)
+    /** From the mitten in to the bowl and down to it. A spoon is one rigid thing: only the hand brings it closer. */
+    private val Handle = Offset(80f, 30f)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -590,11 +590,10 @@ private object TheSpoonful : MoAct("sickly_the_spoonful", MoOccasion.Sickly) {
         val p = turn(t)
         val a = approach(p, v)
         val sheepish = ramp(p, 0.78f, 0.82f) * (1f - ramp(p, 0.94f, 1f))
-        // The spoon comes at the height of his mouth on either body. That keeps it under his eye, and
-        // his mitten over the cap of the bottle: on the cap it would be opening it.
-        // The mitten stays outside his silhouette, where it does not vanish into his own colour.
+        // The bowl comes at the height of his mouth on either body, which keeps it under his eye. The mitten is up beside him
+        // and his arm behind him, or his own arm would lie along the handle and hide it.
         val height = MoBodies.of(body).let { it.mouth.y + 6f - Handle.y - it.shoulderY }
-        val spoonArm = MoArm(Offset(42f - 25f * a, height), bend = 0.7f)
+        val spoonArm = MoArm(Offset(47f - 23f * a, height), bend = 0.3f, inFront = false)
         val bracing = mix(MoArm.Down, MoArm(Offset(36f, 4f), bend = 0.1f), a)
         val eyeing = MoEye(iris = mix(0.55f, 0.76f, sheepish), gaze = mix(Offset(-s * 0.3f, 0.9f), Offset(0f, -0.2f), sheepish))
         val squeezed = MoEye(open = 0.15f + 0.85f * (1f - a), gaze = mix(Offset(s * 0.3f, 0.5f), Offset(0f, -0.2f), sheepish))
@@ -623,14 +622,14 @@ private object TheSpoonful : MoAct("sickly_the_spoonful", MoOccasion.Sickly) {
         val bowl = hand + Offset(-s * Handle.x, Handle.y)
         val syrup = syrup(v)
         val wobble = wave(t, 0.3f) * (1f + 2f * tremble(turn(t)))
-        limb(hand + Offset(s * 15f, 1f), bowl + Offset(s * 14f, 2f), MoPropSteel, 7f)
+        limb(hand - (bowl - hand) * 0.2f, bowl + Offset(s * 14f, -1f), MoPropSteel, 7f)
         if (v.chance(40, salt = 4)) drop(bowl + Offset(0f, 9f), 3.5f + pulse(t, 1.8f) * 1.5f, syrup.first)
         // Seen a little from above, so the bowl is a bowl and the medicine lies in it.
         oval(bowl + Offset(0f, 4f), 20f, 11f, MoPropSteel)
         oval(bowl, 20f, 11f, MoPropSilver)
         oval(bowl + Offset(0f, 0.5f), 15.5f + wobble, 7.5f, syrup.first)
         drawCircle(MoPropWhite.copy(alpha = 0.7f), 2.5f, bowl + Offset(-6f, -2f))
-        grippingMitten(rig, s)
+        grip(rig, s)
     }
 
     /** The bottle it came out of stands under his spoon, and says that this is no treat. */

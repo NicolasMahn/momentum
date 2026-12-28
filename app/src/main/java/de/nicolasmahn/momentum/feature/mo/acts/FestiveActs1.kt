@@ -57,6 +57,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -71,7 +72,7 @@ import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -121,7 +122,7 @@ private object SorryIAmWarm : MoAct("festive_sorry_i_am_warm", MoOccasion.Festiv
         val idle = moIdle(t, energy = 0.7f)
         val eye = MoEye(gaze = Offset(s * 0.9f, 0.6f), iris = 0.76f - 0.18f * wince)
         // Far enough across that the mittens land on the bright belly, where they can be seen at all.
-        val tucked = MoArm(Offset(-58f, 20f), bend = 0.45f)
+        val tucked = MoArm(Offset(-58f, 20f), bend = 0.45f, thumb = 0.2f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -235,8 +236,8 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
     private fun strands(mouth: Offset, grip: Offset, h: Float): List<Strand> {
         val span = FEET - mouth.y
         val lead = Strand(
-            grip + Offset(0f, 8f),
-            Offset(mouth.x + h * 104f, mouth.y + span * 0.10f),
+            grip + Offset(-h * 8f, 2f),
+            Offset(mouth.x + h * 104f, mouth.y + span * 0.02f),
             Offset(mouth.x + h * 78f, mouth.y + span * 0.21f),
         )
         val turnOne = Strand(lead.to, Offset(mouth.x, mouth.y + span * 0.43f), Offset(mouth.x - h * 112f, mouth.y + span * 0.30f))
@@ -279,8 +280,8 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
             // The one bulb that never lights holds his eye a moment longer than the others.
             brows = if (deadBulb(v) && lead == 7) MoBrows(MoBrowKind.Raised, lift = 3f) else MoBrows(),
             mouth = if (body == MoBodyKind.Low) MoMouth.Smile(width = 10f, depth = 4f) else MoMouth.Grin(open = 0.7f),
-            leftArm = if (h < 0f) MoArm(Offset(40f, -30f - 6f * squeeze), bend = 0.5f) else MoArm.Hip,
-            rightArm = if (h > 0f) MoArm(Offset(40f, -30f - 6f * squeeze), bend = 0.5f) else MoArm.Hip,
+            leftArm = if (h < 0f) MoArm(Offset(40f, -30f - 6f * squeeze), bend = 0.35f) else MoArm.Hip,
+            rightArm = if (h > 0f) MoArm(Offset(40f, -30f - 6f * squeeze), bend = 0.35f) else MoArm.Hip,
             flare = 6f * squeeze,
             squash = idle.squash + 0.02f * squeeze,
         )
@@ -294,12 +295,14 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
         val grip = if (h < 0f) rig.leftHand else rig.rightHand
         val strands = strands(rig.mouth, grip, h)
         strand(strands[0], MoPropGreenDark, 4f)
-        clipPath(rig.body.outer.toPath()) { strands.drop(1).forEach { strand(it, MoPropGreenDark, 4f) } }
-        val plug = grip + Offset(0f, -12f)
+        clipPath(rig.skin) { strands.drop(1).forEach { strand(it, MoPropGreenDark, 4f) } }
+        // It stands out of his fist, prongs up.
+        val plug = grip + Offset(0f, -22f)
         for (dx in listOf(-4f, 4f)) {
             limb(plug + Offset(dx, -5f), plug + Offset(dx, -13f), MoPropSilver, 3.5f)
         }
         chunk(plug, 16f, 13f, MoPropGrey, MoPropGreyDark, corner = 3f, drop = 2f)
+        grip(rig, h)
         val litCount = if (rig.body.kind == MoBodyKind.Low) 1f else tail(v)
         for (index in 0 until BULBS) {
             val (bright, dark) = colours[index % colours.size]
@@ -328,6 +331,9 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
 private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festive) {
     private const val PERIOD = 5.2f
 
+    /** How far he stands aside, so that his arm has room between him and the box. */
+    private const val ASIDE = 22f
+
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
     private fun boxX(v: MoVariant) = CENTRE + side(v) * 120f
@@ -345,14 +351,16 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
         val c = cycle(t, PERIOD, offset = 0.3f)
         val peek = peek(t, v)
         val idle = moIdle(t)
-        val reach = MoArm(Offset(28f, 22f - 9f * peek), bend = 0.35f)
+        // By the near edge of the lid, and up with it.
+        val reach = MoArm(Offset(ASIDE + 7f - 5f * peek, 30f - 11f * peek), bend = 0.35f, hold = MoHold.Pinched)
         val pose = idle.copy(
+            offset = Offset(-s * ASIDE, 0f),
             leftArm = if (s < 0f) reach else MoArm.Down,
             rightArm = if (s > 0f) reach else MoArm.Down,
         )
         return when {
             // Innocence, the rest beat: he looks the other way and whistles, leaning off the box,
-            // with the mitten still resting on the lid. The free hand eases to his hip and back.
+            // with the mitten still on the lid. The free hand eases to his hip and back.
             c >= 0.56f && c < 0.9f -> {
                 val look = MoEye(gaze = Offset(-s * 0.8f, -0.5f), lidDrop = 0.35f)
                 val hip = ease((c - 0.56f) / 0.08f) * (1f - ease((c - 0.84f) / 0.06f))
@@ -400,7 +408,8 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
-        val x = boxX(v)
+        // The box stays where it is while he stands aside.
+        val x = boxX(v) + s * ASIDE
         val peek = peek(t, v)
         val (paper, paperDark, ribbon) = v.of(
             listOf(
@@ -433,6 +442,7 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
             oval(bow + Offset(8f, -2f), 10f, 7f, ribbon)
             drawCircle(ribbon, 5f, bow)
         }
+        grip(rig, s)
 
         val glint = v.of(listOf(MoPropGold, MoPropYellow, MoPropWhite), salt = 4)
         repeat(3) { index ->
@@ -505,7 +515,7 @@ private object SledHeadOn : MoAct(
             else -> MoEye()
         }
         // One mitten has the rope, the other is up in the wind: nobody rides like that who is afraid.
-        val rope = MoArm(Offset(20f, 4f), bend = 0.3f)
+        val rope = MoArm(Offset(30f, 2f), bend = 0.1f)
         val thrown = MoArm(Offset(27f, -58f + 5f * wave(t, 0.4f) - 10f * air), bend = 0.25f)
         val lean = tilt * PI.toFloat() / 180f
         // His feet lie on the seat, so the one downhill is lower by as much as the seat is.
@@ -629,7 +639,7 @@ private object SledHeadOn : MoAct(
         val turned = Offset(curl.x * cos(lean) - curl.y * sin(lean), curl.x * sin(lean) + curl.y * cos(lean))
         val nose = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE, FEET - height(t, v)) + turned, rig.body)
         curve(hand, Offset((hand.x + nose.x) / 2f - d * 6f, nose.y - 4f), nose, rope, 4.5f)
-        grippingMitten(rig, d)
+        grip(rig, d)
     }
 
     /** The top of the runner's curl, which is where the rope is tied. */

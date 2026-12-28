@@ -29,7 +29,7 @@ import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.track
@@ -99,7 +99,8 @@ private object DumbbellGoesUp : MoAct("doing_running_dumbbell_goes_up", MoOccasi
         val sec = seconds(t)
         val up = lifted(sec)
         val strain = straining(sec)
-        val lifting = MoArm(lerp(Offset(30f, 26f), Offset(28f, -64f), up), bend = 0.75f, inFront = true)
+        // Outward on the way, or halfway up his arm would be a stump with nothing round the bar.
+        val lifting = MoArm(lerp(Offset(30f, 36f), Offset(28f, -64f), up) + Offset(40f * up * (1f - up), 0f), bend = 0.1f + 0.65f * up * up)
         // He throws himself against the weight, and the heel on that side comes off the floor.
         val straining = MoLeg(roll = -24f * strain * (1f - up))
         val idle = moIdle(t)
@@ -125,7 +126,7 @@ private object DumbbellGoesUp : MoAct("doing_running_dumbbell_goes_up", MoOccasi
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
         dumbbell(if (s < 0f) rig.leftHand else rig.rightHand, v.of(DumbbellColours, salt = 2), double = v.chance(50, salt = 3))
-        grippingMitten(rig, s)
+        grip(rig, s)
         val fall = (seconds(t) - 3.3f) / 1.1f
         if (fall in 0f..1f) {
             // Down his brow on the free side, inside of the light mark on his flank, which would swallow it.
