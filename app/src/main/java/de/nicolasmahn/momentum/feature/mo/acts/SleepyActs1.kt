@@ -56,10 +56,11 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.grip
+import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -152,7 +153,7 @@ private object NoddingOff : MoAct("sleepy_nodding_off", MoOccasion.Sleepy) {
             rightArm = if (side > 0f) onCheek else MoArm.Down,
             legs = MoLegs(leg(-1f), leg(1f)),
             facing = LOOK_ROUND * check,
-            nod = CHIN_DOWN * nod,
+            nod = body.nodsDown(CHIN_DOWN, most = 16f) * nod,
             tilt = side * (2f + (FOOTING - 2f) * nod),
             sway = idle.sway + side * 28f * nod,
             flare = -14f * nod + 12f * jerk,

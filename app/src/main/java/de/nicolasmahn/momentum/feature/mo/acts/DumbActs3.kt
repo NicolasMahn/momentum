@@ -57,6 +57,7 @@ import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.quadTo
@@ -183,7 +184,7 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
             rightArm = if (side(v) > 0f) lead else MoArm.Down,
             legs = (if (side(v) < 0f) MoLegs(right = farFoot) else MoLegs(left = farFoot)).copy(turned = side(v) * 0.3f),
             facing = facing,
-            nod = mix(14f, 0f, glance),
+            nod = mix(body.nodsDown(14f), 0f, glance),
             hips = Offset(-side(v) * 12f * away, 0f),
             offset = Offset(-side(v) * LINE_ASIDE, 0f),
             tilt = -side(v) * 4f * away,

@@ -69,6 +69,7 @@ import de.nicolasmahn.momentum.feature.mo.likeness
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -229,7 +230,7 @@ private object HaulingTimeOver : MoAct("scared_holding_time_level", MoOccasion.S
             legs = MoLegs(turned = s * 0.3f),
             offset = Offset(-s * STANDS_ASIDE, 0f),
             facing = s * mix(37f, 12f, pleads),
-            nod = 12f * (1f - pleads),
+            nod = body.nodsDown(12f, most = 9f) * (1f - pleads),
             sway = idle.sway - s * 18f * hauling,
             squash = idle.squash - 0.05f * hauling,
             shake = wave(t, 0.07f) * dread * (1f - hauling),

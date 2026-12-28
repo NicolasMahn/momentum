@@ -76,6 +76,7 @@ import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -385,7 +386,7 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
             // Half turned to the box all along: the rest of him comes and goes, his feet do not.
             legs = MoLegs(turned = s * 0.3f),
             facing = facing,
-            nod = track(c, 0f to 10f, 0.15f to 20f, CAUGHT to 20f, 0.545f to 0f, WHISTLES to 0f, 0.7f to -10f, 0.89f to -10f, 1f to 10f),
+            nod = body.nodsDown(track(c, 0f to 10f, 0.15f to 20f, CAUGHT to 20f, 0.545f to 0f, WHISTLES to 0f, 0.7f to -10f, 0.89f to -10f, 1f to 10f), most = 9f),
             leftArm = if (s < 0f) reach else MoArm.Down,
             rightArm = if (s > 0f) reach else MoArm.Down,
         )

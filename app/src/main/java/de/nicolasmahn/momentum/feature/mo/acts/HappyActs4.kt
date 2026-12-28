@@ -69,6 +69,7 @@ import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
@@ -167,7 +168,7 @@ private object ToyTrainLap : MoAct("happy_toy_train_lap", MoOccasion.Happy, inte
             legs = MoLegs(MoLeg(lift = lift(shape.leftFootX)), MoLeg(lift = lift(shape.rightFootX)), turned = 0f),
             facing = facing,
             // Less where it passes his middle, or it steams into his mouth.
-            nod = mix(2f, 12f, abs(after)) * front,
+            nod = mix(2f, body.nodsDown(12f, most = 8f), abs(after)) * front,
         )
     }
 
@@ -790,7 +791,7 @@ private object ConfettiPopper : MoAct("happy_confetti_popper", MoOccasion.Happy)
         }
         val seconds = c * POP_SECONDS
         // The bang is for us. Then his face goes up after the confetti and down with it, and comes back for the next one.
-        val nod = track(c, 0.05f to 0f, 0.15f to -20f, 0.26f to -20f, 0.8f to 14f, 0.88f to 14f, 0.98f to 0f)
+        val nod = body.nodsDown(track(c, 0.05f to 0f, 0.15f to -20f, 0.26f to -20f, 0.8f to 14f, 0.88f to 14f, 0.98f to 0f), most = 7f)
         return moIdle(t, energy = 1.3f).let { idle ->
             idle.copy(
                 leftEye = eye,

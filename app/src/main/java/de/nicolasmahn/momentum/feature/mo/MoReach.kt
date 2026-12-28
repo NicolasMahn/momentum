@@ -63,6 +63,12 @@ internal fun MoBody.onHisCheek(side: Float, facing: Float, nod: Float = 0f): MoA
 }
 
 /**
+ * How far he nods to nod by [degrees]. On the low body it is no more than the [most] that keeps his mouth off the cold band at
+ * his base: about 6 for a wide mouth, 10 for gritted teeth and 16 for a small one.
+ */
+internal fun MoBodyKind.nodsDown(degrees: Float, most: Float = 6f): Float = if (this == MoBodyKind.Low) degrees.coerceAtMost(most) else degrees
+
+/**
  * Both feet on their toes by [amount], from 0 to 1. It goes with [MoPose.hips] that rise by
  * [ON_HIS_TOES] at 1: a stretch leaves him standing, and only a hop is an offset.
  */

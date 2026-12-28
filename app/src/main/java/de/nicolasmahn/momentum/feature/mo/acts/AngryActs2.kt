@@ -54,13 +54,14 @@ import de.nicolasmahn.momentum.feature.mo.flameJet
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
-import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.seen
+import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.stance
 import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -376,7 +377,7 @@ private object LiftOff : MoAct("angry_lift_off", MoOccasion.Angry, intensity = M
             flare = mix(mix(mix(10f, 20f, ease(span(c, 0.60f, 0.68f))), -6f, ease(span(c, 0.68f, 0.70f))), 10f, ease(span(c, 0.78f, 1f))),
             squash = idle.squash - 0.14f * plop,
             // He looks down at what is no longer under him, all the way to the floor.
-            nod = track(c, 0.48f to 0f, 0.55f to 25f, 0.67f to 25f, 0.72f to 12f, 0.80f to 0f),
+            nod = body.nodsDown(track(c, 0.48f to 0f, 0.55f to 25f, 0.67f to 25f, 0.72f to 12f, 0.80f to 0f), most = 12f),
             offset = Offset(wobble(c, v), -height(v) * risen(c)),
             shake = wave(t, 0.07f) * 2.5f * shaking,
             blinks = false,
@@ -586,7 +587,8 @@ private object PebbleComesBack : MoAct("angry_pebble_comes_back", MoOccasion.Ang
             ease(span(since, BUMP, BUMP + 0.12f)),
         )
         val facing = side * track(since, 0.05f to 28f, 0.4f to 42f, 1f to 42f, 1.4f to 12f, BUMP to 12f, BUMP + 0.25f to -28f)
-        val nod = track(since, 0.05f to 20f, 0.4f to 6f, 1f to 6f, 1.4f to 0f, BUMP to 0f, BUMP + 0.2f to 20f)
+        val down = body.nodsDown(20f, most = 10f)
+        val nod = track(since, 0.05f to down, 0.4f to 6f, 1f to 6f, 1.4f to 0f, BUMP to 0f, BUMP + 0.2f to down)
         val sulk = window(since, 1.1f, 1.4f, BUMP, BUMP + 0.08f)
         val eye = MoEye(lid = mix(0.8f, 1f, kick.outrage), lidDrop = 0.35f * sulk, iris = 0.56f, scale = 1f + 0.06f * kick.outrage, gaze = gaze)
         val idle = moIdle(t, energy = 1.2f)

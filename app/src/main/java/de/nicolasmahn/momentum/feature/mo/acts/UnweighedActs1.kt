@@ -45,6 +45,7 @@ import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.reachTo
@@ -308,7 +309,7 @@ private object DustSneeze : MoAct("unweighed_dust_sneeze", MoOccasion.Unweighed)
             legs = MoLeg(roll = -20f * inhale).both().copy(turned = s * 0.3f),
             offset = Offset(-s * ASIDE, 0f),
             facing = s * mix(mix(AT_US, AT_THE_SCALE, lean), SNEEZING, thrown),
-            nod = mix(mix(-4f - 18f * inhale, 10f, lean), 14f, thrown),
+            nod = body.nodsDown(mix(mix(-4f - 18f * inhale, 10f, lean), 14f, thrown), most = 8f),
             blinks = false,
         )
     }

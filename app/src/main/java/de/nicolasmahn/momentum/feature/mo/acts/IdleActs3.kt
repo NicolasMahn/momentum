@@ -65,6 +65,7 @@ import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -187,7 +188,7 @@ private object JackInTheBox : MoAct("idle_jack_in_the_box", MoOccasion.Idle) {
             tilt = s * (2f * laughing - 3f * ramp(p, 0f, 0.12f) * (1f - ramp(p, 0.5f, 0.85f))),
             flare = 10f * bump(p, 0.5f),
             facing = s * mix(AT_THE_BOX, AT_US, laughing),
-            nod = mix(13f, -6f, ramp(p, 0f, 0.12f) - ramp(p, 1.35f, 1.7f)),
+            nod = mix(body.nodsDown(13f, most = 8f), -6f, ramp(p, 0f, 0.12f) - ramp(p, 1.35f, 1.7f)),
         )
 
         // The hand at the box is the one behind him, so it is seen only where it is out past his side.

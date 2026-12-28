@@ -43,7 +43,6 @@ import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
-import de.nicolasmahn.momentum.feature.mo.MoBody
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -71,6 +70,7 @@ import de.nicolasmahn.momentum.feature.mo.likeness
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puffAway
@@ -102,9 +102,6 @@ private fun ramp(c: Float, from: Float, to: Float): Float = ease((c - from) / ma
 /** 1 inside [from]..[to] and 0 outside, with eased edges [edge] wide. */
 private fun during(c: Float, from: Float, to: Float, edge: Float = 0.04f): Float =
     ramp(c, from, from + edge) * (1f - ramp(c, to - edge, to))
-
-/** A nod of [degrees] down, or as far as the low body has room for before his mouth is on the cold band at his base. */
-private fun MoBody.nodsDown(degrees: Float): Float = if (kind == MoBodyKind.Low) degrees.coerceAtMost(6f) else degrees
 
 /** Hands on the hips. [MoArm.Hip] tucks the mitten inside his silhouette, where no pose can be read. */
 private val AKIMBO = MoArm(Offset(2f, 32f), bend = 0.9f)
@@ -180,7 +177,7 @@ private object IsThatLightForMe : MoAct("proud_is_that_light_for_me", MoOccasion
             // His feet step to the side, whatever he looks at.
             legs = if (way > 0f) MoLegs(following, leading, turned = 0f) else MoLegs(leading, following, turned = 0f),
             facing = facing,
-            nod = -25f * asksLamp + shape.nodsDown(18f) * asksPool - 10f * basks,
+            nod = -25f * asksLamp + body.nodsDown(18f) * asksPool - 10f * basks,
             tilt = way * 4f * leaning + 1.5f * bask * wave(t, 2.4f),
             squash = idle.squash + 0.015f * bask,
             offset = Offset(way * STEP * out, 0f),
@@ -347,7 +344,7 @@ private object CurtainCall : MoAct("proud_curtain_call", MoOccasion.Proud) {
         val shape = MoBodies.of(body)
         val house = house(t)
         val facing = 20f * house
-        val nod = shape.nodsDown(12f) * d
+        val nod = body.nodsDown(12f) * d
         val rightOpens = v.chance(50, salt = 6)
         val openSide = if (rightOpens) 1f else -1f
         // His mitten sinks with his mouth, or that goes under his arm.
@@ -606,7 +603,7 @@ private object EveryDayTicked : MoAct("proud_every_day_ticked", MoOccasion.Proud
             rightArm = hold.stayingPut(shape, 1f, facing),
             armsInFront = true,
             facing = facing,
-            nod = shape.nodsDown(9f) * counting,
+            nod = body.nodsDown(9f) * counting,
             tilt = 1.5f * wave(t, 3.2f),
             squash = idle.squash + 0.02f * showing,
             flare = 6f * showing,

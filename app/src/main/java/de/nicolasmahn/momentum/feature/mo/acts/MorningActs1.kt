@@ -64,6 +64,7 @@ import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -574,7 +575,7 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
             squash = wave(t, 3.2f) * 0.014f - 0.07f * effort,
             shake = wave(t, 0.07f) * 1.2f * effort,
             facing = 18f * lean,
-            nod = 20f * effort,
+            nod = body.nodsDown(20f, most = 9f) * effort,
             blinks = effort < 0.5f,
         )
     }
