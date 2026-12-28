@@ -329,12 +329,16 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
 
 // ------------------------------------------------------------------------------------------------
 
-/** A present is sitting right there: he lifts the lid a crack, goes starry, and whistles it off. */
+/** A present is sitting right there: he lifts the lid a crack, goes starry, sees us, and whistles it off. */
 private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festive) {
-    private const val PERIOD = 5.2f
+    private const val PERIOD = 5.6f
+
+    /** When the lid claps shut and he sees us, and when he has thought of whistling. */
+    private const val CAUGHT = 0.5f
+    private const val WHISTLES = 0.62f
 
     /** How far he stands aside, so that his arm has room between him and the box. */
-    private const val ASIDE = 22f
+    private const val ASIDE = 30f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -343,7 +347,7 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
     /** How far the lid is up: eased open, held, and clapped shut, so it is 0 at both ends of the loop. */
     private fun peek(t: Float, v: MoVariant): Float {
         val c = cycle(t, PERIOD, offset = 0.3f)
-        val open = ease((c - 0.15f) / 0.1f) * (1f - ease((c - 0.5f) / 0.05f))
+        val open = ease((c - 0.15f) / 0.1f) * (1f - ease((c - CAUGHT) / 0.05f))
         // A greedy day: the lid dips halfway and comes back up in the middle of the peek.
         return if (v.chance(30, salt = 5)) open * (1f - 0.5f * hump(c, 0.30f, 0.08f, 1f)) else open
     }
@@ -353,19 +357,29 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
         val c = cycle(t, PERIOD, offset = 0.3f)
         val peek = peek(t, v)
         val idle = moIdle(t)
+        val shape = MoBodies.of(body)
+        // Bent over the box, caught by us, turned away as if there were none, and drawn back to it.
+        val facing = s * track(c, CAUGHT to 45f, 0.545f to 0f, WHISTLES to 0f, 0.7f to -30f, 0.89f to -30f, 1f to 45f)
         // By the near edge of the lid, and up with it.
-        val reach = MoArm(Offset(ASIDE + 7f - 5f * peek, 30f - 11f * peek), bend = 0.35f, hold = MoHold.Pinched)
+        val lid = Offset(CENTRE + s * (shape.shoulderHalf + ASIDE + 7f - 5f * peek), shape.shoulderY + 30f - 11f * peek)
+        val reach = MoArm(shape.reachTo(lid, s, facing), bend = 0.35f, hold = MoHold.Pinched)
         val pose = idle.copy(
             offset = Offset(-s * ASIDE, 0f),
+            // Half turned to the box all along: the rest of him comes and goes, his feet do not.
+            legs = MoLegs(turned = s * 0.3f),
+            facing = facing,
+            nod = track(c, 0f to 10f, 0.15f to 20f, CAUGHT to 20f, 0.545f to 0f, WHISTLES to 0f, 0.7f to -10f, 0.89f to -10f, 1f to 10f),
             leftArm = if (s < 0f) reach else MoArm.Down,
             rightArm = if (s > 0f) reach else MoArm.Down,
         )
         return when {
             // Innocence, the rest beat: he looks the other way and whistles, leaning off the box,
             // with the mitten still on the lid. The free hand eases to his hip and back.
-            c >= 0.56f && c < 0.9f -> {
-                val look = MoEye(gaze = Offset(-s * 0.8f, -0.5f), lidDrop = 0.35f)
-                val hip = ease((c - 0.56f) / 0.08f) * (1f - ease((c - 0.84f) / 0.06f))
+            c >= WHISTLES -> {
+                // His eyes creep back before the rest of him does, already the temptation of the next round.
+                val back = ease((c - 0.81f) / 0.07f)
+                val look = MoEye(gaze = mix(Offset(-s * 0.8f, -0.5f), Offset(s * 0.9f, 0.5f), back), lidDrop = 0.35f * (1f - back))
+                val hip = ease((c - WHISTLES) / 0.08f) * (1f - ease((c - 0.84f) / 0.06f))
                 val free = MoArm(Offset(mix(4f, -6f, hip), mix(36f, 30f, hip)), bend = mix(0.1f, 0.75f, hip))
                 pose.copy(
                     leftEye = look,
@@ -373,20 +387,14 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
                     mouth = MoMouth.Whistle,
                     leftArm = if (s < 0f) pose.leftArm else free,
                     rightArm = if (s > 0f) pose.rightArm else free,
-                    sway = idle.sway - s * 4f,
+                    sway = idle.sway - s * 4f * hip,
                 )
             }
-            c >= 0.9f -> {
-                // The eyes creep back, which is already the temptation of the next round.
-                val back = ease((c - 0.9f) / 0.1f)
-                val look = MoEye(gaze = Offset(mix(-s * 0.8f, s * 0.9f, back), mix(-0.5f, 0.5f, back)), lidDrop = 0.35f * (1f - back))
-                pose.copy(leftEye = look, rightEye = look, mouth = MoMouth.Whistle)
-            }
-            c >= 0.5f -> pose.copy(
-                leftEye = MoEye(iris = 0.5f),
-                rightEye = MoEye(iris = 0.5f),
+            c >= CAUGHT -> pose.copy(
+                leftEye = MoEye(iris = 0.45f),
+                rightEye = MoEye(iris = 0.45f),
                 mouth = MoMouth.Flat(12f),
-                squash = idle.squash - 0.03f * sin((c - 0.5f) / 0.06f * PI.toFloat()),
+                squash = idle.squash - 0.03f * sin(((c - CAUGHT) / 0.06f).coerceAtMost(1f) * PI.toFloat()),
             )
             c >= 0.15f -> pose.copy(
                 leftEye = MoEye(shape = MoEyeShape.Star),
