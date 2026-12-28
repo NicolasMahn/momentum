@@ -75,8 +75,10 @@ import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.turnedBy
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -87,6 +89,7 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -123,31 +126,47 @@ private object ToyTrainLap : MoAct("happy_toy_train_lap", MoOccasion.Happy, inte
 
     private fun direction(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
 
-    // At t = 0 the engine has just passed the middle of the front, so the wagons behind it are centred.
-    private fun lap(t: Float, v: MoVariant): Float = PI.toFloat() / 2f + direction(v) * (0.35f + cycle(t, LAP_SECONDS) * TAU)
+    // At t = 0 the engine is well past the middle of the front, so the wagons behind it are centred and he has turned after it.
+    private fun lap(t: Float, v: MoVariant): Float = PI.toFloat() / 2f + direction(v) * (0.6f + cycle(t, LAP_SECONDS) * TAU)
 
     private fun onTrack(angle: Float) = track + Offset(cos(angle) * TRACK_RX, sin(angle) * TRACK_RY)
 
     /** How much of his attention the front of the lap has: 0 while the engine is behind him. */
     private fun inFront(angle: Float) = ease((sin(angle) + 0.25f) / 0.5f)
 
+    /**
+     * How far he is turned after the engine, from -1 left to 1 right. Once it is behind him he looks after it over his
+     * shoulder, and then swings round past us to where it will come out.
+     */
+    private fun after(angle: Float) = cos(angle).let { if (sin(angle) >= 0f) it else 2f * ease(0.5f + 0.8f * it) - 1f }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val angle = lap(t, v)
         val front = inFront(angle)
         val engineX = onTrack(angle).x
-        val look = Offset(cos(angle) * 0.95f, 0.3f + 0.45f * front)
+        val after = after(angle)
+        val facing = 40f * after
+        // Past us he is all smiles.
+        val glance = (1f - front) * ease(1f - 1.4f * abs(after))
+        val look = Offset(0.5f * after, 0.3f + 0.3f * front) * (1f - glance)
         val wavingRight = v.chance(50, salt = 4)
-        val waving = mix(MoArm.Down, MoArm(Offset(40f + 8f * wave(t, 0.35f), -40f), bend = 0.4f), front)
         val shape = MoBodies.of(body)
+        val side = if (wavingRight) 1f else -1f
+        val inTheAir = Offset(CENTRE + side * (shape.shoulderHalf + 40f + 8f * wave(t, 0.35f)), shape.shoulderY - 40f)
+        val waving = mix(MoArm.Down, MoArm(shape.reachTo(inTheAir, side, facing), bend = 0.4f), front)
         // A tiny courteous lift of each foot as the engine passes under it.
         fun lift(footX: Float) = 6f * front * ease(1f - abs(engineX - footX) / 44f)
         return moIdle(t).copy(
             leftEye = MoEye(gaze = look),
             rightEye = MoEye(gaze = look),
-            mouth = if (front > 0.3f) MoMouth.Grin(open = 0.3f + 0.4f * front) else MoMouth.Smile(),
+            brows = if (glance > 0f) MoBrows(MoBrowKind.Raised, lift = 4f * glance) else MoBrows(),
+            mouth = if (max(front, glance) > 0.3f) MoMouth.Grin(open = 0.3f + 0.4f * max(front, glance)) else MoMouth.Smile(),
             leftArm = if (wavingRight) MoArm.Hip else waving,
             rightArm = if (wavingRight) waving else MoArm.Hip,
-            legs = MoLegs(MoLeg(lift = lift(shape.leftFootX)), MoLeg(lift = lift(shape.rightFootX))),
+            // His feet stay where the engine comes past them: only the rest of him goes round. At 0 they would follow him.
+            legs = MoLegs(MoLeg(lift = lift(shape.leftFootX)), MoLeg(lift = lift(shape.rightFootX)), turned = 0.01f),
+            facing = facing,
+            nod = 12f * front,
         )
     }
 
@@ -384,7 +403,7 @@ private object AlmostCartwheel : MoAct("happy_almost_cartwheel", MoOccasion.Happ
 /** He warms a paper lantern in his mittens until it lifts off, and watches it join the others in the sky. */
 private object SkyLanterns : MoAct("happy_sky_lanterns", MoOccasion.Happy, intensity = MoIntensity.Mild) {
     private const val RELEASE_SECONDS = 5f
-    private const val WARMING = 0.6f
+    private const val WARMING = 0.5f
     private const val HANDOVER_Y = 320f
     private const val HANDOVER_X = 130f
     private const val SKY_TOP = 10f
@@ -446,26 +465,35 @@ private object SkyLanterns : MoAct("happy_sky_lanterns", MoOccasion.Happy, inten
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val (released, c) = clock(t, v)
         val drift = side(released + 1, v)
-        val away = ease((c - WARMING) / 0.28f) * (1f - ease((c - 0.93f) / 0.07f))
-        // The lantern is still below his eyes when the sky takes it over, so his gaze follows it there.
-        val look = mix(Offset(0f, 0.8f), Offset(drift * 0.95f, 0.25f), away)
+        val away = ease((c - WARMING) / 0.22f) * (1f - ease((c - 0.9f) / 0.1f))
+        // The lantern is still below his eyes when the sky takes it over. By then he looks up to the others it will join.
+        val up = ease((c - 0.62f) / 0.18f)
+        val look = mix(Offset(0f, 0.8f), Offset(drift * 0.5f, mix(0.4f, -0.5f, up)), away)
+        val facing = drift * 34f * away
         val open = during(c, WARMING, 0.98f, 0.1f)
         val size = mix(paperSize(c.coerceAtMost(WARMING)), paperSize(0f), ease((c - 0.9f) / 0.1f))
         val shape = MoBodies.of(body)
         val grip = paperWidth(v) * size / 2f + 7f - shape.shoulderHalf
-        val cupped = mix(MoArm(Offset(grip, launchHeight(shape.mouth) - shape.shoulderY), bend = 0.3f, hold = MoHold.Pinched), MoArm(Offset(-34f, 28f), bend = 0.3f), open)
+        fun cupped(side: Float): MoArm {
+            // Empty, they rest on his front, which has turned.
+            val resting = shape.seen(Offset(CENTRE + side * (shape.shoulderHalf - 34f), shape.shoulderY + 28f), half = 12f, facing).at
+            return mix(MoArm(Offset(grip, launchHeight(shape.mouth) - shape.shoulderY), bend = 0.3f, hold = MoHold.Pinched), MoArm(shape.reachTo(resting, side, facing), bend = 0.3f), open)
+        }
         return moIdle(t, energy = 0.7f).copy(
             leftEye = MoEye(gaze = look, iris = 0.8f),
             rightEye = MoEye(gaze = look, iris = 0.8f),
             brows = if (c in WARMING..0.9f) MoBrows(MoBrowKind.Raised, lift = 3f) else MoBrows(),
-            mouth = if (c in WARMING..0.76f) MoMouth.Oh(size = 6f) else MoMouth.Smile(width = 15f, depth = 12f),
-            leftArm = cupped,
-            rightArm = cupped,
+            mouth = if (c in WARMING..0.68f) MoMouth.Oh(size = 6f) else MoMouth.Smile(width = 15f, depth = 12f),
+            leftArm = cupped(-1f),
+            rightArm = cupped(1f),
             armsInFront = true,
+            facing = facing,
+            // His face comes up with the paper as it fills, goes on up after it, and sinks to the next one.
+            nod = mix(track(c, 0f to 17f, WARMING to 0f, 0.9f to 0f, 1f to 17f), -16f * up, away),
             flare = 8f * ease(c / WARMING) * (1f - ease((c - WARMING) / 0.08f)),
             // He rocks a little, but stands straight at the moment a lantern leaves him for the sky,
             // so it does not jump when the world takes it over.
-            tilt = 1.2f * sin((c - WARMING) * 5f * PI.toFloat()),
+            tilt = 1.2f * sin((c - WARMING) / (1f - WARMING) * TAU),
         )
     }
 
@@ -498,7 +526,7 @@ private object SkyLanterns : MoAct("happy_sky_lanterns", MoOccasion.Happy, inten
             // Out to the side first and then up, so it never crosses his eyes, arriving at the speed
             // the sky lanterns rise with.
             val r = (c - WARMING) / (1f - WARMING)
-            val startY = launchHeight(rig.mouth)
+            val startY = launchHeight(rig.body.mouth)
             val climb = max(startY - HANDOVER_Y, 1f)
             val skySpeed = (HANDOVER_Y - SKY_TOP) / (RELEASE_SECONDS * inTheSky(v))
             val slope = (skySpeed * RELEASE_SECONDS * (1f - WARMING) / climb).coerceIn(0f, 2f)
@@ -644,8 +672,11 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
     override val sparkles get() = false
 }
 
-/** He sits on a beach towel with his eyes shut, soaking up the sun, and now and then his tip reaches for it. */
+/** He sits on a beach towel with his eyes shut and his face held up into the sun, and now and then his tip reaches for it. */
 private object Sunbathing : MoAct("happy_sunbathing", MoOccasion.Happy, intensity = MoIntensity.Mild) {
+    /** How far he is turned to the sun: as far as he gets while his feet stay out in front of him. */
+    private const val FACING = 30f
+
     private fun sunSide(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
     private fun bask(t: Float, v: MoVariant) = cycle(t, v.between(6f, 9f, salt = 4), offset = 0.2f)
@@ -662,17 +693,24 @@ private object Sunbathing : MoAct("happy_sunbathing", MoOccasion.Happy, intensit
         val peek = ease((reach - 0.15f) / 0.85f)
         val peeking = if (reach > 0.15f) MoEye(gaze = Offset(s * 0.9f, -0.55f), lidDrop = 1f - 0.7f * peek) else MoEye(shape = MoEyeShape.Shut)
         val shut = MoEye(shape = MoEyeShape.Shut)
-        // Mittens folded on his belly, rising and falling with it.
-        val folded = MoArm(Offset(-72f, 22f - 3f * wave(t, 3.4f)), bend = 0.35f, thumb = 0f)
+        val facing = s * FACING
+        val figure = MoBodies.of(body)
+        // Mittens folded on his belly, rising and falling with it. They do not go round as far as his face: his near arm would not reach.
+        fun folded(side: Float): MoArm {
+            val belly = figure.seen(Offset(CENTRE + side * 20f, figure.shoulderY + 22f - 3f * wave(t, 3.4f)), half = 12f, 0.5f * facing).at
+            return MoArm(figure.reachTo(belly, side, facing), bend = 0.35f, thumb = 0f)
+        }
         return moIdle(t, energy = 0.5f).let { idle ->
             idle.copy(
                 leftEye = if (s < 0f) peeking else shut,
                 rightEye = if (s < 0f) shut else peeking,
                 mouth = if (sigh(c) > 0.2f) MoMouth.Oh(size = 5f) else MoMouth.Smile(width = 16f + 4f * reach, depth = 13f + 3f * reach),
-                leftArm = folded,
-                rightArm = folded,
+                leftArm = folded(-1f),
+                rightArm = folded(1f),
                 armsInFront = true,
                 legs = MoLegs(sitting = true),
+                facing = facing,
+                nod = -20f - 4f * reach,
                 // Up onto the towel.
                 offset = Offset(0f, -4f),
                 sway = idle.sway + s * 14f * reach,
@@ -714,8 +752,8 @@ private object Sunbathing : MoAct("happy_sunbathing", MoOccasion.Happy, intensit
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val away = -sunSide(v)
-        puffAway(rig.mouth + Offset(away * 20f, 0f), rig.mouth + Offset(away * 62f, -18f), breathOut(bask(t, v)), size = 9f)
+        val s = sunSide(v)
+        puffAway(rig.mouth + Offset(s * 12f, 6f), rig.mouth + Offset(s * 78f, 10f), breathOut(bask(t, v)), size = 9f)
     }
 
     override val ownsTheFloor get() = true
@@ -749,6 +787,8 @@ private object ConfettiPopper : MoAct("happy_confetti_popper", MoOccasion.Happy)
             MoEye(iris = 0.8f, gaze = mix(Offset(-s * 0.3f, -0.9f), Offset(0f, 0.4f), fall))
         }
         val seconds = c * POP_SECONDS
+        // The bang is for us. Then his face goes up after the confetti and down with it, and comes back for the next one.
+        val nod = track(c, 0.05f to 0f, 0.15f to -20f, 0.26f to -20f, 0.8f to 14f, 0.88f to 14f, 0.98f to 0f)
         return moIdle(t, energy = 1.3f).let { idle ->
             idle.copy(
                 leftEye = eye,
@@ -762,6 +802,7 @@ private object ConfettiPopper : MoAct("happy_confetti_popper", MoOccasion.Happy)
                 tilt = -s * 2f,
                 legs = MoLeg(roll = -22f * kick).both(),
                 offset = Offset(0f, -8f * kick),
+                nod = nod,
             )
         }
     }
@@ -809,7 +850,7 @@ private object ConfettiPopper : MoAct("happy_confetti_popper", MoOccasion.Happy)
             val fallsBehind = index % 3 == 0
             if (fallsBehind != behindHim) continue
             // Up and inward in a fan, never far outward, where the edge of the picture is.
-            val degrees = mix(-75f, 12f, scatter(index, 1))
+            val degrees = mix(-62f, 12f, scatter(index, 1))
             val angle = degrees / 180f * PI.toFloat()
             val height = mix(70f, 190f, scatter(index, 2))
             val burst = 1f - (1f - min(c / 0.16f, 1f)).let { it * it }
@@ -828,10 +869,10 @@ private object ConfettiPopper : MoAct("happy_confetti_popper", MoOccasion.Happy)
                 fallsBehind -> CENTRE + mix(-80f, 80f, scatter(index, 5))
                 else -> CENTRE + (if (index % 2 == 0) s else -s) * mix(94f, 150f, scatter(index, 5))
             }
-            // Most of the way out while it is still above his eyes.
+            // Most of the way out while it is still above his eyes, and he holds his face up to it.
             val still = 1f - inTheAir / max(landing, 0.01f)
             val at = Offset(
-                (mix(end, peak.x, still * still * still) + flutter).coerceIn(-38f, 268f),
+                (mix(end, peak.x, still.pow(5)) + flutter).coerceIn(-38f, 268f),
                 min(peak.y + falling * speed, floor),
             )
             val colour = palette[(first + index % 4) % palette.size].copy(alpha = 1f - ease((c - 0.88f) / 0.12f))

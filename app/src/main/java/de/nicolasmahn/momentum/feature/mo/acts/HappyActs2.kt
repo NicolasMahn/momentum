@@ -41,6 +41,7 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
+import de.nicolasmahn.momentum.feature.mo.MoBody
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -88,7 +89,11 @@ import kotlin.math.sqrt
 
 private const val TURN = 2f * PI.toFloat()
 
-/** A finished day: he holds a pinwheel up beside his tip, and his own warm air keeps it turning. */
+/** The reach of a hand that stays where [reach] has it on a Mo who looks at the viewer, while the shoulder goes round with him. */
+private fun MoBody.still(reach: Offset, side: Float, facing: Float): Offset =
+    reachTo(Offset(CENTRE + side * (shoulderHalf + reach.x), shoulderY + reach.y), side, facing)
+
+/** A finished day: he holds a pinwheel up beside his tip and looks up at it, his own warm air keeps it turning, and when it whirls he grins at us. */
 private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy, intensity = MoIntensity.Mild) {
     private const val BREATH = 4.2f
     private const val LAZY = 1.6f
@@ -111,8 +116,11 @@ private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy,
         val b = boost(t)
         val side = side(v)
         val idle = moIdle(t)
-        val holding = MoArm(Offset(34f, -30f), bend = 0.15f)
-        val look = MoEye(gaze = Offset(side * 0.8f, -0.7f), scale = 1f + 0.06f * b)
+        // He admires it, and turns to us when it goes fastest: that was him.
+        val proud = ease((b - 0.2f) / 0.5f)
+        val facing = side * mix(38f, 10f, proud)
+        val holding = MoArm(MoBodies.of(body).still(Offset(34f, -30f), side, facing), bend = 0.15f)
+        val look = MoEye(gaze = Offset(side * 0.5f, -0.6f) * (1f - proud), scale = 1f + 0.06f * b)
         return idle.copy(
             leftEye = look,
             rightEye = look,
@@ -120,6 +128,9 @@ private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy,
             mouth = if (b > 0.5f) MoMouth.Grin(open = 0.6f) else MoMouth.Smile(),
             leftArm = if (side < 0f) holding else MoArm.Hip,
             rightArm = if (side > 0f) holding else MoArm.Hip,
+            legs = MoLegs(turned = side * 0.3f),
+            facing = facing,
+            nod = mix(-18f, 0f, proud),
             flare = 14f * b,
             squash = idle.squash + 0.025f * b,
             // He leans back from the wheel as he swells, which also keeps it inside the picture.
@@ -249,7 +260,12 @@ private object SparklerDrawing : MoAct("happy_sparkler_drawing", MoOccasion.Happ
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
 
-    private fun turn(t: Float, v: MoVariant) = cycle(t, v.between(2.8f, 3.8f, salt = 4)) * TURN
+    private fun round(v: MoVariant) = v.between(2.8f, 3.8f, salt = 4)
+
+    private fun turn(t: Float, v: MoVariant) = cycle(t, round(v)) * TURN
+
+    /** From 0, his eyes on the light, to 1, his face to us: as every second figure closes, to see that we have seen it. */
+    private fun glance(t: Float, v: MoVariant) = track(cycle(t, 2f * round(v)) * 2f, 0.78f to 0f, 0.88f to 1f, 1.02f to 1f, 1.13f to 0f)
 
     /** The figure as one smooth closed stroke, from -1 to 1 on both axes: a heart, a star or a flower. */
     private fun figure(u: Float, v: MoVariant): Offset = when (v.pick(3, salt = 1)) {
@@ -276,15 +292,21 @@ private object SparklerDrawing : MoAct("happy_sparkler_drawing", MoOccasion.Happ
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val at = figure(turn(t, v), v)
         val side = side(v)
-        val wand = MoArm(Offset(30f + 14f * at.x, -58f + 16f * at.y), bend = 0.3f)
-        val free = MoArm(Offset(43f, -2f - 6f * at.x), bend = 0.1f)
-        val look = MoEye(gaze = Offset(side * (0.6f + 0.3f * at.x), -0.7f + 0.3f * at.y))
+        val glance = glance(t, v)
+        val facing = side * mix(38f, 10f, glance)
+        val figure = MoBodies.of(body)
+        val wand = MoArm(figure.still(Offset(30f + 14f * at.x, -58f + 16f * at.y), side, facing), bend = 0.3f)
+        val free = MoArm(figure.still(Offset(36f, 8f - 6f * at.x), -side, facing), bend = 0.2f)
+        val look = MoEye(gaze = Offset(side * (0.4f + 0.3f * at.x), -0.6f + 0.3f * at.y) * (1f - glance))
         return moIdle(t, energy = 1.2f).copy(
             leftEye = look,
             rightEye = look,
             mouth = MoMouth.Grin(open = 0.75f),
             leftArm = if (side < 0f) wand else free,
             rightArm = if (side > 0f) wand else free,
+            legs = MoLegs(turned = side * 0.3f),
+            facing = facing,
+            nod = mix(-18f + 5f * at.y, 0f, glance),
             tilt = side * 3f * at.x,
         )
     }
@@ -480,18 +502,22 @@ private object MirrorBall : MoAct("happy_mirror_ball", MoOccasion.Happy) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val beat = beat(v)
         val right = (pointing(t, v) + 1f) / 2f
-        val point = MoArm(Offset(44f, -58f), bend = 0.15f)
+        // His face snaps after his arm.
+        val facing = 30f * pointing(t - 0.06f, v)
+        fun arm(side: Float, up: Float) = mix(MoArm.Hip, MoArm(MoBodies.of(body).still(Offset(44f, -58f), side, facing), bend = 0.15f), up)
         val idle = moIdle(t, energy = 1.4f)
         val joy = MoEye(shape = MoEyeShape.Happy)
         return idle.copy(
             leftEye = joy,
             rightEye = joy,
             mouth = MoMouth.Grin(open = 0.8f),
-            leftArm = mix(MoArm.Hip, point, 1f - right),
-            rightArm = mix(MoArm.Hip, point, right),
+            leftArm = arm(-1f, 1f - right),
+            rightArm = arm(1f, right),
             // His weight is under the pointing arm. The other foot is out to the side on its toes.
             legs = MoLegs(MoLeg(swing = 10f * right, roll = -26f * right), MoLeg(swing = 10f * (1f - right), roll = -26f * (1f - right))),
             hips = Offset(7f * pointing(t, v), 0f),
+            facing = facing,
+            nod = -12f,
             // The tip snaps over a moment after the body.
             sway = idle.sway + 12f * pointing(t - 0.1f, v),
             tilt = -5f * pointing(t, v),
