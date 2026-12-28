@@ -56,17 +56,23 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.swung
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
+import de.nicolasmahn.momentum.feature.mo.track
+import de.nicolasmahn.momentum.feature.mo.turnedBy
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 /*
@@ -455,8 +461,8 @@ private object SpiderDropsIn : MoAct("spooky_spider_drops_in", MoOccasion.Spooky
 }
 
 /**
- * His first ride on a broom: sat across the stick a hand's width off the floor, feet dangling, both
- * mittens on it, and a grin that turns to gritted teeth whenever it dips.
+ * His first ride on a broom: astride the stick a hand's width off the floor, feet dangling, both
+ * mittens on it before him. He has just let go with one of them to wave at us when it dips and his teeth grit.
  */
 private object LearnersBroom : MoAct(
     "spooky_learners_broom",
@@ -467,8 +473,16 @@ private object LearnersBroom : MoAct(
     private const val STICK_Y = 387f
     private const val NOSE_UP = 5f
 
-    /** Where his mittens hold it, out from his middle: past his silhouette, or there is no grip to see. */
-    private const val GRIP_X = 106f
+    /** Where his mittens hold it, ahead of his middle: past his silhouette, or there is no grip to see. */
+    private const val NEAR_GRIP = 52f
+    private const val FAR_GRIP = 106f
+
+    /** How far he leans into the ride, in degrees, which is what brings the near mitten to the stick. */
+    private const val LEAN = 7f
+
+    /** How long a dip takes, in seconds, and how long before the next one he turns to us. */
+    private const val DIP = 0.7f
+    private const val PROUD = 1.3f
 
     /** Where he is and how he lies in the air, which the broom under him shares. */
     private class Flight(val at: Offset, val tilt: Float)
@@ -477,8 +491,18 @@ private object LearnersBroom : MoAct(
 
     private fun hover(v: MoVariant) = v.between(24f, 36f, salt = 3)
 
-    private fun dip(t: Float, v: MoVariant) =
-        twitch(t, v.of(listOf(3.9f, 4.8f, 5.7f), salt = 4), beat = 0.7f, offset = 0.5f)
+    /** From one dip to the next, in seconds. */
+    private fun period(v: MoVariant) = v.of(listOf(3.9f, 4.8f, 5.7f), salt = 4)
+
+    private fun sinceDip(t: Float, v: MoVariant) = cycle(t, period(v), offset = 0.5f) * period(v)
+
+    private fun dip(t: Float, v: MoVariant) = twitch(t, period(v), beat = DIP, offset = 0.5f)
+
+    /** From 0, his eyes on the way and both mittens on the stick, to 1, his face to us and one of them in the air. The dip snaps him back. */
+    private fun glance(t: Float, v: MoVariant): Float {
+        val turnsAt = period(v) - PROUD
+        return track(sinceDip(t, v), 0f to 1f, 0.2f to 0f, turnsAt to 0f, turnsAt + 0.3f to 1f)
+    }
 
     private fun flight(t: Float, v: MoVariant): Flight {
         val hover = hover(v)
@@ -491,35 +515,52 @@ private object LearnersBroom : MoAct(
         )
     }
 
+    /** Where in the air the stick is, so far [ahead] of his middle. */
+    private fun stick(ahead: Float, flight: Flight, v: MoVariant): Offset {
+        val up = ahead * sin(NOSE_UP * PI.toFloat() / 180f)
+        return Offset(CENTRE, FEET) + Offset(-bristleSide(v) * ahead, STICK_Y - up - FEET).turnedBy(flight.tilt) + flight.at
+    }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val b = bristleSide(v)
         val dip = dip(t, v)
         val flight = flight(t, v)
         val shape = MoBodies.of(body)
         val idle = moIdle(t, energy = 1.3f)
-        val lookDown = twitch(t, 2.4f, beat = 0.5f, offset = 0.3f)
-        val nose = GRIP_X * sin(NOSE_UP * PI.toFloat() / 180f)
-        fun grip(side: Float) = MoArm(Offset(GRIP_X - shape.shoulderHalf, STICK_Y - 1f + side * b * nose - shape.shoulderY), bend = 0.25f)
-        val eye = MoEye(gaze = Offset(0f, 0.85f * lookDown), iris = 0.76f - 0.26f * dip, scale = 1f + 0.05f * dip)
-        return idle.copy(
+        // How far down is it, really?
+        val lookDown = track(sinceDip(t, v), 1f to 0f, 1.25f to 1f, 1.5f to 1f, 1.75f to 0f)
+        val glance = glance(t, v)
+        val facing = -b * mix(50f, 15f, glance)
+        val eye = MoEye(
+            gaze = Offset(-b * 0.5f * (1f - glance), 0.7f * lookDown + 0.4f * dip),
+            iris = 0.76f - 0.26f * dip,
+            scale = 1f + 0.05f * dip,
+        )
+        val flying = idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Raised, lift = 2f + 5f * dip),
             mouth = if (dip > 0.35f) MoMouth.Gritted else MoMouth.Grin(open = 0.8f),
-            leftArm = grip(-1f),
-            rightArm = grip(1f),
-            // His feet hang over the front of the stick, toes down, and trail behind the ride. Near the
-            // floor he pulls them up.
+            // His feet hang down on either side of the stick, toes down, and trail behind the ride. Near
+            // the floor he pulls them up.
             legs = MoLegs(
-                MoLeg(lift = 8f * dip, swing = -b * 5f + 4f * wave(t, 0.9f), roll = -18f),
-                MoLeg(lift = 8f * dip, swing = b * 5f + 4f * wave(t + 0.45f, 0.9f), roll = -18f),
+                MoLeg(lift = 8f * dip, swing = -b * 9f + 4f * wave(t, 0.9f), roll = -18f),
+                MoLeg(lift = 8f * dip, swing = b * 9f + 4f * wave(t + 0.45f, 0.9f), roll = -18f),
+                turned = -b,
             ),
-            tilt = flight.tilt,
+            facing = facing,
+            nod = 7f * max(lookDown, dip),
+            tilt = flight.tilt - b * LEAN,
             offset = flight.at,
             sway = idle.sway + b * 20f,
             flare = 10f * dip,
             squash = 0f,
         )
+        fun holding(side: Float, ahead: Float) = MoArm(flying.reachTo(stick(ahead, flight, v), side, shape), bend = 0.3f)
+        val waving = MoArm(shape.reachTo(Offset(CENTRE + b * (112f + 7f * wave(t, 0.45f)), shape.shoulderY - 66f), b, facing), bend = 0.25f)
+        val near = swung(holding(b, NEAR_GRIP), waving, glance)
+        val far = holding(-b, FAR_GRIP)
+        return flying.copy(leftArm = if (b < 0f) near else far, rightArm = if (b < 0f) far else near)
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) {
@@ -565,11 +606,6 @@ private object LearnersBroom : MoAct(
                 sparkle(Offset(CENTRE + 124f + 20f * fall, y + 26f + fall * 22f), 9f * (1f - fall), 1f, MoPropGold)
             }
         }
-    }
-
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        grip(rig, -1f)
-        grip(rig, 1f)
     }
 
     override val ownsTheFloor get() = true
