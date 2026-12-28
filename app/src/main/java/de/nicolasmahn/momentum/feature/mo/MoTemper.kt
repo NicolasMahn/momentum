@@ -86,13 +86,13 @@ private fun MoTemper.dyingDown(): MoTemper = copy(
 
 /**
  * This temper with his tall flame flopped over, all the way at a [far] of 1, to the right at a [side] of 1 and to the left at -1.
- * The small flames make way, so that one sees what his tip does.
+ * The small flames are out of its way before it comes down on them.
  */
 internal fun MoTemper.flopped(far: Float, side: Float = 1f): MoTemper {
     val over = far.coerceIn(0f, 1f)
     return copy(
         flop = side * over, hang = mix(hang, 0f, over), tall = mix(tall, 1f, over), plump = mix(plump, 1f, over),
-        tongues = mix(tongues, 0f, over), swing = mix(swing, 0.4f, over),
+        tongues = mix(tongues, 0f, ease(over / 0.6f)), swing = mix(swing, 0.4f, over),
     )
 }
 

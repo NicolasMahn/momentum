@@ -108,8 +108,8 @@ private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doi
         val hand = atTheCorner(p)
         val back = ease((phase(t) - 0.64f) / 0.32f)
         val next = atTheCorner(0f)
-        // Back through the air over the book, so that his arm does not wipe across the picture.
-        val reach = hand + (next - hand) * back - Offset(0f, 26f * back * (1f - back) * 4f)
+        // Back along the upper edge of the book: up in the air a hand that holds nothing is a knob.
+        val reach = hand + (next - hand) * back
         return moIdle(t, 0.7f).copy(
             offset = Offset(-STAND_ASIDE, 0f),
             squash = 0f,

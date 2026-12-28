@@ -43,7 +43,7 @@ internal class MoLight private constructor(kind: MoBodyKind, val palette: MoPale
     private val coldFeet = palette.feet != palette.limb
 
     // Once he dies down, his base has gone cold, and so has the end of his flame, where it hangs over. Burnt out he has one colour.
-    private val ash = if (coldFeet || kind == MoBodyKind.Droplet) stone(palette.ledge) else null
+    private val ash = if (coldFeet || kind == MoBodyKind.Droplet) stone(palette.feet) else null
     private val base = flames.first().low.let { ball ->
         val round = Rect(Offset(CENTRE, FEET - ball.z), ball.r)
         val from = asin(BURNT / 2f / ball.r) * 180f / PI.toFloat()
@@ -99,12 +99,12 @@ internal class MoLight private constructor(kind: MoBodyKind, val palette: MoPale
         MoBodyKind.Droplet, MoBodyKind.Husk -> listOf(Offset(-0.80f, 146f), Offset(-0.76f, 166f), Offset(-0.60f, 180f))
     }
 
-    /** The white strokes. They lie on his skin, so they go round with him and grow thin towards his edge. */
+    /** The white strokes. They lie on his skin, so they go round with him, and grow thin and faint towards his edge. */
     fun DrawScope.glosses(burning: MoFlames, turn: Float) {
         fun seen(spot: Offset) = Offset(CENTRE + flames[0].halfWidthAt(spot.y) * sin(spot.x + turn), FEET - spot.y)
         val broad = cos(gloss[1].x + turn)
         val shine = palette.gloss.copy(alpha = if (flames.size > 1) 0.88f else 0.6f)
-        if (broad > HAIRLINE) curve(seen(gloss[0]), seen(gloss[1]), seen(gloss[2]), shine, 10f * broad.coerceAtMost(0.8f))
+        if (broad > HAIRLINE) curve(seen(gloss[0]), seen(gloss[1]), seen(gloss[2]), shine.faint(broad), 10f * broad.coerceAtMost(0.8f))
 
         if (!burns) return
         // The upper one rides on the left of his tall flame, wherever that swings.
@@ -114,7 +114,7 @@ internal class MoLight private constructor(kind: MoBodyKind, val palette: MoPale
             val r = burning.crest[3 * ball + 2] - 0.5f
             return Offset(burning.crest[3 * ball] + r * cos(round), burning.crest[3 * ball + 1] - 0.25f * r)
         }
-        if (narrow > HAIRLINE) curve(onCrest(3), onCrest(4), onCrest(6), palette.gloss, 8.8f * narrow)
+        if (narrow > HAIRLINE) curve(onCrest(3), onCrest(4), onCrest(6), palette.gloss.faint(narrow), 8.8f * narrow)
     }
 
     /** His arms and mittens, and his legs and feet. Cold feet are stone and have no heat in them. */
@@ -144,8 +144,8 @@ internal class MoLight private constructor(kind: MoBodyKind, val palette: MoPale
         /** How high his burnt base reaches at its middle. */
         private const val BURNT = 12f
 
-        /** So far round his side a white stroke is a scratch on him and no light any more. */
-        private const val HAIRLINE = 0.25f
+        /** So far round his side a white stroke is gone. */
+        const val HAIRLINE = 0.25f
     }
 }
 
@@ -241,6 +241,9 @@ internal class Rounded(val edge: Color, private val colour: Color, private val b
 /** The light on a ball of radius 1, from its brightest spot to where it turns away. */
 internal fun ballLight(bright: Color, colour: Color, edge: Color): Brush =
     Brush.radialGradient(0f to bright, 0.5f to colour, 1f to edge, center = Offset(-0.25f, -0.4f), radius = 1.5f)
+
+/** A white stroke fades as it goes round his side, before it is a scratch on him. */
+private fun Color.faint(broad: Float) = copy(alpha = alpha * ease((broad - MoLight.HAIRLINE) / 0.3f))
 
 private fun Color.dimmed() = copy(red = red * 0.55f, green = green * 0.55f, blue = blue * 0.55f)
 

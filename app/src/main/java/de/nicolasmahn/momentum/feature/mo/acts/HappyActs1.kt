@@ -619,7 +619,7 @@ private object BalloonLift : MoAct("happy_balloon_lift", MoOccasion.Happy, inten
         // He looks down at the gap for the first half, then up at the viewer, and back down.
         val down = 1f - span(glance, 0.50f, 0.58f) + span(glance, 0.95f, 1f)
         val eye = MoEye(gaze = Offset(0f, 0.95f * down))
-        val balance = MoArm(Offset(46f, 6f + 6f * wave(t, 1.6f)), bend = 0.2f)
+        val balance = MoArm(Offset(43f, 6f + 6f * wave(t, 1.6f)), bend = 0.2f)
         val paddle = wave(t, 0.7f)
         val idle = moIdle(t)
         return idle.copy(

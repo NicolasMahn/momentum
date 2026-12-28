@@ -585,7 +585,7 @@ private object BedBlanketHeldOpen : MoAct("sleepy_bed_blanket_held_open", MoOcca
 
     private fun holdingHand(t: Float, v: MoVariant): Offset {
         val p = progress(t, v)
-        return Offset(CENTRE - side(v) * 91f, 301f + 14f * yawn(p) + 4f * wave(t, 0.18f) * shake(p))
+        return Offset(CENTRE - side(v) * 110f, 297f + 14f * yawn(p) + 4f * wave(t, 0.18f) * shake(p))
     }
 
     private fun pattingHand(t: Float, v: MoVariant) =

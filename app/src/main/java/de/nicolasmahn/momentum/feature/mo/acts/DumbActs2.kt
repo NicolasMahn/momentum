@@ -51,6 +51,7 @@ import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -130,6 +131,8 @@ private object NearlyAnIdea : MoAct("dumb_nearly_an_idea", MoOccasion.Dumb, inte
             // Hope has him up on his toes, and he comes down with it.
             legs = onHisToes(hope),
             hips = Offset(side(v) * 3f * hope, -8f * hope),
+            // Small flames that stay below the bulb.
+            temper = MoTempers.Calm.copy(lick = 0.7f),
         )
     }
 
@@ -181,7 +184,7 @@ private object OneBigEye : MoAct("dumb_one_big_eye", MoOccasion.Dumb, intensity 
         val eye = Offset(if (side > 0f) b.rightEyeX else b.leftEyeX, b.eyeY)
         val hand = eye + handle(side) * (b.eyeRadius * scale + 58f)
         val shoulder = Offset(CENTRE + side * b.shoulderHalf, b.shoulderY)
-        val glassArm = MoArm(Offset(side * (hand.x - shoulder.x), hand.y - shoulder.y), bend = 0.5f)
+        val glassArm = MoArm(Offset(side * (hand.x - shoulder.x), hand.y - shoulder.y), bend = 0.5f, inFront = false)
         return moIdle(t, energy = 0.7f).copy(
             leftEye = if (side < 0f) big else small,
             rightEye = if (side > 0f) big else small,

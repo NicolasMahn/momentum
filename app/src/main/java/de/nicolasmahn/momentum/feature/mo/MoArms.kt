@@ -124,6 +124,8 @@ private class ArmShape(body: MoBody, arm: MoArm, side: Float) {
 
     // How far his thumb is out. On an arm that hangs it rests on his palm.
     private val spread: Float
+    private val fist: Float
+    private val raised: Float
     private val spots = Array(BOW + 1) { Offset.Zero }
 
     /** The last spot well behind his mitten. What is drawn from here on is his hand, however he bends the arm. */
@@ -134,7 +136,10 @@ private class ArmShape(body: MoBody, arm: MoArm, side: Float) {
     private val cuff: Offset
 
     /** The middle of the end of his mitten. */
-    private val fingers get() = hand + ahead * (FINGERS * palm)
+    private val fingers get() = hand + ahead * ((FINGERS - 3f * fist) * palm)
+
+    /** How large his palm is. */
+    private val broad get() = MITTEN + 1.6f * raised + 2f * fist
 
     init {
         val from = shoulder(body, side)
@@ -154,14 +159,19 @@ private class ArmShape(body: MoBody, arm: MoArm, side: Float) {
         wrist = spot
         cuff = hand - ahead * CUFF
 
-        // His thumb points to his body, and on a level arm up.
+        // His thumb points to his body, and on a level arm up. A hand he raises before himself shows its back, so there it
+        // points away from him.
         val up = -ahead.y
-        val to = Offset(-side * abs(up), -1.3f * (1f - abs(up)))
+        val away = if (up > 0f) 2f * ease((-side * ahead.x - 0.2f) / 0.3f) - 1f else -1f
+        val to = Offset(side * away * abs(up), -1.3f * (1f - abs(up)))
         val across = to - ahead * (to.x * ahead.x + to.y * ahead.y)
         // Where it changes to his other side it goes through his palm and does not jump.
         aside = across / across.getDistance().coerceAtLeast(0.7f)
-        // A hand he flexes with is a fist.
-        spread = arm.thumb * (0.55f + 0.45f * ((up + 0.9f) / 1.2f).coerceIn(0f, 1f)) * (1f - 0.8f * corner)
+        // A hand he flexes with beside himself is a fist.
+        fist = corner * ease(arm.reach.x / 20f)
+        spread = arm.thumb * (0.55f + 0.45f * ((up + 0.9f) / 1.2f).coerceIn(0f, 1f)) * (1f - 0.8f * fist)
+        // A raised arm has his own flames behind it, in its own colour, so there its hand has to stand out by its shape.
+        raised = ease((up + 0.2f) / 0.6f)
     }
 
     fun outline(inset: Float, thumb: Boolean, from: Int = 0) = Path().apply {
@@ -178,8 +188,8 @@ private class ArmShape(body: MoBody, arm: MoArm, side: Float) {
     private fun Path.handOver(inset: Float, thumb: Boolean) {
         // The fingers that lie over an edge are drawn there, and are not behind it as well.
         if (isOver) return
-        skinOver(hand, 12f - inset, hand + ahead * (2f * palm), MITTEN - inset)
-        skinOver(hand + ahead * (2f * palm), MITTEN - inset, fingers, FINGERTIPS - inset)
+        skinOver(hand, 12f - inset, hand + ahead * (2f * palm), broad - inset)
+        skinOver(hand + ahead * (2f * palm), broad - inset, fingers, FINGERTIPS + (broad - MITTEN) - inset)
         if (thumb) skinOver(hand - ahead * 3.5f + aside * (6f * spread), 6.2f - inset, hand + ahead * (5.5f - 3f * min(spread, 1f)) + aside * (15f * spread), (4.9f - inset).coerceAtLeast(0.6f))
     }
 
@@ -205,7 +215,9 @@ private class ArmShape(body: MoBody, arm: MoArm, side: Float) {
     // Broad where he lets it out, slim at the wrist, and wider again into the palm.
     private fun thick(spot: Int): Float {
         val along = spot / BOW.toFloat()
-        return if (along < WRIST) mix(14.5f, 10.3f, ease(along / WRIST)) else mix(10.3f, 12f, ease((along - WRIST) / (1f - WRIST)))
+        val slim = 10.3f - 1.8f * raised
+        val slimmest = WRIST + 0.15f * raised
+        return if (along < slimmest) mix(14.5f, slim, ease(along / slimmest)) else mix(slim, 12f, ease((along - slimmest) / (1f - slimmest)))
     }
 
     private companion object {

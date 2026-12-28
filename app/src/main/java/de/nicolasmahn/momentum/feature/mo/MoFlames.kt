@@ -131,7 +131,7 @@ internal class MoFlames private constructor() {
         // A hook that is blown back or pressed down lands on his head, so it gives way only a little.
         val hooked = hooked(temper)
         val blown = if (temper.hang > 0f) max(sway, -HOOK_GIVES) else min(sway, HOOK_GIVES)
-        val view = View(cos(turn), sin(turn), body.pivot, body.pivot - body.top, mix(sway, blown, hooked), mix(flare, max(flare, -0.8f * HOOK_GIVES), hooked), placed)
+        val view = View(cos(turn), sin(turn), body.pivot, body.pivot - body.top, mix(sway, blown, hooked), mix(flare, max(flare, -0.25f * HOOK_GIVES), hooked), placed)
         count = flames.size
         flames.forEachIndexed { index, flame ->
             val skin = skins[index]
@@ -478,8 +478,13 @@ private fun crest(skin: Skin, flame: MoFlame, temper: MoTemper, t: Float, second
     val wanted = flame.crest * temper.tall * (1f + breath) * (1f + 0.35f * flopped)
     val aside = mix(0.6f * sin(temper.swing * lean(t, 0.75f) + 0.2f), 0.9f * flop, flopped)
     val long = wanted * view.room(x, y, z, x + aside * wanted, z + mix(1f, 0.3f, flopped) * wanted)
-    val slim = 0.77f * max(abs(hang), flopped)
+    // One that lies over stays full, or he has a quiff.
+    val slim = max(0.77f * abs(hang), 0.45f * flopped)
     val hooked = hooked(temper)
+    // At rest his tip hooks to the right, and once he lies over to the left, to the left.
+    val curl = 0.95f * (1f - flopped) * (1f - 2f * ease(-flop / 0.4f))
+    // A hook that trembles as well closes the gap under it.
+    val trembling = 0.3f * temper.flutter * (1f - 0.7f * hooked)
     var before = 0f
     var bendX = 0f
     var bendY = 0f
@@ -490,8 +495,7 @@ private fun crest(skin: Skin, flame: MoFlame, temper: MoTemper, t: Float, second
         if (i > 0) {
             val step = (u - before) * long
             before = u
-            // At rest his tip hooks to the right.
-            val angle = temper.swing * lean(t, u) + 0.3f * temper.flutter * u * sin(FLUTTER * seconds - 4f * u) + (1f - flopped) * 0.95f * (u - 0.42f) * u +
+            val angle = temper.swing * lean(t, u) + trembling * u * sin(FLUTTER * seconds - 4f * u) + curl * (u - 0.42f) * u +
                 hang * (0.6f * u + 1.45f * u * u * u * u * u * u) + flop * 1.2f * (ease(u / 0.4f) + u * u * u * u)
             x += sin(angle) * step
             y += 0.16f * (u - 0.35f) * step

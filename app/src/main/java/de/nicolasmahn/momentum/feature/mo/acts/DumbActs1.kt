@@ -180,7 +180,7 @@ private object SittingOnTheBook : MoAct("dumb_sitting_on_the_book", MoOccasion.D
     // His tip leans right, so the thought is mostly on the left.
     private fun thoughtSide(v: MoVariant) = side(v.chance(30, salt = 5))
 
-    private fun thought(v: MoVariant) = Offset(CENTRE + thoughtSide(v) * 95f, 52f)
+    private fun thought(v: MoVariant) = Offset(CENTRE + if (thoughtSide(v) > 0f) 102f else -95f, 52f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val first = side(v.chance(50, salt = 4))

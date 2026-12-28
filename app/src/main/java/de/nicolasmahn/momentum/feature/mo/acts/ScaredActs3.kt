@@ -36,6 +36,7 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
@@ -88,6 +89,7 @@ private object TheCandleStub : MoAct("scared_the_candle_stub", MoOccasion.Scared
             flare = -9f * dip,
             squash = -0.012f * dip,
             tilt = s * 2f * fright,
+            temper = MoTempers.Shy,
         )
     }
 

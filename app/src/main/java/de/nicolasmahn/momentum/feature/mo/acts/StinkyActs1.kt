@@ -33,9 +33,11 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.flopped
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -46,6 +48,7 @@ import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.sign
 import kotlin.math.sin
 
 /*
@@ -192,7 +195,9 @@ private object TipLeansAway : MoAct("stinky_tip_leans_away", MoOccasion.Stinky, 
         return idle.eyes(MoEye(gaze = gaze, iris = 0.7f)).copy(
             brows = MoBrows(MoBrowKind.Worried, lift = 3f + 3f * hurry),
             mouth = if (turn in 0.03f..0.21f) MoMouth.Oh(size = 4f + 3f * arc(span(turn, 0.03f, 0.21f))) else MoMouth.Pout,
-            sway = idle.sway * 0.3f + lean * v.between(30f, 40f, salt = 3),
+            sway = idle.sway * 0.3f + lean * v.between(14f, 22f, salt = 3),
+            // By itself his tip leans to the right.
+            temper = MoTempers.Calm.flopped(abs(lean) * if (lean > 0f) 0.35f else if (body == MoBodyKind.Low) 0.8f else 0.5f, sign(lean)),
         )
     }
 

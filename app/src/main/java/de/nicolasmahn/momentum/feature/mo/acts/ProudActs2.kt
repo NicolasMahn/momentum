@@ -55,6 +55,7 @@ import de.nicolasmahn.momentum.feature.mo.MoLight
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.body
 import de.nicolasmahn.momentum.feature.mo.breath
@@ -620,7 +621,7 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
     // Straighter than MoArm.Up and tighter than MoArm.Flex: he stands aside for the statue, so his box
     // ends just past the far arm and the column begins just past the near one.
     private fun moArm(hero: Hero): MoArm = when (hero) {
-        Hero.Up -> MoArm(Offset(28f, -70f), bend = 0.12f, thumb = 0f)
+        Hero.Up -> MoArm(Offset(28f, -70f), bend = 0.25f)
         Hero.Flex -> MoArm(Offset(22f, -46f), bend = 0.6f, inFront = true)
         Hero.Hip -> AKIMBO
     }
@@ -649,6 +650,7 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
             squash = idle.squash + 0.02f,
             offset = Offset(-side * 27f, 0f),
             shake = wave(t, 0.08f) * 0.7f,
+            temper = MoTempers.Tame,
         )
     }
 

@@ -439,7 +439,7 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
     private const val PLATE_OUT = 111f
     private const val MITTEN_OUT = 105f
 
-    /** From his hand at the foot of the shaker to the holes in its cap. */
+    /** From the foot of the shaker to the holes in its cap. */
     private const val SHAKER = 52f
 
     /** -1 when the viewer's left mitten is the one on the plate. */
@@ -463,8 +463,7 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
         // As far across as he can reach, clear of his mouth and just above the table.
         val low = min(b.mouth.y + 41f, TABLE_TOP - 14f)
         val salting = MoArm(Offset(-b.shoulderHalf, low + 3f * wave(t, 0.3f) - b.shoulderY), bend = 0.4f)
-        // Beside him it stands clear of his arm.
-        val innocent = MoArm(Offset(24f, 22f), bend = 0.2f)
+        val innocent = MoArm(Offset(37f, 2f), bend = 0.4f)
         val eye = MoEye(
             gaze = mix(mix(Offset(side * 0.7f, 0.85f), Offset.Zero, stare), Offset(-side * 0.6f, -0.8f), sky),
             iris = 0.76f - 0.31f * stare,
@@ -520,11 +519,13 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
         val tipped = tipped(g, v)
         // Tipped over before it comes in and until it is out again: upright it would pass across his mouth.
         val angle = (76f + 6f * wave(t, 0.3f)) * min(1f, 2f * tipped)
-        withTransform({ rotate(side * angle, hand) }) { saltShaker(hand) }
+        // Upright he has it round its middle, and to shake it by its foot.
+        val foot = 16f * (1f - tipped)
+        withTransform({ rotate(side * angle, hand) }) { saltShaker(hand + Offset(0f, foot)) }
         grip(rig, -side)
 
         val tip = angle * PI.toFloat() / 180f
-        val cap = hand + Offset(side * SHAKER * sin(tip), -SHAKER * cos(tip))
+        val cap = hand + Offset(side * sin(tip), -cos(tip)) * (SHAKER - foot)
         val pouring = ease((tipped - 0.8f) / 0.2f)
         for (index in 0..6) {
             val fall = cycle(t, 0.6f, offset = index / 7f)
@@ -535,7 +536,7 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
         }
     }
 
-    /** A glass shaker held by its [foot], half full, with the holes in its steel cap that say what it is. */
+    /** A glass shaker on its [foot], half full, with the holes in its steel cap that say what it is. */
     private fun DrawScope.saltShaker(foot: Offset) {
         shape(MoPropSky, foot.x - 12f to foot.y - 2f, foot.x + 12f to foot.y - 2f, foot.x + 9f to foot.y - 35f, foot.x - 9f to foot.y - 35f)
         shape(MoPropWhite, foot.x - 10f to foot.y - 3f, foot.x + 10f to foot.y - 3f, foot.x + 8.5f to foot.y - 21f, foot.x - 8.5f to foot.y - 21f)

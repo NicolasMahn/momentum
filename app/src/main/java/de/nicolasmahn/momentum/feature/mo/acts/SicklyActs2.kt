@@ -284,7 +284,7 @@ private object VitaminFizz : MoAct("sickly_vitamin_fizz", MoOccasion.Sickly, int
         // He is not suffering, he is unimpressed: the gaze climbs with a bubble and snaps back for the next, like an
         // eye reading lines, and nothing else in his face moves.
         val watch = MoEye(lidDrop = 0.4f, gaze = Offset(s * 0.9f, 0.25f - 0.8f * cycle(t, 2.4f)), open = 1f - 0.8f * splash)
-        val holding = MoArm(Offset(28f, -22f), bend = 0.15f, thumb = 0f, inFront = true)
+        val holding = MoArm(Offset(28f, -22f), bend = 0.15f, inFront = true)
         return idle.copy(
             leftEye = watch,
             rightEye = watch,

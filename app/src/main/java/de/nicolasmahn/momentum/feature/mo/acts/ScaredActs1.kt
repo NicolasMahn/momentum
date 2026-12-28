@@ -55,6 +55,7 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -124,8 +125,8 @@ private fun overTheEye(b: MoBody, left: Boolean): Offset {
 private object ScaredOneEyeAtATime : MoAct("scared_one_eye_at_a_time", MoOccasion.Scared) {
     private const val LOOP = 4.8f
 
-    /** How large a shut eye is under a mitten: larger, its lashes stick out at both ends. */
-    private const val COVERED = 0.5f
+    /** How large a shut eye is under a mitten. The ends of its lashes look out on both sides, or his eyes are gone. */
+    private const val COVERED = 0.85f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val b = MoBodies.of(body)
@@ -137,7 +138,7 @@ private object ScaredOneEyeAtATime : MoAct("scared_one_eye_at_a_time", MoOccasio
         fun arm(left: Boolean): MoArm {
             val cover = overTheEye(b, left)
             return if (left == leftPeeks) {
-                MoArm(cover + Offset(4f, 40f) * peek, bend = 0.55f, thumb = 1f - peek)
+                MoArm(cover + Offset(4f, 40f) * peek, bend = 0.55f)
             } else {
                 MoArm(cover + Offset(0f, wave(t, 0.1f) * 1.5f), bend = 0.55f)
             }
@@ -165,6 +166,8 @@ private object ScaredOneEyeAtATime : MoAct("scared_one_eye_at_a_time", MoOccasio
             shake = wave(t, 0.07f),
             squash = -0.02f,
             blinks = false,
+            // An eye he covers does not say that he is afraid.
+            temper = MoTempers.Shy,
         )
     }
 
@@ -333,6 +336,8 @@ private object TheShapeBehindHim : MoAct("scared_the_shape_behind_him", MoOccasi
             // Not a glance but a look: it takes his whole face round to send the shape back down.
             facing = side(v) * 0.7f * look,
             blinks = false,
+            // No loose flame gets in front of the eyes behind him.
+            temper = MoTempers.Shy.copy(lick = 0.5f),
         )
     }
 
@@ -581,7 +586,7 @@ private object TheSwoon : MoAct("scared_the_swoon", MoOccasion.Scared) {
         // The back of a mitten to his brow, on the far side from the fall. Beside his head it would be
         // a wave. It goes up outside of his open eye, and leaves straight for the catch.
         val headSide = -s
-        val spread = MoArm(Offset(42f, -8f), bend = 0.1f)
+        val spread = MoArm(Offset(39f, -8f), bend = 0.1f)
         val woe = MoArm(Offset(-34f, b.eyeY - b.eyeRadius - 20f - b.shoulderY), bend = 0.5f, thumb = 0f)
         val beside = MoArm(Offset(28f, -66f), bend = 0.4f)
         val up = ease(span(c, 0.03f, 0.14f))

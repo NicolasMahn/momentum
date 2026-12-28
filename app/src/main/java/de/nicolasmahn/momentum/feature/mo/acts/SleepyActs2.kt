@@ -571,8 +571,8 @@ private object TipNodsOff : MoAct("sleepy_tip_nods_off", MoOccasion.Sleepy, inte
         // Under his eye and up beside his flame, on the side the tip hangs on.
         val from = rig.mouth + Offset(side * 10f, 3f)
         val cheek = rig.mouth + Offset(side * 125f, 14f)
-        val beside = rig.mouth + Offset(side * 150f, -120f)
-        val to = rig.tipEnd + Offset(0f, 14f)
+        val beside = rig.mouth + Offset(side * 136f, -120f)
+        val to = rig.tipEnd + Offset(-side * 10f, 14f)
         val rest = 1f - k
         val at = from * (rest * rest * rest) + cheek * (3f * rest * rest * k) + beside * (3f * rest * k * k) + to * (k * k * k)
         puff(at, size * (0.35f + 0.65f * ease(k / 0.6f)), MoPropWhite.copy(alpha = ease(k / 0.1f) * (1f - ease((k - 0.85f) / 0.15f))))

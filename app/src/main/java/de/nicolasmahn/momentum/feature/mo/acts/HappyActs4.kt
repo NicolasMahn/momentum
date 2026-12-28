@@ -638,7 +638,7 @@ private object Sunbathing : MoAct("happy_sunbathing", MoOccasion.Happy, intensit
         val peeking = if (reach > 0.15f) MoEye(gaze = Offset(s * 0.9f, -0.55f), lidDrop = 1f - 0.7f * peek) else MoEye(shape = MoEyeShape.Shut)
         val shut = MoEye(shape = MoEyeShape.Shut)
         // Mittens folded on his belly, rising and falling with it.
-        val folded = MoArm(Offset(-72f, 22f - 3f * wave(t, 3.4f)), bend = 0.35f)
+        val folded = MoArm(Offset(-72f, 22f - 3f * wave(t, 3.4f)), bend = 0.35f, thumb = 0f)
         return moIdle(t, energy = 0.5f).let { idle ->
             idle.copy(
                 leftEye = if (s < 0f) peeking else shut,

@@ -216,6 +216,8 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
                 bottom = FEET + FLOOR_MARGIN / scale,
             )
             if (scene != null) belowThePictureTop(picture.top) { with(scene.act) { world(seconds, scene.variant, picture) } }
+            // Behind him, for his flames reach as far as they do.
+            if (scene != null && look.state == MoState.Blazing && scene.act.sparkles && !look.frozen) blazingSparkles(seconds)
             // A hop or a leap takes him off the floor with whatever he holds. The world he stands
             // in stays where it is: a scale he has jumped off does not come up under his feet.
             withTransform({ translate(0f, -rise) }) {
@@ -237,7 +239,6 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
                     }
                 }
                 if (pose != null) withTransform({ translate(0f, -rise) }) { drawInFront(MoBodies.of(look.state.bodyKind()), pose) }
-                if (look.state == MoState.Blazing && scene.act.sparkles && !look.frozen) blazingSparkles(seconds)
             }
         }
         // They fell out before he froze, so they lie in front of the block and not in its wall.
@@ -374,6 +375,7 @@ private fun DrawScope.drawPlain(look: MoLook, t: Float, shiver: Float) {
         .let { if (burnsAsUsual && MoThrivingLook.BrightSmile in look.thriving) it.copy(mouth = MoMouth.Hidden) else it }
         .let { it.copy(squash = 0f, shake = it.shake + shiver) }
 
+    if (look.state == MoState.Blazing && !look.angry && !look.frozen) blazingSparkles(t)
     drawPosed(body, pose, t, temperOf(body.kind, pose, atHisBest = look.state == MoState.Blazing), look.teethNeglect) { rig ->
         if (look.angry) {
             angerMark(rig.temple(), 0.85f + 0.15f * surge(t))
@@ -391,7 +393,6 @@ private fun DrawScope.drawPlain(look: MoLook, t: Float, shiver: Float) {
         if (!look.frozen) smoke(Offset(166f, 150f), phase(t, 3.8f))
         for ((x, r) in ASH_COLD) oval(Offset(x, 422f), r, r * 0.6f, MoSlate)
     }
-    if (look.state == MoState.Blazing && !look.angry && !look.frozen) blazingSparkles(t)
 }
 
 private fun blazingPose(t: Float, kicks: Boolean): MoPose {

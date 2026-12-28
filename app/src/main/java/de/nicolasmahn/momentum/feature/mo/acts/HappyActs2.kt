@@ -349,13 +349,13 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
         val rope = SEAT_Y - SEAT_LIFT - BEAM
         val idle = moIdle(t, energy = 0.6f)
         val ends = MoEye(gaze = Offset(s * 0.6f, -0.3f))
+        val holding = MoArm(Offset(ROPE_HALF - MoBodies.of(body).shoulderHalf, -48f), bend = 0.2f, inFront = false)
         return idle.copy(
             leftEye = if (abs(s) < 0.45f) MoEye(shape = MoEyeShape.Happy) else ends,
             rightEye = if (abs(s) < 0.45f) MoEye(shape = MoEyeShape.Happy) else ends,
             mouth = MoMouth.Grin(open = 0.4f + 0.4f * abs(s)),
-            leftArm = MoArm(Offset(ROPE_HALF - MoBodies.of(body).shoulderHalf, -44f), bend = 0.45f),
-            rightArm = MoArm(Offset(ROPE_HALF - MoBodies.of(body).shoulderHalf, -44f), bend = 0.45f),
-            armsInFront = true,
+            leftArm = holding,
+            rightArm = holding,
             legs = MoLegs(dangling(t, v, -1f), dangling(t - 0.12f, v, 1f)),
             // The tip streams behind the motion.
             sway = idle.sway - 16f * speed,

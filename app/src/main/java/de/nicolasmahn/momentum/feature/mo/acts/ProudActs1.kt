@@ -462,7 +462,7 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
         val k = coin(shape.mouth)
         // High on the coin's face, so the mitten reads as a hand working on it and not as a hole in it.
         val onCoin = MoArm(
-            shape.reachTo(k + Offset(-hold * 13f, -7f), -hold) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
+            shape.reachTo(k + Offset(-hold * 18f, -8f), -hold) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
             bend = 0.5f,
         )
         val hover = MoArm(shape.reachTo(k + Offset(-hold * 48f, -22f), -hold), bend = 0.4f)

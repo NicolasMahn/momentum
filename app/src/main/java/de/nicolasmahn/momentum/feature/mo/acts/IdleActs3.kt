@@ -552,6 +552,9 @@ private object CardHouse : MoAct("idle_card_house", MoOccasion.Idle, intensity =
         colour,
     )
 
+    /** Where he has hold of a pair, from its apex: by the near card, with his fingers behind it. */
+    private fun pinch(side: Float) = Offset(-side * 13f, 11f)
+
     private fun DrawScope.pair(apex: Offset, back: Color, shiver: Float, t: Float, index: Int) {
         val wobble = shiver * wave(t, 0.07f + index * 0.01f)
         card(apex + Offset(-HALF / 2f, RISE / 2f), LEAN + wobble, back, faceUp = true)
@@ -572,7 +575,7 @@ private object CardHouse : MoAct("idle_card_house", MoOccasion.Idle, intensity =
         )
 
         val landing = Offset(houseX(v), GROUND - (storeys(v) - 1) * STOREY)
-        val hand = base.fromWorld(landing + Offset(0f, -hover(c, v) - RISE - 3f), MoBodies.of(body))
+        val hand = base.fromWorld(landing + Offset(0f, -hover(c, v) - RISE) + pinch(s), MoBodies.of(body))
         val shiver = tremble(c, v)
         val posed = base.withArms(
             s,
@@ -615,7 +618,7 @@ private object CardHouse : MoAct("idle_card_house", MoOccasion.Idle, intensity =
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val loop = loop(v)
         val hand = if (side(v, 2) > 0f) rig.rightHand else rig.leftHand
-        pair(hand + Offset(0f, 3f), back(v), 5f * tremble(cycle(t, loop) * loop, v), t, index = 9)
+        pair(hand - pinch(side(v, 2)), back(v), 5f * tremble(cycle(t, loop) * loop, v), t, index = 9)
         grip(rig, side(v, 2))
     }
 

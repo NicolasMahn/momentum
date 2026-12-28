@@ -114,7 +114,7 @@ private object BirdOnMitten : MoAct("happy_bird_on_mitten", MoOccasion.Happy, in
         val side = side(v)
         val glance = glance(t, v)
         val eye = MoEye(gaze = lerp(Offset(side, -0.3f), Offset.Zero, glance), iris = 0.82f, scale = 1.06f)
-        val perch = MoArm(Offset(36f, -18f), bend = 0.12f)
+        val perch = MoArm(Offset(40f, -18f), bend = 0.12f)
         return moIdle(t, energy = 0.5f).copy(
             leftEye = eye,
             rightEye = eye,

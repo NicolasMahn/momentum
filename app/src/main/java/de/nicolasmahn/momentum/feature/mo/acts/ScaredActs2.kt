@@ -379,7 +379,7 @@ private object Draught : MoAct("scared_draught", MoOccasion.Scared, intensity = 
             armsInFront = true,
             legs = MoLeg(swing = 9f).both(),
             // Blown flat and fluttering, never gone; in the lull it springs halfway back.
-            sway = idle.sway * 0.3f + d * (20f + 40f * g) + wave(t, 0.08f) * 5f * g,
+            sway = idle.sway * 0.3f + d * (12f + 20f * g) + wave(t, 0.08f) * 5f * g,
             flare = -6f - 16f * g,
             tilt = -d * (2f + 6f * g),
             squash = idle.squash - 0.03f * g,

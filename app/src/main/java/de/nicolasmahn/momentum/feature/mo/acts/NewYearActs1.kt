@@ -42,6 +42,7 @@ import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -160,6 +161,8 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
             offset = Offset(0f, -14f * jolt),
             shake = wave(t, 0.07f) * 1.4f * dread,
             blinks = false,
+            // An eye he squeezes shut does not say that he is afraid.
+            temper = MoTempers.Shy.takeIf { bracing && dread > 0.3f },
         )
     }
 

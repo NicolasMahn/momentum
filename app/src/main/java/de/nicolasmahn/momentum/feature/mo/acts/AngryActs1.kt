@@ -156,9 +156,9 @@ private object HoldingItIn : MoAct("angry_holding_it_in", MoOccasion.Angry, inte
         )
     }
 
-    // The tall body vents through the tongue on each shoulder. The low one has none, so it vents where they would be.
+    // Beside him, where he is widest: over his flames the steam would be a scratch on them.
     private fun vent(body: MoBody, side: Float): Offset = when (body.kind) {
-        MoBodyKind.Tall -> if (side < 0f) Offset(41f, 158f) else Offset(185f, 148f)
+        MoBodyKind.Tall -> Offset(CENTRE + side * 100f, 215f)
         else -> Offset(CENTRE + side * 82f, 234f)
     }
 
@@ -176,7 +176,7 @@ private object HoldingItIn : MoAct("angry_holding_it_in", MoOccasion.Angry, inte
             steam(vent + Offset(side * 6f, -2f), t + side * 0.4f, strength = pressure, height = 34f, strands = 1)
             for (index in 0 until puffs) {
                 val from = BLOWS + (if (side == first) 0f else 0.05f) + index * 0.04f
-                puffAway(vent + Offset(0f, -6f), vent + Offset(side * 58f, -28f), span(c, from, from + 0.12f), size = 11f)
+                puffAway(vent + Offset(0f, -6f), vent + Offset(side * 38f, -34f), span(c, from, from + 0.12f), size = 11f)
             }
         }
     }
