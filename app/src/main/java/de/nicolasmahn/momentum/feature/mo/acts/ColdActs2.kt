@@ -63,10 +63,17 @@ import kotlin.math.sin
  * no warmer than he is: a flower that has wilted with him, a wind that blows right through.
  */
 
-/** A potted sunflower beside him has drooped the way he has, and now and then lifts its face to the core in his belly as if it were the sun; he watches it rise. */
+/** As far as a droplet nods: any further and his mouth goes under the core he holds. */
+private const val TO_HIS_CORE = 4f
+
+/** A potted sunflower beside him has drooped the way he has, and now and then lifts its face to the core in his belly as if it were the sun; he turns to it as it rises, and to us when it sags. */
 private object ColdFlowerTakesHimForTheSun : MoAct("cold_flower_takes_him_for_the_sun", MoOccasion.Cold, setOf(MoBodyKind.Droplet), MoIntensity.Mild) {
     private const val LIFT_PERIOD = 6.4f
     private const val PETALS = 11
+
+    /** How far he is turned as the two look at each other, and as he looks round at us. Any further, and the arm on its side hides his mouth. */
+    private const val TO_THE_FLOWER = 27f
+    private const val LOOKS_ROUND = 12f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
@@ -76,9 +83,12 @@ private object ColdFlowerTakesHimForTheSun : MoAct("cold_flower_takes_him_for_th
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val side = side(v)
         val lift = lift(t)
-        val gaze = mix(Offset(0f, -0.7f), Offset(side * 0.9f, 0.2f), ease((lift - 0.3f) / 0.4f))
+        val meeting = ease((lift - 0.2f) / 0.6f)
+        val gaze = mix(Offset(0f, -0.7f), Offset(side * 0.7f, 0.1f), meeting)
+        val facing = side * mix(LOOKS_ROUND, TO_THE_FLOWER, meeting)
         // Once the flower is well up, the mitten on its side slides aside to show it the core.
-        val nearArm = mix(coldHug, MoArm(Offset(-44f, 40f), bend = -0.3f, thumb = 0.2f), ease((lift - 0.5f) / 0.5f))
+        val nearArm = mix(coldHug, MoArm(Offset(-44f, 40f), bend = -0.3f, thumb = 0.2f), ease((lift - 0.5f) / 0.5f)).roundTheCore(side, facing)
+        val farArm = coldHug.roundTheCore(-side, facing)
         // The near eye dries while the flower is up: its one tear wells up as the sag begins and has
         // faded out by the time the flower rises again, so it never appears or vanishes mid-fall.
         val sag = cycle(t, LIFT_PERIOD, offset = -0.25f)
@@ -89,9 +99,12 @@ private object ColdFlowerTakesHimForTheSun : MoAct("cold_flower_takes_him_for_th
             rightEye = if (side < 0f) farEye else nearEye,
             brows = MoBrows(MoBrowKind.Worried, lift = 5f * lift),
             mouth = MoMouth.Frown(width = mix(11f, 7f, lift)),
-            leftArm = if (side < 0f) nearArm else coldHug,
-            rightArm = if (side < 0f) coldHug else nearArm,
+            leftArm = if (side < 0f) nearArm else farArm,
+            rightArm = if (side < 0f) farArm else nearArm,
             armsInFront = true,
+            legs = MoLegs(turned = side * 0.3f),
+            facing = facing,
+            nod = TO_HIS_CORE * meeting,
             tilt = side * 2f * lift,
             shake = wave(t, 0.11f) * 1.6f * (1f - 0.5f * lift),
         )
@@ -168,6 +181,9 @@ private object ColdWindAndLeaves : MoAct("cold_wind_and_leaves", MoOccasion.Cold
     private const val CRY_START = 2.2f
     private const val TEAR = 1.8f
 
+    private const val INTO_THE_WIND = 28f
+    private const val LOOKS_ROUND = 12f
+
     // The gust peaks at t = 0, so the first frame is the one that says "wind".
     private const val START = 1.2f / PERIOD
 
@@ -199,22 +215,26 @@ private object ColdWindAndLeaves : MoAct("cold_wind_and_leaves", MoOccasion.Cold
         val push = gust * v.between(0.8f, 1.2f, salt = 4)
         val check = checking(t)
         val viewer = Offset(0f, -0.7f)
-        val gaze = viewer + (Offset(-dir * 0.8f, 0f) - viewer) * gust + (Offset(0f, 0.9f) - viewer) * check
+        val gaze = viewer + (Offset(-dir * 0.7f, 0f) - viewer) * gust + (Offset(0f, 0.9f) - viewer) * check
         val lidDrop = 0.6f * gust + 0.35f * check
-        val arm = mix(coldHug, MoArm(Offset(-61f, 35f), bend = -0.7f, thumb = 0.2f), gust)
+        // Into the wind for as long as it blows, and at the core and at us in the lull.
+        val facing = -dir * mix(LOOKS_ROUND, INTO_THE_WIND, ease(gust / 0.6f))
+        fun arm(side: Float) = mix(coldHug, MoArm(Offset(-61f, 35f), bend = -0.7f, thumb = 0.2f), gust).roundTheCore(side, facing)
         return moIdle(t, energy = 0f).copy(
             leftEye = MoEye(gaze = gaze, lidDrop = lidDrop, tear = lullTear(t, delay = 0f, count = 2)),
             rightEye = MoEye(gaze = gaze, lidDrop = lidDrop, tear = lullTear(t, delay = TEAR / 2f, count = 1)),
             brows = MoBrows(MoBrowKind.Worried, lift = -3f * gust),
             // His mouth tightens in the wind rather than switching shape, so nothing pops.
             mouth = MoMouth.Frown(width = mix(11f, 7f, gust)),
-            leftArm = arm,
-            rightArm = arm,
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
             armsInFront = true,
+            facing = facing,
+            nod = TO_HIS_CORE * check,
             sway = dir * 26f * push + wave(t, 0.23f) * 4f * gust,
             tilt = -dir * 4f * push,
             hips = Offset(dir * 5f * gust, 0f),
-            legs = if (dir < 0f) MoLegs(left = bracing(t)) else MoLegs(right = bracing(t)),
+            legs = (if (dir < 0f) MoLegs(left = bracing(t)) else MoLegs(right = bracing(t))).copy(turned = -dir * 0.3f),
             squash = -0.03f * gust,
             shake = wave(t, 0.11f) * (1.6f + 1.2f * gust),
         )

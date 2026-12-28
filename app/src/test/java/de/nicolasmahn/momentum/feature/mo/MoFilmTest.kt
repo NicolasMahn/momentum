@@ -40,11 +40,6 @@ class MoFilmTest {
     fun animationsAsBefore() = durationScale(1f)
 
     @Test
-    fun sevenDaysAreFilmedAndEveryOtherLevelIsDrawn() {
-        assertEquals(listOf(7), MoLevel.entries.filter { it.film != null }.map { it.days })
-    }
-
-    @Test
     fun withoutAnimationsTheStillStandsThereAtOnce() {
         durationScale(0f)
         show(MoLevel.Spark)
@@ -57,7 +52,7 @@ class MoFilmTest {
     fun withoutAnimationsHeHasLandedAtOnce() {
         durationScale(0f)
         var landed by mutableStateOf(false)
-        compose.setContent { WorkoutTrackerTheme { MoFilmed(checkNotNull(MoLevel.Spark.film), landed, onLanded = { landed = true }) } }
+        compose.setContent { WorkoutTrackerTheme { MoFilmed(MoLevel.Spark.film, landed, onLanded = { landed = true }) } }
 
         compose.runOnIdle { assertTrue(landed) }
     }
@@ -88,23 +83,13 @@ class MoFilmTest {
         assertEquals(1, done)
     }
 
-    @Test
-    fun aDrawnLevelHasNoFilm() {
-        show(MoLevel.Ember)
-
-        picture("mo_film_still").assertDoesNotExist()
-        picture("mo_film_waits").assertDoesNotExist()
-    }
-
     /**
      * What the player takes for granted: a picture that needs none before it where the loop starts, or the seam shows; pictures
      * in the order they are seen; and nothing to hear.
      */
     @Test
     fun everyFilmCanGoRoundWithoutASeam() {
-        val films = MoLevel.entries.mapNotNull { it.film }
-        assertTrue(films.isNotEmpty())
-        for (film in films) {
+        for (film in MoLevel.entries.map { it.film }) {
             val bytes = ApplicationProvider.getApplicationContext<Context>().resources.openRawResource(film.file).use { it.readBytes() }
             val track = ByteBuffer.wrap(bytes).box("moov").boxes().filter { it.first == "trak" }.single().second
             val media = track.box("mdia")
@@ -117,8 +102,8 @@ class MoFilmTest {
             assertEquals("Its pictures do not follow each other evenly", 1, runs)
             val alone = table.box("stss").apply { position(position() + 4) }.let { box -> List(box.getInt()) { (box.getInt() - 1) * step } }
 
-            assertTrue("No picture stands alone where the loop starts", (film.loopFrom.toDouble(DurationUnit.SECONDS) * aSecond).toInt() in alone)
-            assertTrue("It ends before its loop", (count * step).toDouble() / aSecond > (film.loopFrom + 1.seconds).toDouble(DurationUnit.SECONDS))
+            assertTrue("No picture stands alone where the loop starts", (MoFilm.LoopFrom.toDouble(DurationUnit.SECONDS) * aSecond).toInt() in alone)
+            assertTrue("It ends before its loop", (count * step).toDouble() / aSecond > (MoFilm.LoopFrom + 1.seconds).toDouble(DurationUnit.SECONDS))
         }
     }
 

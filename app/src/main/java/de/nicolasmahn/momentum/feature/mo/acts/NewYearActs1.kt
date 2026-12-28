@@ -39,6 +39,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -55,8 +56,10 @@ import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
@@ -83,7 +86,7 @@ private fun bump(x: Float, from: Float, to: Float): Float {
 
 private fun polar(angle: Float, radius: Float): Offset = Offset(cos(angle) * radius, sin(angle) * radius)
 
-/** He holds his party popper at arm's length and braces; it pops, he laughs, and the dread creeps back. */
+/** He holds his party popper at arm's length and turns away from it, all but one eye; it pops, he laughs at us, and the dread creeps back. */
 private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_popper", MoOccasion.NewYear, setOf(MoBodyKind.Tall)) {
     private val cones = listOf(
         MoPropTeal to MoPropTealDark,
@@ -99,8 +102,8 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
 
     private fun dread(c: Float) = span(c, 0.4f, 0.9f)
 
-    /** Where the free mitten ends up: on his cheek just under the eye, never over it. */
-    private val shielding = MoArm(Offset(-28f, -3f), bend = 0.5f, thumb = 0f)
+    /** How far he has turned his face away, from 0 to 1. The bang brings him round to us. */
+    private fun averted(c: Float) = if (c < 0.35f) 1f - span(c, 0.01f, 0.09f) else span(c, 0.42f, 0.72f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
@@ -114,19 +117,26 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
         val lean = if (bracing) 2f * span(c, 0.35f, 0.4f) + 6f * dread else 8f * away
         val hold = if (bracing) dread else 1f - span(c, 0.08f, 0.3f)
         val shield = if (bracing) dread else 1f - span(c, 0f, 0.08f)
-        val holding = MoArm(Offset(25f, -34f + 3f * hold - 8f * jolt), bend = 0.12f)
-        val free = mix(MoArm.Down, shielding, shield)
-        val atPopper = Offset(s * 0.9f, -0.3f)
+        val figure = MoBodies.of(body)
+        val facing = -s * 27f * averted(c)
+        // It stays where it is, far from him, while he turns away.
+        val popper = Offset(CENTRE + s * 117f, figure.shoulderY - 34f + 3f * hold - 8f * jolt)
+        val holding = MoArm(figure.reachTo(popper, s, facing), bend = 0.12f)
+        // The free mitten goes to his cheek just under the eye, never over it.
+        val cheek = Offset(CENTRE - s * 88f, figure.shoulderY + 14f)
+        val free = mix(MoArm.Down, MoArm(figure.reachTo(cheek, -s, facing), bend = 0.5f, thumb = 0f), shield)
+        val atPopper = Offset(s * (0.9f + 0.9f * averted(c)), -0.3f)
         val gaze = mix(Offset.Zero, atPopper, span(c, 0.35f, 0.4f))
+        // The eye on the popper's side does not dare to leave it. The other one has seen enough.
         val near = when {
             c < 0.08f -> MoEye(iris = 0.5f, scale = 1.08f)
             !bracing -> MoEye(shape = MoEyeShape.Happy)
-            else -> MoEye(open = 1f - 0.9f * dread, gaze = gaze)
+            else -> MoEye(iris = 0.76f - 0.26f * dread, gaze = gaze)
         }
         val far = when {
             c < 0.08f -> MoEye(iris = 0.5f, scale = 1.08f)
             !bracing -> MoEye(shape = MoEyeShape.Happy)
-            else -> MoEye(iris = 0.76f - 0.26f * dread, gaze = gaze)
+            else -> MoEye(open = 1f - 0.9f * dread, gaze = gaze)
         }
         val mouth = when {
             c < 0.08f -> MoMouth.Oh(11f)
@@ -159,6 +169,8 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
             tilt = -s * lean,
             hips = Offset(-s * 6f * away, 0f),
             offset = Offset(0f, -14f * jolt),
+            facing = facing,
+            nod = 8f * averted(c) - 8f * span(c, 0.08f, 0.18f) * (1f - span(c, 0.32f, 0.42f)),
             shake = wave(t, 0.07f) * 1.4f * dread,
             blinks = false,
             // An eye he squeezes shut does not say that he is afraid.
@@ -226,7 +238,7 @@ private object NewYearBracingForThePopper : MoAct("newyear_bracing_for_the_poppe
     override val sparkles get() = false
 }
 
-/** He is nodding off before midnight; a firework bursts behind him, he jolts awake and grins, and drifts off again. */
+/** He is nodding off before midnight; a firework bursts, he jolts up to it, grins over at us as if he had never slept, and his head sinks again. */
 private object NewYearStayingUpForMidnight : MoAct("newyear_staying_up_for_midnight", MoOccasion.NewYear) {
     private const val PERIOD = 6.4f
     // No pale blue: eight rays of it are a snowflake.
@@ -248,12 +260,21 @@ private object NewYearStayingUpForMidnight : MoAct("newyear_staying_up_for_midni
         val drowse = if (c < 0.35f) 1f - span(c, 0f, 0.1f) else sleep
         val jolt = bump(c, 0f, 0.06f)
         val watching = span(c, 0.03f, 0.1f) * (1f - span(c, 0.3f, 0.4f))
-        val up = Offset(side * 0.6f, -0.9f)
+        // At the firework, until he turns to us.
+        val atBurst = span(c, 0f, 0.05f) * (1f - span(c, 0.16f, 0.22f))
+        // His head gets heavy, sinks, is caught once more, and then it is down.
+        val sunk = track(c, 0f to 1f, 0.03f to 0f, 0.36f to 0f, 0.58f to 0.45f, 0.72f to 0.9f, 0.76f to 0.3f, 0.92f to 1f)
+        val caught = bump(c, 0.72f, 0.86f)
+        val up = Offset(side * 0.5f, -0.8f)
         val low = body == MoBodyKind.Low
         val eye = if (c < 0.06f) {
             MoEye(iris = 0.5f, scale = 1.06f, gaze = up)
         } else {
-            MoEye(lidDrop = 0.15f * span(c, 0.3f, 0.4f) + 0.6f * sleep, gaze = mix(up, Offset(0f, 0.4f), sleep))
+            MoEye(
+                lidDrop = 0.15f * span(c, 0.3f, 0.4f) + 0.6f * sleep - 0.3f * caught,
+                open = 1f - span(c, 0.86f, 0.93f),
+                gaze = mix(up * atBurst, Offset(0f, 0.4f), sleep),
+            )
         }
         val mouth = when {
             c < 0.06f -> MoMouth.Oh(9f)
@@ -267,7 +288,10 @@ private object NewYearStayingUpForMidnight : MoAct("newyear_staying_up_for_midni
             rightEye = eye,
             brows = if (c < 0.06f) MoBrows(MoBrowKind.Raised, lift = 6f) else MoBrows(),
             mouth = mouth,
-            legs = MoLeg(lift = 6f * jolt).both(),
+            legs = MoLeg(lift = 6f * jolt).both().copy(turned = side * 0.3f),
+            facing = side * mix(12f, 34f, atBurst),
+            // The low one has less room under his mouth.
+            nod = (if (low) 13f else 22f) * sunk - 19f * atBurst,
             sway = idle.sway + lean * 14f * drowse,
             flare = -9f * drowse + 4f * pulse(t, 0.8f) * watching,
             squash = -0.02f * drowse + 0.09f * jolt,
@@ -318,7 +342,8 @@ private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasio
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
-    private fun beat(t: Float, v: MoVariant) = cycle(t, v.between(6.5f, 8f, salt = 5))
+    // A little way in, so he has turned to it in the first frame.
+    private fun beat(t: Float, v: MoVariant) = cycle(t, v.between(6.5f, 8f, salt = 5), offset = 0.05f)
 
     /** How hard the sparkler burns: full, sputtering out, dead, then a flash as it catches. */
     private fun fizz(c: Float) = when {
@@ -344,8 +369,15 @@ private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasio
         val hop = if (c in 0.88f..0.97f) abs(sin((c - 0.88f) / 0.09f * TURN)) else 0f
         // Both leaps start and end in his knees, or they are no more than a flicker.
         val knees = bump(c, 0.86f, 0.89f) + bump(c, 0.91f, 0.94f) + bump(c, 0.96f, 0.99f)
-        val holding = MoArm(Offset(18f, -16f - 6f * lift), bend = 0.2f, inFront = true)
-        val idleFree = if (v.chance(50, salt = 4)) MoArm.Hip else MoArm(Offset(42f, -42f + 6f * wave(t, 0.9f)), bend = 0.25f)
+        // Once it has caught he is all smiles to us, then he looks at it again.
+        val atUs = span(c, 0.88f, 0.92f) * (1f - span(c, 0.955f, 1f))
+        val pondering = span(c, 0.71f, 0.75f) * (1f - span(c, 0.78f, 0.81f))
+        val facing = s * mix(mix(38f, 16f, pondering), 10f, atUs)
+        val figure = MoBodies.of(body)
+        val stick = Offset(CENTRE + s * 124f, figure.shoulderY - 16f - 6f * lift)
+        val holding = MoArm(figure.reachTo(stick, s, facing), bend = 0.2f, inFront = false)
+        val waving = Offset(CENTRE - s * 120f, figure.shoulderY - 44f + 6f * wave(t, 0.9f))
+        val idleFree = if (v.chance(50, salt = 4)) MoArm.Hip else MoArm(figure.reachTo(waving, -s, facing), bend = 0.25f)
         val free = mix(idleFree, MoArm.Down, out)
         val atStick = Offset(s * 0.9f, -0.5f)
         val atTip = Offset(0.2f, -1f)
@@ -386,7 +418,11 @@ private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasio
             squash = -0.025f * out,
             tilt = s * 2f * wave(t, 1.7f) * (1f - out) + s * 3f * flick,
             hips = Offset(0f, 5f * knees),
-            offset = Offset(0f, -14f * hop),
+            legs = MoLegs(turned = s * 0.3f),
+            facing = facing,
+            // Over the burnt end he hangs his head, and he tosses it for the spark.
+            nod = -4f + 14f * out * (1f - span(c, 0.7f, 0.74f)) - 24f * pondering + 12f * flick,
+            offset = Offset(-s * 14f, -14f * hop),
         )
     }
 
@@ -436,12 +472,13 @@ private object NewYearHisOwnLighter : MoAct("newyear_his_own_lighter", MoOccasio
     override val sparkles get() = false
 }
 
-/** A lucky pig has trotted up with a four-leaf clover and nudges it at him; he smiles down and pats its head. */
+/** A lucky pig has trotted up with a four-leaf clover and nudges it at him; he smiles down at it, and pats its head with half a look at us. */
 private object NewYearTheLuckyPig : MoAct("newyear_the_lucky_pig", MoOccasion.NewYear, intensity = MoIntensity.Mild) {
     private const val PIG_X = 114f
     private const val HEAD_X = 92f
 
-    /** Where his mitten hovers at rest: just above the pig's head, whichever body's shoulder it hangs from. */
+    /** Where his mitten hovers at rest: just above the pig's head. */
+    private const val MITTEN_X = 101f
     private const val MITTEN_REST_Y = 341f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
@@ -451,23 +488,30 @@ private object NewYearTheLuckyPig : MoAct("newyear_the_lucky_pig", MoOccasion.Ne
 
     private fun pat(c: Float) = bump(c, 0.25f, 0.55f)
 
+    /** From 1, his face down to the pig, to 0, half round to us. */
+    private fun atPig(c: Float) = 1f - span(c, 0.24f, 0.38f) * (1f - span(c, 0.56f, 0.7f))
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val d = side(v)
         val c = beat(t, v)
         val pat = pat(c)
-        val near = MoArm(Offset(26f, MITTEN_REST_Y - MoBodies.of(body).shoulderY + 21f * pat), bend = 0.1f, thumb = 0f)
-        val eye = if (pat > 0.5f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(d * 0.8f, 0.9f))
-        return moIdle(t, energy = 0.9f).copy(
+        val atPig = atPig(c)
+        val eye = if (pat > 0.5f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(d * 0.4f, 0.6f))
+        val pose = moIdle(t, energy = 0.9f).copy(
             leftEye = eye,
             rightEye = eye,
             mouth = if (pat > 0.5f) MoMouth.Grin(open = 0.4f, tongue = false) else MoMouth.Smile(width = 19f, depth = 17f),
-            leftArm = if (d > 0f) MoArm.Down else near,
-            rightArm = if (d > 0f) near else MoArm.Down,
-            armsInFront = true,
+            legs = MoLegs(turned = d * 0.3f),
+            facing = d * mix(20f, 40f, atPig),
+            // The low one's face is nearer to the clover as it is.
+            nod = mix(4f, if (body == MoBodyKind.Low) 8f else 14f, atPig),
             squash = -0.015f * pat,
-            offset = Offset(-d * 20f, 0f),
+            offset = Offset(-d * 30f, 0f),
             tilt = d * (3f + 1.5f * pat),
         )
+        val mitten = Offset(CENTRE + d * MITTEN_X, MITTEN_REST_Y + 21f * pat)
+        val patting = MoArm(pose.reachTo(mitten, d, MoBodies.of(body)), bend = 0.1f, thumb = 0f, inFront = false)
+        return if (d > 0f) pose.copy(rightArm = patting) else pose.copy(leftArm = patting)
     }
 
     private fun nudge(c: Float) = bump(c, 0f, 0.25f)
@@ -525,7 +569,7 @@ private object NewYearTheLuckyPig : MoAct("newyear_the_lucky_pig", MoOccasion.Ne
     // The clover is held up to him, so it is in front of him; behind him only half of it would show.
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         val snout = snout(t, v) + Offset(-side(v) * 7f, 3f)
-        val top = snout + Offset(-side(v) * 11f + wave(t, 1.3f) * 2f, -22f)
+        val top = snout + Offset(-side(v) * 9f + wave(t, 1.3f) * 2f, -15f)
         limb(snout, top, MoPropGreenDark, 4f)
         for (i in 0 until 4) drawCircle(MoPropGreen, 8f, top + polar(TURN / 8f + i * TURN / 4f, 9f))
         drawCircle(MoPropGreenDark, 3.5f, top)

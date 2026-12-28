@@ -67,7 +67,12 @@ import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.stayingPut
+import de.nicolasmahn.momentum.feature.mo.swung
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -86,9 +91,12 @@ import kotlin.math.sin
 /** 0 before [from], 1 after [to], eased in between: one beat on an act's timeline. */
 private fun ramp(at: Float, from: Float, to: Float): Float = ease((at - from) / (to - from))
 
-/** His eyes wander off one way, then the other, then land on you: brows up, a smile, a shy little wave. */
+/** He looks off one way, then slowly over to the other and right past you. Then his eyes come back: oh, hello, and a shy little wave. */
 private object OhHello : MoAct("idle_oh_hello", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     private const val WAG = 0.5f
+
+    /** How far he turns to look about him, in degrees. */
+    private const val ABOUT = 38f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         // The wave lasts a whole number of wags, so the hand is back in the middle when it stops.
@@ -100,29 +108,38 @@ private object OhHello : MoAct("idle_oh_hello", MoOccasion.Idle, intensity = MoI
 
         val away = ramp(at, hello + 0.8f, hello + 1.6f)
         val across = ramp(at, hello + 2.6f, hello + 3.6f)
-        val back = ramp(at, loop - 1f, loop - 0.4f)
+        // His eyes find you first, out of their corners, and the rest of him comes round after them.
+        val spotted = ramp(at, loop - 1.25f, loop - 1.05f)
+        val back = ramp(at, loop - 0.95f, loop - 0.45f)
         val drift = -away + 2f * across - back
-        val noticed = 1f - ramp(at, hello, hello + 0.4f) + ramp(at, loop - 0.4f, loop - 0.2f)
+        val noticed = 1f - ramp(at, hello, hello + 0.4f) + ramp(at, loop - 1.15f, loop - 0.95f)
         val grin = 1f - ramp(at, hello + 0.2f, hello + 0.6f) + ramp(at, loop - 0.35f, loop - 0.05f)
         val up = 1f - ramp(at, hello, hello + 0.8f) + ramp(at, loop - 0.5f, loop)
         val wag = if (at < hello) wave(at, WAG) else 0f
 
         val eye = MoEye(
-            gaze = Offset(d * drift, -0.2f * away + 0.5f * across - 0.3f * back),
-            scale = 1f + 0.03f * noticed,
+            gaze = Offset(d * (-0.5f * away + across - spotted + 0.5f * back), -0.2f * away + 0.5f * across - 0.3f * spotted),
+            scale = 1f + 0.05f * noticed,
         )
-        val waving = mix(MoArm.Down, MoArm(Offset(40f + 12f * wag, -54f), bend = 0.5f), up)
+        val waving = swung(MoArm.Down, MoArm(Offset(40f + 12f * wag, -54f), bend = 0.5f), up)
         val leftWaves = v.chance(50, salt = 1)
         val idle = moIdle(t)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (noticed > 0.02f) MoBrows(MoBrowKind.Raised, lift = 6f * noticed) else MoBrows(),
-            mouth = if (grin > 0.05f) MoMouth.Grin(open = 0.4f * grin, tongue = false) else MoMouth.Smile(12f + 2f * (1f - away + back), 8f + 2f * (1f - away + back)),
+            mouth = when {
+                grin > 0.05f -> MoMouth.Grin(open = 0.4f * grin, tongue = false)
+                at > loop - 1.1f -> MoMouth.Oh(8f)
+                else -> MoMouth.Smile(12f + 2f * (1f - away), 8f + 2f * (1f - away))
+            },
             leftArm = if (leftWaves) waving else MoArm.Down,
             rightArm = if (leftWaves) MoArm.Down else waving,
             squash = idle.squash + if (v.chance(50, salt = 4)) 0.03f * up else 0f,
-            // The head follows the glance, which is what makes so small a gaze read at all.
+            // He only looks round, so his feet stay as they are.
+            legs = MoLegs(turned = 0f),
+            facing = ABOUT * d * drift,
+            nod = -10f * away + 16f * across - 6f * back,
             tilt = 3f * d * drift,
         )
     }
@@ -234,33 +251,44 @@ private object FeatherKeepUp : MoAct("idle_feather_keep_up", MoOccasion.Idle, in
     override val sparkles get() = false
 }
 
-/** A potted flower keeps its face turned to him, not the sky; he sways near and away, flattered. */
+/** A potted flower keeps its face turned to him, not the sky. He sways near and away with it, flattered, and looks whether we have seen it bow. */
 private object FlowerThinksHeIsTheSun : MoAct("idle_flower_thinks_he_is_the_sun", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     private const val SWAY = 4f
+
+    /** How far he stands off the middle, so the flower has room before his face. */
+    private const val ASIDE = 33f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
 
     private fun near(t: Float) = 0.5f - 0.5f * wave(t, SWAY)
 
+    /** From 0, his face to the flower, to 1, to us: every other time it bows to him. */
+    private fun flattered(t: Float) = track(cycle(t, 2f * SWAY) * 2f * SWAY, 2.9f to 0f, 3.4f to 1f, 4.5f to 1f, 5.1f to 0f)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val w = wave(t, SWAY)
         val near = near(t)
+        val flattered = flattered(t)
+        val facing = s * mix(36f, 12f, flattered)
+        val shape = MoBodies.of(body)
         // Lower than the kit's cheek, which would cover the eye he watches the flower with.
-        val cheek = MoArm(Offset(-28f, -4f), bend = 0.5f)
+        val onHisCheek = shape.seen(Offset(CENTRE - s * 76f, shape.shoulderY - 4f), half = 12f, facing).at
+        val cheek = MoArm(shape.reachTo(onHisCheek, -s, facing), bend = 0.5f)
         // His weight goes from one foot to the other, and the heel of the one without it comes up.
         fun foot(side: Float) = MoLeg(roll = -28f * max(side * s * w, 0f))
+        val eye = MoEye(gaze = Offset(0.5f * s, 0.1f) * (1f - flattered))
         return moIdle(t, energy = 0.8f).copy(
-            leftEye = MoEye(gaze = Offset(0.9f * s, 0.1f)),
-            rightEye = MoEye(gaze = Offset(0.9f * s, 0.1f)),
-            brows = MoBrows(MoBrowKind.Raised, lift = 3f, skew = max(5f * s, 0f)),
+            leftEye = eye,
+            rightEye = eye,
+            brows = MoBrows(MoBrowKind.Raised, lift = 3f + 3f * flattered, skew = max(5f * s, 0f)),
             mouth = MoMouth.Smile(12f + 5f * near, 8f + 6f * near),
             leftArm = if (s > 0f) cheek else MoArm.Down,
             rightArm = if (s > 0f) MoArm.Down else cheek,
-            armsInFront = true,
-            legs = MoLegs(foot(-1f), foot(1f)),
-            hips = Offset(-s * 10f * w, 0f),
-            offset = Offset(-s * 5f, 0f),
+            legs = MoLegs(foot(-1f), foot(1f), turned = s * 0.3f),
+            hips = Offset(-s * 8f * w, 0f),
+            offset = Offset(-s * ASIDE, 0f),
+            facing = facing,
             tilt = -s * 3f * w,
         )
     }
@@ -274,7 +302,7 @@ private object FlowerThinksHeIsTheSun : MoAct("idle_flower_thinks_he_is_the_sun"
         val near = near(t)
         // The head follows him a beat late.
         val lag = near(t - 0.45f)
-        val head = Offset(x - s * (8f + 12f * lag), FEET - 140f + 3f * lag)
+        val head = Offset(x - s * (8f + 10f * lag), FEET - 140f + 3f * lag)
         val (pot, potDark) = v.of(listOf(MoPropRed to MoPropRedDark, MoPropTeal to MoPropTealDark, MoPropBlue to MoPropBlueDark), salt = 2)
         val petal = v.of(listOf(MoPropYellow, MoPropPink, MoPropSky, MoPropWhite), salt = 1)
 
@@ -303,7 +331,7 @@ private object FlowerThinksHeIsTheSun : MoAct("idle_flower_thinks_he_is_the_sun"
     override val ownsTheFloor get() = true
 }
 
-/** A cat has fallen asleep against his foot, the warmest spot around, and he hardly dares to move. */
+/** A cat has fallen asleep against his foot, the warmest spot around, and he hardly dares to move. When its ear flicks, he looks at us: not a sound. */
 private object CatInHisWarmth : MoAct("idle_cat_in_his_warmth", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
@@ -319,16 +347,21 @@ private object CatInHisWarmth : MoAct("idle_cat_in_his_warmth", MoOccasion.Idle,
         val reach = ramp(at, 2f, 2.9f) * (1f - ramp(at, 3.6f, 5.2f))
         val far = mix(MoArm.Down, MoArm(Offset(30f, -8f), bend = 0.35f), reach * 0.8f)
         val near = MoArm(Offset(14f, 22f))
-        // The ear flicks, and for a moment he is sure he has woken it.
-        val alarm = twitch(t, earPeriod(v), beat = 0.8f, offset = 0.9f)
-        val eye = MoEye(gaze = Offset(0.8f * s, 0.9f), iris = 0.76f - 0.2f * alarm)
+        // The ear flicks, he is sure he has woken it, and only his face moves.
+        val alarm = track(cycle(t, earPeriod(v), offset = 0.9f) * earPeriod(v), 0.05f to 0f, 0.35f to 1f, 1.5f to 1f, 2f to 0f)
+        val eye = MoEye(gaze = Offset(0.4f * s, 0.9f) * (1f - alarm), iris = 0.76f - 0.2f * alarm)
+        val facing = s * mix(21f, 10f, alarm)
+        val shape = MoBodies.of(body)
+        val chin = if (body == MoBodyKind.Tall) 20f else 6f
         return moIdle(t, energy = 0.5f).copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (alarm > 0.05f) MoBrows(MoBrowKind.Worried, lift = 2f * alarm) else MoBrows(),
             mouth = MoMouth.Smile(12f - 4f * alarm, 9f - 5f * alarm),
-            leftArm = if (s > 0f) far else near,
-            rightArm = if (s > 0f) near else far,
+            leftArm = (if (s > 0f) far else near).stayingPut(shape, side = -1f, facing),
+            rightArm = (if (s > 0f) near else far).stayingPut(shape, side = 1f, facing),
+            facing = facing,
+            nod = chin * (1f - alarm),
         )
     }
 
@@ -372,35 +405,42 @@ private object CatInHisWarmth : MoAct("idle_cat_in_his_warmth", MoOccasion.Idle,
     override val ownsTheFloor get() = true
 }
 
-/** A birthday candle stands beside him; he bends and waves at its tiny flame, and it wiggles back. */
+/** A birthday candle stands beside him. He bends and waves at its tiny flame, it wiggles back, and he turns to us: it said hello! */
 private object LittleCousin : MoAct("idle_little_cousin", MoOccasion.Idle, intensity = MoIntensity.Mild) {
-    private const val LOOP = 5f
+    private const val LOOP = 5.6f
     private const val WAG = 0.4f
     private const val HELLO = 1.6f
+
+    /** How far he stands off the middle, so the candle has room before his face. */
+    private const val ASIDE = 24f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
 
     // A little way in, so the first frame catches him bent over with his hand at the top of a wag.
-    private fun at(t: Float) = cycle(t, LOOP, offset = 0.1f) * LOOP
+    private fun at(t: Float) = cycle(t, LOOP, offset = 1.25f * WAG / LOOP) * LOOP
 
-    private fun reply(at: Float) = ramp(at, HELLO, HELLO + 0.4f) * (1f - ramp(at, 2.6f, 3f))
+    private fun reply(at: Float) = ramp(at, HELLO, HELLO + 0.4f) * (1f - ramp(at, 3f, 3.4f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val at = at(t)
-        val bent = 1f - ramp(at, 3f, 3.8f) + ramp(at, 4.4f, LOOP)
+        val bent = 1f - ramp(at, 3.7f, 4.4f) + ramp(at, 5f, LOOP)
         val wag = if (at < HELLO) wave(at, WAG) else 0f
         // The hand waves at a fixed height above the floor rather than at a fixed reach from a
         // shoulder the low body carries lower, and his lean swings it a good step further down and
         // out: with the tallest candle lit up to reply, the mitten still clears its tip by a hand's
-        // width on either body, so it never looks dipped in the flame. The elbow is tucked in rather
-        // than bowed out, or the crook of his arm passes straight over that little flame.
-        val waving = MoArm(Offset(30f, FEET - 166f - MoBodies.of(body).shoulderY + 6f * wag), bend = -0.3f)
-        val near = mix(MoArm.Down, waving, bent)
-        val delighted = at > HELLO + 0.15f && at < 2.9f
+        // width on either body, so it never looks dipped in the flame.
+        val waving = MoArm(Offset(30f, FEET - 166f - MoBodies.of(body).shoulderY + 6f * wag), bend = 0.1f)
+        val telling = track(at, 2.15f to 0f, 2.5f to 1f, 3.3f to 1f, 3.7f to 0f)
+        val facing = s * mix(38f, 14f, telling)
+        val shape = MoBodies.of(body)
+        val near = swung(MoArm.Down, waving, bent).stayingPut(shape, s, facing)
+        // The other one hangs back a little as he bends, for balance.
+        val far = MoArm(mix(MoArm.Down.reach, Offset(12f, 31f), bent), bend = 0.2f).stayingPut(shape, -s, facing)
+        val delighted = at > HELLO + 0.15f && at < 3.4f
         val eye = MoEye(
             shape = if (delighted) MoEyeShape.Happy else MoEyeShape.Round,
-            gaze = mix(Offset(0.6f * s, 0.7f), Offset(0.8f * s, 0.9f), bent),
+            gaze = mix(Offset(0.4f * s, 0.7f), Offset(0.5f * s, 0.9f), bent),
         )
         return moIdle(t).copy(
             leftEye = eye,
@@ -408,11 +448,16 @@ private object LittleCousin : MoAct("idle_little_cousin", MoOccasion.Idle, inten
             mouth = when {
                 at < HELLO -> MoMouth.Grin(open = 0.35f, tongue = false)
                 // The smile rides the same lean the rest of him does, rather than shrinking in one frame.
-                at < 4.7f -> MoMouth.Smile(12f + 4f * bent, 8f + 5f * bent)
-                else -> MoMouth.Grin(open = 0.35f * ramp(at, 4.7f, LOOP), tongue = false)
+                telling > 0.3f -> MoMouth.Grin(open = 0.6f * telling)
+                at < 5.3f -> MoMouth.Smile(12f + 4f * bent, 8f + 5f * bent)
+                else -> MoMouth.Grin(open = 0.35f * ramp(at, 5.3f, LOOP), tongue = false)
             },
-            leftArm = if (s > 0f) MoArm.Hip else near,
-            rightArm = if (s > 0f) near else MoArm.Hip,
+            leftArm = if (s > 0f) far else near,
+            rightArm = if (s > 0f) near else far,
+            legs = MoLegs(turned = s * 0.3f),
+            offset = Offset(-s * ASIDE, 0f),
+            facing = facing,
+            nod = (if (body == MoBodyKind.Tall) 12f else 4f) * (1f - telling),
             tilt = s * mix(1.5f, 7f, bent),
             // His hips go back as he bends, or he hides the flame of a candle that stands close to him.
             hips = Offset(-s * 7f * bent, 0f),
@@ -458,7 +503,7 @@ private object LittleCousin : MoAct("idle_little_cousin", MoOccasion.Idle, inten
     override val ownsTheFloor get() = true
 }
 
-/** A snail crosses the floor in front of him, and he politely lifts each foot to let it under. */
+/** A snail crosses the floor in front of him. He bends his face down to it and politely lifts each foot to let it under, and then he looks up at us. */
 private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     private const val SIZE = 1.3f
 
@@ -498,7 +543,10 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
         return IN + way * cycle(t, period, offset = (CENTRE - IN) / way) - behind
     }
 
-    /** His gaze settles back in front of him as the snail gets further from his feet. */
+    /** How far he turns his face along with it: no further, for each foot has to go out sideways to let it pass. */
+    private const val ALONG = 20f
+
+    /** He looks up from the floor once the snail is well past his feet. */
     private fun attention(x: Float) = ramp(x, -20f, 10f) * (1f - ramp(x, 212f, 242f))
 
     // The snail is longer than the gap between his feet, so he can never have both up at once: the
@@ -533,6 +581,7 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
         var secondRaised = 0f
         var weight = 0f
         var look = 0f
+        var along = 0f
         var seen = 0f
         for (behind in snails) {
             val x = fromLeft(t, v, behind)
@@ -550,6 +599,7 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
             secondRaised = max(secondRaised, two)
             weight += WEIGHT * (onSecond(near) - onFirst(near - STRIDE)) - ASIDE / 2f * wide(near)
             look += direction * ((x - CENTRE) / 150f).coerceIn(-1f, 1f) * attention(x)
+            along += direction * ((x - CENTRE) / 75f).coerceIn(-1f, 1f) * attention(x)
             seen += attention(x)
         }
         val up = max(firstRaised, secondRaised)
@@ -557,15 +607,21 @@ private object SnailCrossing : MoAct("idle_snail_crossing", MoOccasion.Idle, int
         val leftUp = if (direction > 0f) firstRaised else secondRaised
         val rightUp = if (direction > 0f) secondRaised else firstRaised
         val balance = MoArm(Offset(34f, 6f), bend = 0.2f)
-        // With nothing in sight his eyes rest on the floor in front of him.
-        val eye = MoEye(gaze = Offset(look / max(seen, 1f), 0.95f))
+        // Between two snails he looks at us, rather pleased with his manners.
+        val watching = seen.coerceAtMost(1f)
+        val eye = MoEye(gaze = Offset(0.7f * look, 0.95f * watching))
+        val facing = ALONG * along
+        val shape = MoBodies.of(body)
         return moIdle(t, energy = 0.7f).copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (up > 0.1f) MoBrows(MoBrowKind.Raised, lift = 3f * up) else MoBrows(),
-            mouth = MoMouth.Smile(12f, 8f),
-            leftArm = mix(MoArm.Down, balance, leftUp),
-            rightArm = mix(MoArm.Down, balance, rightUp),
+            mouth = MoMouth.Smile(15f - 3f * watching, 12f - 4f * watching),
+            // He turns so little that neither comes before him.
+            leftArm = mix(MoArm.Down, balance, leftUp).stayingPut(shape, side = -1f, facing).copy(inFront = false),
+            rightArm = mix(MoArm.Down, balance, rightUp).stayingPut(shape, side = 1f, facing).copy(inFront = false),
+            facing = facing,
+            nod = (if (body == MoBodyKind.Tall) 20f else 6f) * watching,
             legs = if (direction > 0f) MoLegs(first, second) else MoLegs(second, first),
             hips = Offset(direction * weight, -STRETCH * up),
             tilt = direction * LEAN * (firstRaised - secondRaised),

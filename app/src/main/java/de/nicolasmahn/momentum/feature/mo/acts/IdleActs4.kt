@@ -100,6 +100,15 @@ private object SnowGlobe : MoAct("idle_snow_globe", MoOccasion.Idle, TallOnly, M
     // The little world inside was drawn for a globe of 26, and grows with it.
     private const val SCENE = RADIUS / 26f
 
+    /** How far before him he holds it, up where his eyes are, and how far he stands aside for it. */
+    private const val OUT = 142f
+    private const val ASIDE = 38f
+
+    /** How far the middle of the glass is above his hand. */
+    private const val ON_HIS_HAND = 33f
+
+    private fun side(v: MoVariant) = if (v.chance(50, salt = 5)) 1f else -1f
+
     // Starts 0.9 s into the fall: flakes in the air, his mouth still round.
     private fun local(t: Float) = cycle(t, LOOP, offset = 0.15f) * LOOP
 
@@ -107,12 +116,16 @@ private object SnowGlobe : MoAct("idle_snow_globe", MoOccasion.Idle, TallOnly, M
     private fun shake(local: Float) = if (local > FALL) sin((local - FALL) / (LOOP - FALL) * PI.toFloat()) else 0f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
+        val s = side(v)
         val local = local(t)
         val shake = shake(local)
+        val facing = s * mix(40f, 20f, shake)
+        val shape = MoBodies.of(body)
         val jig = wave(local - FALL, 0.15f) * 7f * shake
         // The whole shake wears the shaking face, so the loop hands straight back to the round Oh.
         val shaking = local > FALL
-        val watching = MoEye(gaze = Offset(0f, 1f), scale = 1.04f)
+        val watching = MoEye(gaze = Offset(s * 0.4f, 0.9f), scale = 1.04f)
+        val holding = MoArm(shape.reachTo(Offset(CENTRE + s * OUT + jig, shape.eyeY + 16f + ON_HIS_HAND - abs(jig) * 0.6f), s, facing), bend = 0.3f)
         val happy = MoEye(shape = MoEyeShape.Happy)
         // The Oh shrinks until it is as small as the smile it turns into.
         val melt = ease((local - 1.8f) / 1.2f)
@@ -125,9 +138,12 @@ private object SnowGlobe : MoAct("idle_snow_globe", MoOccasion.Idle, TallOnly, M
                 local < 1.8f -> MoMouth.Oh(6f - 2.5f * ease(local / 1.8f))
                 else -> MoMouth.Smile(width = 8f + 7f * melt, depth = 6f + 6f * melt)
             },
-            leftArm = MoArm(Offset(-58f - jig, 61f - abs(jig) * 0.6f), bend = 0.3f),
-            rightArm = MoArm(Offset(-58f + jig, 61f - abs(jig) * 0.6f), bend = 0.3f),
-            armsInFront = true,
+            leftArm = if (s < 0f) holding else MoArm.Down,
+            rightArm = if (s > 0f) holding else MoArm.Down,
+            legs = MoLegs(turned = s * 0.3f),
+            offset = Offset(-s * ASIDE, 0f),
+            facing = facing,
+            nod = mix(6f, 0f, shake),
             squash = wave(t, 3.2f) * 0.008f + 0.02f * shake * wave(local - FALL, 0.15f),
             blinks = !shaking,
         )
@@ -139,7 +155,8 @@ private object SnowGlobe : MoAct("idle_snow_globe", MoOccasion.Idle, TallOnly, M
             listOf(MoPropRed to MoPropRedDark, MoPropTeal to MoPropTealDark, MoPropPurple to MoPropPurpleDark, MoPropWood to MoPropWoodDark),
             salt = 2,
         )
-        val g = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, -20f)
+        val s = side(v)
+        val g = rig.hand(s) - Offset(0f, ON_HIS_HAND)
         val glass = Path().apply { addOval(Rect(g, RADIUS)) }
 
         // A night inside, because white snow would vanish against his belly.
@@ -153,10 +170,9 @@ private object SnowGlobe : MoAct("idle_snow_globe", MoOccasion.Idle, TallOnly, M
         }
         drawCircle(MoPropGlass.copy(alpha = 0.18f), RADIUS, g)
         curve(g + Offset(-22f, -7f), g + Offset(-20f, -20f), g + Offset(-8f, -23f), MoPropWhite, 3.5f)
-        // A pedestal as wide as his mittens are apart, so the silhouette reads as a globe on a stand.
-        chunk(g + Offset(0f, 30f), 70f, 18f, base.first, base.second, corner = 8f)
-        grip(rig, rig.leftHand, -1f)
-        grip(rig, rig.rightHand, 1f)
+        // A pedestal wider than his mitten, so the silhouette reads as a globe on a stand.
+        chunk(g + Offset(0f, 30f), 58f, 18f, base.first, base.second, corner = 8f)
+        grip(rig, s)
     }
 
     private fun DrawScope.inside(g: Offset, what: Int) {
@@ -361,17 +377,18 @@ private object EndlessHankies : MoAct("idle_endless_hankies", MoOccasion.Idle, T
         val tugs = tugs(v)
         val beat = beat(t, v)
         val shape = MoBodies.of(body)
-        val holding = MoArm(Offset(-40f, 30f), bend = 0.4f)
-        val fist = Offset(CENTRE - p * (shape.shoulderHalf - 40f), shape.shoulderY + 30f)
-        val shoulder = Offset(CENTRE + p * shape.shoulderHalf, shape.shoulderY)
+        // Proud of it at first, and then he looks more and more closely at the fist where they all come from.
+        val q = beat.surprise
+        val facing = -p * 10f * q
+        val fist = Offset(CENTRE - p * (shape.shoulderHalf - 40f), shape.shoulderY + 34f)
+        val holding = MoArm(shape.reachTo(fist, -p, facing), bend = 0.4f)
 
         // He takes the string beside his fist, sweeps it out and up, lets go and reaches back for more.
         val back = if (beat.shrug == 0f && beat.tug < tugs) ((beat.local - PULL) / (TUG - PULL)).coerceIn(0f, 1f) else 0f
         val swept = mix(pull(fist, p, beat.pulled), pull(fist, p, 0f), ease(back)) + Offset(0f, 14f * sin(back * PI.toFloat()))
-        val hand = mix(swept, shoulder + Offset(p * 40f, -12f), beat.shrug)
-        val pulling = MoArm(Offset((hand.x - shoulder.x) * p, hand.y - shoulder.y), bend = 0.6f, hold = MoHold.Pinched)
+        val hand = mix(swept, Offset(CENTRE + p * (shape.shoulderHalf + 40f), shape.shoulderY - 12f), beat.shrug)
+        val pulling = MoArm(shape.reachTo(hand, p, facing), bend = 0.6f, hold = MoHold.Pinched)
 
-        val q = beat.surprise
         val heave = if (beat.shrug == 0f && beat.local < PULL) sin(beat.local / PULL * PI.toFloat()) else 0f
         val eye = MoEye(iris = 0.76f - 0.26f * q, scale = 1f + 0.05f * q, gaze = Offset(-0.6f * p * q, 0.9f * q))
         return moIdle(t).copy(
@@ -388,6 +405,8 @@ private object EndlessHankies : MoAct("idle_endless_hankies", MoOccasion.Idle, T
             leftArm = if (p < 0f) pulling else holding,
             rightArm = if (p > 0f) pulling else holding,
             armsInFront = true,
+            facing = facing,
+            nod = 5f * q,
             squash = wave(t, 3.2f) * 0.014f - 0.02f * heave + 0.03f * beat.shrug,
             tilt = 2f * p * heave,
         )
@@ -699,8 +718,12 @@ private object CarefulWithTheBalloon : MoAct("idle_careful_with_the_balloon", Mo
         // A fond look up at it for two seconds, then back to you.
         val glance = cycle(t, 3.5f, offset = 0.1f) * 3.5f
         val up = maxOf(ease(glance / 0.3f) * ease((2f - glance) / 0.3f), ease(breeze * 3f))
-        val eye = MoEye(iris = mix(0.76f, 0.6f, breeze), gaze = Offset(0.75f * s, -0.9f) * up)
-        val string = MoArm(Offset(40f, -40f), bend = 0.2f)
+        val eye = MoEye(iris = mix(0.76f, 0.6f, breeze), gaze = Offset(0.5f * s, -0.9f) * up)
+        // He keeps a little of his turn for the look at you, so his arms stay on their sides of him.
+        val facing = s * mix(12f, 34f, up)
+        // Held out as far whichever way he looks, or he would pull it to himself.
+        val shape = MoBodies.of(body)
+        val string = MoArm(shape.reachTo(Offset(CENTRE + s * 132f, shape.shoulderY - 40f), s, facing), bend = 0.2f)
         return moIdle(t).let { idle ->
             idle.copy(
                 leftEye = eye,
@@ -709,10 +732,12 @@ private object CarefulWithTheBalloon : MoAct("idle_careful_with_the_balloon", Mo
                 mouth = if (breeze > 0.2f) MoMouth.Oh(5f) else MoMouth.Smile(14f, 11f),
                 leftArm = if (s < 0f) string else MoArm.Hip,
                 rightArm = if (s > 0f) string else MoArm.Hip,
+                facing = facing,
+                nod = -22f * up,
                 sway = idle.sway * 0.4f - s * (10f + 8f * breeze),
                 tilt = tilt(t, s),
                 // Up on his toes, giving way.
-                legs = MoLeg(roll = -24f * breeze).both(),
+                legs = MoLeg(roll = -24f * breeze).both().copy(turned = s * 0.2f),
                 hips = Offset(0f, -5f * breeze),
                 squash = idle.squash + 0.03f * breeze,
             )
@@ -737,7 +762,8 @@ private object CarefulWithTheBalloon : MoAct("idle_careful_with_the_balloon", Mo
                 0 -> Offset(0f, -120f)
                 // Kept close in: an outer balloon this high clears the edge of the view by very little.
                 1 -> Offset(s * 10f, -92f)
-                else -> Offset(-s * 22f, -84f)
+                // And this one clear of his far eye, which the breeze blows it towards.
+                else -> Offset(-s * 16f, -98f)
             }
             val size = if (index == 0) 1f else 0.85f
             val centre = above(place.x + drift.x, place.y + drift.y)

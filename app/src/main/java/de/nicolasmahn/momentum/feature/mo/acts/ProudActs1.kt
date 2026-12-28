@@ -69,8 +69,12 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.shoulder
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stayingPut
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
@@ -264,6 +268,9 @@ private object LaurelHulaHoop : MoAct("proud_laurel_hula_hoop", MoOccasion.Proud
             // His weight goes from one foot to the other, and the heel of the free one comes up.
             legs = MoLegs(MoLeg(roll = -24f * max(hips, 0f)), MoLeg(roll = -24f * max(-hips, 0f))),
             hips = Offset(9f * hips * (1f + 0.5f * s), 0f),
+            // His face goes round a beat after his hips, and down after the wreath.
+            facing = -8f * wave(t - 0.2f, SWING),
+            nod = (if (body == MoBodyKind.Low) 9f else 17f) * s,
             tilt = -3f * hips,
             squash = wave(t, 3.2f) * 0.014f + 0.015f * pulse(t, SWING / 2f),
         )
@@ -320,7 +327,7 @@ private object LaurelHulaHoop : MoAct("proud_laurel_hula_hoop", MoOccasion.Proud
 
 /** At attention on the top step of a podium, dignified, except that the grin keeps getting out. */
 private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Proud, intensity = MoIntensity.Mild) {
-    private const val LEAK = 1.3f
+    private const val LEAK = 1.6f
 
     /**
      * How tall the top step is, and so how high he stands. A Blazing Mo is drawn at full size, and
@@ -349,24 +356,28 @@ private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Pr
         val gaze = when {
             // It is the medal that does it: he looks down at it, and there the grin is.
             building > 0.3f -> Offset(0f, 0.95f)
-            at < 0.1f || at >= 1.05f -> Offset(0f, -0.5f)
-            at < 0.4f -> Offset(glance * 0.7f, 0f)
+            at < 0.1f || at >= 1.3f -> Offset(0f, -0.5f)
+            at < 0.6f -> Offset(glance * 0.7f, 0f)
             else -> Offset(0f, 0.1f)
         }
-        val hands = MoArm(Offset(-2f, 38f - 8f * k), bend = 0f)
+        val hands = MoArm(Offset(-2f, 38f - 8f * k), bend = 0f, inFront = false)
+        val room = if (body == MoBodyKind.Low) 0.5f else 1f
         return moIdle(t, energy = 0.8f).copy(
             leftEye = MoEye(gaze = gaze),
             rightEye = MoEye(gaze = gaze),
             brows = if (browK > 0.2f) MoBrows(MoBrowKind.Raised, lift = 6f * browK) else MoBrows(MoBrowKind.Flat),
             mouth = when {
-                at < 0.95f -> if (v.chance(40, salt = 3)) MoMouth.Beam else MoMouth.Grin(open = 0.9f)
-                at < 1.9f -> MoMouth.Flat(9f)
+                at < 1.2f -> if (v.chance(40, salt = 3)) MoMouth.Beam else MoMouth.Grin(open = 0.9f)
+                at < 2.1f -> MoMouth.Flat(9f)
                 building > 0.4f -> MoMouth.Smile(12f, 3f + 6f * building)
                 // Dead straight, for as long as he can stand it: the longer, the funnier what gets out.
                 else -> MoMouth.Flat(12f)
             },
             leftArm = hands,
             rightArm = hands,
+            // Down to the medal, where a smile gets past him, up again before all of it is out, round to see who saw, and his chin is up.
+            facing = glance * 20f * span(at, 0.08f, 0.33f) * (1f - span(at, 0.52f, 0.78f)),
+            nod = room * track(at, 0f to 0f, 1.2f to 0f, 1.7f to -5f, period - 1.1f to -5f, period - 0.75f to 10f, period - 0.35f to 10f, period to 0f),
             squash = wave(t, 3.2f) * 0.01f + 0.02f * (1f - k),
             flare = 13f * k,
             offset = Offset(0f, -STEP),
@@ -398,11 +409,13 @@ private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Pr
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val medal = rig.mouth + Offset(0f, 47f)
+        // It hangs on his chest, which goes round with him and does not nod.
+        val medal = rig.body.seen(rig.body.mouth + Offset(0f, 47f), half = 18f, rig.facing).at
         for (side in listOf(-1f, 1f)) {
-            val from = Offset(CENTRE + side * (rig.body.shoulderHalf - 5f), rig.body.shoulderY - 10f)
-            curve(from, Offset(CENTRE + side * 52f, medal.y - 6f), medal - Offset(0f, 14f), MoPropBlueDark, 13f)
-            curve(from, Offset(CENTRE + side * 52f, medal.y - 6f), medal - Offset(0f, 14f), MoPropBlue, 5f)
+            val from = shoulder(rig.body, side, rig.facing) + Offset(side * -5f, -10f)
+            val under = medal + Offset(side * 52f, -6f)
+            curve(from, under, medal - Offset(0f, 14f), MoPropBlueDark, 13f)
+            curve(from, under, medal - Offset(0f, 14f), MoPropBlue, 5f)
         }
         chunk(medal, 36f, 36f, MoPropGold, MoPropGoldDark, corner = 18f)
         drawCircle(MoPropYellow, 12.5f, medal - Offset(0f, 2f))
@@ -422,9 +435,9 @@ private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Pr
     override val ownsTheFloor get() = true
 }
 
-/** He polishes the streak coin with his tongue out, until a glint pops off it and dazzles him. */
+/** Bent over the streak coin, he polishes it with his tongue out until a glint dazzles him, and holds it away to check. */
 private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin", MoOccasion.Proud, intensity = MoIntensity.Mild) {
-    private const val LOOP = 6f
+    private const val LOOP = 6.6f
     private const val RADIUS = 24f
 
     /** The outline of the cloth he polishes with, hanging from his mitten. */
@@ -448,9 +461,18 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
 
     /**
      * The coin sits in front of his belly, where both mittens reach it with a stubby arm and the two
-     * of them read as one gesture. The 46 clears his tongue, which hangs 20 below the mouth.
+     * of them read as one gesture. It is low enough to clear his tongue, which hangs 20 below the mouth of a face bent over it.
      */
-    private fun coin(mouth: Offset) = mouth + Offset(0f, 46f)
+    private fun onHisBelly(body: MoBody) = body.mouth + Offset(0f, if (body.kind == MoBodyKind.Low) 47f else 51f)
+
+    /** How far he holds it away from him, to look at what he has done. */
+    private fun away(c: Float) = span(c, 0.7f, 0.76f) * (1f - span(c, 0.84f, 0.9f))
+
+    /** On its way out and back it goes round under his mouth. */
+    private fun coin(c: Float, hold: Float, body: MoBody): Offset {
+        val away = away(c)
+        return mix(onHisBelly(body), Offset(CENTRE + hold * 131f, body.shoulderY - 14f), away) + Offset(0f, 72f * away * (1f - away))
+    }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val c = clock(t)
@@ -459,19 +481,22 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
         val g = glint(c)
         val h = huff(c)
         val speed = rubSpeed(v)
-        val k = coin(shape.mouth)
+        val away = away(c)
+        val facing = hold * 30f * away
+        val k = coin(c, hold, shape)
+        val home = onHisBelly(shape)
         // High on the coin's face, so the mitten reads as a hand working on it and not as a hole in it.
         val onCoin = MoArm(
-            shape.reachTo(k + Offset(-hold * 18f, -8f), -hold, facing = 0f) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
+            shape.reachTo(home + Offset(-hold * 18f, -8f), -hold, facing) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
             bend = 0.5f,
         )
-        val hover = MoArm(shape.reachTo(k + Offset(-hold * 48f, -22f), -hold, facing = 0f), bend = 0.4f)
-        val away = mix(MoArm(Offset(34f, -2f), bend = 0.3f), hover, span(c, 0.69f, 0.76f))
-        val polishing = mix(if (c < 0.3f) hover else away, onCoin, rubbing(c))
-        // The holding mitten cups the lower edge, so the two arms mirror each other round the coin.
-        val holding = MoArm(shape.reachTo(k + Offset(hold * 23f, 11f), hold, facing = 0f), bend = 0.6f, hold = MoHold.Pinched)
+        val hover = MoArm(shape.reachTo(home + Offset(-hold * 48f, -22f), -hold, facing), bend = 0.4f)
+        val flung = mix(MoArm(Offset(34f, -2f), bend = 0.3f), hover, span(c, 0.69f, 0.76f))
+        val polishing = mix(if (c < 0.3f) hover else flung, onCoin, rubbing(c))
+        // The holding mitten cups the lower edge, so the two arms mirror each other round the coin. Held away, it has the near one.
+        val holding = MoArm(shape.reachTo(k + mix(Offset(hold * 23f, 11f), Offset(hold * -9f, 24f), away), hold, facing), bend = mix(0.6f, 0.3f, away), inFront = away < 0.7f, hold = MoHold.Pinched)
 
-        val onTheCoin = Offset(hold * 0.2f, 0.9f)
+        val onTheCoin = mix(Offset(hold * 0.2f, 0.9f), Offset(hold * 0.75f, 0.05f), away)
         val eye = when {
             g > 0.3f -> MoEye(shape = MoEyeShape.Star)
             else -> MoEye(gaze = onTheCoin)
@@ -481,7 +506,7 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
             rightEye = eye,
             brows = when {
                 g > 0.3f -> MoBrows()
-                c in 0.72f..0.9f -> MoBrows(MoBrowKind.Raised, skew = 6f)
+                away > 0.1f -> MoBrows(MoBrowKind.Raised, skew = 6f)
                 else -> MoBrows()
             },
             mouth = when {
@@ -493,6 +518,8 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
             leftArm = if (hold < 0f) holding else polishing,
             rightArm = if (hold < 0f) polishing else holding,
             armsInFront = true,
+            facing = facing,
+            nod = (if (body == MoBodyKind.Low) 3f else 6f) * (1f - g) * (1f - away),
             tilt = hold * 2f * rubbing(c),
             flare = 16f * g,
             hips = Offset(0f, -5f * g),
@@ -506,10 +533,10 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
         val hold = holdSide(v)
         val g = glint(c)
         val h = huff(c)
-        val k = coin(rig.mouth)
+        val k = coin(c, hold, rig.body)
 
         // He turns it edge-on and back to check it, so it narrows instead of spinning.
-        val turn = bump(c, 0.74f, 0.88f)
+        val turn = bump(c, 0.75f, 0.85f)
         val lean = if (v.chance(50, salt = 4)) 1f else -1f
         withTransform({
             rotate(lean * 14f * turn, k)
@@ -533,7 +560,7 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
 
         breath(rig.mouth + Offset(0f, 2f), k + Offset(0f, 18f), t, bump(h, 0f, 1f))
         val glintColour = v.of(listOf(MoPropWhite, MoPropMoon, MoPropSky), salt = 2)
-        sparkle(k + Offset(hold * 18f, -18f), 46f * g, 1f, glintColour)
+        sparkle(k + Offset(hold * 24f, -14f), 44f * g, 1f, glintColour)
     }
 
     /** His cloth. Its free end trails the rubbing by [swing]: that, and its folds, say it is cloth. */
@@ -545,7 +572,7 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
     }
 }
 
-/** Plainly pleased, he leans on his gold cup, until it slides away and he has to fetch it back. */
+/** Plainly pleased, he leans on his gold cup for you, until it slides away: he goes after it, acts as if nothing had happened, and fetches it back. */
 private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Proud) {
     private const val LOOP = 7f
 
@@ -565,6 +592,9 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
 
     /** How far he goes on after the cup, with his weight past the foot that is nearest to it. */
     private fun tipping(u: Float) = span(u, 0.02f, 0.3f) * (1f - span(u, 0.38f, 0.5f))
+
+    /** How far he has turned to the cup: after it as it slides, and again to pat it. Between the two he looks at you, all innocence. */
+    private fun atTheCup(u: Float) = span(u, 0.03f, 0.12f) * (1f - span(u, 0.4f, 0.5f)) + span(u, 0.6f, 0.69f) * (1f - span(u, 0.86f, 0.96f))
 
     private fun bowl(v: MoVariant): Pair<Float, Float> = when (v.pick(3, salt = 2)) {
         0 -> 56f to 72f
@@ -592,23 +622,26 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
         val hips = Offset(side * 12f * tipping, 3f * tipping)
 
         val pats = if (u in 0.72f..0.88f) pulse(u - 0.72f, 0.08f) else 0f
-        val stance = moIdle(t).copy(tilt = side * tilt, hips = hips, offset = Offset(-side * ASIDE, 0f))
+        val atTheCup = atTheCup(u)
+        val stance = moIdle(t).copy(tilt = side * tilt, hips = hips, offset = Offset(-side * ASIDE, 0f), facing = side * 33f * atTheCup)
         val onCup = Offset(cupX(u, side) + side * 6f, rim(v) - 4f - 8f * pats)
-        val onTheCup = MoArm(stance.reachTo(onCup, side, shape), bend = -0.3f, inFront = true, thumb = 0f, hold = MoHold.Over)
-        val slipped = MoArm(Offset(44f, 16f + 12f * wave(t, 0.3f)), bend = 0.1f, inFront = true)
+        // Turned to the cup, he has this arm on his far side, or it lies across his mouth.
+        val beforeHim = atTheCup < 0.3f
+        val onTheCup = MoArm(stance.reachTo(onCup, side, shape), bend = -0.3f, inFront = beforeHim, thumb = 0f, hold = MoHold.Over)
+        val slipped = MoArm(Offset(44f, 16f + 12f * wave(t, 0.3f)), bend = 0.1f, inFront = beforeHim).stayingPut(shape, side, stance.facing)
         val leaning = mix(slipped, onTheCup, (1f - span(u, 0.02f, 0.1f)) + span(u, 0.52f, 0.62f))
 
         val flail = span(u, 0.03f, 0.1f) * (1f - span(u, 0.4f, 0.5f))
         // The windmilling hand circles high, where his flame is narrow enough for it to be seen going
         // round and where it stays inside the frame: he already stands [ASIDE] towards that edge.
-        val windmill = MoArm(Offset(20f + 16f * cos(t * 18f), -32f + 26f * sin(t * 18f)), bend = 0.2f)
+        val windmill = MoArm(Offset(20f + 16f * cos(t * 18f), -32f + 26f * sin(t * 18f)), bend = 0.2f).stayingPut(shape, -side, stance.facing)
         val other = mix(MoArm.Hip, windmill, flail).copy(inFront = true)
 
         val eye = when {
             u <= 0f || u >= 0.88f -> MoEye(gaze = Offset(-side * 0.2f, 0.1f))
-            u < 0.4f -> MoEye(iris = 0.5f, scale = 1.05f, gaze = Offset(side * 0.5f, 0.4f))
+            u < 0.4f -> MoEye(iris = 0.5f, scale = 1.05f, gaze = Offset(side * 0.4f, 0.5f))
             u < 0.62f -> MoEye(gaze = Offset(0f, 0.1f))
-            else -> MoEye(gaze = Offset(side * 0.8f, 0.5f))
+            else -> MoEye(gaze = Offset(side * 0.5f, 0.5f))
         }
         val farLeg = MoLeg(lift = 16f * tipping, swing = -8f + 18f * tipping)
         val nearLeg = MoLeg(roll = -20f * tipping)
@@ -628,7 +661,9 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
             },
             leftArm = if (side < 0f) leaning else other,
             rightArm = if (side < 0f) other else leaning,
-            legs = if (side < 0f) MoLegs(nearLeg, farLeg) else MoLegs(farLeg, nearLeg),
+            nod = (if (body == MoBodyKind.Low) 4f else 8f) * atTheCup,
+            // He looks round for it and stays where he is.
+            legs = (if (side < 0f) MoLegs(nearLeg, farLeg) else MoLegs(farLeg, nearLeg)).copy(turned = 0f),
             blinks = u <= 0f || u >= 0.4f,
         )
     }
@@ -662,9 +697,9 @@ private object LeaningOnTheCup : MoAct("proud_leaning_on_the_cup", MoOccasion.Pr
     override val ownsTheFloor get() = true
 }
 
-/** Glowing gold, he pops sparks off his own tip, watches them burst in the corners, and claps. */
+/** Glowing gold, he pops sparks off his own tip, watches each of them burst in its corner, and claps, for it and then for you. */
 private object HisOwnFireworks : MoAct("proud_his_own_fireworks", MoOccasion.Proud, intensity = MoIntensity.Strong) {
-    private const val LAUNCH = 1.6f
+    private const val LAUNCH = 1.8f
     private const val CLIMB = 0.3f
     private val corners = listOf(Offset(210f, 92f), Offset(18f, 100f))
 
@@ -692,9 +727,15 @@ private object HisOwnFireworks : MoAct("proud_his_own_fireworks", MoOccasion.Pro
         val landing = span(u, 0.38f, 0.43f) * (1f - span(u, 0.43f, 0.6f))
         val clap = if (u < 0.5f) 1f - span(u, 0f, 0.06f) else span(u, 0.72f, 0.78f)
         val beat = pulse(t, 0.22f)
-        // The mittens meet in front of his belly, under the beam of his smile.
-        fun clapping(side: Float) = MoArm(reachFromMouth(shape, side, Offset(22f + 20f * (1f - beat), 37f)), bend = 0.4f)
-        val up = MoEye(scale = 1.05f, gaze = Offset(latestSide(t, v) * 0.8f * span(u, 0.2f, 0.45f), -0.9f))
+        // He goes round with the hop to where the spark flies, and is back with you before the next one.
+        val watching = span(u, 0.2f, 0.42f) * (1f - span(u, 0.86f, 1f))
+        val facing = latestSide(t, v) * 32f * watching
+        // The mittens meet in front of his belly, under the beam of his smile, whichever way he faces.
+        fun clapping(side: Float): MoArm {
+            val belly = shape.seen(shape.mouth + Offset(0f, 37f), half = 12f, facing).at
+            return MoArm(shape.reachTo(belly + Offset(side * (22f + 20f * (1f - beat)), 0f), side, facing), bend = 0.4f)
+        }
+        val up = MoEye(scale = 1.05f, gaze = Offset(latestSide(t, v) * 0.5f, -0.9f) * watching)
         val eye = if (u in 0.06f..0.2f) MoEye(shape = MoEyeShape.Happy) else up
         return moIdle(t, energy = 1.6f).copy(
             palette = MoPalettes.Golden,
@@ -711,10 +752,12 @@ private object HisOwnFireworks : MoAct("proud_his_own_fireworks", MoOccasion.Pro
             armsInFront = clap > 0.05f,
             squash = wave(t, 3.2f) * 0.014f - 0.06f * crouch + 0.05f * hop - 0.05f * landing,
             flare = 22f * span(u, 0.19f, 0.22f) * (1f - span(u, 0.24f, 0.5f)),
+            facing = facing,
+            nod = 6f * crouch - 22f * watching,
             // The launch throws him off the floor, and he bounces with each clap.
             offset = Offset(0f, -18f * hop),
             hips = Offset(0f, -4f * hop - 3f * beat * clap),
-            legs = onHisToes(hop),
+            legs = onHisToes(hop).copy(turned = 0f),
             blinks = false,
         )
     }

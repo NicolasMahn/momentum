@@ -53,6 +53,21 @@ internal fun MoBody.reachTo(point: Offset, side: Float, facing: Float): Offset =
 /** The [MoArm.reach] that puts the hand on his [side] on a [point] of the still world, however he leans and wherever he stands. */
 internal fun MoPose.reachTo(point: Offset, side: Float, body: MoBody): Offset = body.reachTo(fromWorld(point, body), side, facing)
 
+/** This arm on a [body] turned to [facing]: the hand stays where a Mo who looks at the viewer has it, and only his shoulder goes round. */
+internal fun MoArm.stayingPut(body: MoBody, side: Float, facing: Float): MoArm = copy(reach = body.reachTo(hand(body, this, side), side, facing))
+
+/** A mitten that comes to rest on the cheek of its own [side], beside his mouth and clear of his eye, on a Mo who is [facing] any way. */
+internal fun MoBody.onHisCheek(side: Float, facing: Float, nod: Float = 0f): MoArm {
+    val cheek = seen(Offset(CENTRE + side * (shoulderHalf - 9f), shoulderY - 4f), 6f, facing, nod).at
+    return MoArm(reachTo(cheek, side, facing), bend = 0.8f, thumb = 0f)
+}
+
+/**
+ * How far he nods to nod by [degrees]. On the low body it is no more than the [most] that keeps his mouth off the cold band at
+ * his base: about 6 for a wide mouth, 10 for gritted teeth and 16 for a small one.
+ */
+internal fun MoBodyKind.nodsDown(degrees: Float, most: Float = 6f): Float = if (this == MoBodyKind.Low) degrees.coerceAtMost(most) else degrees
+
 /**
  * Both feet on their toes by [amount], from 0 to 1. It goes with [MoPose.hips] that rise by
  * [ON_HIS_TOES] at 1: a stretch leaves him standing, and only a hop is an offset.

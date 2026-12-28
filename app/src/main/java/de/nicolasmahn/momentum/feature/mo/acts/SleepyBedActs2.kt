@@ -34,6 +34,7 @@ import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
+import de.nicolasmahn.momentum.feature.mo.MoBody
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -61,9 +62,11 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.steam
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -323,9 +326,9 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
     override val ownsTheFloor get() = true
 }
 
-/** A blanket round his shoulders like a cape, held shut under his chin: he shuffles, rests, and hums to himself. */
+/** A blanket round his shoulders like a cape, held shut under his chin: he shuffles over, stands and hums for you, and shuffles back. */
 private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
-    private const val PERIOD = 9f
+    private const val PERIOD = 9.6f
 
     /** The hem, high enough that his feet show under it while he shuffles. */
     private const val HEM = FEET - 18f
@@ -336,15 +339,24 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
     private const val LIFT = 5f
 
     /** How much of the loop one way takes. */
-    private const val WAY = 0.34f
+    private const val WAY = 0.31f
 
-    private const val HUM_FROM = 0.37f
-    private const val BACK_FROM = 0.64f
+    private const val HUM_FROM = 0.36f
+    private const val BACK_FROM = 0.62f
+
+    /** How far he turns to where he shuffles: any further, and he would face past the opening of the cape. */
+    private const val ALONG = 28f
 
     // 0.05 into the loop he is mid-shuffle, which is the picture that explains it.
     private fun progress(t: Float) = cycle(t, PERIOD, offset = 0.05f)
 
-    private fun resting(p: Float) = ramp(p, 0.32f, 0.40f) * (1f - ramp(p, 0.60f, 0.68f))
+    private fun resting(p: Float) = ramp(p, 0.30f, 0.38f) * (1f - ramp(p, 0.56f, 0.64f))
+
+    /** The way he faces, from 1 for where he shuffles first to -1 for the way back. He turns while he stands. */
+    private fun heading(p: Float) = track(p, 0f to 1f, 0.29f to 1f, 0.37f to 0f, 0.55f to 0f, 0.63f to -1f, 0.92f to -1f, 1f to 1f)
+
+    /** Where the two edges of the cape meet: under his chin, and so round to the side with him. */
+    private fun opening(body: MoBody, facing: Float) = body.seen(Offset(CENTRE, body.mouth.y + 22f), half = 12f, facing).at
 
     /** The note rises on the side he has come from, where there is room for it. */
     private fun humSide(v: MoVariant) = v.side(salt = 3)
@@ -375,18 +387,21 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
         // He waddles: his weight is over the foot that stays.
         val weight = (left.lift - right.lift) / LIFT
         val shape = MoBodies.of(body)
-        // Both mittens meet under his chin and draw the cape a little closer while he rests.
-        val hold = MoArm(Offset(-(shape.shoulderHalf - 17f) + 3f * rest, shape.mouth.y + 22f - shape.shoulderY), bend = 0.4f, hold = MoHold.Over)
-        val eye = MoEye(lidDrop = 0.55f + 0.25f * rest + 0.05f * wave(t, 3.1f), gaze = Offset(0f, 0.5f))
+        val heading = goes * heading(p)
+        val facing = ALONG * heading
+        // Both mittens meet under his chin and draw the cape a little closer while he rests. His arms are under it, and only his fingers show.
+        fun hold(side: Float) = MoArm(shape.reachTo(opening(shape, facing) + Offset(side * (17f + 3f * rest), 0f), side, facing), bend = 0.4f, inFront = false, hold = MoHold.Over)
+        val eye = MoEye(lidDrop = 0.55f + 0.25f * rest + 0.05f * wave(t, 3.1f), gaze = Offset(0.4f * heading, 0.5f))
         val idle = moIdle(t, energy = 0.45f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             mouth = MoMouth.Smile(width = 10f + 3f * rest, depth = 7f + 2f * rest),
-            leftArm = hold,
-            rightArm = hold,
-            armsInFront = true,
-            legs = MoLegs(MoLeg(left.lift, swing = between - left.at), MoLeg(right.lift, swing = right.at - between)),
+            leftArm = hold(-1f),
+            rightArm = hold(1f),
+            legs = MoLegs(MoLeg(left.lift, swing = between - left.at), MoLeg(right.lift, swing = right.at - between), turned = 0f),
+            facing = facing,
+            nod = 3f * abs(heading),
             offset = Offset(between, 0f),
             hips = Offset(4f * weight, 0f),
             tilt = 2.5f * weight,
@@ -406,11 +421,16 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
         // The hem is where he was a beat ago, which for the first beat is the end of the loop before.
         val goes = -humSide(v)
         val swing = 1.6f * (between((p + 0.96f) % 1f, goes) - between(p, goes))
+        val round = opening(rig.body, rig.facing).x - CENTRE
         // Two halves, each gathered in the mitten that has it, and the later one laps over the first.
         for (side in listOf(-1f, 1f)) {
-            fun at(out: Float, y: Float) = Offset(CENTRE + side * out, y)
+            fun front(out: Float, y: Float) = Offset(CENTRE + side * out, y)
+            // The edges go all the way round with him, and what hangs from his shoulders hardly does.
+            fun turned(point: Offset) = point + Offset(round * (1f - side * (point.x - CENTRE) / 126f), 0f)
+            fun at(out: Float, y: Float) = turned(front(out, y))
             val drag = Offset(swing, 0f)
-            val hem = hem(right = at(if (side > 0f) 126f else -8f, HEM) + drag, left = at(if (side > 0f) -8f else 126f, HEM) + drag)
+            // Its waves are counted from the front: narrower, it would have one less all at once.
+            val hem = hem(right = front(if (side > 0f) 126f else -8f, HEM), left = front(if (side > 0f) -8f else 126f, HEM)).map { turned(it) + drag }
             val inner = listOf(at(-8f, collar + 8f), at(6f, collar - 8f), at(40f, collar + 3f), at(74f, top + 14f))
             val outer = listOf(at(94f, top + 2f), at(110f, top + 18f), at(116f, (top + HEM) / 2f))
             fringe(hem, clothDark)
@@ -425,15 +445,15 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
                 else -> Unit
             }
         }
-        fold(Offset(CENTRE - 4f, collar + 14f), Offset(CENTRE - 4f + swing, HEM - 2f), clothDark)
+        fold(Offset(CENTRE - 4f + round, collar + 14f), Offset(CENTRE - 4f + round + swing, HEM - 2f), clothDark)
 
         // A hummed note floats up beside his cheek while he stands still, clear of the eye.
         val side = humSide(v)
-        val rise = (p - HUM_FROM) / 0.24f
+        val rise = (p - HUM_FROM) / 0.22f
         if (rise in 0f..1f) {
             val colour = v.of(listOf(MoPropMoon, MoPropYellow, MoPropSky), salt = 4)
             val fade = colour.copy(alpha = ramp(rise, 0f, 0.15f) * (1f - ramp(rise, 0.7f, 1f)))
-            val head = rig.mouth + Offset(side * (84f + 40f * rise), -8f - 70f * rise + 4f * sin(rise * 9f))
+            val head = rig.body.mouth + Offset(side * (84f + 40f * rise), -8f - 70f * rise + 4f * sin(rise * 9f))
             oval(head, 7f, 5.5f, fade)
             limb(head + Offset(6f, 0f), head + Offset(6f, -22f), fade, 3.5f)
             limb(head + Offset(6f, -22f), head + Offset(15f, -17f), fade, 3.5f)
@@ -444,7 +464,7 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
     override val ownsTheFloor get() = true
 }
 
-/** The last warm mug: he sips, and his lids sink lower after every sip, until he nearly nods into it. */
+/** The last warm mug: he sips, and his lids and his head sink lower after every sip, until he nearly nods into it and starts awake. */
 private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
     private const val PERIOD = 9.5f
 
@@ -462,7 +482,7 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
     private fun sipLift(body: MoBodyKind) = if (body == MoBodyKind.Low) 20f else 38f
 
     /** How high the steam climbs: it is gone before it reaches his eye, which is closer to the mug on the low body. */
-    private fun steamHeight(body: MoBodyKind) = if (body == MoBodyKind.Low) 24f else 36f
+    private fun steamHeight(body: MoBodyKind) = if (body == MoBodyKind.Low) 21f else 28f
 
     /** The side he sinks to. The steam rises on the other one. */
     private fun drowsySide(v: MoVariant) = v.side(salt = 2)
@@ -488,7 +508,9 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
         val side = drowsySide(v)
         val eye = if (sip > 0.5f) shutEye else MoEye(lidDrop = mix(mix(lid(p), 0.95f, 2f * sip), 0.08f, start), gaze = Offset(0f, 0.6f * (1f - start)), iris = mix(0.76f, 0.6f, start))
         val shape = MoBodies.of(body)
-        val holding = MoArm(Offset(ON_THE_SIDE * mugScale(body) - shape.shoulderHalf, mugY(body) + 2f - shape.shoulderY - sipLift(body) * sip), bend = 0.3f)
+        // His arms go down with his head, so the mug is always just under his chin.
+        val holding = MoArm(Offset(ON_THE_SIDE * mugScale(body) - shape.shoulderHalf, mugY(body) + 2f - shape.shoulderY - sipLift(body) * sip + 9f * drowse), bend = 0.3f)
+        val nod = if (body == MoBodyKind.Low) mix(3f + 2f * lid(p), 9f, drowse) else mix(4f + 7f * lid(p), 17f, drowse)
         val idle = moIdle(t, energy = 0.45f)
         return idle.copy(
             leftEye = eye,
@@ -502,6 +524,8 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
             leftArm = holding,
             rightArm = holding,
             armsInFront = true,
+            // He takes his head up to drink, and all the way up when he starts awake.
+            nod = nod * (1f - sip) * (1f - start),
             tilt = 2.5f * wave(t, 3.4f) * (1f - sip) * (1f - drowse) + side * 7f * drowse,
             flare = -6f * drowse + 6f * start,
             squash = idle.squash - 0.02f * drowse + 0.02f * start,
@@ -542,8 +566,9 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
         grip(rig, 1f)
 
         // Off the far end of the drink, beside his mouth and not over it.
-        // It sinks as the mug comes up, or it would cross his eye.
-        steam(rim + Offset(-side * width * 0.42f, -4f), t, strength = 1f - sip, height = steamHeight(rig.body.kind) * (1f - 0.6f * sip))
+        // It sinks as the mug comes up or his face comes down, or it would cross his eye.
+        val room = 1f - 0.6f * max(sip, drowse(p))
+        steam(rim + Offset(-side * width * 0.42f, -4f), t, strength = 1f - sip, height = steamHeight(rig.body.kind) * room)
     }
 
     override val sparkles get() = false

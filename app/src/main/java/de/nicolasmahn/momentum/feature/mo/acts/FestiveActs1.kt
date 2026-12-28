@@ -76,12 +76,14 @@ import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -111,29 +113,39 @@ private fun DrawScope.strand(s: Strand, colour: Color, width: Float) = curve(s.f
 
 // ------------------------------------------------------------------------------------------------
 
-/** A snowman has chosen to stand beside him: Mo leans away, tucked in small, wincing at every drip. */
+/** A snowman has chosen to stand beside him: Mo leans away and cannot look away, winces at every drip, and has a guilty look for us. */
 private object SorryIAmWarm : MoAct("festive_sorry_i_am_warm", MoOccasion.Festive, intensity = MoIntensity.Mild) {
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
     private fun period(v: MoVariant) = v.between(2.6f, 4.0f, salt = 5)
 
+    /** After every second drip, once it is in the puddle, he looks round at us. */
+    private fun guilty(t: Float, v: MoVariant) = track(cycle(t, 2f * period(v)), 0.27f to 0f, 0.33f to 1f, 0.45f to 1f, 0.52f to 0f)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
+        val figure = MoBodies.of(body)
+        val guilty = guilty(t, v)
+        val facing = s * mix(27f, 10f, guilty)
         // The wince and the drip run off one period, so he flinches exactly as the drop lets go.
         val wince = twitch(t, period(v), beat = 0.6f, offset = 0.75f)
         val idle = moIdle(t, energy = 0.7f)
-        val eye = MoEye(gaze = Offset(s * 0.9f, 0.6f), iris = 0.76f - 0.18f * wince)
-        // Far enough across that the mittens land on the bright belly, where they can be seen at all.
-        val tucked = MoArm(Offset(-58f, 20f), bend = 0.45f, thumb = 0.2f)
+        val eye = MoEye(gaze = mix(Offset(s * 0.6f, 0.6f), Offset(-s * 0.2f, 0f), guilty), iris = 0.76f - 0.18f * wince)
+        // Far enough across that the mittens land on the bright belly, where they can be seen at all. The far one goes under his mouth.
+        fun tucked(side: Float): MoArm {
+            val low = if (side == s) mix(36f, 24f, guilty) else 22f
+            return MoArm(figure.reachTo(Offset(CENTRE + side * 34f + 0.6f * facing, figure.shoulderY + low), side, facing), bend = 0.45f, thumb = 0.2f)
+        }
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
-            brows = MoBrows(MoBrowKind.Worried, lift = 2f + 3f * wince),
+            brows = MoBrows(MoBrowKind.Worried, lift = 2f + 3f * max(wince, guilty)),
             mouth = MoMouth.Smile(width = 11f, depth = 8f - 6f * wince),
-            leftArm = tucked,
-            rightArm = tucked,
+            leftArm = tucked(-1f),
+            rightArm = tucked(1f),
             armsInFront = true,
-            offset = Offset(-s * 14f, 0f),
+            facing = facing,
+            offset = Offset(-s * 20f, 0f),
             tilt = -s * (5f + 3f * wince),
             squash = idle.squash - 0.015f * wince,
         )
@@ -270,6 +282,8 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
         val head = cycle(t, PERIOD, offset = 0.5f) * RUN
         val lead = head.toInt()
         val shape = MoBodies.of(body)
+        // He looks down at himself for as long as they run, and up at us in the dark.
+        val admiring = track(head, 0f to 0f, 2f to 1f, BULBS - 1.5f to 1f, BULBS + 0.5f to 0f)
         val eye = if (lead < BULBS) {
             val at = bulbAt(strands(shape.mouth, grip(body, h, squeeze), h), lead)
             MoEye(gaze = Offset(((at.x - CENTRE) / 100f).coerceIn(-1f, 1f), 0.8f))
@@ -281,9 +295,12 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
             rightEye = eye,
             // The one bulb that never lights holds his eye a moment longer than the others.
             brows = if (deadBulb(v) && lead == 7) MoBrows(MoBrowKind.Raised, lift = 3f) else MoBrows(),
-            mouth = if (body == MoBodyKind.Low) MoMouth.Smile(width = 10f, depth = 4f) else MoMouth.Grin(open = 0.7f),
+            mouth = if (body == MoBodyKind.Low) MoMouth.Smile(width = 10f, depth = 4f) else MoMouth.Grin(open = mix(0.7f, 0.5f, admiring)),
             leftArm = if (h < 0f) MoArm(Offset(40f, -30f - 6f * squeeze), bend = 0.35f) else MoArm.Hip,
             rightArm = if (h > 0f) MoArm(Offset(40f, -30f - 6f * squeeze), bend = 0.35f) else MoArm.Hip,
+            // The run goes across him, back and across again, and so does his face.
+            facing = h * 8f * track(head, 0f to 0f, 1.5f to 1f, 4.5f to -1f, BULBS - 0.5f to 1f, BULBS + 1f to 0f),
+            nod = (if (body == MoBodyKind.Low) 4f else 8f) * admiring,
             flare = 6f * squeeze,
             squash = idle.squash + 0.02f * squeeze,
         )
@@ -295,7 +312,8 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
         val h = hand(v)
         val head = cycle(t, PERIOD, offset = 0.5f) * RUN
         val grip = if (h < 0f) rig.leftHand else rig.rightHand
-        val strands = strands(rig.mouth, grip, h)
+        // They stay on his belly, whichever way he tips his face.
+        val strands = strands(rig.body.mouth, grip, h)
         strand(strands[0], MoPropGreenDark, 4f)
         clipPath(rig.skin) { strands.drop(1).forEach { strand(it, MoPropGreenDark, 4f) } }
         // It stands out of his fist, prongs up.
@@ -368,7 +386,7 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
             // Half turned to the box all along: the rest of him comes and goes, his feet do not.
             legs = MoLegs(turned = s * 0.3f),
             facing = facing,
-            nod = track(c, 0f to 10f, 0.15f to 20f, CAUGHT to 20f, 0.545f to 0f, WHISTLES to 0f, 0.7f to -10f, 0.89f to -10f, 1f to 10f),
+            nod = body.nodsDown(track(c, 0f to 10f, 0.15f to 20f, CAUGHT to 20f, 0.545f to 0f, WHISTLES to 0f, 0.7f to -10f, 0.89f to -10f, 1f to 10f), most = 9f),
             leftArm = if (s < 0f) reach else MoArm.Down,
             rightArm = if (s > 0f) reach else MoArm.Down,
         )
@@ -680,7 +698,7 @@ private object SledHeadOn : MoAct(
 
 // ------------------------------------------------------------------------------------------------
 
-/** Tongue out for one fat snowflake: his eyes cross as it comes, and his own warmth takes it away. */
+/** Tongue out and face up for one fat snowflake: his eyes cross as it comes, and his own warmth takes it away. */
 private object TheFlakeThatGotAway : MoAct("festive_the_flake_that_got_away", MoOccasion.Festive, intensity = MoIntensity.Mild) {
     private fun dir(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -693,7 +711,16 @@ private object TheFlakeThatGotAway : MoAct("festive_the_flake_that_got_away", Mo
         // He stretches up on his toes for it, and is back on his heels as it goes up in steam.
         val stretch = ease((f - 0.3f) / 0.6f) * (1f - ease((c - 0.74f) / 0.08f))
         val foot = MoLeg(roll = -24f * stretch)
-        val idle = moIdle(t, energy = 0.8f).copy(legs = foot.both(), hips = Offset(0f, -7f * stretch))
+        // His face comes down with it and is square to us before it lands. With the let-down it sinks a little.
+        val up = track(c, 0.2f to 1f, 0.7f to 0f, 0.91f to 0f, 1f to 1f)
+        val idle = moIdle(t, energy = 0.8f).copy(
+            legs = foot.both(),
+            hips = Offset(0f, -7f * stretch),
+            leftArm = MoArm.Down.copy(inFront = false),
+            rightArm = MoArm.Down.copy(inFront = false),
+            facing = dir * 16f * up,
+            nod = -26f * up + 5f * track(c, 0.82f to 0f, 0.88f to 1f, 0.91f to 1f, 0.97f to 0f),
+        )
         return when {
             // The fall: he tracks it in from the side until both eyes are crossed on his own face.
             c < 0.72f -> idle.copy(
@@ -782,7 +809,7 @@ private object TheFlakeThatGotAway : MoAct("festive_the_flake_that_got_away", Mo
 
 // ------------------------------------------------------------------------------------------------
 
-/** A gingerbread man his own shape stands beside him, and copies his step half a beat late. */
+/** A gingerbread man his own shape stands beside him and copies his step half a beat late: they dance for us, and on every second beat he turns to beam at his twin. */
 private object GingerbreadTwin : MoAct("festive_gingerbread_twin", MoOccasion.Festive) {
     private const val PERIOD = 2.2f
 
@@ -804,7 +831,8 @@ private object GingerbreadTwin : MoAct("festive_gingerbread_twin", MoOccasion.Fe
     )
 
     private fun stepOf(t: Float, dance: Dance, s: Float): Step {
-        val raw = wave(t + PERIOD / 4f, PERIOD)
+        // The first moment, which is the widget, is the beat he is at his twin.
+        val raw = -s * wave(t + PERIOD / 4f, PERIOD)
         val toward = max(-s * raw, 0f)
         return when (dance) {
             Dance.StepTouch -> Step(max(raw, 0f), max(-raw, 0f), lean = raw, beam = toward)
@@ -832,9 +860,12 @@ private object GingerbreadTwin : MoAct("festive_gingerbread_twin", MoOccasion.Fe
         val dance = dance(v)
         val step = stepOf(t, dance, s)
         val idle = moIdle(t, energy = 1.2f)
-        // He beams sideways at his twin on the beat that faces him, which is every second one.
-        val eye = if (step.beam > 0.5f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(s * 0.85f, 0.3f))
-        fun arm(up: Float) = if (dance == Dance.Sway) MoArm.Down else MoArm(Offset(4f + 24f * up, 36f - 88f * up), bend = 0.1f + 0.2f * up)
+        val toHisTwin = ease(step.beam / 0.8f)
+        val eye = if (step.beam > 0.5f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = mix(Offset(-s * 0.2f, 0f), Offset(s * 0.7f, 0.3f), toHisTwin))
+        // Never quite square to us, so his arms stay on their sides of him.
+        val facing = s * mix(11f, 27f, toHisTwin)
+        fun arm(side: Float, up: Float) =
+            if (dance == Dance.Sway) MoArm.Down else mix(MoArm.Down, MoArm(Offset(28f, -52f), bend = 0.3f).stayingPut(MoBodies.of(body), side, facing), up)
         fun leg(side: Float, out: Float) = MoLeg(
             lift = 7f * stepUp(out),
             swing = 14f * out,
@@ -849,9 +880,11 @@ private object GingerbreadTwin : MoAct("festive_gingerbread_twin", MoOccasion.Fe
             leftEye = eye,
             rightEye = eye,
             mouth = MoMouth.Grin(open = 0.6f),
-            leftArm = arm(step.left),
-            rightArm = arm(step.right),
-            legs = MoLegs(leg(-1f, step.left), leg(1f, step.right)),
+            leftArm = arm(-1f, step.left),
+            rightArm = arm(1f, step.right),
+            legs = MoLegs(leg(-1f, step.left), leg(1f, step.right), turned = 0f),
+            facing = facing,
+            nod = 4f * toHisTwin,
             offset = Offset(-s * 18f, -11f * step.leap),
             hips = Offset(7f * step.lean, 4f * step.dip),
             tilt = dance.degrees * step.lean,

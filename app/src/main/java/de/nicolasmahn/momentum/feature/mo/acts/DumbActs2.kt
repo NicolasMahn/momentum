@@ -48,6 +48,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -69,6 +70,8 @@ import de.nicolasmahn.momentum.feature.mo.onHisToes
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.stayingPut
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -102,12 +105,12 @@ private val bookCovers = listOf(
     PropColours(MoPropBlue, MoPropBlueDark),
 )
 
-/** A light bulb beside his tip stutters on, his whole face hopes, and it dies again. */
+/** A light bulb beside his tip stutters on, he looks up at it with all his hope, and when it dies his face comes back to us empty. */
 private object NearlyAnIdea : MoAct("dumb_nearly_an_idea", MoOccasion.Dumb, intensity = MoIntensity.Mild) {
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
     // It starts a little way into the stutter, so the first frame has the bulb on.
-    private fun progress(t: Float, v: MoVariant) = cycle(t, v.between(4.2f, 5.6f, salt = 4), offset = 0.03f)
+    private fun progress(t: Float, v: MoVariant) = cycle(t, v.between(4.2f, 5.6f, salt = 4), offset = 0.04f)
 
     private fun lit(t: Float, v: MoVariant): Boolean {
         val p = progress(t, v)
@@ -116,9 +119,12 @@ private object NearlyAnIdea : MoAct("dumb_nearly_an_idea", MoOccasion.Dumb, inte
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
+        val p = progress(t, v)
         // Hope arrives with the first flash, quickly but not in a single frame, and is whole at t = 0.
-        val hope = progress(t, v).let { ease(it / 0.03f) * (1f - ease((it - 0.3f) / 0.4f)) }
-        val bulb = Offset(side(v) * 0.7f, -1f)
+        val hope = ease(p / 0.03f) * (1f - ease((p - 0.3f) / 0.4f))
+        // His face goes up after his eyes and sinks back while he still tries to hold on to it.
+        val lookingUp = ease(p / 0.04f) * (1f - ease((p - 0.33f) / 0.27f))
+        val bulb = Offset(side(v) * 0.55f, -0.9f)
         return moIdle(t, energy = 0.7f).copy(
             leftEye = MoEye(gaze = mix(Offset(-0.8f, 0.2f), bulb, hope), iris = 0.62f + 0.08f * hope),
             rightEye = MoEye(gaze = mix(Offset(0.7f, -0.5f), bulb, hope), iris = 0.62f + 0.08f * hope),
@@ -131,6 +137,8 @@ private object NearlyAnIdea : MoAct("dumb_nearly_an_idea", MoOccasion.Dumb, inte
             // Hope has him up on his toes, and he comes down with it.
             legs = onHisToes(hope),
             hips = Offset(side(v) * 3f * hope, -8f * hope),
+            facing = side(v) * 30f * lookingUp,
+            nod = -25f * lookingUp,
             // Small flames that stay below the bulb.
             temper = MoTempers.Calm.copy(lick = 0.7f),
         )
@@ -218,7 +226,7 @@ private object OneBigEye : MoAct("dumb_one_big_eye", MoOccasion.Dumb, intensity 
     }
 }
 
-/** A little flame hiccups off his tip. He jumps, watches it go, glares left and right for whoever did that, and forgets. */
+/** A little flame hiccups off his tip. He jumps, watches it go, looks left, right and at us for whoever did that, and forgets. */
 private object WhoDidThat : MoAct("dumb_who_did_that", MoOccasion.Dumb) {
     private const val AGAIN = 0.4f
     private const val STARTLED = 1.1f
@@ -229,7 +237,7 @@ private object WhoDidThat : MoAct("dumb_who_did_that", MoOccasion.Dumb) {
 
     /** Seconds since the hiccup. It starts 0.42 s in, with the little flame just off his tip. */
     private fun since(t: Float, v: MoVariant): Float {
-        val gap = v.between(4f, 4.8f, salt = 3) + again(v)
+        val gap = v.between(4.7f, 5.5f, salt = 3) + again(v)
         return cycle(t, gap, offset = 0.42f / gap) * gap
     }
 
@@ -247,10 +255,14 @@ private object WhoDidThat : MoAct("dumb_who_did_that", MoOccasion.Dumb) {
         val f = s - again(v)
         val alarm = ease((s - 0.1f) / 0.08f) * (1f - ease((f - STARTLED) / 0.15f))
         val startled = alarm > 0.5f
-        val relaxed = if (s < 0.1f) 1f else ease((f - 2.9f) / 0.3f)
+        fun forgotten(lag: Float) = if (s < 0.1f) 1f else ease((f - lag - 3.6f) / 0.3f)
+        val relaxed = forgotten(0f)
         val first = if (v.chance(50, salt = 1)) 1f else -1f
-        fun hunt(at: Float) = first * (ease((at - 1.2f) / 0.15f) - 2f * ease((at - 2f) / 0.18f) + ease((at - 2.8f) / 0.15f))
-        fun gaze(lag: Float, drift: Offset) = mix(mix(Offset(0.9f * hunt(f - lag), 0.1f), Offset(0.25f, -1f), alarm), drift, relaxed * (1f - alarm))
+        // His eyes are there first and his whole face goes after them. The last one he suspects is us.
+        val eyes = first * track(f, 1.2f to 0f, 1.35f to 1f, 2f to 1f, 2.2f to -1f, 2.85f to -1f, 3.05f to 0f)
+        val face = first * track(f, 1.22f to 0f, 1.5f to 1f, 2.03f to 1f, 2.43f to -1f, 2.9f to -1f, 3.2f to 0f)
+        val hunting = Offset((1.4f * eyes - 0.8f * face).coerceIn(-1f, 1f), 0.1f)
+        fun gaze(lag: Float, drift: Offset) = mix(mix(hunting, Offset(0.25f, -0.9f), alarm), drift, forgotten(lag) * (1f - alarm))
         val suspicious = ease((f - STARTLED) / 0.2f) * (1f - relaxed)
         val iris = mix(mix(0.76f, 0.5f, alarm), 0.62f, relaxed * (1f - alarm))
         val idle = moIdle(t, energy = 0.8f)
@@ -273,10 +285,13 @@ private object WhoDidThat : MoAct("dumb_who_did_that", MoOccasion.Dumb) {
             leftArm = arm,
             rightArm = arm,
             squash = idle.squash - 0.06f * dip + 0.05f * pop,
-            legs = onHisToes(pop),
+            // His feet stay where they are: only the rest of him goes round.
+            legs = onHisToes(pop).copy(turned = 0f),
             offset = Offset(0f, -10f * pop),
             flare = 14f * pop,
-            tilt = 2.5f * hunt(f) * suspicious,
+            facing = 42f * face,
+            nod = -22f * alarm,
+            tilt = 2.5f * face * suspicious,
         )
     }
 
@@ -366,7 +381,7 @@ private object YouCannotSeeMe : MoAct("dumb_you_cannot_see_me", MoOccasion.Dumb)
     }
 }
 
-/** He stares hard at one book while a little worm in glasses pops out of the other, every time. */
+/** He bends over one book while a little worm in glasses pops out of the other, and swings round to it too late, every time. */
 private object TheBookworm : MoAct("dumb_the_bookworm", MoOccasion.Dumb, intensity = MoIntensity.Mild) {
     private const val HOLE_Y = FEET - 32f
 
@@ -381,13 +396,17 @@ private object TheBookworm : MoAct("dumb_the_bookworm", MoOccasion.Dumb, intensi
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val (worm, u) = half(t, v)
-        // He starts on the wrong book and swings across; the eye nearer the worm gets there first.
-        fun gaze(delay: Float) = Offset(mix(-worm, worm, ease((u - 0.45f - delay) / 0.2f)), 0.75f)
-        val left = gaze(if (worm < 0f) 0f else 0.1f)
-        val right = gaze(if (worm > 0f) 0f else 0.1f)
+        // He starts on the wrong book and swings across: the eye nearer the worm first, then the other one, then his face.
+        fun swing(start: Float) = mix(-worm, worm, ease((u - start) / 0.16f))
+        val face = swing(0.49f)
+        val facing = 38f * face
+        fun gaze(start: Float) = Offset((swing(start) - 0.45f * face).coerceIn(-1f, 1f), 0.6f)
+        val left = gaze(if (worm < 0f) 0.43f else 0.48f)
+        val right = gaze(if (worm > 0f) 0.43f else 0.48f)
         val amazed = ease((u - 0.65f) / 0.05f) * (1f - ease((u - 0.92f) / 0.08f))
         // Up before it goes out, and nearly straight, or his arm wipes over the worm he greets.
-        val waving = MoArm(Offset(40f, 296f - MoBodies.of(body).shoulderY + 6f * wave(t, 0.5f)), bend = 0.1f)
+        val figure = MoBodies.of(body)
+        val waving = MoArm(Offset(40f, 296f - figure.shoulderY + 6f * wave(t, 0.5f)), bend = 0.1f).stayingPut(figure, worm, facing)
         val greeting = mix(MoArm.Down, waving, amazed).let { it.copy(reach = it.reach - Offset(30f * amazed * (1f - amazed), 0f)) }
         return moIdle(t, energy = 0.8f).copy(
             leftEye = MoEye(gaze = left, iris = 0.7f - 0.2f * amazed, lidDrop = 0.15f * (1f - amazed)),
@@ -396,7 +415,10 @@ private object TheBookworm : MoAct("dumb_the_bookworm", MoOccasion.Dumb, intensi
             mouth = if (amazed > 0.5f) MoMouth.Oh(size = 8f) else MoMouth.Flat(width = 9f),
             leftArm = if (worm < 0f) greeting else MoArm.Down,
             rightArm = if (worm > 0f) greeting else MoArm.Down,
-            tilt = 1.25f * (left.x + right.x),
+            legs = MoLegs(turned = 0f),
+            facing = facing,
+            nod = if (body == MoBodyKind.Low) 6f else 15f,
+            tilt = 2f * face,
         )
     }
 
@@ -433,39 +455,45 @@ private object TheBookworm : MoAct("dumb_the_bookworm", MoOccasion.Dumb, intensi
     override val ownsTheFloor get() = true
 }
 
-/** The book has lain there so long that something grows out of it. He waters it and leans in, full of hope. */
+/** The book has lain there so long that something grows out of it. He waters it, leans in full of hope, and beams at us. */
 private object WateringTheBook : MoAct("dumb_watering_the_book", MoOccasion.Dumb, intensity = MoIntensity.Strong) {
     private const val BOOK_TOP = FEET - 28f
 
     /** How far he stands from the middle, so that the can hangs beside him and his hand on it is clear of his face. */
-    private const val ASIDE = 28f
+    private const val ASIDE = 36f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
-    private fun progress(t: Float) = cycle(t, 4.4f, offset = 0.1f)
+    private fun progress(t: Float) = cycle(t, 5.4f, offset = 0.08f)
 
-    private fun pour(t: Float) = progress(t).let { ease(it / 0.08f) * (1f - ease((it - 0.5f) / 0.12f)) }
+    private fun pour(t: Float) = progress(t).let { ease(it / 0.07f) * (1f - ease((it - 0.42f) / 0.1f)) }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val side = side(v)
         val pour = pour(t)
-        val leanIn = progress(t).let { ease((it - 0.68f) / 0.1f) * (1f - ease((it - 0.9f) / 0.1f)) }
-        val eye = MoEye(gaze = Offset(side * 0.9f, 0.8f), scale = 1f + 0.05f * leanIn, iris = 0.74f)
+        val p = progress(t)
+        val leanIn = ease((p - 0.54f) / 0.08f) * (1f - ease((p - 0.72f) / 0.08f))
+        val glance = ease((p - 0.74f) / 0.08f) * (1f - ease((p - 0.92f) / 0.08f))
+        val facing = side * mix(40f, 12f, glance)
+        val eye = MoEye(gaze = Offset(side * 0.5f, 0.65f) * (1f - glance), scale = 1f + 0.05f * leanIn, iris = 0.74f)
         // High enough on both of his bodies for the spout to clear what grows there.
-        val canArm = MoArm(Offset(ASIDE - 6f, 300f - MoBodies.of(body).shoulderY - 6f * pour), bend = 0.3f)
+        val figure = MoBodies.of(body)
+        val canArm = MoArm(Offset(ASIDE - 6f, 300f - figure.shoulderY - 6f * pour), bend = 0.3f).stayingPut(figure, side, facing)
         return moIdle(t, energy = 0.9f).copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Raised, lift = 5f + 3f * leanIn),
             mouth = when {
-                pour > 0.5f -> MoMouth.Beam
-                leanIn > 0.5f -> MoMouth.Oh(size = 6f)
+                pour > 0.5f || glance > 0.4f -> MoMouth.Beam
+                leanIn > 0.5f -> MoMouth.Oh(size = 8f)
                 else -> MoMouth.Smile()
             },
             leftArm = if (side < 0f) canArm else MoArm.Hip,
             rightArm = if (side > 0f) canArm else MoArm.Hip,
-            armsInFront = true,
+            legs = MoLegs(turned = side * 0.3f),
             offset = Offset(-side * ASIDE, 0f),
+            facing = facing,
+            nod = mix(if (body == MoBodyKind.Low) 6f else 15f + 7f * leanIn, 0f, glance),
             tilt = side * (1.5f + 3f * leanIn),
         )
     }

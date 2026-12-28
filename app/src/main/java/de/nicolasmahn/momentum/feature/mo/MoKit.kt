@@ -336,14 +336,14 @@ internal data class MoLeg(val lift: Float = 0f, val swing: Float = 0f, val toe: 
 
 /**
  * Both legs. [turned] is how far his hips face to one side, from -1 left to 1 right: turned, his
- * feet stand one behind the other and point the way he goes. Left at 0 they follow [MoPose.facing], once that is more than a
- * glance. [sitting] puts his feet in front of him.
+ * feet stand one behind the other and point the way he goes. Without it they follow [MoPose.facing], once that is more than a
+ * glance; at 0 they stay as they are while he looks round. [sitting] puts his feet in front of him.
  */
 internal data class MoLegs(
     val left: MoLeg = MoLeg(),
     val right: MoLeg = MoLeg(),
     val sitting: Boolean = false,
-    val turned: Float = 0f,
+    val turned: Float? = null,
 )
 
 /** Both of his legs doing the same. */

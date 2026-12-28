@@ -40,6 +40,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -49,12 +50,15 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import kotlin.math.PI
 import kotlin.math.cos
@@ -75,6 +79,9 @@ private object RobinOnTheMitten : MoAct("festive_robin_on_the_mitten", MoOccasio
 
     /** Where a bird stands on the floor beside him, far enough out to clear his base on both bodies. */
     private const val FLOOR_X = 130f
+
+    /** How far he stands aside, so that the bird has room before his face. */
+    private const val ASIDE = 16f
 
     /** The bird drawn a quarter larger than its unit shape, the most the box allows beside his mitten. */
     private const val SIZE = 1.25f
@@ -98,22 +105,34 @@ private object RobinOnTheMitten : MoAct("festive_robin_on_the_mitten", MoOccasio
         return ease((at - 0.28f) / 0.12f) * (1f - ease((at - 0.62f) / 0.26f))
     }
 
+    /** Once the bird has settled again he glances at us, with nothing but his eyes. */
+    private fun asking(t: Float): Float {
+        val at = cycle(t, HOP_PERIOD, offset = 0.6f) * HOP_PERIOD
+        return ease((at - 1.1f) / 0.15f) * (1f - ease((at - 2.0f) / 0.15f))
+    }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val idle = moIdle(t, energy = 0.35f)
         // The hop startles him a little, and his pupils take the rest of the beat to recover.
         val startle = twitch(t, HOP_PERIOD, beat = 0.6f, offset = 0.6f)
-        val smile = MoMouth.Smile(width = 9f, depth = 6f)
-        val over = MoEye(gaze = Offset(s * 1f, -0.15f), iris = 0.76f - 0.2f * startle)
-        // Flat, with no thumb in the way of its feet.
-        val out = MoArm(Offset(36f, -10f), bend = 0.1f, thumb = 0f)
+        // The rest of him keeps as still as it was. Only his eyes ask whether we are seeing this, too.
+        val asking = asking(t)
+        val smile = MoMouth.Smile(width = 9f + 3f * asking, depth = 6f + 2f * asking)
+        val over = MoEye(gaze = Offset(s * mix(0.7f, -0.8f, asking), 0f), iris = 0.76f - 0.2f * startle)
+        val facing = s * 32f
+        val on = MoBodies.of(body)
+        // Flat, with no thumb in the way of its feet, and far enough out to keep the beak off his face.
+        val out = MoArm(on.reachTo(Offset(CENTRE + s * 143f, on.shoulderY - 10f), s, facing), bend = 0.1f, thumb = 0f)
         return idle.copy(
             leftEye = over,
             rightEye = over,
-            brows = MoBrows(MoBrowKind.Raised, lift = 2f),
+            brows = MoBrows(MoBrowKind.Raised, lift = 2f + 3f * asking),
             mouth = smile,
             leftArm = if (s < 0f) out else MoArm.Down,
             rightArm = if (s > 0f) out else MoArm.Down,
+            facing = facing,
+            offset = Offset(-s * ASIDE, 0f),
             blinks = false,
         )
     }
@@ -132,7 +151,7 @@ private object RobinOnTheMitten : MoAct("festive_robin_on_the_mitten", MoOccasio
         val s = side(v)
         val plumage = plumage(v)
         val cockSide = if (v.chance(50, salt = 4)) 1f else -1f
-        val floor = Offset(CENTRE + s * FLOOR_X, FEET - 2f)
+        val floor = Offset(CENTRE + s * (FLOOR_X + ASIDE), FEET - 2f)
         val hand = if (s < 0f) rig.leftHand else rig.rightHand
         bird(hand + Offset(0f, -12f), SIZE, s, t, hop(t), cockSide * cock(t), up = 0f, plumage)
         if (v.chance(15, salt = 5)) {
@@ -178,13 +197,14 @@ private object RobinOnTheMitten : MoAct("festive_robin_on_the_mitten", MoOccasio
 
 /** A bauble hangs beside him with a tiny Mo in it: he pats it, watches it swing down, and they grin. */
 private object TinyMoInTheBauble : MoAct("festive_tiny_mo_in_the_bauble", MoOccasion.Festive) {
-    private const val PERIOD = 3.6f
+    private const val PERIOD = 4.2f
 
-    /** From here to the end of the cycle the bauble hangs still, and the two of them share the moment. */
-    private const val REST = 0.8f
+    /** From here on the bauble hangs still, and the two of them share the moment until he turns back to it. */
+    private const val REST = 0.78f
+    private const val AGAIN = 0.94f
 
     /** How far he steps away from the thread, so the ball stays clear of him on the inward swing too. */
-    private const val STEP = 38f
+    private const val STEP = 40f
 
     private fun side(v: MoVariant) = if (v.chance(70, salt = 3)) -1f else 1f
 
@@ -193,7 +213,7 @@ private object TinyMoInTheBauble : MoAct("festive_tiny_mo_in_the_bauble", MoOcca
 
     private fun restY(v: MoVariant) = v.between(245f, 260f, salt = 4)
 
-    private fun anchor(v: MoVariant) = Offset(CENTRE + side(v) * 107f, ABOVE_THE_PICTURE)
+    private fun anchor(v: MoVariant) = Offset(CENTRE + side(v) * 112f, ABOVE_THE_PICTURE)
 
     /** How hard he pats it, in degrees for a thread as long as the visible drop. */
     private fun amplitude(v: MoVariant) = v.between(3.5f, 5f, salt = 5)
@@ -213,20 +233,22 @@ private object TinyMoInTheBauble : MoAct("festive_tiny_mo_in_the_bauble", MoOcca
         val c = at(t)
         val pat = pat(t)
         // The mitten waits 8 units under the bauble's lower side, right under the thread on either body, and
-        // meets the ball only on the pat. His step away puts the thread STEP + 15 out from the shoulder.
-        val shoulderY = MoBodies.of(body).shoulderY
-        val raised = MoArm(Offset(STEP + 15f + 3f * pat, (restY(v) + radius(v) + 20f - shoulderY) - 16f * pat), bend = 0.35f)
-        val resting = c >= REST
-        val eye = if (resting) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(s * (0.85f + 0.15f * swing(c)), -0.3f))
-        return moIdle(t).copy(
+        // meets the ball only on the pat.
+        val waiting = Offset(anchor(v).x + s * 3f * pat, restY(v) + radius(v) + 20f - 16f * pat)
+        val resting = c in REST..AGAIN
+        val eye = if (resting) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(s * (0.6f + 0.3f * swing(c)), -0.2f))
+        val pose = moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
             mouth = if (resting) MoMouth.Grin(open = 0.5f, tongue = false) else MoMouth.Smile(),
-            leftArm = if (s < 0f) raised else MoArm.Down,
-            rightArm = if (s > 0f) raised else MoArm.Down,
             offset = Offset(-s * STEP, 0f),
             tilt = s * 1.5f * pat,
+            // He plays with it, and for the grin he comes round to us, still half with the other one.
+            facing = s * track(c, REST - 0.1f to 36f, REST to 14f, AGAIN - 0.01f to 14f, 1f to 36f),
+            legs = MoLegs(turned = s * 0.3f),
         )
+        val raised = MoArm(pose.reachTo(waiting, s, MoBodies.of(body)), bend = 0.35f)
+        return if (s < 0f) pose.copy(leftArm = raised) else pose.copy(rightArm = raised)
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {

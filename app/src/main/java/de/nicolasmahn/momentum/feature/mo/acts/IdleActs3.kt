@@ -65,13 +65,16 @@ import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.swung
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.turnedBy
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -122,8 +125,13 @@ private object JackInTheBox : MoAct("idle_jack_in_the_box", MoOccasion.Idle) {
 
     /** How long he is in the air for fright, how far back that takes him, and how long each step up to the box again is. */
     private const val LEAP = 0.4f
-    private const val RECOIL = 18f
+    private const val RECOIL = 12f
     private const val STEP = 0.27f
+
+    /** How far he faces the box, and what is left of it when he laughs with us. He stands aside from it, or he hides his own hand. */
+    private const val AT_THE_BOX = 40f
+    private const val AT_US = 12f
+    private const val ASIDE = 22f
 
     /** After the pop: jump, laugh, press it back down, find the crank again. */
     private const val AFTER = 2.8f
@@ -161,20 +169,7 @@ private object JackInTheBox : MoAct("idle_jack_in_the_box", MoOccasion.Idle) {
         val s = side(v, 3)
         val p = sincePop(t, v)
         val build = MoBodies.of(body)
-        val atTheLid = Offset(0.8f * s, 0.8f)
-
-        val knob = build.reachTo(knob(t, v), s, facing = 0f)
-        val crank = MoArm(knob * (1f - BY_THE_KNOB / knob.getDistance()), bend = 0.15f, hold = MoHold.Pinched)
-        val up = MoArm(Offset(30f, -40f), bend = 0.25f)
-        val pressing = MoArm(build.reachTo(Offset(boxX(v), BOX_TOP - max(springHeight(p) + 42f, 14f)), s, facing = 0f), bend = -0.4f)
-        // Thrown up, it lies beside his eye, where the cold tip of a Dimming Mo reads as a hole in him.
-        var near = mix(crank, MoArm(Offset(7f, -56f), bend = 0.3f), ramp(p, 0f, 0.08f))
-        near = mix(near, MoArm(Offset(0f, 12f + 4f * wave(t, 0.2f)), bend = 0.4f), ramp(p, 0.55f, 0.85f))
-        near = mix(near, pressing, ramp(p, 1.45f, 1.75f))
-        near = mix(near, crank, ramp(p, 2.2f, 2.75f))
-        var far = mix(MoArm.Hip, up, ramp(p, 0f, 0.08f))
-        far = mix(far, MoArm(Offset(30f, 2f - 4f * wave(t, 0.2f)), bend = 0.4f), ramp(p, 0.55f, 0.85f))
-        far = mix(far, MoArm.Hip, ramp(p, 1.45f, 1.9f))
+        val atTheLid = Offset(0.6f * s, 0.7f)
 
         // He springs back in one leap. To press it down he walks up again, the foot nearer the box first.
         val leap = bump(p, LEAP)
@@ -183,22 +178,41 @@ private object JackInTheBox : MoAct("idle_jack_in_the_box", MoOccasion.Idle) {
             val step = if (side == s) 1.18f else 1.48f
             return MoLeg(lift = 9f * bump(p - step, STEP), swing = -side * s * away(step, step + STEP), roll = -24f * leap)
         }
-        val idle = moIdle(t).copy(
-            armsInFront = true,
-            legs = MoLegs(foot(-1f), foot(1f)),
-            // His knees take the landing.
-            hips = Offset(-s * away(1.22f, 1.74f), 6f * bump(p - LEAP, 0.24f)),
-            offset = Offset(0f, -18f * leap),
-            tilt = -s * 3f * ramp(p, 0f, 0.12f) * (1f - ramp(p, 0.5f, 0.85f)),
+        val laughing = ramp(p, 0.6f, 0.9f) - ramp(p, 1.35f, 1.7f)
+        val stance = moIdle(t).copy(
+            // His feet stay turned to the box when he looks round.
+            legs = MoLegs(foot(-1f), foot(1f), turned = 0.35f * s),
+            // His knees take the landing. He laughs over to the box, which leaves his other arm the room to be flung out.
+            hips = Offset(s * (8f * laughing - away(1.22f, 1.74f)), 6f * bump(p - LEAP, 0.24f)),
+            offset = Offset(-s * ASIDE, -18f * leap),
+            tilt = s * (2f * laughing - 3f * ramp(p, 0f, 0.12f) * (1f - ramp(p, 0.5f, 0.85f))),
             flare = 10f * bump(p, 0.5f),
-        ).withArms(s, near, far)
+            facing = s * mix(AT_THE_BOX, AT_US, laughing),
+            nod = mix(body.nodsDown(13f, most = 8f), -6f, ramp(p, 0f, 0.12f) - ramp(p, 1.35f, 1.7f)),
+        )
+
+        // The hand at the box is the one behind him, so it is seen only where it is out past his side.
+        fun beside(side: Float, out: Float, down: Float, bend: Float) =
+            MoArm(build.reachTo(Offset(CENTRE + side * out, build.shoulderY + down), side, stance.facing), bend)
+        val knob = stance.reachTo(knob(t, v), s, build)
+        val crank = MoArm(knob * (1f - BY_THE_KNOB / knob.getDistance()), bend = 0.15f, hold = MoHold.Pinched)
+        val pressing = MoArm(stance.reachTo(Offset(boxX(v) - s * 8f, BOX_TOP - max(springHeight(p) + 42f, 14f)), s, build), bend = -0.4f)
+        var atTheBox = mix(crank, beside(s, 122f, -52f, bend = 0.3f), ramp(p, 0f, 0.08f))
+        atTheBox = mix(atTheBox, beside(s, 108f, 16f + 4f * wave(t, 0.2f), bend = 0.4f), ramp(p, 0.55f, 0.85f))
+        atTheBox = mix(atTheBox, pressing, ramp(p, 1.45f, 1.75f))
+        atTheBox = mix(atTheBox, crank, ramp(p, 2.2f, 2.75f))
+        var free = mix(MoArm.Hip, beside(-s, 104f, -40f, bend = 0.25f), ramp(p, 0f, 0.08f))
+        free = mix(free, beside(-s, 118f, 2f - 4f * wave(t, 0.2f), bend = 0.4f), ramp(p, 0.55f, 0.85f))
+        free = mix(free, MoArm.Hip, ramp(p, 1.45f, 1.9f))
+
+        val idle = stance.withArms(s, atTheBox, free)
         return when {
             p < 0f || p >= 2.4f -> idle.eyes(MoEye(gaze = atTheLid)).copy(
                 // His brows creep up as the tune nears its end, though he has no idea why.
                 brows = MoBrows(MoBrowKind.Raised, lift = 4f * ramp(p, -cranking(v), 0f) * (1f - ramp(p, 0f, 0.1f))),
                 mouth = MoMouth.Smile(14f, 10f),
             )
-            p < 0.6f -> idle.eyes(MoEye(iris = 0.45f, scale = 1.06f, gaze = Offset(0.8f * s, 0.1f))).copy(
+            p < 0.6f -> idle.eyes(MoEye(iris = 0.45f, scale = 1.06f, gaze = Offset(0.6f * s, 0.1f))).copy(
                 brows = MoBrows(MoBrowKind.Raised, lift = 7f),
                 mouth = MoMouth.Oh(9f),
                 blinks = false,
@@ -207,7 +221,7 @@ private object JackInTheBox : MoAct("idle_jack_in_the_box", MoOccasion.Idle) {
                 mouth = MoMouth.Grin(open = 0.7f),
                 shake = wave(t, 0.1f) * 1.2f,
             )
-            else -> idle.eyes(MoEye(gaze = Offset(0.8f * s, 0.5f))).copy(
+            else -> idle.eyes(MoEye(gaze = Offset(0.6f * s, 0.5f))).copy(
                 brows = MoBrows(MoBrowKind.Flat, lift = 1f),
                 mouth = MoMouth.TongueOut,
             )
@@ -278,6 +292,13 @@ private object DeskFanBreeze : MoAct("idle_desk_fan_breeze", MoOccasion.Idle, in
     private const val HEAD_Y = FEET - 130f
     private const val CAGE = 28f
 
+    /** He holds his face into the breeze. When the fan turns to us, so does he. */
+    private const val INTO_THE_BREEZE = 38f
+    private const val AT_US = 14f
+
+    /** He leaves the breeze room to reach his nose. */
+    private const val ASIDE = 18f
+
     private fun sweep(v: MoVariant) = v.between(5f, 7f, salt = 3)
 
     /** 1 when the fan points straight at him, -1 when it faces us. It starts on him. */
@@ -290,21 +311,26 @@ private object DeskFanBreeze : MoAct("idle_desk_fan_breeze", MoOccasion.Idle, in
         val b = blowing(t, v)
         val idle = moIdle(t)
         val comingRound = cycle(t, sweep(v)) > 0.5f
+        val atUs = ease((-facing(t, v) - 0.1f) / 0.7f)
         val pose = idle.copy(
             sway = idle.sway * (1f - b) - s * 48f * v.between(0.7f, 1.1f, salt = 4) * b + wave(t, 0.12f) * 7f * b,
             flare = 5f * b,
             tilt = -s * 2f * b,
             hips = Offset(-s * 4f * b, 0f),
+            legs = MoLegs(turned = 0.35f * s),
+            offset = Offset(-s * ASIDE, 0f),
+            facing = s * mix(INTO_THE_BREEZE, AT_US, atUs),
+            nod = -8f * b,
         ).withArms(
             s,
-            // The breeze lifts the far arm and holds the near one to his side, clear of the stand.
+            // The breeze lifts the arm before him and holds the one behind him to his side, clear of the stand.
             near = MoArm(Offset(12f, 30f - 4f * b), bend = 0.2f),
             far = MoArm(Offset(12f + 10f * b, 30f - 16f * b), bend = 0.2f),
         )
         return if (b > 0.5f) {
             pose.eyes(MoEye(shape = MoEyeShape.Shut)).copy(mouth = MoMouth.Smile(16f, 13f))
         } else {
-            pose.eyes(MoEye(gaze = Offset(0.8f * s, 0.5f))).copy(
+            pose.eyes(MoEye(gaze = mix(Offset(0.6f * s, 0.2f), Offset(0.1f * s, 0f), atUs))).copy(
                 brows = if (comingRound) MoBrows(MoBrowKind.Raised, lift = 2f) else MoBrows(),
                 mouth = MoMouth.Smile(12f, 8f),
             )
@@ -658,8 +684,18 @@ private object CardHouse : MoAct("idle_card_house", MoOccasion.Idle, intensity =
 
 /** He throws a boomerang, waits for it where it left, and is startled when it lands in his other mitten. */
 private object BoomerangWrongSide : MoAct("idle_boomerang_wrong_side", MoOccasion.Idle, setOf(MoBodyKind.Tall)) {
-    private const val HALF = 3.4f
+    private const val HALF = 3.8f
     private const val FLIGHT = 2.2f
+
+    /** When he winds up for the next throw. */
+    private const val WINDS_UP = 3.2f
+
+    /** How far he faces the way he threw it, or the hand it has landed in, and what is left of that when he looks at us. */
+    private const val AT_IT = 30f
+    private const val AT_US = 10f
+
+    /** The fright turns him round in the air, feet and all. */
+    private const val HOP = 0.36f
 
     /** How the boomerang lies in the mitten it is thrown from, in degrees; it mirrors on the other side. */
     private const val HELD = -30f
@@ -672,7 +708,7 @@ private object BoomerangWrongSide : MoAct("idle_boomerang_wrong_side", MoOccasio
 
     /** How far into the current throw he is, and the side it was thrown from. The loop starts mid-flight. */
     private fun beat(t: Float, v: MoVariant): Pair<Float, Float> {
-        val c = cycle(t, 2f * HALF, offset = 0.35f / (2f * HALF)) * 2f * HALF
+        val c = cycle(t, 2f * HALF, offset = 0.48f / (2f * HALF)) * 2f * HALF
         val first = side(v, 2)
         return if (c < HALF) c to first else c - HALF to -first
     }
@@ -718,31 +754,43 @@ private object BoomerangWrongSide : MoAct("idle_boomerang_wrong_side", MoOccasio
         var catcher = mix(ready, unaware, ramp(h, 0f, 0.5f))
         // The catch knocks his mitten down a little; then he winds up and flings it from right there.
         catcher = catcher.copy(reach = catcher.reach + Offset(0f, 7f * bump(h - FLIGHT, 0.3f)))
-        catcher = swung(catcher, MoArm(Offset(25f, -40f), bend = 0.3f), ramp(h, 2.8f, 3.15f))
-        catcher = mix(catcher, release, ramp(h, 3.2f, HALF))
-        // He taps a foot while he waits, and the catch has him up on his toes.
-        val jolt = bump(h - FLIGHT, 0.4f)
-        val startled = MoLeg(roll = -34f * jolt)
-        val tapping = MoLeg(roll = startled.roll + 16f * pulse(t, 0.5f) * ramp(h, 0.3f, 0.6f) * (1f - ramp(h, 1.9f, FLIGHT)))
-        val windUp = bump(h - 2.8f, HALF - 2.8f)
+        catcher = swung(catcher, MoArm(Offset(36f, -40f), bend = 0.3f), ramp(h, WINDS_UP, WINDS_UP + 0.35f))
+        catcher = mix(catcher, release, ramp(h, WINDS_UP + 0.4f, HALF))
+        // He taps a foot while he waits. The catch has him jump round to it.
+        val hop = bump(h - FLIGHT, HOP)
+        val round = ramp(h, FLIGHT + 0.02f, FLIGHT + 0.27f)
+        // He throws it with a grin at us, and only then looks after it: turned any sooner, he has it in his eye.
+        val atUs = 1f - ramp(h, 0.05f, 0.4f) + ramp(h, FLIGHT + 0.5f, FLIGHT + 0.72f)
+        val dangling = MoLeg(roll = -24f * hop)
+        val tapping = MoLeg(roll = dangling.roll + 16f * pulse(t, 0.5f) * ramp(h, 0.3f, 0.6f) * (1f - ramp(h, 1.9f, FLIGHT)))
+        val windUp = bump(h - WINDS_UP, HALF - WINDS_UP)
+        val heading = d * (1f - 2f * round)
+        val facing = heading * mix(AT_IT, AT_US, atUs)
 
         val base = moIdle(t).copy(
-            legs = if (d > 0f) MoLegs(tapping, startled) else MoLegs(startled, tapping),
+            legs = MoLegs(
+                left = if (d > 0f) tapping else dangling,
+                right = if (d > 0f) dangling else tapping,
+                turned = 0.35f * heading,
+            ),
             // Upright at the throw and at the catch, so his mittens are where the flight starts and ends.
             tilt = d * (2f * bump(h, FLIGHT) + 3f * windUp),
-            hips = Offset(d * 6f * windUp, -10f * jolt),
-        ).withArms(d, near = thrower, far = catcher)
+            hips = Offset(d * 6f * windUp, 0f),
+            offset = Offset(0f, -14f * hop),
+            facing = facing,
+            nod = track(h, FLIGHT to -10f, FLIGHT + 0.27f to 10f, FLIGHT + 0.5f to 10f, FLIGHT + 0.72f to 0f, WINDS_UP to 0f, HALF to -10f),
+        ).withArms(d, near = thrower.stayingPut(MoBodies.Tall, d, facing), far = catcher.stayingPut(MoBodies.Tall, -d, facing))
         return when {
-            h < FLIGHT -> base.eyes(MoEye(gaze = Offset(0.9f * d, -0.3f))).copy(
+            h < FLIGHT -> base.eyes(MoEye(gaze = Offset(0.7f * d, -0.3f))).copy(
                 brows = MoBrows(MoBrowKind.Raised, lift = 5f + 2f * ramp(h, 1f, FLIGHT)),
                 mouth = MoMouth.Smile(12f, 8f),
             )
-            h < 2.8f -> base.eyes(MoEye(iris = 0.45f, gaze = Offset(-0.9f * d, 0.1f))).copy(
+            h < WINDS_UP -> base.eyes(MoEye(iris = 0.45f, gaze = mix(Offset(-0.6f * d, 0.5f), Offset.Zero, atUs))).copy(
                 brows = MoBrows(MoBrowKind.Raised, lift = 8f),
                 mouth = MoMouth.Oh(8f),
                 blinks = false,
             )
-            else -> base.eyes(MoEye(gaze = Offset(-0.9f * d, -0.2f))).copy(mouth = MoMouth.Grin(open = 0.4f, tongue = false))
+            else -> base.eyes(MoEye(gaze = Offset(-0.6f * d, -0.2f))).copy(mouth = MoMouth.Grin(open = 0.4f, tongue = false))
         }
     }
 

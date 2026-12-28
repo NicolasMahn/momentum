@@ -70,16 +70,19 @@ import de.nicolasmahn.momentum.feature.mo.likeness
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.nodsDown
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.quadTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.shoulder
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
 import de.nicolasmahn.momentum.feature.mo.track
-import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -107,6 +110,10 @@ private val AKIMBO = MoArm(Offset(2f, 32f), bend = 0.9f)
 private object IsThatLightForMe : MoAct("proud_is_that_light_for_me", MoOccasion.Proud, intensity = MoIntensity.Mild) {
     private const val LOOP = 9f
     private const val STEP = 42f
+
+    /** How far he turns up to the lamp, and how far to its side he basks: so little that his arms stay beside him. */
+    private const val LAMPWARD = 35f
+    private const val BASKS_AT = 12f
 
     private fun c(t: Float) = cycle(t, LOOP, offset = 0.6f)
 
@@ -141,16 +148,18 @@ private object IsThatLightForMe : MoAct("proud_is_that_light_for_me", MoOccasion
         val leading = leg(away.firstFoot(c) - home.secondFoot(c), onThatSide = true)
         val following = leg(away.secondFoot(c) - home.firstFoot(c), onThatSide = false)
         val leaning = pulse(away.weight(c), 1f) - pulse(home.weight(c), 1f)
-        val lamp = Offset(lampSide(v) * 0.6f, -0.9f)
-        val pool = Offset(way * 0.3f * out, 0.8f)
-        val gaze = when {
-            c < 0.4f -> lerp(lamp, pool, ramp(c, 0.12f, 0.16f))
-            c < 0.5f -> lerp(pool, lamp, ramp(c, 0.4f, 0.43f))
-            else -> lerp(Offset.Zero, lamp, ramp(c, 0.97f, 1f))
-        }
+        // He asks the lamp, then the pool at his feet, then the lamp again, and lifts his face into the light for us.
+        val asksLamp = 1f - ramp(c, 0.12f, 0.16f) + during(c, 0.4f, 0.54f) + ramp(c, 0.96f, 1f)
+        val asksPool = during(c, 0.12f, 0.44f)
+        val basks = 1f - asksLamp - asksPool
+        val lamp = lampSide(v)
+        val facing = lamp * (LAMPWARD * asksLamp + BASKS_AT * basks) + way * 15f * asksPool
+        val gaze = Offset(lamp * 0.4f, -0.8f) * asksLamp + Offset(way * 0.3f * out, 0.8f) * asksPool
         val basking = c in 0.5f..0.95f
         val eye = if (basking) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = gaze)
         val bask = during(c, 0.5f, 0.99f, edge = 0.05f)
+        val shape = MoBodies.of(body)
+        fun arm(side: Float) = mix(MoArm.Down, MoArm(Offset(40f, -20f), bend = 0.3f).stayingPut(shape, side, facing), bask)
         val idle = moIdle(t)
         return idle.copy(
             leftEye = eye,
@@ -163,9 +172,12 @@ private object IsThatLightForMe : MoAct("proud_is_that_light_for_me", MoOccasion
                 c < 0.95f -> MoMouth.Smile(19f, 16f)
                 else -> MoMouth.Oh(6f)
             },
-            leftArm = mix(MoArm.Down, MoArm(Offset(40f, -20f), bend = 0.3f), bask),
-            rightArm = mix(MoArm.Down, MoArm(Offset(40f, -20f), bend = 0.3f), bask),
-            legs = if (way > 0f) MoLegs(following, leading) else MoLegs(leading, following),
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
+            // His feet step to the side, whatever he looks at.
+            legs = if (way > 0f) MoLegs(following, leading, turned = 0f) else MoLegs(leading, following, turned = 0f),
+            facing = facing,
+            nod = -25f * asksLamp + body.nodsDown(18f) * asksPool - 10f * basks,
             tilt = way * 4f * leaning + 1.5f * bask * wave(t, 2.4f),
             squash = idle.squash + 0.015f * bask,
             offset = Offset(way * STEP * out, 0f),
@@ -202,6 +214,8 @@ private object IsThatLightForMe : MoAct("proud_is_that_light_for_me", MoOccasion
 /** He blows a limp little flag into flying, stands proud while it streams, and watches it droop again. */
 private object TheLimpFlag : MoAct("proud_the_limp_flag", MoOccasion.Proud) {
     private const val POLE = 220f
+    private const val STANDS_ASIDE = 26f
+    private const val TO_THE_FLAG = 38f
     private const val COLUMNS = 5
     private const val LENGTH = 46f
     private const val HEIGHT = 38f
@@ -224,8 +238,8 @@ private object TheLimpFlag : MoAct("proud_the_limp_flag", MoOccasion.Proud) {
         val inhale = during(c, 0f, 0.16f, edge = 0.06f)
         val blow = during(c, 0.12f, 0.34f)
         val proud = during(c, 0.3f, end + 0.08f, edge = 0.07f)
-        val toUs = during(c, 0.43f, end + 0.02f)
-        val eye = MoEye(gaze = lerp(Offset(0.8f, -0.2f), Offset.Zero, toUs), lidDrop = 0.2f * blow)
+        val toUs = during(c, 0.46f, end + 0.03f, edge = 0.05f)
+        val eye = MoEye(gaze = lerp(Offset(0.5f, -0.1f), Offset.Zero, toUs), lidDrop = 0.2f * blow)
         val droop = ramp(c, end, 1f)
         val idle = moIdle(t)
         return idle.copy(
@@ -244,10 +258,15 @@ private object TheLimpFlag : MoAct("proud_the_limp_flag", MoOccasion.Proud) {
                 else -> MoMouth.Oh(6f)
             },
             leftArm = mix(MoArm.Down, AKIMBO, proud),
+            legs = MoLegs(turned = 0.35f),
+            // Less far round once he beams at it: the beam is as wide as his face.
+            facing = mix(mix(TO_THE_FLAG, 28f, during(c, 0.28f, 1f, edge = 0.06f)), 12f, toUs),
+            // His head goes back for the breath and down after the drooping cloth.
+            nod = track(c, 0f to 5f, 0.11f to -10f, 0.18f to 3f, 0.34f to 0f, end to 0f, 1f to 5f),
             squash = idle.squash + 0.04f * inhale - 0.05f * blow + 0.02f * proud,
             tilt = 3f * blow,
             flare = -4f * blow,
-            offset = Offset(-22f, 0f),
+            offset = Offset(-STANDS_ASIDE, 0f),
         )
     }
 
@@ -288,9 +307,9 @@ private object TheLimpFlag : MoAct("proud_the_limp_flag", MoOccasion.Proud) {
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val c = c(t)
         val blowing = during(c, 0.12f, 0.32f, edge = 0.03f)
-        // held draws in his own space, and he stands 22 to the left of the pole's. He blows at the cloth
-        // where it hangs, level with his mouth: any higher and the breath would cross his eye.
-        breath(rig.mouth + Offset(12f, 9f), Offset(POLE + 22f + 4f, rig.mouth.y), t, blowing)
+        // held draws in his own space, and he stands aside from the pole's. He blows at the cloth where it hangs, level with
+        // his mouth.
+        breath(rig.mouth + Offset(4f, 4f), Offset(POLE + STANDS_ASIDE + 4f, rig.mouth.y), t, blowing)
     }
 
     override val ownsTheFloor get() = true
@@ -307,18 +326,31 @@ private object CurtainCall : MoAct("proud_curtain_call", MoOccasion.Proud) {
         Rose(MoPropWhite, MoPropSand),
     )
 
-    private fun bow(t: Float): Float {
-        val c = cycle(t, 3.6f, offset = 0.7f)
-        return ramp(c, 0f, 0.25f) * (1f - ramp(c, 0.45f, 0.6f))
+    private const val PERIOD = 3.6f
+
+    private fun c(t: Float) = cycle(t, PERIOD, offset = 0.7f)
+
+    private fun bow(t: Float): Float = ramp(c(t), 0f, 0.25f) * (1f - ramp(c(t), 0.45f, 0.6f))
+
+    /** The half of the house he is turned to, -1 left and 1 right: every bow is for the other one, with a grin at the middle in between. */
+    private fun house(t: Float): Float {
+        val c = c(t)
+        val half = if (cycle(t, 2f * PERIOD, offset = 0.35f) < 0.5f) 1f else -1f
+        return half * (1f - ramp(c, 0.5f, 0.66f) - ramp(c, 0.86f, 1f))
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val d = bow(t)
         val shape = MoBodies.of(body)
-        val belly = MoArm(Offset(-70f, shape.mouth.y + 30f - shape.shoulderY), bend = 0.4f, thumb = 0f)
-        val open = mix(MoArm(Offset(50f, -30f), bend = 0.15f), MoArm(Offset(20f, 30f), bend = 0.1f), d)
+        val house = house(t)
+        val facing = 20f * house
+        val nod = body.nodsDown(12f) * d
         val rightOpens = v.chance(50, salt = 6)
-        val eye = if (d > 0.3f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(0.5f * wave(t, 3.6f), 0f))
+        val openSide = if (rightOpens) 1f else -1f
+        // His mitten sinks with his mouth, or that goes under his arm.
+        val belly = MoArm(Offset(-70f, shape.mouth.y + 30f + 1.2f * nod - shape.shoulderY), bend = 0.4f, thumb = 0f).stayingPut(shape, -openSide, facing)
+        val open = mix(MoArm(Offset(50f, -30f), bend = 0.15f), MoArm(Offset(20f, 30f), bend = 0.1f), d).stayingPut(shape, openSide, facing)
+        val eye = if (d > 0.3f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(0.4f * house, 0f))
         val idle = moIdle(t)
         return idle.copy(
             leftEye = eye,
@@ -327,9 +359,11 @@ private object CurtainCall : MoAct("proud_curtain_call", MoOccasion.Proud) {
             leftArm = if (rightOpens) belly else open,
             rightArm = if (rightOpens) open else belly,
             armsInFront = true,
-            // He cannot lean toward us, so the bow is a deep squash with a nodding tip.
-            squash = idle.squash - 0.13f * d,
+            // He cannot lean toward us, so the bow is a nod and a squash, with a tip that sinks.
+            squash = idle.squash - 0.1f * d,
             flare = -10f * d,
+            facing = facing,
+            nod = nod,
             hips = Offset(0f, 4f * d),
         )
     }
@@ -410,11 +444,16 @@ private object CurtainCall : MoAct("proud_curtain_call", MoOccasion.Proud) {
 
 /** He flexes and strains, and every pump sends his flame tip higher until a sparkle pops off the top. */
 private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasion.Proud) {
+    private const val SIGHS_TO = 24f
+
     private fun c(t: Float) = cycle(t, 5f, offset = 0.35f)
 
     private fun top(v: MoVariant) = v.between(42f, 50f, salt = 4)
 
     private fun pumps(v: MoVariant) = 2 + v.pick(3, salt = 3)
+
+    /** Whether the arm on this [side] flexes. On some days one of them rests on his hip. */
+    private fun flexes(side: Float, v: MoVariant) = v.pick(3, salt = 1) != if (side < 0f) 2 else 1
 
     /** The squeeze of each pump, from 0 to 1 and back. */
     private fun pump(c: Float, v: MoVariant) = if (c < 0.5f) pulse(c / 0.5f * pumps(v), 1f) else 0f
@@ -434,10 +473,12 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
 
         val effort = max(1f - ramp(c, 0.47f, 0.52f), ramp(c, 0.95f, 1f))
         val strain = (c / 0.5f) * (1f - ramp(c, 0.47f, 0.52f))
-        val flexed = max(1f - ramp(c, 0.68f, 0.85f), ramp(c, 0.95f, 1f))
+        val flexed = max(1f - ramp(c, 0.68f, 0.79f), ramp(c, 0.95f, 1f))
         val shakeOut = during(c, 0.84f, 0.96f, edge = 0.03f)
         val pump = pump(c, v)
-        fun arm(side: Float) = mix(
+        val facing = SIGHS_TO * during(c, 0.66f, 0.9f, edge = 0.07f)
+        val shape = MoBodies.of(body)
+        fun flexing(side: Float) = mix(
             MoArm(Offset(4f + side * wave(t, 0.12f) * 6f * shakeOut, 36f - 4f * shakeOut), bend = 0.1f),
             MoArm(Offset(34f + wave(t, 0.09f) * 2f * strain, -52f - 6f * pump), bend = 0.9f),
             flexed,
@@ -445,7 +486,8 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
             // Round the outside, or on the way his arm shrinks to a stub at his shoulder.
             it.copy(reach = it.reach + Offset(22f * pulse(flexed, 1f), 0f))
         }
-        val which = v.pick(3, salt = 1)
+        // Both stay behind him where they are while he sighs to the side.
+        fun arm(side: Float) = (if (flexes(side, v)) flexing(side) else MoArm.Hip).copy(inFront = false).stayingPut(shape, side, facing)
 
         val eye = when {
             c < 0.5f -> MoEye(gaze = Offset(0.15f, -0.9f))
@@ -453,6 +495,7 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
             c < 0.85f -> MoEye(shape = MoEyeShape.Shut)
             else -> MoEye(gaze = lerp(Offset.Zero, Offset(0.15f, -0.9f), ramp(c, 0.95f, 1f)))
         }
+        val watching = max(1f - ramp(c, 0.66f, 0.74f), ramp(c, 0.94f, 1f))
         val idle = moIdle(t, energy = 1.2f)
         return idle.copy(
             leftEye = eye,
@@ -468,9 +511,12 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
                 c < 0.85f -> MoMouth.Oh(8f)
                 else -> MoMouth.Smile()
             },
-            leftArm = if (which == 2) MoArm.Hip else arm(-1f),
-            rightArm = if (which == 1) MoArm.Hip else arm(1f),
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
             flare = flare,
+            // His face goes up after his tip, further with every pump, and he sighs to the side.
+            nod = -(15f + 5f * pump + 8f * during(c, 0.45f, 0.9f, edge = 0.1f)) * watching,
+            facing = facing,
             squash = idle.squash - 0.02f * effort - 0.04f * during(c, 0.68f, 0.87f, edge = 0.06f),
             shake = wave(t, 0.07f) * 1.2f * strain,
         )
@@ -478,10 +524,9 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val c = c(t)
-        val pose = pose(t, v, rig.body.kind)
         val flexed = max(1f - ramp(c, 0.68f, 0.78f), ramp(c, 0.97f, 1f))
-        for ((side, arm) in listOf(-1f to pose.leftArm, 1f to pose.rightArm)) {
-            if (arm !== MoArm.Hip) biceps(rig, arm, side, flexed * (0.75f + 0.25f * pump(c, v)))
+        for (side in listOf(-1f, 1f)) {
+            if (flexes(side, v)) biceps(rig, side, flexed * (0.75f + 0.25f * pump(c, v)))
         }
 
         val k = atTheTop(c)
@@ -494,14 +539,14 @@ private object FlexingUpTheFlame : MoAct("proud_flexing_up_the_flame", MoOccasio
             }
         }
         // One big sigh as he lets go. It drifts off past his side, where it shows against the night.
-        puffAway(rig.mouth + Offset(26f, 6f), rig.mouth + Offset(132f, -20f), (c - 0.68f) / 0.22f, size = 15f)
+        val lips = rig.body.seen(rig.body.mouth, half = 8f, SIGHS_TO).at
+        puffAway(lips + Offset(26f, 6f), lips + Offset(104f, -12f), (c - 0.7f) / 0.2f, size = 15f)
     }
 
     /** The muscle on top of a raised upper arm. It is what makes two fists in the air a flex. */
-    private fun DrawScope.biceps(rig: MoRig, arm: MoArm, side: Float, size: Float) {
+    private fun DrawScope.biceps(rig: MoRig, side: Float, size: Float) {
         if (size < 0.1f) return
-        val shoulder = Offset(CENTRE + side * rig.body.shoulderHalf, rig.body.shoulderY)
-        val middle = lerp(shoulder, elbow(rig.body, arm, side), 0.52f)
+        val middle = lerp(shoulder(rig.body, side, rig.facing), elbow(rig.body, rig.arm(side), side, rig.facing), 0.52f)
         val round = 17f * size
         MoLight.of(rig.body.kind, rig.palette).limb.draw(this) { inset, colour ->
             drawCircle(colour, round - inset, middle - Offset(0f, 12f * size))
@@ -543,20 +588,26 @@ private object EveryDayTicked : MoAct("proud_every_day_ticked", MoOccasion.Proud
         val sec = seconds(t)
         val counting = counting(sec)
         val showing = 1f - counting
-        val along = (day(sec).coerceIn(0f, DAYS - 0.01f) % COLUMNS) / COLUMNS
+        // Along the first week, back like the carriage of a typewriter, and along the second.
+        val along = track(day(sec), 0f to -1f, COLUMNS - 0.7f to 1f, COLUMNS + 0.7f to -1f, DAYS.toFloat() to 1f) * counting
+        val shape = MoBodies.of(body)
+        val facing = 14f * along
         val edge = if (body == MoBodyKind.Low) Offset(-30f, 33f) else Offset(-20f, 30f)
         val hold = MoArm(edge - Offset(0f, 3f * showing), bend = 0.3f, hold = MoHold.Pinched)
         val idle = moIdle(t)
         return idle.copy(
             brows = if (showing > 0.5f) MoBrows(MoBrowKind.Raised, lift = 4f * showing) else MoBrows(),
-            mouth = if (showing > 0.5f) MoMouth.Beam else MoMouth.Smile(15f, 12f),
-            leftArm = hold,
-            rightArm = hold,
+            // The beam has room above the calendar once his face is up again.
+            mouth = if (showing > 0.85f) MoMouth.Beam else MoMouth.Smile(15f, 12f),
+            leftArm = hold.stayingPut(shape, -1f, facing),
+            rightArm = hold.stayingPut(shape, 1f, facing),
             armsInFront = true,
+            facing = facing,
+            nod = body.nodsDown(9f) * counting,
             tilt = 1.5f * wave(t, 3.2f),
             squash = idle.squash + 0.02f * showing,
             flare = 6f * showing,
-        ).eyes(MoEye(gaze = Offset((along * 1.4f - 0.7f) * counting, 0.95f * counting)))
+        ).eyes(MoEye(gaze = Offset(0.5f * along, 0.95f * counting)))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -602,6 +653,9 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
      */
     private const val PLINTH = 226f
 
+    /** How far he turns to it for a peek. */
+    private const val PEEKS = 25f
+
     /** What one arm does in the day's hero pose. The statue holds the same one. */
     private enum class Hero { Up, Flex, Hip }
 
@@ -629,25 +683,31 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val side = statueSide(v)
         val period = v.between(3.8f, 5.5f, salt = 5)
-        val peek = twitch(t, period, beat = 1.1f, offset = 0.6f)
+        val looking = cycle(t, period, offset = 0.6f) * period
+        val peek = ramp(looking, 0f, 0.3f) * (1f - ramp(looking, 1f, 1.35f))
+        val facing = side * PEEKS * peek
+        val shape = MoBodies.of(body)
         // Half a second after the peek he corrects an arm quickly, and it sinks back slowly: never quite.
         val since = cycle(t, period, offset = 0.6f - 0.5f / period) * period
         val nudge = if (since < 0.3f) ease(since / 0.3f) else 1f - ease((since - 0.3f) / 1.5f)
         fun arm(armSide: Float): MoArm {
             val base = moArm(hero(v, armSide))
             val k = if (armSide == side) 0f else nudge
-            return base.copy(reach = base.reach + Offset(0f, -9f * k))
+            // His arms hold the pose while his face goes over to the statue, both on their side of him.
+            return base.copy(reach = base.reach + Offset(0f, -9f * k), inFront = base.inFront ?: false).stayingPut(shape, armSide, facing)
         }
-        val eye = MoEye(gaze = lerp(Offset(-side * 0.3f, -0.45f), Offset(side, -0.6f), ramp(peek, 0.1f, 0.5f)))
+        val eye = MoEye(gaze = lerp(Offset(-side * 0.3f, -0.45f), Offset(side * 0.7f, -0.6f), peek))
         val idle = moIdle(t, energy = 0.7f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
-            brows = if (peek > 0.2f) MoBrows(MoBrowKind.Raised, skew = 5f) else MoBrows(),
-            mouth = if (peek > 0.2f) MoMouth.Flat(8f) else MoMouth.Smile(18f, 14f),
+            brows = if (peek > 0.4f) MoBrows(MoBrowKind.Raised, skew = 5f) else MoBrows(),
+            mouth = if (peek > 0.4f) MoMouth.Flat(8f) else MoMouth.Smile(18f, 14f),
             leftArm = arm(-1f),
             rightArm = arm(1f),
             squash = idle.squash + 0.02f,
+            facing = facing,
+            nod = -10f * peek,
             offset = Offset(-side * 27f, 0f),
             shake = wave(t, 0.08f) * 0.7f,
             temper = MoTempers.Tame,

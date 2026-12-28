@@ -54,6 +54,8 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.stayingPut
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.abs
@@ -66,36 +68,45 @@ import kotlin.math.sin
  * that are all empty.
  */
 
-/** A small visitor eats crumbs beside him; he longs, catches himself, whistles at nothing, and looks again. */
+/** A small visitor eats crumbs beside him; he longs, finds us watching, turns away to whistle at nothing, and looks again. */
 private object WatchingTheBird : MoAct("hungry_watching_the_bird", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
     private const val LOOP = 6.4f
     private const val VISITOR = 1.7f
 
     // He stands a little to the far side, which leaves the visitor room to be big enough to read.
-    private const val ROOM = 14f
+    private const val ROOM = 25f
+
+    /** How far his feet are turned to the visitor: they stay so while the rest of him looks elsewhere. */
+    private const val STANDS = 0.3f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val g = cycle(t, LOOP)
-        val lean = 1f - ease((g - 0.4f) / 0.08f) + ease((g - 0.82f) / 0.16f)
+        val lean = track(g, 0.36f to 1f, 0.42f to 0f, 0.84f to 0f, 0.97f to 1f)
+        // Caught, he looks at us for a moment, and then very much the other way.
+        val caught = g in 0.38f..0.48f
+        val low = body == MoBodyKind.Low
+        val longing = if (low) 26f else 33f
+        val turn = track(g, 0.35f to longing, 0.4f to 12f, 0.47f to 12f, 0.55f to -30f, 0.84f to -30f, 0.97f to longing)
         // His eyes give him away: they creep back to the crumbs before the rest of him dares to.
-        val looking = 1f - ease((g - 0.4f) / 0.05f) + ease((g - 0.72f) / 0.1f)
-        val away = 1f - lean
-        val caught = g in 0.4f..0.47f
+        val away = track(g, 0.47f to 0f, 0.52f to 1f, 0.68f to 1f, 0.75f to 0f)
+        val atTheCrumbs = track(g, 0.35f to 1f, 0.39f to 0f, 0.68f to 0f, 0.75f to 1f)
         val eye = MoEye(
-            gaze = mix(Offset(-s * 0.8f, -0.5f), Offset(s * 0.9f, 0.85f), looking),
+            gaze = Offset(s * mix(1f, 0.7f, lean), 0.7f) * atTheCrumbs + Offset(-s * 0.6f, -0.5f) * away,
             scale = 1f + 0.06f * lean,
             iris = if (caught) 0.5f else 0.76f,
         )
+        val whistling = track(g, 0.47f to 0f, 0.55f to 1f, 0.84f to 1f, 0.95f to 0f)
         val idle = moIdle(t, energy = 0.9f)
-        // The near mitten is held back against his side, clear of the visitor and out of temptation.
-        val nearArm = MoArm(Offset(9f, -12f), bend = 0.55f)
+        // The near mitten is held back against his side, clear of the visitor and out of temptation. It hangs before he turns
+        // away: up there it would come out from behind him in one jump.
+        val nearArm = mix(MoArm(Offset(4f, 27f), bend = 0.1f), MoArm(Offset(9f, -12f), bend = 0.55f), lean * lean)
         // Eased onto his hip with the rest of him, so the elbow never snaps out between two frames.
-        val farArm = MoArm(mix(MoArm.Down.reach, MoArm.Hip.reach, away), mix(MoArm.Down.bend, MoArm.Hip.bend, away))
+        val farArm = mix(MoArm.Down, MoArm.Hip, 1f - lean)
         // His far heel comes up as he leans over, and that foot taps the time while he whistles.
-        val farLeg = MoLeg(roll = 16f * twitch(t, 0.5f, beat = 0.2f) * away - 16f * lean)
+        val farLeg = MoLeg(roll = 16f * twitch(t, 0.5f, beat = 0.2f) * whistling - 16f * lean)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -107,10 +118,12 @@ private object WatchingTheBird : MoAct("hungry_watching_the_bird", MoOccasion.Hu
             },
             leftArm = if (s < 0f) nearArm else farArm,
             rightArm = if (s < 0f) farArm else nearArm,
-            legs = if (s < 0f) MoLegs(right = farLeg) else MoLegs(left = farLeg),
+            legs = if (s < 0f) MoLegs(right = farLeg, turned = STANDS * s) else MoLegs(left = farLeg, turned = STANDS * s),
+            facing = s * turn,
+            nod = (if (low) 2f else 9f) * lean - 10f * whistling,
             tilt = s * 7f * lean,
             hips = Offset(s * 6f * lean, 0f),
-            offset = Offset(-s * (ROOM + if (body == MoBodyKind.Low) 22f else 0f), 0f),
+            offset = Offset(-s * (ROOM + if (low) 22f else 0f), 0f),
             sway = idle.sway + s * 6f * lean,
         )
     }
@@ -213,11 +226,14 @@ private object GreatSwoon : MoAct("hungry_great_swoon", MoOccasion.Hungry) {
     }
 }
 
-/** A belt of plates glides past his feet, fork at the ready, and every single plate is empty. */
+/** A belt of plates glides past his feet, fork at the ready. His face goes down and along with each, every single one is empty, and after every second he looks up at us. */
 private object BeltOfEmptyPlates : MoAct("hungry_belt_of_empty_plates", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
     /** The belt reaches this far to either side of him, and its top face lies this high. */
     private const val HALF = 152f
     private const val TOP = FEET - 28f
+
+    /** The share of a plate's way, before and after it is in front of him, in which he goes back to meet the next. */
+    private const val BACK = 0.14f
 
     private fun dir(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -228,6 +244,10 @@ private object BeltOfEmptyPlates : MoAct("hungry_belt_of_empty_plates", MoOccasi
 
     private fun forkLeft(v: MoVariant) = v.chance(50, salt = 7)
 
+    /** After every second plate, from 0, his face down to it, to 1, his face up to us. */
+    private fun complaining(t: Float, v: MoVariant) =
+        track(cycle(t, 2f * spacingSeconds(v)), 0.54f to 0f, 0.6f to 1f, 0.72f to 1f, 0.79f to 0f)
+
     private fun droop(t: Float, v: MoVariant): Float {
         val g = cycle(t, spacingSeconds(v), offset = 0.5f)
         return ease((g - 0.6f) / 0.25f) * (1f - ease((g - 0.9f) / 0.1f))
@@ -237,13 +257,18 @@ private object BeltOfEmptyPlates : MoAct("hungry_belt_of_empty_plates", MoOccasi
         val dir = dir(v)
         // Half way in at t = 0, which is a plate right in front of him.
         val g = cycle(t, spacingSeconds(v), offset = 0.5f)
-        // He follows a plate across and eases back to the next, so his gaze never jumps.
-        // The return straddles the wrap, so his eyes are dead centre when the plate is.
-        val track = if (g in 0.07f..0.93f) mix(-1f, 1f, (g - 0.07f) / 0.86f) else mix(1f, -1f, ease(cycle(g, 1f, offset = 0.07f) / 0.14f))
-        val near = 1f - abs(track)
+        // He follows a plate across and eases back to the next, so his face never jumps.
+        // The return straddles the wrap, so he looks straight down when the plate is right in front of him.
+        val along = if (g in BACK..1f - BACK) mix(-1f, 1f, (g - BACK) / (1f - 2f * BACK)) else mix(1f, -1f, ease(cycle(g, 1f, offset = BACK) / (2f * BACK)))
+        val near = 1f - abs(along)
         val gone = g in 0.67f..0.93f
-        val eye = MoEye(gaze = Offset(dir * 0.9f * track, 0.85f), scale = 1f + 0.05f * near)
-        val fork = MoArm(Offset(30f, -40f + 8f * droop(t, v)), bend = 0.6f)
+        val complaining = complaining(t, v)
+        val down = 1f - complaining
+        val eye = MoEye(gaze = Offset(dir * 0.5f * along, 0.75f) * down, scale = 1f + 0.05f * near)
+        val low = body == MoBodyKind.Low
+        val facing = dir * (if (low) 26f else 32f) * along * mix(1f, 0.3f, complaining)
+        val fork = MoArm(Offset(30f, -40f + 8f * droop(t, v)), bend = 0.6f, inFront = false).stayingPut(MoBodies.of(body), if (forkLeft(v)) -1f else 1f, facing)
+        val free = MoArm.Down.copy(inFront = false)
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
@@ -255,9 +280,11 @@ private object BeltOfEmptyPlates : MoAct("hungry_belt_of_empty_plates", MoOccasi
                 v.chance(30, salt = 8) -> MoMouth.TongueOut
                 else -> MoMouth.Oh(5f)
             },
-            leftArm = if (forkLeft(v)) fork else MoArm.Down,
-            rightArm = if (forkLeft(v)) MoArm.Down else fork,
-            tilt = dir * 2f * track,
+            leftArm = if (forkLeft(v)) fork else free,
+            rightArm = if (forkLeft(v)) free else fork,
+            facing = facing,
+            nod = (if (low) 5f else 15f) * down,
+            tilt = dir * 2f * along,
         )
     }
 

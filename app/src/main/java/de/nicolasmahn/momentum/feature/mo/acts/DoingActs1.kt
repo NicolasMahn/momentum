@@ -16,8 +16,11 @@ import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
+import de.nicolasmahn.momentum.feature.mo.MoBrowKind
+import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoHold
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -29,6 +32,7 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 
 private class BrushTeeth(id: String, private val showSmile: Boolean) : MoAct(id, MoOccasion.Doing, saveAct = MoSaveAct.Brushing) {
@@ -108,11 +112,15 @@ private object FollowTheLine : MoAct("doing_reading_follow_the_line", MoOccasion
     }
 }
 
-/** He shows us a picture book on a stand, catching the corner and folding the whole leaf across. */
+/** He reads a picture book on a stand, catching the corner and folding the whole leaf across, and looks round at us with every new page. */
 private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doing, saveAct = MoSaveAct.Reading) {
     override val ownsTheFloor get() = true
     private val spine = Offset(CENTRE + 96f, FEET - BOOK_UP)
-    private const val STAND_ASIDE = 28f
+    private const val STAND_ASIDE = 42f
+
+    /** How far he turns to the book, and what is left of it when he looks at us. */
+    private const val AT_THE_PAGE = 32f
+    private const val AT_US = 12f
 
     private fun phase(t: Float) = cycle(t, 4.6f, offset = 0.22f)
     private fun turn(t: Float) = ease((phase(t) - 0.12f) / 0.46f)
@@ -129,13 +137,19 @@ private object TurnThePage : MoAct("doing_reading_turn_the_page", MoOccasion.Doi
         val next = atTheCorner(0f)
         // Back along the upper edge of the book: up in the air a hand that holds nothing is a knob.
         val reach = hand + (next - hand) * back
-        return moIdle(t, 0.7f).copy(
+        // Once the leaf has landed he looks round: have you seen this one?
+        val toUs = track(phase(t), 0.54f to 0f, 0.61f to 1f, 0.78f to 1f, 0.86f to 0f)
+        val pose = moIdle(t, 0.7f).copy(
             offset = Offset(-STAND_ASIDE, 0f),
             squash = 0f,
-            rightArm = MoArm(reach - Offset(CENTRE - STAND_ASIDE + frame.shoulderHalf, frame.shoulderY), bend = 0.3f, inFront = true, hold = MoHold.Over),
+            facing = mix(AT_THE_PAGE, AT_US, toUs),
+            nod = (if (body == MoBodyKind.Low) 5f else 11f) * (1f - toUs),
+            legs = MoLegs(turned = 0.35f),
             leftArm = MoArm.Hip,
-            mouth = MoMouth.Smile(width = 15f, depth = 10f),
-        ).eyes(MoEye(gaze = Offset(0.95f - 0.4f * p * (1f - back), 0.65f)))
+            brows = if (toUs > 0f) MoBrows(MoBrowKind.Raised, lift = 4f * toUs) else MoBrows(),
+            mouth = if (toUs > 0.5f) MoMouth.Grin(open = 0.5f) else MoMouth.Smile(width = 15f, depth = 10f),
+        ).eyes(MoEye(gaze = mix(Offset(0.6f - 0.3f * p * (1f - back), 0.6f), Offset.Zero, toUs)))
+        return pose.copy(rightArm = MoArm(pose.reachTo(reach, 1f, frame), bend = 0.3f, hold = MoHold.Over))
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {

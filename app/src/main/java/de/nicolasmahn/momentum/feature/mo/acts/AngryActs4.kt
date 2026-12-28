@@ -39,7 +39,6 @@ import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -125,7 +124,8 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val now = bar(t, v)
         val shape = MoBodies.of(body)
-        val panArm = MoArm(panReach(shape) + Offset(0f, 3f * now.hit), bend = 0.3f)
+        // The pan dips under the blow, and stays where it is while he rises over it and bends his face to it.
+        val panArm = MoArm(panReach(shape) + Offset(0f, 3f * now.hit + 7f * now.raise), bend = 0.3f)
         // The raise goes up more than out: halfway round the spoon points straight out, and must stay in view.
         val spoonArm = MoArm(strikeReach(shape) + Offset(0f, 8f * now.hit) + Offset(16f, -26f) * now.lift + Offset(14f, -52f) * now.raise, bend = 0.5f)
         val idle = moIdle(t, energy = 1.5f)
@@ -146,6 +146,8 @@ private object PanAndSpoon : MoAct("angry_pan_and_spoon", MoOccasion.Angry) {
             hips = Offset(-3f * now.foot * now.lift, -4f * now.lift - 7f * now.raise),
             squash = idle.squash - 0.035f * now.hit + 0.03f * now.raise,
             shake = wave(t, 0.07f) * 1.3f * now.hit,
+            // No further, or his teeth would be behind the pan.
+            nod = (if (body == MoBodyKind.Low) 5f else 9f) * now.raise,
             blinks = false,
         )
     }

@@ -67,9 +67,12 @@ import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.steam
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -122,30 +125,39 @@ private object GrowlEveryoneHeard : MoAct("hungry_growl_everyone_heard", MoOccas
     // Full at the wrap from both sides: the growl that opens the loop is the one that built up at its end.
     private fun growl(g: Float) = max(1f - ease(g / 0.2f), ease((g - 0.85f) / 0.15f))
 
-    private fun clamp(g: Float) = ease((g - 0.2f) / 0.08f) * (1f - ease((g - 0.62f) / 0.12f))
+    private fun clamp(g: Float) = ease((g - 0.2f) / 0.08f) * (1f - ease((g - 0.67f) / 0.12f))
+
+    /** Where he looks for whoever heard it: at one side, at the other, and then he has found us. */
+    private fun dart(g: Float) = track(g, 0.22f to 0f, 0.28f to 1f, 0.35f to 1f, 0.42f to -1f, 0.49f to -1f, 0.55f to 0f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val g = cycle(t, PERIOD)
         val growl = growl(g)
         val clamp = clamp(g)
         val first = if (v.chance(50, salt = 2)) 1f else -1f
-        val dart = first * sin((g - 0.2f) / 0.42f * 2f * PI.toFloat()) * 0.9f * clamp
-        val eye = MoEye(iris = 0.76f - 0.26f * max(growl, clamp), gaze = Offset(dart, 0.9f * growl))
+        val dart = first * dart(g)
+        val facing = 20f * dart
+        val caught = g > 0.52f && clamp > 0.3f
+        val eye = MoEye(iris = 0.76f - 0.26f * max(growl, clamp), gaze = Offset(0.7f * dart, 0.9f * growl))
         val hug = MoArm(Offset(-58f, 30f), bend = -0.5f)
         // Thrown up while it growls: the belly is bare, and the noise at his flanks is not a waving hand.
         val arm = mix(mix(MoArm.Down, MoArm(Offset(36f, -44f), bend = 0.6f), growl), hug, clamp)
+        val figure = MoBodies.of(body)
         return moIdle(t, energy = 0.8f).copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Worried, lift = 4f * growl),
             mouth = when {
                 growl > 0.5f -> MoMouth.Oh(7f)
+                caught -> MoMouth.Smile(width = 11f, depth = 5f)
                 clamp > 0.3f || growl > 0.1f -> MoMouth.Wavy
                 else -> MoMouth.Flat(10f)
             },
-            leftArm = arm,
-            rightArm = arm,
+            leftArm = arm.stayingPut(figure, -1f, facing),
+            rightArm = arm.stayingPut(figure, 1f, facing),
             armsInFront = true,
+            facing = facing,
+            nod = (if (body == MoBodyKind.Low) 5f else 9f) * growl,
             shake = wave(t, 0.07f) * 2.2f * growl,
             squash = 0.03f * growl,
             blinks = growl < 0.5f,
@@ -166,22 +178,29 @@ private object GrowlEveryoneHeard : MoAct("hungry_growl_everyone_heard", MoOccas
             }
         }
         val sweatSide = if (v.chance(50, salt = 3)) 1f else -1f
-        val slide = ((g - 0.25f) / 0.35f).coerceIn(0f, 1f)
-        val eye = if (sweatSide < 0f) rig.leftEye else rig.rightEye
-        drop(eye + Offset(sweatSide * 38f, -34f + 30f * slide), 7f, MoPropWater.copy(alpha = clamp * (1f - slide)))
+        // It breaks out once he sees that we have heard.
+        val slide = ((g - 0.5f) / 0.27f).coerceIn(0f, 1f)
+        val temple = rig.seen(Offset(CENTRE + sweatSide * 80f, rig.body.eyeY - 40f + 34f * slide)).at
+        drop(temple, 7f, MoPropWater.copy(alpha = clamp * ease(6f * slide) * (1f - slide * slide)))
     }
 }
 
-/** He is a flame, so he is his own stove: he fries over the tip of his head, flips it, and watches it fall. */
+/** He is a flame, so he is his own stove: he fries over the tip of his head, flips it, watches it fall, and is pleased with himself. */
 private object OwnStove : MoAct("hungry_own_stove", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
-    private const val PERIOD = 4f
+    private const val PERIOD = 5f
+
+    /** When he shakes the pan, when he flips what is in it, and when that has landed again. */
+    private const val SHAKES = 0.4f
+    private const val FLIPS = 0.68f
+    private const val LANDS = 0.92f
+
     private val reach = Offset(30f, -62f)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
-    private fun shakeX(g: Float) = if (g in 0.25f..0.6f) sin((g - 0.25f) / 0.35f * 4f * PI.toFloat()) * 5f else 0f
+    private fun shakeX(g: Float) = if (g in SHAKES..FLIPS) sin((g - SHAKES) / (FLIPS - SHAKES) * 4f * PI.toFloat()) * 5f else 0f
 
-    private fun flip(g: Float) = ((g - 0.6f) / 0.3f).coerceIn(0f, 1f)
+    private fun flip(g: Float) = ((g - FLIPS) / (LANDS - FLIPS)).coerceIn(0f, 1f)
 
     private fun flight(g: Float) = sin(flip(g) * PI.toFloat())
 
@@ -189,17 +208,24 @@ private object OwnStove : MoAct("hungry_own_stove", MoOccasion.Hungry, intensity
         val g = cycle(t, PERIOD)
         val side = side(v)
         val up = flight(g)
-        val dip = if (g > 0.9f) sin((g - 0.9f) / 0.1f * PI.toFloat()) * 4f else 0f
+        val dip = if (g > LANDS) sin((g - LANDS) / (1f - LANDS) * PI.toFloat()) * 4f else 0f
+        // From 0, his face up to the pan, to 1, his face to us: did you see that?
+        val pleased = track(g, 0.07f to 0f, 0.13f to 1f, 0.29f to 1f, 0.36f to 0f)
         val toss = 6f * sin(min(flip(g) * 4f, 1f) * PI.toFloat())
         val holding = MoArm(reach + Offset(side * shakeX(g), dip - toss), bend = 0.3f)
-        val eye = MoEye(gaze = Offset(0.1f, -1f), scale = 1f + 0.05f * ease(up * 3f))
+        val eye = MoEye(gaze = mix(Offset(0.1f, -0.9f), Offset.Zero, pleased), scale = 1f + 0.05f * ease(up * 3f))
         return moIdle(t, energy = 0.4f).copy(
             // A quiet flame, so his tip stays under the pan.
             temper = MoTempers.Calm.balancing().copy(lick = 0.7f),
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Raised, lift = 5f * up),
-            mouth = if (up > 0.12f) MoMouth.Oh(6f) else MoMouth.TongueOut,
+            mouth = when {
+                up > 0.12f -> MoMouth.Oh(6f)
+                pleased > 0.5f -> MoMouth.Grin(open = 0.5f)
+                else -> MoMouth.TongueOut
+            },
+            nod = -21f * (1f - pleased),
             leftArm = if (side < 0f) holding else MoArm.Hip,
             rightArm = if (side > 0f) holding else MoArm.Hip,
         )
@@ -245,8 +271,12 @@ private object OwnStove : MoAct("hungry_own_stove", MoOccasion.Hungry, intensity
 /** He lifts the serving dome, finds the plate bare, puts it back, and then checks again just in case. */
 private object UnderTheCloche : MoAct("hungry_under_the_cloche", MoOccasion.Hungry) {
     private const val PERIOD = 5.2f
-    private const val APART = 14f
+    private const val APART = 24f
     private const val PLATE = FEET - 66f
+
+    /** How far he turns to what is under the dome, and what is left of it when he pouts at us. */
+    private const val AT_THE_PLATE = 32f
+    private const val AT_US = 12f
 
     // His fist is round the neck of the knob and the dome hangs under it: this far from his hand down to the dome's rim.
     private const val RIM = 55f
@@ -257,7 +287,7 @@ private object UnderTheCloche : MoAct("hungry_under_the_cloche", MoOccasion.Hung
 
     private fun lift(g: Float) = 1f - ease((g - 0.25f) / 0.15f) + ease((g - 0.75f) / 0.15f)
 
-    private fun look(g: Float) = ease((g - 0.4f) / 0.04f) * (1f - ease((g - 0.65f) / 0.1f))
+    private fun look(g: Float) = ease((g - 0.38f) / 0.06f) * (1f - ease((g - 0.66f) / 0.09f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val g = cycle(t, PERIOD)
@@ -270,14 +300,12 @@ private object UnderTheCloche : MoAct("hungry_under_the_cloche", MoOccasion.Hung
         val hope = max(ease((g - 0.72f) / 0.06f), 1f - ease((g - 0.04f) / 0.14f))
         val find = max(ease((g - 0.93f) / 0.05f), 1f - ease((g - 0.08f) / 0.1f))
         val eye = MoEye(
-            gaze = mix(Offset(side * 0.85f, 0.5f), Offset.Zero, look),
+            gaze = mix(Offset(side * 0.6f, 0.5f), Offset.Zero, look),
             iris = 0.76f - 0.26f * find,
             scale = 1f + 0.08f * hope,
         )
-        // Measured from the stand, so the mitten is on the knob on either body.
-        val near = MoArm(Offset(124f + APART - b.shoulderHalf, PLATE - RIM - 34f * lift * dare - b.shoulderY), bend = -0.3f, inFront = false)
         val tap = MoLeg(roll = 18f * twitch(t, 0.45f, beat = 0.2f) * look)
-        return moIdle(t).copy(
+        val pose = moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
             brows = when {
@@ -290,12 +318,15 @@ private object UnderTheCloche : MoAct("hungry_under_the_cloche", MoOccasion.Hung
                 hope > 0.5f -> MoMouth.Oh(6f)
                 else -> MoMouth.Flat(11f)
             },
-            leftArm = if (side < 0f) near else MoArm.Down,
-            rightArm = if (side > 0f) near else MoArm.Down,
-            armsInFront = true,
-            legs = if (side > 0f) MoLegs(left = tap) else MoLegs(right = tap),
+            facing = side * mix(AT_THE_PLATE, AT_US, look),
+            nod = (if (body == MoBodyKind.Low) 5f else 10f) * (1f - look),
+            legs = if (side > 0f) MoLegs(left = tap, turned = side * 0.35f) else MoLegs(right = tap, turned = side * 0.35f),
             offset = Offset(-side * APART, 0f),
         )
+        // Measured from the stand, so the mitten is on the knob on either body.
+        val knob = Offset(standX(v), PLATE - RIM - 34f * lift * dare)
+        val lifting = MoArm(pose.reachTo(knob, side, b), bend = -0.3f)
+        return if (side < 0f) pose.copy(leftArm = lifting) else pose.copy(rightArm = lifting)
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
@@ -431,14 +462,19 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
     private const val PERIOD = 7f
     private const val CAUGHT = 0.42f
 
-    // The top face of the table, and how far out the plate and the mitten on it are: clear of him, so
-    // that his whole arm shows. In front of him his mitten is a tomato in the salad.
+    // The top face of the table, and how far out on it the plate and the mitten are. He stands aside, so that
+    // his arm shows beside him: without it his mitten is a tomato in the salad.
     private const val TABLE_TOP = FEET - 33f
     private const val PLATE_OUT = 111f
-    private const val MITTEN_OUT = 105f
+    private const val MITTEN_OUT = 106f
+    private const val ASIDE = 18f
 
     /** From the foot of the shaker to the holes in its cap. */
     private const val SHAKER = 52f
+
+    /** How far he turns to the plate, and the other way when he has never heard of it. */
+    private const val AT_DINNER = 32f
+    private const val INNOCENT = -30f
 
     /** -1 when the viewer's left mitten is the one on the plate. */
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
@@ -454,16 +490,18 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
         val g = cycle(t, PERIOD)
         val side = side(v)
         val b = MoBodies.of(body)
-        val stare = ease((g - CAUGHT + 0.02f) / 0.03f) * (1f - ease((g - 0.5f) / 0.04f))
-        val sky = ease((g - 0.5f) / 0.05f) * (1f - ease((g - back(v)) / 0.08f))
+        val stare = ease((g - CAUGHT + 0.02f) / 0.03f) * (1f - ease((g - 0.52f) / 0.06f))
+        val sky = ease((g - 0.52f) / 0.06f) * (1f - ease((g - back(v)) / 0.08f))
+        val facing = side * mix(mix(AT_DINNER, 0f, stare), INNOCENT, sky)
+        fun reaching(at: Offset, arm: Float) = MoArm(b.reachTo(at, arm, facing), bend = 0.4f)
         // Off the plate it goes to his hip, as if it had never been anywhere else.
-        val dinner = mix(MoArm.Hip, MoArm(Offset(MITTEN_OUT - b.shoulderHalf, TABLE_TOP - 13f - b.shoulderY), bend = 0.6f), served(g, v))
+        val dish = reaching(Offset(CENTRE + side * (ASIDE + MITTEN_OUT), TABLE_TOP - 13f), side).copy(bend = 0.6f, inFront = false)
+        val dinner = mix(MoArm.Hip, dish, served(g, v))
         // As far across as he can reach, clear of his mouth and just above the table.
-        val low = min(b.mouth.y + 41f, TABLE_TOP - 14f)
-        val salting = MoArm(Offset(-b.shoulderHalf, low + 3f * wave(t, 0.3f) - b.shoulderY), bend = 0.4f)
-        val innocent = MoArm(Offset(37f, 2f), bend = 0.4f)
+        val salting = MoArm(Offset(-86f, TABLE_TOP - 15f + 3f * wave(t, 0.3f) - b.shoulderY), bend = 0.4f)
+        val innocent = reaching(Offset(CENTRE - side * (b.shoulderHalf + 26f), b.shoulderY + 2f), -side)
         val eye = MoEye(
-            gaze = mix(mix(Offset(side * 0.7f, 0.85f), Offset.Zero, stare), Offset(-side * 0.6f, -0.8f), sky),
+            gaze = mix(mix(Offset(side * 0.5f, 0.8f), Offset.Zero, stare), Offset(-side * 0.4f, -0.8f), sky),
             iris = 0.76f - 0.31f * stare,
             lidDrop = 0.3f * (1f - max(stare, sky)),
         )
@@ -474,12 +512,19 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
             brows = if (stare > 0.3f) MoBrows(MoBrowKind.Raised, lift = 5f * stare) else MoBrows(),
             mouth = when {
                 stare > 0.3f -> MoMouth.Flat(9f)
-                sky > 0.3f -> MoMouth.Whistle
+                // The whistling mouth purses to the right, so whistling to the left takes a plain round one.
+                sky > 0.3f -> if (side < 0f) MoMouth.Whistle else MoMouth.Oh(size = 5.5f)
                 else -> MoMouth.TongueOut
             },
             leftArm = if (side < 0f) dinner else mix(innocent, salting, tipped(g, v)),
             rightArm = if (side > 0f) dinner else mix(innocent, salting, tipped(g, v)),
             armsInFront = true,
+            facing = facing,
+            // His mouth stays clear of the shaker, which on the low one it does only with his chin up.
+            nod = mix((if (body == MoBodyKind.Low) -6f else 3f) * (1f - stare), -18f, sky),
+            offset = Offset(-side * ASIDE, 0f),
+            // He stands at the table as he stood, and only the rest of him goes round.
+            legs = MoLegs(turned = 0f),
             squash = 0f,
             flare = 5f * wave(t, 3.2f),
             blinks = stare < 0.3f,
@@ -492,10 +537,11 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
         val g = cycle(t, PERIOD)
         val side = side(v)
         val (top, ledge) = v.of(listOf(MoPropWood to MoPropWoodDark, MoPropTeal to MoPropTealDark, MoPropBlue to MoPropBlueDark), salt = 1)
-        block(Offset(CENTRE, FEET - 9f), 30f, 22f, MoPropWoodDark)
-        chunk(Offset(CENTRE, TABLE_TOP + 9f), 308f, 16f, top, ledge, corner = 8f)
+        val table = Offset(CENTRE + side * ASIDE, TABLE_TOP)
+        block(Offset(table.x, FEET - 9f), 30f, 22f, MoPropWoodDark)
+        chunk(table + Offset(0f, 9f), 308f, 16f, top, ledge, corner = 8f)
 
-        val plate = Offset(CENTRE + side * PLATE_OUT, TABLE_TOP)
+        val plate = table + Offset(side * PLATE_OUT, 0f)
         oval(plate + Offset(0f, 3f), 41f, 10f, MoPropGrey)
         oval(plate, 41f, 10f, MoPropWhite)
         for (leaf in listOf(-24f, 24f, -14f, 14f)) {
@@ -516,7 +562,7 @@ private object PinchOfSalt : MoAct("hungry_pinch_of_salt", MoOccasion.Hungry) {
         val hand = rig.hand(-side)
         val tipped = tipped(g, v)
         // Tipped over before it comes in and until it is out again: upright it would pass across his mouth.
-        val angle = (76f + 6f * wave(t, 0.3f)) * min(1f, 2f * tipped)
+        val angle = (82f + 5f * wave(t, 0.3f)) * min(1f, 2f * tipped)
         // Upright he has it round its middle, and to shake it by its foot.
         val foot = 16f * (1f - tipped)
         withTransform({ rotate(side * angle, hand) }) { saltShaker(hand + Offset(0f, foot)) }

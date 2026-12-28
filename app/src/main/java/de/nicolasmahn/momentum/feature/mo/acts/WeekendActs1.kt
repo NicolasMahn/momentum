@@ -74,8 +74,12 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stayingPut
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -208,21 +212,29 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
         val lean = span(p, 0f, 0.40f) * (1f - span(p, 0.45f, 0.55f))
         // The ring runs on through his tip and dies away long after the rest of him has settled.
         val ring = if (p > 0.45f && p < 0.80f) 1f - (p - 0.45f) / 0.35f else 0f
+        // His head is down over the bell until it rings. The fright takes his face up, and then he laughs at himself with us.
+        val atTheBell = 1f - span(p, 0.44f, 0.475f) + span(p, 0.90f, 1f)
         val eye = if (glee > 0.5f && p < 0.88f) {
             MoEye(shape = MoEyeShape.Happy)
         } else {
-            MoEye(gaze = Offset(s * (0.9f - 0.4f * k), 0f), iris = 0.76f - 0.34f * k, scale = 1f + 0.12f * k, lidDrop = 0.3f * lean * (1f - k))
+            MoEye(gaze = mix(Offset(0f, -0.1f), Offset(s * 0.6f, 0.9f), atTheBell), iris = 0.76f - 0.34f * k, scale = 1f + 0.12f * k, lidDrop = 0.2f * lean * (1f - k))
         }
-        val free = mix(gripping, MoArm(Offset(40f, -40f), bend = 0.3f), k)
+        val facing = s * 17f * atTheBell
+        // Behind him, or his shoulder would lie on the eye he turns to it.
+        val holding = gripping.stayingPut(MoBodies.of(body), s, facing).copy(inFront = false)
+        val free = mix(gripping, MoArm(Offset(40f, -40f), bend = 0.3f), k).stayingPut(MoBodies.of(body), -s, facing)
         val idle = moIdle(t, energy = 1.1f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (k > 0.25f) MoBrows(MoBrowKind.Raised, lift = 7f) else MoBrows(),
             mouth = if (glee > 0.05f) MoMouth.Grin(open = 0.75f * glee) else MoMouth.Oh(size = 5f + 7f * k),
-            leftArm = if (s < 0f) gripping else free,
-            rightArm = if (s > 0f) gripping else free,
+            leftArm = if (s < 0f) holding else free,
+            rightArm = if (s > 0f) holding else free,
             armsInFront = true,
+            facing = facing,
+            // No deeper, or the bell lies on his eye: from there on only his pupils go down to it.
+            nod = 5f * atTheBell - 5f * k,
             legs = MoLeg(lift = 8f * k).both(),
             sway = idle.sway + wave(t, 0.09f) * 5f * ring,
             flare = 26f * k,
@@ -269,8 +281,8 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
         grip(rig, -1f)
         grip(rig, 1f)
 
-        // The ring stands right on the dome, tilted outward: any longer or straighter, it is in his eye.
-        val out = (p - 0.43f) / 0.32f
+        // The ring stands right on the dome, tilted outward, and comes once his face is up from it: else it is in his eye.
+        val out = (p - 0.45f) / 0.30f
         if (out <= 0f || out >= 1f) return
         val mid = -PI.toFloat() / 2f + s * 0.72f
         val half = 0.42f
@@ -289,7 +301,8 @@ private object WeekendOwnBell : MoAct("weekend_startled_by_his_own_bell", MoOcca
 
 /**
  * The potted sunflower beside him has turned its face to him instead of the sky. He tests it by
- * leaning away, it bends after him a beat late, and he gives in, flattered, with a mitten at his cheek.
+ * leaning away with an eye on it, it bends after him a beat late, he looks at us whether we have seen that,
+ * and he gives in, flattered, with a mitten at his cheek.
  */
 private object WeekendSunflower : MoAct("weekend_sunflower_thinks_he_is_the_sun", MoOccasion.Weekend, intensity = MoIntensity.Mild) {
     private const val PERIOD = 6.4f
@@ -328,10 +341,13 @@ private object WeekendSunflower : MoAct("weekend_sunflower_thinks_he_is_the_sun"
         val farLeg = MoLeg(lift = 8f * far.up, swing = DISTANCE * (far.come - between))
         val nearLeg = MoLeg(lift = 8f * near.up, swing = DISTANCE * (between - near.come))
         val idle = moIdle(t, energy = 0.8f)
-        val eye = if (a > 0.12f) MoEye(gaze = Offset(s * 0.9f, -0.15f)) else MoEye(shape = MoEyeShape.Happy)
+        // Once it has bent after him.
+        val glance = track(cycle(t, PERIOD), 0.46f to 0f, 0.51f to 1f, 0.62f to 1f, 0.67f to 0f)
+        val eye = if (a > 0.12f) MoEye(gaze = Offset(s * 0.5f, -0.3f) * (1f - glance)) else MoEye(shape = MoEyeShape.Happy)
         val lowered = span(a, 0.05f, 0.20f)
         // The hand on his cheek is warm: there the cold tip of his mitten would be a dark spot on his face.
-        val cheek = mix(MoArm.Cheek, MoArm.Down, lowered)
+        // It goes behind him, on the side he turns to, only once it hangs beside him.
+        val cheek = mix(MoArm.Cheek, MoArm.Down, lowered).copy(inFront = lowered < 0.85f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -339,7 +355,8 @@ private object WeekendSunflower : MoAct("weekend_sunflower_thinks_he_is_the_sun"
             mouth = if (a > 0.12f) MoMouth.Flat(9f) else MoMouth.Smile(18f, 16f),
             leftArm = if (s < 0f) cheek else MoArm.Down,
             rightArm = if (s > 0f) cheek else MoArm.Down,
-            armsInFront = true,
+            facing = s * mix(27f * a, 10f, glance),
+            nod = -5f * a * (1f - glance),
             legs = if (s > 0f) MoLegs(farLeg, nearLeg) else MoLegs(nearLeg, farLeg),
             squash = idle.squash + 0.015f * (1f - a),
             offset = Offset(s * (3f - DISTANCE * between), 0f),
@@ -367,8 +384,8 @@ private object WeekendSunflower : MoAct("weekend_sunflower_thinks_he_is_the_sun"
         floorShadow(px, 34f, MoPropShadow)
         val root = Offset(px, FEET - 52f)
         val bend = Offset(px + s * 6f, 330f)
-        // It comes after him as far as he goes: less of a bow than that is easy to miss.
-        val head = Offset(px - s * (8f + 34f * lag), 251f + 18f * lag)
+        // It comes after him as far as his eye lets it: he looks right at it.
+        val head = Offset(px - s * (8f + 22f * lag), 251f + 16f * lag)
         if (v.chance(25, salt = 5)) {
             val bud = Offset(px + s * (10f + 10f * lag), 316f)
             curve(root, Offset(px + s * 14f, 356f), bud, MoPropGreen, 6f)
@@ -399,13 +416,16 @@ private object WeekendSunflower : MoAct("weekend_sunflower_thinks_he_is_the_sun"
 private object WeekendBrainFreeze : MoAct("weekend_brain_freeze", MoOccasion.Weekend, bodies = setOf(MoBodyKind.Tall)) {
     private const val PERIOD = 6.0f
 
+    /** How far his mittens are from the middle of the cup. */
+    private const val CUP_HALF = 32f
+
     private fun phase(t: Float) = cycle(t, PERIOD, offset = 0.15f)
 
     /** The freeze itself, eased to 0 at both ends of its window so nothing of it accumulates. */
     private fun freeze(p: Float) = span(p, 0.38f, 0.46f) * (1f - span(p, 0.56f, 0.62f))
 
-    // He breaks contact with the straw just before his jaw clenches.
-    private fun pullAway(p: Float) = span(p, 0.34f, 0.40f) * (1f - span(p, 0.61f, 0.66f))
+    // He breaks contact with the straw just before his jaw clenches, and has it back at his lips before he sips again.
+    private fun pullAway(p: Float) = span(p, 0.34f, 0.40f) * (1f - span(p, 0.90f, 0.96f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val p = phase(t)
@@ -414,12 +434,18 @@ private object WeekendBrainFreeze : MoAct("weekend_brain_freeze", MoOccasion.Wee
         // His eyes fall shut again before the shut arc replaces them, so nothing snaps.
         val closing = span(p, 0.88f, 0.94f)
         val shut = p < 0.36f || p > 0.94f
+        // He breathes the cold out to the side, and then he eyes the cup.
+        val exhaling = track(p, 0.59f to 0f, 0.65f to 1f, 0.73f to 1f, 0.80f to 0f)
+        val distrust = span(p, 0.75f, 0.83f) * (1f - span(p, 0.89f, 0.96f))
+        val figure = MoBodies.of(body)
+        val facing = 29f * exhaling + 9f * distrust
+        val cup = Offset(CENTRE + 10f * distrust, figure.shoulderY + 54f + 12f * pullAway(p))
+        fun hold(side: Float) = MoArm(figure.reachTo(cup + Offset(side * CUP_HALF, 0f), side, facing), bend = 0.3f)
         val eye = if (shut) {
             MoEye(shape = MoEyeShape.Shut)
         } else {
-            MoEye(open = 1f - 0.78f * k, lid = 0.5f * k, gaze = Offset(0f, 0.9f * suspicion), lidDrop = 0.35f * suspicion + 0.55f * closing)
+            MoEye(open = 1f - 0.78f * k, lid = 0.5f * k, gaze = Offset(0.3f * distrust, 0.9f * suspicion), lidDrop = 0.35f * suspicion + 0.55f * closing)
         }
-        val hold = MoArm(Offset(-60f, 54f + 12f * pullAway(p)), bend = 0.3f)
         val idle = moIdle(t, energy = 0.8f)
         return idle.copy(
             leftEye = eye,
@@ -435,9 +461,11 @@ private object WeekendBrainFreeze : MoAct("weekend_brain_freeze", MoOccasion.Wee
                 p > 0.78f && p < 0.94f -> MoMouth.Flat(9f)
                 else -> MoMouth.Whistle
             },
-            leftArm = hold,
-            rightArm = hold,
+            leftArm = hold(-1f),
+            rightArm = hold(1f),
             armsInFront = true,
+            facing = facing,
+            nod = 12f * distrust,
             // The sucking rhythm divides the period exactly, so it carries over the seam.
             squash = idle.squash + 0.015f * pulse(t, 0.5f) - 0.03f * k,
             flare = -10f * k,
@@ -470,8 +498,8 @@ private object WeekendBrainFreeze : MoAct("weekend_brain_freeze", MoOccasion.Wee
         // The straw leaves the lid and ends on the ring of his pursed mouth, until the cold sends him off it.
         val strawFoot = c + Offset(14f, -36f)
         val away = pullAway(p)
-        val strawBend = rig.mouth + Offset(13f + 5f * away, 14f + 13f * away)
-        val strawTip = rig.mouth + Offset(10f + 12f * away, 6f + 18f * away)
+        val strawBend = mix(rig.mouth + Offset(13f, 14f), strawFoot + Offset(4f, -10f), away)
+        val strawTip = mix(rig.mouth + Offset(10f, 6f), strawFoot + Offset(14f, -16f), away)
         val strawInk = v.of(listOf(MoPropWhite, MoPropMint, MoPropSky), salt = 2)
         polyline(strawInk, 5f, listOf(strawFoot, strawBend, strawTip))
         grip(rig, -1f)
@@ -490,7 +518,7 @@ private object WeekendBrainFreeze : MoAct("weekend_brain_freeze", MoOccasion.Wee
             }
         }
         val mist = span(p, 0.62f, 0.78f)
-        breath(rig.mouth + Offset(0f, 4f), rig.mouth + Offset(84f, 8f), t, sin(PI.toFloat() * mist), MoPropSnow)
+        breath(rig.mouth + Offset(0f, 4f), rig.mouth + Offset(100f, -8f), t, sin(PI.toFloat() * mist), MoPropSnow)
     }
 
     override val sparkles get() = false
@@ -502,6 +530,9 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
 
     /** How much of the period is spent blowing, before the dizzy spell and the shake-off. */
     private const val BLOWING = 0.60f
+
+    /** He stands to the left of the middle: turned to it, he has all of the ball before his face. */
+    private const val STANDS_ASIDE = 10f
 
     /** The offset lands t = 0 in the middle of the second blow whether there are three puffs or four. */
     private fun phase(t: Float) = cycle(t, PERIOD, offset = 0.24f)
@@ -531,10 +562,13 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
     /** How limp it still is: a flat bag at a quarter full, a proper ball when it is round. */
     private fun squeeze(f: Float) = 0.7f + 0.3f * f
 
+    /** Where the ball goes from his lips while he is dizzy: out beside him, so that all of him is seen reeling. */
+    private val letGo = Offset(34f, 18f)
+
     private fun centre(mouth: Offset, f: Float, dizzy: Float): Offset {
         val r = radius(f)
         // Kept low and out from the mouth ring, so it never creeps under his eye at full size.
-        return mouth + Offset(20f + r, 12f + r * 0.6f) + Offset(14f, 10f) * dizzy
+        return mouth + Offset(20f + r, 8f + r * 0.5f) + letGo * dizzy
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
@@ -548,28 +582,37 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
         val wobble = if (v.chance(50, salt = 4)) 1f else -1f
         val shiver = span(p, 0.86f, 0.90f) * (1f - span(p, 0.94f, 1f))
         val figure = MoBodies.of(body)
+        // The dizzy spell is for us.
+        val away = 1f - span(p, 0.60f, 0.66f) + span(p, 0.86f, 0.97f)
+        val facing = 36f * away
+        val nod = 5f * out
+        val lips = figure.seen(figure.mouth, half = 6f, facing, nod).at
         // From below: a mitten is as big as the ball is at first, and would hide it from the front.
-        val grip = centre(figure.mouth, f, spin) + Offset(radius(f) * 0.45f, radius(f) * squeeze(f) * 0.6f + 8f)
+        // Turned to it he carries it on his forearm, or the ball would hide all of the arm but the mitten.
+        val under = centre(lips, f, spin) + Offset(radius(f) * mix(0.45f, 0f, away), radius(f) * squeeze(f) * mix(0.6f, 1f, away) + 8f)
+        val grip = under.copy(y = under.y.coerceAtMost(FEET - 8f))
         // Dizzy, he staggers from one foot to the other, less and less, until his head clears.
         val reeling = ((p - 0.60f) / 0.30f).coerceIn(0f, 1f)
         val stagger = wobble * sin(reeling * 4f * PI.toFloat()) * (1f - reeling * reeling * reeling) * spin
         val idle = moIdle(t)
         val eye = if (spin > 0.5f) MoEyeShape.Spiral else MoEyeShape.Round
         return idle.copy(
-            leftEye = MoEye(shape = eye, gaze = Offset(0.8f, 0.55f), iris = 0.76f - 0.1f * breath),
-            rightEye = MoEye(shape = eye, gaze = Offset(0.8f, 0.55f), iris = 0.76f - 0.1f * breath),
+            leftEye = MoEye(shape = eye, gaze = Offset(0.5f, 0.6f), iris = 0.76f - 0.1f * breath),
+            rightEye = MoEye(shape = eye, gaze = Offset(0.5f, 0.6f), iris = 0.76f - 0.1f * breath),
             brows = if (out > 0.4f) MoBrows(MoBrowKind.Flat) else MoBrows(),
             mouth = when {
                 out > 0.5f -> MoMouth.Whistle
                 spin > 0.5f -> MoMouth.Wavy
                 else -> MoMouth.Oh(size = 6f + breath)
             },
-            leftArm = mix(MoArm.Hip, MoArm(Offset(33f, -4f + wave(t, 0.5f) * 6f), bend = 0.1f), spin),
-            rightArm = MoArm(Offset(grip.x - CENTRE - figure.shoulderHalf, grip.y - figure.shoulderY), bend = 0.4f),
-            armsInFront = true,
+            leftArm = mix(MoArm.Hip, MoArm(Offset(26f, -10f + wave(t, 0.5f) * 6f), bend = 0.1f), spin),
+            rightArm = MoArm(figure.reachTo(grip, side = 1f, facing), bend = mix(0.6f, -0.5f, away)),
+            facing = facing,
+            nod = nod,
+            offset = Offset(-STANDS_ASIDE, 0f),
             squash = idle.squash - 0.05f * out + 0.04f * breath,
             flare = -8f * out + 12f * breath,
-            legs = MoLegs(MoLeg(lift = 10f * max(stagger, 0f)), MoLeg(lift = 10f * max(-stagger, 0f))),
+            legs = MoLegs(MoLeg(lift = 10f * max(stagger, 0f)), MoLeg(lift = 10f * max(-stagger, 0f)), turned = 0f),
             hips = Offset(9f * stagger, 0f),
             tilt = 5f * stagger,
             shake = wave(t, 0.08f) * 2f * shiver,
@@ -607,7 +650,7 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
         grip(rig, 1f)
 
         // The valve comes away with the ball when he lets the air out.
-        val tip = rig.mouth + Offset(14f, 5f) + Offset(14f, 10f) * sag
+        val tip = rig.mouth + Offset(14f, 5f) + letGo * sag
         val dir = aim(b, tip)
         limb(b + Offset(dir.x * r, dir.y * r * squeeze(f)), tip, MoPropWhite, 6f)
         val escaping = span(p, 0.64f, 0.70f) * (1f - span(p, 0.94f, 1f))
@@ -631,7 +674,7 @@ private object WeekendTheFlip : MoAct("weekend_the_flip", MoOccasion.Weekend, bo
 
     // He stands aside, which is what lets the grill stand clear of him: the food and the spatula
     // then read against the dark ground and not against his body.
-    private const val STANDS_ASIDE = 34f
+    private const val STANDS_ASIDE = 40f
 
     /** How far the middle of the grill is from the middle of the picture. */
     private const val GRILL = 121f
@@ -688,20 +731,20 @@ private object WeekendTheFlip : MoAct("weekend_the_flip", MoOccasion.Weekend, bo
 
     private fun pride(p: Float) = span(p, 0.78f, 0.86f) * (1f - span(p, 0.94f, 1f))
 
-    /** He looks up at us while it hangs, which is the whole point of holding it up there. */
+    /** He turns to us while it hangs, which is the whole point of holding it up there, and back in time to catch it. */
     private fun glance(p: Float): Float {
         val u = flight(p)
-        return span(u, 0.40f, 0.46f) * (1f - span(u, 0.54f, 0.60f))
+        return span(u, 0.24f, 0.42f) * (1f - span(u, 0.60f, 0.78f))
     }
 
     /** At the ready beside the grill, with the blade up where we can see it. */
-    private val ready = MoArm(Offset(22f, -24f), bend = 0.3f)
+    private val ready = MoArm(Offset(28f, -24f), bend = 0.3f)
 
     /** His hand above the near edge of the grate, over the handle, the blade level and short of the food. */
-    private val poised = MoArm(Offset(16f, -19f), bend = -0.5f)
+    private val poised = MoArm(Offset(25f, -19f), bend = -0.5f)
 
     /** The same, with the blade slid under the food. */
-    private val under = MoArm(Offset(28f, -19f), bend = -0.5f)
+    private val under = MoArm(Offset(34f, -19f), bend = -0.5f)
 
     private fun spatulaArm(p: Float): MoArm {
         val atTheGrate = mix(poised, under, slid(p)).let { it.copy(reach = it.reach - Offset(0f, raise(p))) }
@@ -717,9 +760,12 @@ private object WeekendTheFlip : MoAct("weekend_the_flip", MoOccasion.Weekend, bo
         val h = height(p)
         val proud = pride(p)
         val atUs = glance(p)
-        val onTheGrate = Offset(s * 0.8f, 0.6f)
-        val watching = Offset(s * 0.8f, 0.5f - 1.3f * h)
-        val gaze = mix(if (h > 0f) watching else onTheGrate, Offset.Zero, max(atUs, proud))
+        val toUs = max(atUs, proud)
+        val gaze = mix(Offset(s * 0.4f, 0.7f - 1.4f * h), Offset.Zero, toUs)
+        val facing = s * mix(32f, 12f, toUs)
+        val figure = MoBodies.of(body)
+        val turning = spatulaArm(p).stayingPut(figure, s, facing)
+        val resting = MoArm.Hip.stayingPut(figure, -s, facing)
         val idle = moIdle(t, energy = 1.1f)
         // Rocking on his toes while he holds it up for us.
         val toes = proud * pulse(t, 0.7f)
@@ -737,12 +783,15 @@ private object WeekendTheFlip : MoAct("weekend_the_flip", MoOccasion.Weekend, bo
                 p > 0.30f && p < 0.78f -> MoMouth.Oh(size = 6f)
                 else -> MoMouth.Smile(14f, 10f)
             },
-            leftArm = if (s < 0f) spatulaArm(p).copy(inFront = true) else MoArm.Hip,
-            rightArm = if (s > 0f) spatulaArm(p).copy(inFront = true) else MoArm.Hip,
+            leftArm = if (s < 0f) turning else resting,
+            rightArm = if (s > 0f) turning else resting,
             sway = idle.sway + s * 6f * h,
             flare = 10f * h,
             squash = idle.squash + 0.03f * bell((p - 0.33f) / 0.03f) - 0.02f * bell((p - 0.73f) / 0.03f),
-            legs = foot.both(),
+            // Half turned to the grill the whole time: only the rest of him comes round to us.
+            legs = foot.both().copy(turned = s * 0.3f),
+            facing = facing,
+            nod = mix(mix(9f, -12f, h), 0f, toUs),
             offset = Offset(-s * STANDS_ASIDE, 0f),
             hips = Offset(0f, -6f * toes),
         )
@@ -802,7 +851,8 @@ private object WeekendTheFlip : MoAct("weekend_the_flip", MoOccasion.Weekend, bo
         // the food lying on it.
         val level = ease((125f - degrees) / 60f)
         val neck = fist + along * HANDLE
-        limb(fist - along * 15f, fist + along * 20f, MoPropWood, 7f)
+        // Up, its end stays inside his fist, or it is a spot on his wrist.
+        limb(fist - along * mix(9f, 15f, level), fist + along * 20f, MoPropWood, 7f)
         limb(fist + along * 20f, neck, MoPropSteel, 4f)
         val blade = neck + mix(along * 9f, Offset(s * 19f, 0f), level)
         // The throw tips its far end up.
