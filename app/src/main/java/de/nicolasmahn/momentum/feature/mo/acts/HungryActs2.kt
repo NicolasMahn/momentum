@@ -68,6 +68,7 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -85,11 +86,12 @@ import kotlin.math.sin
 private fun arc(g: Float, from: Float, to: Float): Float =
     if (g <= from || g >= to) 0f else sin((g - from) / (to - from) * PI.toFloat())
 
-/** He chews air with his eyes shut while bites vanish from the food pictured in his thought cloud. */
+/** He chews air with his eyes shut while bites vanish from the food pictured in his thought cloud. Then it is empty, and he looks up at it, and at you. */
 private object DreamDinner : MoAct("hungry_dream_dinner", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
-    private const val PERIOD = 6f
-    private const val LAST_BITE = 0.55f
-    private const val GONE = 0.58f
+    private const val PERIOD = 7f
+    private const val LAST_BITE = 0.47f
+    private const val GONE = 0.5f
+    private const val TELLS_YOU = 0.64f
     private const val REFILL = 0.78f
     private const val SETTLED = 0.92f
 
@@ -109,22 +111,28 @@ private object DreamDinner : MoAct("hungry_dream_dinner", MoOccasion.Hungry, int
         // where the loop starts over; only the empty cloud and the refill stop him.
         val eating = 1f - ease((g - GONE + 0.03f) / 0.03f) + ease((g - SETTLED) / 0.03f)
         val idle = moIdle(t, energy = 0.7f)
-        val eye = if (dreaming) MoEye(shape = MoEyeShape.Shut) else MoEye(gaze = Offset(side * 0.8f, -0.9f), lid = -0.3f)
-        val onBelly = MoArm(Offset(-46f, 22f + 2f * chomp), bend = 0.4f)
+        val atYou = ease((g - TELLS_YOU) / 0.05f) * (1f - ease((g - REFILL + 0.02f) / 0.05f))
+        val up = ease((g - GONE) / 0.05f) * (1f - ease((g - SETTLED + 0.05f) / 0.05f)) * (1f - atYou)
+        val facing = side * 28f * up
+        val eye = if (dreaming) MoEye(shape = MoEyeShape.Shut) else MoEye(gaze = Offset(side * 0.6f, -0.9f) * up, lid = -0.3f)
+        val onBelly = MoArm(Offset(-46f, 22f + 2f * chomp), bend = 0.4f, inFront = true).stayingPut(MoBodies.of(body), -side, facing)
+        val hanging = MoArm.Down.copy(inFront = false)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (g >= GONE && g < REFILL) MoBrows(MoBrowKind.Worried, lift = 3f) else MoBrows(),
             mouth = when {
                 dreaming -> MoMouth.Chew(open = 0.3f + 0.6f * chomp)
-                g < REFILL -> MoMouth.Oh(5f)
+                g < TELLS_YOU -> MoMouth.Oh(5f)
+                g < REFILL -> MoMouth.Frown(9f)
                 else -> MoMouth.TongueOut
             },
-            leftArm = if (side > 0f) onBelly else MoArm.Down,
-            rightArm = if (side > 0f) MoArm.Down else onBelly,
-            armsInFront = true,
+            leftArm = if (side > 0f) onBelly else hanging,
+            rightArm = if (side > 0f) hanging else onBelly,
+            facing = facing,
+            nod = 4f * chomp * eating - 18f * up,
             // Awake he burns higher, and small flames must not reach into the cloud he looks up at.
-            temper = if (dreaming) null else MoTempers.Calm.copy(lick = 0.65f),
+            temper = if (dreaming) null else MoTempers.Calm.copy(lick = 0.55f),
             squash = idle.squash + 0.012f * chomp * eating,
             tilt = side * 2f,
             blinks = false,
@@ -203,7 +211,7 @@ private object DreamDinner : MoAct("hungry_dream_dinner", MoOccasion.Hungry, int
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val side = side(v)
         // The bubbles start beside his eye on whichever body he has, and always reach the fixed cloud.
-        val start = (if (side < 0f) rig.leftEye else rig.rightEye) + Offset(side * 54f, -64f)
+        val start = Offset((if (side < 0f) rig.body.leftEyeX else rig.body.rightEyeX) + side * 54f, rig.body.eyeY - 64f)
         val cloudBottom = cloud(v) + Offset(-side * 6f, 68f)
         val bubbles = if (v.chance(50, salt = 4)) listOf(0.1f to 5f, 0.45f to 8f, 0.8f to 11f) else listOf(0.2f to 6f, 0.7f to 10f)
         bubbles.forEachIndexed { index, (along, size) ->
@@ -214,13 +222,16 @@ private object DreamDinner : MoAct("hungry_dream_dinner", MoOccasion.Hungry, int
     override val sparkles get() = false
 }
 
-/** Hungry enough to eat the spoon: he finds a bite missing from it, sighs, and goes on chewing. */
+/** Hungry enough to eat the spoon: he finds a bite missing from it, gives you a flat look, and goes on chewing. */
 private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
-    private const val PERIOD = 5.4f
+    private const val PERIOD = 6.4f
     private val chewingLever = Offset(-40f, -32f)
     private const val CHOMP = 0.45f
     private const val SIGH = 0.72f
-    private const val BACK = 0.88f
+    private const val BACK = 0.87f
+
+    /** He stands this far from the spoon, or it is in his eye when he turns to it. */
+    private const val ASIDE = 13f
 
     /** The bowl is modelled small and drawn this much larger, so the bite still reads at thumbnail size. */
     private const val HEAD = 1.7f
@@ -228,10 +239,10 @@ private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, int
     private fun side(v: MoVariant) = if (v.chance(50, salt = 3)) 1f else -1f
 
     /** Where in the loop he stops chewing and looks: fewer or more chews before he checks. */
-    private fun check(v: MoVariant) = v.between(0.45f, 0.6f, salt = 5)
+    private fun check(v: MoVariant) = v.between(0.42f, 0.54f, salt = 5)
 
     // It starts on the look, because a spoon in his mouth does not show yet what is wrong with it.
-    private fun moment(t: Float) = cycle(t, PERIOD, offset = 0.69f)
+    private fun moment(t: Float) = cycle(t, PERIOD, offset = 0.63f)
 
     private fun out(g: Float, v: MoVariant) = ease((g - check(v)) / 0.08f) * (1f - ease((g - BACK) / 0.1f))
 
@@ -241,16 +252,22 @@ private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, int
         val out = out(g, v)
         val chomp = pulse(t, CHOMP)
         val shape = MoBodies.of(body)
+        // He turns to it once it is out of his mouth, and is back before it is in again.
+        val studying = ease((out - 0.4f) / 0.6f)
+        val atYou = ease((g - SIGH) / 0.05f) * (1f - ease((g - BACK + 0.03f) / 0.04f))
+        val facing = side * mix(28f, 8f, atYou) * studying
         val bite = shape.mouth + Offset(side * 25f, 5f)
         val shoulder = Offset(CENTRE + side * shape.shoulderHalf, shape.shoulderY)
         val chewingReach = Offset(side * (bite.x - shoulder.x), bite.y - shoulder.y) - chewingLever
         // Pull sideways below the eye before lifting the spoon to look at it.
         val spoonArm = MoArm(
-            Offset(mix(chewingReach.x, 28f, ease(out / 0.55f)), mix(chewingReach.y, -14f, ease((out - 0.42f) / 0.58f))),
+            Offset(mix(chewingReach.x, 37f, ease(out / 0.55f)), mix(chewingReach.y, -14f, ease((out - 0.42f) / 0.58f))),
             bend = 0.65f,
-        )
+            // Turned to it, he has this arm on his far side, or it lies across his mouth.
+            inFront = studying < 0.4f,
+        ).stayingPut(shape, side, facing)
         val eye = if (out > 0.5f) {
-            MoEye(gaze = Offset(side * 0.9f, -0.15f), lid = -0.45f)
+            MoEye(gaze = Offset(side * 0.6f, -0.15f) * (1f - atYou), lid = -0.45f * (1f - atYou), lidDrop = 0.4f * atYou)
         } else {
             // Heavy lids: he has long stopped expecting anything better.
             MoEye(gaze = Offset(0.5f * sin(t * 0.6f), -0.2f), lidDrop = 0.4f)
@@ -258,7 +275,7 @@ private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, int
         return moIdle(t, energy = 0.7f).copy(
             leftEye = eye,
             rightEye = eye,
-            brows = if (out > 0.5f) MoBrows(MoBrowKind.Worried) else MoBrows(),
+            brows = if (out <= 0.5f) MoBrows() else if (atYou > 0.5f) MoBrows(MoBrowKind.Flat) else MoBrows(MoBrowKind.Worried),
             mouth = when {
                 out <= 0.5f -> MoMouth.Chew(open = 0.25f + 0.55f * chomp * (1f - out))
                 g < SIGH -> MoMouth.Oh(6f)
@@ -267,8 +284,11 @@ private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, int
             leftArm = if (side < 0f) spoonArm else MoArm.Down,
             rightArm = if (side < 0f) MoArm.Down else spoonArm,
             armsInFront = true,
+            facing = facing,
+            nod = 5f * atYou - 4f * studying * (1f - atYou),
             squash = 0.012f * chomp * (1f - out) - 0.035f * arc(g, SIGH, SIGH + 0.1f),
             tilt = side * 1.5f,
+            offset = Offset(-side * ASIDE, 0f),
         )
     }
 
@@ -470,31 +490,39 @@ private object CarriedByASmell : MoAct("hungry_carried_by_a_smell", MoOccasion.H
     override val ownsTheFloor get() = true
 }
 
-/** One pea on a big plate, or one cherry or one grape: he tips it from side to side and watches his whole dinner roll. */
+/** One pea on a big plate, or one cherry or one grape: he tips it from side to side, watches his whole dinner roll, and looks at you over it. */
 private object OnePea : MoAct("hungry_one_pea", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
     private const val LAG = 0.45f
 
     private fun period(v: MoVariant) = v.between(4.4f, 6f, salt = 3)
 
-    // The morsel follows the tilt a moment late, as a rolling thing does.
-    private fun roll(t: Float, v: MoVariant) = wave(t - LAG, period(v))
+    // The morsel follows the tilt a moment late, as a rolling thing does, and lies still against the rim until he tips it back.
+    private fun roll(t: Float, v: MoVariant) = (1.25f * wave(t - LAG, period(v))).coerceIn(-1f, 1f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val period = period(v)
         val lean = wave(t, period)
-        val gaze = Offset(0.8f * roll(t, v), 0.9f)
-        val arm = MoArm(Offset(-15f, 44f), bend = 0.3f, hold = MoHold.Pinched)
+        val roll = roll(t, v)
+        val shape = MoBodies.of(body)
+        // On the other side of the plate from where he licks his lips.
+        val atYou = ease(twitch(t, period, beat = 1.4f, offset = 1f - (LAG + 0.75f * period - 0.8f) / period) * 1.6f)
+        val gaze = Offset(0.6f * roll, 0.9f) * (1f - atYou)
+        val facing = 14f * roll * (1f - atYou)
+        fun arm(side: Float) = MoArm(Offset(-15f, 47f), bend = 0.3f, hold = MoHold.Pinched).stayingPut(shape, side, facing)
         // His tongue comes out for a moment as the morsel stops against the rim on one side.
         val arrives = LAG + period / 4f - 0.25f
         val licking = twitch(t, period, beat = 0.5f, offset = 1f - arrives / period) > 0f
         return moIdle(t, energy = 0.7f).copy(
-            leftEye = MoEye(gaze = gaze, lid = -0.2f),
-            rightEye = MoEye(gaze = gaze, lid = -0.2f),
-            brows = MoBrows(MoBrowKind.Worried, lift = 2f),
+            leftEye = MoEye(gaze = gaze, lid = -0.2f * (1f - atYou), lidDrop = 0.4f * atYou),
+            rightEye = MoEye(gaze = gaze, lid = -0.2f * (1f - atYou), lidDrop = 0.4f * atYou),
+            brows = if (atYou > 0.5f) MoBrows(MoBrowKind.Flat) else MoBrows(MoBrowKind.Worried, lift = 2f),
             mouth = if (licking) MoMouth.TongueOut else MoMouth.Flat(10f),
-            leftArm = arm,
-            rightArm = arm,
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
             armsInFront = true,
+            facing = facing,
+            // He comes up a little to lick his lips, or his tongue is on the plate.
+            nod = (if (body == MoBodyKind.Low) 5f else 13f) * (1f - atYou) * (1f - 0.5f * roll.coerceAtLeast(0f)),
             tilt = 6f * lean,
             hips = Offset(3f * lean, 0f),
         )
@@ -531,7 +559,7 @@ private object OnePea : MoAct("hungry_one_pea", MoOccasion.Hungry, intensity = M
     }
 }
 
-/** The fruit jar is on the high shelf: tiptoe, tongue out, two hops that fall short, and a breather. */
+/** The fruit jar is on the high shelf: tiptoe, tongue out, two hops that fall short, and a breather with a look that asks you for help. */
 private object JarOnTheHighShelf : MoAct("hungry_jar_on_the_high_shelf", MoOccasion.Hungry, intensity = MoIntensity.Medium) {
     private const val PERIOD = 5.6f
     private const val SHELF_TOP = 180f
@@ -551,19 +579,24 @@ private object JarOnTheHighShelf : MoAct("hungry_jar_on_the_high_shelf", MoOccas
         val hop = hops(v).sumOf { (from, to) -> arc(g, from, to).toDouble() }.toFloat()
         val landing = hops(v).sumOf { (_, to) -> arc(g, to, to + 0.04f).toDouble() }.toFloat()
         val pant = pulse(t, 0.5f) * (1f - stretch)
+        val asking = ease((g - 0.6f) / 0.06f) * (1f - ease((g - 0.79f) / 0.07f))
+        val facing = s * mix(37f, 12f, asking)
+        val shape = MoBodies.of(body)
         // Even at the top of a hop the mitten has to end a hand short of the shelf, on the Tall body too.
-        val near = mix(MoArm.Down, MoArm.Up, stretch)
-        val far = mix(MoArm.Down, MoArm(Offset(34f, 4f + 6f * wave(t, 0.5f)), bend = 0.1f), stretch)
-        val eye = MoEye(gaze = Offset(s * 0.8f, -0.9f), lidDrop = 0.25f * (1f - stretch))
+        val reaching = mix(MoArm.Down, MoArm.Up, stretch).stayingPut(shape, s, facing)
+        val balancing = mix(MoArm.Down, MoArm(Offset(40f, -4f + 6f * wave(t, 0.5f)), bend = 0.1f), stretch)
+        val eye = MoEye(gaze = Offset(s * 0.5f, -0.9f) * (1f - asking), lid = -0.3f * asking, lidDrop = 0.25f * (1f - stretch) * (1f - asking))
         val idle = moIdle(t)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (stretch > 0.5f) MoBrows(MoBrowKind.Flat, lift = 2f) else MoBrows(MoBrowKind.Worried),
             mouth = if (stretch > 0.5f) MoMouth.TongueOut else MoMouth.Oh(5f + 2f * pant),
-            leftArm = if (s < 0f) near else far,
-            rightArm = if (s < 0f) far else near,
-            legs = MoLeg(lift = 8f * hop, roll = -24f * stretch - 8f * hop).both(),
+            leftArm = if (s < 0f) reaching else balancing,
+            rightArm = if (s < 0f) balancing else reaching,
+            legs = MoLeg(lift = 8f * hop, roll = -24f * stretch - 8f * hop).both().copy(turned = s * 0.35f),
+            facing = facing,
+            nod = mix(-19f, 5f, asking),
             hips = Offset(0f, -8f * stretch),
             offset = Offset(-s * ASIDE, -18f * hop),
             squash = idle.squash + 0.05f * stretch + 0.03f * hop - 0.04f * landing + 0.015f * pant,
