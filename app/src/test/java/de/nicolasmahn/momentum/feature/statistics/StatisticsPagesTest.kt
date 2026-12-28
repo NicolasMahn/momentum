@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -162,22 +163,19 @@ class StatisticsPagesTest {
         assertEquals(listOf<StatisticsPage>(StatisticsPage.Activity(JoggingActivityId)), opened)
     }
 
-    /** Touching where the line leads says the guess and what it is made from; touching it again lets it go. */
+    /** The chart ends today: touching its end says today's value and its day, and touching it again lets it go. */
     @Test
-    fun theEndOfTheLineSaysWhatItIsAGuessFrom() {
+    fun aTouchedDayOfAMeasurementSaysItsValue() {
         val weight = testWeightMeasurement()
         val first = LocalDate.parse("2026-11-29")
-        // 100 g less every day, so 14 days on it is 1.4 kg less than today's 77.3.
         val logs = (0..27).map { day -> MeasurementLog(weight.id, first.plusDays(day.toLong()).toString(), day.toLong(), 80.0 - day * 0.1) }
         show(StatisticsPage.View(weight.ref.trackerRef), AppState(measurementLogs = logs).withWeight(weight))
 
-        val chart = compose.onNodeWithTag("measurement_history_chart")
-        chart.assert(hasContentDescription("Going by the last 4 weeks: 75.9 kg on Sat, Jan 9", substring = true))
-        fun touchTheEnd() = chart.performTouchInput { click(Offset(width * 0.95f, height / 2f)) }
+        fun touchTheEnd() = compose.onNodeWithTag("measurement_history_chart").performTouchInput { click(Offset(width - 1f, height / 2f)) }
         touchTheEnd()
-        compose.onNodeWithTag("statistics_answer").assertTextContains("75.9", substring = true).assertTextContains("Jan 9, going by the last 4 weeks")
+        compose.onNodeWithTag("statistics_answer").assertTextContains("77.3", substring = true).assertTextContains("Dec 26", substring = true)
         touchTheEnd()
-        compose.onNodeWithTag("statistics_answer").assertTextContains("77.3", substring = true)
+        compose.onNodeWithTag("statistics_answer").assertTextContains("77.3", substring = true).assert(!hasText("Dec 26", substring = true))
     }
 
     private val runs = AppState(activityEntries = listOf(

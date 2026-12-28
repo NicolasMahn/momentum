@@ -14,7 +14,6 @@ import de.nicolasmahn.momentum.domain.TrackerStatisticsContribution
 import androidx.compose.ui.text.style.TextAlign
 import de.nicolasmahn.momentum.core.ui.ShareBar
 import de.nicolasmahn.momentum.core.ui.theme.MomentumRampStep
-import de.nicolasmahn.momentum.feature.measurement.MeasurementProjection
 import de.nicolasmahn.momentum.feature.measurement.MeasurementWords
 import de.nicolasmahn.momentum.feature.measurement.MeasurementHistoryWindow
 import de.nicolasmahn.momentum.feature.measurement.MeasurementHistoryDay
@@ -63,7 +62,6 @@ import de.nicolasmahn.momentum.feature.measurement.MeasurementDateAxis
 import de.nicolasmahn.momentum.feature.measurement.MeasurementTrendChart
 import de.nicolasmahn.momentum.feature.measurement.MinimumTrendMeasurements
 import de.nicolasmahn.momentum.feature.measurement.chartSpacing
-import de.nicolasmahn.momentum.feature.measurement.measurementProjection
 import de.nicolasmahn.momentum.feature.measurement.words
 import de.nicolasmahn.momentum.feature.questions.NotSureStep
 import de.nicolasmahn.momentum.feature.questions.answerSteps
@@ -79,30 +77,27 @@ internal fun MeasurementPage(state: AppState, view: MeasurementConfiguration, pe
     var trendDays by rememberSaveable(view.id) { mutableIntStateOf(view.trendDays) }
     var touched by remember(period.range, period.todayKey) { mutableStateOf<String?>(null) }
     val measurement = remember(records, view, trendDays, period.window) { measurementSummary(records, view, period.todayKey, period.window, trendDays) }
-    val ahead = remember(records, view, period.range, period.todayKey) { measurementProjection(records, period.todayKey, period.range.daysAhead, view.valuePolicy, view.step.value) }
     StatisticsPanes(
         testTag = "statistics_page_measurement",
         choice = choice,
         leading = {
             AnswerHeadline(
                 measurement.answer(words, period.today),
-                if (touched != null && touched == ahead?.dateKey) ahead?.answer(words) else measurement.window.days.firstOrNull { it.dateKey == touched }?.answer(words),
-                longest = ahead?.answer(words),
+                measurement.window.days.firstOrNull { it.dateKey == touched }?.answer(words),
             )
             if (measurement.loggedInRange) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     MeasurementTrendChart(
                         window = measurement.window,
                         selectedDateKey = touched,
-                        onDateSelected = { key -> touched = (if (key == ahead?.dateKey) key else measurement.window.recordedDayNearest(key)).takeUnless { it == touched } },
+                        onDateSelected = { key -> touched = measurement.window.recordedDayNearest(key).takeUnless { it == touched } },
                         colors = LocalViewColors.current,
                         motionEnabled = platformAnimationsEnabled(),
                         words = words,
                         minimumSpacing = view.chartSpacing,
                         modifier = Modifier.height(MeasurementChartHeight),
-                        ahead = ahead,
                     )
-                    MeasurementDateAxis(days = measurement.window.days, daysAhead = ahead?.days ?: 0)
+                    MeasurementDateAxis(days = measurement.window.days)
                 }
             }
         },
@@ -127,9 +122,6 @@ internal fun MeasurementPage(state: AppState, view: MeasurementConfiguration, pe
     }
 }
 
-/** "86.8 kg", and under it the day it is for and what it follows from. */
-private fun MeasurementProjection.answer(words: MeasurementWords) = StatisticsAnswer(words.value(shown), words.aheadOn(dateText(dateKey, DateStyle.DayMonth)))
-
 /** "86.4 kg", and under it its day and the trend on it. */
 private fun MeasurementHistoryDay.answer(words: MeasurementWords): StatisticsAnswer? = log?.let { logged ->
     StatisticsAnswer(words.value(logged.value), listOfNotNull(dateText(dateKey, DateStyle.DayMonth), trendValue?.let(words::trend)).joinedBy(", "))
@@ -142,14 +134,6 @@ private fun MeasurementHistoryWindow.recordedDayNearest(dateKey: String): String
 
 /** Every value, or a trend over a few days or two weeks; the view's own trend is one of them. */
 private fun trendChoices(own: Int): List<Int> = listOf(1, 3, 6, 14, own).distinct().sorted()
-
-/** How far ahead is worth guessing: a few days say nothing new, and a year ahead nobody knows. */
-private val StatisticsRange.daysAhead: Int
-    get() = when (this) {
-        StatisticsRange.FourWeeks -> 14
-        StatisticsRange.ThreeMonths -> 28
-        StatisticsRange.Year -> 84
-    }
 
 /** On how many days everything was done and how often each item was, and the days of the one that is chosen. */
 @Composable

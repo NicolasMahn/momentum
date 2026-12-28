@@ -60,13 +60,11 @@ internal fun AnswerHeadline(answer: StatisticsAnswer) = Answer(answer, Modifier.
 
 /**
  * The headline over a chart. While one of its bars or points is [touched] it says that one, in the
- * room both take, so the chart under it stays where the finger is. [longest] is an answer a touch
- * can give that may take more lines than those.
+ * room both take, so the chart under it stays where the finger is.
  */
 @Composable
-internal fun AnswerHeadline(answer: StatisticsAnswer, touched: StatisticsAnswer?, longest: StatisticsAnswer? = null) {
+internal fun AnswerHeadline(answer: StatisticsAnswer, touched: StatisticsAnswer?) {
     Box {
-        longest?.let { Answer(it, Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }) }
         // One line of each, for whichever of the two has none.
         Answer(StatisticsAnswer(UiText.Verbatim(""), UiText.Verbatim("")), Modifier.clearAndSetSemantics { })
         Answer(answer, if (touched == null) Modifier.testTag("statistics_answer") else Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { })
