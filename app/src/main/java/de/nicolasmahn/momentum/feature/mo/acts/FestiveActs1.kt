@@ -79,8 +79,10 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -327,12 +329,16 @@ private object PluggedIntoHimself : MoAct("festive_plugged_into_himself", MoOcca
 
 // ------------------------------------------------------------------------------------------------
 
-/** A present is sitting right there: he lifts the lid a crack, goes starry, and whistles it off. */
+/** A present is sitting right there: he lifts the lid a crack, goes starry, sees us, and whistles it off. */
 private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festive) {
-    private const val PERIOD = 5.2f
+    private const val PERIOD = 5.6f
+
+    /** When the lid claps shut and he sees us, and when he has thought of whistling. */
+    private const val CAUGHT = 0.5f
+    private const val WHISTLES = 0.62f
 
     /** How far he stands aside, so that his arm has room between him and the box. */
-    private const val ASIDE = 22f
+    private const val ASIDE = 30f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -341,7 +347,7 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
     /** How far the lid is up: eased open, held, and clapped shut, so it is 0 at both ends of the loop. */
     private fun peek(t: Float, v: MoVariant): Float {
         val c = cycle(t, PERIOD, offset = 0.3f)
-        val open = ease((c - 0.15f) / 0.1f) * (1f - ease((c - 0.5f) / 0.05f))
+        val open = ease((c - 0.15f) / 0.1f) * (1f - ease((c - CAUGHT) / 0.05f))
         // A greedy day: the lid dips halfway and comes back up in the middle of the peek.
         return if (v.chance(30, salt = 5)) open * (1f - 0.5f * hump(c, 0.30f, 0.08f, 1f)) else open
     }
@@ -351,19 +357,29 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
         val c = cycle(t, PERIOD, offset = 0.3f)
         val peek = peek(t, v)
         val idle = moIdle(t)
+        val shape = MoBodies.of(body)
+        // Bent over the box, caught by us, turned away as if there were none, and drawn back to it.
+        val facing = s * track(c, CAUGHT to 45f, 0.545f to 0f, WHISTLES to 0f, 0.7f to -30f, 0.89f to -30f, 1f to 45f)
         // By the near edge of the lid, and up with it.
-        val reach = MoArm(Offset(ASIDE + 7f - 5f * peek, 30f - 11f * peek), bend = 0.35f, hold = MoHold.Pinched)
+        val lid = Offset(CENTRE + s * (shape.shoulderHalf + ASIDE + 7f - 5f * peek), shape.shoulderY + 30f - 11f * peek)
+        val reach = MoArm(shape.reachTo(lid, s, facing), bend = 0.35f, hold = MoHold.Pinched)
         val pose = idle.copy(
             offset = Offset(-s * ASIDE, 0f),
+            // Half turned to the box all along: the rest of him comes and goes, his feet do not.
+            legs = MoLegs(turned = s * 0.3f),
+            facing = facing,
+            nod = track(c, 0f to 10f, 0.15f to 20f, CAUGHT to 20f, 0.545f to 0f, WHISTLES to 0f, 0.7f to -10f, 0.89f to -10f, 1f to 10f),
             leftArm = if (s < 0f) reach else MoArm.Down,
             rightArm = if (s > 0f) reach else MoArm.Down,
         )
         return when {
             // Innocence, the rest beat: he looks the other way and whistles, leaning off the box,
             // with the mitten still on the lid. The free hand eases to his hip and back.
-            c >= 0.56f && c < 0.9f -> {
-                val look = MoEye(gaze = Offset(-s * 0.8f, -0.5f), lidDrop = 0.35f)
-                val hip = ease((c - 0.56f) / 0.08f) * (1f - ease((c - 0.84f) / 0.06f))
+            c >= WHISTLES -> {
+                // His eyes creep back before the rest of him does, already the temptation of the next round.
+                val back = ease((c - 0.81f) / 0.07f)
+                val look = MoEye(gaze = mix(Offset(-s * 0.8f, -0.5f), Offset(s * 0.9f, 0.5f), back), lidDrop = 0.35f * (1f - back))
+                val hip = ease((c - WHISTLES) / 0.08f) * (1f - ease((c - 0.84f) / 0.06f))
                 val free = MoArm(Offset(mix(4f, -6f, hip), mix(36f, 30f, hip)), bend = mix(0.1f, 0.75f, hip))
                 pose.copy(
                     leftEye = look,
@@ -371,20 +387,14 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
                     mouth = MoMouth.Whistle,
                     leftArm = if (s < 0f) pose.leftArm else free,
                     rightArm = if (s > 0f) pose.rightArm else free,
-                    sway = idle.sway - s * 4f,
+                    sway = idle.sway - s * 4f * hip,
                 )
             }
-            c >= 0.9f -> {
-                // The eyes creep back, which is already the temptation of the next round.
-                val back = ease((c - 0.9f) / 0.1f)
-                val look = MoEye(gaze = Offset(mix(-s * 0.8f, s * 0.9f, back), mix(-0.5f, 0.5f, back)), lidDrop = 0.35f * (1f - back))
-                pose.copy(leftEye = look, rightEye = look, mouth = MoMouth.Whistle)
-            }
-            c >= 0.5f -> pose.copy(
-                leftEye = MoEye(iris = 0.5f),
-                rightEye = MoEye(iris = 0.5f),
+            c >= CAUGHT -> pose.copy(
+                leftEye = MoEye(iris = 0.45f),
+                rightEye = MoEye(iris = 0.45f),
                 mouth = MoMouth.Flat(12f),
-                squash = idle.squash - 0.03f * sin((c - 0.5f) / 0.06f * PI.toFloat()),
+                squash = idle.squash - 0.03f * sin(((c - CAUGHT) / 0.06f).coerceAtMost(1f) * PI.toFloat()),
             )
             c >= 0.15f -> pose.copy(
                 leftEye = MoEye(shape = MoEyeShape.Star),
@@ -458,7 +468,7 @@ private object OneLittlePeek : MoAct("festive_one_little_peek", MoOccasion.Festi
 
 // ------------------------------------------------------------------------------------------------
 
-/** Down the hill on his sled, beaming at us and not at the way: so he never sees the bump coming. */
+/** Down the hill on his sled with the wind in his face, until he turns to beam at us: so he never sees the bump coming. */
 private object SledHeadOn : MoAct(
     "festive_sled_head_on",
     MoOccasion.Festive,
@@ -475,8 +485,10 @@ private object SledHeadOn : MoAct(
     private const val SEAT = 45f
     private const val SPEED = 430f
 
-    /** From his middle to either of his feet as he sits with his legs out in front of him. */
-    private const val FOOT_ASIDE = 41f
+    /** He sits this far behind the middle of the sled, with his feet out in front of him: the near one here, the far one there. */
+    private const val SITS_BACK = 16f
+    private const val NEAR_FOOT = 58f
+    private const val FAR_FOOT = 84f
 
     /** From one tree to the next; they stand further off than the bumps and pass by slower. */
     private const val TREE_GAP = 190f
@@ -501,25 +513,36 @@ private object SledHeadOn : MoAct(
 
     private fun height(t: Float, v: MoVariant) = 30f * air(t, v)
 
+    /** From 0, his eyes on the way, to 1, his face to us: the moment before the big bump, which turns him back in the air. */
+    private fun glance(t: Float) = track(beat(t), 0f to 1f, 0.08f to 0f, 0.74f to 0f, 0.82f to 1f)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val d = way(v)
         val b = beat(t)
         val air = air(t, v)
         val tilt = tilt(t, v)
         val idle = moIdle(t, energy = 1.8f)
+        val glance = glance(t)
+        val shape = MoBodies.of(body)
+        val facing = d * mix(48f, 12f, glance)
         val flying = air > 0.05f
-        val cheering = b > 0.34f && b < 0.465f
+        val gaze = Offset(d * 0.5f * (1f - glance), 0f)
         val eye = when {
-            flying -> MoEye(iris = 0.5f, scale = 1.05f)
-            cheering -> MoEye(shape = MoEyeShape.Happy)
-            else -> MoEye()
+            flying -> MoEye(iris = 0.5f, scale = 1.05f, gaze = gaze)
+            b > 0.88f -> MoEye(shape = MoEyeShape.Happy)
+            else -> MoEye(gaze = gaze)
         }
         // One mitten has the rope, the other is up in the wind: nobody rides like that who is afraid.
-        val rope = MoArm(Offset(30f, 2f), bend = 0.1f)
-        val thrown = MoArm(Offset(27f, -58f + 5f * wave(t, 0.4f) - 10f * air), bend = 0.25f)
+        val shoulder = shape.shoulderY
+        val rope = MoArm(shape.reachTo(Offset(CENTRE + d * 128f, shoulder + 4f), d, facing), bend = 0.15f)
+        val thrown = MoArm(shape.reachTo(Offset(CENTRE - d * 112f, shoulder - 72f + 5f * wave(t, 0.4f) - 10f * air), -d, facing), bend = 0.25f)
         val lean = tilt * PI.toFloat() / 180f
-        // His feet lie on the seat, so the one downhill is lower by as much as the seat is.
-        fun foot(side: Float) = MoLeg(lift = -6f + 10f * air - side * FOOT_ASIDE * sin(lean), swing = 5f)
+        // His feet lie on the seat, so the one further down the hill is lower by as much as the seat is.
+        fun foot(side: Float): MoLeg {
+            val ahead = if (side == d) FAR_FOOT else NEAR_FOOT
+            // A swing counts outward from where the foot is when he sits turned like this, 15 to its side of his middle.
+            return MoLeg(lift = -6f + 10f * air - d * ahead * sin(lean), swing = side * d * (ahead - 6f) - 15f)
+        }
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -527,14 +550,17 @@ private object SledHeadOn : MoAct(
             mouth = if (flying) MoMouth.Oh(9f) else MoMouth.Grin(open = 1f),
             leftArm = if (d < 0f) rope else thrown,
             rightArm = if (d < 0f) thrown else rope,
-            legs = MoLegs(foot(-1f), foot(1f), sitting = true),
+            // They stay on the seat, pointing down the hill, when only the rest of him turns to us.
+            legs = MoLegs(foot(-1f), foot(1f), sitting = true, turned = d),
+            facing = facing,
+            nod = 5f * (1f - glance),
             // The wind of the ride lays his flame back; in the air it lets go of him for a moment.
             sway = idle.sway - d * (42f + 4f * wave(t, 0.23f) - 22f * air),
             flare = -8f + 3f * wave(t, 0.12f) + 8f * air,
             squash = -0.02f + 0.05f * air - 0.07f * land(t, v),
             tilt = tilt,
-            // Seated square on the sled, which turns under him about the point on the snow below.
-            offset = Offset(SEAT * sin(lean), -SEAT * cos(lean) - height(t, v)),
+            // Seated square on the sled, which turns under him about the point on the snow below its middle.
+            offset = Offset(SEAT * sin(lean) - d * SITS_BACK * cos(lean), -SEAT * cos(lean) - d * SITS_BACK * sin(lean) - height(t, v)),
         )
     }
 

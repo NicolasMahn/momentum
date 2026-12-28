@@ -433,6 +433,9 @@ private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, int
     /** How many spots the jet runs through. */
     private const val SPOTS = 7
 
+    /** How far his feet are turned to where the fire goes, the whole time: only the rest of him comes round. */
+    private const val STANCE = 0.35f
+
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
     private fun twice(v: MoVariant) = v.chance(40, salt = 2)
@@ -469,17 +472,17 @@ private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, int
         // He backs off to make room for the fire, the foot on the side he roars at comes up as he rears
         // and stamps down in front of him with the roar, and he steps back home while he simmers.
         val far = Offset(
-            -s * track(c, 0f to 0f, 0.05f to 32f, 0.68f to 32f, 0.74f to 0f),
+            -s * track(c, 0f to 0f, 0.05f to 54f, 0.68f to 54f, 0.74f to 0f),
             -9f * (step(c, 0f, 0.05f) + step(c, 0.68f, 0.74f)),
         )
         val near = Offset(
-            -s * track(c, 0.045f to 0f, 0.09f to 28f, 0.14f to 28f, 0.18f to 12f, 0.61f to 12f, 0.67f to 0f),
+            -s * track(c, 0.045f to 0f, 0.09f to 48f, 0.14f to 48f, 0.18f to 32f, 0.61f to 32f, 0.67f to 0f),
             -track(c, 0.045f to 0f, 0.09f to 16f, 0.14f to 18f, 0.18f to 0f) - 8f * step(c, 0.61f, 0.67f),
         )
-        val back = track(c, 0f to 0f, 0.1f to 32f, 0.15f to 32f, 0.2f to 26f, 0.6f to 26f, 0.74f to 0f)
+        val back = track(c, 0f to 0f, 0.1f to 52f, 0.6f to 52f, 0.74f to 0f)
         val pulledBack = MoArm(Offset(-2f, 22f), bend = 0.7f)
         val nearArm = arm(pulledBack, MoArm.Down)
-        val farArm = arm(pulledBack, MoArm(Offset(24f, -22f), bend = 0.7f))
+        val farArm = arm(pulledBack, MoArm(Offset(38f, -20f), bend = 0.7f))
         val eye = MoEye(
             lid = 0.9f - 0.3f * wind + 0.1f * lunge,
             iris = 0.6f - 0.1f * lunge,
@@ -499,9 +502,12 @@ private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, int
             },
             leftArm = if (s < 0f) nearArm else farArm,
             rightArm = if (s > 0f) nearArm else farArm,
-            legs = if (s > 0f) feetMoved(left = far, right = near) else feetMoved(left = near, right = far),
+            legs = (if (s > 0f) feetMoved(left = far, right = near) else feetMoved(left = near, right = far)).copy(turned = s * STANCE),
             hips = Offset(-s * back, 0f),
-            tilt = s * (-4f * wind + 10f * lunge),
+            tilt = s * (-2f * wind + 11f * lunge),
+            // He roars at something over there, and has the glare left for us.
+            facing = s * (30f * wind + 50f * lunge),
+            nod = -15f * wind,
             squash = base.squash + 0.09f * wind - 0.03f * lunge,
             flare = 8f + 14f * lunge,
             shake = wave(t, 0.08f) * 1.5f * jet,
@@ -514,20 +520,20 @@ private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, int
         val c = at(t, v)
         val jet = jet(c, v)
         if (jet > 0.01f) {
-            val from = rig.mouth + Offset(s * (2f + 5f * jet), 3f)
-            val reach = v.between(120f, 140f, salt = 3) * jet
-            // Aimed a little upward in his own frame, because he is leaning into it.
+            val from = rig.mouth + Offset(s * 2f * jet, 3f)
+            val reach = v.between(46f, 53f, salt = 3) * jet
+            // Straight ahead in his own frame, so it leans with him, down and clear of his far eye.
             val spine = List(SPOTS) { spot ->
                 val grow = spot / (SPOTS - 1f)
-                val along = reach * 0.62f * grow
-                from + Offset(s * along, -along * 0.06f + 5f * grow * wave(t - 0.025f * spot, 0.32f))
+                val along = reach * grow
+                from + Offset(s * along, 5f * grow * wave(t - 0.025f * spot, 0.32f))
             }
             val size = (0.5f + 0.5f * jet) * ease(jet / 0.25f)
-            // The near end stays slim enough to pass under his eye.
-            flameJet(spine, 8f * size, 27f * size, t, MoRageMiddle, MoFlameBelly)
+            // The near end stays slim enough to come out of his mouth.
+            flameJet(spine, 9f * size, 26f * size, t, MoRageMiddle, MoFlameBelly)
             for (index in 0..1) {
                 val u = cycle(t, 0.6f, offset = index / 2f)
-                val at = spine.last() + Offset(s * (30f + 22f * u), (index - 0.5f) * 56f - 26f * u)
+                val at = spine.last() + Offset(s * (10f + 24f * u), (index - 0.5f) * 66f - 26f * u)
                 flameTongue(at, 11f * sqrt(1f - u) * jet, MoRageMiddle, MoFlameBelly)
             }
         }
@@ -540,7 +546,8 @@ private object DragonBreath : MoAct("angry_dragon_breath", MoOccasion.Angry, int
             val at = rig.mouth + Offset(s * (30f + 85f * u), 8f - 22f * u)
             puff(at, 7f + 9f * u, MoSmoke.copy(alpha = 0.9f * rest * min(1f, u * 6f) * (1f - u * u)))
         }
-        angerMark(rig.temple(), 0.8f)
+        // The temple he keeps turned to us while he roars.
+        angerMark(rig.temple(side = -s), 0.8f)
     }
 
     override val sparkles get() = false

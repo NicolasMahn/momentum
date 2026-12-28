@@ -60,6 +60,7 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.steam
@@ -245,6 +246,9 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
 
     private fun dir(v: MoVariant) = v.side(salt = 1)
 
+    /** Where he has the pillow by its ear, before he stands aside for it. */
+    private fun ear(v: MoVariant) = Offset(CENTRE - dir(v) * (MoBodies.Tall.shoulderHalf + HAND_OUT), HAND_Y)
+
     /**
      * The strides he has done, from a still frame with the far foot in the air, which is the moment
      * both are seen. He trudges on through his yawn, but it slows him down.
@@ -263,7 +267,8 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
         val strides = strides(t, v)
         val shape = MoBodies.of(body)
         val eye = if (yawn > 0.55f) shutEye else MoEye(lidDrop = 0.66f + 0.08f * wave(t, 2.7f), gaze = Offset(dir * 0.3f, 0.55f))
-        val dragging = MoArm(Offset(HAND_OUT, HAND_Y - shape.shoulderY), bend = 0.1f)
+        val facing = dir * 28f
+        val dragging = MoArm(shape.reachTo(ear(v), -dir, facing), bend = 0.1f)
         val hanging = MoArm(Offset(2f + 5f * Trudge.arm(strides, dir), 30f), bend = 0.15f)
         // A mitten comes up beside the yawn, politely missing it.
         val toMouth = MoArm(Offset(-(shape.shoulderHalf - 46f), shape.mouth.y + 24f - shape.shoulderY), bend = 0.5f, thumb = 0f)
@@ -278,7 +283,7 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
             armsInFront = true,
             legs = Trudge.legs(strides, dir),
             hips = Trudge.hips(strides),
-            facing = dir * 0.8f,
+            facing = facing,
             // The tip trails behind the walk and hangs; only the yawn lifts it.
             sway = idle.sway - dir * 12f,
             flare = -16f + 10f * yawn,
@@ -292,7 +297,7 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val out = -dir(v)
         val strides = strides(t, v)
-        val hand = Offset(CENTRE + out * (MoBodies.Tall.shoulderHalf + HAND_OUT - ASIDE), HAND_Y) + Trudge.hips(strides)
+        val hand = ear(v) - Offset(out * ASIDE, 0f) + Trudge.hips(strides)
         val bump = twitch(strides, 1f, beat = 0.3f)
         val (cloth, clothDark) = v.of(
             listOf(MoPropCream to MoPropSand, MoPropSky to MoPropBlueDark, MoPropPink to MoPropPinkDark, MoPropMint to MoPropTealDark),

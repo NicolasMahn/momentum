@@ -69,7 +69,6 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.quadTo
 import de.nicolasmahn.momentum.feature.mo.reachTo
-import de.nicolasmahn.momentum.feature.mo.stance
 import de.nicolasmahn.momentum.feature.mo.toWorld
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -474,7 +473,7 @@ private object RobotVacuumFootLifts : MoAct("lazy_robot_vacuum_foot_lifts", MoOc
     override val ownsTheFloor get() = true
 }
 
-/** Activity is open: the treadmill carries him off while he does nothing, until a few grudging steps bring him back. */
+/** Activity is open: the treadmill carries him off while he does nothing. One look at us, and a few grudging steps bring him back. */
 private object TreadmillDoesTheWalking : MoAct("lazy_treadmill_does_the_walking", MoOccasion.Lazy, intensity = MoIntensity.Mild) {
     // Far enough apart to read as tread rather than as a barrier across the picture.
     private const val STRIPE_GAP = 32f
@@ -485,6 +484,10 @@ private object TreadmillDoesTheWalking : MoAct("lazy_treadmill_does_the_walking"
     /** Where he stands once he has caught up, from the middle towards the console. */
     private const val NEAR = 2f
     private const val STEPPING_FROM = 0.76f
+
+    /** How far either foot stands from under its hip, one ahead of him and one behind. */
+    private const val STANCE = 7f
+
     private const val BELT_TOP = FEET - 22f
     private const val BELT_HALF = 146f
 
@@ -495,14 +498,9 @@ private object TreadmillDoesTheWalking : MoAct("lazy_treadmill_does_the_walking"
     // Two stripe periods, so belt and Mo come round together; it starts a third of the way down the belt.
     private fun phase(t: Float, v: MoVariant) = cycle(t, stripeSeconds(v) * 2f, offset = 0.3f)
 
-    /** How far either foot is from his middle when he stands [turned] to a side. */
-    private fun apart(body: MoBody, turned: Float) =
-        stance(body, MoPose(legs = MoLegs(turned = turned))).let { (it.right.ankle.x - it.left.ankle.x) / 2f }
-
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val p = phase(t, v)
         val c = console(v)
-        val shape = MoBodies.of(body)
         val steps = if (v.chance(40, salt = 3)) 4 else 2
         val u = ((p - STEPPING_FROM) / (1f - STEPPING_FROM)).coerceAtLeast(0f)
 
@@ -511,35 +509,37 @@ private object TreadmillDoesTheWalking : MoAct("lazy_treadmill_does_the_walking"
         fun stepsOf(foot: Int) = (foot until steps step 2).map { u * steps - it }
         fun walked(foot: Int) = stepsOf(foot).map(::ease).sum() * 2f * BELT_RUN / steps
         val x = NEAR + (walked(0) + walked(1)) / 2f - BELT_RUN * p
-        val spread = apart(shape, turned = 0f) + (walked(1) - walked(0)) / 2f
-        val turned = c * ramp(u, 0f, 0.3f) * (1f - ramp(u, 0.72f, 1f))
+        val apart = STANCE + (walked(1) - walked(0)) / 2f
+        val effort = ramp(u, 0f, 0.3f) * (1f - ramp(u, 0.72f, 1f))
         fun leg(foot: Int): MoLeg {
             val air = stepsOf(foot).firstOrNull { it > 0f && it < 1f } ?: 0f
             return MoLeg(
                 lift = 9f * sin(air * PI_F),
-                swing = spread - apart(shape, turned),
+                swing = apart,
                 roll = -26f * bump(air, 0f, 0.6f) + 16f * bump(air, 0.5f, 1f),
             )
         }
         // The arms hang and are dragged along, each against the leg on its side.
-        val drag = 10f * abs(turned) * spread / apart(shape, turned = 0f)
-        val arm = MoArm.Down.copy(reach = MoArm.Down.reach - Offset(drag, 0f))
+        val arm = MoArm.Down.copy(reach = MoArm.Down.reach - Offset(6f + 0.6f * apart, 0f))
 
-        // He eyes the way back for a moment before he bothers.
-        val dread = ramp(p, 0.66f, 0.7f) * (1f - ramp(p, 0.9f, 1f))
+        // At the far end he looks at us, before he bothers.
+        val glance = ramp(p, 0.55f, 0.6f) * (1f - ramp(p, 0.71f, 0.76f))
+        val dread = ramp(p, 0.55f, 0.6f) * (1f - ramp(p, 0.9f, 1f))
         val arrival = ((p + 0.03f).mod(1f) / 0.08f).let { if (it < 1f) sin(it * PI_F) else 0f }
-        val eye = MoEye(lidDrop = 0.55f - 0.15f * dread, gaze = Offset(c * 0.85f * dread, 0.2f))
+        val eye = MoEye(lidDrop = 0.55f - 0.1f * dread, gaze = Offset(c * 0.4f * (1f - glance), 0.2f * (1f - glance)))
         val idle = moIdle(t, energy = 0.4f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (dread > 0.4f) MoBrows(MoBrowKind.Flat) else MoBrows(),
-            mouth = if (dread > 0.4f) MoMouth.Frown(8f) else MoMouth.Flat(13f),
+            mouth = if (dread > 0.4f && glance < 0.5f) MoMouth.Frown(10f) else MoMouth.Flat(13f),
             leftArm = arm,
             rightArm = arm,
-            legs = MoLegs(left = leg(if (c > 0f) 0 else 1), right = leg(if (c > 0f) 1 else 0), turned = turned),
-            facing = 0.7f * turned,
-            tilt = 4f * turned,
+            legs = MoLegs(left = leg(if (c > 0f) 0 else 1), right = leg(if (c > 0f) 1 else 0), turned = c),
+            facing = c * mix(50f, 12f, glance),
+            nod = 6f * (1f - glance),
+            // Slack on his heels while he is carried, and into it when he has to.
+            tilt = c * mix(-2f, 4f, effort),
             squash = idle.squash - 0.025f * arrival,
             offset = Offset(c * x, BELT_TOP - FEET + 3f),
             hips = Offset(0f, -3f * abs(sin(u * steps * PI_F))),

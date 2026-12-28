@@ -72,6 +72,7 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.turnedBy
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -334,7 +335,7 @@ private object TheShapeBehindHim : MoAct("scared_the_shape_behind_him", MoOccasi
             squash = -0.03f,
             shake = wave(t, 0.06f) * 1.4f * loom,
             // Not a glance but a look: it takes his whole face round to send the shape back down.
-            facing = side(v) * 0.7f * look,
+            facing = side(v) * 25f * look,
             blinks = false,
             // No loose flame gets in front of the eyes behind him.
             temper = MoTempers.Shy.copy(lick = 0.5f),
@@ -403,6 +404,12 @@ private object BlowingTheCloudBack : MoAct("scared_blowing_the_cloud_back", MoOc
 
     private fun blow(c: Float) = ease(span(c, 0.7f, 0.73f)) * (1f - ease(span(c, 0.82f, 0.9f)))
 
+    /** With the cloud gone he looks at the viewer, relieved, until it comes creeping back. */
+    private fun relief(t: Float): Float {
+        val after = (at(t) - 0.86f).mod(1f)
+        return ease(span(after, 0f, 0.06f)) * (1f - ease(span(after, 0.18f, 0.25f)))
+    }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val c = at(t)
         val near = near(c)
@@ -412,13 +419,21 @@ private object BlowingTheCloudBack : MoAct("scared_blowing_the_cloud_back", MoOc
         val away = span(c, 0.14f, 0.21f)
         val back = span(c, 0.86f, 0.93f)
         val stepping = MoLeg(lift = 9f * (sin(away * PI.toFloat()) + sin(back * PI.toFloat())), swing = 15f * (ease(away) - ease(back)))
-        val eye = MoEye(iris = 0.62f - 0.24f * near, gaze = Offset(0.9f, -0.8f))
+        val relief = relief(t)
+        val aimed = ease(span(c, 0.57f, 0.66f)) * (1f - ease(span(c, 0.86f, 0.92f)))
+        val facing = 30f + 18f * aimed - 20f * relief
+        val eye = MoEye(iris = 0.62f - 0.24f * near, gaze = Offset(0.7f, -0.8f) * (1f - relief))
         val idle = moIdle(t, energy = 0.8f)
+        val figure = MoBodies.of(body)
+        // Both show beside him, however far he has turned that shoulder away.
+        val hanging = Offset(CENTRE + 98f, figure.shoulderY + 36f)
+        val shield = Offset(CENTRE + 132f, figure.shoulderY - 42f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Worried, lift = 4f),
             mouth = when {
+                relief > 0.5f -> MoMouth.Smile(width = 11f, depth = 9f)
                 c < 0.6f -> if (near > 0.3f) MoMouth.Wavy else MoMouth.Flat(10f)
                 c < 0.7f -> MoMouth.Oh(size = 8f)
                 c < 0.87f -> MoMouth.Oh(size = 7f)
@@ -426,14 +441,22 @@ private object BlowingTheCloudBack : MoAct("scared_blowing_the_cloud_back", MoOc
             },
             // A mitten goes up between him and the cloud as a shield. Reaching only as far as his
             // own outline it read as a wart on his side, so it holds it out at arm's length.
-            rightArm = mix(MoArm.Down, MoArm(Offset(40f, -42f), bend = 0.3f), near * (1f - blow)),
-            armsInFront = true,
+            rightArm = mix(
+                MoArm.Down.copy(reach = figure.reachTo(hanging, side = 1f, facing)),
+                MoArm(figure.reachTo(shield, side = 1f, facing), bend = 0.3f),
+                near * (1f - blow),
+            ),
+            leftArm = MoArm.Down.copy(inFront = true),
             // The nearer it comes, the more he hangs on the far foot, until the other has only its heel down.
-            legs = MoLegs(left = stepping, right = MoLeg(roll = 16f * near * (1f - blow))),
+            legs = MoLegs(left = stepping, right = MoLeg(roll = 16f * near * (1f - blow)), turned = 0.3f),
+            facing = facing,
+            nod = (-15f - 7f * aimed) * (1f - relief),
             tilt = -7f * near * (1f - 0.7f * inhale) * (1f - blow) + 3f * blow,
             sway = idle.sway - 12f * near + 10f * blow,
             squash = idle.squash + 0.06f * inhale + 0.02f * blow,
             hips = Offset(-12f * near * (1f - blow) + 6f * blow, 0f),
+            // Aside, for his breath to have its way to the cloud.
+            offset = Offset(-14f, 0f),
         )
     }
 
@@ -472,17 +495,18 @@ private object BlowingTheCloudBack : MoAct("scared_blowing_the_cloud_back", MoOc
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val gust = span(at(t), 0.7f, 0.9f)
-        // A straight line from his lips to the cloud goes through his eye, so the air swings out under it and then up.
-        val lips = rig.mouth + Offset(10f, 2f)
-        val bend = Offset(240f, rig.mouth.y + 14f)
-        val under = Offset(228f, 164f)
-        for (index in 0..5) {
-            val fly = span(gust, index * 0.1f, index * 0.1f + 0.5f)
+        // It leaves him the way he faces and rises to the cloud, clear of his far eye.
+        val lips = rig.mouth + Offset(9f, 3f)
+        val bend = Offset(258f, rig.mouth.y - 16f)
+        val under = Offset(238f, 158f)
+        for (index in 0..8) {
+            val fly = span(gust, index * 0.06f, index * 0.06f + 0.5f)
             if (fly <= 0f || fly >= 1f) continue
-            // Small across his cheek, large and slowing out in the rain, where it has to move a cloud.
-            val u = fly * (1.5f - 0.5f * fly)
-            val at = lips * ((1f - u) * (1f - u)) + bend * (2f * u * (1f - u)) + under * (u * u)
-            puff(at, 6f + 19f * u, MoPropWhite.copy(alpha = 0.95f * min(1f, 8f * fly) * min(1f, 3f * (1f - fly))))
+            // Close together at his lips, broad and slowing out in the rain, where it has to move a cloud.
+            fun at(u: Float) = lips * ((1f - u) * (1f - u)) + bend * (2f * u * (1f - u)) + under * (u * u) + Offset((index % 3 - 0.8f) * 14f * u, 0f)
+            val front = fly * (1.5f - 0.5f * fly)
+            val streak = List(5) { at((front - 0.05f * it).coerceAtLeast(0f)) }
+            polyline(MoPropWhite.copy(alpha = min(1f, 8f * fly) * min(1f, 3f * (1f - fly))), 4.5f + 4f * front, streak)
         }
     }
 

@@ -59,6 +59,7 @@ import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
+import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -377,7 +378,7 @@ private object PleaseSomeMore : MoAct("hungry_please_some_more", MoOccasion.Hung
     }
 }
 
-/** The smell of a bowl of soup curls up to his nose, and he floats after it off the floor, tip first. */
+/** The smell of a bowl of soup curls up to his nose, and he floats after it off the floor, face first. */
 private object CarriedByASmell : MoAct("hungry_carried_by_a_smell", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
     private const val SNIFF = 6.4f
 
@@ -395,26 +396,26 @@ private object CarriedByASmell : MoAct("hungry_carried_by_a_smell", MoOccasion.H
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = from(v)
         val sniff = sniff(t)
-        val peeking = v.chance(50, salt = 5) && twitch(t, SNIFF, beat = 0.8f, offset = 0.75f) > 0f
+        val peek = if (v.chance(50, salt = 5)) ease(twitch(t, SNIFF, beat = 1f, offset = 0.75f)) else 0f
         val idle = moIdle(t, energy = 0.8f)
-        val eye = if (peeking) MoEye(gaze = Offset(s * 0.9f, 0.6f), lidDrop = 0.3f) else MoEye(shape = MoEyeShape.Shut)
-        val arm = MoArm(Offset(14f, 26f + 3f * pulse(t, 3.2f)), bend = 0.3f)
-        // His feet trail behind him, toes hanging.
-        fun trailing(swing: Float) = MoLeg(swing = swing, toe = s, roll = -38f)
-        // The low face sits lower, and floats higher for it, so the scent ends beside his mouth on both bodies.
-        val lower = MoBodies.of(body).mouth.y - MoBodies.Tall.mouth.y
+        val eye = if (peek > 0.2f) MoEye(gaze = Offset(s * 0.8f, 0.7f), lidDrop = 0.3f) else MoEye(shape = MoEyeShape.Shut)
+        // The soup has him by the nose: his arms hang and trail, and so do his feet, toes down.
+        fun arm(side: Float) = MoArm(Offset(-side * s * 24f, 30f + 4f * wave(t + 0.4f, 3.2f)), bend = 0.25f)
+        fun trailing(side: Float, wag: Float) = MoLeg(swing = -side * s * (13f + 3f * wag), toe = s, roll = -38f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Raised, lift = 3f + 4f * sniff),
             mouth = if (v.chance(50, salt = 4)) MoMouth.Drool else MoMouth.TongueOut,
-            leftArm = arm,
-            rightArm = arm,
-            legs = MoLegs(trailing(7f * s + 3f * wave(t, 1.6f)), trailing(-7f * s - 3f * wave(t + 0.5f, 1.6f))),
-            offset = Offset(-s * 12f, -(rise(t, v) + lower)),
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
+            legs = MoLegs(trailing(-1f, wave(t, 1.6f)), trailing(1f, wave(t + 0.5f, 1.6f))),
+            offset = Offset(-s * 36f, -rise(t, v)),
             squash = 0.02f + 0.02f * sniff,
-            sway = idle.sway + s * (24f + 6f * sniff),
-            tilt = s * 4f,
+            sway = idle.sway + s * (12f + 6f * sniff),
+            tilt = s * 9f,
+            facing = s * 42f,
+            nod = -10f - 5f * sniff + 18f * peek,
             blinks = false,
         )
     }
@@ -427,28 +428,30 @@ private object CarriedByASmell : MoAct("hungry_carried_by_a_smell", MoOccasion.H
         for ((x, y) in listOf(-15f to -31f, -2f to -28f, 12f to -32f)) oval(foot + Offset(x, y), 4f, 2f, bits)
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
+        val soup = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE + from(v) * SOUP, FEET - 34f), rig.body)
+        // It beckons right before his face, low enough to stay clear of his far eye when he peeks down.
+        val nose = rig.mouth + Offset(from(v) * 47f, 6f)
         if (v.chance(40, salt = 3)) {
-            scent(t, v, width = 7f, apart = -8f, lag = 0f)
-            scent(t, v, width = 7f, apart = 8f, lag = 0.9f)
+            scent(t, v, soup, nose, width = 7f, apart = -8f, lag = 0f)
+            scent(t, v, soup, nose, width = 7f, apart = 8f, lag = 0.9f)
         } else {
-            scent(t, v, width = 11f, apart = 0f, lag = 0f)
+            scent(t, v, soup, nose, width = 11f, apart = 0f, lag = 0f)
         }
     }
 
-    /** A ribbon from the soup up past his shoulder to his cheek beside his mouth, clear of his arm and his eyes. */
-    private fun DrawScope.scent(t: Float, v: MoVariant, width: Float, apart: Float, lag: Float) {
+    /** A ribbon from the [soup] up and round to his [nose]. */
+    private fun DrawScope.scent(t: Float, v: MoVariant, soup: Offset, nose: Offset, width: Float, apart: Float, lag: Float) {
         val s = from(v)
-        val foot = Offset(CENTRE + s * SOUP, FEET - 34f)
-        val end = Offset(CENTRE + s * 70f, 331f - rise(t, v))
+        val corner = Offset(soup.x + s * 26f, nose.y + 6f)
         val last = 27
         val drift = (0..last).map { i ->
             val along = i / last.toFloat()
-            val risen = mix(foot, Offset(CENTRE + s * 156f, end.y + 6f), along)
-            val bent = mix(Offset(CENTRE + s * 156f, end.y + 6f), end, along)
+            val risen = mix(soup, corner, along)
+            val bent = mix(corner, nose, along)
             // A travelling wave has no beginning or end, so it can run forever; it calms down toward either end.
             val calm = min(1f, min(i / 4f, (last - i) / 8f))
-            val swell = (7f * sin(i * 0.6f - t * 2.4f + lag) + apart * 0.6f) * calm
+            val swell = (6f * sin(i * 0.45f - t * 2.4f + lag) + apart * 0.6f) * calm
             mix(risen, bent, along) + Offset(swell * (1f - along), swell * along)
         }
         // The end curls up toward his face like a beckoning finger, and beckons.

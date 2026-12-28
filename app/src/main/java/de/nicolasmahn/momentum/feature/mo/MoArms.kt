@@ -7,7 +7,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
 /*
  * His arms. An arm grows out of him: broad where it leaves his body, one soft bow without an elbow joint, slim at the
@@ -16,11 +18,12 @@ import kotlin.math.min
  * The kit draws his arms before an act draws what he holds, so the thing lies on his hand until [grip] closes the hand.
  */
 
-internal fun shoulder(body: MoBody, side: Float) = Offset(CENTRE + side * body.shoulderHalf, body.shoulderY)
+/** The shoulder on his [side], which goes round his body with him when he is [facing] a side. */
+internal fun shoulder(body: MoBody, side: Float, facing: Float = 0f) = Offset(CENTRE + side * body.shoulderHalf * cos(radians(facing)), body.shoulderY)
 
 /** The middle of his palm, which is where he holds things. */
-internal fun hand(body: MoBody, arm: MoArm, side: Float): Offset =
-    shoulder(body, side) + Offset(side * arm.reach.x, arm.reach.y)
+internal fun hand(body: MoBody, arm: MoArm, side: Float, facing: Float = 0f): Offset =
+    shoulder(body, side, facing) + Offset(side * arm.reach.x, arm.reach.y)
 
 /**
  * Where an arm's elbow is. It bows away from his body for a positive bend, which is what shows on
@@ -28,9 +31,9 @@ internal fun hand(body: MoBody, arm: MoArm, side: Float): Offset =
  * shows nothing, so there the elbow hangs below it instead: his shoulders are as high as his mouth,
  * and a hand at his mouth with no elbow under it is a straight rod across his face.
  */
-internal fun elbow(body: MoBody, arm: MoArm, side: Float): Offset {
-    val from = shoulder(body, side)
-    val to = hand(body, arm, side)
+internal fun elbow(body: MoBody, arm: MoArm, side: Float, facing: Float = 0f): Offset {
+    val from = shoulder(body, side, facing)
+    val to = hand(body, arm, side, facing)
     val length = (to - from).getDistance()
     // From 0 for an arm that hangs or is raised to 1 for one that points straight sideways, and
     // close to 0 for everything in between, so only an arm that really runs level is changed by it.
@@ -52,11 +55,14 @@ private const val ELBOW_HANG = 0.5f
 private const val ELBOW_REACHES = 0.2f
 
 /** Whether [arm] on his [side] is before him: where the act wants it, and else where his turn brings it. The far one goes behind him. */
-internal fun MoPose.isInFront(arm: MoArm, side: Float): Boolean = arm.inFront ?: (armsInFront || side * facing * FACE_TURN < -0.15f)
+internal fun MoPose.isInFront(arm: MoArm, side: Float): Boolean = arm.inFront ?: (armsInFront || side * sin(radians(facing)) < -A_GLANCE)
+
+/** Turned this little to a side, both his arms stay where they are. */
+private const val A_GLANCE = 0.15f
 
 /** An arm and its mitten. Over his body, which has its colour, it needs the ledge everything solid in his world has. */
-internal fun DrawScope.arm(body: MoBody, arm: MoArm, side: Float, light: MoLight, overHim: Boolean = false) =
-    arm(ArmShape(body, arm, side), light, overHim, thumb = arm.hold == MoHold.Around)
+internal fun DrawScope.arm(body: MoBody, arm: MoArm, side: Float, facing: Float, light: MoLight, overHim: Boolean = false) =
+    arm(ArmShape(body, arm, side, facing), light, overHim, thumb = arm.hold == MoHold.Around)
 
 /** Drawn [from] one of his arm's spots to the end of his mitten. */
 private fun DrawScope.arm(shape: ArmShape, light: MoLight, ledge: Boolean, thumb: Boolean, from: Int = 0) {
@@ -81,7 +87,7 @@ internal fun DrawScope.grip(rig: MoRig, at: Offset, side: Float) {
     val off = at - rig.hand(side)
     val arm = rig.arm(side).let { it.copy(reach = it.reach + Offset(side * off.x, off.y)) }
     val light = MoLight.of(rig.body.kind, rig.palette)
-    val shape = ArmShape(rig.body, arm, side)
+    val shape = ArmShape(rig.body, arm, side, rig.facing)
     when (arm.hold) {
         MoHold.Pinched -> {
             withTransform({ translate(LEDGE.x, LEDGE.y) }) { drawPath(shape.thumbInFront(0f, root = 4f), light.mittenLedge) }
@@ -105,7 +111,7 @@ private val LEDGE = Offset(0.8f, 2.8f)
 internal fun DrawScope.fingersOver(body: MoBody, pose: MoPose, light: MoLight) {
     for ((arm, side) in listOf(pose.leftArm to -1f, pose.rightArm to 1f)) {
         if (arm.hold != MoHold.Over) continue
-        val at = hand(body, arm, side)
+        val at = hand(body, arm, side, pose.facing)
         solid(light.foot, light.mittenLedge) { inset ->
             Path().apply { skinOver(at - Offset(0f, 3f), MITTEN - inset, at + Offset(0f, 9f), FINGERTIPS - inset) }
         }
@@ -113,8 +119,8 @@ internal fun DrawScope.fingersOver(body: MoBody, pose: MoPose, light: MoLight) {
 }
 
 /** An arm as balls with skin stretched over them, from his shoulder to the tip of his mitten. */
-private class ArmShape(body: MoBody, arm: MoArm, side: Float) {
-    private val hand = hand(body, arm, side)
+private class ArmShape(body: MoBody, arm: MoArm, side: Float, facing: Float) {
+    private val hand = hand(body, arm, side, facing)
     private val isOver = arm.hold == MoHold.Over
 
     /** The way his mitten points, and the way his thumb does. */
@@ -141,9 +147,9 @@ private class ArmShape(body: MoBody, arm: MoArm, side: Float) {
     private val broad get() = MITTEN + 1.6f * raised + 2f * fist
 
     init {
-        val from = shoulder(body, side)
+        val from = shoulder(body, side, facing)
         // The bow goes through his elbow.
-        val elbow = elbow(body, arm, side)
+        val elbow = elbow(body, arm, side, facing)
         val pull = elbow * 2f - (from + hand) / 2f
         // A raised arm that is bent far has a corner there: a bow would come back to his head as the handle of a jug.
         val corner = 0.85f * ease((abs(arm.bend) - 0.3f) / 0.4f) * ease(2f * (from.y - hand.y) / (hand - from).getDistance().coerceAtLeast(0.01f))

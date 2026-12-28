@@ -13,6 +13,8 @@ import de.nicolasmahn.momentum.feature.mo.MoLight
 import de.nicolasmahn.momentum.feature.mo.MoPalettes
 import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.curve
+import de.nicolasmahn.momentum.feature.mo.on
+import de.nicolasmahn.momentum.feature.mo.seen
 
 /** So small, all his flames at once would be bristles: a few short round ones stand by themselves, and none lets go, for that is a speck. */
 internal val LittleFire = MoTempers.Tame.copy(pace = 0.8f, swing = 0.7f, tongues = 3f, plump = 1.5f)
@@ -20,17 +22,20 @@ internal val LittleFire = MoTempers.Tame.copy(pace = 0.8f, swing = 0.7f, tongues
 /**
  * Somebody of his own kind and very small, a cousin or a likeness of him, standing on [base] and [height] tall. He burns as Mo
  * does, with the same light in him, and has his wide eyes: a plain flame with a face, this small, is a drop or a candle. Take
- * [colour] and [belly] from the tokens.
+ * [colour] and [belly] from the tokens. It looks the way it is [facing], as he does.
  */
-internal fun DrawScope.littleFlame(base: Offset, height: Float, colour: Color, belly: Color, t: Float = 0f) {
+internal fun DrawScope.littleFlame(base: Offset, height: Float, colour: Color, belly: Color, t: Float = 0f, facing: Float = 0f) {
     littleFlame(base, height, colour, belly, t) {
         val body = MoBodies.Tall
         for (x in listOf(body.leftEyeX, body.rightEyeX)) {
-            val eye = Offset(x, body.eyeY - 6f)
-            drawCircle(MoEyeWhite, 34f, eye)
-            drawCircle(MoInk, 23f, eye)
+            on(body.seen(Offset(x, body.eyeY - 6f), half = 34f, facing, tall = 20f)) { eye ->
+                drawCircle(MoEyeWhite, 34f, eye)
+                drawCircle(MoInk, 23f, eye)
+            }
         }
-        curve(body.mouth + Offset(-26f, 4f), body.mouth + Offset(0f, 38f), body.mouth + Offset(26f, 4f), MoInk, 14f)
+        on(body.seen(body.mouth, half = 26f, facing, tall = 20f)) { mouth ->
+            curve(mouth + Offset(-26f, 4f), mouth + Offset(0f, 38f), mouth + Offset(26f, 4f), MoInk, 14f)
+        }
     }
 }
 

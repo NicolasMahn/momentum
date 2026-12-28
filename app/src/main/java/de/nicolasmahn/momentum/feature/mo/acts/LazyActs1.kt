@@ -355,7 +355,7 @@ private object OvertakenByASnail : MoAct("lazy_overtaken_by_a_snail", MoOccasion
             rightArm = arm(1f),
             legs = OnTheSpot.legs(phase, d),
             hips = OnTheSpot.hips(phase),
-            facing = d * 0.7f,
+            facing = d * 25f,
             tilt = d * 4f,
             sway = idle.sway + d * 5f * level,
             squash = idle.squash - 0.03f * sag,

@@ -170,7 +170,7 @@ private object PacingARut : MoAct("angry_pacing_a_rut", MoOccasion.Angry, intens
             sway = idle.sway + tip,
             flare = 4f + 6f * glare,
             squash = idle.squash - 0.04f * huff - 0.05f * landing,
-            facing = heading * 0.8f * turned,
+            facing = heading * 28f * turned,
             tilt = heading * 5f * turned,
             hips = Stomp.hips(phase) * turned,
             offset = Offset(pace.end * reach(v) + heading * way, -12f * hop),

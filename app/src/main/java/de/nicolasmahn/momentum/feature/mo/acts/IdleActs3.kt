@@ -163,10 +163,10 @@ private object JackInTheBox : MoAct("idle_jack_in_the_box", MoOccasion.Idle) {
         val build = MoBodies.of(body)
         val atTheLid = Offset(0.8f * s, 0.8f)
 
-        val knob = build.reachTo(knob(t, v), s)
+        val knob = build.reachTo(knob(t, v), s, facing = 0f)
         val crank = MoArm(knob * (1f - BY_THE_KNOB / knob.getDistance()), bend = 0.15f, hold = MoHold.Pinched)
         val up = MoArm(Offset(30f, -40f), bend = 0.25f)
-        val pressing = MoArm(build.reachTo(Offset(boxX(v), BOX_TOP - max(springHeight(p) + 42f, 14f)), s), bend = -0.4f)
+        val pressing = MoArm(build.reachTo(Offset(boxX(v), BOX_TOP - max(springHeight(p) + 42f, 14f)), s, facing = 0f), bend = -0.4f)
         // Thrown up, it lies beside his eye, where the cold tip of a Dimming Mo reads as a hole in him.
         var near = mix(crank, MoArm(Offset(7f, -56f), bend = 0.3f), ramp(p, 0f, 0.08f))
         near = mix(near, MoArm(Offset(0f, 12f + 4f * wave(t, 0.2f)), bend = 0.4f), ramp(p, 0.55f, 0.85f))
@@ -359,10 +359,24 @@ private object DeskFanBreeze : MoAct("idle_desk_fan_breeze", MoOccasion.Idle, in
     override val ownsTheFloor get() = true
 }
 
-/** He measures his finished little picture with the brush, dabs at it, and leans back, pleased. */
+/** He measures his finished little picture with the brush, dabs at it, leans back and looks round at us: good, isn't it? */
 private object ArtistsSquint : MoAct("idle_artists_squint", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     private const val DAB_EVERY = 0.7f
     private const val FIRST_DAB = 2.4f
+
+    /** How far he is turned to his picture: less while he squints, or nobody sees the eye he shuts. */
+    private const val SQUINTING = 34f
+    private const val AT_WORK = 42f
+
+    /** What is left of it when he looks round at us. */
+    private const val AT_US = 12f
+
+    /** He stands away from the easel, or his own shoulder hides the hand with the brush. */
+    private const val ASIDE = 26f
+
+    /** From his hand to the bristles, and how far he leans the brush over to dab with it. */
+    private const val BRUSH = 37f
+    private const val DABBING = 58f
 
     private enum class Motif { Sun, Flower, Heart, Mountain, Flame }
 
@@ -382,7 +396,9 @@ private object ArtistsSquint : MoAct("idle_artists_squint", MoOccasion.Idle, int
 
     private fun dabs(v: MoVariant) = if (v.chance(40, salt = 4)) 3 else 2
     private fun dabbingEnds(v: MoVariant) = FIRST_DAB + dabs(v) * DAB_EVERY + 0.2f
-    private fun loop(v: MoVariant) = dabbingEnds(v) + 2f
+    private fun loop(v: MoVariant) = dabbingEnds(v) + 2.9f
+
+    private fun picture(v: MoVariant) = Offset(CENTRE + side(v, 3) * 128f, FEET - 105f)
 
     /** How far each beat has taken over: dabbing from measuring, admiring from dabbing, measuring again. */
     private class Beats(c: Float, dabbingEnds: Float, loop: Float) {
@@ -400,41 +416,49 @@ private object ArtistsSquint : MoAct("idle_artists_squint", MoOccasion.Idle, int
         val beats = Beats(c, dabbingEnds(v), loop)
         val dab = (0 until dabs(v)).sumOf { bump(c - FIRST_DAB - it * DAB_EVERY, 0.3f).toDouble() }.toFloat()
 
-        val measure = MoArm(Offset(26f, FEET - 154f - MoBodies.of(body).shoulderY), bend = 0.05f)
-        // At the height of the picture, whichever body he has.
-        val dabbing = MoArm(Offset(24f + 4f * dab, FEET - 61f - MoBodies.of(body).shoulderY - 4f * dab), bend = 0.3f)
-        var near = mix(measure, dabbing, beats.dabbing)
-        near = mix(near, MoArm(Offset(20f, 20f)), beats.admiring)
-        near = mix(near, measure, beats.again)
         val leaningBack = beats.blend(0f, 0f, 1f)
-        val far = mix(MoArm.Down, MoArm.Hip, leaningBack)
+        val lookingRound = ramp(c, dabbingEnds(v) + 0.6f, dabbingEnds(v) + 1f) - ramp(c, loop - 0.5f, loop - 0.05f)
         // Back on his heels, he has the toes on the side of the picture off the floor.
         val rocked = MoLeg(roll = 20f * leaningBack)
 
-        val base = moIdle(t).copy(
-            legs = if (s > 0f) MoLegs(right = rocked) else MoLegs(left = rocked),
+        val stance = moIdle(t).copy(
+            // His feet stay turned to the easel when the rest of him looks round.
+            legs = MoLegs(left = if (s > 0f) MoLeg() else rocked, right = if (s > 0f) rocked else MoLeg(), turned = 0.35f * s),
             tilt = s * beats.blend(1f, 0f, -5f),
             hips = Offset(-s * 8f * leaningBack, 0f),
-        ).withArms(s, near, far)
-        val sighting = MoEye(gaze = Offset(0.9f * s, -0.2f))
+            offset = Offset(-s * ASIDE, 0f),
+            facing = s * mix(beats.blend(SQUINTING, AT_WORK, AT_WORK), AT_US, lookingRound),
+            nod = beats.blend(0f, 5f, 0f),
+        )
+        fun reaching(point: Offset, bend: Float) = MoArm(stance.reachTo(point, s, MoBodies.of(body)), bend)
+        val measure = reaching(picture(v) + Offset(-s * 22f, -51f), bend = 0.12f)
+        val dabbing = reaching(picture(v) + Offset(-s * (10f - 4f * dab), 8f - 3f * dab) - brush(DABBING * s) * BRUSH, bend = 0.3f)
+        val brushArm = mix(mix(mix(measure, dabbing, beats.dabbing), MoArm(Offset(30f, 26f)), beats.admiring), measure, beats.again)
+        val base = stance.withArms(s, brushArm, mix(MoArm.Down, MoArm.Hip, leaningBack))
+        val sighting = MoEye(gaze = Offset(0.95f * s, -0.05f))
+        val shut = MoEye(shape = MoEyeShape.Shut)
         return when {
             c < 1.9f || c >= loop - 0.2f -> base.copy(
-                // The eye on the brush side sights along it; the other one is shut.
-                leftEye = if (s > 0f) MoEye(shape = MoEyeShape.Shut) else sighting,
-                rightEye = if (s > 0f) sighting else MoEye(shape = MoEyeShape.Shut),
+                // The eye towards us sights along the brush; the one beside the easel is shut.
+                leftEye = if (s > 0f) sighting else shut,
+                rightEye = if (s > 0f) shut else sighting,
                 mouth = MoMouth.TongueOut,
                 blinks = false,
             )
-            c < dabbingEnds(v) -> base.eyes(MoEye(gaze = Offset(0.9f * s, 0.3f))).copy(mouth = MoMouth.Flat(8f))
+            c < dabbingEnds(v) -> base.eyes(MoEye(gaze = Offset(0.9f * s, 0.25f))).copy(mouth = MoMouth.Flat(8f))
             else -> base.copy(brows = MoBrows(MoBrowKind.Raised, lift = 4f), mouth = MoMouth.Smile(17f, 14f)).eyes(
-                if (c > loop - 1.5f && c < loop - 0.3f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(0.8f * s, 0.2f)),
+                if (c > loop - 1.3f && c < loop - 0.3f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(0.9f * s * (1f - lookingRound), 0.1f)),
             )
         }
     }
 
+    /** The way the brush points, [degrees] clockwise from straight up. */
+    private fun brush(degrees: Float) = Offset(0f, -1f).turnedBy(degrees)
+
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val s = side(v, 3)
-        val x = CENTRE + s * 128f
+        val m = picture(v)
+        val x = m.x
         val top = Offset(x, FEET - 144f)
         floorShadow(x, 32f, MoPropShadow)
         limb(Offset(x + s * 6f, FEET - 6f), top, MoPropWoodDark, 6f)
@@ -443,7 +467,6 @@ private object ArtistsSquint : MoAct("idle_artists_squint", MoOccasion.Idle, int
         chunk(Offset(x, FEET - 102f), 52f, 66f, MoPropCream, MoPropSand, corner = 4f)
         block(Offset(x, FEET - 64f), 56f, 7f, MoPropWoodDark, corner = 3f)
 
-        val m = Offset(x, FEET - 105f)
         val paint = paint(v)
         if (hasSky(v)) block(m, 44f, 54f, MoPropBlue, corner = 3f)
         when (motif(v)) {
@@ -478,7 +501,7 @@ private object ArtistsSquint : MoAct("idle_artists_squint", MoOccasion.Idle, int
         val loop = loop(v)
         val hand = if (s > 0f) rig.rightHand else rig.leftHand
         // Upright to measure, leaning onto the canvas to dab, hanging loose while he admires.
-        val along = Offset(0f, -1f).turnedBy(s * Beats(cycle(t, loop) * loop, dabbingEnds(v), loop).blend(0f, 26f, 115f))
+        val along = brush(s * Beats(cycle(t, loop) * loop, dabbingEnds(v), loop).blend(0f, DABBING, 150f))
         limb(hand, hand + along * 26f, MoPropWood, 5f)
         limb(hand + along * 26f, hand + along * 31f, MoPropSilver, 6.5f)
         // What is on the brush is what he last painted.
@@ -498,6 +521,9 @@ private object CardHouse : MoAct("idle_card_house", MoOccasion.Idle, intensity =
 
     /** How far a card leans off upright, which is what puts its top on the apex and its foot [HALF] out. */
     private const val LEAN = 20f
+
+    /** He stands away from his house, so the hand with the cards is clear of his face. */
+    private const val ASIDE = 25f
 
     private fun storeys(v: MoVariant) = if (v.chance(40, salt = 3)) 3 else 2
     private fun twice(v: MoVariant) = v.chance(35, salt = 4)
@@ -566,30 +592,35 @@ private object CardHouse : MoAct("idle_card_house", MoOccasion.Idle, intensity =
         val loop = loop(v)
         val c = cycle(t, loop) * loop
         val since = sinceBreath(c, v)
-        val startled = since > 0.05f && since < 1f
+        val startled = since > 0.05f && since < 1.3f
         val held = 1f - breaths(v).sumOf { (ramp(c, it, it + 0.15f) - ramp(c, it + 1f, it + 1.9f)).toDouble() }.toFloat()
         val idle = moIdle(t)
         val base = idle.copy(
             sway = idle.sway * (0.15f + 0.85f * (1f - held)) + s * 6f * bump(since, 0.5f),
             squash = 0.03f * held - 0.06f * bump(since, 0.45f),
+            offset = Offset(-s * ASIDE, 0f),
+            facing = s * 42f,
+            nod = if (storeys(v) == 3) 0f else 10f,
         )
 
         val landing = Offset(houseX(v), GROUND - (storeys(v) - 1) * STOREY)
-        val hand = base.fromWorld(landing + Offset(0f, -hover(c, v) - RISE) + pinch(s), MoBodies.of(body))
+        val hand = landing + Offset(0f, -hover(c, v) - RISE) + pinch(s)
         val shiver = tremble(c, v)
         val posed = base.withArms(
             s,
-            near = MoArm(MoBodies.of(body).reachTo(hand, s), bend = 0.05f, hold = MoHold.Pinched),
-            far = MoArm(Offset(24f + 3f * shiver * wave(t, 0.09f), 10f), bend = 0.2f),
+            near = MoArm(base.reachTo(hand, s, MoBodies.of(body)), bend = 0.05f, hold = MoHold.Pinched),
+            far = MoArm(Offset(37f + 3f * shiver * wave(t, 0.09f), 0f), bend = 0.15f),
         )
-        val atTheCards = Offset(0.8f * s, if (storeys(v) == 3) 0.1f else 0.5f)
+        val atTheCards = Offset(0.85f * s, if (storeys(v) == 3) 0.1f else 0.45f)
+        // Nothing of him dares to move but his eyes: did you see that?
+        val atUs = ramp(since, 0.4f, 0.55f) - ramp(since, 1.05f, 1.2f)
         return when {
-            startled -> posed.eyes(MoEye(iris = 0.45f, scale = 1.05f, gaze = atTheCards)).copy(
+            startled -> posed.eyes(MoEye(iris = 0.45f, scale = 1.05f, gaze = mix(atTheCards, Offset(-0.9f * s, -0.1f), atUs) * 1.7f)).copy(
                 brows = MoBrows(MoBrowKind.Raised, lift = 6f),
                 mouth = MoMouth.Oh(5f),
                 blinks = false,
             )
-            since >= 1f && since < 1.8f -> posed.eyes(MoEye(gaze = atTheCards)).copy(mouth = MoMouth.Flat(7f), blinks = false)
+            since >= 1.3f && since < 1.8f -> posed.eyes(MoEye(gaze = atTheCards)).copy(mouth = MoMouth.Flat(7f), blinks = false)
             c > loop - 1.6f && c < loop - 0.2f -> posed.eyes(MoEye(gaze = atTheCards)).copy(mouth = MoMouth.Smile(11f, 7f))
             else -> posed.eyes(MoEye(gaze = atTheCards)).copy(brows = MoBrows(MoBrowKind.Flat, lift = 1f), mouth = MoMouth.TongueOut, blinks = false)
         }

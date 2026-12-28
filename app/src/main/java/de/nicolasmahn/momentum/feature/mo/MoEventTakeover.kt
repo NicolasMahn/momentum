@@ -1,8 +1,5 @@
 package de.nicolasmahn.momentum.feature.mo
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -15,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,19 +36,20 @@ import de.nicolasmahn.momentum.core.ui.viewColors
 import de.nicolasmahn.momentum.domain.mo.MoEvent
 import de.nicolasmahn.momentum.domain.mo.MoLevel
 import de.nicolasmahn.momentum.domain.mo.MoMood
-import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.domain.mo.contentKey
 import de.nicolasmahn.momentum.domain.mo.moHash
-import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
-import de.nicolasmahn.momentum.feature.mo.acts.MoScene
+import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
+import de.nicolasmahn.momentum.feature.mo.acts.SevenDays
+import de.nicolasmahn.momentum.feature.mo.acts.TearsOfJoy
+import de.nicolasmahn.momentum.feature.mo.acts.Triumph
 import de.nicolasmahn.momentum.feature.tracker.trackerTokenEarnedLine
 
 /**
- * A special moment takes over Home on the stage a level stands on: Mo leaps and blazes in front of
- * the rays, what he earned lands at his side, and the words under him say what happened. It is an
- * overlay and only ever drawn, so nothing under it moves; with animations off it is the final
- * frame. It is rare by design, and it waits for a tap, as the level does.
+ * A special moment takes over Home on the stage a level stands on: Mo leaps, turns once round himself
+ * in the air and blazes in front of the rays, what he earned lands at his side, and the words under
+ * him say what happened. It is an overlay and only ever drawn, so nothing under it moves; with
+ * animations off it is the final frame. It is rare by design, and it waits for a tap, as the level does.
  */
 @Composable
 internal fun MoEventTakeover(
@@ -62,25 +59,20 @@ internal fun MoEventTakeover(
     modifier: Modifier = Modifier,
 ) {
     val motion = platformAnimationsEnabled()
-    val progress = remember(event) { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(event) { progress.animateTo(1f, tween(LeapMillis, easing = LinearEasing)) }
+    val progress = rememberMoment(event, LeapMillis)
     val words = event.words(mood)
-    // He celebrates as the brightest version of himself, whatever his heat was a moment ago.
-    val look = MoLook(
-        state = MoState.Blazing,
-        scene = MoActBook.firstOrNull { it.id == event.actId() }?.let { MoScene(it, MoVariant(moHash(event.hashCode().toLong()))) },
-    )
+    val look = remember(event, motion) { leapInto(event.act(), motion, MoVariant(moHash(event.hashCode().toLong()))) }
     MomentStage(
         light = StageLight.Warm, testTag = "home_mo_event", modifier = modifier,
         figure = {
             MomentKicker(event.kicker(), MoCoin)
             // Mo takes the height the words and the button leave, so nothing below him is ever squeezed out.
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
-                Canvas(Modifier.fillMaxSize()) { drawRays(progress.value) }
-                Mo(look = look, modifier = Modifier.fillMaxHeight(StageFigureHeight).leaping { progress.value }, lift = { leapLift(progress.value) })
+                Canvas(Modifier.fillMaxSize()) { drawRays(progress.floatValue) }
+                Mo(look = look, modifier = Modifier.fillMaxHeight(StageFigureHeight), restart = event)
                 event.prize()?.let { prize ->
                     Canvas(
-                        Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).size(PrizeSize).landing { progress.value },
+                        Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).size(PrizeSize).landing { progress.floatValue },
                     ) { prize() }
                 }
             }
@@ -146,13 +138,11 @@ internal fun MoEvent.words(mood: MoMood): EventWords = when (this) {
     MoEvent.FreezeEarned -> EventWords(uiText(R.string.mo_event_freeze), uiText(R.string.mo_event_freeze_line))
 }
 
-/** The act he performs on stage. Any of them may be missing from the book; he then simply blazes. */
-private fun MoEvent.actId(): String = when (this) {
-    is MoEvent.StreakMilestone, MoEvent.PerfectWeek, is MoEvent.LevelReached -> "proud_triumph"
-    is MoEvent.StreakLost -> "proud_triumph"
-    MoEvent.Comeback -> "happy_tears_of_joy"
-    is MoEvent.WeekGoalReached -> "proud_triumph"
-    is MoEvent.TokenEarned, MoEvent.FreezeEarned -> "proud_triumph"
+/** What he does on stage once he has the floor back. */
+private fun MoEvent.act(): MoAct = when (this) {
+    MoEvent.PerfectWeek -> SevenDays
+    MoEvent.Comeback -> TearsOfJoy
+    else -> Triumph
 }
 
 /** The thing he hands over, drawn above him, for the events that earn one. */

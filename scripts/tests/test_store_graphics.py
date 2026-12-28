@@ -17,7 +17,7 @@ class StoreGraphicsTest(unittest.TestCase):
         figure = store_graphics.mo("10 10 88 88")
 
         self.assertIn('viewBox="10 10 88 88"', figure)
-        self.assertIn(store_graphics.website.app_colors()["mo_icon_belly"], figure)
+        self.assertIn(store_graphics.website.mo_figure(), figure)
 
 
 if __name__ == "__main__":

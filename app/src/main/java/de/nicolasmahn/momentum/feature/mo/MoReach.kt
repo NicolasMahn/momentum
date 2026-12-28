@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.feature.mo
 
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 /*
@@ -22,6 +23,14 @@ internal fun mix(from: MoArm, to: MoArm, amount: Float): MoArm = MoArm(
     hold = if (amount < 0.5f) from.hold else to.hold,
 )
 
+/** A leg on its way from one place to another. */
+internal fun mix(from: MoLeg, to: MoLeg, amount: Float): MoLeg = MoLeg(
+    lift = mix(from.lift, to.lift, amount),
+    swing = mix(from.swing, to.swing, amount),
+    toe = if (amount < 0.5f) from.toe else to.toe,
+    roll = mix(from.roll, to.roll, amount),
+)
+
 /**
  * [mix] for an arm that goes from hanging to raised: the mitten swings round his shoulder. The
  * straight way leads right past it, and half way up his arm would be a stump.
@@ -31,12 +40,18 @@ internal fun swung(from: MoArm, to: MoArm, amount: Float): MoArm {
     return mix(from, to, amount).let { it.copy(reach = it.reach + Offset(SWING_ROUND * arc, 0f)) }
 }
 
-/** The [MoArm.reach] that puts the hand on his [side] on a [point] of him, his cheek or his belly, on any body. */
-internal fun MoBody.reachTo(point: Offset, side: Float): Offset =
-    Offset((point.x - CENTRE) * side - shoulderHalf, point.y - shoulderY)
+/**
+ * An arm that goes round with all of him, for a Mo who spins: given as he holds it looking at the viewer, as he is seen
+ * [facing] another way. Its reach is on the picture, so beside him it gets short and behind him it is on the other side.
+ */
+internal fun MoArm.goneRound(facing: Float): MoArm = copy(reach = Offset(reach.x * cos(radians(facing)), reach.y))
+
+/** The [MoArm.reach] that puts the hand on his [side] on a [point] of him, his cheek or his belly, on any body [facing] any way. */
+internal fun MoBody.reachTo(point: Offset, side: Float, facing: Float): Offset =
+    (point - shoulder(this, side, facing)).let { Offset(it.x * side, it.y) }
 
 /** The [MoArm.reach] that puts the hand on his [side] on a [point] of the still world, however he leans and wherever he stands. */
-internal fun MoPose.reachTo(point: Offset, side: Float, body: MoBody): Offset = body.reachTo(fromWorld(point, body), side)
+internal fun MoPose.reachTo(point: Offset, side: Float, body: MoBody): Offset = body.reachTo(fromWorld(point, body), side, facing)
 
 /**
  * Both feet on their toes by [amount], from 0 to 1. It goes with [MoPose.hips] that rise by

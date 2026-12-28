@@ -52,10 +52,12 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
+import de.nicolasmahn.momentum.feature.mo.hand
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -371,19 +373,27 @@ private object FrozenDoNotWakeThePup : MoAct("frozen_do_not_wake_the_pup", MoOcc
 private object FrozenPenguinSled : MoAct("frozen_penguin_sled", MoOccasion.Frozen, AllBodies) {
     private const val STRIDE = 1.6f
 
+    /** He looks where they are going, as the penguin does. The droplet turns less, or his own arm hides his small mouth. */
+    private fun turned(body: MoBodyKind) = if (body == MoBodyKind.Droplet) 26f else 46f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = v.side()
+        val rest = frozenRest(body).copy(facing = s * turned(body))
         return if (body == MoBodyKind.Droplet) {
-            frozenRest(body).copy(
-                leftEye = MoEye(gaze = Offset(s * 0.8f, 0.3f), iris = 0.5f),
-                rightEye = MoEye(gaze = Offset(s * 0.8f, 0.3f), iris = 0.5f),
+            // His shoulders have gone round with him, and the core he hugs has not.
+            fun hug(side: Float) = coldHug.copy(reach = with(MoBodies.Droplet) { reachTo(hand(this, coldHug, side), side, rest.facing) })
+            rest.copy(
+                leftArm = hug(-1f),
+                rightArm = hug(1f),
+                leftEye = MoEye(gaze = Offset(s * 0.6f, 0.3f), iris = 0.5f),
+                rightEye = MoEye(gaze = Offset(s * 0.6f, 0.3f), iris = 0.5f),
                 brows = MoBrows(MoBrowKind.Worried, lift = 3f),
                 mouth = MoMouth.Oh(size = 7f),
             )
         } else {
-            frozenRest(body).copy(
-                leftEye = MoEye(gaze = Offset(s * 0.8f, 0.1f), scale = 1.05f),
-                rightEye = MoEye(gaze = Offset(s * 0.8f, 0.1f), scale = 1.05f),
+            rest.copy(
+                leftEye = MoEye(gaze = Offset(s * 0.6f, 0.1f), scale = 1.05f),
+                rightEye = MoEye(gaze = Offset(s * 0.6f, 0.1f), scale = 1.05f),
                 brows = MoBrows(MoBrowKind.Raised, lift = 4f),
                 mouth = MoMouth.Grin(open = 0.7f),
             )

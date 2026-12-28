@@ -307,7 +307,7 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
             // Chin up, and a short sharp dip with the huff.
             squash = idle.squash + 0.025f - 0.05f * sin(PI.toFloat() * huffed),
             tilt = tilt,
-            facing = away * 0.9f,
+            facing = away * 32f,
             legs = MoLegs(MoLeg(swing = 11f), MoLeg(swing = 11f), turned = away),
             blinks = false,
         )
@@ -565,9 +565,9 @@ private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) 
         val charge = charge(at)
         val startled = at < STARTLED
         val eye = if (startled) {
-            MoEye(iris = 0.4f, scale = 1.08f, gaze = Offset(s * 0.5f, -0.1f))
+            MoEye(iris = 0.4f, scale = 1.08f)
         } else {
-            MoEye(lid = 0.8f, iris = 0.56f, gaze = mix(Offset(s * 0.5f, -0.1f), Offset(s * 0.8f, -0.8f), ease(span(at, STARTLED, 0.85f))))
+            MoEye(lid = 0.8f, iris = 0.56f, gaze = mix(Offset.Zero, Offset(s * 0.8f, -0.8f), ease(span(at, STARTLED, 0.7f))))
         }
         val arm = mix(MoArm.Hip, MoArm(Offset(20f, 6f), bend = 0.6f), fright)
         // He lands well clear of it, and stamps back under it: nobody chases him off his own spot.
@@ -576,6 +576,8 @@ private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) 
         val jump = sin(PI.toFloat() * span(at, 0f, JUMP))
         // Nothing under them in the air, so his toes hang.
         val roll = -24f * jump
+        // The bolt jerks him round to us, and as soon as he has got over it he faces his cloud again.
+        val scowling = 1f - ease(span(at, 0f, 0.1f)) * (1f - ease(span(at, STARTLED, STEPS_BACK)))
         return moIdle(t, energy = 1.4f).copy(
             leftEye = eye,
             rightEye = eye,
@@ -584,9 +586,12 @@ private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) 
             leftArm = arm,
             rightArm = arm,
             flare = 5f + 11f * charge,
-            legs = if (s > 0f) feetMoved(left = far, right = near, roll) else feetMoved(left = near, right = far, roll),
+            // His feet are half turned to the cloud all along, so only the rest of him comes round.
+            legs = (if (s > 0f) feetMoved(left = far, right = near, roll) else feetMoved(left = near, right = far, roll)).copy(turned = s * 0.3f),
             hips = Offset((near.x + far.x) / 2f, 0f),
             offset = Offset(0f, -18f * jump),
+            facing = s * 40f * scowling,
+            nod = -25f * scowling,
             shake = wave(t, 0.085f) * (0.4f + 0.8f * charge) * (1f - fright),
             blinks = false,
         )

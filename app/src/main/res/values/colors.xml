@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="momentum_launch_background">#0F1113</color>
-    <color name="momentum_mark_monochrome">#FFFFFF</color>
     <!-- The app's dark background and its muted text, for the one surface Compose cannot theme. -->
     <color name="mo_widget_background">#0D181E</color>
     <color name="mo_widget_streak_text">#FFD9A8</color>

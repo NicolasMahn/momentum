@@ -528,13 +528,20 @@ internal fun DrawScope.angerMark(at: Offset, size: Float) {
 
 // --------------------------------------------------------------------------------------- symptoms
 
+/** How [wide][width] a neglected mouth is on one of his bodies, and how far [below] the place of his mouth it lies. */
+internal class MoTeeth(val below: Float, val width: Float) {
+    val extent get() = (width * TEETH_HEIGHT / 2f).let { MoExtent(below - it, below + it, width / 2f) }
+}
+
+private const val TEETH_HEIGHT = 0.56f
+
 /**
  * Neglect with the teeth motif shows in his mouth: stains first, then rot and a gap, and in the
  * end a few crooked stumps and a smell. The teeth are clipped by the mouth itself, so they grow out
  * of his lips instead of sitting on top of his face.
  */
 internal fun DrawScope.teeth(centre: Offset, neglect: MoNeglect, seconds: Float, width: Float = 56f) {
-    val height = width * 0.56f
+    val height = width * TEETH_HEIGHT
     val left = centre.x - width / 2f
     val top = centre.y - height / 2f
     val mouth = Path().apply {

@@ -66,9 +66,12 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
+import de.nicolasmahn.momentum.feature.mo.toWorld
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -324,52 +327,87 @@ private object SparklerDrawing : MoAct("happy_sparkler_drawing", MoOccasion.Happ
     override val sparkles get() = false
 }
 
-/** A finished day: he swings on a garden swing, kicking at each end and swooshing through the middle. */
+/** A finished day: he swings on a garden swing, legs out as he flies forward and tucked on the way back, and laughs over at us. */
 private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, intensity = MoIntensity.Mild) {
     private const val PERIOD = 2.6f
     private const val BEAM = 23f
     private const val SEAT_LIFT = 28f
-    private const val ROPE_HALF = 104f
-    private const val SEAT_Y = 392f
+
+    /** The middle of the seat, right under the end of him, and how much of its length is seen from the side. */
+    private const val SEAT_Y = 400f
+    private const val SEAT_WIDE = 132f
+
+    /**
+     * The ropes, out from his middle, for he sits half turned to us: the near one passes before him and the far one behind.
+     * Holding on, he pulls both a little out of their way.
+     */
+    private const val NEAR_ROPE = -58f
+    private const val FAR_ROPE = 62f
+    private const val NEAR_HAND = -56f
+    private const val FAR_HAND = 107f
+    private const val HANDS_Y = 256f
 
     /** The leaves on the branch, clear of his tip: where along it, and how far off straight down each hangs. */
     private val Leaves = listOf(-146f to 30f, -122f to -28f, -78f to 24f, -52f to -36f, 64f to 34f, 86f to -20f, 126f to 26f, 148f to -34f)
 
     /** How far the ropes swing out, in degrees. */
-    private fun reach(v: MoVariant) = v.between(3.4f, 4.6f, salt = 3)
+    private fun reach(v: MoVariant) = v.between(6.4f, 7.6f, salt = 3)
 
-    // A quarter in, so the first frame is the high point of one end.
-    private fun swing(t: Float, v: MoVariant) = (if (v.chance(50, salt = 4)) 1f else -1f) * wave(t + PERIOD / 4f, PERIOD)
+    /** The way he faces. */
+    private fun ahead(v: MoVariant) = if (v.chance(50, salt = 4)) 1f else -1f
+
+    // A quarter in, so the first frame is the high point at the front end.
+    private fun swing(t: Float, v: MoVariant) = ahead(v) * wave(t + PERIOD / 4f, PERIOD)
+
+    /** How far his legs are out in front of him, from 0 to 1: they lead, and take him up. */
+    private fun kick(t: Float) = pulse(t + PERIOD / 2f + 0.15f, PERIOD)
+
+    /** From 0, his eyes on the way, to 1, his face to us: on every second way back. */
+    private fun glance(t: Float) = track(cycle(t, 2f * PERIOD) * 2f * PERIOD, 0.1f to 0f, 0.4f to 1f, 1f to 1f, 1.35f to 0f)
+
+    private fun hand(near: Boolean, v: MoVariant) = Offset(CENTRE + ahead(v) * (if (near) NEAR_HAND else FAR_HAND), HANDS_Y)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
+        val d = ahead(v)
         val s = swing(t, v)
+        val kick = kick(t)
+        val glance = glance(t)
         val speed = swing(t + PERIOD / 4f, v)
+        val facing = d * mix(50f, 15f, glance)
         val angle = reach(v) * s * PI.toFloat() / 180f
         // A real pendulum about the beam, so the ropes stay tied to it; only the rise is a little generous.
         val rope = SEAT_Y - SEAT_LIFT - BEAM
         val idle = moIdle(t, energy = 0.6f)
-        val ends = MoEye(gaze = Offset(s * 0.6f, -0.3f))
-        val holding = MoArm(Offset(ROPE_HALF - MoBodies.of(body).shoulderHalf, -48f), bend = 0.2f, inFront = false)
+        val eye = if (abs(s) < 0.45f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(d * 0.4f * (1f - glance), -0.2f))
+        fun holding(side: Float) = MoArm(MoBodies.of(body).reachTo(hand(near = side != d, v), side, facing), bend = 0.2f)
         return idle.copy(
-            leftEye = if (abs(s) < 0.45f) MoEye(shape = MoEyeShape.Happy) else ends,
-            rightEye = if (abs(s) < 0.45f) MoEye(shape = MoEyeShape.Happy) else ends,
+            leftEye = eye,
+            rightEye = eye,
             mouth = MoMouth.Grin(open = 0.4f + 0.4f * abs(s)),
-            leftArm = holding,
-            rightArm = holding,
-            legs = MoLegs(dangling(t, v, -1f), dangling(t - 0.12f, v, 1f)),
+            leftArm = holding(-1f),
+            rightArm = holding(1f),
+            legs = MoLegs(dangling(t, v, -1f), dangling(t, v, 1f), turned = d),
+            facing = facing,
+            // Up into the sky at the front end, and down to where he is about to fly at the other.
+            nod = -8f * d * s,
             // The tip streams behind the motion.
             sway = idle.sway - 16f * speed,
             squash = 0.02f * s * s,
-            tilt = -reach(v) * s * 1.3f,
+            // He leans back into the ropes on the way up and over his knees on the way back.
+            tilt = -reach(v) * s - d * mix(-5f, 6f, kick),
             offset = Offset(rope * sin(angle), -SEAT_LIFT - rope * (1f - cos(angle)) - 8f * s * s),
             blinks = false,
         )
     }
 
-    /** The leg on his [side]: it hangs free under the seat, so it flies out past each end and tips up with it. */
+    /** The leg on his [side], out in front of the seat or tucked in under it. The near one comes a moment later. */
     private fun dangling(t: Float, v: MoVariant, side: Float): MoLeg {
-        val s = swing(t, v)
-        return MoLeg(lift = 6f * s * s, swing = side * 10f * s, roll = side * 20f * s)
+        val d = ahead(v)
+        val near = side != d
+        val kick = kick(if (near) t - 0.1f else t)
+        val foot = if (near) mix(-28f, 48f, kick) else mix(-6f, 66f, kick)
+        // A swing counts outward from under his hip, and turned like this the hips are 9 to either side of his middle.
+        return MoLeg(lift = mix(4f, 26f, kick), swing = side * d * (foot - 6f) - 9f, roll = mix(-20f, 30f, kick))
     }
 
     /**
@@ -382,7 +420,27 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
             for ((x, turn) in Leaves) leaf(Offset(CENTRE + x, BEAM), turn + 5f * wave(t + x * 0.02f, 3.4f), MoPropGrass)
             chunk(Offset(picture.center.x, BEAM), picture.width, 15f, MoPropWood, MoPropWoodDark, corner = 0f)
             for ((x, turn) in Leaves) leaf(Offset(CENTRE + x + 9f, BEAM + 2f), turn * 0.6f + 5f * wave(t + x * 0.03f, 2.9f), MoPropLeaf)
+
+            // What is behind him: the seat, which his legs hang over, and the far rope.
+            val pose = pose(t, v, MoBodyKind.Tall)
+            val d = ahead(v)
+            fun drawn(point: Offset) = pose.toWorld(point, MoBodies.Tall)
+            val (seat, ledge) = v.of(
+                listOf(MoPropWood to MoPropWoodDark, MoPropRed to MoPropRedDark, MoPropTeal to MoPropTealDark),
+                salt = 1,
+            )
+            rope(Offset(CENTRE + d * FAR_ROPE, BEAM), drawn(hand(near = false, v)), drawn(Offset(CENTRE + d * FAR_ROPE, SEAT_Y)), v)
+            val middle = drawn(Offset(CENTRE + d * (NEAR_ROPE + FAR_ROPE) / 2f, SEAT_Y))
+            withTransform({ rotate(pose.tilt, middle) }) { chunk(middle, SEAT_WIDE, 13f, seat, ledge, corner = 6f) }
         }
+
+    /** One rope, from its [knot] on the branch through his [hand] to its [end] of the seat. */
+    private fun DrawScope.rope(knot: Offset, hand: Offset, end: Offset, v: MoVariant) {
+        val colour = v.of(listOf(MoPropSand, MoPropCream), salt = 2)
+        limb(knot, hand, colour, 5f)
+        limb(hand, end, colour, 5f)
+        drawCircle(colour, 5f, knot)
+    }
 
     /** One leaf hanging from [stem], turned by [degrees] off straight down. */
     private fun DrawScope.leaf(stem: Offset, degrees: Float, colour: Color) = withTransform({ rotate(degrees, stem) }) {
@@ -390,21 +448,10 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val pose = pose(t, v, rig.body.kind)
-        val (seat, ledge) = v.of(
-            listOf(MoPropWood to MoPropWoodDark, MoPropRed to MoPropRedDark, MoPropTeal to MoPropTealDark),
-            salt = 1,
-        )
-        val rope = v.of(listOf(MoPropSand, MoPropCream), salt = 2)
-        for (side in listOf(-1f, 1f)) {
-            val knot = pose.fromWorld(Offset(CENTRE + side * ROPE_HALF, BEAM), rig.body)
-            val hand = if (side < 0f) rig.leftHand else rig.rightHand
-            limb(knot, hand, rope, 5f)
-            limb(hand, Offset(CENTRE + side * ROPE_HALF, SEAT_Y), rope, 5f)
-            drawCircle(rope, 5f, knot)
-            grip(rig, side)
-        }
-        chunk(Offset(CENTRE, SEAT_Y), 228f, 13f, seat, ledge, corner = 6f)
+        val d = ahead(v)
+        val knot = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE + d * NEAR_ROPE, BEAM), rig.body)
+        rope(knot, rig.hand(-d), Offset(CENTRE + d * NEAR_ROPE, SEAT_Y), v)
+        grip(rig, -d)
     }
 
     override val ownsTheFloor get() = true

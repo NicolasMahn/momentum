@@ -12,7 +12,9 @@ import de.nicolasmahn.momentum.core.ui.theme.MoPropTealDark
 import de.nicolasmahn.momentum.core.ui.theme.MoPropWater
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.domain.mo.MoSaveAct
+import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.MoArm
+import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -30,33 +32,45 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.grip
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 
-/** He runs on the spot in his trainers, the way his flame leans back from, fists pumping. */
+/** He runs in his trainers with his eyes on the way, fists pumping, and every few strides he has a grin for us. */
 private object MorningJog : MoAct("doing_running_morning_jog", MoOccasion.Doing, saveAct = MoSaveAct.Running) {
     override val forASession get() = true
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val phase = t / STRIDE
+        val shape = MoBodies.of(body)
+        val glance = glance(t)
+        val facing = HEADING * mix(50f, 20f, glance)
         // Elbows bent, one fist comes up in front as the other goes down behind. He is turned to the
         // side, so for the near arm the front is across his belly and for the far one ahead of him.
-        fun fist(side: Float, ahead: Offset, behind: Offset) =
-            MoArm(lerp(behind, ahead, 0.5f + 0.5f * MoGait.Run.arm(phase, side)), bend = 0.65f, inFront = side != HEADING)
+        fun fist(side: Float, ahead: Float, behind: Float): MoArm {
+            val swung = 0.5f + 0.5f * MoGait.Run.arm(phase, side)
+            val at = Offset(CENTRE + HEADING * mix(behind, ahead, swung), shape.shoulderY + mix(22f, -10f, swung))
+            return MoArm(shape.reachTo(at, side, facing), bend = 0.65f, inFront = side != HEADING)
+        }
         return moIdle(t, 1.15f).copy(
             legs = MoGait.Run.legs(phase, HEADING),
             hips = MoGait.Run.hips(phase),
-            leftArm = fist(-1f, ahead = Offset(24f, -26f), behind = Offset(-6f, 22f)),
-            rightArm = fist(1f, ahead = Offset(-44f, -1f), behind = Offset(16f, 20f)),
-            facing = HEADING * 0.8f,
+            leftArm = fist(-1f, ahead = 116f, behind = 60f),
+            // Turned to us he has his eye where the near fist was.
+            rightArm = fist(1f, ahead = mix(0f, -46f, glance), behind = -108f),
+            facing = facing,
             tilt = HEADING * 6f,
-            sway = 16f + 6f * wave(t, STRIDE / 2f),
+            sway = 22f + 6f * wave(t, STRIDE / 2f),
             mouth = MoMouth.Grin(open = 0.48f, tongue = false),
             shoes = v.of(Trainers),
-        ).eyes(MoEye(gaze = Offset(HEADING * 0.6f, 0f)))
+        ).eyes(MoEye(gaze = Offset(HEADING * mix(0.5f, 0f, glance), 0f)))
     }
+
+    /** From 0, his eyes on the way, to 1, a grin at us, once in six strides. */
+    private fun glance(t: Float) = cycle(t, 6f * STRIDE).let { track(it, 0.5f to 0f, 0.6f to 1f, 0.78f to 1f, 0.88f to 0f) }
 
     override fun floor(t: Float, v: MoVariant) = -HEADING * t / STRIDE * MoGait.Run.length
 

@@ -190,6 +190,30 @@ internal fun DrawScope.mouth(m: Offset, mouth: MoMouth, light: MoLight, t: Float
     lips(m, mouth, light.palette.ink, t, tongue = true)
 }
 
+/** How far a mouth reaches from where his body keeps it: up, down and to each side. */
+internal class MoExtent(val top: Float, val bottom: Float, val half: Float)
+
+internal val MoMouth.extent: MoExtent? get() = when (this) {
+    is MoMouth.Smile -> MoExtent(-7.75f, maxOf(depth / 2f - 2.25f, -2.25f), width + 2.75f)
+    is MoMouth.Grin -> (8f + 26f * open.coerceIn(0f, 1f)).let { MoExtent(-0.3f * it, 0.7f * it, 21f) }
+    is MoMouth.Frown -> MoExtent(-0.25f, 11.75f, width + 2.75f)
+    is MoMouth.Flat -> MoExtent(-0.75f, 4.75f, width + 2.75f)
+    is MoMouth.Oh -> MoExtent(4f - size, 4f + size, size * 0.78f)
+    MoMouth.Gritted -> MoExtent(-6f, 18f, 27f)
+    MoMouth.Beam -> MoExtent(-10.2f, 23.8f, 25f)
+    MoMouth.Wavy -> MoExtent(-3.5f, 9.5f, 22.5f)
+    MoMouth.Zigzag -> MoExtent(-2.25f, 9.25f, 20.25f)
+    MoMouth.TongueOut -> MoExtent(-7.75f, 18f, 19.75f)
+    // The drop falls on behind whatever is below; the mouth itself is what counts.
+    MoMouth.Drool -> MoExtent(-3f, 11f, 9f)
+    is MoMouth.Chew -> (4f + 9f * open.coerceIn(0f, 1f)).let { MoExtent(2f - it, 2f + it, 15f) }
+    is MoMouth.Yawn -> open.coerceIn(0f, 1f).let { MoExtent(-16f * it, 16f + 16f * it, 13f + 5f * it) }
+    MoMouth.Whistle -> MoExtent(-3.75f, 11.75f, 16.75f)
+    MoMouth.Pout -> MoExtent(-0.25f, 19f, 12.75f)
+    MoMouth.Smirk -> MoExtent(-8.75f, 9f, 19.75f)
+    MoMouth.Hidden -> null
+}
+
 /** Whether the edge under his mouth is a lip that catches the light. Where his tongue or his teeth lie on it, it does not. */
 private val MoMouth.goesIntoHim: Boolean
     get() = this != MoMouth.Hidden && this != MoMouth.Gritted && this != MoMouth.Beam && this != MoMouth.TongueOut && this != MoMouth.Drool

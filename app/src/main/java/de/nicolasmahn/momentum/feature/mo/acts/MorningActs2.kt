@@ -52,9 +52,11 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -179,14 +181,16 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
     private const val HAULING = 0.48f
     private const val PULL = 0.4f
 
+    /** How far he stands aside, so that his fist and the sun have room between him and the pole. */
+    private const val ASIDE = 26f
+
     /** The top of the pole, where the pulley sits. */
     private const val PULLEY_Y = 34f
 
     private fun side(v: MoVariant) = v.of(listOf(-1f, 1f), salt = 1)
     private fun hauls(v: MoVariant) = 2 + v.pick(2, salt = 4)
 
-    // Far enough out that his fist clears the pole, near enough that the ray tips and their round
-    // stroke stay inside the view box on the mirrored side.
+    // Near enough that the ray tips and their round stroke stay inside the view box on the mirrored side.
     private fun poleX(v: MoVariant) = CENTRE + side(v) * 138f
 
     /** The sun hangs on a short arm towards him, where there is room for it to be big. */
@@ -249,6 +253,9 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
         val effort = effort(p, n)
         val yawn = ramp(p, 0.47f, 0.53f) * (1f - ramp(p, 0.57f, 0.62f))
         val startled = p >= 0.62f && p < 0.80f
+        // Up there is his work. Only the yawn is for us, and the rope that runs away pulls him back round.
+        val atWork = 1f - ramp(p, 0.42f, 0.49f) * (1f - ramp(p, 0.595f, 0.645f))
+        val dropped = ramp(p, 0.62f, 0.72f) * (1f - ramp(p, 0.80f, 0.92f))
         val hoisted = hoisted(p)
         // High on the rope he stands on his toes for it, as he does for the yawn.
         val tiptoe = max(1f - ramp(hand(p, n), 0f, 0.6f), yawn)
@@ -259,12 +266,10 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
             startled -> MoEye(iris = 0.5f, gaze = Offset(s * 0.9f, -1f + 1.6f * ramp(p, 0.62f, 0.72f)))
             else -> bleary
         }
-        // His fist reaches out past his own silhouette, where a mitten on the rope can be seen at all.
-        val hauling = MoArm(Offset(28f, -40f + 48f * hand(p, n)), bend = 0.5f)
         // The free arm leaves his hip for a stretch while he yawns.
-        val free = MoArm(Offset(-6f + 32f * yawn, 30f - 86f * yawn), bend = 0.75f - 0.45f * yawn)
+        val free = MoArm(Offset(-6f + 32f * yawn, 30f - 86f * yawn), bend = 0.75f - 0.45f * yawn, inFront = true)
         val idle = moIdle(t, energy = 0.7f)
-        return idle.copy(
+        val pose = idle.copy(
             leftEye = eye,
             rightEye = eye,
             brows = when {
@@ -278,19 +283,23 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
                 effort > 0.45f -> MoMouth.Gritted
                 else -> MoMouth.Flat(12f)
             },
-            leftArm = if (s < 0f) hauling else free,
-            rightArm = if (s < 0f) free else hauling,
-            armsInFront = true,
             flare = 5f * effort + 10f * yawn,
             // Each pull is all of his weight: up on his toes for the grip, then back and down with the rope.
-            legs = MoLeg(roll = -28f * tiptoe, swing = -4f * hoisted).both(),
+            // His feet stay half turned to the pole, also while the rest of him comes round to yawn.
+            legs = MoLeg(roll = -28f * tiptoe, swing = -4f * hoisted).both().copy(turned = s * 0.3f),
             hips = Offset(-s * 5f * effort, 4f * effort - 6f * tiptoe),
             squash = idle.squash - 0.03f * effort + 0.03f * yawn,
             // Off the floor he swings in under the hand he hangs by.
             tilt = -s * (4f * effort + 7f * hoisted),
-            offset = Offset(0f, -16f * hoisted),
+            offset = Offset(-s * ASIDE, -16f * hoisted),
+            facing = s * 45f * atWork,
+            nod = mix(-8f, mix(-22f, 5f, dropped), atWork),
             blinks = p < 0.58f || p >= 0.82f,
         )
+        val shape = MoBodies.of(body)
+        val fist = Offset(ropeX(v), shape.shoulderY - 40f + 48f * hand(p, n) - 16f * hoisted)
+        val hauling = MoArm(pose.reachTo(fist, s, shape), bend = 0.4f, inFront = false)
+        return if (s < 0f) pose.copy(leftArm = hauling, rightArm = free) else pose.copy(leftArm = free, rightArm = hauling)
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
