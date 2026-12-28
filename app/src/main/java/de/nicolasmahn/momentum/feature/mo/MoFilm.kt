@@ -98,8 +98,9 @@ internal fun MoFilmed(film: MoFilm, landed: Boolean, onLanded: () -> Unit, modif
                 )
             }
             // A screen without a film on it is empty or black, so a picture stands in front of it whenever none runs.
-            val picture = remember(film, running) { Animatable(1f) }
-            LaunchedEffect(picture) { if (running) picture.animateTo(0f, tween(HandOverMillis)) }
+            val showing = plays && running
+            val picture = remember(film, showing) { Animatable(1f) }
+            LaunchedEffect(picture) { if (showing) picture.animateTo(0f, tween(HandOverMillis)) }
             val stands by remember(picture) { derivedStateOf { picture.value > 0f } }
             if (stands) {
                 val shown = when {

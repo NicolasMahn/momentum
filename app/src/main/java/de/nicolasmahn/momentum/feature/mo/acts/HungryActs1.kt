@@ -84,8 +84,6 @@ import kotlin.math.sin
  * every joke ends on an empty plate.
  */
 
-private fun MoRig.hand(side: Float): Offset = if (side < 0f) leftHand else rightHand
-
 /** The middle of his belly, below his mouth, on whichever body he has. */
 private val MoRig.belly: Offset get() = Offset(mouth.x + 2f, (mouth.y + body.bottom) / 2f + 7f)
 

@@ -82,10 +82,9 @@ internal fun DrawScope.grip(rig: MoRig, at: Offset, side: Float) {
     val arm = rig.arm(side).let { it.copy(reach = it.reach + Offset(side * off.x, off.y)) }
     val light = MoLight.of(rig.body.kind, rig.palette)
     val shape = ArmShape(rig.body, arm, side)
-    val ledge = if (light.foot === light.limb) light.palette.limbLedge else light.foot.edge
     when (arm.hold) {
         MoHold.Pinched -> {
-            withTransform({ translate(LEDGE.x, LEDGE.y) }) { drawPath(shape.thumbInFront(0f, root = 4f), ledge) }
+            withTransform({ translate(LEDGE.x, LEDGE.y) }) { drawPath(shape.thumbInFront(0f, root = 4f), light.mittenLedge) }
             light.foot.draw(this) { inset, colour -> drawPath(shape.thumbInFront(inset, root = 8f), colour) }
         }
         // They come after everything in front of him, and [fingersOver] draws them.
@@ -107,7 +106,7 @@ internal fun DrawScope.fingersOver(body: MoBody, pose: MoPose, light: MoLight) {
     for ((arm, side) in listOf(pose.leftArm to -1f, pose.rightArm to 1f)) {
         if (arm.hold != MoHold.Over) continue
         val at = hand(body, arm, side)
-        solid(light.foot, if (light.foot === light.limb) light.palette.limbLedge else light.foot.edge) { inset ->
+        solid(light.foot, light.mittenLedge) { inset ->
             Path().apply { skinOver(at - Offset(0f, 3f), MITTEN - inset, at + Offset(0f, 9f), FINGERTIPS - inset) }
         }
     }

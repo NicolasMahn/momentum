@@ -618,7 +618,7 @@ private object PosingLikeHisStatue : MoAct("proud_posing_like_his_statue", MoOcc
         else -> Hero.Up
     }
 
-    // Straighter than MoArm.Up and tighter than MoArm.Flex: he stands aside for the statue, so his box
+    // Nearer to him than MoArm.Up and MoArm.Flex: he stands aside for the statue, so his box
     // ends just past the far arm and the column begins just past the near one.
     private fun moArm(hero: Hero): MoArm = when (hero) {
         Hero.Up -> MoArm(Offset(28f, -70f), bend = 0.25f)

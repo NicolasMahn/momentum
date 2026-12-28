@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.feature.mo
 
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.abs
+import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,6 +67,17 @@ class MoFlamesTest {
     }
 
     @Test
+    fun hisFlamesStayInsideEachOther() {
+        val lyingOver = listOf(-1f, -0.5f, -0.35f, 0.35f, 0.5f, 1f).associate { "Calm, over by $it" to MoTempers.Calm.flopped(abs(it), it) }
+        val out = mutableMapOf<String, Float>()
+        for ((name, temper) in tempers + lyingOver) for (kind in MoBodies.Burning) for (frame in 0 until FRAMES step 6) {
+            val fire = MoFlames.here().burn(kind, temper, frame / 60f)
+            for (flame in 1 until fire.count) out.merge("$name $kind, flame $flame", fire.outline(flame).farthestOutOf(fire.outline(flame - 1)), ::maxOf)
+        }
+        assertEquals("", out.filterValues { it > PEEPS_OUT }.entries.joinToString("\n"))
+    }
+
+    @Test
     fun withoutSwingHisTipStandsStill() {
         val still = MoTempers.Calm.copy(swing = 0f)
         val beside = List(FRAMES) { MoFlames.here().burn(MoBodyKind.Tall, still, it / 60f).tip.x }
@@ -87,11 +99,31 @@ class MoFlamesTest {
         return twice / 2f
     }
 
+    /** How far this edge comes out of the edge [around] it at most. */
+    private fun MoOutline.farthestOutOf(around: MoOutline): Float = (0 until spots).maxOf { spot ->
+        val x = edge[MoOutline.SPOT * spot]
+        val y = edge[MoOutline.SPOT * spot + 1]
+        if (around.holds(x, y)) 0f else (0 until around.spots).minOf { hypot(around.edge[MoOutline.SPOT * it] - x, around.edge[MoOutline.SPOT * it + 1] - y) }
+    }
+
+    private fun MoOutline.holds(x: Float, y: Float): Boolean {
+        var inside = false
+        for (line in 0..holes) for (spot in lines[line] until (if (line < holes) lines[line + 1] else spots) - 1) {
+            val at = MoOutline.SPOT * spot
+            val next = at + MoOutline.SPOT
+            if ((edge[at + 1] > y) != (edge[next + 1] > y) && x < edge[at] + (y - edge[at + 1]) / (edge[next + 1] - edge[at + 1]) * (edge[next] - edge[at])) inside = !inside
+        }
+        return inside
+    }
+
     private companion object {
         /** Long enough for every small flame to be born twice. */
         const val FRAMES = 60 * 8
 
         /** In square units, of which he has about 45000: a gap this wide that is there for one frame only is seen as a flash. */
         const val SEEN = 400f
+
+        /** A small flame in a rage is so thin that its edge gets here over the edge around it. */
+        const val PEEPS_OUT = 4f
     }
 }

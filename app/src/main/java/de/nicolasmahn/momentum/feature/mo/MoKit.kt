@@ -118,6 +118,9 @@ internal object MoPalettes {
     /** Dimming: the cold has reached his feet and the band at his base. */
     val Fading = Warm.copy(ledge = MoSlateLedge, feet = MoSlateLedge)
 
+    /** Dimming in his bed, where the band at his base is still warm. */
+    val Bedded = Fading.copy(ledge = Warm.ledge)
+
     /** Anger: his fire pushed from orange into red. */
     val Rage = MoPalette(MoRageOuter, MoRageMiddle, MoRageBelly, MoRageCore, MoRageLedge, MoGloss, MoRageOuter, MoRageLedge, MoRageOuter, MoInk)
 

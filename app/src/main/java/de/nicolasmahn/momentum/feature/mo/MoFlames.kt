@@ -106,6 +106,9 @@ internal class MoFlames private constructor() {
     /** The balls of his outermost tall flame, from its foot to its tip, as x, y and radius. */
     val crest = FloatArray(3 * CREST_BALLS)
 
+    /** The same of the tall flame that was made last, which goes around the next one. */
+    private val around = FloatArray(3 * CREST_BALLS)
+
     /** How much of its length each small flame has room for. */
     private val rooms = FloatArray(PLACES)
 
@@ -141,8 +144,11 @@ internal class MoFlames private constructor() {
             view.add(skin, flame.high.x, flame.high.y, flame.high.z, flame.high.r)
             skin.end()
             crest(skin, flame, temper, time - flame.late, t - flame.late, view)
+            if (index > 0) skin.keepIn(around, flame, flames[index - 1])
+            skin.end()
+            skin.copyChain(1, around)
             if (index == 0) {
-                skin.copyChain(1, crest)
+                around.copyInto(crest)
                 tip = highest()
             }
             for (number in 0 until PLACES) lick(index, flame, number, temper, time - flame.late, view)
@@ -178,6 +184,7 @@ internal class MoFlames private constructor() {
         val skin = skins[index]
         val place = LICKS[number]
         val size = place.size * (temper.tongues - number).coerceIn(0f, 1f)
+        if (size == 0f) return
         val age = t * LIVES + place.first
         val life = floor(age).toInt()
         val s = age - life
@@ -394,6 +401,9 @@ private const val TIP_LIES_IN = 12f
 /** The ball his tip hooks over after. */
 private const val BEND = 9
 
+/** How far inside the tall flame around it the edge of a tall flame stays. */
+private const val LIES_IN = 4f
+
 /** How far a hook goes back towards his head, whatever blows at it. */
 private const val HOOK_GIVES = 8f
 
@@ -465,7 +475,7 @@ private class View(val cos: Float, val sin: Float, val pivot: Float, val reach: 
 /** How fast he trembles, in radians a second: a little over three times. It keeps the time of the clock, so its strength may change at any moment. */
 private const val FLUTTER = 21f
 
-/** His tall flame. It is always there: it swings as a whole, and it is now longer, now shorter. */
+/** Begins his tall flame, for the caller to end. It is always there: it swings as a whole, and it is now longer, now shorter. */
 private fun crest(skin: Skin, flame: MoFlame, temper: MoTemper, t: Float, seconds: Float, view: View) {
     val hang = temper.hang * flame.droops
     var x = -4f - 4f * hang
@@ -490,8 +500,7 @@ private fun crest(skin: Skin, flame: MoFlame, temper: MoTemper, t: Float, second
     var bendY = 0f
     skin.begin(0.45f * flame.crestBroad)
     for (i in 0 until CREST_BALLS) {
-        // The balls lie closer to each other towards his tip, where he bends the most.
-        val u = (i / (CREST_BALLS - 1f)).let { it * (1.4f - 0.4f * it) }
+        val u = crestShare(i / (CREST_BALLS - 1f))
         if (i > 0) {
             val step = (u - before) * long
             before = u
@@ -510,8 +519,13 @@ private fun crest(skin: Skin, flame: MoFlame, temper: MoTemper, t: Float, second
         }
         if (i <= BEND) view.add(skin, x, y, z, r) else view.addHook(skin, bendX, bendY, x - bendX, y - bendY, z, r, hooked)
     }
-    skin.end()
 }
+
+/** How far along his tall flame the ball at [place] of the way through its balls is. They lie closer to each other towards his tip, where he bends the most. */
+private fun crestShare(place: Float): Float = place * (1.4f - 0.4f * place)
+
+/** The place for a [share] of its length: [crestShare] the other way round. */
+private fun crestPlace(share: Float): Float = (1.4f - sqrt(1.96f - 1.6f * share)) / 0.8f
 
 /** Where a small flame stands, in radians from his right side over his back, when in its life it is at first, and its size. */
 private class Lick(degrees: Float, val first: Float, val size: Float) {
@@ -588,6 +602,31 @@ private class Skin {
         aroundR[chains] = reach
         loose[chains] = isLoose
         first[++chains] = balls
+    }
+
+    /**
+     * Keeps [flame], the tall one that was begun last, inside the one [around] it, whose balls these are and whose measures are
+     * [outer]. It burns as it likes, but where that one is at the same height at rest it gets no further from its middle than
+     * its edge. Else it comes out at the inside of every bend.
+     */
+    fun keepIn(around: FloatArray, flame: MoFlame, outer: MoFlame) {
+        for (i in first[chains] until balls) {
+            val up = (flame.crestFoot + crestShare((i - first[chains]) / (CREST_BALLS - 1f)) * flame.crest - outer.crestFoot) / outer.crest
+            if (up <= 0f) continue
+            val at = crestPlace(up) * (CREST_BALLS - 1)
+            val ball = at.toInt().coerceAtMost(CREST_BALLS - 2)
+            fun there(part: Int) = mix(around[3 * ball + part], around[3 * ball + 3 + part], at - ball)
+            val offX = x[i] - there(0)
+            val offY = y[i] - there(1)
+            r[i] = min(r[i], there(2) - LIES_IN)
+            val far = length(offX, offY)
+            val out = far - (there(2) - LIES_IN - r[i])
+            if (out <= 0f) continue
+            // Nearer to his body there is more of him around it than this flame.
+            val back = out / far * ease(up / 0.2f)
+            x[i] -= offX * back
+            y[i] -= offY * back
+        }
     }
 
     /**

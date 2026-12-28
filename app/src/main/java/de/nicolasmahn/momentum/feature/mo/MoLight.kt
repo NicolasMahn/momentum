@@ -121,6 +121,9 @@ internal class MoLight private constructor(kind: MoBodyKind, val palette: MoPale
     val limb = Rounded(lerp(palette.limb, palette.limbLedge, 0.35f), lerp(palette.limb, palette.middle, 0.1f), lerp(palette.limb, palette.middle, 0.2f))
     val foot = if (coldFeet) stone(palette.feet) else limb
 
+    /** The ledge of his mittens over what they lie on. */
+    val mittenLedge = if (coldFeet) foot.edge else palette.limbLedge
+
     /** The edge under his mouth, where the light falls on his lower lip. */
     val lip = palette.core.copy(alpha = 0.6f)
 

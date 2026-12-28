@@ -56,9 +56,6 @@ private const val TUCKED = 22f
 /** How long one sleeping breath takes, shared so the blanket and his chest rise together. */
 internal const val BED_BREATH_SECONDS = 4.2f
 
-/** A Mo who dies down, with his base still warm. */
-private val Bedded = MoPalettes.Fading.copy(ledge = MoPalettes.Warm.ledge)
-
 /**
  * Mo tucked in: slow, low on energy, mittens resting on the blanket's edge. The low body is lifted so
  * his face sits where the tall one's does, which the blanket hides.
@@ -80,7 +77,7 @@ internal fun moInBed(
     fun mitten(side: Float) = MoArm(Offset(reachX, reachY - side * roll), bend = 0.3f, thumb = 0f)
     return moIdle(t, energy = 0.4f).copy(
         // Lifting the low body would show the cold band at his base above the blanket as a smudge.
-        palette = Bedded.takeIf { body == MoBodyKind.Low },
+        palette = MoPalettes.Bedded.takeIf { body == MoBodyKind.Low },
         leftArm = mitten(-1f),
         rightArm = mitten(1f),
         armsInFront = true,

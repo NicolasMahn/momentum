@@ -35,6 +35,7 @@ import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLight
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -244,12 +245,14 @@ private object BedShush : MoAct("sleepy_bed_shush", MoOccasion.Sleepy, intensity
         // Pressed wide under the finger, and back to the width of his resting mouth as it goes.
         val half = 8f + 5f * raised
         limb(rig.mouth + Offset(-half, 2f), rig.mouth + Offset(half, 2f), rig.palette.ink, 5.5f)
-        if (raised <= 0.01f) return
-        // One finger upright across them: that is a shh. It has the colour of his flame, so without
-        // the rim it is a tongue.
-        val tip = rig.leftHand + Offset(0f, -26f) * raised
-        limb(rig.leftHand, tip, rig.palette.limbLedge, 19f)
-        limb(rig.leftHand, tip, rig.palette.limb, 13f)
+        // One finger upright across them: that is a shh. While his hands have the colour of his flame,
+        // it is a tongue without the rim.
+        if (raised > 0.01f) {
+            val tip = rig.leftHand + Offset(0f, -26f) * raised
+            val light = MoLight.of(rig.body.kind, rig.palette)
+            limb(rig.leftHand, tip, light.mittenLedge, 19f)
+            light.foot.draw(this) { inset, colour -> limb(rig.leftHand, tip, colour, 13f - 2f * inset) }
+        }
         grip(rig, rig.leftHand, -1f)
     }
 
