@@ -50,6 +50,7 @@ import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoGait
 import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -70,8 +71,11 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -132,20 +136,22 @@ private object Sleepwalking : MoAct("sleepy_sleepwalking", MoOccasion.Sleepy) {
         val step = wave(phase, 1f)
         val idle = moIdle(t, energy = 0.4f)
         val dir = direction(v)
+        val shape = MoBodies.of(body)
+        val facing = dir * 40f
         // The arm on the side he walks to is held straight out ahead of him, the sleepwalker's arm;
-        // the other hangs out a little from his side, where the pillow dangles clear of his legs.
-        val ahead = MoArm(Offset(41f, -6f + 3f * step), bend = 0.05f)
-        val dragging = MoArm(Offset(18f, HAND_Y - MoBodies.of(body).shoulderY + 2f * step), bend = 0.15f)
+        // the other trails out behind him, where the pillow dangles clear of his legs.
+        val ahead = MoArm(Offset(41f, -6f + 3f * step), bend = 0.05f).stayingPut(shape, dir, facing)
+        val dragging = MoArm(Offset(18f, HAND_Y - shape.shoulderY + 2f * step), bend = 0.3f).stayingPut(shape, -dir, facing)
         return idle.copy(
             leftEye = shutEye,
             rightEye = shutEye,
             mouth = MoMouth.Oh(size = 5f + 1.5f * pulse(t, 2.8f)),
             leftArm = if (dir > 0f) dragging else ahead,
             rightArm = if (dir > 0f) ahead else dragging,
-            armsInFront = true,
             legs = MoGait.Walk.legs(phase, dir),
             hips = MoGait.Walk.hips(phase),
-            facing = dir * 28f,
+            facing = facing,
+            nod = if (body == MoBodyKind.Tall) 8f else 4f,
             tilt = dir * 1.5f + 2.5f * step,
             // The flame trails behind the walk.
             sway = idle.sway - dir * 6f,
@@ -297,8 +303,8 @@ private object UpPastBedtime : MoAct("sleepy_up_past_bedtime", MoOccasion.Sleepy
 }
 
 /**
- * A cat sleeps against his warm base, so he holds very still, one mitten up out of its way, and
- * stifles a yawn behind the other.
+ * A cat sleeps against his warm base and he has eyes for nothing else. He holds very still, one
+ * mitten up out of its way, turns away to stifle a yawn behind the other, and looks round at us: not a sound.
  */
 private object CatOnTheWarmSpot : MoAct("sleepy_cat_on_the_warm_spot", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
     private class Coat(val fur: Color, val shade: Color, val patch: Color?)
@@ -317,22 +323,25 @@ private object CatOnTheWarmSpot : MoAct("sleepy_cat_on_the_warm_spot", MoOccasio
         val p = cycle(t, 8f, offset = 0.25f)
         val yawn = span(p, 0.45f, 0.55f) * (1f - span(p, 0.59f, 0.61f))
         val clamp = span(p, 0.59f, 0.61f) * (1f - span(p, 0.68f, 0.72f))
-        val glance = span(p, 0.80f, 0.85f) * (1f - span(p, 0.90f, 0.95f))
-
-        val lid = mix(0.45f + 0.15f * pulse(t, 5.2f) + 0.2f * yawn, 0.1f, clamp)
-        val eye = MoEye(lidDrop = lid, gaze = mix(Offset(side * 0.8f, 0.9f), Offset.Zero, glance), iris = mix(0.76f, 0.65f, clamp))
-        // The mitten away from the cat does the stifling, a little below his mouth so the yawn shows.
+        val glance = span(p, 0.79f, 0.86f) * (1f - span(p, 0.91f, 0.98f))
         val shape = MoBodies.of(body)
-        val hush = MoArm(Offset(-(shape.shoulderHalf - 26f), shape.mouth.y + 16f - shape.shoulderY), bend = 0.45f, thumb = 0f)
-        val stifling = span(p, 0.42f, 0.50f) * (1f - span(p, 0.70f, 0.78f))
+        val stifling = span(p, 0.40f, 0.50f) * (1f - span(p, 0.70f, 0.78f))
+        val facing = side * mix(mix(35f, 14f, stifling), 12f, glance)
+        val nod = (if (body == MoBodyKind.Tall) mix(18f, 2f, stifling) else 5f) * (1f - glance)
+
+        val lid = mix(0.25f + 0.12f * pulse(t, 5.2f) + 0.35f * yawn, 0.1f, clamp)
+        val eye = MoEye(lidDrop = lid, gaze = mix(Offset(side * 0.5f, 0.9f), Offset.Zero, glance), iris = mix(0.76f, 0.65f, clamp))
+        // The mitten away from the cat does the stifling, a little below his mouth so the yawn shows.
+        val beforeHisMouth = shape.seen(shape.mouth, half = 6f, facing, nod).at + Offset(-side * 22f, 16f)
+        val hush = MoArm(shape.reachTo(beforeHisMouth, -side, facing), bend = 0.45f, thumb = 0f)
         val hand = mix(MoArm.Down, hush, stifling)
         // The other one hangs over the cat if he lets it, so he holds it up, and higher when the yawn nearly got out.
-        val clear = MoArm(Offset(26f, -30f - 6f * clamp), bend = 0.6f)
+        val clear = MoArm(Offset(26f, -30f - 6f * clamp), bend = 0.6f).stayingPut(shape, side, facing)
         val idle = moIdle(t, energy = 0.3f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
-            brows = if (clamp > 0.5f) MoBrows(MoBrowKind.Raised, lift = 2f) else MoBrows(),
+            brows = MoBrows(MoBrowKind.Raised, lift = 5f * clamp),
             mouth = when {
                 clamp > 0.5f -> MoMouth.Flat(width = 12f)
                 yawn > 0.05f -> MoMouth.Yawn(open = 0.35f * yawn)
@@ -340,7 +349,9 @@ private object CatOnTheWarmSpot : MoAct("sleepy_cat_on_the_warm_spot", MoOccasio
             },
             leftArm = if (side < 0f) clear else hand,
             rightArm = if (side < 0f) hand else clear,
-            armsInFront = true,
+            facing = facing,
+            nod = nod,
+            legs = MoLegs(turned = side * 0.3f),
             tilt = -side * 2f,
             squash = idle.squash + 0.03f * yawn,
         )
@@ -594,25 +605,24 @@ private object SleptThroughIt : MoAct("sleepy_slept_through_it", MoOccasion.Slee
             leftEye = shutEye,
             rightEye = shutEye,
             mouth = MoMouth.Smile(width = 12f, depth = 9f),
+            nod = mix(if (body == MoBodyKind.Tall) 10f else 4f, -20f, awake),
             tilt = mix(4f + 1.5f * breath, 1f, awake),
             squash = 0.02f * breath - 0.01f,
             blinks = false,
         )
         if (awake < 0.02f) return asleep
 
+        // Where it went, then back to where it came from, as if there might be another one.
+        val after = v.side(salt = 1) * mix(1f, -1f, span(p, 0.52f, 0.60f))
         // A slit that opens under a lid that stays heavy: he never really wakes up.
-        val eye = MoEye(
-            open = mix(0.1f, 1f, awake),
-            lidDrop = 0.5f,
-            // Where it went, then back to where it came from, as if there might be another one.
-            gaze = Offset(v.side(salt = 1) * mix(0.8f, -0.8f, span(p, 0.54f, 0.59f)), -0.7f),
-        )
+        val eye = MoEye(open = mix(0.1f, 1f, awake), lidDrop = 0.35f, gaze = Offset(0.7f * after, -0.8f))
         val looking = awake > 0.6f
         return asleep.copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (looking) MoBrows(MoBrowKind.Raised, lift = 3f) else MoBrows(),
             mouth = if (looking) MoMouth.Oh(size = 4f) else asleep.mouth,
+            facing = 15f * after * awake,
         )
     }
 

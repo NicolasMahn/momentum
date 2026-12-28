@@ -23,6 +23,7 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.ABOVE_THE_PICTURE
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.MoArm
+import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -40,9 +41,11 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
 import de.nicolasmahn.momentum.feature.mo.toWorld
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -91,9 +94,11 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
             iris = 0.76f - 0.16f * sag,
             lid = -0.3f * sag,
         )
-        val leftPeeks = v.chance(50, salt = 4)
+        // The near one, which he turns towards us.
+        val leftPeeks = h > 0f
         // Far enough out that the bottle stands clear of his own silhouette.
-        val holding = MoArm(Offset(30f, -18f - 4f * squeeze(t, v)), bend = 0.1f)
+        val facing = h * 26f * peek
+        val holding = MoArm(Offset(30f, -18f - 4f * squeeze(t, v)), bend = 0.1f).stayingPut(MoBodies.of(body), h, facing)
         val idle = moIdle(t)
         return idle.copy(
             leftEye = if (leftPeeks) peeking else shut,
@@ -102,6 +107,8 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
             mouth = if (sag > 0.5f) MoMouth.Flat(9f) else MoMouth.Smile(width = 12f, depth = 8f * (1f - 2f * sag)),
             leftArm = if (h < 0f) holding else MoArm.Hip,
             rightArm = if (h < 0f) MoArm.Hip else holding,
+            facing = facing,
+            nod = -12f,
             tilt = -h * 2f * (1f - sag),
             offset = Offset(-h * 18f, 0f),
             squash = idle.squash + 0.015f - 0.03f * sag,
@@ -189,14 +196,15 @@ private object ScentedTrees : MoAct("stinky_scented_trees", MoOccasion.Stinky, i
         val p = cycle(t, ROUND, offset = 0.05f)
         val away = ease((p - 0.45f) / 0.1f) * (1f - ease((p - 0.92f) / 0.08f))
         val droop = ease((p - 0.55f) / 0.07f) * (1f - ease((p - 0.88f) / 0.06f))
-        val gaze = Offset(0.7f * g, -0.9f) * (1f - away) + Offset(-0.9f * g, 0.5f) * away
+        val gaze = Offset(0.5f * g, -0.9f) * (1f - away) + Offset(-0.7f * g, 0.5f) * away
         val idle = moIdle(t, energy = 0.7f)
         return idle.copy(
             leftEye = MoEye(gaze = gaze, lidDrop = 0.35f * droop, lid = -0.2f * droop),
             rightEye = MoEye(gaze = gaze, lidDrop = 0.35f * droop, lid = -0.2f * droop),
             brows = MoBrows(if (droop > 0.5f) MoBrowKind.Worried else MoBrowKind.Raised, lift = 3f * (1f - droop)),
             mouth = if (droop > 0.5f) MoMouth.Flat(10f) else MoMouth.Smile(width = 12f, depth = 8f * (1f - 2f * droop)),
-            // The gaze alone barely reads at thumbnail size, so he leans the little he is allowed to.
+            facing = g * mix(20f, -20f, away),
+            nod = mix(-20f, 6f, away),
             tilt = g * (2.5f - 4f * away),
             squash = idle.squash - 0.015f * droop,
             // His small flames stay low, or they grow over the trees and hang beside them as if they were on a thread too.
