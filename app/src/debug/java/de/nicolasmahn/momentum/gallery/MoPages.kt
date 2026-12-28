@@ -45,13 +45,13 @@ import java.time.LocalDate
 /** Where Mo is tried on a phone, alone on the whole window, so that nothing beside him costs a frame. */
 internal enum class MoPage(val title: String) {
     Acts("Mo · Act by act"),
-    Level("Mo · 7 days reached"),
+    Levels("Mo · Level by level"),
 }
 
 @Composable
 internal fun MoPageScreen(page: MoPage) = when (page) {
     MoPage.Acts -> MoActByAct()
-    MoPage.Level -> MoLevelAgainAndAgain()
+    MoPage.Levels -> MoLevelByLevel()
 }
 
 /** One thing he can be seen as: an act, or a look he has without one. */
@@ -113,13 +113,16 @@ private fun <T> Chips(options: List<T>, selected: T, name: (T) -> String, onSele
     }
 }
 
-/** The moment in the window Home has. Either of its buttons plays it again. */
+/** The moment in the window Home has, with the film of one level after the other. Either of its buttons goes on to the next. */
 @Composable
-private fun MoLevelAgainAndAgain() {
+private fun MoLevelByLevel() {
     var round by rememberSaveable { mutableIntStateOf(0) }
-    val arrival = MoLevelArrival(MoLevel.Spark, reachedOn = LocalDate.parse("2026-11-12"), runStart = LocalDate.parse("2026-11-06"))
+    val level = MoLevel.entries[round % MoLevel.entries.size]
+    val reachedOn = LocalDate.parse("2026-11-12")
     MomentumWindow {
-        key(round) { MoLevelTakeover(arrival, days = MoLevel.Spark.days, onShare = { round++ }, onDone = { round++ }) }
+        key(round) {
+            MoLevelTakeover(MoLevelArrival(level, reachedOn, runStart = reachedOn.minusDays(level.days - 1L)), level.days, onShare = { round++ }, onDone = { round++ })
+        }
     }
 }
 
