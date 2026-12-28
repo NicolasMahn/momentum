@@ -34,10 +34,9 @@ internal suspend fun MoFilm.play(context: Context, surface: Surface, from: Durat
             val format = source.getTrackFormat(0)
             source.selectTrack(0)
             source.seekTo(from.inWholeMicroseconds, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-            decoder = MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME))).apply {
-                configure(format, surface, null, 0)
-                start()
-            }
+            decoder = MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
+            decoder.configure(format, surface, null, 0)
+            decoder.start()
             val reel = MoFilmReel(source, decoder, loopFrom, length = format.getLong(MediaFormat.KEY_DURATION).microseconds)
             var now = Duration.ZERO
             var began: Duration? = null

@@ -462,7 +462,7 @@ internal fun DrawScope.drawPosed(
     val light = MoLight.of(body.kind, palette)
     val turn = pose.facing * FACE_TURN
     val fire = MoFlames.here().burn(body.kind, temper, t, turn, pose.sway, pose.flare) { pose.toWorld(it, body) }
-    fun placed(arm: MoArm, side: Float) = arm.copy(inFront = arm.inFront ?: (pose.armsInFront || comesForward(side, turn)))
+    fun placed(arm: MoArm, side: Float) = arm.copy(inFront = pose.isInFront(arm, side))
     val leftArm = placed(pose.leftArm, side = -1f)
     val rightArm = placed(pose.rightArm, side = 1f)
     val (front, behind) = listOf(leftArm to -1f, rightArm to 1f).partition { (arm) -> arm.inFront == true }
@@ -549,7 +549,7 @@ private const val SEAT_GAP = 3f
 private val EmberAt = Offset(CENTRE, 366f)
 
 /** How far he turns to a side at most, in radians: his far eye is still seen. */
-private const val FACE_TURN = 0.62f
+internal const val FACE_TURN = 0.62f
 
 /** Sitting, he comes down this far, until his body rests on the floor and his feet stick out in front of it. */
 private fun MoPose.seat(body: MoBody) = if (legs.sitting) FEET - SEAT_GAP - body.bottom else 0f

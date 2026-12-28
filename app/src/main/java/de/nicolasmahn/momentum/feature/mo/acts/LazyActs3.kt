@@ -47,6 +47,7 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -405,6 +406,7 @@ private object BalloonSpotter : MoAct("lazy_balloon_spotter", MoOccasion.Lazy, i
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = dumbbellSide(v)
         dumbbell(bar(t, v) + Offset(s * ASIDE, 0f), v.of(DumbbellColours, salt = 4), double = false)
+        grip(rig, s)
     }
 
     override val ownsTheFloor get() = true

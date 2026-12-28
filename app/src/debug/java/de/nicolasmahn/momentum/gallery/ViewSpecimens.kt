@@ -184,7 +184,7 @@ private fun ViewThemed(destination: AppDestination, content: @Composable () -> U
 }
 
 /** The fixture with the demo medication list, which joined rewards three weeks before [today]. */
-internal fun fixtureWithDemoChecklistJoined(today: LocalDate): AppState {
+private fun fixtureWithDemoChecklistJoined(today: LocalDate): AppState {
     val withSecond = fixtureAppState.copy(
         checklists = fixtureAppState.checklists + DemoSecondChecklist,
         checklistDays = fixtureAppState.checklistDays + demoSecondChecklistDays(FixtureTodayKey, 28),
@@ -1469,7 +1469,7 @@ private val eatingSpecimens: List<GallerySpecimen>
     ) + eatingScreenSpecimens
 
 /** Fake view content keeps Home specimens on the real registry-driven launchpad. */
-internal fun homeFixtureViews(
+private fun homeFixtureViews(
     state: AppState,
     mood: de.nicolasmahn.momentum.domain.mo.MoMood,
     visibility: FeatureVisibilitySettings = FeatureVisibilitySettings(disabledFeatures = emptySet()),
@@ -1521,7 +1521,7 @@ internal fun homeFixtureViews(
     }
 }
 
-internal fun fixtureActivityStatus(mood: de.nicolasmahn.momentum.domain.mo.MoMood) =
+private fun fixtureActivityStatus(mood: de.nicolasmahn.momentum.domain.mo.MoMood) =
     de.nicolasmahn.momentum.app.trackerHomeStatus(mood.trackerProgress[de.nicolasmahn.momentum.domain.ActivityTrackerRef])
 
 @Composable

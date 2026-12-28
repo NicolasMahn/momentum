@@ -51,8 +51,8 @@ private const val ELBOW_HANG = 0.5f
 // How far past the middle of his arm the elbow gets on the way to his hand.
 private const val ELBOW_REACHES = 0.2f
 
-/** Whether his arm on this [side] comes round to the viewer once he has turned by [turn] radians. The other one goes behind him. */
-internal fun comesForward(side: Float, turn: Float): Boolean = side * turn < -0.15f
+/** Whether [arm] on his [side] is before him: where the act wants it, and else where his turn brings it. The far one goes behind him. */
+internal fun MoPose.isInFront(arm: MoArm, side: Float): Boolean = arm.inFront ?: (armsInFront || side * facing * FACE_TURN < -0.15f)
 
 /** An arm and its mitten. Over his body, which has its colour, it needs the ledge everything solid in his world has. */
 internal fun DrawScope.arm(body: MoBody, arm: MoArm, side: Float, light: MoLight, overHim: Boolean = false) =
@@ -158,7 +158,8 @@ private class ArmShape(body: MoBody, arm: MoArm, side: Float) {
         val up = -ahead.y
         val to = Offset(-side * abs(up), -1.3f * (1f - abs(up)))
         val across = to - ahead * (to.x * ahead.x + to.y * ahead.y)
-        aside = across / across.getDistance().coerceAtLeast(0.01f)
+        // Where it changes to his other side it goes through his palm and does not jump.
+        aside = across / across.getDistance().coerceAtLeast(0.7f)
         // A hand he flexes with is a fist.
         spread = arm.thumb * (0.55f + 0.45f * ((up + 0.9f) / 1.2f).coerceIn(0f, 1f)) * (1f - 0.8f * corner)
     }

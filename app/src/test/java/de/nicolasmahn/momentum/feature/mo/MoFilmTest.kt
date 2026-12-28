@@ -2,6 +2,9 @@ package de.nicolasmahn.momentum.feature.mo
 
 import android.animation.ValueAnimator
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -47,6 +50,16 @@ class MoFilmTest {
         show(MoLevel.Spark)
 
         picture("mo_film_still").assertIsDisplayed()
+    }
+
+    /** Or the medal would wait for good for a leap that nobody plays, as after animations were turned off in the middle of it. */
+    @Test
+    fun withoutAnimationsHeHasLandedAtOnce() {
+        durationScale(0f)
+        var landed by mutableStateOf(false)
+        compose.setContent { WorkoutTrackerTheme { MoFilmed(checkNotNull(MoLevel.Spark.film), landed, onLanded = { landed = true }) } }
+
+        compose.runOnIdle { assertTrue(landed) }
     }
 
     /** A test has neither a graphics chip nor a decoder, so it is a phone that cannot play the film. */

@@ -188,7 +188,6 @@ internal class MoFlames private constructor() {
         val gone = ease((s - 0.56f) / 0.36f)
         // It sinks into him before it gets thin: a thin end is a spike and no flame.
         val thick = size * flame.lickBroad * (0.45f + 0.55f * grown) * sqrt(1f - gone)
-        if (thick < 0.5f) return
         val side = lean(t - 0.12f, 0.75f)
         val across = 0.12f * luck(number, life, 3)
         // What stands before him or behind him does not melt into his edge, for it is not at it.
@@ -200,7 +199,9 @@ internal class MoFlames private constructor() {
         // However wild he gets, what stands behind him does not grow past his tall flame.
         val high = min(temper.lick, 1f) + max(temper.lick - 1f, 0f) * (1f - behind)
         val long = size * flame.lick * high * (1f + 0.14f * luck(number, life, 1))
+        // The flames inside it come after it and still stand there when it is gone, so its room is found first.
         if (index == 0) rooms[number] = view.room(x, y, z, x + 0.6f * long * sin(side), z + long)
+        if (thick < 0.5f) return
         val step = long * rooms[number] * grown * (1f - 0.9f * gone) / (LICK_BALLS - 1)
         skin.begin(flame.melt * (1f - abs(depth) / BEHIND).coerceIn(0.1f, 1f), number, behind)
         for (i in 0 until LICK_BALLS) {

@@ -340,8 +340,8 @@ private object LodgerInHisTip : MoAct("dumb_lodger_in_his_tip", MoOccasion.Dumb,
             MoBodyKind.Tall -> Triple(Offset(133f, 105f), Offset(139f, 146f), Offset(181f, 184f))
             else -> rig.tipEnd.let { Triple(it, it + Offset(-15f, 9f), it + Offset(4f, 38f)) }
         }
-        // The web rides on the flame, so it leans with it exactly as the outline under it does.
-        val sway = moIdle(t, energy = 0.5f).sway
+        // The web rides on the flame, so it leans with it exactly as the outline under it does. A hook's end has leant already.
+        val sway = if (rig.body.kind == MoBodyKind.Tall) moIdle(t, energy = 0.5f).sway else 0f
         val reach = (rig.body.pivot - rig.body.top).coerceAtLeast(1f)
         val onFlame: (Offset) -> Offset = { point ->
             val height = ((rig.body.pivot - point.y) / reach).coerceIn(0f, 1.2f)

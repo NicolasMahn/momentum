@@ -15,6 +15,7 @@ import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import de.nicolasmahn.momentum.feature.mo.elbow
+import de.nicolasmahn.momentum.feature.mo.isInFront
 import de.nicolasmahn.momentum.feature.mo.likeness
 import java.io.File
 import java.util.Locale
@@ -90,7 +91,7 @@ class MoActPoseAuditTest {
                     val hidden = shape.share(hand, MITTEN)
                     overHim += hidden
                     if (length > REACH) found("long", seed, seconds, length, "$name arm ${arm.describe()}")
-                    if (!(arm.inFront ?: pose.armsInFront)) {
+                    if (!pose.isInFront(arm, side)) {
                         if (hidden >= HIDDEN) found("hidden", seed, seconds, hidden, "$name hand ${arm.describe()}")
                         continue
                     }
@@ -116,7 +117,7 @@ class MoActPoseAuditTest {
                         if (gap < HAIR) found("mouth-eye", seed, seconds, HAIR - gap, "${pose.mouth}")
                     }
                 }
-                val inFront = listOf(pose.leftArm, pose.rightArm).map { it.inFront ?: pose.armsInFront }
+                val inFront = listOf(pose.isInFront(pose.leftArm, -1f), pose.isInFront(pose.rightArm, 1f))
                 // The arm that changed sides is the one that has to be over him for it to show.
                 before?.forEachIndexed { arm, was ->
                     if (was != inFront[arm] && overHim[arm] > 0.15f) {

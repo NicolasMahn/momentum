@@ -81,8 +81,9 @@ internal val MoLevel.film: MoFilm?
  */
 @Composable
 internal fun MoFilmed(film: MoFilm, landed: Boolean, onLanded: () -> Unit, modifier: Modifier = Modifier) {
-    val motion = platformAnimationsEnabled()
-    var plays by remember(film) { mutableStateOf(motion) }
+    var unplayable by remember(film) { mutableStateOf(false) }
+    val plays = platformAnimationsEnabled() && !unplayable
+    LaunchedEffect(plays) { if (!plays) onLanded() }
     var running by remember(film) { mutableStateOf(false) }
     val ground = MaterialTheme.colorScheme.background
     Box(modifier, contentAlignment = Alignment.BottomCenter) {
@@ -93,10 +94,7 @@ internal fun MoFilmed(film: MoFilm, landed: Boolean, onLanded: () -> Unit, modif
                     landed = landed,
                     onRunning = { running = it },
                     onLanded = onLanded,
-                    onUnplayable = {
-                        plays = false
-                        onLanded()
-                    },
+                    onUnplayable = { unplayable = true },
                 )
             }
             // A screen without a film on it is empty or black, so a picture stands in front of it whenever none runs.
