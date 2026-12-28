@@ -61,6 +61,7 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.puffAway
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -218,7 +219,8 @@ private object ArmsTooShort : MoAct("angry_arms_too_short", MoOccasion.Angry, in
         val strain = ease(span(at, 0f, stretchAt - SPRING)) * (1f - ease(span(at, stretchAt - SPRING, stretchAt - SPRING + 0.05f)))
         // Two pulls at each other, each one further, and neither far enough.
         val pull = 12f * sin(PI.toFloat() * span(at, stretchAt + 0.3f, stretchAt + 0.8f)) + 18f * sin(PI.toFloat() * span(at, stretchAt + 0.85f, refoldAt))
-        val stubs = MoArm(Offset(-46f - pull, chin + 6f), bend = 0.45f)
+        // Lower than they are folded, for his face comes down to them.
+        val stubs = MoArm(Offset(-46f - pull, chin + 15f), bend = 0.45f)
 
         val apart = ease(span(at, stretchAt - SPRING, stretchAt - 0.12f))
         val front = ease(span(at, stretchAt, stretchAt + 0.3f))
@@ -230,10 +232,10 @@ private object ArmsTooShort : MoAct("angry_arms_too_short", MoOccasion.Angry, in
             return mix(mix(mix(folded, flung, apart), stubs, front), folded, back).let { it.copy(reach = it.reach + tremble) }
         }
 
-        // From one stub to the other: there is the gap.
+        // Down from one stub to the other: there is the gap.
         val look = front * (1f - back)
-        val searching = 0.7f * sin(2f * PI.toFloat() * span(at, stretchAt + 0.2f, refoldAt))
-        val gaze = mix(Offset(0f, 0.2f), Offset(searching, 0.95f), look)
+        val searching = sin(2f * PI.toFloat() * span(at, stretchAt + 0.2f, refoldAt))
+        val gaze = mix(Offset(0f, 0.2f), Offset(0.6f * searching, 0.9f), look)
         val startled = at >= stretchAt - SPRING && at < stretchAt + 0.1f
         val eye = MoEye(lid = if (startled) 0f else 0.8f, iris = if (startled) 0.5f else 0.6f, gaze = gaze)
         val hunch = v.of(listOf(0.05f, 0.09f), salt = 3) * back * (1f - ease(span(at, refoldAt + 0.3f, refoldAt + REFOLD)))
@@ -251,6 +253,8 @@ private object ArmsTooShort : MoAct("angry_arms_too_short", MoOccasion.Angry, in
             leftArm = arm(-1f),
             rightArm = arm(1f),
             armsInFront = true,
+            facing = 10f * searching * look,
+            nod = (if (body == MoBodyKind.Low) 4f else 8f) * look,
             flare = 4f + 8f * apart * (1f - front),
             squash = idle.squash - hunch,
             shake = tremble.x * 0.5f,
@@ -279,6 +283,8 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
         val c = cycle(t, period)
         val huffed = span(c * period, HUFFS * period, HUFFS * period + 0.35f)
         val lean = ease(span(c, HUFFS, 0.78f)) * (1f - ease(span(c, 0.8f, 1f)))
+        // For the peek his face comes half way back, and the huff throws it round again.
+        val noticing = ease(span(c, 0.44f, 0.52f)) * (1f - ease(span(c, 0.63f, 0.7f)))
         val tilt = away * (9f + 4f * lean)
 
         val peek = if (v.chance(35, salt = 3)) {
@@ -288,7 +294,7 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
         }
         val shut = MoEye(shape = MoEyeShape.Shut)
         val peeking = if (peek > 0.02f) {
-            MoEye(open = 0.4f * peek, lid = 0.6f, gaze = mix(Offset(-away * 0.9f, 0f), Offset(0f, 0.1f), ease(span(c, 0.52f, 0.62f))))
+            MoEye(open = 0.65f * peek, lid = 0.4f, gaze = mix(Offset(-away * 0.9f, 0f), Offset(-away * 0.35f, 0.1f), ease(span(c, 0.52f, 0.62f))))
         } else {
             shut
         }
@@ -307,7 +313,8 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
             // Chin up, and a short sharp dip with the huff.
             squash = idle.squash + 0.025f - 0.05f * sin(PI.toFloat() * huffed),
             tilt = tilt,
-            facing = away * 32f,
+            facing = away * mix(40f, 20f, noticing),
+            nod = mix(-10f, -2f, noticing) - 6f * lean,
             legs = MoLegs(MoLeg(swing = 11f), MoLeg(swing = 11f), turned = away),
             blinks = false,
         )
@@ -316,7 +323,7 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val period = period(v)
         val huff = span(cycle(t, period) * period, HUFFS * period, HUFFS * period + 0.8f)
-        puffAway(rig.mouth + Offset(away(v) * 24f, 2f), rig.mouth + Offset(away(v) * 62f, -22f), huff, size = 12f)
+        puffAway(rig.mouth + Offset(away(v) * 18f, 0f), rig.mouth + Offset(away(v) * 40f, -26f), huff, size = 12f)
     }
 }
 
@@ -328,8 +335,8 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
     private const val LANDS = 0.35f
 
     // They meet low in the middle, so each arm only has half his belly to cross. On a low body that is just over his slate legs, for his hands are slate too.
-    private fun resting(body: MoBody) = MoArm(Offset(-88f, if (body.kind == MoBodyKind.Low) 41f else 46f), bend = 0.3f)
-    private val lift = Offset(34f, -18f)
+    private fun resting(body: MoBody) = MoArm(Offset(-86f, if (body.kind == MoBodyKind.Low) 41f else 50f), bend = 0.3f)
+    private val lift = Offset(40f, -14f)
 
     /** Where the watch sits on the resting arm, the one on [side]: on the forearm, short of its [hand]. */
     private fun wrist(body: MoBody, hand: Offset, side: Float): Offset = mix(elbow(body, resting(body), side), hand, 0.74f)
@@ -385,6 +392,7 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
             leftArm = if (tapper > 0f) resting else tapping,
             rightArm = if (tapper > 0f) tapping else resting,
             armsInFront = true,
+            nod = (if (body == MoBodyKind.Low) 5f else 9f) * (1f - beat.lookingUp),
             flare = 4f,
         )
     }
@@ -407,7 +415,7 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
         // The watch lies on both arms as the kit drew them, and the mitten that taps it belongs on top.
         grip(rig, tapHand, tapper)
         val down = beat(t, v).down
-        for (degrees in listOf(62f, 98f, 134f)) {
+        for (degrees in listOf(92f, 126f, 160f)) {
             val angle = degrees * PI.toFloat() / 180f
             val out = Offset(tapper * cos(angle), -sin(angle))
             limb(watch + out * 23f, watch + out * (25f + 9f * down), MoPropWhite.copy(alpha = down), 5f)
@@ -430,6 +438,9 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
     private const val REACH = 125f
     private const val BELL_BASE = FEET - 76f
     private const val SWING = 40f
+
+    /** How far he stands from the middle, which is the room his face needs before the bell. */
+    private const val ASIDE = 14f
 
     private fun side(v: MoVariant): Float = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -464,7 +475,7 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
             at >= popAt -> 1f - popped
             else -> 0f
         }
-        val puzzled = ease(span(at, slapsEnd + 0.05f, slapsEnd + 0.25f)) * (1f - ease(span(at, popAt + 0.1f, popAt + 0.3f)))
+        val puzzled = ease(span(at, slapsEnd + 0.05f, slapsEnd + 0.3f)) * (1f - ease(span(at, popAt + 0.1f, popAt + 0.35f)))
         return Ringing(hand, plunger, ring, puzzled)
     }
 
@@ -473,25 +484,29 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
         val now = ringing(t, v)
         val shape = MoBodies.of(body)
         val lifted = 1f - now.hand
-        val near = MoArm(
-            Offset(REACH - shape.shoulderHalf + 4f * lifted, PLUNGER_TOP + PRESSED - MITTEN - shape.shoulderY - SWING * lifted),
-            // Straight as it lands: an elbow hanging under the mitten would hit the bell before it does.
-            bend = 0.2f * lifted,
-        )
         val wondering = now.puzzled > 0.5f
         val eye = MoEye(
             lid = if (wondering) 0.3f else 0.9f,
             iris = 0.56f,
-            gaze = mix(Offset(s * 0.3f * now.hand, 0.1f), Offset(s * 0.9f, 0.55f), now.puzzled),
+            gaze = mix(Offset(-s * 0.2f, 0.1f), Offset(s * 0.6f, 0.6f), now.puzzled),
         )
-        // No tilt, hop or shake in this one: his mitten has to meet a bell that stands in the world.
-        return moIdle(t, energy = 1.2f).copy(
+        // At us, for we are the service, until the bell itself is the matter.
+        val turned = moIdle(t, energy = 1.2f).copy(
+            facing = s * mix(14f, 37f, now.puzzled),
+            nod = 12f * now.puzzled,
+            legs = MoLegs(turned = s * 0.3f),
+            offset = Offset(-s * ASIDE, 0f),
+        )
+        val onTheBell = Offset(CENTRE + s * (REACH + 4f * lifted), PLUNGER_TOP + PRESSED - MITTEN - SWING * lifted)
+        // Straight as it lands: an elbow hanging under the mitten would hit the bell before it does.
+        val slapping = MoArm(turned.reachTo(onTheBell, s, shape), bend = 0.2f * lifted)
+        return turned.copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (wondering) MoBrows(MoBrowKind.Raised, skew = 6f) else MoBrows(MoBrowKind.Angry),
             mouth = if (wondering) MoMouth.Flat(width = 10f) else MoMouth.Gritted,
-            leftArm = if (s < 0f) near else MoArm.Hip,
-            rightArm = if (s < 0f) MoArm.Hip else near,
+            leftArm = if (s < 0f) slapping else MoArm.Hip,
+            rightArm = if (s < 0f) MoArm.Hip else slapping,
             flare = 8f,
         )
     }
@@ -515,7 +530,8 @@ private object ServiceBell : MoAct("angry_service_bell", MoOccasion.Angry) {
         chunk(Offset(x, BELL_BASE + 6f), 58f, 8f, MoPropGreyDark, MoPropCharcoal, corner = 4f, drop = 4f)
     }
 
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = angerMark(rig.temple(), 0.8f)
+    // On the temple away from the bell: the other one goes round his edge when he turns to it.
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) = angerMark(rig.temple(-side(v)), 0.8f)
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
         // The ding: ticks flying off both sides of the dome, in front of the arm that would hide them.

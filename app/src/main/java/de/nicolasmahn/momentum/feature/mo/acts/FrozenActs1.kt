@@ -79,9 +79,14 @@ private val AllBodies = MoBodyKind.entries.toSet()
 // For an act that is about his eyes. The Husk's are shut, and he looks at nobody.
 private val EyesOpen = setOf(MoBodyKind.Tall, MoBodyKind.Low, MoBodyKind.Droplet)
 private val frozenBody = MoPose(blinks = false)
-private val frozenDroplet = frozenBody.copy(leftArm = coldHug, rightArm = coldHug, armsInFront = true)
 
-internal fun frozenRest(body: MoBodyKind): MoPose = if (body == MoBodyKind.Droplet) frozenDroplet else frozenBody
+/** How he stands in the ice, [facing] a side. The droplet's shoulders go round with him, and the core he hugs does not. */
+internal fun frozenRest(body: MoBodyKind, facing: Float = 0f): MoPose {
+    val turned = frozenBody.copy(facing = facing)
+    if (body != MoBodyKind.Droplet) return turned
+    fun hug(side: Float) = coldHug.copy(reach = with(MoBodies.Droplet) { reachTo(hand(this, coldHug, side), side, facing) })
+    return turned.copy(leftArm = hug(-1f), rightArm = hug(1f), armsInFront = true)
+}
 
 private val TAU = 2f * PI.toFloat()
 
@@ -301,8 +306,14 @@ private object FrozenDoNotWakeThePup : MoAct("frozen_do_not_wake_the_pup", MoOcc
     private const val BREATH = 3.6f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val look = MoEye(gaze = Offset(v.side() * 0.8f, 0.9f), iris = 0.7f, lidDrop = 0.15f)
-        return frozenRest(body).copy(
+        val look = MoEye(gaze = Offset(v.side() * 0.6f, 0.8f), iris = 0.7f, lidDrop = 0.15f)
+        return frozenRest(body, facing = v.side() * 20f).copy(
+            // The lower his face is, the sooner it is behind the pup, or behind the core he hugs.
+            nod = when (body) {
+                MoBodyKind.Tall -> 18f
+                MoBodyKind.Low -> 12f
+                MoBodyKind.Droplet, MoBodyKind.Husk -> 3f
+            },
             leftEye = look,
             rightEye = look,
             brows = MoBrows(MoBrowKind.Worried, lift = 3f),
@@ -378,13 +389,9 @@ private object FrozenPenguinSled : MoAct("frozen_penguin_sled", MoOccasion.Froze
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = v.side()
-        val rest = frozenRest(body).copy(facing = s * turned(body))
+        val rest = frozenRest(body, facing = s * turned(body))
         return if (body == MoBodyKind.Droplet) {
-            // His shoulders have gone round with him, and the core he hugs has not.
-            fun hug(side: Float) = coldHug.copy(reach = with(MoBodies.Droplet) { reachTo(hand(this, coldHug, side), side, rest.facing) })
             rest.copy(
-                leftArm = hug(-1f),
-                rightArm = hug(1f),
                 leftEye = MoEye(gaze = Offset(s * 0.6f, 0.3f), iris = 0.5f),
                 rightEye = MoEye(gaze = Offset(s * 0.6f, 0.3f), iris = 0.5f),
                 brows = MoBrows(MoBrowKind.Worried, lift = 3f),
@@ -488,8 +495,10 @@ private fun DrawScope.triangle(colour: Color, a: Offset, b: Offset, c: Offset) {
 /** An owl stares him down and loses every round: he cannot blink, and his blank face never moves. */
 private object FrozenStaringContest : MoAct("frozen_staring_contest", MoOccasion.Frozen, EyesOpen, MoIntensity.Mild) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val look = MoEye(gaze = Offset(v.side(), 0.5f))
-        return frozenRest(body).copy(
+        val look = MoEye(gaze = Offset(v.side() * 0.9f, 0.6f))
+        // The smaller he is, the higher the owl stands before him: turned further he would have its ear over an eye.
+        return frozenRest(body, facing = v.side() * if (body == MoBodyKind.Tall) 25f else 17f).copy(
+            nod = if (body == MoBodyKind.Droplet) 0f else 8f,
             leftEye = look,
             rightEye = look,
             brows = MoBrows(MoBrowKind.Flat),
@@ -583,8 +592,9 @@ private object FrozenNorthernLights : MoAct("frozen_northern_lights", MoOccasion
     private val stars = listOf(Offset(0.05f, 0.10f), Offset(0.27f, 0.03f), Offset(0.76f, 0.05f), Offset(0.95f, 0.17f), Offset(0.6f, 0.02f), Offset(0.04f, 0.34f), Offset(0.96f, 0.4f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val look = MoEye(gaze = Offset(v.side(salt = 5) * 0.4f, -1f), iris = 0.82f, scale = 1.05f)
-        return frozenRest(body).copy(
+        val look = MoEye(gaze = Offset(v.side(salt = 5) * 0.3f, -0.8f), iris = 0.82f, scale = 1.05f)
+        return frozenRest(body, facing = v.side(salt = 5) * 12f).copy(
+            nod = if (body == MoBodyKind.Droplet) -14f else -23f,
             leftEye = look,
             rightEye = look,
             brows = MoBrows(MoBrowKind.Raised, lift = 5f),

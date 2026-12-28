@@ -55,10 +55,12 @@ import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.quadTo
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.turnedBy
@@ -80,6 +82,9 @@ private fun radians(degrees: Float) = degrees * PI.toFloat() / 180f
 /** How far he stands from the middle, so that the hand he holds a line with can reach out level and the line hangs clear of his arm. */
 private const val LINE_ASIDE = 18f
 
+/** How far from his own middle that hand is, however he is turned. */
+private const val LINE_OUT = 138f
+
 /** Closes his hand on a line that has just been drawn from the middle of it, with [turns] of the line round his mitten. */
 private fun DrawScope.gripLine(rig: MoRig, side: Float, colour: Color, width: Float, turns: Int) {
     grip(rig, side)
@@ -89,7 +94,7 @@ private fun DrawScope.gripLine(rig: MoRig, side: Float, colour: Color, width: Fl
     }
 }
 
-/** A task with the book motif is open: he walks a pet rock with googly eyes, and a gentle tug makes it do its one trick. */
+/** A task with the book motif is open: he walks a pet rock with googly eyes, a gentle tug makes it do its one trick, and he looks round at us: did we see that? */
 private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, intensity = MoIntensity.Mild) {
     private const val ROCK_OUT = 114f
     private const val COLLAR_UP = 21f
@@ -138,6 +143,9 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
 
     private fun proud(s: Float) = ease((s - 0.45f) / 0.2f) * (1f - ease((s - 1.9f) / 0.4f))
 
+    /** From 0, all eyes for the rock, to 1, a look round at us once it has done its trick. */
+    private fun glance(s: Float) = track(s, 1.95f to 0f, 2.3f to 1f, 3.1f to 1f, 3.45f to 0f)
+
     /** How far the stone is tipped, in degrees. */
     private fun tipped(t: Float, v: MoVariant) = -side(v) * 8f * rock(seconds(t, v))
 
@@ -157,18 +165,25 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
         val out = if (untilTug < STEP) ease(1f - untilTug / STEP) else 1f - ease((s - 0.55f) / STEP)
         val farFoot = MoLeg(lift = 36f * out * (1f - out), swing = 16f * out)
         val away = out * (0.5f + 0.5f * tug(s))
+        val glance = glance(s)
+        val facing = side(v) * mix(32f, 12f, glance)
         // Held out level, so that the lead falls from under his fist and not along his arm.
-        val lead = MoArm(Offset(46f, -12f - 14f * tug(s)), bend = 0f)
+        val shape = MoBodies.of(body)
+        val fist = Offset(CENTRE + side(v) * LINE_OUT, shape.shoulderY - 12f - 14f * tug(s))
+        val lead = MoArm(shape.reachTo(fist, side(v), facing), bend = 0f)
         val smitten = proud(s) >= 0.5f
-        val eye = if (smitten) MoEye(shape = MoEyeShape.Heart) else MoEye(gaze = Offset(side(v) * 0.9f, 0.7f), lidDrop = 0.15f)
+        val eye = if (smitten) MoEye(shape = MoEyeShape.Heart) else MoEye(gaze = Offset(side(v) * 0.6f, 0.7f) * (1f - glance), lidDrop = 0.15f * (1f - glance))
         val idle = moIdle(t, energy = 0.8f)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
+            brows = if (glance > 0.5f) MoBrows(MoBrowKind.Raised, lift = 4f) else MoBrows(),
             mouth = if (smitten) MoMouth.Beam else MoMouth.Smile(),
             leftArm = if (side(v) < 0f) lead else MoArm.Down,
             rightArm = if (side(v) > 0f) lead else MoArm.Down,
-            legs = if (side(v) < 0f) MoLegs(right = farFoot) else MoLegs(left = farFoot),
+            legs = (if (side(v) < 0f) MoLegs(right = farFoot) else MoLegs(left = farFoot)).copy(turned = side(v) * 0.3f),
+            facing = facing,
+            nod = mix(14f, 0f, glance),
             hips = Offset(-side(v) * 12f * away, 0f),
             offset = Offset(-side(v) * LINE_ASIDE, 0f),
             tilt = -side(v) * 4f * away,
@@ -235,8 +250,11 @@ private object YoYoSpell : MoAct("dumb_yo_yo_spell", MoOccasion.Dumb, intensity 
     private fun lean(t: Float) = 3.5f * wave(t - 0.3f, SWING)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
+        // His face goes with the yo-yo, a little late.
+        val facing = side(v) * 28f + 8f * wave(t - 0.15f, SWING)
         // Held out level, so that the string falls from under his fist and not along his arm.
-        val holding = MoArm(Offset(46f, -20f), bend = 0f)
+        val shape = MoBodies.of(body)
+        val holding = MoArm(shape.reachTo(Offset(CENTRE + side(v) * LINE_OUT, shape.shoulderY - 36f), side(v), facing), bend = 0f)
         return moIdle(t, energy = 0.5f).copy(
             leftEye = MoEye(shape = MoEyeShape.Spiral),
             rightEye = MoEye(shape = MoEyeShape.Spiral),
@@ -245,6 +263,9 @@ private object YoYoSpell : MoAct("dumb_yo_yo_spell", MoOccasion.Dumb, intensity 
             rightArm = if (side(v) > 0f) holding else MoArm.Down,
             sway = 7f * wave(t - 0.6f, SWING),
             tilt = lean(t),
+            facing = facing,
+            nod = 10f,
+            legs = MoLegs(turned = side(v) * 0.3f),
             offset = Offset(-side(v) * LINE_ASIDE, 0f),
             blinks = false,
         )
@@ -371,10 +392,11 @@ private object RemoteForTheBook : MoAct("dumb_remote_for_the_book", MoOccasion.D
     private const val PERIOD = 7.2f
     private const val PRESS = 0.6f
     private const val AGAIN = 3.2f
-    private const val ASIDE = 28f
+    private const val ASIDE = 38f
 
-    /** How high he holds the remote: high enough on either body to point down at the book. */
+    /** Where he holds the remote: high enough on either body to point down at the book, and before his face. */
     private const val AIM_FROM = 268f
+    private const val AIM_OUT = 121f
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
@@ -398,19 +420,26 @@ private object RemoteForTheBook : MoAct("dumb_remote_for_the_book", MoOccasion.D
         val ask = asking(sec)
         val shake = shaking(sec)
         val push = press(sec)?.let { sin(it * PI.toFloat()) } ?: 0f
-        val aiming = Offset(28f + 4f * push, AIM_FROM - MoBodies.of(body).shoulderY + 6f * push)
-        val remoteArm = MoArm(aiming + Offset(0f, -10f * shake + 7f * shake * wave(t, 0.17f)), bend = 0.5f)
+        val shape = MoBodies.of(body)
+        // The low one has his eyes hardly above the book, and it is before them once he bends over it.
+        val low = body == MoBodyKind.Low
+        val facing = s * (if (low) 28f else 34f) * (1f - ask)
+        val aiming = Offset(CENTRE + s * (AIM_OUT + 4f * push), AIM_FROM + 6f * push - 10f * shake + 7f * shake * wave(t, 0.17f))
+        val remoteArm = MoArm(shape.reachTo(aiming, s, facing), bend = 0.5f)
         // On the belly flame beside his mouth, where an arm in his own colour still shows.
         val tap = abs(sin((sec - 4.9f) / 1.8f * 3f * PI.toFloat()))
         val chinArm = MoArm(lerp(MoArm.Down.reach, Offset(-56f + 3f * tap, 13f - 7f * tap), ask), bend = 0.1f + 0.5f * ask, inFront = true)
-        val atTheBook = Offset(s * 0.9f, 0.55f)
-        val atTheRemote = Offset(s * 0.95f, -0.25f)
+        val atTheBook = Offset(s * 0.6f, 0.7f)
+        val atTheRemote = Offset(s * 0.7f, -0.2f)
         return moIdle(t, energy = 0.8f).copy(
             // It must be the batteries: he screws up his whole face over it, and then he asks us.
             brows = if (ask > 0.5f) MoBrows(MoBrowKind.Worried, lift = 5f) else MoBrows(MoBrowKind.Flat, skew = 6f),
             mouth = if (ask > 0.5f) MoMouth.Oh(6f) else MoMouth.Pout,
             leftArm = if (s < 0f) remoteArm else chinArm,
             rightArm = if (s < 0f) chinArm else remoteArm,
+            facing = facing,
+            nod = (if (low) 4f else 12f) * (1f - max(shake, ask)),
+            legs = MoLegs(turned = s * 0.3f),
             tilt = s * (3f * (1f - ask) + 1.5f * push),
             offset = Offset(-s * ASIDE, 0f),
         ).eyes(MoEye(gaze = lerp(lerp(atTheBook, atTheRemote, shake), Offset.Zero, ask), scale = 1f + 0.06f * ask, iris = 0.7f + 0.1f * ask))
