@@ -65,6 +65,7 @@ import de.nicolasmahn.momentum.feature.mo.emberGlow
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grip
+import de.nicolasmahn.momentum.feature.mo.hand
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -72,13 +73,16 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
 import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.sign
 import kotlin.math.sin
 
 /*
@@ -93,6 +97,18 @@ private val droplet = setOf(MoBodyKind.Droplet)
  * between them is all the fire he has left.
  */
 internal val coldHug = MoArm(Offset(-58f, 38f), bend = -0.55f, thumb = 0.2f)
+
+/**
+ * This arm on a droplet who is [facing] a side. He holds the core before him and looks past it: his shoulders go round with
+ * his face, and his mitten stays where it is. On the side he looks to, his elbow drops, or that arm lies over his small mouth.
+ */
+internal fun MoArm.stayingPut(side: Float, facing: Float): MoArm = copy(
+    reach = MoBodies.Droplet.reachTo(hand(MoBodies.Droplet, this, side), side, facing),
+    bend = mix(bend, 0.45f, ease(side * facing / 26f)),
+)
+
+/** As far as he nods down to the core he holds. Any further and his mouth goes under it. */
+private const val UNDER_HIS_NOSE = 4f
 
 /** Eyes up at the viewer, the plea of every Cold act. */
 private val atViewer = Offset(0f, -0.7f)
@@ -199,9 +215,9 @@ private object OneSnowflake : MoAct("cold_one_snowflake", MoOccasion.Cold, dropl
 
     private fun flake(f: Float, side: Float, v: MoVariant): Offset {
         val q = ease(f / 0.72f)
-        val q2 = q * q
-        // The eighth power keeps it wide of his eyes until it is below them, then it curls in.
-        val curl = q2 * q2 * q2 * q2
+        val q4 = q * q * q * q
+        // The twelfth power keeps it wide of the eye he turns to it until it is below, then it curls in.
+        val curl = q4 * q4 * q4
         val wobble = v.between(6f, 14f, salt = 4)
         return Offset(
             CENTRE + side * (105f - 91f * curl) + sin(f * 9f) * wobble * (1f - q),
@@ -226,14 +242,25 @@ private object OneSnowflake : MoAct("cold_one_snowflake", MoOccasion.Cold, dropl
         }
         val breath = bump(f, 0.79f, 0.92f)
         val shape = MoBodies.of(body)
+        // His whole face goes down with it, and comes up to the viewer once it has melted. The last bit down has to wait, or
+        // the flake is before his eye.
+        val facing = 0.19f * (at.x - CENTRE) * (1f - look)
+        val nod = ((0.25f * (at.y - shape.eyeY)).coerceIn(-22f, 0f) + UNDER_HIS_NOSE * span(f, 0.66f, 0.74f)) * (1f - look)
         return moIdle(t, energy = 0f).copy(
             leftEye = eye(Offset(shape.leftEyeX, shape.eyeY), cycle(t, 3.4f)),
             rightEye = eye(Offset(shape.rightEyeX, shape.eyeY), cycle(t, 3.4f, offset = 0.5f)),
             brows = MoBrows(MoBrowKind.Worried, lift = 6f * q * (1f - look)),
-            mouth = if (breath > 0.1f) MoMouth.Oh(size = 3f + 2.5f * breath) else MoMouth.Frown(),
-            leftArm = mix(coldHug, tight, hunch),
-            rightArm = mix(coldHug, tight, hunch),
+            mouth = when {
+                breath > 0.1f -> MoMouth.Oh(size = 3f + 2.5f * breath)
+                // He holds his breath over the core while it lands.
+                hunch > 0.2f -> MoMouth.Flat(width = 7f)
+                else -> MoMouth.Frown()
+            },
+            leftArm = mix(coldHug, tight, hunch).stayingPut(-1f, facing),
+            rightArm = mix(coldHug, tight, hunch).stayingPut(1f, facing),
             armsInFront = true,
+            facing = facing,
+            nod = nod,
             squash = -0.04f * hunch,
             tilt = -side * 2f * hunch,
             shake = shiver(t, 1f - 0.6f * hunch),
@@ -323,6 +350,9 @@ private object SneezeScare : MoAct("cold_sneeze_scare", MoOccasion.Cold, droplet
             else -> MoEye(iris = mix(0.5f, 0.76f, calm), scale = mix(1.05f, 1f, calm), gaze = mix(Offset(0f, 0.9f), atViewer, calm))
         }
         val afterSneeze = (s + 0.07f).mod(1f)
+        // The tickle tips his head back, the sneeze throws it round to the side, and then he looks down at his core.
+        val facing = dir * (12f * stretch + 31f * k)
+        val fright = span(s, 0.86f, 0.90f) * (1f - calm)
         return moIdle(t, energy = 0f).copy(
             leftEye = eye.copy(tear = along(afterSneeze, 0f, 0.40f)),
             rightEye = eye.copy(tear = along(afterSneeze, 0.21f, 0.62f)),
@@ -337,15 +367,17 @@ private object SneezeScare : MoAct("cold_sneeze_scare", MoOccasion.Cold, droplet
                 // any larger and it would join the top of the core at its brightest.
                 else -> MoMouth.Oh(size = (4f + 5f * stretch + 5f * k).coerceAtMost(SNEEZE_O))
             },
-            leftArm = arm,
-            rightArm = arm,
+            leftArm = arm.stayingPut(-1f, facing),
+            rightArm = arm.stayingPut(1f, facing),
             armsInFront = true,
+            facing = facing,
+            nod = -20f * stretch - 6f * k + UNDER_HIS_NOSE * fright,
             sway = dir * (24f * k - 14f * stretch),
             flare = 8f * stretch,
             tilt = dir * (9f * k - 6f * stretch),
             squash = 0.06f * stretch - 0.09f * k,
             // He comes up on his toes with the tickle, and the sneeze throws one foot off the floor.
-            legs = MoLegs(left = foot(-1f, dir, stretch, k), right = foot(1f, dir, stretch, k)),
+            legs = MoLegs(left = foot(-1f, dir, stretch, k), right = foot(1f, dir, stretch, k), turned = dir * 0.15f),
             hips = Offset(dir * 6f * k, -5f * stretch),
             shake = shiver(t, 1f - 0.7f * stretch) + wave(t, 0.05f) * 2.5f * k,
         )
@@ -368,13 +400,13 @@ private object SneezeScare : MoAct("cold_sneeze_scare", MoOccasion.Cold, droplet
         if (k <= 0f) return
         // Out to the side and past his arm: straight down it would be a breath to rekindle the core.
         val lips = rig.mouth + Offset(dir * 6f, 4f)
-        val aim = lips + Offset(dir * 185f, -34f)
+        val aim = lips + Offset(dir * 142f, -26f)
         breath(lips, aim, t, k)
         val drops = 6 + v.pick(3, salt = 3)
         for (index in 0 until drops) {
             val flight = cycle(t, 0.36f, offset = index * 0.62f)
             val fan = -78f + 74f * index / (drops - 1)
-            val at = lips + Offset(dir * (34f + 150f * flight), fan * flight + 22f * flight * flight)
+            val at = lips + Offset(dir * (30f + 112f * flight), fan * flight + 22f * flight * flight)
             drop(at, 6f + index % 2 * 2.5f, MoPropWater.copy(alpha = k * ease(flight * 6f) * (1f - flight * flight * flight)))
         }
     }
@@ -407,15 +439,19 @@ private object DreamingOfFire : MoAct("cold_dreaming_of_fire", MoOccasion.Cold, 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val d = d(t)
         val fade = fade(d)
-        val eye = MoEye(gaze = mix(Offset(-0.8f, -0.9f), atViewer, fade), lid = -0.45f, lidDrop = 0.15f * (1f - fade))
+        val eye = MoEye(gaze = mix(Offset(-0.6f, -0.8f), atViewer, fade), lid = -0.45f, lidDrop = 0.15f * (1f - fade))
+        // Up at the dream, and back to the viewer when it thins out.
+        val facing = mix(-27f, 0f, fade)
         return moIdle(t, energy = 0f).copy(
             leftEye = eye.copy(tear = if (d in 0.72f..0.98f) along(d, 0.72f, 0.98f) else null),
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Worried, lift = 2f),
             mouth = MoMouth.Frown(width = 7f + 4f * fade),
-            leftArm = coldHug,
-            rightArm = coldHug,
+            leftArm = coldHug.stayingPut(-1f, facing),
+            rightArm = coldHug.stayingPut(1f, facing),
             armsInFront = true,
+            facing = facing,
+            nod = mix(-24f, 0f, fade),
             squash = -0.03f * pulse(t, 4f),
             tilt = -2f,
             shake = shiver(t, fade),
@@ -475,20 +511,26 @@ private object UnlitCampfire : MoAct("cold_unlit_campfire", MoOccasion.Cold, dro
         // He looks over at the wood and leans in after his mitten, as if it might have caught by now.
         val onLogs = span(g, hold, hold + 0.15f) * (1f - span(g, 0.85f, 1f))
         val eye = MoEye(gaze = mix(atViewer, Offset(side * 0.9f, 0.6f), onLogs), lid = -0.3f)
-        // High enough that the night shows between his mitten and the wood: resting on it, he leans on a stool.
-        val reach = MoArm(Offset(60f + wave(t, 0.13f) * 1.5f, -16f + 4f * onLogs + wave(t, 0.17f)), bend = 0.05f, thumb = 0.2f)
         val farHeel = MoLeg(roll = -16f * onLogs)
+        // His face goes over to the wood with him, and comes back to say that it is still cold.
+        val facing = side * mix(14f, 35f, onLogs)
+        // High enough that the night shows between his mitten and the wood: resting on it, he leans on a stool.
+        val overTheWood = Offset(CENTRE + side * (142f + wave(t, 0.13f) * 1.5f), 318f + 4f * onLogs + wave(t, 0.17f))
+        val warming = MoArm(MoBodies.Droplet.reachTo(overTheWood, side, facing), bend = 0.05f, inFront = false, thumb = 0.2f)
+        val hugging = coldHug.stayingPut(-side, facing)
         return moIdle(t, energy = 0f).copy(
             leftEye = if (side < 0f) eye.copy(tear = cycle(t, 3.2f)) else eye,
             rightEye = if (side > 0f) eye.copy(tear = cycle(t, 3.2f)) else eye,
             brows = MoBrows(MoBrowKind.Worried, lift = 4f * (1f - onLogs)),
             mouth = MoMouth.Frown(),
-            leftArm = if (side < 0f) reach else coldHug,
-            rightArm = if (side > 0f) reach else coldHug,
+            leftArm = if (side < 0f) warming else hugging,
+            rightArm = if (side > 0f) warming else hugging,
             armsInFront = true,
+            facing = facing,
+            nod = 12f * onLogs,
             tilt = side * (3f + 2f * onLogs),
             hips = Offset(side * (3f + 5f * onLogs), 0f),
-            legs = if (side < 0f) MoLegs(right = farHeel) else MoLegs(left = farHeel),
+            legs = (if (side < 0f) MoLegs(right = farHeel) else MoLegs(left = farHeel)).copy(turned = side * 0.3f),
             shake = shiver(t, 1f),
         )
     }
@@ -533,6 +575,9 @@ private object UnlitCampfire : MoAct("cold_unlit_campfire", MoOccasion.Cold, dro
 private object SnailWithALitWindow : MoAct("cold_snail_with_a_lit_window", MoOccasion.Cold, droplet, MoIntensity.Mild) {
     private const val SIZE = 1.6f
 
+    /** How far from the middle of its way the lit window goes behind him. */
+    private const val HIDDEN = 0.12f
+
     // Opens with the snail beside him, before he covers any of it.
     private fun c(t: Float) = cycle(t, 24f, offset = 0.2f)
 
@@ -544,16 +589,20 @@ private object SnailWithALitWindow : MoAct("cold_snail_with_a_lit_window", MoOcc
         val c = c(t)
         val watch = watch(c)
         val across = dir(v) * (2f * c - 1f)
-        val eye = MoEye(gaze = mix(atViewer, Offset(across, 0.9f), watch), lid = -0.3f)
+        // Behind him the light is gone: he looks at the viewer, and finds it again on his other side.
+        val follows = watch * ease((abs(across) - HIDDEN) / 0.08f)
+        val eye = MoEye(gaze = mix(atViewer, Offset(sign(across) * 0.7f, 0.7f), follows), lid = -0.3f)
+        val facing = sign(across) * 25f * follows
         return moIdle(t, energy = 0f).copy(
             leftEye = eye.copy(tear = cycle(t, 3.4f)),
             rightEye = eye.copy(tear = cycle(t, 3.4f, offset = 0.5f)),
-            brows = MoBrows(MoBrowKind.Worried, lift = 3f * watch),
+            brows = MoBrows(MoBrowKind.Worried, lift = 3f * follows),
             mouth = MoMouth.Frown(),
-            leftArm = coldHug,
-            rightArm = coldHug,
+            leftArm = coldHug.stayingPut(-1f, facing),
+            rightArm = coldHug.stayingPut(1f, facing),
             armsInFront = true,
-            tilt = across * 2f * watch,
+            facing = facing,
+            tilt = sign(across) * 2f * follows,
             shake = shiver(t, 1f),
         )
     }

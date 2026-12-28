@@ -79,9 +79,17 @@ private object TokenTower : MoAct("proud_token_tower", MoOccasion.Proud, intensi
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val up = lift(t)
         val hand = Offset(TOWER_X - AT_THE_EDGE, towerTop(v) - 40f * up)
-        val look = Offset(0.8f, 0.35f - 0.3f * up)
+        // Once he has it up, a proud glance: is it not a fine one?
+        val shows = ease((up - 0.8f) / 0.2f)
+        val look = mix(Offset(0.6f, 0.35f - 0.3f * up), Offset.Zero, shows)
         // The token takes him up onto his toes with it.
-        val stance = moIdle(t).copy(legs = onHisToes(up), hips = Offset(-3f * up, -8f * up), offset = Offset(-ASIDE, 0f))
+        val stance = moIdle(t).copy(
+            legs = onHisToes(up).copy(turned = 0.3f),
+            hips = Offset(-3f * up, -8f * up),
+            offset = Offset(-ASIDE, 0f),
+            facing = mix(38f, 14f, shows),
+            nod = 14f * (1f - up),
+        )
         return stance.copy(
             leftEye = MoEye(gaze = look),
             rightEye = MoEye(gaze = look),
