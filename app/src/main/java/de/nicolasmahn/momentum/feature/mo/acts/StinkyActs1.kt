@@ -27,6 +27,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -36,8 +37,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
-import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.shape
@@ -92,8 +92,8 @@ private object BreathCheck : MoAct("stinky_breath_check", MoOccasion.Stinky) {
     /** How far back that foot has come: his body goes first, and it follows. Then he steps up to his mitten again. */
     private fun caught(p: Float, hit: Float) = span(p, hit + 0.01f, hit + 0.01f + STEP) - span(p, RETRY + 0.03f, RETRY + 0.03f + STEP)
 
-    // Level with his mouth, and only as close to it as leaves the breath between them to be seen.
-    private fun cupped(body: MoBody) = MoArm(Offset(66f - body.shoulderHalf, body.mouth.y - body.shoulderY + 12f), bend = 0.7f)
+    // Under his mouth, as low as leaves the cloud room to stand on his mitten without reaching his eye.
+    private fun cupped(body: MoBody) = MoArm(Offset(64f - body.shoulderHalf, body.mouth.y - body.shoulderY + 27f), bend = 0.7f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val p = phase(t)
@@ -144,17 +144,17 @@ private object BreathCheck : MoAct("stinky_breath_check", MoOccasion.Stinky) {
         val hit = hit(v)
         val palm = handOf(rig.body, cupped(rig.body), s)
         val huff = 1f - ease(span(p, HUFF - 0.04f, HUFF + 0.03f))
-        stinkBreath(rig.mouth + Offset(s * 5f, 4f), palm - Offset(s * 6f, 4f), t, spread = 17f, out = ease(span(p, 0f, 0.08f)), strength = huff)
-        // It gathers in his palm and spills over it. Once it has hit him it hangs where it was, clear
-        // of him as he is knocked away from it, and drifts off.
+        val caughtAt = palm + Offset(s * 3f, -19f)
+        stinkBreath(rig.mouth + Offset(s * 5f, 4f), caughtAt, t, spread = 17f, out = ease(span(p, 0f, 0.08f)), strength = huff)
+        // It gathers on his palm and spills over it. Once it has hit him it hangs where it was, under the
+        // arm he snatches out, and drifts off.
         val gone = span(p, hit, hit + 0.2f)
-        val size = v.between(17f, 21f, salt = 2) * ease(span(p, 0.04f, HUFF - 0.04f))
+        val size = v.between(19f, 23f, salt = 2) * ease(span(p, 0.04f, HUFF - 0.04f))
         val pose = pose(t, v, rig.body.kind)
         val checking = moIdle(t).copy(tilt = CHECKING * s)
-        val spilt = palm + Offset(s * (16f + 14f * gone), 2f - 26f * gone)
+        val spilt = caughtAt + Offset(s * 34f * gone, 14f * gone)
+        // It lies on his open hand, so no grip closes over it: what knocks him back has to be seen.
         stinkCloud(pose.fromWorld(checking.toWorld(spilt, rig.body), rig.body), size, t, strength = 1f - ease(gone))
-        // Over the cloud, both while it is cupped and as he snatches it out.
-        grippingMitten(rig, s)
     }
 }
 
@@ -266,9 +266,9 @@ private object WhackAWisp : MoAct("stinky_whack_a_wisp", MoOccasion.Stinky, inte
             // Raised, not worried: nothing is going on here, and he will thank you not to look down.
             brows = MoBrows(MoBrowKind.Raised, lift = 3f + 2f * dart),
             mouth = MoMouth.Smile(width = 21f, depth = 8f),
-            // Elbows tucked in along his sides, which leaves the space under each mitten to the smell.
-            leftArm = MoArm(reach(k, -1f, v), bend = -0.3f),
-            rightArm = MoArm(reach(k, 1f, v), bend = -0.3f),
+            // Elbows tucked in along his sides, which leaves the space under each mitten to the smell. A flat hand has no thumb up.
+            leftArm = MoArm(reach(k, -1f, v), bend = -0.3f, thumb = 0f),
+            rightArm = MoArm(reach(k, 1f, v), bend = -0.3f, thumb = 0f),
             squash = idle.squash - 0.015f * arc(span(u, 0.84f, 1f)),
         )
     }
@@ -315,8 +315,10 @@ private object HeavySigh : MoAct("stinky_heavy_sigh", MoOccasion.Stinky, intensi
         val sigh = arc(span(young, 0f, OUT + 0.06f))
         // His eyes close for the sigh, and under the closed lids they move on to the new lump.
         val gaze = watching(if (young >= 0.06f) young else young + 0.5f, direction(v))
+        // All the way, and early: half shut they are neither tired nor closed.
+        val shut = ease(1.6f * arc(span(young, 0f, OUT + 0.02f)))
         val idle = moIdle(t, energy = 0.6f)
-        return idle.eyes(MoEye(gaze = gaze, lid = -0.3f, open = 1f - 0.92f * arc(span(young, 0f, OUT + 0.02f)))).copy(
+        return idle.eyes(MoEye(gaze = gaze, lid = -0.3f, open = 1f - shut)).copy(
             brows = MoBrows(MoBrowKind.Worried, lift = 2f + 3f * sigh),
             mouth = if (young < OUT) MoMouth.Oh(size = 3f + 5f * arc(span(young, 0f, OUT))) else MoMouth.Frown(width = 10f),
             squash = idle.squash - 0.03f * sigh,
@@ -375,8 +377,8 @@ private object HidingHisSmile : MoAct("stinky_hiding_his_smile", MoOccasion.Stin
     // One over the other and a little apart: two arms that meet at one point below his eyes are a moustache.
     private fun cover(body: MoBody, side: Float, v: MoVariant): MoArm {
         val over = side == upper(v)
-        val hand = body.mouth + Offset(side * 7f, if (over) -2f else 7f)
-        return MoArm(Offset((hand.x - CENTRE) * side - body.shoulderHalf, hand.y - body.shoulderY), bend = if (over) 0.95f else 0.75f)
+        val hand = body.mouth + Offset(side * 16f, if (over) -2f else 7f)
+        return MoArm(Offset((hand.x - CENTRE) * side - body.shoulderHalf, hand.y - body.shoulderY), bend = if (over) 0.75f else 0.55f)
     }
 
     /** 1 while the mittens are up at his mouth, 0 while they hang. */
@@ -405,7 +407,7 @@ private object HidingHisSmile : MoAct("stinky_hiding_his_smile", MoOccasion.Stin
             trying < 0.75f -> ease(span(trying, 0.12f, 0.75f)).let { MoMouth.Smile(width = mix(12f, 20f, it), depth = mix(6f, 13f, it)) }
             else -> MoMouth.Grin(open = 0.45f, tongue = false)
         }
-        fun covering(arm: Float) = mix(MoArm.Down, cover(figure, arm, v), up).copy(warm = up)
+        fun covering(arm: Float) = mix(MoArm.Down, cover(figure, arm, v), up)
         return idle.eyes(MoEye(gaze = gaze, iris = if (caught) 0.5f else 0.62f)).copy(
             brows = when {
                 caught -> MoBrows(MoBrowKind.Worried, lift = 6f)
@@ -449,11 +451,8 @@ private object HidingHisSmile : MoAct("stinky_hiding_his_smile", MoOccasion.Stin
             strength = leaking * (1f - ease(span(seep, 0.6f, 0.96f))),
         )
         if (up > 0f) {
-            grippingMitten(rig, -h, warm = up)
-            // The edge under the upper one keeps the two from being one lump.
-            val upper = if (h < 0f) rig.leftHand else rig.rightHand
-            drawCircle(rig.palette.limbLedge, 12.5f, upper + Offset(0f, 3.5f * up))
-            mitten(rig, upper, h, warm = up)
+            grip(rig, -h)
+            grip(rig, h)
         }
     }
 }
@@ -491,7 +490,8 @@ private object PegWithNoNose : MoAct("stinky_peg_with_no_nose", MoOccasion.Stink
 
     private fun arm(body: MoBody, p: Float, c: Float): MoArm {
         val dip = 6f * arc(span(p, CAUGHT, CAUGHT + 0.07f))
-        return mix(waiting(body), clipping(body, c), up(p)).let { it.copy(reach = it.reach + Offset(0f, dip)) }
+        val hold = if (p < CAUGHT) MoHold.Around else MoHold.Pinched
+        return mix(waiting(body), clipping(body, c), up(p)).let { it.copy(reach = it.reach + Offset(0f, dip), hold = hold) }
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
@@ -551,7 +551,7 @@ private object PegWithNoNose : MoAct("stinky_peg_with_no_nose", MoOccasion.Stink
             else -> home to 0f
         }
         withTransform({ rotate(turn, at) }) { peg(at, colours.first, colours.second) }
-        if (p >= CAUGHT) grippingMitten(rig, c)
+        if (p >= CAUGHT) grip(rig, c)
     }
 
     /** A clothes peg, jaws down: they meet below its round spring, and above it the handles spread. */

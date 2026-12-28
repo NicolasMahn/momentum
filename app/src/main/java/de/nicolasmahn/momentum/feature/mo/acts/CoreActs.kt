@@ -33,11 +33,13 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
+import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -55,6 +57,7 @@ import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
 import de.nicolasmahn.momentum.feature.mo.sparkle
@@ -113,7 +116,7 @@ private object Tantrum : MoAct("angry_tantrum", MoOccasion.Angry, intensity = Mo
         for (index in 0..2) {
             val rise = cycle(t, 1.3f, offset = index * 0.33f)
             val at = rig.tip + Offset((index - 1) * 44f, 20f - rise * 78f)
-            flameTongue(at, 6f * (1f - rise * 0.6f), MoRageMiddle.copy(alpha = 1f - rise), MoRageBelly.copy(alpha = 1f - rise))
+            flameTongue(at, 8f * (1f - rise), MoRageMiddle, MoRageBelly)
         }
     }
 
@@ -154,7 +157,7 @@ private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy)
             val from = if (returning) rig.rightHand else rig.leftHand
             val to = if (returning) rig.leftHand else rig.rightHand
             val base = from + (to - from) * flight
-            val crest = rig.tip.y - if (returning) 22f else 55f
+            val crest = rig.tip.y - if (returning) 16f else 43f
             val arc = 4f * flight * (1f - flight)
             val at = Offset(base.x, base.y - 8f - (base.y - crest) * arc)
             // Bigger than the ones that hang about a happy Mo, with a hot core: these are things he throws.
@@ -178,7 +181,7 @@ private object EmptyBowl : MoAct("hungry_empty_bowl", MoOccasion.Hungry, intensi
         brows = MoBrows(MoBrowKind.Worried),
         mouth = MoMouth.Drool,
         leftArm = MoArm(Offset(-6f, 27f), bend = 0.2f),
-        rightArm = MoArm(Offset(-46f, 22f), bend = 0.4f),
+        rightArm = MoArm(Offset(-46f, 22f), bend = 0.4f, thumb = 0.2f),
         armsInFront = true,
         tilt = -3f,
     )
@@ -201,7 +204,7 @@ private object FollowingAFly : MoAct("dumb_following_a_fly", MoOccasion.Dumb, in
     private fun angle(t: Float, v: MoVariant) = t * 2.1f + if (v.chance(50)) PI.toFloat() else 0f
 
     private fun fly(angle: Float, tip: Offset): Offset {
-        return tip + Offset(cos(angle) * 58f, -44f + sin(angle * 2f) * 18f)
+        return tip + Offset(cos(angle) * 58f, -36f + sin(angle * 2f) * 16f)
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
@@ -237,7 +240,7 @@ private object FollowingAFly : MoAct("dumb_following_a_fly", MoOccasion.Dumb, in
 private object KnockingKnees : MoAct("scared_knocking_knees", MoOccasion.Scared, intensity = MoIntensity.Strong) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val knock = wave(t, 0.34f)
-        val cheek = MoArm(Offset(-32f, 4f), bend = 0.45f)
+        val cheek = MoArm(Offset(-32f, 4f), bend = 0.45f, thumb = 0f)
         val gaze = Offset(if (v.chance(50)) 0.65f else -0.65f, -0.4f)
         return moIdle(t, energy = 0.5f).copy(
             palette = MoPalettes.Pale,
@@ -320,12 +323,21 @@ private object SnoreBubble : MoAct("sleepy_snore_bubble", MoOccasion.Sleepy) {
  * The pattern for every act in bed: [bedBehind], [moInBed], then [bedBlanket] in front.
  */
 private object TuckedIn : MoAct("sleepy_bed_tucked_in", MoOccasion.Sleepy, intensity = MoIntensity.Strong) {
-    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = moInBed(t, body, tilt = if (v.chance(50)) 4f else -4f).copy(
-        leftEye = MoEye(shape = MoEyeShape.Shut),
-        rightEye = MoEye(shape = MoEyeShape.Shut),
-        mouth = MoMouth.Smile(width = 9f, depth = 6f),
-        blinks = false,
-    )
+    /** Where his fingers hang over the hem of the blanket, which rises with his breath. */
+    private fun atTheHem(t: Float, side: Float) = Offset(CENTRE + side * 60f, BED_LINE - 3f * pulse(t, BED_BREATH_SECONDS) - 3f)
+
+    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
+        val inBed = moInBed(t, body, tilt = if (v.chance(50)) 4f else -4f)
+        fun holding(side: Float) = MoArm(inBed.reachTo(atTheHem(t, side), side, MoBodies.of(body)), bend = 0.3f, hold = MoHold.Over)
+        return inBed.copy(
+            leftEye = MoEye(shape = MoEyeShape.Shut),
+            rightEye = MoEye(shape = MoEyeShape.Shut),
+            mouth = MoMouth.Smile(width = 9f, depth = 6f),
+            leftArm = holding(-1f),
+            rightArm = holding(1f),
+            blinks = false,
+        )
+    }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val side = if (v.chance(50, salt = 1)) 1f else -1f
@@ -337,7 +349,9 @@ private object TuckedIn : MoAct("sleepy_bed_tucked_in", MoOccasion.Sleepy, inten
         bedBehind()
     }
 
-    override fun DrawScope.foreground(t: Float, v: MoVariant) = bedBlanket(t, v)
+    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+        bedBlanket(t, v)
+    }
 
     override val ownsTheFloor get() = true
     override val sparkles get() = false
@@ -382,14 +396,14 @@ private object HuggingTheCore : MoAct("cold_hugging_the_core", MoOccasion.Cold, 
         rightEye = MoEye(gaze = Offset(0f, -0.7f), tear = cycle(t, 3.4f, offset = 0.5f)),
         brows = MoBrows(MoBrowKind.Worried),
         mouth = MoMouth.Frown(),
-        leftArm = MoArm(Offset(-62f, 38f), bend = -0.55f),
-        rightArm = MoArm(Offset(-62f, 38f), bend = -0.55f),
+        leftArm = coldHug,
+        rightArm = coldHug,
         armsInFront = true,
         shake = wave(t, 0.11f) * 1.6f,
     )
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        smoke(rig.tip + Offset(34f, 8f), cycle(t, v.between(3.2f, 4.4f)))
+        smoke(rig.tip + Offset(28f, 8f), cycle(t, v.between(3.2f, 4.4f)))
     }
 }
 
@@ -498,7 +512,7 @@ private object Triumph : MoAct("proud_triumph", MoOccasion.Proud, intensity = Mo
         for (index in 0..5) {
             val out = cycle(t - LANDED * LEAP, 2f * LEAP, offset = index % 2 / 2f)
             val angle = PI.toFloat() * (index + 0.5f) / 6f
-            sparkle(rig.tip + Offset(cos(angle) * (50f + out * 80f), 60f - sin(angle) * (52f + out * 36f)), 18f * (1f - out * out), ease(out * 12f), colour)
+            sparkle(rig.tip + Offset(cos(angle) * (50f + out * 64f), 60f - sin(angle) * (52f + out * 36f)), 18f * (1f - out * out), ease(out * 12f), colour)
         }
     }
 
@@ -511,8 +525,8 @@ private object TearsOfJoy : MoAct("happy_tears_of_joy", MoOccasion.Happy, intens
         leftEye = MoEye(shape = MoEyeShape.Happy, tear = cycle(t, 1.9f)),
         rightEye = MoEye(shape = MoEyeShape.Happy, tear = cycle(t, 1.9f, offset = 0.5f)),
         mouth = MoMouth.Grin(open = 0.6f + 0.3f * pulse(t, 0.9f)),
-        leftArm = MoArm(Offset(-58f, 30f), bend = -0.5f),
-        rightArm = MoArm(Offset(-58f, 30f), bend = -0.5f),
+        leftArm = MoArm(Offset(-58f, 30f), bend = -0.5f, thumb = 0.2f),
+        rightArm = MoArm(Offset(-58f, 30f), bend = -0.5f, thumb = 0.2f),
         armsInFront = true,
         tilt = (if (v.chance(50)) 3f else -3f) + 2f * wave(t, 1.8f),
         squash = 0.02f * pulse(t, 0.9f),

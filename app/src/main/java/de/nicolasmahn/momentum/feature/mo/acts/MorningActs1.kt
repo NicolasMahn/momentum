@@ -49,6 +49,7 @@ import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.breathOverHisFace
@@ -58,7 +59,8 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.flopped
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -119,14 +121,14 @@ private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, int
         val side = side(v, body)
         val f = flop(p, v)
         val blowing = blowing(p, v)
-        val low = body == MoBodyKind.Low
         val idle = moIdle(t, energy = 0.5f)
         val eye = MoEye(lidDrop = mix(0f, 0.4f, f.coerceIn(0f, 1f)), gaze = Offset(side * 0.6f * f, -0.9f))
         val carrying = MoArm(Offset(8f, 24f), bend = 0.2f)
         return idle.copy(
             // Far enough over, and pressed down, that the tip plainly lies flat.
-            sway = idle.sway * (1f - f) + side * (if (low) 66f else 94f) * f,
-            flare = mix(16f, if (low) -34f else -40f, f),
+            temper = MoTempers.Drowsy.flopped(f, side),
+            sway = idle.sway * (1f - f) + 26f * side * f,
+            flare = mix(if (body == MoBodyKind.Low) 30f else 16f, -16f, f),
             squash = idle.squash + 0.03f * blowing,
             tilt = side * -2f * f,
             leftEye = eye,
@@ -148,7 +150,7 @@ private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, int
         val p = phase(t)
         val side = side(v, rig.body.kind)
         danglingPillow(if (side > 0f) rig.leftHand else rig.rightHand, -side, t, v)
-        grippingMitten(rig, -side)
+        grip(rig, -side)
 
         val lips = rig.mouth + Offset(0f, 4f)
         // Up between his eyes to the root of the flat tip: aimed at its end, the breath would cross an eye.
@@ -224,7 +226,8 @@ private object OneEyeAtATime : MoAct("morning_one_eye_at_a_time", MoOccasion.Mor
         val lifted = span(h, 0.16f, 0.26f) * (1f - span(h, SWAP + 0.03f, SWAP + 0.12f))
         val tap = tap(h, v)
         // The mitten lands right under the outer corner of the shut eye, never on it.
-        val tapping = mix(MoArm.Down, MoArm(Offset(-13f - 11f * tap, -16f - 8f * tap), bend = 0.5f), lifted).copy(warm = lifted)
+        val b = MoBodies.of(body)
+        val tapping = mix(MoArm.Down, MoArm(Offset(-18f - 9f * tap, b.eyeY + 42f - 8f * tap - b.shoulderY), bend = 0.5f, thumb = 0f), lifted)
 
         val openIsRight = if (h < SWAP) awake > 0f else awake < 0f
         return moIdle(t, energy = 0.6f).copy(
@@ -256,7 +259,7 @@ private object OneEyeAtATime : MoAct("morning_one_eye_at_a_time", MoOccasion.Mor
         if (landed < 0.3f) return
         // Two short strokes at each landing: a mitten that only lies there is a toothache.
         val hand = if (side < 0f) rig.leftHand else rig.rightHand
-        for (angle in listOf(-0.15f, -0.85f)) {
+        for (angle in listOf(-0.85f, -1.5f)) {
             val out = Offset(side * cos(angle), sin(angle))
             limb(hand + out * 19f, hand + out * (19f + 10f * landed), MoPropWhite, 4f)
         }
@@ -297,9 +300,9 @@ private object Snooze : MoAct("morning_snooze", MoOccasion.Morning) {
         // 0 hangs at his side, 1 lies on the clock; halfway it hovers above it, at both ends of the loop.
         val down = if (patsTwice(v)) 0.5f + 0.5f * span(p, 0f, 0.125f) - 0.3f * bell((p - 0.165f) / 0.035f) else 0.5f + 0.5f * span(p, 0f, PAT)
         val k = if (p < 0.27f) down else max(1f - span(p, 0.27f, 0.37f), 0.5f * span(p, again, 1f))
-        val onClock = Offset(38f, 314f + 9f * press - MoBodies.of(body).shoulderY)
+        val onClock = Offset(38f, 318f + 9f * press - MoBodies.of(body).shoulderY)
         val hand = lerp(Offset(-4f, 35f), onClock, k) + Offset(14f, -40f) * sin(k * PI.toFloat())
-        val patting = MoArm(hand, bend = mix(0.1f, 0.35f, k))
+        val patting = MoArm(hand, bend = 0.1f, thumb = 1f - k)
 
         val bliss = span(p, 0.30f, 0.40f) * (1f - span(p, again - 0.14f, again - 0.04f))
         val peeking = p >= again - 0.10f && p < again
@@ -396,7 +399,7 @@ private object CatchingYawn : MoAct("morning_catching_yawn", MoOccasion.Morning)
         val y = yawn(p)
         val coming = span(p, 0.70f, 0.84f)
         val idle = moIdle(t, energy = 0.6f)
-        val stretch = mix(MoArm(Offset(-2f, 35f), bend = 0.1f), MoArm(Offset(30f + wave(t, 0.5f) * 3f, -62f), bend = 0.3f), y)
+        val stretch = mix(MoArm(Offset(-2f, 35f), bend = 0.1f), MoArm(Offset(30f + wave(t, 0.5f) * 3f, -72f), bend = 0.08f, thumb = 0.5f), y)
         val eye = if (y > 0.5f) MoEye(shape = MoEyeShape.Shut) else MoEye(lidDrop = mix(0.5f, 0.3f, coming), gaze = Offset(s * 0.9f, 0.7f))
         return idle.copy(
             leftEye = eye,

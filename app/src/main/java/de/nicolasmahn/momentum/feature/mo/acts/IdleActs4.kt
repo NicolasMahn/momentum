@@ -46,6 +46,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -59,7 +60,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
-import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -153,8 +154,8 @@ private object SnowGlobe : MoAct("idle_snow_globe", MoOccasion.Idle, TallOnly, M
         curve(g + Offset(-22f, -7f), g + Offset(-20f, -20f), g + Offset(-8f, -23f), MoPropWhite, 3.5f)
         // A pedestal as wide as his mittens are apart, so the silhouette reads as a globe on a stand.
         chunk(g + Offset(0f, 30f), 70f, 18f, base.first, base.second, corner = 8f)
-        mitten(rig, rig.leftHand, -1f)
-        mitten(rig, rig.rightHand, 1f)
+        grip(rig, rig.leftHand, -1f)
+        grip(rig, rig.rightHand, 1f)
     }
 
     private fun DrawScope.inside(g: Offset, what: Int) {
@@ -250,9 +251,9 @@ private object MagnifyingGlass : MoAct("idle_magnifying_glass", MoOccasion.Idle,
         val length = reach.getDistance()
         val along = if (length > 1f) reach / length else Offset(0f, 1f)
 
-        limb(c + along * (LENS + 4f), hand + along * 12f, MoPropWood, 11f)
+        limb(c + along * (LENS + 4f), hand + along * 20f, MoPropWood, 11f)
         limb(c + along * (LENS + 3f), c + along * (LENS + 11f), frame, 14f)
-        mitten(rig, hand, s)
+        grip(rig, hand, s)
         // Barely tinted: the eye behind it has to stay his own crisp brown.
         drawCircle(MoPropGlass.copy(alpha = 0.14f), LENS, c)
         drawCircle(frame, LENS, c, style = Stroke(8f))
@@ -367,7 +368,7 @@ private object EndlessHankies : MoAct("idle_endless_hankies", MoOccasion.Idle, T
         val back = if (beat.shrug == 0f && beat.tug < tugs) ((beat.local - PULL) / (TUG - PULL)).coerceIn(0f, 1f) else 0f
         val swept = mix(pull(fist, p, beat.pulled), pull(fist, p, 0f), ease(back)) + Offset(0f, 14f * sin(back * PI.toFloat()))
         val hand = mix(swept, shoulder + Offset(p * 40f, -12f), beat.shrug)
-        val pulling = MoArm(Offset((hand.x - shoulder.x) * p, hand.y - shoulder.y), bend = mix(0.3f, 0.6f, beat.shrug))
+        val pulling = MoArm(Offset((hand.x - shoulder.x) * p, hand.y - shoulder.y), bend = 0.6f, hold = MoHold.Pinched)
 
         val q = beat.surprise
         val heave = if (beat.shrug == 0f && beat.local < PULL) sin(beat.local / PULL * PI.toFloat()) else 0f
@@ -419,8 +420,8 @@ private object EndlessHankies : MoAct("idle_endless_hankies", MoOccasion.Idle, T
             val along = (slot + PER_TUG * beat.pulled) * SPACING
             if (along > 6f && along < lengths.last()) knot(at(along), at(along + 4f) - at(along - 4f), colours[Math.floorMod(slot, PER_TUG)])
         }
-        mitten(rig, rig.leftHand, -1f)
-        mitten(rig, rig.rightHand, 1f)
+        grip(rig, rig.leftHand, -1f)
+        grip(rig, rig.rightHand, 1f)
     }
 
     /** A square of cloth held by two opposite corners: the upper one is drawn up, the lower one hangs. */
@@ -720,6 +721,8 @@ private object CarefulWithTheBalloon : MoAct("idle_careful_with_the_balloon", Mo
                 balloon(centre, size, kind, colours[(first + index * 2) % colours.size])
             }
         }
+        curve(hand, above(s * 5f, 13f), above(s * (7f + wave(t, 2.3f)), 28f), MoPropWhite, 2.5f)
+        grip(rig, s)
     }
 
     private fun DrawScope.balloon(c: Offset, size: Float, kind: Int, colour: Color) {

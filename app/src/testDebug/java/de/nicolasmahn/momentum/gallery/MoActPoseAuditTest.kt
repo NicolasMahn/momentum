@@ -15,9 +15,9 @@ import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import de.nicolasmahn.momentum.feature.mo.elbow
+import de.nicolasmahn.momentum.feature.mo.likeness
 import java.io.File
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -136,7 +136,7 @@ class MoActPoseAuditTest {
                 val height = ((body.pivot - point.y) / (body.pivot - body.top)).coerceIn(0f, 1.2f)
                 Offset(point.x + pose.sway * height * height, point.y - pose.flare * height * height)
             }
-            setPath(body.outer.toPath(flame).asAndroidPath(), Region(-400, -400, 800, 800))
+            setPath(body.kind.likeness(put = flame).asAndroidPath(), Region(-400, -400, 800, 800))
         }
 
         /** How much of a disc lies over the body, from 0 to 1. */

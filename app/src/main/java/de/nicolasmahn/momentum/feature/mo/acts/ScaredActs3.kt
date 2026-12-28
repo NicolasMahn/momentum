@@ -25,10 +25,12 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
+import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -38,6 +40,7 @@ import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.flameTongue
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -70,9 +73,9 @@ private object TheCandleStub : MoAct("scared_the_candle_stub", MoOccasion.Scared
         val fright = fright(t, v)
         val s = side(v)
         // He holds it out at arm's length, clear of his own face, and lifts it a little when it gutters.
-        val holding = MoArm(Offset(40f, 14f - 3f * fright), bend = 0.25f)
+        val holding = MoArm(Offset(40f, 9f - 3f * fright), bend = 0.45f, hold = MoHold.Pinched)
         // The candle is too far off to shelter with the other mitten, so that one goes to his cheek.
-        val free = MoArm.Cheek.copy(warm = 1f)
+        val free = MoArm.Cheek
         val eye = MoEye(iris = 0.6f - 0.14f * fright, scale = 1f + 0.07f * fright, gaze = Offset(s * 0.85f, -0.15f))
         return moIdle(t, energy = 0.6f).copy(
             leftEye = eye,
@@ -93,7 +96,7 @@ private object TheCandleStub : MoAct("scared_the_candle_stub", MoOccasion.Scared
         val hand = if (s < 0f) rig.leftHand else rig.rightHand
         val (wax, waxLedge) = v.of(waxes, salt = 1)
         // The candle stands on the mitten rather than over it, so the hand still shows under the saucer.
-        val saucer = hand + Offset(0f, -11f)
+        val saucer = hand + Offset(s * 4f, -12f)
         chunk(saucer, width = 44f, height = 10f, MoPropGold, MoPropGoldDark, corner = 5f, drop = 5f)
         val stub = saucer + Offset(0f, -17f)
         chunk(stub, width = 30f, height = 24f, wax, waxLedge, corner = 9f, drop = 4f)
@@ -103,6 +106,7 @@ private object TheCandleStub : MoAct("scared_the_candle_stub", MoOccasion.Scared
         val size = 11f * (1f - v.between(0.6f, 0.8f, salt = 3) * dip(t, v)) * (1f + 0.06f * wave(t, 0.09f))
         // His own colours, so the little flame is plainly the same fire as his, only nearly out.
         flameTongue(wickTop + Offset(2f * wave(t, 0.5f), 1f), size, MoFlameOuter, MoFlameBelly)
+        grip(rig, s)
     }
 }
 
@@ -119,8 +123,9 @@ private object TheLastOfTheIce : MoAct("scared_the_last_of_the_ice", MoOccasion.
         val eye = MoEye(iris = 0.6f - 0.08f * lift, gaze = Offset(s * 0.9f, 0.9f), lid = -0.25f)
         // Toes up, away from the water.
         val nearLeg = MoLeg(lift = 20f * lift, swing = -10f * lift, roll = 20f * lift)
-        val nearArm = MoArm(Offset(-34f, 4f - 10f * lift), bend = 0.5f, warm = 1f)
-        val farArm = MoArm(Offset(-40f, 20f), bend = 0.4f)
+        val b = MoBodies.of(body)
+        val nearArm = MoArm(Offset(-34f, b.eyeY + 52f - 8f * lift - b.shoulderY), bend = 0.5f, thumb = 0f)
+        val farArm = MoArm(Offset(-40f, 20f), bend = 0.4f, thumb = 0f)
         return moIdle(t, energy = 0.6f).copy(
             leftEye = eye,
             rightEye = eye,

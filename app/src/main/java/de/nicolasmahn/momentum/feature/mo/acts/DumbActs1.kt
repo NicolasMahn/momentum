@@ -46,11 +46,13 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
@@ -58,7 +60,9 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.flopped
+import de.nicolasmahn.momentum.feature.mo.fromWorld
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -115,7 +119,7 @@ private object BookWrongWayUp : MoAct("dumb_book_wrong_way_up", MoOccasion.Dumb,
         val crawl = 0.7f * wave(t + 0.6f, 2.3f)
         val idle = moIdle(t, energy = 0.7f)
         // Held wide, so the book is big enough for the picture on it to be read at a glance.
-        val hold = MoArm(Offset(-12f, 34f), bend = 0.3f)
+        val hold = MoArm(Offset(-12f, 34f), bend = 0.3f, hold = MoHold.Pinched)
         return idle.copy(
             leftEye = MoEye(gaze = Offset(-crawl, 0.9f), iris = 0.66f),
             rightEye = MoEye(gaze = Offset(crawl, 0.9f), iris = 0.66f),
@@ -132,7 +136,7 @@ private object BookWrongWayUp : MoAct("dumb_book_wrong_way_up", MoOccasion.Dumb,
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val (cover, coverDark) = v.of(covers, salt = 1)
         val c = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, 12f)
-        // A little narrower than his grip, so a mitten shows at each outer edge.
+        // A little narrower than his grip, so that he has it by its outer edges.
         val panel = (abs(rig.rightHand.x - rig.leftHand.x) - 10f - 6f) / 2f
         for (half in listOf(-1f, 1f)) {
             chunk(c + Offset(half * (panel / 2f + 3f), 0f), panel, 48f, cover, coverDark, corner = 6f, drop = 4f)
@@ -152,6 +156,8 @@ private object BookWrongWayUp : MoAct("dumb_book_wrong_way_up", MoOccasion.Dumb,
             }
             littleFlame(picture + Offset(0f, 9.5f), 28f, MoFlameOuter, MoFlameBelly)
         }
+        grip(rig, -1f)
+        grip(rig, 1f)
     }
 }
 
@@ -185,13 +191,13 @@ private object SittingOnTheBook : MoAct("dumb_sitting_on_the_book", MoOccasion.D
         val shrug = span(p, 0.59f, 0.75f)
         val blank = span(p, 0.78f, 0.93f)
         // A mitten shading the eye, as a lookout does. The elbow bows out and keeps the arm off it.
-        val lookout = MoArm(Offset(-22f, b.eyeY - 35f - b.shoulderY), bend = 0.8f, inFront = true, warm = 1f)
+        val lookout = MoArm(Offset(-22f, b.eyeY - 35f - b.shoulderY), bend = 0.8f, inFront = true)
         val shrugged = MoArm(Offset(40f, -22f), bend = 0.6f)
         fun arm(side: Float): MoArm {
             val up = if (side == first) here else there
             // Swung up from the side, or the mitten wipes over the eye on its way.
             val raised = mix(MoArm.Down, lookout, up).let { it.copy(reach = it.reach + Offset(80f * up * (1f - up), 0f)) }
-            return mix(raised, shrugged, shrug).copy(inFront = true, warm = up)
+            return mix(raised, shrugged, shrug).copy(inFront = true)
         }
         val look = first * (here - there)
         val gaze = Offset(look * 0.95f, -0.15f * abs(look) + 0.1f * shrug)
@@ -213,6 +219,8 @@ private object SittingOnTheBook : MoAct("dumb_sitting_on_the_book", MoOccasion.D
             tilt = 2f * look,
             squash = idle.squash + 0.02f * shrug,
             offset = Offset(0f, -THICK),
+            // Small flames that stay out of the thought beside him.
+            temper = MoTempers.Calm.copy(lick = 0.7f),
         )
     }
 
@@ -272,13 +280,11 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
     private fun taps(v: MoVariant) = 2 + v.pick(2, salt = 5)
 
     /** He stands this far from the box, so the block and the arm that holds it are clear of him. */
-    private const val ASIDE = 16f
+    private const val ASIDE = 26f
 
-    /** Where the block and his mitten on it are while it rests on the box, measured from his middle and the floor. */
+    /** Where the block is while it rests on the box, measured from his middle and the floor. */
     private const val BLOCK_OUT = 119f
     private const val BLOCK_UP = 81f
-    private const val HAND_OUT = 116f
-    private const val HAND_UP = 110f
 
     // Started at the top of the first tap, so the still frame shows the round hole and not the block over it.
     private fun p(t: Float, v: MoVariant) = cycle(t, 4.2f, offset = 0.25f / taps(v))
@@ -289,6 +295,19 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
         return if (p < 0.5f) 18f * abs(sin(p / 0.5f * taps(v) * PI_F)) else 30f * span(p, 0.5f, 0.9f, over = 0.1f)
     }
 
+    /** Which block it is: a square one, a triangle or a star. */
+    private fun kind(v: MoVariant) = v.pick(3, salt = 4)
+
+    /** From the middle of the block to the nearest place he can take it by, x toward him. */
+    private fun edge(v: MoVariant) = when (kind(v)) {
+        0 -> Offset(22f, 3f)
+        1 -> Offset(15f, 9f)
+        else -> Offset(18f, -5f)
+    }
+
+    /** The middle of the block, in the world. */
+    private fun block(t: Float, v: MoVariant) = Offset(CENTRE + boxSide(v) * BLOCK_OUT, FEET - BLOCK_UP - lift(t, v))
+
     /** How hard the block is resting on the box top, which is simply how low it is. */
     private fun contact(t: Float, v: MoVariant): Float = (1f - lift(t, v) / 4f).coerceIn(0f, 1f)
 
@@ -296,9 +315,12 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
         val side = boxSide(v)
         val p = p(t, v)
         val lift = lift(t, v)
-        val b = MoBodies.of(body)
-        // In front of him, so the reach shows, and behind the block, so that all of its corners do.
-        val tapping = MoArm(Offset(HAND_OUT + ASIDE - b.shoulderHalf, FEET - HAND_UP - lift - b.shoulderY), bend = 0.35f, inFront = true)
+        val idle = moIdle(t, energy = 0.8f)
+        val stance = idle.copy(squash = idle.squash - 0.012f * contact(t, v), offset = Offset(-side * ASIDE, 0f))
+        // By the edge toward him, so that all of its corners show.
+        val edge = edge(v)
+        val byItsEdge = block(t, v) + Offset(-side * edge.x, edge.y)
+        val tapping = MoArm(stance.reachTo(byItsEdge, side, MoBodies.of(body)), bend = 0.35f, inFront = true, hold = MoHold.Pinched)
         val onBlock = Offset(side * 0.9f, 0.75f - lift / 18f * 0.25f)
         fun gaze(drift: Offset): Offset {
             var g = onBlock
@@ -308,16 +330,13 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
             return mix(g, onBlock, step(p, 0.94f, over = 0.05f))
         }
         val blank = span(p, 0.8f, 0.95f)
-        val idle = moIdle(t, energy = 0.8f)
-        return idle.copy(
+        return stance.copy(
             leftEye = MoEye(gaze = gaze(DRIFT_LEFT), iris = mix(0.66f, 0.6f, blank)),
             rightEye = MoEye(gaze = gaze(DRIFT_RIGHT), iris = mix(0.66f, 0.6f, blank)),
             brows = MoBrows(MoBrowKind.Raised, skew = 6f),
             mouth = MoMouth.TongueOut,
             leftArm = if (side < 0f) tapping else MoArm.Hip,
             rightArm = if (side > 0f) tapping else MoArm.Hip,
-            squash = idle.squash - 0.012f * contact(t, v),
-            offset = Offset(-side * ASIDE, 0f),
         )
     }
 
@@ -333,7 +352,7 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
         // because two holes side by side over the rim would make the box a face.
         drawCircle(MoPropInk, 9f, b + Offset(-15f, -3f))
         val o = b + Offset(14f, 13f)
-        if (v.pick(3, salt = 4) == 1) {
+        if (kind(v) == 1) {
             block(o, 18f, 18f, MoPropInk, corner = 3f)
         } else {
             shape(MoPropInk, o.x - 9f to o.y + 7f, o.x + 9f to o.y + 7f, o.x to o.y - 8f)
@@ -345,12 +364,11 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
         }
     }
 
-    /** The block, over the mitten that has it by the top edge. */
-    override fun DrawScope.foreground(t: Float, v: MoVariant) {
+    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val (colour, dark) = v.of(blocks, salt = 3)
         // The flat undersides rest on the box top at lift 0; the star rests on its two lower points.
-        val c = Offset(CENTRE + boxSide(v) * BLOCK_OUT, FEET - BLOCK_UP - lift(t, v))
-        when (v.pick(3, salt = 4)) {
+        val c = pose(t, v, rig.body.kind).fromWorld(block(t, v), rig.body)
+        when (kind(v)) {
             0 -> chunk(c, 42f, 38f, colour, dark, corner = 5f, drop = 4f)
             1 -> for ((tone, down) in listOf(dark to 4f, colour to 0f)) {
                 shape(tone, c.x - 21f to c.y + 19f + down, c.x + 21f to c.y + 19f + down, c.x to c.y - 20f + down)
@@ -362,6 +380,7 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
                 }
             }
         }
+        grip(rig, boxSide(v))
     }
 
     override val ownsTheFloor get() = true
@@ -454,13 +473,8 @@ private object ChasingHisTip : MoAct("dumb_chasing_his_tip", MoOccasion.Dumb) {
     private const val FREEZE = 1.7f
 
     // Far enough that the tip plainly gets away from the net, even at the size of a thumbnail. The low
-    // body's tip curls over to the right: that way it is a long flat smear if it goes as far, and the
-    // other way it has the curl to make up for.
-    private fun duck(body: MoBodyKind, side: Float) = when {
-        body == MoBodyKind.Tall -> Offset(50f, 38f)
-        side < 0f -> Offset(30f, 20f)
-        else -> Offset(54f, 26f)
-    }
+    // body's tip curls over to the right: that way it is a long flat smear if it goes as far.
+    private fun duck(body: MoBodyKind) = if (body == MoBodyKind.Tall) Offset(50f, 38f) else Offset(30f, 20f)
 
     /**
      * How far the net has come over his tip, how far the tip has ducked away from it and his free
@@ -493,7 +507,7 @@ private object ChasingHisTip : MoAct("dumb_chasing_his_tip", MoOccasion.Dumb) {
         val side = netSide(v)
         val idle = moIdle(t, energy = 0.6f)
         val gaze = Offset(-side * 0.6f * m.duck, -1f)
-        val duck = duck(body, side)
+        val duck = duck(body)
         // At the ready for as long as he is after it, so that throwing it up at the end is giving up.
         val ready = MoArm(Offset(20f, -30f), bend = 0.5f)
         val thrown = MoArm(Offset(38f, -34f), bend = 0.5f)
@@ -505,6 +519,10 @@ private object ChasingHisTip : MoAct("dumb_chasing_his_tip", MoOccasion.Dumb) {
             mouth = if (m.shrug < 0.5f) MoMouth.TongueOut else MoMouth.Flat(8f),
             leftArm = if (side < 0f) MoArm.Up else free,
             rightArm = if (side > 0f) MoArm.Up else free,
+            // Small flames that stay low, or one of them would be drawn out further than the tip he is after.
+            // The low body's hook points right and does not lean left, so that way the tip throws itself over.
+            temper = MoTempers.Calm.copy(lick = 0.5f)
+                .flopped(if (body == MoBodyKind.Low && side > 0f) 0.45f * m.duck else 0f, side = -side),
             sway = -side * duck.x * m.duck + 5f * m.taunt + wave(t, 0.83f) * 1.2f,
             // It ducks as well as leans, which is what makes it dodging.
             flare = -duck.y * m.duck,
@@ -537,7 +555,7 @@ private object ChasingHisTip : MoAct("dumb_chasing_his_tip", MoOccasion.Dumb) {
             limb(hand + Offset(0f, 26f), hoop + Offset(0f, 26f), MoPropWood, 7f)
             net(hoop, side, v.of(listOf(MoPropTeal, MoPropPurple, MoPropPink), salt = 3))
         }
-        grippingMitten(rig, side)
+        grip(rig, side)
     }
 
     /** A butterfly net, its mouth toward the tip he is after and its bag trailing out to [side]. */
@@ -645,7 +663,7 @@ private object FanningTheFlame : MoAct("dumb_fanning_the_flame", MoOccasion.Dumb
             block(hand + Offset(-side * 18f, -40f), 8f, 62f, coverDark, corner = 3f)
             block(hand + Offset(side * 5f, -50f), 22f, 12f, MoPropGold, corner = 3f)
         }
-        grippingMitten(rig, side)
+        grip(rig, side)
         // The air he sends his own way, which is the whole problem: gusts over his eyes, between him
         // and the book, and under them.
         val air = MoPropWhite.copy(alpha = max(0f, f))

@@ -212,7 +212,7 @@ private object FlyThatFainted : MoAct("stinky_fly_that_fainted", MoOccasion.Stin
             },
             armsInFront = true,
             offset = Offset(-ASIDE * s, 0f),
-        ).arms(s, near = MoArm.Down, far = mix(MoArm.Down, toMouth, sorry).copy(warm = sorry))
+        ).arms(s, near = MoArm.Down, far = mix(MoArm.Down, toMouth, sorry))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
@@ -306,7 +306,7 @@ private object SmittenSkunk : MoAct("stinky_smitten_skunk", MoOccasion.Stinky) {
             offset = Offset(-s * 6f, 0f),
             hips = Offset(-s * ROOM * (far + near) / 2f, 0f),
         )
-            .arms(s, near = MoArm(Offset(22f, -12f - 6f * u), bend = 0.6f), far = MoArm.Down)
+            .arms(s, near = MoArm(Offset(24f, -26f - 6f * u), bend = 0.2f), far = MoArm.Down)
             .legs(s, near = stepping(near, -ROOM), far = stepping(far, ROOM))
     }
 
@@ -350,7 +350,7 @@ private object SmittenSkunk : MoAct("stinky_smitten_skunk", MoOccasion.Stinky) {
         val s = side(v)
         // Off the side of him that the skunk is not on, clear of the slope and the hook of his tip. His
         // mouth is left out of it: how it squirms is his whole answer to the hearts.
-        val from = listOf(Offset(CENTRE - s * 108f, rig.body.shoulderY - 40f), rig.tip + Offset(-s * 62f, 50f))
+        val from = listOf(Offset(CENTRE - s * 108f, rig.body.shoulderY - 40f), rig.tip + Offset(-s * 44f, 50f))
         from.forEachIndexed { index, base ->
             stinkWhiff(base, t, rise = cycle(t, 2.8f, offset = 0.2f + index * 0.5f), climb = 56f)
         }
@@ -697,7 +697,7 @@ private object WindUpTeeth : MoAct("stinky_wind_up_teeth", MoOccasion.Stinky, in
             tilt = s * 2f,
             // Aside, because a set of teeth is wider than the floor beside him.
             offset = Offset(-s * 36f, 0f),
-        ).arms(s, near = MoArm.Down, far = mix(MoArm.Down, MoArm.Cheek, feeling).copy(warm = feeling))
+        ).arms(s, near = MoArm.Down, far = mix(MoArm.Down, MoArm.Cheek, feeling))
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {

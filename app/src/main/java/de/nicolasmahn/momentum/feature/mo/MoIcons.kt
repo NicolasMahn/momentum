@@ -3,15 +3,20 @@ package de.nicolasmahn.momentum.feature.mo
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
 import de.nicolasmahn.momentum.core.ui.theme.MoCoin
 import de.nicolasmahn.momentum.core.ui.theme.MoColdInk
 import de.nicolasmahn.momentum.core.ui.theme.MoCoinLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoCoinShine
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameCore
+import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoIce
 import de.nicolasmahn.momentum.core.ui.theme.MoIceLedge
@@ -22,6 +27,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The streak coin: a gold coin stamped with Mo's flame. Like everything pressable or precious in
@@ -30,26 +36,21 @@ import kotlin.math.sin
 internal fun DrawScope.drawStreakCoin() = inHundred {
     drawCircle(MoCoinLedge, 44f, Offset(50f, 54f))
     drawCircle(MoCoin, 44f, Offset(50f, 46f))
-    val flame = Path().apply {
-        moveTo(52f, 16f)
-        cubicTo(66f, 30f, 76f, 42f, 74f, 56f)
-        cubicTo(72f, 70f, 62f, 76f, 50f, 76f)
-        cubicTo(37f, 76f, 26f, 68f, 26f, 55f)
-        cubicTo(26f, 46f, 31f, 39f, 37f, 34f)
-        cubicTo(39f, 40f, 43f, 41f, 45f, 36f)
-        cubicTo(46f, 28f, 48f, 22f, 52f, 16f)
-        close()
-    }
-    drawPath(flame, MoFlameOuter)
-    val core = Path().apply {
-        moveTo(51f, 44f)
-        cubicTo(59f, 52f, 63f, 60f, 60f, 67f)
-        cubicTo(57f, 73f, 45f, 74f, 41f, 68f)
-        cubicTo(36f, 61f, 43f, 52f, 51f, 44f)
-        close()
-    }
-    drawPath(core, MoFlameBelly)
+    for ((flame, colour) in StampedFlames) drawPath(flame, colour)
     drawLine(MoCoinShine, Offset(20f, 38f), Offset(27f, 25f), strokeWidth = 5f, cap = StrokeCap.Round)
+}
+
+/** His flames at rest, as large as the coin has room for. */
+private val StampedFlames: List<Pair<Path, Brush>> by lazy {
+    val body = MoBodies.Tall
+    val size = 64f / (body.bottom - body.top)
+    val low = Offset(50f, 60f)
+    fun light(edge: Color, deep: Color, reach: Float) = Brush.radialGradient(0.3f to deep, 1f to edge, center = low, radius = reach)
+    listOf(
+        light(MoFlameOuter, lerp(MoFlameOuter, MoFlameMiddle, 0.4f), 34f),
+        light(MoFlameMiddle, lerp(MoFlameMiddle, MoFlameBelly, 0.4f), 26f),
+        light(MoFlameBelly, MoFlameCore, 18f),
+    ).mapIndexed { index, light -> body.kind.likeness(index) { Offset(50f, 80f) + (it - Offset(CENTRE, body.bottom)) * size } to light }
 }
 
 /**
@@ -91,31 +92,16 @@ internal fun DrawScope.drawFireBurst(progress: Float) {
         val reach = figureHeight * (0.61f + (index * 7 % 5) * 0.025f)
         val travelled = (0.20f + 0.80f * t * (2f - t)) * reach
         val at = centre + Offset(cos(angle) * travelled, sin(angle) * travelled * 0.85f)
-        val fade = 1f - t
-        val unit = figureHeight * (0.04f + (index % 3) * 0.006f) * (0.3f + 0.7f * fade)
+        // They burn down and do not fade: fire one can see through is brown.
+        val unit = figureHeight * (0.04f + (index % 3) * 0.006f) * sqrt(1f - t)
         withTransform({
             translate(at.x, at.y)
             rotate(angle * 180f / PI.toFloat() + 90f, Offset.Zero)
             scale(unit, unit, Offset.Zero)
         }) {
-            drawPath(BurstFlame, MoFlameOuter.copy(alpha = fade))
-            withTransform({
-                translate(0f, 0.34f)
-                scale(0.52f, 0.52f, Offset.Zero)
-            }) { drawPath(BurstFlame, MoFlameBelly.copy(alpha = fade)) }
+            flameTongue(Offset(0f, 1f), 1.2f, MoFlameOuter, MoFlameBelly)
         }
     }
-}
-
-private val BurstFlame = Path().apply {
-    moveTo(0.25f, -1.65f)
-    cubicTo(0.65f, -1.4f, 0.52f, -0.64f, 0.57f, -0.5f)
-    quadraticTo(0.75f, -0.58f, 0.76f, -0.86f)
-    cubicTo(1.38f, -0.02f, 0.9f, 1f, 0f, 1f)
-    cubicTo(-0.92f, 1f, -1.12f, 0.05f, -0.78f, -0.54f)
-    quadraticTo(-0.63f, -0.18f, -0.45f, -0.22f)
-    cubicTo(-0.46f, -0.9f, 0.08f, -1.1f, 0.25f, -1.65f)
-    close()
 }
 
 private const val BURST_TONGUES = 14

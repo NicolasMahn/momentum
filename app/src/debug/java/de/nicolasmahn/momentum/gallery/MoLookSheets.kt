@@ -171,7 +171,6 @@ private val Arms: List<Pair<String, MoArm>> = listOf(
     "Flex" to MoArm.Flex,
     "across -80, 10" to MoArm(Offset(-80f, 10f)),
     "to the mouth" to MoArm(Offset(-70f, -6f), bend = 0.4f),
-    "to the mouth, warm" to MoArm(Offset(-70f, -6f), bend = 0.4f, warm = 1f),
 )
 
 /** One sheet of the kit's parts: cells that differ in one thing, on one body. */

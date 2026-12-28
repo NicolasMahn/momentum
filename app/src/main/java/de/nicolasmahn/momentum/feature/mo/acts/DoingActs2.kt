@@ -35,6 +35,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
@@ -44,7 +45,7 @@ import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -67,7 +68,7 @@ private object SpoonfulOfPeas : MoAct("doing_eating_spoonful_of_peas", MoOccasio
         val frame = MoBodies.of(body)
         val munching = lap(t) in 0.33f..0.88f
         return moIdle(t, 0.65f).copy(
-            leftArm = MoArm(Offset(-33f, 43f), bend = 0.65f),
+            leftArm = MoArm(Offset(-33f, 54f), bend = 0.65f),
             rightArm = MoArm(Offset(-54f + 6f * lift, 46f + (frame.mouth.y - frame.shoulderY - 35f) * lift), bend = 0.65f),
             armsInFront = true,
             mouth = when {
@@ -79,7 +80,8 @@ private object SpoonfulOfPeas : MoAct("doing_eating_spoonful_of_peas", MoOccasio
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val bowl = rig.leftHand + Offset(27f, 2f)
+        // His hand has it from below, and the peas are over its rim.
+        val bowl = rig.leftHand + Offset(27f, -9f)
         oval(bowl, 40f, 18f, MoPropTealDark)
         oval(bowl + Offset(0f, -4f), 40f, 16f, v.of(BowlColours))
         oval(bowl + Offset(0f, -12f), 37f, 8f, MoPropTealDark)
@@ -90,8 +92,8 @@ private object SpoonfulOfPeas : MoAct("doing_eating_spoonful_of_peas", MoOccasio
         // He carries a heap of them up, then brings an empty spoon back to the bowl.
         val heap = 1f - ease((lap(t) - 0.30f) / 0.07f) + ease((lap(t) - 0.91f) / 0.07f)
         if (heap > 0f) for ((x, y) in listOf(0f to -8f, -5.5f to -3f, 5.5f to -3f)) pea(spoon + Offset(x, y) * heap, 5f * heap)
-        grippingMitten(rig, -1f)
-        grippingMitten(rig, 1f)
+        grip(rig, -1f)
+        grip(rig, 1f)
     }
 
     private fun DrawScope.pea(centre: Offset, size: Float) {
@@ -118,7 +120,7 @@ private object BiteOfApple : MoAct("doing_eating_bite_of_apple", MoOccasion.Doin
         val chewing = lap in 0.42f..0.93f
         val frame = MoBodies.of(body)
         return moIdle(t, 0.7f).copy(
-            leftArm = MoArm(Offset(-36f - 21f * up, 45f + up * (frame.mouth.y - frame.shoulderY - 26f)), bend = 0.7f, inFront = true),
+            leftArm = MoArm(Offset(-31f - 21f * up, 46f + up * (frame.mouth.y - frame.shoulderY - 26f)), bend = 0.7f, inFront = true),
             mouth = when {
                 chewing -> MoMouth.Chew(open = 0.1f + 0.45f * pulse(t, 0.44f))
                 up > 0.05f -> MoMouth.Chew(open = 0.2f + 0.75f * up)
@@ -128,7 +130,7 @@ private object BiteOfApple : MoAct("doing_eating_bite_of_apple", MoOccasion.Doin
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val apple = rig.leftHand + Offset(17f, -14f)
+        val apple = rig.leftHand + Offset(22f, -15f)
         val colour = if (v.chance(50)) MoPropRed else MoPropGreen
         limb(apple + Offset(0f, -10f), apple + Offset(3f, -23f), MoPropWoodDark, 4f)
         oval(apple + Offset(10f, -20f), 8f, 4f, MoPropGrass)
@@ -139,7 +141,7 @@ private object BiteOfApple : MoAct("doing_eating_bite_of_apple", MoOccasion.Doin
             oval(apple + Offset(7f, 0f), 13f, 16f, colour)
             oval(apple + Offset(-9f, -7f), 4f, 2.5f, MoPropCream)
         }
-        grippingMitten(rig, -1f)
+        grip(rig, -1f)
     }
 }
 
@@ -181,7 +183,7 @@ private object DailyTablet : MoAct("doing_pills_daily_tablet", MoOccasion.Doing,
             .let { it.copy(reach = it.reach + Offset(0f, 30f * sin(PI.toFloat() * raised(second)))) }
         val gulp = second in 2.05f..2.7f
         return moIdle(t, 0.6f).copy(
-            leftArm = MoArm(Offset(-26f, 42f - 6f * flex), bend = 0.55f),
+            leftArm = MoArm(Offset(-12f, 42f - 6f * flex), bend = 0.55f, hold = MoHold.Pinched),
             rightArm = hand,
             mouth = when {
                 proud > 0.12f -> MoMouth.Grin(open = 0.35f + 0.33f * flex, tongue = false)
@@ -207,8 +209,8 @@ private object DailyTablet : MoAct("doing_pills_daily_tablet", MoOccasion.Doing,
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val second = seconds(t)
         val (colour, ledge) = v.of(PillColours)
-        blisterPack(rig.leftHand + Offset(17f, -9f), colour, ledge)
-        grippingMitten(rig, -1f)
+        blisterPack(rig.leftHand + Offset(33f, -9f), colour, ledge)
+        grip(rig, -1f)
 
         // Upright between his fingers while he shows it, then pointing at his mouth.
         val aim = raised(second) * (1f - ease((second - 3f) / 0.5f))
@@ -220,7 +222,7 @@ private object DailyTablet : MoAct("doing_pills_daily_tablet", MoOccasion.Doing,
         }) {
             if (there > 0.02f) pill(rig.rightHand + Offset(0f, -21f), 20f, colour, ledge)
         }
-        grippingMitten(rig, 1f)
+        grip(rig, 1f)
     }
 
     /** A capsule standing on end, [width] thick and in two halves: the shape that says medicine at any size. */

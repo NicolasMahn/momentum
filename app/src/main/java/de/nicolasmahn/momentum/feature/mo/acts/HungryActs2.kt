@@ -47,18 +47,20 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.limb
-import de.nicolasmahn.momentum.feature.mo.mitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -120,6 +122,8 @@ private object DreamDinner : MoAct("hungry_dream_dinner", MoOccasion.Hungry, int
             leftArm = if (side > 0f) onBelly else MoArm.Down,
             rightArm = if (side > 0f) MoArm.Down else onBelly,
             armsInFront = true,
+            // Awake he burns higher, and small flames must not reach into the cloud he looks up at.
+            temper = if (dreaming) null else MoTempers.Calm.copy(lick = 0.65f),
             squash = idle.squash + 0.012f * chomp * eating,
             tilt = side * 2f,
             blinks = false,
@@ -295,7 +299,7 @@ private object SpoonGnawer : MoAct("hungry_spoon_gnawer", MoOccasion.Hungry, int
             rotate(angle, Offset.Zero)
             scale(HEAD, side * HEAD, Offset.Zero)
         }) { drawPath(hollow, ledge) }
-        mitten(rig, hand, side)
+        grip(rig, hand, side)
     }
 
     // The spoon's bowl lies around the origin with its far end along +x. The bite is cut out of the
@@ -368,8 +372,8 @@ private object PleaseSomeMore : MoAct("hungry_please_some_more", MoOccasion.Hung
             }
         }
         // The mittens come near with the bowl, so they keep hold of its ends instead of sitting on its face.
-        mitten(rig, mix(c, rig.leftHand, near), -1f)
-        mitten(rig, mix(c, rig.rightHand, near), 1f)
+        grip(rig, mix(c, rig.leftHand, near), -1f)
+        grip(rig, mix(c, rig.rightHand, near), 1f)
     }
 }
 
@@ -476,7 +480,7 @@ private object OnePea : MoAct("hungry_one_pea", MoOccasion.Hungry, intensity = M
         val period = period(v)
         val lean = wave(t, period)
         val gaze = Offset(0.8f * roll(t, v), 0.9f)
-        val arm = MoArm(Offset(-34f, 44f), bend = 0.3f)
+        val arm = MoArm(Offset(-15f, 44f), bend = 0.3f, hold = MoHold.Pinched)
         // His tongue comes out for a moment as the morsel stops against the rim on one side.
         val arrives = LAG + period / 4f - 0.25f
         val licking = twitch(t, period, beat = 0.5f, offset = 1f - arrives / period) > 0f
@@ -500,8 +504,8 @@ private object OnePea : MoAct("hungry_one_pea", MoOccasion.Hungry, intensity = M
         oval(c, 70f, 15f, MoPropWhite)
         oval(c, 55f, 10.5f, rim)
         oval(c, 48f, 8.5f, MoPropWhite)
-        mitten(rig, rig.leftHand, -1f)
-        mitten(rig, rig.rightHand, 1f)
+        grip(rig, rig.leftHand, -1f)
+        grip(rig, rig.rightHand, 1f)
 
         val at = c + Offset(36f * roll(t, v), -7f)
         oval(at + Offset(0f, 8f), 9f, 2.8f, MoPropGrey)

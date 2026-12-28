@@ -74,7 +74,7 @@ internal fun moInBed(
     val reachX = -30f
     val roll = (shape.shoulderHalf + reachX) * sin(tilt * PI.toFloat() / 180f)
     val reachY = blanketTop(t, pulledUp) - 12.5f - (shape.shoulderY + lift + shift.y)
-    fun mitten(side: Float) = MoArm(Offset(reachX, reachY - side * roll), bend = 0.3f)
+    fun mitten(side: Float) = MoArm(Offset(reachX, reachY - side * roll), bend = 0.3f, thumb = 0f)
     return moIdle(t, energy = 0.4f).copy(
         // Lifting the low body would show the cold band at his base above the blanket as a smudge.
         palette = MoPalettes.Warm.takeIf { body == MoBodyKind.Low },

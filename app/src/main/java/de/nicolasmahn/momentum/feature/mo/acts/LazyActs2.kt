@@ -60,9 +60,8 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -214,24 +213,8 @@ private object HammockOneToePush : MoAct("lazy_hammock_one_toe_push", MoOccasion
             else -> listOf(456f, 490f)
         }
         for (control in stripes) curve(leftEnd, Offset(CENTRE, control), rightEnd, MoPropCream, 5f)
-        armOverTheRim(rig, t, v)
-    }
-
-    /**
-     * He sits in the cloth, so it covers his base, but the arm that hangs out lies over its rim: that
-     * one is drawn once more on top, along the same elbow the kit gave it.
-     */
-    private fun DrawScope.armOverTheRim(rig: MoRig, t: Float, v: MoVariant) {
-        val side = hangs(v)
-        val pose = pose(t, v, rig.body.kind)
-        val hand = if (side > 0f) rig.rightHand else rig.leftHand
-        val elbow = elbow(rig.body, if (side > 0f) pose.rightArm else pose.leftArm, side)
-        val shoulder = Offset(CENTRE + side * rig.body.shoulderHalf, rig.body.shoulderY)
-        for ((drop, colour) in listOf(Offset(0f, 3.5f) to rig.palette.limbLedge, Offset.Zero to rig.palette.limb)) {
-            limb(shoulder + drop, elbow + drop, colour, 21f)
-            limb(elbow + drop, hand + drop, colour, 20f)
-        }
-        grippingMitten(rig, side)
+        // He sits in the cloth, so it covers his base, but the arm that hangs out lies over its rim.
+        grip(rig, hangs(v))
     }
 
     override val ownsTheFloor get() = true
@@ -245,7 +228,7 @@ private object SnoozePat : MoAct("lazy_snooze_pat", MoOccasion.Lazy, intensity =
     private const val SIZE = 1.45f
 
     /** On the bells, so his mitten rests on the clock rather than beside it. */
-    private const val HAND_ABOVE_FLOOR = 95f
+    private const val HAND_ABOVE_FLOOR = 91f
 
     /** He stands over this far from the middle, away from the clock, so the two never overlap. */
     private const val STANDS_OFF = 18f
@@ -296,7 +279,8 @@ private object SnoozePat : MoAct("lazy_snooze_pat", MoOccasion.Lazy, intensity =
         val riding = 1f - (lift / 26f).coerceIn(0f, 1f)
         val top = Offset(clock(v).x, FEET - HAND_ABOVE_FLOOR + 13f * pressed(p, v))
         val hand = top + motion(t, v) * riding + Offset(0f, -lift + 2f * wave(t, 0.4f) * (1f - riding))
-        val near = sagging.armTo(hand, s, MoBodies.of(body), bend = 0.3f)
+        // Flat, with his palm down on the bells.
+        val near = sagging.armTo(hand, s, MoBodies.of(body), bend = 0.04f).copy(thumb = 0f)
 
         val cracked = MoEye(lidDrop = 0.65f - 0.3f * roused, gaze = Offset(s * 0.8f * roused, 0.3f + 0.3f * roused))
         val shut = MoEye(shape = MoEyeShape.Shut)

@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCharcoal
 import de.nicolasmahn.momentum.core.ui.theme.MoPropCream
@@ -26,6 +27,7 @@ import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
+import de.nicolasmahn.momentum.feature.mo.MITTEN
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBody
@@ -51,9 +53,9 @@ import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.feetMoved
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
+import de.nicolasmahn.momentum.feature.mo.hand
 import de.nicolasmahn.momentum.feature.mo.limb
-import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.polyline
@@ -64,6 +66,7 @@ import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -73,9 +76,6 @@ import kotlin.math.sin
  * story told in stretches of a loop, so most of them read their moment from span() and blend
  * between a few named arms and faces. Only the one that really boils over wears Rage.
  */
-
-// The radius the kit draws a mitten with, for whatever has to touch one exactly.
-private const val MITTEN = 12.5f
 
 /** How far [at] has got from [from] to [to], as 0 to 1. A stretch of no length is over at once. */
 private fun span(at: Float, from: Float, to: Float): Float =
@@ -213,8 +213,7 @@ private object ArmsTooShort : MoAct("angry_arms_too_short", MoOccasion.Angry, in
         val stretchAt = hold(v) + SPRING
         val refoldAt = stretchAt + STRETCH
 
-        // Crossed low enough that his mouth stays clear of them, a full row of bad teeth included.
-        val chin = shape.mouth.y + 34f - shape.shoulderY
+        val chin = foldedUnderHisMouth(shape)
         val flung = MoArm(Offset(26f, -4f), bend = 0.5f)
         val strain = ease(span(at, 0f, stretchAt - SPRING)) * (1f - ease(span(at, stretchAt - SPRING, stretchAt - SPRING + 0.05f)))
         // Two pulls at each other, each one further, and neither far enough.
@@ -226,7 +225,8 @@ private object ArmsTooShort : MoAct("angry_arms_too_short", MoOccasion.Angry, in
         val back = ease(span(at, refoldAt, refoldAt + 0.3f))
         val tremble = Offset(wave(t, 0.08f) * (2f * strain + 0.08f * pull), 0f)
         fun arm(side: Float): MoArm {
-            val folded = MoArm(Offset(-84f, if (side == upper(v)) chin else chin + 13f), bend = 0.3f)
+            // With his thumb tucked in: stuck up it is in his pout. The hand of the lower arm is behind the upper one.
+            val folded = MoArm(if (side == upper(v)) Offset(-105f, chin) else Offset(-92f, chin + 5f), bend = 0.3f, thumb = 0.2f)
             return mix(mix(mix(folded, flung, apart), stubs, front), folded, back).let { it.copy(reach = it.reach + tremble) }
         }
 
@@ -259,7 +259,7 @@ private object ArmsTooShort : MoAct("angry_arms_too_short", MoOccasion.Angry, in
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         // The kit draws his right arm last, which would always put that mitten on top.
-        if (upper(v) < 0f) grippingMitten(rig, -1f)
+        if (upper(v) < 0f) grip(rig, -1f)
         puffAway(rig.mouth + Offset(upper(v) * 30f, 2f), rig.mouth + Offset(upper(v) * 108f, -20f), huff(t, v), size = 11f)
         angerMark(rig.temple(), 0.7f)
     }
@@ -316,7 +316,7 @@ private object ColdShoulder : MoAct("angry_cold_shoulder", MoOccasion.Angry, int
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val period = period(v)
         val huff = span(cycle(t, period) * period, HUFFS * period, HUFFS * period + 0.8f)
-        puffAway(rig.mouth + Offset(away(v) * 32f, 2f), rig.mouth + Offset(away(v) * 98f, -22f), huff, size = 12f)
+        puffAway(rig.mouth + Offset(away(v) * 24f, 2f), rig.mouth + Offset(away(v) * 62f, -22f), huff, size = 12f)
     }
 }
 
@@ -327,18 +327,18 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
     private const val WAIT = 0.9f
     private const val LANDS = 0.35f
 
-    // They meet low in the middle, so each arm only has half his belly to cross.
-    private val resting = MoArm(Offset(-88f, 46f), bend = 0.3f)
+    // They meet low in the middle, so each arm only has half his belly to cross. On a low body that is just over his slate legs, for his hands are slate too.
+    private fun resting(body: MoBody) = MoArm(Offset(-88f, if (body.kind == MoBodyKind.Low) 41f else 46f), bend = 0.3f)
     private val lift = Offset(34f, -18f)
 
     /** Where the watch sits on the resting arm, the one on [side]: on the forearm, short of its [hand]. */
-    private fun wrist(body: MoBody, hand: Offset, side: Float): Offset = mix(elbow(body, resting, side), hand, 0.74f)
+    private fun wrist(body: MoBody, hand: Offset, side: Float): Offset = mix(elbow(body, resting(body), side), hand, 0.74f)
 
     /** The reach that lands the tapping mitten on the edge of the watch, where its face still shows. Both arms mirror alike. */
     private fun landed(shape: MoBody): Offset {
-        val hand = Offset(CENTRE - shape.shoulderHalf - resting.reach.x, shape.shoulderY + resting.reach.y)
+        val hand = hand(shape, resting(shape), side = -1f)
         val wrist = wrist(shape, hand, side = -1f)
-        return wrist + Offset(21f, -5f) - Offset(CENTRE + shape.shoulderHalf, shape.shoulderY)
+        return wrist + Offset(26f, -5f) - Offset(CENTRE + shape.shoulderHalf, shape.shoulderY)
     }
 
     /** 1 when his right mitten does the tapping, -1 when his left one does. */
@@ -367,8 +367,10 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val beat = beat(t, v)
         val tapper = tapper(v)
-        val landed = landed(MoBodies.of(body))
-        val tapping = MoArm(mix(landed + lift, landed, beat.down), bend = 0.4f)
+        val shape = MoBodies.of(body)
+        val landed = landed(shape)
+        val resting = resting(shape)
+        val tapping = MoArm(mix(landed + lift, landed, beat.down), bend = 0.4f, thumb = 0.2f)
         val eye = MoEye(
             lid = 0.6f,
             iris = 0.6f,
@@ -394,19 +396,21 @@ private object TappingTheWrist : MoAct("angry_tapping_the_wrist", MoOccasion.Ang
 
         val watch = wrist(rig.body, wristHand, side = -tapper)
         val forearm = wristHand - watch
-        val across = Offset(-forearm.y, forearm.x) / forearm.getDistance().coerceAtLeast(1f)
-        limb(watch - across * 19f, watch + across * 19f, v.of(listOf(MoPropTeal, MoPropPurple, MoPropBlue), salt = 3), 16f)
-        drawCircle(MoPropGoldDark, 18f, watch + Offset(0f, 2f))
-        drawCircle(v.of(listOf(MoPropGold, MoPropSilver), salt = 2), 18f, watch)
-        drawCircle(MoPropCream, 14f, watch)
-        polyline(MoPropCharcoal, 3.5f, listOf(watch - Offset(0f, 9f), watch, watch + Offset(6f, 3f)))
+        // The strap goes round his wrist and no further.
+        rotate(atan2(forearm.y, forearm.x) * 180f / PI.toFloat(), watch) {
+            block(watch, 34f, 25f, v.of(listOf(MoPropTeal, MoPropPurple, MoPropBlue), salt = 3), corner = 5f)
+        }
+        drawCircle(MoPropGoldDark, 14.5f, watch + Offset(0f, 2f))
+        drawCircle(v.of(listOf(MoPropGold, MoPropSilver), salt = 2), 14.5f, watch)
+        drawCircle(MoPropCream, 11.5f, watch)
+        polyline(MoPropCharcoal, 3.5f, listOf(watch - Offset(0f, 7f), watch, watch + Offset(5f, 3f)))
         // The watch lies on both arms as the kit drew them, and the mitten that taps it belongs on top.
-        mitten(rig, tapHand, tapper)
+        grip(rig, tapHand, tapper)
         val down = beat(t, v).down
         for (degrees in listOf(62f, 98f, 134f)) {
             val angle = degrees * PI.toFloat() / 180f
             val out = Offset(tapper * cos(angle), -sin(angle))
-            limb(watch + out * 25f, watch + out * (27f + 10f * down), MoPropWhite.copy(alpha = down), 5f)
+            limb(watch + out * 23f, watch + out * (25f + 9f * down), MoPropWhite.copy(alpha = down), 5f)
         }
         angerMark(rig.temple(), 0.7f)
     }

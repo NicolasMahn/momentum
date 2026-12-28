@@ -48,6 +48,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -61,7 +62,8 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
+import de.nicolasmahn.momentum.feature.mo.likeness
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -122,6 +124,9 @@ private fun overTheEye(b: MoBody, left: Boolean): Offset {
 private object ScaredOneEyeAtATime : MoAct("scared_one_eye_at_a_time", MoOccasion.Scared) {
     private const val LOOP = 4.8f
 
+    /** How large a shut eye is under a mitten: larger, its lashes stick out at both ends. */
+    private const val COVERED = 0.5f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val b = MoBodies.of(body)
         val c = cycle(t, LOOP, offset = 0.1f)
@@ -132,20 +137,21 @@ private object ScaredOneEyeAtATime : MoAct("scared_one_eye_at_a_time", MoOccasio
         fun arm(left: Boolean): MoArm {
             val cover = overTheEye(b, left)
             return if (left == leftPeeks) {
-                MoArm(cover + Offset(4f, 40f) * peek, bend = 0.55f, warm = 1f)
+                MoArm(cover + Offset(4f, 40f) * peek, bend = 0.55f, thumb = 1f - peek)
             } else {
-                MoArm(cover + Offset(0f, wave(t, 0.1f) * 1.5f), bend = 0.55f, warm = 1f)
+                MoArm(cover + Offset(0f, wave(t, 0.1f) * 1.5f), bend = 0.55f)
             }
         }
         val gaze = if (v.chance(40, salt = 3)) Offset(0f, -0.9f) else Offset((sin(t * 5f) * 3f).coerceIn(-1f, 1f) * 0.75f, -0.2f)
         val peeking = if (peek > 0.4f) {
             MoEye(open = ease((peek - 0.4f) / 0.4f), iris = 0.3f, scale = 1.12f, gaze = gaze)
         } else {
-            MoEye(shape = MoEyeShape.Shut)
+            MoEye(shape = MoEyeShape.Shut, scale = mix(COVERED, 1f, (peek / 0.4f).coerceAtMost(1f)))
         }
+        val covered = MoEye(shape = MoEyeShape.Shut, scale = COVERED)
         return moIdle(t, energy = 0.6f).copy(
-            leftEye = if (leftPeeks) peeking else MoEye(shape = MoEyeShape.Shut),
-            rightEye = if (leftPeeks) MoEye(shape = MoEyeShape.Shut) else peeking,
+            leftEye = if (leftPeeks) peeking else covered,
+            rightEye = if (leftPeeks) covered else peeking,
             brows = MoBrows(MoBrowKind.Worried, lift = 4f + 3f * peek),
             mouth = MoMouth.Zigzag,
             leftArm = arm(left = true),
@@ -202,17 +208,19 @@ private object HaulingTimeOver : MoAct("scared_holding_time_level", MoOccasion.S
         val c = at(t, v)
         val dread = dread(c)
         val hauling = pulse(haul(c), 1f)
-        // His mitten rests on the upper end. It takes the glass by the waist and holds on until it stands
-        // again: a glass that turns beside a mitten that has let go turns by itself.
+        // His mitten lies on the upper end, fingers over its edge. It takes the glass by the waist and holds on until it
+        // stands again: a glass that turns beside a mitten that has let go turns by itself.
         val grip = ease(span(c, 0.67f, HAULS)) * (1f - ease(span(c, HAULED, 0.95f)))
-        val top = middle(s, 0f) + Offset(0f, -HALF_HEIGHT - 4f)
-        val hand = Offset(top.x - s * 10f * sin(grip * PI.toFloat()), mix(top.y, middle(s, c).y, grip))
+        val top = middle(s, 0f) + Offset(-s * 6f, -HALF_HEIGHT - 5f)
+        val hand = mix(top, middle(s, c), grip) - Offset(s * 10f * sin(grip * PI.toFloat()), 0f)
         val onTheGlass = MoArm(
             Offset(s * (hand.x - CENTRE) + STANDS_ASIDE - b.shoulderHalf, hand.y - b.shoulderY),
-            bend = 0.2f,
+            bend = 0.02f,
+            thumb = 0f,
+            hold = if (grip < 0.1f) MoHold.Over else MoHold.Around,
         )
         // The other mitten goes up to keep his balance. He stands too near the edge to throw it out.
-        val free = mix(mix(MoArm.Down, MoArm.Cheek.copy(warm = 1f), dread), MoArm(Offset(21f, -46f), bend = 0.4f, warm = 1f), hauling)
+        val free = mix(mix(MoArm.Down, MoArm.Cheek, dread), MoArm(Offset(21f, -46f), bend = 0.4f), hauling)
         val eye = MoEye(iris = 0.62f - 0.24f * dread, scale = 1f + 0.06f * dread, gaze = Offset(s * 0.9f, 0.5f))
         val idle = moIdle(t, energy = 0.7f)
         return idle.copy(
@@ -308,7 +316,7 @@ private object TheShapeBehindHim : MoAct("scared_the_shape_behind_him", MoOccasi
             ease(span(c, 0.45f, 0.55f)) * (1f - ease(span(c, 0.72f, 0.8f)))
         }
         val eye = MoEye(iris = 0.3f, scale = 1.05f, gaze = Offset(side(v) * look, -0.5f * look))
-        val huddled = MoArm(Offset(-48f, 22f), bend = 0.5f)
+        val huddled = MoArm(Offset(-48f, 22f), bend = 0.5f, thumb = 0f)
         return moIdle(t, energy = 0.5f).copy(
             palette = MoPalettes.Pale,
             leftEye = eye,
@@ -346,7 +354,7 @@ private object TheShapeBehindHim : MoAct("scared_the_shape_behind_him", MoOccasi
             return Offset(cx + s * (1.04f * k * (point.x - CENTRE) - 10f * loom * height * height), FEET - 1.46f * k * (FEET - point.y))
         }
 
-        val burntOut = MoBodies.Low.outer.toPath(::grown)
+        val burntOut = MoBodyKind.Low.likeness(put = ::grown)
         drawPath(burntOut, MoHusk.copy(alpha = alpha))
         clipPath(burntOut) { oval(Offset(cx, FEET - 8f), 105f * k, 40f * k, MoHuskLedge.copy(alpha = alpha)) }
         val crack = listOf(Offset(178f, 256f), Offset(191f, 267f), Offset(181f, 279f), Offset(193f, 291f))
@@ -536,8 +544,8 @@ private object BehindASeedling : MoAct("scared_behind_a_seedling", MoOccasion.Sc
         shape(pot, CENTRE - 34f to RIM_Y, CENTRE + 34f to RIM_Y, CENTRE + 26f to FEET - 4f, CENTRE - 26f to FEET - 4f)
         block(Offset(CENTRE, RIM_Y + 3f), 82f, 14f, potDark, 5f)
         block(Offset(CENTRE, RIM_Y), 82f, 13f, pot, 5f)
-        grippingMitten(rig, -1f)
-        grippingMitten(rig, 1f)
+        grip(rig, -1f)
+        grip(rig, 1f)
     }
 
     override val ownsTheFloor get() = true
@@ -574,7 +582,7 @@ private object TheSwoon : MoAct("scared_the_swoon", MoOccasion.Scared) {
         // a wave. It goes up outside of his open eye, and leaves straight for the catch.
         val headSide = -s
         val spread = MoArm(Offset(42f, -8f), bend = 0.1f)
-        val woe = MoArm(Offset(-34f, b.eyeY - b.eyeRadius - 20f - b.shoulderY), bend = 0.5f, warm = 1f)
+        val woe = MoArm(Offset(-34f, b.eyeY - b.eyeRadius - 20f - b.shoulderY), bend = 0.5f, thumb = 0f)
         val beside = MoArm(Offset(28f, -66f), bend = 0.4f)
         val up = ease(span(c, 0.03f, 0.14f))
         val swooning = if (c < 0.66f) mix(mix(MoArm.Down, beside, up), mix(beside, woe, up), up) else MoArm.Down

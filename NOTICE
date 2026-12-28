@@ -12,6 +12,8 @@ of him, and the code that draws them. These paths are Mo:
 
     app/src/main/java/de/nicolasmahn/momentum/feature/mo/
     app/src/main/res/drawable/ic_launcher_*.xml
+    app/src/main/res/drawable-nodpi/mo_*
+    app/src/main/res/raw/mo_*
     docs/pet/
 
 They are not under the MIT License. They are licensed under the Creative

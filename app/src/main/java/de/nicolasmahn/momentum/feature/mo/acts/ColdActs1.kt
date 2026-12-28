@@ -7,11 +7,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.lerp
 import de.nicolasmahn.momentum.core.ui.theme.MoBubble
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameBelly
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameLedge
-import de.nicolasmahn.momentum.core.ui.theme.MoFlameMiddle
 import de.nicolasmahn.momentum.core.ui.theme.MoFlameOuter
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlue
 import de.nicolasmahn.momentum.core.ui.theme.MoPropBlueDark
@@ -64,14 +61,14 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.elbow
+import de.nicolasmahn.momentum.feature.mo.emberGlow
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
-import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -91,8 +88,11 @@ import kotlin.math.sin
 
 private val droplet = setOf(MoBodyKind.Droplet)
 
-/** Both mittens round the core, the pose he always comes back to. */
-internal val coldHug = MoArm(Offset(-62f, 38f), bend = -0.55f)
+/**
+ * Both mittens round the core, the pose he always comes back to. His fingertips stay apart and his thumbs in, for the yellow
+ * between them is all the fire he has left.
+ */
+internal val coldHug = MoArm(Offset(-58f, 38f), bend = -0.55f, thumb = 0.2f)
 
 /** Eyes up at the viewer, the plea of every Cold act. */
 private val atViewer = Offset(0f, -0.7f)
@@ -105,7 +105,7 @@ private val atViewer = Offset(0f, -0.7f)
 private fun shiver(t: Float, amount: Float): Float = wave(t, 0.11f) * 1.6f * (2f * amount - 1f)
 
 /** The thin wisp off his flopped tip that every Cold act keeps. */
-private fun DrawScope.tipSmoke(t: Float, rig: MoRig) = smoke(rig.tip + Offset(34f, 8f), cycle(t, 3.8f))
+private fun DrawScope.tipSmoke(t: Float, rig: MoRig) = smoke(rig.tip + Offset(28f, 8f), cycle(t, 3.8f))
 
 /** Where [p] is between [from] and [to], from 0 to 1, clamped. */
 private fun along(p: Float, from: Float, to: Float): Float = ((p - from) / max(to - from, 1e-4f)).coerceIn(0f, 1f)
@@ -116,10 +116,10 @@ private fun span(p: Float, from: Float, to: Float): Float = ease(along(p, from, 
 /** Up and down again once while [p] crosses [from]..[to]. */
 private fun bump(p: Float, from: Float, to: Float): Float = sin(along(p, from, to) * PI.toFloat())
 
-/** He warms a mitten on the core until it glows and presses it under one eye; for a breath the shiver stops and he smiles. */
+/** He warms a mitten on the core and presses it under one eye; for a breath the shiver stops and he smiles. */
 private object WarmMittenOnTheCheek : MoAct("cold_warm_mitten_on_the_cheek", MoOccasion.Cold, droplet, MoIntensity.Mild) {
     // Under the eye, not on it: the Cheek preset would cover the eye on this small body.
-    private val cheek = MoArm(Offset(-51f, 2f), bend = 0.3f)
+    private val cheek = MoArm(Offset(-51f, 2f), bend = 0.3f, thumb = 0.2f)
 
     /** Two halves of one 9.6 s loop, a hand each; the swap falls exactly where the half wraps. */
     private fun half(t: Float) = cycle(t, 9.6f, offset = 0.25f)
@@ -168,29 +168,21 @@ private object WarmMittenOnTheCheek : MoAct("cold_warm_mitten_on_the_cheek", MoO
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val u = u(t)
-        val side = side(t, v)
-        val hand = if (side < 0f) rig.leftHand else rig.rightHand
-        // Warmth soaks in while the mitten sits on the core and drains away again on his cheek.
-        val warmth = span(u, 0.05f, 0.28f) * (1f - span(u, 0.62f, 0.78f))
-        if (warmth > 0f) {
-            // The whole arm gets back the colour his arms have while he burns. A warm mitten alone is a ball he holds.
-            val warm = v.of(listOf(MoFlameOuter, MoFlameMiddle), salt = 2)
-            val shoulder = Offset(CENTRE + side * rig.body.shoulderHalf, rig.body.shoulderY)
-            val elbow = elbow(rig.body, arm(u), side)
-            for ((colour, down) in listOf(lerp(rig.palette.limbLedge, MoFlameLedge, warmth) to 3.5f, lerp(rig.palette.limb, warm, warmth) to 0f)) {
-                val drop = Offset(0f, down)
-                polyline(colour, 20f, listOf(shoulder, elbow, hand).map { it + drop })
-                drawCircle(colour, 13f, hand + drop)
-            }
-        }
         tipSmoke(t, rig)
+        // The mitten is as grey as the rest of him. That it is warm is the light it brings along from the core.
+        val u = u(t)
+        val warmth = span(u, 0.05f, 0.28f) * (1f - span(u, 0.62f, 0.78f))
+        if (warmth <= 0f) return
+        val side = side(t, v)
+        // On his cheek, and clear of his smile.
+        emberGlow(rig.hand(side) + Offset(side * 6f, -7f), 0.8f * warmth)
+        grip(rig, side)
     }
 }
 
 /** One snowflake wobbles down toward his fire; he hunches over it and the flake melts on a mitten. */
 private object OneSnowflake : MoAct("cold_one_snowflake", MoOccasion.Cold, droplet) {
-    private val tight = MoArm(Offset(-68f, 34f), bend = -0.7f)
+    private val tight = MoArm(Offset(-61f, 34f), bend = -0.7f, thumb = 0.2f)
 
     /** Two 6 s flakes in one 12 s loop, one from each side; the side swaps where a flake wraps. */
     private fun half(t: Float) = cycle(t, 12f, offset = 0.2f)
@@ -295,7 +287,7 @@ private object SneezeScare : MoAct("cold_sneeze_scare", MoOccasion.Cold, droplet
 
     // Beside the core rather than above it, so the open mouth stays clear of the mittens.
     private val lifted = MoArm(Offset(-44f, 26f), bend = -0.4f)
-    private val clamp = MoArm(Offset(-64f, 36f), bend = -0.6f)
+    private val clamp = MoArm(Offset(-61f, 36f), bend = -0.6f)
 
     private fun period(v: MoVariant) = v.between(6.4f, 8f, salt = 1)
 
@@ -320,6 +312,7 @@ private object SneezeScare : MoAct("cold_sneeze_scare", MoOccasion.Cold, droplet
         val arm = MoArm(
             coldHug.reach + (lifted.reach - coldHug.reach) * liftedBy + (clamp.reach - coldHug.reach) * clampedBy,
             coldHug.bend + (lifted.bend - coldHug.bend) * liftedBy + (clamp.bend - coldHug.bend) * clampedBy,
+            thumb = coldHug.thumb,
         )
         val calm = span(s, 0.96f, 1f)
         val up = build * (1f - calm)
@@ -369,7 +362,7 @@ private object SneezeScare : MoAct("cold_sneeze_scare", MoOccasion.Cold, droplet
         val dir = dir(v)
         // The sneeze takes the wisp with it, and it is a while before he smokes again.
         val wisp = span(s, 0.02f, 0.30f) * (1f - span(s, 0.80f, 0.815f))
-        smoke(rig.tip + Offset(34f, 8f), cycle(t, 3.8f), strength = wisp)
+        smoke(rig.tip + Offset(28f, 8f), cycle(t, 3.8f), strength = wisp)
 
         val k = sneeze(s)
         if (k <= 0f) return
@@ -483,7 +476,7 @@ private object UnlitCampfire : MoAct("cold_unlit_campfire", MoOccasion.Cold, dro
         val onLogs = span(g, hold, hold + 0.15f) * (1f - span(g, 0.85f, 1f))
         val eye = MoEye(gaze = mix(atViewer, Offset(side * 0.9f, 0.6f), onLogs), lid = -0.3f)
         // High enough that the night shows between his mitten and the wood: resting on it, he leans on a stool.
-        val reach = MoArm(Offset(60f + wave(t, 0.13f) * 1.5f, -16f + 4f * onLogs + wave(t, 0.17f)), bend = 0.2f)
+        val reach = MoArm(Offset(60f + wave(t, 0.13f) * 1.5f, -16f + 4f * onLogs + wave(t, 0.17f)), bend = 0.05f, thumb = 0.2f)
         val farHeel = MoLeg(roll = -16f * onLogs)
         return moIdle(t, energy = 0f).copy(
             leftEye = if (side < 0f) eye.copy(tear = cycle(t, 3.2f)) else eye,

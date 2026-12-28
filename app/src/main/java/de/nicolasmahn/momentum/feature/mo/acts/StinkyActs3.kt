@@ -31,13 +31,14 @@ import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.block
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fromWorld
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -92,7 +93,7 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
         )
         val leftPeeks = v.chance(50, salt = 4)
         // Far enough out that the bottle stands clear of his own silhouette.
-        val holding = MoArm(Offset(30f, -10f - 4f * squeeze(t, v)), bend = 0.7f)
+        val holding = MoArm(Offset(30f, -18f - 4f * squeeze(t, v)), bend = 0.1f)
         val idle = moIdle(t)
         return idle.copy(
             leftEye = if (leftPeeks) peeking else shut,
@@ -110,7 +111,7 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val h = side(v)
         val hand = if (h < 0f) rig.leftHand else rig.rightHand
-        val flask = hand + Offset(h * 2f, -30f)
+        val flask = hand + Offset(h * 3f, -25f)
         val nozzle = flask + Offset(-h * 5f, -39f)
 
         stinkWhiff(Offset(CENTRE - h * 108f, rig.body.shoulderY - 50f), t, rise = cycle(t, PERIOD / 2f, offset = 0.2f), climb = 100f)
@@ -135,7 +136,7 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
         val press = squeeze(t, v)
         mist(nozzle, h, press)
         atomiser(flask, h, press, v)
-        grippingMitten(rig, h)
+        grip(rig, h)
     }
 
     /** The spray at the nozzle while the bulb is pressed: fine drops in a fan, straight up and a little out. */
@@ -198,6 +199,8 @@ private object ScentedTrees : MoAct("stinky_scented_trees", MoOccasion.Stinky, i
             // The gaze alone barely reads at thumbnail size, so he leans the little he is allowed to.
             tilt = g * (2.5f - 4f * away),
             squash = idle.squash - 0.015f * droop,
+            // His small flames stay low, or they grow over the trees and hang beside them as if they were on a thread too.
+            temper = MoTempers.Tame,
         )
     }
 

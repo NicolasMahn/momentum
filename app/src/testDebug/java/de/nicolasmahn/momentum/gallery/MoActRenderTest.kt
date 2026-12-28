@@ -1,10 +1,21 @@
 package de.nicolasmahn.momentum.gallery
 
 import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import de.nicolasmahn.momentum.core.ui.theme.MomentumDarkBackground
 import de.nicolasmahn.momentum.domain.mo.MoNeglect
 import de.nicolasmahn.momentum.domain.mo.MoState
+import de.nicolasmahn.momentum.feature.mo.MoLook
 import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
+import de.nicolasmahn.momentum.feature.mo.drawMo
 import java.io.File
 import java.util.Locale
 import org.junit.Assert.assertTrue
@@ -117,6 +128,24 @@ class MoActRenderTest {
         MoKitSheets.filter { wanted(it.name) }.forEach { save(moSheet(it.rows, close = it.close), "${it.name}.png") }
     }
 
+    /** The picture that `docs/mo.md` opens with: his five states beside each other, on the ground of the app. */
+    @Test
+    fun reference() {
+        assumeTrue(out != null)
+        val cell = Size(CELL_WIDTH * REFERENCE_SCALE, CELL_HEIGHT * REFERENCE_SCALE)
+        val states = MoState.entries.reversed()
+        val picture = ImageBitmap((states.size * cell.width).toInt(), (cell.height + 2 * REFERENCE_MARGIN).toInt())
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(picture), Size(picture.width.toFloat(), picture.height.toFloat())) {
+            drawRect(MomentumDarkBackground)
+            states.forEachIndexed { index, state ->
+                translate(index * cell.width, REFERENCE_MARGIN) {
+                    CanvasDrawScope().draw(this, layoutDirection, drawContext.canvas, cell) { drawMo(MoLook(state), 0f, MomentumDarkBackground) }
+                }
+            }
+        }
+        save(picture.asAndroidBitmap(), "mo-reference.png")
+    }
+
     /** `from,to,frames`, optionally followed by a seed and a state. */
     private class Film(val moments: List<Float>, val seed: Int, val state: MoState?) {
         val perSecond: Float get() = 1f / (moments[1] - moments[0])
@@ -137,6 +166,8 @@ class MoActRenderTest {
 
     private companion object {
         const val IN_A_ROW = 8
+        const val REFERENCE_SCALE = 1.25f
+        const val REFERENCE_MARGIN = 40f
     }
 
     private fun save(sheet: Bitmap, name: String) {

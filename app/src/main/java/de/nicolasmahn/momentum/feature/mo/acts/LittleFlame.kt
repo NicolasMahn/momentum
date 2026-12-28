@@ -3,28 +3,47 @@ package de.nicolasmahn.momentum.feature.mo.acts
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import de.nicolasmahn.momentum.core.ui.theme.MoEyeWhite
 import de.nicolasmahn.momentum.core.ui.theme.MoInk
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.MoBodies
+import de.nicolasmahn.momentum.feature.mo.MoFlames
+import de.nicolasmahn.momentum.feature.mo.MoLight
+import de.nicolasmahn.momentum.feature.mo.MoPalettes
+import de.nicolasmahn.momentum.feature.mo.MoTempers
 import de.nicolasmahn.momentum.feature.mo.curve
 
+/** So small, all his flames at once would be bristles: a few short round ones stand by themselves, and none lets go, for that is a speck. */
+internal val LittleFire = MoTempers.Tame.copy(pace = 0.8f, swing = 0.7f, tongues = 3f, plump = 1.5f)
+
 /**
- * Somebody of his own kind and very small, a cousin or a likeness of him, standing on [base] and
- * [height] tall. It has his outline, belly and wide eyes: a plain flame with a face, this small, is
- * a drop or a candle.
+ * Somebody of his own kind and very small, a cousin or a likeness of him, standing on [base] and [height] tall. He burns as Mo
+ * does, with the same light in him, and has his wide eyes: a plain flame with a face, this small, is a drop or a candle. Take
+ * [colour] and [belly] from the tokens.
  */
-internal fun DrawScope.littleFlame(base: Offset, height: Float, colour: Color, belly: Color) {
+internal fun DrawScope.littleFlame(base: Offset, height: Float, colour: Color, belly: Color, t: Float = 0f) {
+    littleFlame(base, height, colour, belly, t) {
+        val body = MoBodies.Tall
+        for (x in listOf(body.leftEyeX, body.rightEyeX)) {
+            val eye = Offset(x, body.eyeY - 6f)
+            drawCircle(MoEyeWhite, 34f, eye)
+            drawCircle(MoInk, 23f, eye)
+        }
+        curve(body.mouth + Offset(-26f, 4f), body.mouth + Offset(0f, 38f), body.mouth + Offset(26f, 4f), MoInk, 14f)
+    }
+}
+
+/** The same with a [face] of its own, drawn where Mo's would be and as large as his. */
+internal inline fun DrawScope.littleFlame(base: Offset, height: Float, colour: Color, belly: Color, t: Float, face: DrawScope.() -> Unit) {
     val body = MoBodies.Tall
     val scale = height / (body.bottom - body.top)
-    val shrink: (Offset) -> Offset = { base + (it - Offset(CENTRE, body.bottom)) * scale }
-    drawPath(body.outer.toPath(shrink), colour)
-    body.belly?.let { drawPath(it.toPath(shrink), belly) }
-    val mouth = shrink(body.mouth)
-    for (x in listOf(body.leftEyeX, body.rightEyeX)) {
-        val eye = shrink(Offset(x, body.eyeY - 6f))
-        drawCircle(MoEyeWhite, 34f * scale, eye)
-        drawCircle(MoInk, 23f * scale, eye)
+    val fire = MoFlames.besideHim().burn(body.kind, LittleFire, t)
+    withTransform({
+        translate(base.x - CENTRE, base.y - body.bottom)
+        scale(scale, scale, Offset(CENTRE, body.bottom))
+    }) {
+        with(MoLight.of(body.kind, MoPalettes.kin(colour, belly))) { fire(fire, turn = 0f, bright = 1f) }
+        face()
     }
-    curve(mouth + Offset(-26f, 4f) * scale, mouth + Offset(0f, 38f) * scale, mouth + Offset(26f, 4f) * scale, MoInk, 14f * scale)
 }

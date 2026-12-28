@@ -47,7 +47,7 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -183,9 +183,9 @@ private object GreatSwoon : MoAct("hungry_great_swoon", MoOccasion.Hungry) {
         val shut = MoEye(shape = MoEyeShape.Shut)
         val peek = MoEye(lidDrop = 0.35f, iris = 0.6f)
         val sigh = pulse(t, 2.5f)
-        // As far in as he can reach, onto the bright middle of him, where a mitten in his own colour
-        // shows. The elbow bows outside his silhouette and keeps the arm off his eye.
-        val swooning = MoArm(Offset(-54f, b.eyeY - 37f - b.shoulderY), bend = 0.9f, warm = 1f)
+        // As far in as he can reach, over the end of his brow and onto the bright middle of him, where a
+        // mitten in his own colour shows. The elbow bows outside his silhouette and keeps the arm off his eye.
+        val swooning = MoArm(Offset(-59f, b.eyeY - 41f - b.shoulderY), bend = 0.9f)
         val belly = MoArm(Offset(-46f, 22f), bend = 0.4f)
         // The foot he leans away from leaves the floor as he sinks further, for the back row.
         val kick = MoLeg(lift = 12f * further, swing = 5f + 9f * further, roll = 14f * further)
@@ -272,7 +272,7 @@ private object BeltOfEmptyPlates : MoAct("hungry_belt_of_empty_plates", MoOccasi
             block(hand + Offset(0f, -48f), 18f, 10f, MoPropSilver, corner = 3f)
             for (prong in -1..1) limb(hand + Offset(prong * 6.5f, -50f), hand + Offset(prong * 6.5f, -64f), MoPropSilver, 4f)
         }
-        grippingMitten(rig, side)
+        grip(rig, side)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {

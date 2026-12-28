@@ -78,7 +78,7 @@ private object ColdFlowerTakesHimForTheSun : MoAct("cold_flower_takes_him_for_th
         val lift = lift(t)
         val gaze = mix(Offset(0f, -0.7f), Offset(side * 0.9f, 0.2f), ease((lift - 0.3f) / 0.4f))
         // Once the flower is well up, the mitten on its side slides aside to show it the core.
-        val nearArm = mix(coldHug, MoArm(Offset(-46f, 44f), bend = -0.45f), ease((lift - 0.5f) / 0.5f))
+        val nearArm = mix(coldHug, MoArm(Offset(-44f, 40f), bend = -0.3f, thumb = 0.2f), ease((lift - 0.5f) / 0.5f))
         // The near eye dries while the flower is up: its one tear wells up as the sag begins and has
         // faded out by the time the flower rises again, so it never appears or vanishes mid-fall.
         val sag = cycle(t, LIFT_PERIOD, offset = -0.25f)
@@ -148,7 +148,7 @@ private object ColdFlowerTakesHimForTheSun : MoAct("cold_flower_takes_him_for_th
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        smoke(rig.tip + Offset(34f, 8f), cycle(t, 3.8f))
+        smoke(rig.tip + Offset(28f, 8f), cycle(t, 3.8f))
     }
 
     override val ownsTheFloor get() = true
@@ -201,7 +201,7 @@ private object ColdWindAndLeaves : MoAct("cold_wind_and_leaves", MoOccasion.Cold
         val viewer = Offset(0f, -0.7f)
         val gaze = viewer + (Offset(-dir * 0.8f, 0f) - viewer) * gust + (Offset(0f, 0.9f) - viewer) * check
         val lidDrop = 0.6f * gust + 0.35f * check
-        val arm = mix(coldHug, MoArm(Offset(-68f, 35f), bend = -0.7f), gust)
+        val arm = mix(coldHug, MoArm(Offset(-61f, 35f), bend = -0.7f, thumb = 0.2f), gust)
         return moIdle(t, energy = 0f).copy(
             leftEye = MoEye(gaze = gaze, lidDrop = lidDrop, tear = lullTear(t, delay = 0f, count = 2)),
             rightEye = MoEye(gaze = gaze, lidDrop = lidDrop, tear = lullTear(t, delay = TEAR / 2f, count = 1)),

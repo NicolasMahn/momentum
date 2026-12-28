@@ -37,6 +37,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -46,7 +47,6 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -359,7 +359,12 @@ private object BalloonSpotter : MoAct("lazy_balloon_spotter", MoOccasion.Lazy, i
         val shape = MoBodies.of(body)
         val shoulder = Offset(CENTRE - s * ASIDE + s * shape.shoulderHalf, shape.shoulderY)
         val onTheBar = bar(t, v) + Offset(0f, -4f) - shoulder
-        val carrying = MoArm(lerp(Offset(onTheBar.x * s, onTheBar.y), Offset(34f, -64f), yawn), bend = 0.2f + 0.3f * yawn)
+        val carrying = MoArm(
+            lerp(Offset(onTheBar.x * s, onTheBar.y), Offset(34f, -64f), yawn),
+            bend = 0.2f + 0.3f * yawn,
+            thumb = yawn,
+            hold = if (yawning(t) == 0f) MoHold.Over else MoHold.Around,
+        )
         return moIdle(t, energy = 0.5f).copy(
             brows = if (bob > 0.6f) MoBrows(MoBrowKind.Raised, lift = 3f * bob) else MoBrows(),
             mouth = if (yawn > 0.3f) MoMouth.Yawn(open = 0.75f * yawn) else MoMouth.Smile(width = 14f, depth = 11f),
@@ -400,7 +405,6 @@ private object BalloonSpotter : MoAct("lazy_balloon_spotter", MoOccasion.Lazy, i
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = dumbbellSide(v)
         dumbbell(bar(t, v) + Offset(s * ASIDE, 0f), v.of(DumbbellColours, salt = 4), double = false)
-        grippingMitten(rig, s)
     }
 
     override val ownsTheFloor get() = true

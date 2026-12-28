@@ -48,6 +48,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -64,7 +65,7 @@ import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -360,7 +361,7 @@ private object AlmostCartwheel : MoAct("happy_almost_cartwheel", MoOccasion.Happ
         val up = taDa(h)
         val colour = v.of(listOf(MoPropGold, MoPropPink, MoPropSky), salt = 2)
         if (up > 0f) {
-            val spots = listOf(Offset(-74f, 46f), Offset(70f, 34f), Offset(-122f, 128f), Offset(118f, 112f))
+            val spots = listOf(Offset(-74f, 46f), Offset(70f, 34f), Offset(-112f, 128f), Offset(100f, 112f))
             spots.forEachIndexed { index, spot ->
                 sparkle(rig.tip + spot, 17f, up * (0.75f + 0.25f * pulse(t + index * 0.17f, 0.6f)), colour)
             }
@@ -451,7 +452,7 @@ private object SkyLanterns : MoAct("happy_sky_lanterns", MoOccasion.Happy, inten
         val size = mix(paperSize(c.coerceAtMost(WARMING)), paperSize(0f), ease((c - 0.9f) / 0.1f))
         val shape = MoBodies.of(body)
         val grip = paperWidth(v) * size / 2f + 7f - shape.shoulderHalf
-        val cupped = mix(MoArm(Offset(grip, launchHeight(shape.mouth) - shape.shoulderY), bend = 0.3f), MoArm(Offset(-34f, 28f), bend = 0.3f), open)
+        val cupped = mix(MoArm(Offset(grip, launchHeight(shape.mouth) - shape.shoulderY), bend = 0.3f, hold = MoHold.Pinched), MoArm(Offset(-34f, 28f), bend = 0.3f), open)
         return moIdle(t, energy = 0.7f).copy(
             leftEye = MoEye(gaze = look, iris = 0.8f),
             rightEye = MoEye(gaze = look, iris = 0.8f),
@@ -491,6 +492,7 @@ private object SkyLanterns : MoAct("happy_sky_lanterns", MoOccasion.Happy, inten
         val hands = (rig.leftHand + rig.rightHand) / 2f
         if (c < WARMING) {
             lantern(hands, paperSize(c), colour(index, v), v)
+            for (side in listOf(-1f, 1f)) grip(rig, side)
         } else {
             // Out to the side first and then up, so it never crosses his eyes, arriving at the speed
             // the sky lanterns rise with.
@@ -535,7 +537,7 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
         // He beams at it as it lands, and then does not dare to breathe.
         val sitting = c in 0.72f..0.9f
         val free = if (onTheTip(v)) MoArm.Hip else mix(MoArm.Hip, MoArm(Offset(44f, -8f), bend = 0.1f), visit)
-        val wand = mix(MoArm(Offset(-22f, 4f), bend = 0.55f), MoArm(Offset(-12f, 12f), bend = 0.55f), lowered(c))
+        val wand = mix(MoArm(Offset(-24f, 24f), bend = 0.55f), MoArm(Offset(-16f, 32f), bend = 0.55f), lowered(c))
         val stream = Offset(s * 0.7f, -0.3f)
         fun eye(side: Float) = MoEye(
             gaze = mix(stream, if (onTheTip(v)) Offset(-side * 0.35f, -1f) else Offset(-s * 0.95f, 0.15f), visit),
@@ -583,7 +585,7 @@ private object BlowingBubbles : MoAct("happy_blowing_bubbles", MoOccasion.Happy,
         val lips = rig.mouth + Offset(if (s > 0f) 31f else -23f, 6f)
         val ring = mix(lips, rig.mouth + Offset(s * 46f, 13f), lowered(c))
         limb(hand, ring + Offset(s * 13f, 0f), colour, 5f)
-        grippingMitten(rig, s)
+        grip(rig, s)
         drawCircle(MoBubble.copy(alpha = 0.35f), 12f, ring)
         drawCircle(colour, 13f, ring, style = Stroke(width = 5f))
 
@@ -756,7 +758,7 @@ private object ConfettiPopper : MoAct("happy_confetti_popper", MoOccasion.Happy)
             oval(rim, 24f, 9f, MoPropGold)
             oval(rim, 18f, 5f, MoPropInk)
         }
-        grippingMitten(rig, s)
+        grip(rig, s)
         val bang = sincePop(t) * POP_SECONDS / 0.25f
         if (bang < 1f) sparkle(along(1.2f, 0f), 24f, 1f - bang, MoSpark)
     }

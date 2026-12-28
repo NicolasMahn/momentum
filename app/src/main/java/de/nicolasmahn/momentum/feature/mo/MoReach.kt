@@ -18,7 +18,8 @@ internal fun mix(from: MoArm, to: MoArm, amount: Float): MoArm = MoArm(
     reach = mix(from.reach, to.reach, amount),
     bend = mix(from.bend, to.bend, amount),
     inFront = if (amount < 0.5f) from.inFront else to.inFront,
-    warm = mix(from.warm, to.warm, amount),
+    thumb = mix(from.thumb, to.thumb, amount),
+    hold = if (amount < 0.5f) from.hold else to.hold,
 )
 
 /**

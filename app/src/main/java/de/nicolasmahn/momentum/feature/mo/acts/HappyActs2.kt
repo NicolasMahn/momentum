@@ -58,7 +58,7 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fromWorld
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -108,7 +108,7 @@ private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy,
         val b = boost(t)
         val side = side(v)
         val idle = moIdle(t)
-        val holding = MoArm(Offset(26f, -44f), bend = 0.4f)
+        val holding = MoArm(Offset(34f, -30f), bend = 0.15f)
         val look = MoEye(gaze = Offset(side * 0.8f, -0.7f), scale = 1f + 0.06f * b)
         return idle.copy(
             leftEye = look,
@@ -128,7 +128,7 @@ private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy,
         val side = side(v)
         val b = boost(t)
         val hand = if (side < 0f) rig.leftHand else rig.rightHand
-        val hub = Offset(hand.x + side * 3f, rig.body.top + 30f)
+        val hub = Offset(hand.x - side * 6f, rig.body.top + 30f)
 
         // The warm air off his tip, on its way to the wheel: long level waves, because a short
         // bent stroke in the air is a bird. It starts further out where he slopes away further, on his
@@ -142,8 +142,8 @@ private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy,
         }
 
         // The stick comes out under his mitten too, as one he has hold of does.
-        limb(hand + Offset(-side * 2f, 30f), hub, MoPropWood, 5f)
-        grippingMitten(rig, side)
+        limb(hand + Offset(side * 1f, 28f), hub, MoPropWood, 5f)
+        grip(rig, side)
 
         val colours = listOf(MoPropRed, MoPropSky, MoPropYellow, MoPropMint, MoPropPink)
         val first = v.pick(colours.size, salt = 1)
@@ -176,7 +176,7 @@ private object Squeezebox : MoAct("happy_squeezebox", MoOccasion.Happy, intensit
         val p = wide(t, v)
         val shape = MoBodies.of(body)
         // Low enough that the boxes stay under his mouth on either body.
-        val hold = MoArm(Offset(-40f + 38f * p, shape.mouth.y + 42f - shape.shoulderY), bend = 0.35f)
+        val hold = MoArm(Offset(-36f + 38f * p, shape.mouth.y + 42f - shape.shoulderY), bend = 0.35f)
         val lean = if (v.chance(50, salt = 4)) 1f else -1f
         return moIdle(t).copy(
             leftEye = MoEye(shape = MoEyeShape.Shut),
@@ -201,9 +201,9 @@ private object Squeezebox : MoAct("happy_squeezebox", MoOccasion.Happy, intensit
             listOf(MoPropRed to MoPropRedDark, MoPropTeal to MoPropTealDark, MoPropPurple to MoPropPurpleDark),
             salt = 1,
         )
-        // The boxes sit just inside his mittens, which stay in view on their outer ends.
-        val left = rig.leftHand + Offset(15f, 0f)
-        val right = rig.rightHand + Offset(-15f, 0f)
+        // Far enough in that his mittens, round their outer ends, leave the buttons in view.
+        val left = rig.leftHand + Offset(19f, 0f)
+        val right = rig.rightHand + Offset(-19f, 0f)
         val from = left.x + 11f
         val to = right.x - 11f
         block(Offset((from + to) / 2f, left.y), to - from, 34f, MoPropCharcoal, corner = 3f)
@@ -215,9 +215,10 @@ private object Squeezebox : MoAct("happy_squeezebox", MoOccasion.Happy, intensit
         chunk(right, 26f, 42f, colour, ledge, corner = 7f)
         block(left + Offset(0f, -2.5f), 8f, 28f, MoPropCream, corner = 3f)
         for (button in -1..1) drawCircle(MoPropCream, 3f, right + Offset(0f, -2.5f + button * 11f))
+        for (side in listOf(-1f, 1f)) grip(rig, side)
 
         // He is the bellows himself: every squeeze lets a little puff out of his tip.
-        puffAway(rig.tip + Offset(8f, -18f), rig.tip + Offset(16f, -54f), cycle(t, tempo(v), offset = -0.3f) / 0.6f, size = 10f)
+        puffAway(rig.tip + Offset(8f, -14f), rig.tip + Offset(16f, -44f), cycle(t, tempo(v), offset = -0.3f) / 0.6f, size = 10f)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -273,7 +274,7 @@ private object SparklerDrawing : MoAct("happy_sparkler_drawing", MoOccasion.Happ
         val at = figure(turn(t, v), v)
         val side = side(v)
         val wand = MoArm(Offset(30f + 14f * at.x, -58f + 16f * at.y), bend = 0.3f)
-        val free = MoArm(Offset(50f, -2f - 6f * at.x), bend = 0.1f)
+        val free = MoArm(Offset(43f, -2f - 6f * at.x), bend = 0.1f)
         val look = MoEye(gaze = Offset(side * (0.6f + 0.3f * at.x), -0.7f + 0.3f * at.y))
         return moIdle(t, energy = 1.2f).copy(
             leftEye = look,
@@ -311,7 +312,7 @@ private object SparklerDrawing : MoAct("happy_sparkler_drawing", MoOccasion.Happ
 
         val end = lit(0f)
         limb(if (side < 0f) rig.leftHand else rig.rightHand, end, MoPropGrey, 3.5f)
-        grippingMitten(rig, side)
+        grip(rig, side)
         sparkle(end, 15f + 3f * wave(t, 0.09f), 1f, MoSpark)
         for (index in 0..2) {
             val angle = t * 9f + index * TURN / 3f
@@ -401,7 +402,7 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
             limb(knot, hand, rope, 5f)
             limb(hand, Offset(CENTRE + side * ROPE_HALF, SEAT_Y), rope, 5f)
             drawCircle(rope, 5f, knot)
-            grippingMitten(rig, side)
+            grip(rig, side)
         }
         chunk(Offset(CENTRE, SEAT_Y), 228f, 13f, seat, ledge, corner = 6f)
     }

@@ -30,7 +30,7 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -122,13 +122,18 @@ private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasio
         // Not cream or white, which is the dial it lies on, nor orange, which is his hand.
         val cloth = v.of(listOf(MoPropYellow, MoPropMint, MoPropSky), salt = 3)
         val bent = bent(phase(t))
-        // He pinches the outer corner as he stands. The loose end falls beneath it.
-        val corner = hand + Offset(s * 10f * bent, 7f)
-        rotate(-s * (LEAN * bent + 76f * (1f - bent)), corner) {
-            block(corner + Offset(-s * 10f, 3f), 28f, 10f, cloth, corner = 5f)
-            shape(cloth, corner.x - s * 22f to corner.y + 3f, corner.x - s * 27f to corner.y + 10f, corner.x - s * 16f to corner.y + 6f)
+        // Flat under his mitten while he rubs, and out from under it on both sides. As he stands it hangs from his fist.
+        fun corner(hanging: Offset, flat: Offset) = (hand + lerp(hanging, flat, bent)).let { it.x to it.y }
+        rotate(-s * LEAN * bent, hand) {
+            shape(
+                cloth,
+                corner(Offset(-6f, 6f), Offset(-25f, 10f)),
+                corner(Offset(6f, 6f), Offset(25f, 10f)),
+                corner(Offset(11f, 38f), Offset(22f, 18f)),
+                corner(Offset(-8f, 33f), Offset(-22f, 18f)),
+            )
         }
-        grippingMitten(rig, s)
+        grip(rig, s)
     }
 
     override val ownsTheFloor get() = true

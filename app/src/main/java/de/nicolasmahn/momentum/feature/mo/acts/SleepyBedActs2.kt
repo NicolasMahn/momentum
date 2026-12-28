@@ -40,6 +40,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
 import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoGait
+import de.nicolasmahn.momentum.feature.mo.MoHold
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
@@ -53,9 +54,8 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
-import de.nicolasmahn.momentum.feature.mo.mitten
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -190,7 +190,7 @@ private object SleepyToothbrushLastThing : MoAct("sleepy_toothbrush_last_thing",
         val stretch = MoArm(Offset(40f, -74f), bend = 0.25f)
         val lid = mix(0.72f + 0.06f * wave(t, 2.3f), 0.12f, awake)
         val eye = if (yawn > 0.55f) shutEye else MoEye(lidDrop = lid, gaze = Offset(s * 0.35f, 0.5f * (1f - awake)), iris = mix(0.76f, 0.62f, awake))
-        val brushArm = mix(brushing, dropped, yawn).copy(warm = 1f - yawn)
+        val brushArm = mix(brushing, dropped, yawn)
         val freeArm = mix(MoArm.Down, stretch, yawn)
         val idle = moIdle(t, energy = 0.45f)
         return idle.copy(
@@ -215,7 +215,7 @@ private object SleepyToothbrushLastThing : MoAct("sleepy_toothbrush_last_thing",
         val yawn = yawn(p)
         val hand = if (s < 0f) rig.leftHand else rig.rightHand
         toothbrush(hand, s, v, salt = 2, angle = -3f - 48f * yawn)
-        grippingMitten(rig, s, warm = 1f - yawn)
+        grip(rig, s)
     }
 
     override val sparkles get() = false
@@ -267,8 +267,8 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
         val dragging = MoArm(Offset(HAND_OUT, HAND_Y - shape.shoulderY), bend = 0.1f)
         val hanging = MoArm(Offset(2f + 5f * Trudge.arm(strides, dir), 30f), bend = 0.15f)
         // A mitten comes up beside the yawn, politely missing it.
-        val toMouth = MoArm(Offset(-(shape.shoulderHalf - 46f), shape.mouth.y + 10f - shape.shoulderY), bend = 0.5f)
-        val leading = mix(hanging, toMouth, yawn).copy(warm = yawn)
+        val toMouth = MoArm(Offset(-(shape.shoulderHalf - 46f), shape.mouth.y + 24f - shape.shoulderY), bend = 0.5f, thumb = 0f)
+        val leading = mix(hanging, toMouth, yawn)
         val idle = moIdle(t, energy = 0.4f)
         return idle.copy(
             leftEye = eye,
@@ -308,7 +308,7 @@ private object SleepyDraggingThePillow : MoAct("sleepy_dragging_the_pillow", MoO
             rotate(6f - 7f * bump, Offset.Zero)
         }) {
             val middle = PILLOW / 2f
-            pillow(Offset(middle.width - 3f, middle.height - 2f), PILLOW, cloth, clothDark, dent = 0.55f)
+            pillow(Offset(middle.width - 11f, middle.height - 5f), PILLOW, cloth, clothDark, dent = 0.55f)
         }
     }
 
@@ -372,7 +372,7 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
         val weight = (left.lift - right.lift) / LIFT
         val shape = MoBodies.of(body)
         // Both mittens meet under his chin and draw the cape a little closer while he rests.
-        val hold = MoArm(Offset(-(shape.shoulderHalf - 17f) + 3f * rest, shape.mouth.y + 22f - shape.shoulderY), bend = 0.4f)
+        val hold = MoArm(Offset(-(shape.shoulderHalf - 17f) + 3f * rest, shape.mouth.y + 22f - shape.shoulderY), bend = 0.4f, hold = MoHold.Over)
         val eye = MoEye(lidDrop = 0.55f + 0.25f * rest + 0.05f * wave(t, 3.1f), gaze = Offset(0f, 0.5f))
         val idle = moIdle(t, energy = 0.45f)
         return idle.copy(
@@ -407,8 +407,8 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
             fun at(out: Float, y: Float) = Offset(CENTRE + side * out, y)
             val drag = Offset(swing, 0f)
             val hem = hem(right = at(if (side > 0f) 126f else -8f, HEM) + drag, left = at(if (side > 0f) -8f else 126f, HEM) + drag)
-            val inner = listOf(at(-8f, collar + 8f), at(6f, collar - 8f), at(40f, collar + 3f), at(82f, collar - 10f))
-            val outer = listOf(at(98f, top - 8f), at(110f, top + 12f), at(116f, (top + HEM) / 2f))
+            val inner = listOf(at(-8f, collar + 8f), at(6f, collar - 8f), at(40f, collar + 3f), at(74f, top + 14f))
+            val outer = listOf(at(94f, top + 2f), at(110f, top + 18f), at(116f, (top + HEM) / 2f))
             fringe(hem, clothDark)
             val half = softOutline(if (side > 0f) inner + outer + hem else (inner + outer).reversed() + hem)
             drawPath(half, cloth)
@@ -422,8 +422,6 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
             }
         }
         fold(Offset(CENTRE - 4f, collar + 14f), Offset(CENTRE - 4f + swing, HEM - 2f), clothDark)
-        mitten(rig, rig.leftHand, -1f)
-        mitten(rig, rig.rightHand, 1f)
 
         // A hummed note floats up beside his cheek while he stands still, clear of the eye.
         val side = humSide(v)
@@ -445,6 +443,10 @@ private object SleepyBlanketCape : MoAct("sleepy_blanket_cape", MoOccasion.Sleep
 /** The last warm mug: he sips, and his lids sink lower after every sip, until he nearly nods into it. */
 private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, intensity = MoIntensity.Mild) {
     private const val PERIOD = 9.5f
+
+    /** How far from the middle of the mug his two mittens are. */
+    private const val ON_THE_SIDE = 30f
+    private const val THROUGH_THE_HANDLE = 50f
 
     private val sips = listOf(0.12f, 0.40f, 0.68f)
 
@@ -482,7 +484,14 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
         val side = handleSide(v)
         val eye = if (sip > 0.5f) shutEye else MoEye(lidDrop = mix(mix(lid(p), 0.95f, 2f * sip), 0.08f, start), gaze = Offset(0f, 0.6f * (1f - start)), iris = mix(0.76f, 0.6f, start))
         val shape = MoBodies.of(body)
-        val hold = MoArm(Offset(30f * mugScale(body) - shape.shoulderHalf, mugY(body) + 2f - shape.shoulderY - sipLift(body) * sip), bend = 0.3f)
+        // One mitten is through the handle and the other round the side.
+        fun hold(on: Float) = MoArm(
+            Offset(
+                (if (on == side) THROUGH_THE_HANDLE else ON_THE_SIDE) * mugScale(body) - shape.shoulderHalf,
+                mugY(body) + 2f - shape.shoulderY - sipLift(body) * sip,
+            ),
+            bend = 0.3f,
+        )
         val idle = moIdle(t, energy = 0.45f)
         return idle.copy(
             leftEye = eye,
@@ -493,8 +502,8 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
                 sip > 0.9f -> MoMouth.Hidden
                 else -> MoMouth.Smile(mix(11f, 4f, sip), mix(7f, 1f, sip))
             },
-            leftArm = hold,
-            rightArm = hold,
+            leftArm = hold(-1f),
+            rightArm = hold(1f),
             armsInFront = true,
             tilt = 2.5f * wave(t, 3.4f) * (1f - sip) * (1f - drowse) + side * 7f * drowse,
             flare = -6f * drowse + 6f * start,
@@ -515,16 +524,16 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
             salt = 1,
         )
         val handleSide = handleSide(v)
-        val c = (rig.leftHand + rig.rightHand) / 2f + Offset(0f, -2f)
         val scale = mugScale(rig.body.kind)
+        val c = rig.hand(-handleSide) + Offset(handleSide * ON_THE_SIDE * scale, -2f)
         val width = 66f * scale
         val height = 50f * scale
 
-        // The handle bows out past the mitten on its side, so his hand reads as being through it.
+        // Taller than his mitten, so that it shows over and under it and his hand reads as being through it.
         curve(
-            c + Offset(handleSide * width * 0.46f, -14f * scale),
+            c + Offset(handleSide * width * 0.46f, -20f * scale),
             c + Offset(handleSide * width * 1.3f, 2f * scale),
-            c + Offset(handleSide * width * 0.46f, 18f * scale),
+            c + Offset(handleSide * width * 0.46f, 24f * scale),
             mug,
             10f * scale,
         )
@@ -539,8 +548,8 @@ private object SleepyWarmMug : MoAct("sleepy_warm_mug", MoOccasion.Sleepy, inten
         oval(rim, width * 0.44f, 7f * scale, MoPropCream)
         oval(rim, width * 0.44f - 5f * scale, 4.5f * scale, MoPropBrown)
 
-        grippingMitten(rig, -1f)
-        grippingMitten(rig, 1f)
+        grip(rig, -1f)
+        grip(rig, 1f)
 
         // Off the far end of the drink, beside his mouth and not over it.
         // It sinks as the mug comes up, or it would cross his eye.

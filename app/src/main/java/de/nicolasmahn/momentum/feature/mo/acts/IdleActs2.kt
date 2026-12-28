@@ -240,7 +240,7 @@ private object FlowerThinksHeIsTheSun : MoAct("idle_flower_thinks_he_is_the_sun"
         val w = wave(t, SWAY)
         val near = near(t)
         // Lower than the kit's cheek, which would cover the eye he watches the flower with.
-        val cheek = MoArm(Offset(-28f, -4f), bend = 0.5f, warm = 1f)
+        val cheek = MoArm(Offset(-28f, -4f), bend = 0.5f)
         // His weight goes from one foot to the other, and the heel of the one without it comes up.
         fun foot(side: Float) = MoLeg(roll = -28f * max(side * s * w, 0f))
         return moIdle(t, energy = 0.8f).copy(

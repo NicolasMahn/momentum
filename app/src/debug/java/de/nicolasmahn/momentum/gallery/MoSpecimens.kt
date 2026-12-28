@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,7 +28,6 @@ import de.nicolasmahn.momentum.domain.mo.MoContentKey
 import de.nicolasmahn.momentum.domain.mo.MoFigureContent
 import de.nicolasmahn.momentum.domain.mo.MoEvent
 import de.nicolasmahn.momentum.domain.mo.MoNeglect
-import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.domain.mo.MoViewKind
 import de.nicolasmahn.momentum.domain.mo.contentKey
@@ -37,7 +35,6 @@ import de.nicolasmahn.momentum.domain.mo.figure
 import de.nicolasmahn.momentum.domain.mo.moMood
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.feature.mo.Mo
-import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoEventTakeover
 import de.nicolasmahn.momentum.feature.mo.PassToken
 import de.nicolasmahn.momentum.feature.mo.RestToken
@@ -46,9 +43,6 @@ import de.nicolasmahn.momentum.feature.mo.drawStreakCoin
 import de.nicolasmahn.momentum.feature.mo.MoLook
 import de.nicolasmahn.momentum.feature.mo.MoNeglectedDrawing
 import de.nicolasmahn.momentum.feature.mo.MoTaskStanding
-import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
-import de.nicolasmahn.momentum.feature.mo.acts.MoScene
-import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import de.nicolasmahn.momentum.feature.settings.FirstStart
 import de.nicolasmahn.momentum.feature.settings.NotificationAskPage
 
@@ -232,44 +226,4 @@ private fun MoRow(looks: List<MoLook>) {
     ) {
         looks.forEach { Mo(it, Modifier.weight(1f)) }
     }
-}
-
-/**
- * Every act, alive, grouped by the occasion that plays it: the place to look at an act without
- * waiting for its day. Each is shown on the first body it claims.
- */
-internal val moActSpecimens: List<GallerySpecimen> = MoActBook.groupBy { it.occasion }.toSortedMap().map { (occasion, acts) ->
-    GallerySpecimen("Mo acts, $occasion (${acts.size})") {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            acts.sortedBy { it.id }.chunked(3).forEach { row ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { act ->
-                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Mo(
-                                MoLook(
-                                    state = act.bodies.first().specimenState(),
-                                    frozen = occasion == MoOccasion.Frozen,
-                                    scene = MoScene(act, MoVariant(1)),
-                                ),
-                            )
-                            Text(
-                                text = act.id.substringAfter('_').replace('_', ' '),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                            )
-                        }
-                    }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-private fun MoBodyKind.specimenState(): MoState = when (this) {
-    MoBodyKind.Tall -> MoState.Steady
-    MoBodyKind.Low -> MoState.Dimming
-    MoBodyKind.Droplet -> MoState.Cold
-    MoBodyKind.Husk -> MoState.Husk
 }

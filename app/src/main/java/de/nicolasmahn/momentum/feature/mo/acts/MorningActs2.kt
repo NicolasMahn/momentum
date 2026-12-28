@@ -50,7 +50,7 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -104,7 +104,7 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
             else -> MoEye(lidDrop = 0.45f - 0.15f * pleased, gaze = Offset(0f, 0.8f * (1f - pleased)))
         }
         val shoulderY = MoBodies.of(body).shoulderY
-        val hold = MoArm(Offset(29f * mugScale(body) - MoBodies.of(body).shoulderHalf, mugY(body) + 2f - shoulderY - sipLift(body) * q - 3f * w), bend = 0.3f + 0.15f * w)
+        val hold = MoArm(Offset(37f * mugScale(body) - MoBodies.of(body).shoulderHalf, mugY(body) + 2f - shoulderY - sipLift(body) * q - 3f * w), bend = 0.3f + 0.15f * w)
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -160,8 +160,8 @@ private object HisOwnKettle : MoAct("morning_his_own_kettle", MoOccasion.Morning
             block(tag + Offset(0f, 6f * scale), 9f * scale, 11f * scale, MoPropCream, corner = 2f)
         }
 
-        grippingMitten(rig, -1f)
-        grippingMitten(rig, 1f)
+        grip(rig, -1f)
+        grip(rig, 1f)
 
         // It stands on the mug itself, too short to reach his mouth, and is gone while he sips.
         val rising = if (rig.body.kind == MoBodyKind.Low) 19f else 30f
@@ -328,7 +328,7 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
         chunk(mitten, 38f, 11f, MoPropWood, MoPropWoodDark, corner = 5f, drop = 4f)
         val swing = wave(t, 1.1f) * 4f
         curve(mitten + Offset(0f, 9f), mitten + Offset(swing * 0.3f, 22f), mitten + Offset(swing, 32f), MoPropSand, 4f)
-        grippingMitten(rig, s)
+        grip(rig, s)
 
         // While it slips, dashes run up the rope towards the pulley.
         val slip = (p - 0.60f) / 0.12f

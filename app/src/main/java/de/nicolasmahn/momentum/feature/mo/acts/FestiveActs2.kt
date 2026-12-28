@@ -105,7 +105,8 @@ private object RobinOnTheMitten : MoAct("festive_robin_on_the_mitten", MoOccasio
         val startle = twitch(t, HOP_PERIOD, beat = 0.6f, offset = 0.6f)
         val smile = MoMouth.Smile(width = 9f, depth = 6f)
         val over = MoEye(gaze = Offset(s * 1f, -0.15f), iris = 0.76f - 0.2f * startle)
-        val out = MoArm(Offset(36f, -10f), bend = 0.1f)
+        // Flat, with no thumb in the way of its feet.
+        val out = MoArm(Offset(36f, -10f), bend = 0.1f, thumb = 0f)
         return idle.copy(
             leftEye = over,
             rightEye = over,

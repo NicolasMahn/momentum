@@ -1,15 +1,10 @@
 package de.nicolasmahn.momentum.feature.mo
 
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
-import de.nicolasmahn.momentum.core.ui.theme.MoHuskLedge
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -78,28 +73,39 @@ internal val MoPose.offTheFloor: Float
     get() = -offset.y + if (legs.sitting) 0f else min(legs.left.lift, legs.right.lift)
 
 /** Both legs and what he wears on his feet. Turned to one side, the far leg is behind the near one and darker. */
-internal fun DrawScope.legs(stance: MoStance, pose: MoPose, palette: MoPalette) {
+internal fun DrawScope.legs(stance: MoStance, pose: MoPose, light: MoLight) {
     val turned = pose.legs.turned
     val far = if (turned > 0f) stance.right else stance.left
     for (foot in if (turned > 0f) stance.feet.reversed() else stance.feet) {
         val behind = if (foot === far) abs(turned) else 0f
-        val colour = lerp(palette.feet, if (palette.feet == palette.limb) palette.limbLedge else MoHuskLedge, behind)
         val along = foot.ankle - foot.hip
-        withTransform({ rotate(atan2(-along.x, along.y) * 180f / PI.toFloat(), foot.hip) }) {
-            drawPath(leg(foot.hip, along.getDistance()), colour)
+        light.foot.draw(this) { inset, colour ->
+            val shade = lerp(colour, light.foot.edge, behind)
+            withTransform({ rotate(atan2(-along.x, along.y) * 180f / PI.toFloat(), foot.hip) }) {
+                drawPath(leg(foot.hip, along.getDistance(), inset), shade)
+            }
+            withTransform({ rotate(foot.angle, foot.at) }) { oval(foot.at, FOOT_LONG - inset, FOOT_HIGH - inset, shade) }
         }
-        withTransform({ rotate(foot.angle, foot.at) }) {
-            oval(foot.at, FOOT_LONG, FOOT_HIGH, colour)
-            pose.shoes?.let { trainer(foot.at, foot.toe, it, behind = behind) }
-        }
+        pose.shoes?.let { shoe -> withTransform({ rotate(foot.angle, foot.at) }) { trainer(foot.at, foot.toe, shoe, behind = behind) } }
     }
 }
 
-/** Round where it ends in the foot, so that no corner of it shows beside a foot that is tipped or swung out. */
-private fun leg(hip: Offset, length: Float) = Path().apply {
-    val top = CornerRadius(8f)
-    val ankle = CornerRadius(min(LEG, length) / 2f)
-    addRoundRect(RoundRect(Rect(hip - Offset(LEG / 2f, 0f), Size(LEG, length)), top, top, ankle, ankle))
+/**
+ * It narrows down to his heel, so that the two are one line, and is round where it ends in the foot: no corner of it shows
+ * beside a foot that is tipped or swung out.
+ */
+private fun leg(hip: Offset, length: Float, inset: Float) = Path().apply {
+    val top = LEG / 2f - inset
+    val ankle = HEEL - inset
+    val round = min(6f, length / 2f)
+    val end = hip.y + length
+    moveTo(hip.x - top, hip.y)
+    lineTo(hip.x - ankle, end - round)
+    quadraticTo(hip.x - ankle, end, hip.x - ankle + round, end)
+    lineTo(hip.x + ankle - round, end)
+    quadraticTo(hip.x + ankle, end, hip.x + ankle, end - round)
+    lineTo(hip.x + top, hip.y)
+    close()
 }
 
 internal fun Offset.turnedBy(degrees: Float): Offset {
@@ -108,6 +114,9 @@ internal fun Offset.turnedBy(degrees: Float): Offset {
 }
 
 private const val LEG = 30f
+
+/** Half of how wide it is where it meets the foot, which reaches as far to the heel. */
+private const val HEEL = 13f
 private const val FOOT_LONG = 19f
 private const val FOOT_HIGH = 12f
 

@@ -54,7 +54,7 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.grippingMitten
+import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
@@ -320,7 +320,8 @@ private object BatAsleepOnHisArm : MoAct("spooky_bat_asleep_on_his_arm", MoOccas
             return anchor + Offset(sin(angle) * d + cos(angle) * a, cos(angle) * d - sin(angle) * a)
         }
         for (w in listOf(-1f, 1f)) {
-            val foot = anchor + footSpacing * w
+            // Over the top of his arm, which is what they hang by.
+            val foot = anchor + footSpacing * w - Offset(0f, 9f)
             val across = if (foot.x < anchor.x) -5f else 5f
             limb(foot, at(15f, across), dark, 4f * scale)
             limb(foot, foot + Offset(-2f, 3f), dark, 4f * scale)
@@ -414,8 +415,8 @@ private object SpiderDropsIn : MoAct("spooky_spider_drops_in", MoOccasion.Spooky
         )
     }
 
-    /** The near mitten, up between him and it. */
-    private fun shield(jump: Float) = MoArm(Offset(12f, -12f - 8f * jump), bend = 0.4f, inFront = true)
+    /** The near mitten, up between him and it, clear of both his eye and its legs. */
+    private fun shield(jump: Float) = MoArm(Offset(11f, -30f - 8f * jump), bend = 0.45f, inFront = true, thumb = 0.2f)
 
     private fun across(jump: Float) = MoArm(Offset(18f, 10f - 20f * jump), bend = 0.3f)
 
@@ -567,8 +568,8 @@ private object LearnersBroom : MoAct(
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        grippingMitten(rig, -1f)
-        grippingMitten(rig, 1f)
+        grip(rig, -1f)
+        grip(rig, 1f)
     }
 
     override val ownsTheFloor get() = true
@@ -627,7 +628,7 @@ private object WispCousins : MoAct("spooky_wisp_cousins", MoOccasion.Spooky, int
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val (colour, core) = colours(v)
         val hand = if (host(v) < 0f) rig.leftHand else rig.rightHand
-        wisp(hand + Offset(0f, -16f - 4f * pulse(t, 1.6f)), 50f, 4f * wave(t, 0.7f), colour, core)
+        wisp(hand + Offset(0f, -16f - 4f * pulse(t, 1.6f)), 50f, 4f * wave(t, 0.7f), colour, core, t)
     }
 
     /**
@@ -642,13 +643,13 @@ private object WispCousins : MoAct("spooky_wisp_cousins", MoOccasion.Spooky, int
             val base = Offset(CENTRE + cos(a) * 132f, RING_Y + sin(a) * 16f)
             // The near ones come bigger, which is what turns a flat circle into a ring around him.
             val height = (50f + 6f * sin(a)) * (1f + 0.05f * wave(t + i, 0.31f))
-            wisp(base, height, 5f * wave(t + i, 0.7f), colour, core)
+            wisp(base, height, 5f * wave(t + i, 0.7f), colour, core, t + i)
         }
     }
 
     /** One will-o'-the-wisp, swaying about its foot by [lean]. */
-    private fun DrawScope.wisp(base: Offset, height: Float, lean: Float, colour: Color, core: Color) =
-        withTransform({ rotate(lean, base) }) { littleFlame(base, height, colour, core) }
+    private fun DrawScope.wisp(base: Offset, height: Float, lean: Float, colour: Color, core: Color, t: Float) =
+        withTransform({ rotate(lean, base) }) { littleFlame(base, height, colour, core, t) }
 
     override val sparkles get() = false
 }
