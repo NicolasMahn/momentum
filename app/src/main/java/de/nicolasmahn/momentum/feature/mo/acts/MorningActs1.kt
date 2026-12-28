@@ -68,6 +68,7 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
@@ -121,9 +122,10 @@ private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, int
         val side = side(v, body)
         val f = flop(p, v)
         val blowing = blowing(p, v)
+        val looksUp = f.coerceIn(0f, 1f)
         val idle = moIdle(t, energy = 0.5f)
-        val eye = MoEye(lidDrop = mix(0f, 0.4f, f.coerceIn(0f, 1f)), gaze = Offset(side * 0.6f * f, -0.9f))
-        val carrying = MoArm(Offset(8f, 24f), bend = 0.2f)
+        val eye = MoEye(lidDrop = mix(0f, 0.4f, f.coerceIn(0f, 1f)), gaze = Offset(side * 0.5f * f, -0.9f * looksUp))
+        val carrying = MoArm(Offset(8f, 24f), bend = 0.2f, inFront = true)
         return idle.copy(
             // Far enough over, and pressed down, that the tip plainly lies flat.
             temper = MoTempers.Drowsy.flopped(f, side),
@@ -131,6 +133,9 @@ private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, int
             flare = mix(if (body == MoBodyKind.Low) 30f else 16f, -16f, f),
             squash = idle.squash + 0.03f * blowing,
             tilt = side * -2f * f,
+            // Up at it for as long as it lies there, and at us once it stands.
+            nod = -24f * looksUp,
+            facing = side * 16f * looksUp,
             leftEye = eye,
             rightEye = eye,
             brows = if (f > 0.5f) MoBrows(MoBrowKind.Flat, skew = 5f) else MoBrows(MoBrowKind.Raised, lift = 4f),
@@ -154,7 +159,8 @@ private object BedheadTip : MoAct("morning_bedhead_tip", MoOccasion.Morning, int
 
         val lips = rig.mouth + Offset(0f, 4f)
         // Up between his eyes to the root of the flat tip: aimed at its end, the breath would cross an eye.
-        val aim = Offset(mix(CENTRE, rig.tip.x, 0.35f), rig.tip.y)
+        val between = (rig.leftEye + rig.rightEye) / 2f
+        val aim = lips + (between - lips) * ((rig.tip.y - lips.y) / (between.y - lips.y))
         breathOverHisFace(t, blowing(p, v)) { lips + (aim - lips) * it }
 
         val joy = bell((p - 0.54f) / 0.07f)
@@ -389,6 +395,9 @@ private object Snooze : MoAct("morning_snooze", MoOccasion.Morning) {
 private object CatchingYawn : MoAct("morning_catching_yawn", MoOccasion.Morning) {
     private const val PERIOD = 7f
 
+    /** How far his feet are turned to the bird: they stay so when he looks at us. */
+    private const val STANDS = 0.2f
+
     private fun side(v: MoVariant) = v.of(listOf(1f, -1f), salt = 1)
 
     private fun yawn(p: Float): Float = 1f - span(p, 0.20f, 0.32f) + span(p, 0.84f, 1f)
@@ -398,9 +407,11 @@ private object CatchingYawn : MoAct("morning_catching_yawn", MoOccasion.Morning)
         val s = side(v)
         val y = yawn(p)
         val coming = span(p, 0.70f, 0.84f)
+        // Down to the bird as his arms come down, and to us again before they go up.
+        val watching = span(p, 0.25f, 0.36f) * (1f - span(p, 0.68f, 0.78f))
         val idle = moIdle(t, energy = 0.6f)
         val stretch = mix(MoArm(Offset(-2f, 35f), bend = 0.1f), MoArm(Offset(30f + wave(t, 0.5f) * 3f, -72f), bend = 0.08f, thumb = 0.5f), y)
-        val eye = if (y > 0.5f) MoEye(shape = MoEyeShape.Shut) else MoEye(lidDrop = mix(0.5f, 0.3f, coming), gaze = Offset(s * 0.9f, 0.7f))
+        val eye = if (y > 0.5f) MoEye(shape = MoEyeShape.Shut) else MoEye(lidDrop = 0.2f, gaze = Offset(s * 0.5f * watching, 0.6f * watching))
         return idle.copy(
             leftEye = eye,
             rightEye = eye,
@@ -413,7 +424,9 @@ private object CatchingYawn : MoAct("morning_catching_yawn", MoOccasion.Morning)
             leftArm = stretch,
             rightArm = stretch,
             // The stretch takes him all the way up onto his toes.
-            legs = MoLeg(roll = -34f * y).both(),
+            legs = MoLeg(roll = -34f * y).both().copy(turned = s * STANDS),
+            facing = s * mix(12f, 32f, watching),
+            nod = mix(-10f, 14f, watching),
             hips = Offset(0f, -8f * y),
             squash = idle.squash + 0.06f * y,
             flare = 12f * y,
@@ -560,6 +573,8 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
             tilt = lean * (13f + bounce) - d * 5f * g,
             squash = wave(t, 3.2f) * 0.014f - 0.07f * effort,
             shake = wave(t, 0.07f) * 1.2f * effort,
+            facing = 18f * lean,
+            nod = 20f * effort,
             blinks = effort < 0.5f,
         )
     }
@@ -603,14 +618,20 @@ private object ToesComeToHim : MoAct("morning_toes_come_to_him", MoOccasion.Morn
     override val sparkles get() = false
 }
 
-/** The potted flower beside him has turned to face him, not the window: he is the warm bright thing here. */
+/** The potted flower beside him has turned to face him, not the window: he is the warm bright thing here. He leans over to it, and has a glance for us. */
 private object SomebodysSunrise : MoAct("morning_somebodys_sunrise", MoOccasion.Morning, intensity = MoIntensity.Mild) {
     private const val PERIOD = 5.2f
+
+    /** How far his feet are turned to the flower: they stay so when he looks at us. */
+    private const val STANDS = 0.3f
 
     private fun side(v: MoVariant) = v.of(listOf(1f, -1f), salt = 1)
 
     /** 0 away and 1 closest, starting a quarter of the sway in so that t = 0 already leans toward it. */
     private fun near(t: Float) = pulse(t + PERIOD / 4f, PERIOD)
+
+    /** From 0, his face to the flower, to 1, his face to us: when he is farthest from it. */
+    private fun glance(t: Float) = track(cycle(t, PERIOD), 0.56f to 0f, 0.66f to 1f, 0.84f to 1f, 0.94f to 0f)
 
     /** The flower does what he does, a beat late. */
     private fun lean(t: Float) = near(t - 0.6f)
@@ -618,8 +639,9 @@ private object SomebodysSunrise : MoAct("morning_somebodys_sunrise", MoOccasion.
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val near = near(t)
+        val glance = glance(t)
         // About half a second around the closest point, as pulse spends it above this.
-        val eye = if (near > 0.977f) MoEye(shape = MoEyeShape.Shut) else MoEye(lidDrop = 0.2f, gaze = Offset(s * 0.9f, 0.15f))
+        val eye = if (near > 0.977f) MoEye(shape = MoEyeShape.Shut) else MoEye(lidDrop = 0.2f * (1f - glance), gaze = Offset(s * mix(0.6f, 0f, glance), 0.1f))
         val far = MoArm(Offset(4f + 4f * near, 36f - 6f * near), bend = 0.1f)
         return moIdle(t, energy = 0.7f).copy(
             leftEye = eye,
@@ -629,11 +651,13 @@ private object SomebodysSunrise : MoAct("morning_somebodys_sunrise", MoOccasion.
             leftArm = if (s > 0f) far else MoArm.Down,
             rightArm = if (s > 0f) MoArm.Down else far,
             // He leans over to it on the near foot, and the heel of the other comes up behind him.
-            legs = if (s > 0f) MoLegs(left = MoLeg(roll = -22f * near)) else MoLegs(right = MoLeg(roll = -22f * near)),
+            legs = if (s > 0f) MoLegs(left = MoLeg(roll = -22f * near), turned = s * STANDS) else MoLegs(right = MoLeg(roll = -22f * near), turned = s * STANDS),
+            facing = s * mix(34f, 12f, glance),
+            nod = 5f * (1f - glance),
             hips = Offset(s * 6f * near, 0f),
             tilt = s * (0.5f + 4f * near),
             // He stands a step aside, so the flower has room between them.
-            offset = Offset(-s * 26f, 0f),
+            offset = Offset(-s * 30f, 0f),
         )
     }
 

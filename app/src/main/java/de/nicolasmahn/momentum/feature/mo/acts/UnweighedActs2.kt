@@ -18,10 +18,12 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
+import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
+import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.MoRig
@@ -34,6 +36,7 @@ import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -63,6 +66,10 @@ private fun span(p: Float, from: Float, to: Float): Float = ease((p - from) / (t
 /** He buffs the scale until it glints, admires it, looks at you hopefully, and polishes on. */
 private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasion.Unweighed, intensity = MoIntensity.Mild) {
     private const val LEAN = 9f
+    private const val ASIDE = 14f
+
+    /** How far his feet are turned to the scale: they stay so when he looks at us. */
+    private const val STANDS = 0.3f
 
     private fun phase(t: Float) = cycle(t, 6f, offset = 0.1f)
 
@@ -70,20 +77,15 @@ private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasio
     private fun bent(p: Float) = 1f - span(p, 0.52f, 0.60f) + span(p, 0.86f, 0.96f)
 
     /** The glance up at the viewer, in the middle of the admiring: the beat the whole act is for. */
-    private fun glance(p: Float) = span(p, 0.62f, 0.66f) * (1f - span(p, 0.82f, 0.86f))
+    private fun glance(p: Float) = span(p, 0.61f, 0.67f) * (1f - span(p, 0.82f, 0.88f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = scaleSide(v)
         val p = phase(t)
         val bent = bent(p)
         val glance = glance(p)
-        // The lean carries the hand down onto the slab, so the reach itself stays short. The Low
-        // body's shoulders sit lower, and so does its reach.
-        val down = if (body == MoBodyKind.Low) 30f else 42f
-        val rubbing = MoArm(Offset(9f + 9f * cos(t * 7f), down + 4f * sin(t * 7f)), bend = 0.1f)
-        val near = mix(MoArm.Down, rubbing, bent)
-        val eye = MoEye(gaze = lerp(Offset(s * 0.7f, 1f), Offset(0f, -0.3f), glance))
-        return moIdle(t).copy(
+        val eye = MoEye(gaze = lerp(Offset(s * 0.4f, 0.9f), Offset(0f, -0.2f), glance))
+        val pose = moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (glance > 0.5f) MoBrows(MoBrowKind.Raised, lift = 3f) else MoBrows(MoBrowKind.Flat, lift = 2f),
@@ -93,11 +95,21 @@ private object PolishingInstead : MoAct("unweighed_polishing_instead", MoOccasio
                 bent > 0.5f && body == MoBodyKind.Tall -> MoMouth.Whistle
                 else -> MoMouth.Flat(8f)
             },
-            leftArm = if (s > 0f) MoArm.Hip else near,
-            rightArm = if (s > 0f) near else MoArm.Hip,
+            leftArm = MoArm.Hip,
+            rightArm = MoArm.Hip,
+            legs = MoLegs(turned = s * STANDS),
+            facing = s * mix(31f, 12f, glance),
+            nod = mix(5f, 9f, bent) * (1f - glance),
             tilt = s * LEAN * bent,
             squash = wave(t, 3.2f) * 0.014f - 0.04f * bent,
+            // A step away from it, so that his work lies before him and not under him.
+            offset = Offset(-s * ASIDE, 0f),
         )
+        // The hand with the cloth goes round on the slab.
+        val onTheSlab = Offset(scaleX(s) + 9f * cos(t * 7f), SCALE_TOP - 6f + 4f * sin(t * 7f))
+        val rubbing = MoArm(pose.reachTo(onTheSlab, s, MoBodies.of(body)), bend = 0.1f)
+        val arm = mix(MoArm.Down, rubbing, bent)
+        return if (s > 0f) pose.copy(rightArm = arm) else pose.copy(leftArm = arm)
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
