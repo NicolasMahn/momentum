@@ -54,12 +54,14 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 /*
@@ -96,6 +98,7 @@ private object WarmSpot : MoAct("lazy_warm_spot", MoOccasion.Lazy, intensity = M
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val up = shrug(t, v)
+        val s = catSide(v)
         val arm = mix(MoArm.Down, shrugArm, up)
         return moIdle(t, energy = 0.5f).copy(
             mouth = MoMouth.Smile(width = lerp(13f, 10f, up), depth = lerp(9f, 4f, up)),
@@ -103,9 +106,11 @@ private object WarmSpot : MoAct("lazy_warm_spot", MoOccasion.Lazy, intensity = M
             leftArm = arm,
             rightArm = arm,
             // He stands aside, so the cat has the floor and his other foot is there to be seen.
-            offset = Offset(-catSide(v) * ASIDE, 0f),
+            offset = Offset(-s * ASIDE, 0f),
             hips = Offset(0f, -2f * up),
-        ).eyes(MoEye(lidDrop = 0.3f * (1f - up), gaze = lerp(Offset(catSide(v) * 0.7f, 1f), Offset(0f, -0.2f), up)))
+            facing = s * 20f * (1f - up),
+            nod = (if (body == MoBodyKind.Low) 6f else 14f) * (1f - up),
+        ).eyes(MoEye(lidDrop = 0.3f * (1f - up), gaze = lerp(Offset(s * 0.4f, 1f), Offset(0f, -0.2f), up)))
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -156,7 +161,9 @@ private object WarmSpot : MoAct("lazy_warm_spot", MoOccasion.Lazy, intensity = M
 /** The far end of his yoga mat keeps curling up and rolling back to him; one lazy push of a foot sends it flat again. */
 private object YogaMatRollsBack : MoAct("lazy_yoga_mat_rolls_back", MoOccasion.Lazy, intensity = MoIntensity.Mild) {
     private const val CURL = 3.4f
-    private const val BUMP = 0.8f
+
+    /** Long enough for a tired look at us before he pushes. */
+    private const val BUMP = 1.5f
     private const val PUSH = 1.1f
 
     /** The mat is seen a little from above: its far edge, its near edge, and where between them he stands. */
@@ -206,16 +213,20 @@ private object YogaMatRollsBack : MoAct("lazy_yoga_mat_rolls_back", MoOccasion.L
         val arrived = rest(v) + CURL
         val bump = beat(at, arrived - 0.1f, 0.6f)
         val kick = beat(at, arrived + BUMP, 0.6f)
+        val glance = track(at, arrived + 0.2f to 0f, arrived + 0.5f to 1f, arrived + BUMP - 0.4f to 1f, arrived + BUMP - 0.1f to 0f)
         val pushing = MoLeg(lift = 4f * kick, swing = 16f * kick)
         val idle = moIdle(t, energy = 0.45f)
         return idle.copy(
             brows = if (kick > 0f) MoBrows(MoBrowKind.Flat) else MoBrows(),
             mouth = if (bump > 0.3f) MoMouth.Oh(7f) else MoMouth.Flat(12f),
-            legs = if (m > 0f) MoLegs(right = pushing) else MoLegs(left = pushing),
+            // Both feet stay flat on the mat, side by side: only the rest of him goes round.
+            legs = if (m > 0f) MoLegs(right = pushing, turned = 0f) else MoLegs(left = pushing, turned = 0f),
+            facing = m * mix(36f, 10f, glance),
+            nod = (if (body == MoBodyKind.Low) 6f else mix(8f, 14f, r)) * (1f - glance),
             tilt = -m * 5f * bump,
             squash = idle.squash - 0.025f * bump,
             offset = Offset(standsAt(v), MAT_TOP - FEET + 1f),
-        ).eyes(MoEye(lidDrop = 0.55f - 0.25f * bump, iris = 0.76f - 0.16f * bump, gaze = Offset(m * (0.9f - 0.5f * r), 0.9f)))
+        ).eyes(MoEye(lidDrop = 0.55f - 0.25f * bump, iris = 0.76f - 0.16f * bump, gaze = Offset(m * 0.4f, 0.8f) * (1f - glance)))
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
@@ -358,10 +369,12 @@ private object BalloonSpotter : MoAct("lazy_balloon_spotter", MoOccasion.Lazy, i
         val bob = bob(t)
         val yawn = yawning(t)
         val shape = MoBodies.of(body)
-        val shoulder = Offset(CENTRE - s * ASIDE + s * shape.shoulderHalf, shape.shoulderY)
-        val onTheBar = bar(t, v) + Offset(0f, -4f) - shoulder
+        // He watches it come up, and up there it is for us to see. We get the yawn as well.
+        val shown = max(ramp(bob, 0.55f, 0.8f), yawn)
+        val facing = s * mix(29f, 10f, shown)
+        val onTheBar = shape.reachTo(bar(t, v) + Offset(s * ASIDE, -4f), s, facing)
         val carrying = MoArm(
-            lerp(Offset(onTheBar.x * s, onTheBar.y), Offset(34f, -64f), yawn),
+            lerp(onTheBar, Offset(34f, -64f), yawn),
             bend = 0.2f + 0.3f * yawn,
             thumb = yawn,
             hold = if (yawning(t) == 0f) MoHold.Over else MoHold.Around,
@@ -372,7 +385,9 @@ private object BalloonSpotter : MoAct("lazy_balloon_spotter", MoOccasion.Lazy, i
             leftArm = if (s < 0f) carrying else MoArm.Hip,
             rightArm = if (s < 0f) MoArm.Hip else carrying,
             offset = Offset(-s * ASIDE, 0f),
-        ).eyes(MoEye(lidDrop = 0.45f + 0.4f * yawn, gaze = Offset(s * 0.8f, 0.4f - 0.9f * bob)))
+            facing = facing,
+            nod = (if (body == MoBodyKind.Low) 5f else 12f) * (1f - shown),
+        ).eyes(MoEye(lidDrop = 0.4f + 0.45f * yawn, gaze = Offset(s * 0.4f, 0.6f) * (1f - shown)))
     }
 
     private fun DrawScope.balloon(at: Offset, size: Float, colour: Color, tied: Offset, slack: Float, s: Float) {

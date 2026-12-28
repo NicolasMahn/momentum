@@ -69,7 +69,9 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.quadTo
 import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.toWorld
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
 import kotlin.math.abs
@@ -403,9 +405,11 @@ private object RobotVacuumFootLifts : MoAct("lazy_robot_vacuum_foot_lifts", MoOc
         // While it turns round out of sight his eyes drift back to the middle and nearly close.
         val watching = ramp(minOf(q, 1f - q), 0.06f, 0.16f)
         val annoyed = bumped(t, v)
+        // His head goes along with it, and comes up for one flat look at us when it has run into him.
+        val along = d * (past / 110f).coerceIn(-1f, 1f) * watching * (1f - annoyed)
         val eye = MoEye(
-            lidDrop = 0.78f - 0.28f * watching - 0.2f * annoyed,
-            gaze = Offset(d * (past / 150f).coerceIn(-1f, 1f) * watching, 0.95f),
+            lidDrop = 0.78f - 0.38f * watching - 0.1f * annoyed,
+            gaze = Offset(0.6f * along, 0.95f * (1f - annoyed)),
         )
         fun balance(lift: Float): MoArm {
             val up = if (body == MoBodyKind.Low) lift else 0f
@@ -425,6 +429,8 @@ private object RobotVacuumFootLifts : MoAct("lazy_robot_vacuum_foot_lifts", MoOc
             legs = MoLegs(leg(left), leg(right)),
             // The lean onto the standing foot, and the little rise with it, are what read at a glance.
             tilt = 4f * (left - right),
+            facing = 24f * along,
+            nod = (if (body == MoBodyKind.Low) 6f else 18f) * watching * (1f - annoyed),
             hips = Offset(8f * (left - right), -5f * maxOf(left, right)),
             squash = idle.squash - 0.025f * (1f - watching),
         )
@@ -621,17 +627,24 @@ private object LeaningOnThePunchingBag : MoAct("lazy_leaning_on_the_punching_bag
         val p = phase(t)
         val s = side(v)
         val startle = startle(p)
+        // The cool pose is for us. The shock is about the bag, and then he looks at us as if nothing had happened.
+        val atTheBag = track(p, 0.42f to 0f, 0.46f to 1f, 0.62f to 1f, 0.67f to 0f)
         val idle = moIdle(t, energy = 0.45f)
-        val leaning = idle.copy(tilt = s * (1.5f + maxTilt(v) * lean(p)), offset = Offset(-s * STANDS_ASIDE, 0f))
+        val leaning = idle.copy(
+            tilt = s * (1.5f + maxTilt(v) * lean(p)),
+            offset = Offset(-s * STANDS_ASIDE, 0f),
+            facing = s * 34f * atTheBag,
+            nod = 4f * atTheBag,
+        )
         val planted = leaning.armTo(hand(t, v), s, MoBodies.of(body), bend = 0.15f)
         // The free hand shoots up rather than out: he already stands aside from the bag, and one more
         // arm's length outward would put the mitten past the edge of the frame.
         val other = MoArm(
             Offset(mix(MoArm.Hip.reach.x, 24f, startle), mix(MoArm.Hip.reach.y, -10f + 4f * wave(t, 0.3f), startle)),
             bend = mix(MoArm.Hip.bend, 0.2f, startle),
-        )
+        ).stayingPut(MoBodies.of(body), -s, leaning.facing)
         val freeFoot = MoLeg(swing = 12f)
-        val eye = MoEye(lidDrop = 0.6f * (1f - startle), iris = 0.76f - 0.26f * startle, gaze = Offset(s * 0.6f * startle, 0.3f * startle))
+        val eye = MoEye(lidDrop = 0.6f * (1f - startle), iris = 0.76f - 0.26f * startle, gaze = Offset(s * 0.4f, 0.3f) * atTheBag)
         return leaning.copy(
             leftEye = eye,
             rightEye = eye,
@@ -639,7 +652,7 @@ private object LeaningOnThePunchingBag : MoAct("lazy_leaning_on_the_punching_bag
             mouth = if (startle > 0.4f) MoMouth.Oh(7f) else MoMouth.Smile(width = 11f, depth = 6f),
             leftArm = if (s < 0f) planted else other,
             rightArm = if (s > 0f) planted else other,
-            legs = if (s > 0f) MoLegs(left = freeFoot) else MoLegs(right = freeFoot),
+            legs = if (s > 0f) MoLegs(left = freeFoot, turned = 0f) else MoLegs(right = freeFoot, turned = 0f),
         )
     }
 
