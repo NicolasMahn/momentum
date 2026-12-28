@@ -47,6 +47,7 @@ import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.puff
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.stance
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -98,21 +99,27 @@ private fun DrawScope.spider(at: Offset, size: Float, colour: Color, look: Float
 private object ScaleCreepsUp : MoAct("unweighed_scale_creeps_up", MoOccasion.Unweighed, intensity = MoIntensity.Mild) {
     private fun phase(t: Float) = cycle(t, 6f)
 
+    /** How far he faces it while he keeps an eye on it, and how far the other way while he has seen nothing. */
+    private const val WARY = 30f
+    private const val INNOCENT = -40f
+
     /** How much he is looking away, from 0 to 1. Turning away is slow; the snap back is not. */
-    private fun away(p: Float) = span(p, 0.30f, 0.40f) - span(p, 0.85f, 0.88f)
+    private fun away(p: Float) = span(p, 0.28f, 0.40f) - span(p, 0.85f, 0.89f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v, salt = 1)
         val p = phase(t)
         val away = away(p)
-        val caught = span(p, 0.85f, 0.87f) * (1f - span(p, 0.92f, 0.98f))
+        val caught = span(p, 0.86f, 0.89f) * (1f - span(p, 0.93f, 0.99f))
         val eye = MoEye(
-            gaze = mix(Offset(s, 0.7f), Offset(-s * 0.8f, -0.7f), away),
+            gaze = mix(Offset(s * 0.7f, 0.6f), Offset(-s * 0.5f, -0.6f), away),
             lidDrop = 0.3f * (1f - away),
             iris = 0.76f - 0.16f * caught,
         )
         val rock = away * wave(t, 1.5f)
-        val carefree = if (v.chance(50, salt = 4)) MoMouth.Whistle else MoMouth.Smile(width = 12f, depth = 9f)
+        // The whistling mouth purses to the right, so whistling to the left takes a plain round one.
+        val whistle = if (s < 0f) MoMouth.Whistle else MoMouth.Oh(size = 5.5f)
+        val carefree = if (v.chance(50, salt = 4)) whistle else MoMouth.Smile(width = 12f, depth = 9f)
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
@@ -121,7 +128,10 @@ private object ScaleCreepsUp : MoAct("unweighed_scale_creeps_up", MoOccasion.Unw
             // Rocking from his heels to his toes, the picture of innocence.
             tilt = -s * 2f * away,
             hips = Offset(0f, -3f * abs(rock)),
-            legs = MoLeg(roll = 16f * rock).both(),
+            // His feet point away from it all along, so he keeps an eye on it over his shoulder.
+            legs = MoLeg(roll = 16f * rock).both().copy(turned = -s * 0.35f),
+            facing = s * (mix(WARY, INNOCENT, away) + 8f * caught),
+            nod = mix(12f, -10f, away),
         )
     }
 
@@ -156,6 +166,13 @@ private object SpiderGoesFirst : MoAct("unweighed_spider_goes_first", MoOccasion
     private const val HANG_TOP = 30f
     private const val SPIDER = 9.5f
 
+    /** How far he faces the spider, and what is left of it when he looks round at us. */
+    private const val AT_THE_SPIDER = 38f
+    private const val AT_US = 12f
+
+    /** He leaves room for it to come down past his cheek. */
+    private const val ASIDE = 14f
+
     private fun phase(t: Float) = cycle(t, 7f, offset = 0.2f)
 
     /** How far down its thread the spider is: 0 at the top, 1 on the scale. */
@@ -172,14 +189,20 @@ private object SpiderGoesFirst : MoAct("unweighed_spider_goes_first", MoOccasion
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v, salt = 1)
         val p = phase(t)
-        val toViewer = span(p, 0.44f, 0.47f) - span(p, 0.55f, 0.58f)
-        val follow = Offset(s * 0.9f, ((spiderY(p, v) - MoBodies.of(body).eyeY) / 110f).coerceIn(-1f, 1f))
+        val toViewer = span(p, 0.44f, 0.48f) - span(p, 0.55f, 0.59f)
+        // From -1 with it high above him to 1 with it at his feet.
+        val height = ((spiderY(p, v) - MoBodies.of(body).eyeY) / 110f).coerceIn(-1f, 1f)
+        val follow = Offset(s * 0.6f, 0.8f * height)
         val eye = MoEye(gaze = mix(follow, Offset(0f, -0.3f), toViewer))
         return moIdle(t, energy = 0.8f).copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (toViewer > 0.5f) MoBrows(MoBrowKind.Worried, lift = 2f) else MoBrows(MoBrowKind.Raised),
             mouth = if (toViewer > 0.5f) MoMouth.Oh(size = 6f) else MoMouth.Flat(11f),
+            legs = MoLegs(turned = s * 0.35f),
+            offset = Offset(-s * ASIDE, 0f),
+            facing = s * mix(AT_THE_SPIDER, AT_US, toViewer),
+            nod = 16f * height * (1f - toViewer),
         )
     }
 
@@ -224,6 +247,14 @@ private object DustSneeze : MoAct("unweighed_dust_sneeze", MoOccasion.Unweighed)
     /** This scale always stands to his right: the kit purses his lips for a blow on that side only. */
     private const val SIDE = 1f
 
+    /** He stands away from it, so that there is air between his lips and the dust. */
+    private const val ASIDE = 30f
+
+    /** How far he faces it: to blow, to sneeze, and with his nose tickling, when he has forgotten about it. */
+    private const val AT_THE_SCALE = 42f
+    private const val SNEEZING = 32f
+    private const val AT_US = 10f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = SIDE
         val p = phase(t)
@@ -231,8 +262,10 @@ private object DustSneeze : MoAct("unweighed_dust_sneeze", MoOccasion.Unweighed)
         val settled = if (twice(v)) 0.88f else 0.78f
         val lean = 1f - span(p, 0.18f, 0.32f) + span(p, settled + 0.02f, 0.99f)
         val inhale = span(p, 0.45f, 0.69f) * (1f - span(p, 0.69f, 0.71f))
+        // Head back and then forward, over the scale: that is what makes it a sneeze.
+        val thrown = span(p, 0.69f, 0.73f) * (1f - span(p, settled + 0.02f, 0.99f))
         val sniff = bump(p, settled + 0.05f, settled + 0.09f)
-        val down = Offset(s * 0.8f, 0.9f)
+        val down = Offset(s * 0.6f, 0.8f)
         val watery = MoEye(lidDrop = 0.45f + 0.2f * inhale, lid = -0.3f, gaze = Offset(0f, -0.4f - 0.4f * inhale))
         val tear = along(p, 0.18f, 0.45f)
         val eye = when {
@@ -272,7 +305,10 @@ private object DustSneeze : MoAct("unweighed_dust_sneeze", MoOccasion.Unweighed)
             shake = wave(t, 0.06f) * 2f * sneeze,
             // The breath he draws in lifts him onto his toes, and the sneeze drops him back.
             hips = Offset(0f, -5f * inhale - 2f * sniff),
-            legs = MoLeg(roll = -20f * inhale).both(),
+            legs = MoLeg(roll = -20f * inhale).both().copy(turned = s * 0.3f),
+            offset = Offset(-s * ASIDE, 0f),
+            facing = s * mix(mix(AT_US, AT_THE_SCALE, lean), SNEEZING, thrown),
+            nod = mix(mix(-4f - 18f * inhale, 10f, lean), 14f, thrown),
             blinks = false,
         )
     }
@@ -288,11 +324,10 @@ private object DustSneeze : MoAct("unweighed_dust_sneeze", MoOccasion.Unweighed)
         // The same breath says both things: aimed at the scale, then blown out again by the sneeze.
         val gust = max(blow(p), sneeze(p, v)).coerceIn(0f, 1f)
         if (gust < 0.02f) return
-        val lips = rig.mouth + if (blow(p) > 0f) Offset(9f, 4f) else Offset.Zero
-        // The scale stands so close that his own belly lies between his lips and the dust, so the
-        // breath only reads as breath by leaving his lips in a fan and reaching most of the way there.
-        val aim = Offset(CENTRE + SIDE * (X - 28f), SCALE_BACK) - lips
-        breath(lips, lips + aim, t, gust, MoPropCream)
+        val lips = rig.mouth + if (blow(p) > 0f) Offset(7f, 4f) else Offset.Zero
+        // It has to be seen on the short way there, so it leaves his lips in a fan.
+        val scale = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE + SIDE * (X - 8f), SCALE_BACK), rig.body)
+        breath(lips, scale, t, gust, MoPropCream)
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant) {
@@ -351,18 +386,26 @@ private object WebbedFoot : MoAct("unweighed_webbed_foot", MoOccasion.Unweighed)
         val toViewer = span(p, 0.76f, 0.80f) - span(p, 0.90f, 0.94f)
         val eye = MoEye(gaze = mix(Offset(s * 0.7f, 1f), Offset(0f, -0.4f), toViewer), iris = 0.76f - 0.16f * toViewer)
         val straining = p in 0.10f..0.66f
-        // Closer to him the further he heaves, which is what keeps his outer hand in the picture.
-        val arm = MoArm(Offset(32f - 14f * pull, 22f - 42f * pull), bend = 0.2f)
+        val build = MoBodies.of(body)
+        // He looks down at the foot, which stays as it stands: he turns no further than a glance.
+        val facing = s * 24f * (1f - toViewer)
+        fun arm(side: Float): MoArm {
+            // Closer to him the further he heaves, which is what keeps his outer hand in the picture.
+            val out = 32f - if (side == s) 0f else 14f * pull
+            return MoArm(build.reachTo(Offset(CENTRE + side * (build.shoulderHalf + out), build.shoulderY + 22f - 42f * pull), side, facing), bend = 0.2f)
+        }
         return moIdle(t).copy(
             leftEye = eye,
             rightEye = eye,
             brows = if (straining) MoBrows(MoBrowKind.Flat, lift = -2f) else MoBrows(MoBrowKind.Worried),
             mouth = if (straining) MoMouth.Gritted else MoMouth.Flat(10f),
-            leftArm = arm,
-            rightArm = arm,
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
             legs = if (s > 0f) MoLegs(left = free, right = caught) else MoLegs(left = caught, right = free),
             hips = Offset(-s * heave, 0f),
             tilt = -s * 0.25f * heave,
+            facing = facing,
+            nod = 6f * (1f - toViewer),
             flare = 10f * pull,
             squash = squash(t),
         )

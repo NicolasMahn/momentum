@@ -37,10 +37,12 @@ import de.nicolasmahn.momentum.feature.mo.MoMouth
 import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
+import de.nicolasmahn.momentum.feature.mo.hand
 import de.nicolasmahn.momentum.feature.mo.likeness
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -58,19 +60,30 @@ private object FrozenCocoaForLater : MoAct(
 ) {
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
-    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = when (body) {
-        MoBodyKind.Droplet, MoBodyKind.Husk -> frozenRest(body).copy(
-            leftEye = MoEye(gaze = Offset(side(v) * 0.9f, 0.8f), lid = -0.3f, tear = 0.35f),
-            rightEye = MoEye(gaze = Offset(side(v) * 0.9f, 0.8f), lid = -0.3f, tear = 0.35f),
-            brows = MoBrows(MoBrowKind.Worried),
-            mouth = MoMouth.Smile(width = 8f, depth = 4f),
-        )
-        MoBodyKind.Tall, MoBodyKind.Low -> frozenRest(body).copy(
-            leftEye = MoEye(shape = MoEyeShape.Heart),
-            rightEye = MoEye(shape = MoEyeShape.Heart),
-            brows = MoBrows(MoBrowKind.Raised, lift = 3f),
-            mouth = MoMouth.Oh(size = 6f),
-        )
+    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
+        val s = side(v)
+        return when (body) {
+            MoBodyKind.Droplet, MoBodyKind.Husk -> {
+                val facing = s * 20f
+                // His shoulders have gone round with him, and the core he hugs has not.
+                fun hug(side: Float) = coldHug.copy(reach = with(MoBodies.Droplet) { reachTo(hand(this, coldHug, side), side, facing) })
+                val eye = MoEye(gaze = Offset(s * 0.7f, 0.8f), lid = -0.3f, tear = 0.35f)
+                frozenRest(body).eyes(eye).copy(
+                    leftArm = hug(-1f),
+                    rightArm = hug(1f),
+                    facing = facing,
+                    brows = MoBrows(MoBrowKind.Worried),
+                    mouth = MoMouth.Smile(width = 8f, depth = 4f),
+                )
+            }
+            // Hearts look nowhere, so it takes all of his face to say what they are for.
+            MoBodyKind.Tall, MoBodyKind.Low -> frozenRest(body).eyes(MoEye(shape = MoEyeShape.Heart)).copy(
+                facing = s * 32f,
+                nod = 10f,
+                brows = MoBrows(MoBrowKind.Raised, lift = 3f),
+                mouth = MoMouth.Oh(size = 6f),
+            )
+        }
     }
 
     override fun DrawScope.atIce(t: Float, v: MoVariant, ice: Rect) {
