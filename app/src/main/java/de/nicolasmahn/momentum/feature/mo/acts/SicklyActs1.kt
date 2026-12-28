@@ -365,7 +365,7 @@ private object ThermometerTopsOut : MoAct("sickly_thermometer_tops_out", MoOccas
         val far = MoEye(gaze = Offset(mix(s * 0.9f, 0f, up), mix(0.9f, -0.3f, up)), lidDrop = 0.25f * (1f - up))
         val near = MoEye(gaze = Offset(mix(s * 0.4f, 0f, up), mix(0.9f, -0.3f, up)), lidDrop = 0.25f * (1f - up))
         val figure = MoBodies.of(body)
-        val steady = MoArm(figure.reachTo(figure.mouth + Offset(s * 78f, 48f), s), bend = 0.4f, hold = MoHold.Pinched)
+        val steady = MoArm(figure.reachTo(figure.mouth + Offset(s * 78f, 48f), s, facing = 0f), bend = 0.4f, hold = MoHold.Pinched)
         val steadies = steadies(v)
 
         return moIdle(t, energy = 0.7f).copy(

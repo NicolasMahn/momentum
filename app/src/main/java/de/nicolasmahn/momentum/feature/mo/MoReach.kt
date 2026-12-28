@@ -39,7 +39,7 @@ internal fun swung(from: MoArm, to: MoArm, amount: Float): MoArm {
 internal fun MoArm.goneRound(facing: Float): MoArm = copy(reach = Offset(reach.x * cos(radians(facing)), reach.y))
 
 /** The [MoArm.reach] that puts the hand on his [side] on a [point] of him, his cheek or his belly, on any body [facing] any way. */
-internal fun MoBody.reachTo(point: Offset, side: Float, facing: Float = 0f): Offset =
+internal fun MoBody.reachTo(point: Offset, side: Float, facing: Float): Offset =
     (point - shoulder(this, side, facing)).let { Offset(it.x * side, it.y) }
 
 /** The [MoArm.reach] that puts the hand on his [side] on a [point] of the still world, however he leans and wherever he stands. */

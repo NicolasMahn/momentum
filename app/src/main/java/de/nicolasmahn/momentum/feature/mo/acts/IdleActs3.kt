@@ -163,10 +163,10 @@ private object JackInTheBox : MoAct("idle_jack_in_the_box", MoOccasion.Idle) {
         val build = MoBodies.of(body)
         val atTheLid = Offset(0.8f * s, 0.8f)
 
-        val knob = build.reachTo(knob(t, v), s)
+        val knob = build.reachTo(knob(t, v), s, facing = 0f)
         val crank = MoArm(knob * (1f - BY_THE_KNOB / knob.getDistance()), bend = 0.15f, hold = MoHold.Pinched)
         val up = MoArm(Offset(30f, -40f), bend = 0.25f)
-        val pressing = MoArm(build.reachTo(Offset(boxX(v), BOX_TOP - max(springHeight(p) + 42f, 14f)), s), bend = -0.4f)
+        val pressing = MoArm(build.reachTo(Offset(boxX(v), BOX_TOP - max(springHeight(p) + 42f, 14f)), s, facing = 0f), bend = -0.4f)
         // Thrown up, it lies beside his eye, where the cold tip of a Dimming Mo reads as a hole in him.
         var near = mix(crank, MoArm(Offset(7f, -56f), bend = 0.3f), ramp(p, 0f, 0.08f))
         near = mix(near, MoArm(Offset(0f, 12f + 4f * wave(t, 0.2f)), bend = 0.4f), ramp(p, 0.55f, 0.85f))

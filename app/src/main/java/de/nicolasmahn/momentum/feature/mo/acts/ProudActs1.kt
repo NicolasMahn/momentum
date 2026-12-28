@@ -99,7 +99,7 @@ private fun bump(x: Float, from: Float, to: Float): Float =
  * so a hand meant for the face or the belly lands in the same place on every body.
  */
 private fun reachFromMouth(body: MoBody, side: Float, fromMouth: Offset): Offset =
-    body.reachTo(body.mouth + Offset(side * fromMouth.x, fromMouth.y), side)
+    body.reachTo(body.mouth + Offset(side * fromMouth.x, fromMouth.y), side, facing = 0f)
 
 /** He bites his gold medal like a champion in a press photo, and the hard metal makes him ring. */
 private object BitingTheMedal : MoAct("proud_biting_the_medal", MoOccasion.Proud) {
@@ -462,14 +462,14 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
         val k = coin(shape.mouth)
         // High on the coin's face, so the mitten reads as a hand working on it and not as a hole in it.
         val onCoin = MoArm(
-            shape.reachTo(k + Offset(-hold * 18f, -8f), -hold) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
+            shape.reachTo(k + Offset(-hold * 18f, -8f), -hold, facing = 0f) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
             bend = 0.5f,
         )
-        val hover = MoArm(shape.reachTo(k + Offset(-hold * 48f, -22f), -hold), bend = 0.4f)
+        val hover = MoArm(shape.reachTo(k + Offset(-hold * 48f, -22f), -hold, facing = 0f), bend = 0.4f)
         val away = mix(MoArm(Offset(34f, -2f), bend = 0.3f), hover, span(c, 0.69f, 0.76f))
         val polishing = mix(if (c < 0.3f) hover else away, onCoin, rubbing(c))
         // The holding mitten cups the lower edge, so the two arms mirror each other round the coin.
-        val holding = MoArm(shape.reachTo(k + Offset(hold * 23f, 11f), hold), bend = 0.6f, hold = MoHold.Pinched)
+        val holding = MoArm(shape.reachTo(k + Offset(hold * 23f, 11f), hold, facing = 0f), bend = 0.6f, hold = MoHold.Pinched)
 
         val onTheCoin = Offset(hold * 0.2f, 0.9f)
         val eye = when {
