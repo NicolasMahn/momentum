@@ -41,7 +41,6 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
-import de.nicolasmahn.momentum.feature.mo.MoBody
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -70,6 +69,7 @@ import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.threadFromAbove
 import de.nicolasmahn.momentum.feature.mo.toWorld
 import de.nicolasmahn.momentum.feature.mo.track
@@ -88,10 +88,6 @@ import kotlin.math.sqrt
  */
 
 private const val TURN = 2f * PI.toFloat()
-
-/** The reach of a hand that stays where [reach] has it on a Mo who looks at the viewer, while the shoulder goes round with him. */
-private fun MoBody.still(reach: Offset, side: Float, facing: Float): Offset =
-    reachTo(Offset(CENTRE + side * (shoulderHalf + reach.x), shoulderY + reach.y), side, facing)
 
 /** A finished day: he holds a pinwheel up beside his tip and looks up at it, his own warm air keeps it turning, and when it whirls he grins at us. */
 private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy, intensity = MoIntensity.Mild) {
@@ -119,7 +115,7 @@ private object PinwheelWarmth : MoAct("happy_pinwheel_warmth", MoOccasion.Happy,
         // He admires it, and turns to us when it goes fastest: that was him.
         val proud = ease((b - 0.2f) / 0.5f)
         val facing = side * mix(38f, 10f, proud)
-        val holding = MoArm(MoBodies.of(body).still(Offset(34f, -30f), side, facing), bend = 0.15f)
+        val holding = MoArm(Offset(34f, -30f), bend = 0.15f).stayingPut(MoBodies.of(body), side, facing)
         val look = MoEye(gaze = Offset(side * 0.5f, -0.6f) * (1f - proud), scale = 1f + 0.06f * b)
         return idle.copy(
             leftEye = look,
@@ -295,8 +291,8 @@ private object SparklerDrawing : MoAct("happy_sparkler_drawing", MoOccasion.Happ
         val glance = glance(t, v)
         val facing = side * mix(38f, 10f, glance)
         val figure = MoBodies.of(body)
-        val wand = MoArm(figure.still(Offset(30f + 14f * at.x, -58f + 16f * at.y), side, facing), bend = 0.3f)
-        val free = MoArm(figure.still(Offset(36f, 8f - 6f * at.x), -side, facing), bend = 0.2f)
+        val wand = MoArm(Offset(30f + 14f * at.x, -58f + 16f * at.y), bend = 0.3f).stayingPut(figure, side, facing)
+        val free = MoArm(Offset(36f, 8f - 6f * at.x), bend = 0.2f).stayingPut(figure, -side, facing)
         val look = MoEye(gaze = Offset(side * (0.4f + 0.3f * at.x), -0.6f + 0.3f * at.y) * (1f - glance))
         return moIdle(t, energy = 1.2f).copy(
             leftEye = look,
@@ -504,7 +500,7 @@ private object MirrorBall : MoAct("happy_mirror_ball", MoOccasion.Happy) {
         val right = (pointing(t, v) + 1f) / 2f
         // His face snaps after his arm.
         val facing = 30f * pointing(t - 0.06f, v)
-        fun arm(side: Float, up: Float) = mix(MoArm.Hip, MoArm(MoBodies.of(body).still(Offset(44f, -58f), side, facing), bend = 0.15f), up)
+        fun arm(side: Float, up: Float) = mix(MoArm.Hip, MoArm(Offset(44f, -58f), bend = 0.15f).stayingPut(MoBodies.of(body), side, facing), up)
         val idle = moIdle(t, energy = 1.4f)
         val joy = MoEye(shape = MoEyeShape.Happy)
         return idle.copy(

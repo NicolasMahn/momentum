@@ -53,6 +53,9 @@ internal fun MoBody.reachTo(point: Offset, side: Float, facing: Float): Offset =
 /** The [MoArm.reach] that puts the hand on his [side] on a [point] of the still world, however he leans and wherever he stands. */
 internal fun MoPose.reachTo(point: Offset, side: Float, body: MoBody): Offset = body.reachTo(fromWorld(point, body), side, facing)
 
+/** This arm on a [body] turned to [facing]: the hand stays where a Mo who looks at the viewer has it, and only his shoulder goes round. */
+internal fun MoArm.stayingPut(body: MoBody, side: Float, facing: Float): MoArm = copy(reach = body.reachTo(hand(body, this, side), side, facing))
+
 /**
  * Both feet on their toes by [amount], from 0 to 1. It goes with [MoPose.hips] that rise by
  * [ON_HIS_TOES] at 1: a stretch leaves him standing, and only a hop is an offset.

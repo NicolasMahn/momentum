@@ -536,9 +536,6 @@ private object PebbleComesBack : MoAct("angry_pebble_comes_back", MoOccasion.Ang
     private const val BUMP = 2.45f
     private const val SETTLED = BUMP + 0.25f
 
-    /** Next to nothing: at 0 his feet would go round with him. */
-    private const val SQUARE = 0.001f
-
     // How far past the edge of the picture it goes, so that all of it is out of sight.
     private const val PAST_THE_EDGE = 26f
 
@@ -598,7 +595,7 @@ private object PebbleComesBack : MoAct("angry_pebble_comes_back", MoOccasion.Ang
             leftArm = MoArm.Hip,
             rightArm = MoArm.Hip,
             // His feet stay as they are while the rest of him turns from one side to the other.
-            legs = if (side > 0f) MoLegs(left = drawnBack, right = kicking, turned = SQUARE) else MoLegs(left = kicking, right = drawnBack, turned = SQUARE),
+            legs = if (side > 0f) MoLegs(left = drawnBack, right = kicking, turned = 0f) else MoLegs(left = kicking, right = drawnBack, turned = 0f),
             facing = facing,
             nod = nod,
             flare = 4f + 14f * kick.outrage,

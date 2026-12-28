@@ -65,7 +65,6 @@ import de.nicolasmahn.momentum.feature.mo.emberGlow
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.grip
-import de.nicolasmahn.momentum.feature.mo.hand
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -76,6 +75,7 @@ import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -102,10 +102,8 @@ internal val coldHug = MoArm(Offset(-58f, 38f), bend = -0.55f, thumb = 0.2f)
  * This arm on a droplet who is [facing] a side. He holds the core before him and looks past it: his shoulders go round with
  * his face, and his mitten stays where it is. On the side he looks to, his elbow drops, or that arm lies over his small mouth.
  */
-internal fun MoArm.stayingPut(side: Float, facing: Float): MoArm = copy(
-    reach = MoBodies.Droplet.reachTo(hand(MoBodies.Droplet, this, side), side, facing),
-    bend = mix(bend, 0.45f, ease(side * facing / 26f)),
-)
+internal fun MoArm.roundTheCore(side: Float, facing: Float): MoArm =
+    stayingPut(MoBodies.Droplet, side, facing).copy(bend = mix(bend, 0.45f, ease(side * facing / 26f)))
 
 /** As far as he nods down to the core he holds. Any further and his mouth goes under it. */
 private const val UNDER_HIS_NOSE = 4f
@@ -256,8 +254,8 @@ private object OneSnowflake : MoAct("cold_one_snowflake", MoOccasion.Cold, dropl
                 hunch > 0.2f -> MoMouth.Flat(width = 7f)
                 else -> MoMouth.Frown()
             },
-            leftArm = mix(coldHug, tight, hunch).stayingPut(-1f, facing),
-            rightArm = mix(coldHug, tight, hunch).stayingPut(1f, facing),
+            leftArm = mix(coldHug, tight, hunch).roundTheCore(-1f, facing),
+            rightArm = mix(coldHug, tight, hunch).roundTheCore(1f, facing),
             armsInFront = true,
             facing = facing,
             nod = nod,
@@ -367,8 +365,8 @@ private object SneezeScare : MoAct("cold_sneeze_scare", MoOccasion.Cold, droplet
                 // any larger and it would join the top of the core at its brightest.
                 else -> MoMouth.Oh(size = (4f + 5f * stretch + 5f * k).coerceAtMost(SNEEZE_O))
             },
-            leftArm = arm.stayingPut(-1f, facing),
-            rightArm = arm.stayingPut(1f, facing),
+            leftArm = arm.roundTheCore(-1f, facing),
+            rightArm = arm.roundTheCore(1f, facing),
             armsInFront = true,
             facing = facing,
             nod = -20f * stretch - 6f * k + UNDER_HIS_NOSE * fright,
@@ -447,8 +445,8 @@ private object DreamingOfFire : MoAct("cold_dreaming_of_fire", MoOccasion.Cold, 
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Worried, lift = 2f),
             mouth = MoMouth.Frown(width = 7f + 4f * fade),
-            leftArm = coldHug.stayingPut(-1f, facing),
-            rightArm = coldHug.stayingPut(1f, facing),
+            leftArm = coldHug.roundTheCore(-1f, facing),
+            rightArm = coldHug.roundTheCore(1f, facing),
             armsInFront = true,
             facing = facing,
             nod = mix(-24f, 0f, fade),
@@ -517,7 +515,7 @@ private object UnlitCampfire : MoAct("cold_unlit_campfire", MoOccasion.Cold, dro
         // High enough that the night shows between his mitten and the wood: resting on it, he leans on a stool.
         val overTheWood = Offset(CENTRE + side * (142f + wave(t, 0.13f) * 1.5f), 318f + 4f * onLogs + wave(t, 0.17f))
         val warming = MoArm(MoBodies.Droplet.reachTo(overTheWood, side, facing), bend = 0.05f, inFront = false, thumb = 0.2f)
-        val hugging = coldHug.stayingPut(-side, facing)
+        val hugging = coldHug.roundTheCore(-side, facing)
         return moIdle(t, energy = 0f).copy(
             leftEye = if (side < 0f) eye.copy(tear = cycle(t, 3.2f)) else eye,
             rightEye = if (side > 0f) eye.copy(tear = cycle(t, 3.2f)) else eye,
@@ -598,8 +596,8 @@ private object SnailWithALitWindow : MoAct("cold_snail_with_a_lit_window", MoOcc
             rightEye = eye.copy(tear = cycle(t, 3.4f, offset = 0.5f)),
             brows = MoBrows(MoBrowKind.Worried, lift = 3f * follows),
             mouth = MoMouth.Frown(),
-            leftArm = coldHug.stayingPut(-1f, facing),
-            rightArm = coldHug.stayingPut(1f, facing),
+            leftArm = coldHug.roundTheCore(-1f, facing),
+            rightArm = coldHug.roundTheCore(1f, facing),
             armsInFront = true,
             facing = facing,
             tilt = sign(across) * 2f * follows,

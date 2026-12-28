@@ -62,7 +62,6 @@ import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
-import de.nicolasmahn.momentum.feature.mo.hand
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -72,6 +71,7 @@ import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.swung
 import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.turnedBy
@@ -747,10 +747,6 @@ private object BoomerangWrongSide : MoAct("idle_boomerang_wrong_side", MoOccasio
         }
     }
 
-    /** His [arm] with its hand where a Mo who looks at the viewer has it, for that is where the flight starts and ends. */
-    private fun stillThere(arm: MoArm, side: Float, facing: Float) =
-        arm.copy(reach = with(MoBodies.Tall) { reachTo(hand(this, arm, side), side, facing) })
-
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val (h, d) = beat(t, v)
         val thrower = mix(release, ready, ramp(h, 0f, 0.4f))
@@ -782,7 +778,7 @@ private object BoomerangWrongSide : MoAct("idle_boomerang_wrong_side", MoOccasio
             offset = Offset(0f, -14f * hop),
             facing = facing,
             nod = track(h, FLIGHT to -10f, FLIGHT + 0.27f to 10f, FLIGHT + 0.5f to 10f, FLIGHT + 0.72f to 0f, WINDS_UP to 0f, HALF to -10f),
-        ).withArms(d, near = stillThere(thrower, d, facing), far = stillThere(catcher, -d, facing))
+        ).withArms(d, near = thrower.stayingPut(MoBodies.Tall, d, facing), far = catcher.stayingPut(MoBodies.Tall, -d, facing))
         return when {
             h < FLIGHT -> base.eyes(MoEye(gaze = Offset(0.7f * d, -0.3f))).copy(
                 brows = MoBrows(MoBrowKind.Raised, lift = 5f + 2f * ramp(h, 1f, FLIGHT)),

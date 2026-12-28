@@ -163,8 +163,8 @@ private object ToyTrainLap : MoAct("happy_toy_train_lap", MoOccasion.Happy, inte
             mouth = if (max(front, glance) > 0.3f) MoMouth.Grin(open = 0.3f + 0.4f * max(front, glance)) else MoMouth.Smile(),
             leftArm = if (wavingRight) MoArm.Hip else waving,
             rightArm = if (wavingRight) waving else MoArm.Hip,
-            // His feet stay where the engine comes past them: only the rest of him goes round. At 0 they would follow him.
-            legs = MoLegs(MoLeg(lift = lift(shape.leftFootX)), MoLeg(lift = lift(shape.rightFootX)), turned = 0.01f),
+            // His feet stay where the engine comes past them: only the rest of him goes round.
+            legs = MoLegs(MoLeg(lift = lift(shape.leftFootX)), MoLeg(lift = lift(shape.rightFootX)), turned = 0f),
             facing = facing,
             nod = 12f * front,
         )

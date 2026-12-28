@@ -37,7 +37,7 @@ internal class MoStance(val left: MoFoot, val right: MoFoot) {
 
 /** How far his hips face to one side, from -1 to 1. His feet stay where they are for a glance and come along when he turns further. */
 private val MoPose.hipsTurned: Float
-    get() = if (legs.turned != 0f) legs.turned else sin(radians(facing)).let { sign(it) * ease((abs(it) - 0.5f) / 0.4f) }
+    get() = legs.turned ?: sin(radians(facing)).let { sign(it) * ease((abs(it) - 0.5f) / 0.4f) }
 
 internal fun stance(body: MoBody, pose: MoPose) = MoStance(foot(body, pose, pose.legs.left, -1f), foot(body, pose, pose.legs.right, 1f))
 

@@ -52,12 +52,10 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
-import de.nicolasmahn.momentum.feature.mo.hand
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
-import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.twitch
@@ -84,8 +82,7 @@ private val frozenBody = MoPose(blinks = false)
 internal fun frozenRest(body: MoBodyKind, facing: Float = 0f): MoPose {
     val turned = frozenBody.copy(facing = facing)
     if (body != MoBodyKind.Droplet) return turned
-    fun hug(side: Float) = coldHug.copy(reach = with(MoBodies.Droplet) { reachTo(hand(this, coldHug, side), side, facing) })
-    return turned.copy(leftArm = hug(-1f), rightArm = hug(1f), armsInFront = true)
+    return turned.copy(leftArm = coldHug.roundTheCore(-1f, facing), rightArm = coldHug.roundTheCore(1f, facing), armsInFront = true)
 }
 
 private val TAU = 2f * PI.toFloat()

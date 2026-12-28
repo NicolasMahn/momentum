@@ -42,7 +42,6 @@ import de.nicolasmahn.momentum.feature.mo.likeness
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
-import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.steam
 import de.nicolasmahn.momentum.feature.mo.wave
@@ -65,13 +64,8 @@ private object FrozenCocoaForLater : MoAct(
         return when (body) {
             MoBodyKind.Droplet, MoBodyKind.Husk -> {
                 val facing = s * 20f
-                // His shoulders have gone round with him, and the core he hugs has not.
-                fun hug(side: Float) = coldHug.copy(reach = with(MoBodies.Droplet) { reachTo(hand(this, coldHug, side), side, facing) })
                 val eye = MoEye(gaze = Offset(s * 0.7f, 0.8f), lid = -0.3f, tear = 0.35f)
-                frozenRest(body).eyes(eye).copy(
-                    leftArm = hug(-1f),
-                    rightArm = hug(1f),
-                    facing = facing,
+                frozenRest(body, facing).eyes(eye).copy(
                     brows = MoBrows(MoBrowKind.Worried),
                     mouth = MoMouth.Smile(width = 8f, depth = 4f),
                 )
