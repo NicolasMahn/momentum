@@ -54,13 +54,16 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -123,7 +126,7 @@ private object Tantrum : MoAct("angry_tantrum", MoOccasion.Angry, intensity = Mo
     override val sparkles get() = false
 }
 
-/** Everything is done: he juggles sparks, and his eyes follow them. */
+/** Everything is done: he juggles sparks, and his face goes up and over with them. */
 private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy) {
     private const val LAP = 2.4f
 
@@ -136,12 +139,15 @@ private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy)
         val turn = round(t) * 2f * PI.toFloat()
         val look = Offset(-cos(turn) * 0.8f, -abs(sin(turn)))
         val beat = LAP / count(v)
+        fun throwing(at: Float) = MoArm(Offset(30f, -18f - 14f * pulse(at, beat)), bend = 0.5f, inFront = false)
         return moIdle(t, energy = 1.4f).copy(
             leftEye = MoEye(gaze = look),
             rightEye = MoEye(gaze = look),
             mouth = MoMouth.Grin(open = 0.8f),
-            leftArm = MoArm(Offset(30f, -18f - 14f * pulse(t, beat)), bend = 0.5f),
-            rightArm = MoArm(Offset(30f, -18f - 14f * pulse(t + 1.2f, beat)), bend = 0.5f),
+            leftArm = throwing(t),
+            rightArm = throwing(t + 1.2f),
+            facing = 18f * look.x,
+            nod = -8f - 14f * look.y * look.y,
             // He bounces under every throw and leans after the spark he watches.
             hips = Offset(4f * look.x, -4f * pulse(t, beat)),
         )
@@ -169,22 +175,38 @@ private object JugglingSparks : MoAct("happy_juggling_sparks", MoOccasion.Happy)
     override val sparkles get() = false
 }
 
-/** A task with the food motif is open: he stares at his empty bowl, drooling, one hand on a rumbling belly. */
+/** A task with the food motif is open: he stares down at his empty bowl, drooling, one hand on his belly, and as it rumbles he looks up at us and begs. */
 private object EmptyBowl : MoAct("hungry_empty_bowl", MoOccasion.Hungry, intensity = MoIntensity.Mild) {
+    private const val PERIOD = 6f
+
+    /** How far his feet are turned to the bowl: they stay so when he looks at us. */
+    private const val STANDS = -0.35f
     private val bowl = Offset(CENTRE - 118f, FEET)
 
-    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose = moIdle(t, energy = 0.7f).copy(
-        // Far enough from the bowl for his free hand to hang beside it.
-        offset = Offset(18f, 0f),
-        leftEye = MoEye(gaze = Offset(-0.9f, 0.9f), lid = -0.35f),
-        rightEye = MoEye(gaze = Offset(-0.9f, 0.9f), lid = -0.35f),
-        brows = MoBrows(MoBrowKind.Worried),
-        mouth = MoMouth.Drool,
-        leftArm = MoArm(Offset(-6f, 27f), bend = 0.2f),
-        rightArm = MoArm(Offset(-46f, 22f), bend = 0.4f, thumb = 0.2f),
-        armsInFront = true,
-        tilt = -3f,
-    )
+    /** From 0, his face down to the bowl, to 1, his face up to us. */
+    private fun begging(t: Float) = track(cycle(t, PERIOD), 0.44f to 0f, 0.52f to 1f, 0.8f to 1f, 0.9f to 0f)
+
+    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
+        val figure = MoBodies.of(body)
+        val low = body == MoBodyKind.Low
+        val begging = begging(t)
+        val facing = mix(if (low) -30f else -36f, -12f, begging)
+        val eye = MoEye(gaze = mix(Offset(-0.6f, 0.7f), Offset(0.25f, 0f), begging), lid = -0.35f, scale = 1f + 0.05f * begging)
+        val onHisBelly = figure.seen(Offset(CENTRE + 42f, figure.shoulderY + if (low) 22f else 34f), half = 12f, facing).at
+        return moIdle(t, energy = 0.7f).copy(
+            // Far enough from the bowl to look down into it.
+            offset = Offset(26f, 0f),
+            leftEye = eye,
+            rightEye = eye,
+            brows = MoBrows(MoBrowKind.Worried, lift = 4f * begging),
+            mouth = MoMouth.Drool,
+            rightArm = MoArm(figure.reachTo(onHisBelly, 1f, facing), bend = 0.4f, inFront = true, thumb = 0.2f),
+            legs = MoLegs(turned = STANDS),
+            facing = facing,
+            nod = (if (low) 5f else 13f) * (1f - begging),
+            tilt = -3f,
+        )
+    }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
         val (face, ledge) = v.of(listOf(MoPropTeal to MoPropTealDark, MoPropSky to MoPropBlueDark, MoPropPink to MoPropPinkDark))
@@ -193,15 +215,18 @@ private object EmptyBowl : MoAct("hungry_empty_bowl", MoOccasion.Hungry, intensi
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        bellyRumble(rig, t, twitch(t, period = 2.4f, beat = 0.9f))
+        bellyRumble(rig, t, begging(t))
     }
 
     override val ownsTheFloor get() = true
 }
 
-/** A task with the book motif is open: his eyes have drifted apart, his tongue is out, and a fly circles his tip. */
+/** A task with the book motif is open: his eyes have drifted apart, his tongue is out, and his face goes round after a fly, always a little late. */
 private object FollowingAFly : MoAct("dumb_following_a_fly", MoOccasion.Dumb, intensity = MoIntensity.Mild) {
     private fun angle(t: Float, v: MoVariant) = t * 2.1f + if (v.chance(50)) PI.toFloat() else 0f
+
+    /** How far behind the fly his face is. */
+    private const val SLOW = 0.7f
 
     private fun fly(angle: Float, tip: Offset): Offset {
         return tip + Offset(cos(angle) * 58f, -36f + sin(angle * 2f) * 16f)
@@ -215,6 +240,10 @@ private object FollowingAFly : MoAct("dumb_following_a_fly", MoOccasion.Dumb, in
             rightEye = MoEye(gaze = Offset(cos(angle - 1.1f), -0.2f), iris = 0.6f),
             brows = MoBrows(MoBrowKind.Raised, skew = 7f),
             mouth = MoMouth.TongueOut,
+            leftArm = MoArm.Down.copy(inFront = false),
+            rightArm = MoArm.Down.copy(inFront = false),
+            facing = 20f * cos(angle - SLOW),
+            nod = -24f,
             tilt = 4f * sin(angle),
         )
     }
@@ -357,20 +386,31 @@ private object TuckedIn : MoAct("sleepy_bed_tucked_in", MoOccasion.Sleepy, inten
     override val sparkles get() = false
 }
 
-/** Nothing going on: he whistles a tune and watches the notes float away. */
+/** Nothing going on: he whistles a tune and watches the notes float away, and once in a while he looks at us as if nothing had happened. */
 private object Whistling : MoAct("idle_whistling", MoOccasion.Idle, intensity = MoIntensity.Mild) {
     /** One beat of his tune, in seconds: a note leaves and his foot taps on each. */
     private const val BEAT = 0.9f
 
+    /** How often he looks at us: every eight beats. */
+    private const val PERIOD = 8f * BEAT
+
+    private fun innocent(t: Float) = track(cycle(t, PERIOD), 0.6f to 0f, 0.66f to 1f, 0.84f to 1f, 0.91f to 0f)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val look = Offset(0.7f, -0.5f + 0.3f * sin(t * 0.9f))
+        val innocent = innocent(t)
+        val eye = MoEye(gaze = mix(Offset(0.5f, -0.4f + 0.3f * sin(t * 0.9f)), Offset(-0.3f, 0f), innocent), lidDrop = 0.25f * (1f - innocent))
         return moIdle(t).copy(
-            leftEye = MoEye(gaze = look, lidDrop = 0.25f),
-            rightEye = MoEye(gaze = look, lidDrop = 0.25f),
+            leftEye = eye,
+            rightEye = eye,
+            brows = if (innocent > 0.5f) MoBrows(MoBrowKind.Raised, lift = 5f) else MoBrows(),
             mouth = MoMouth.Whistle,
             leftArm = MoArm.Hip,
             legs = MoLegs(right = MoLeg(roll = 24f * twitch(t, BEAT, beat = 0.5f))),
+            facing = mix(30f, 14f, innocent),
+            nod = -10f * (1f - innocent),
             tilt = 2f * wave(t, 2f * BEAT),
+            // The notes have to get past him.
+            offset = Offset(-14f, 0f),
         )
     }
 
@@ -378,13 +418,18 @@ private object Whistling : MoAct("idle_whistling", MoOccasion.Idle, intensity = 
         val colour = v.of(listOf(MoPropTeal, MoPropPink, MoPropYellow, MoPropSky), salt = 2)
         for (index in 0..2) {
             val rise = cycle(t, 3f * BEAT, offset = index / 3f)
-            // They leave from beside him, clear of his face, and drift up and away.
-            val head = Offset(rig.rightEye.x + 66f + rise * 22f + sin(rise * 6f + index) * 5f, rig.mouth.y - 10f - rise * 150f)
+            // They leave his lips small, go out under his eye, and drift up beside him.
+            val lips = rig.mouth + Offset(20f, 2f)
+            val beside = Offset(CENTRE + 134f + rise * 14f + sin(rise * 6f + index) * 5f, rig.body.mouth.y - 10f - rise * 150f)
+            val head = Offset(mix(lips.x, beside.x, ease(rise / 0.22f)), mix(lips.y, beside.y, ease(rise / 0.35f)))
+            val size = mix(0.4f, 1f, ease(rise / 0.22f))
             // Each keeps its colour until just before it is gone: half faded it is lost in the dark.
             val fade = colour.copy(alpha = ease(rise * 12f) * (1f - ease((rise - 0.8f) / 0.2f)))
-            oval(head, 7f, 5.5f, fade)
-            limb(head + Offset(6f, 0f), head + Offset(6f, -22f), fade, 3.5f)
-            limb(head + Offset(6f, -22f), head + Offset(15f, -17f), fade, 3.5f)
+            withTransform({ scale(size, size, head) }) {
+                oval(head, 7f, 5.5f, fade)
+                limb(head + Offset(6f, 0f), head + Offset(6f, -22f), fade, 3.5f)
+                limb(head + Offset(6f, -22f), head + Offset(15f, -17f), fade, 3.5f)
+            }
         }
     }
 }
