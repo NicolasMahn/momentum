@@ -43,12 +43,16 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
 import de.nicolasmahn.momentum.feature.mo.sparkle
+import de.nicolasmahn.momentum.feature.mo.stayingPut
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
+import kotlin.math.max
 
 /*
  * Scared, part three: small fears about what little he has left. A candle almost out, and the last
@@ -69,23 +73,36 @@ private object TheCandleStub : MoAct("scared_the_candle_stub", MoOccasion.Scared
     /** He notices a moment after the flame has started to go. */
     private fun fright(t: Float, v: MoVariant) = twitch(t, period(v), beat = 1f, offset = -0.16f / period(v))
 
+    /** Once it burns again he looks round at the viewer, after every second dip: that was close. */
+    private fun glance(t: Float, v: MoVariant): Float {
+        val twice = 2f * period(v)
+        return track(cycle(t, twice) * twice, 1.25f to 0f, 1.6f to 1f, 2.25f to 1f, 2.6f to 0f)
+    }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val dip = dip(t, v)
         val fright = fright(t, v)
         val s = side(v)
+        val b = MoBodies.of(body)
+        val glance = glance(t, v)
+        val facing = s * mix(36f, 12f, glance)
         // He holds it out at arm's length, clear of his own face, and lifts it a little when it gutters.
-        val holding = MoArm(Offset(40f, 9f - 3f * fright), bend = 0.45f, hold = MoHold.Pinched)
+        val holding = MoArm(Offset(46f, 9f - 3f * fright), bend = 0.45f, inFront = false, hold = MoHold.Pinched).stayingPut(b, s, facing)
         // The candle is too far off to shelter with the other mitten, so that one goes to his cheek.
-        val free = MoArm.Cheek
-        val eye = MoEye(iris = 0.6f - 0.14f * fright, scale = 1f + 0.07f * fright, gaze = Offset(s * 0.85f, -0.15f))
+        val free = b.onHisCheek(-s, facing)
+        val eye = MoEye(iris = 0.6f - 0.14f * fright, scale = 1f + 0.07f * fright, gaze = Offset(s * 0.6f, -0.1f) * (1f - glance))
         return moIdle(t, energy = 0.6f).copy(
             leftEye = eye,
             rightEye = eye,
-            brows = MoBrows(MoBrowKind.Worried, lift = 2f + 4f * fright),
-            mouth = MoMouth.Oh(size = 6f + 4f * fright),
+            brows = MoBrows(MoBrowKind.Worried, lift = 2f + 4f * max(fright, glance)),
+            mouth = if (glance > 0.5f) MoMouth.Wavy else MoMouth.Oh(size = 7f + 4f * fright),
             leftArm = if (s < 0f) holding else free,
             rightArm = if (s < 0f) free else holding,
             armsInFront = true,
+            legs = MoLegs(turned = s * 0.3f),
+            facing = facing,
+            // So that the candle he holds out stays in the picture, with the dark between it and his face.
+            offset = Offset(-s * 20f, 0f),
             flare = -9f * dip,
             squash = -0.012f * dip,
             tilt = s * 2f * fright,
@@ -118,25 +135,38 @@ private object TheLastOfTheIce : MoAct("scared_the_last_of_the_ice", MoOccasion.
 
     private fun period(v: MoVariant) = v.between(2.8f, 3.8f, salt = 4)
 
+    /** Every second time his foot is down again he looks at the viewer: that was the last one. */
+    private fun mourns(t: Float, v: MoVariant): Float {
+        val twice = 2f * period(v)
+        return track(cycle(t, twice, offset = -0.2f) * twice, 1.3f to 0f, 1.7f to 1f, 2.5f to 1f, 2.9f to 0f)
+    }
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         // The foot goes up as the ripple arrives at his side of the puddle, not when it starts.
         val lift = twitch(t, period(v), beat = 1.3f, offset = -0.4f)
-        val eye = MoEye(iris = 0.6f - 0.08f * lift, gaze = Offset(s * 0.9f, 0.9f), lid = -0.25f)
+        val mourns = mourns(t, v)
+        val low = body == MoBodyKind.Low
+        val facing = s * mix(36f, 12f, mourns)
+        val nod = (if (low) 6f else 14f) * (1f - mourns)
+        val eye = MoEye(iris = 0.6f - 0.08f * lift, gaze = Offset(s * 0.6f, 0.9f) * (1f - mourns), lid = -0.25f)
         // Toes up, away from the water.
         val nearLeg = MoLeg(lift = 20f * lift, swing = -10f * lift, roll = 20f * lift)
         val b = MoBodies.of(body)
-        val nearArm = MoArm(Offset(-34f, b.eyeY + 52f - 8f * lift - b.shoulderY), bend = 0.5f, thumb = 0f)
-        val farArm = MoArm(Offset(-40f, 20f), bend = 0.4f, thumb = 0f)
+        // The mitten over the water comes up with his foot, and the other one lies on his cheek.
+        val overTheWater = MoArm(Offset(26f, 14f - 16f * lift), bend = 0.25f, inFront = false, thumb = 0f).stayingPut(b, s, facing)
+        val onHisCheek = b.onHisCheek(-s, facing, nod)
         return moIdle(t, energy = 0.6f).copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Worried, lift = 2f + 2f * lift),
             mouth = MoMouth.Wavy,
-            leftArm = if (s < 0f) nearArm else farArm,
-            rightArm = if (s < 0f) farArm else nearArm,
+            leftArm = if (s < 0f) overTheWater else onHisCheek,
+            rightArm = if (s < 0f) onHisCheek else overTheWater,
             armsInFront = true,
-            legs = if (s < 0f) MoLegs(left = nearLeg) else MoLegs(right = nearLeg),
+            legs = if (s < 0f) MoLegs(left = nearLeg, turned = -0.3f) else MoLegs(right = nearLeg, turned = 0.3f),
+            facing = facing,
+            nod = nod,
             tilt = -s * 2f - s * 3.5f * lift,
             // He keeps away from the water, and leans over the far foot as the other comes up.
             offset = Offset(-s * 30f, 0f),

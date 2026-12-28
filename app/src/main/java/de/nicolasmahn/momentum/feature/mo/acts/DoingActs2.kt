@@ -50,6 +50,7 @@ import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.stayingPut
 import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -67,10 +68,13 @@ private object SpoonfulOfPeas : MoAct("doing_eating_spoonful_of_peas", MoOccasio
         val lift = lift(t)
         val frame = MoBodies.of(body)
         val munching = lap(t) in 0.33f..0.88f
+        // Down to the bowl while he loads the spoon. His face is up again before the spoon is.
+        val scoops = track(lap(t), 0.05f to 1f, 0.22f to 0f, 0.8f to 0f, 0.92f to 1f)
         return moIdle(t, 0.65f).copy(
             leftArm = MoArm(Offset(-33f, 54f), bend = 0.65f),
             rightArm = MoArm(Offset(-54f + 6f * lift, 46f + (frame.mouth.y - frame.shoulderY - 35f) * lift), bend = 0.65f),
             armsInFront = true,
+            nod = (if (body == MoBodyKind.Low) 5f else 9f) * scoops,
             mouth = when {
                 munching -> MoMouth.Chew(open = max(0.14f + 0.72f * lift, 0.16f + 0.3f * pulse(t, 0.44f)))
                 lift > 0.3f -> MoMouth.Chew(open = 0.14f + 0.72f * lift)
@@ -119,8 +123,13 @@ private object BiteOfApple : MoAct("doing_eating_bite_of_apple", MoOccasion.Doin
         val lap = cycle(t, 3.4f)
         val chewing = lap in 0.42f..0.93f
         val frame = MoBodies.of(body)
+        // Down at the apple before he bites, and straight again once it is at his lips: it goes to where his mouth is then.
+        val longing = track(lap, 0.08f to 1f, 0.3f to 0f, 0.86f to 0f, 1f to 1f)
+        val facing = -8f * longing
         return moIdle(t, 0.7f).copy(
-            leftArm = MoArm(Offset(-31f - 21f * up, 46f + up * (frame.mouth.y - frame.shoulderY - 26f)), bend = 0.7f, inFront = true),
+            leftArm = MoArm(Offset(-20f - 32f * up, 52f + up * (frame.mouth.y - frame.shoulderY - 32f)), bend = 0.7f, inFront = true).stayingPut(frame, -1f, facing),
+            facing = facing,
+            nod = (if (body == MoBodyKind.Low) 5f else 9f) * longing,
             mouth = when {
                 chewing -> MoMouth.Chew(open = 0.1f + 0.45f * pulse(t, 0.44f))
                 up > 0.05f -> MoMouth.Chew(open = 0.2f + 0.75f * up)
@@ -172,25 +181,32 @@ private object DailyTablet : MoAct("doing_pills_daily_tablet", MoOccasion.Doing,
         val flex = proud * pulse(second - 2.9f, 2.1f)
         // The pill goes in from the side, so his mitten stops short of his mouth.
         val feeding = MoArm(Offset(CENTRE + 40f - (CENTRE + frame.shoulderHalf), frame.mouth.y + 15f - frame.shoulderY), bend = 0.45f)
-        val pressing = MoArm(Offset(-89f, 38f), bend = 0.4f)
+        val pressing = MoArm(Offset(-87f, 45f), bend = 0.4f)
         val strong = MoArm(Offset(32f, -12f - 40f * flex), bend = 0.9f)
+        val carried = ease((second - 10.8f) / 0.9f)
         val hand = showing
             .towards(feeding, raised(second))
             .towards(strong, ease((second - 2.2f) / 0.8f))
             .towards(pressing, ease((second - 9.4f) / 0.9f))
-            .towards(showing, ease((second - 10.8f) / 0.9f))
-            // Round under his eye on the way in, not across it.
-            .let { it.copy(reach = it.reach + Offset(0f, 30f * sin(PI.toFloat() * raised(second)))) }
+            .towards(showing, carried)
+            // Round under his eye on the way in and out, not across it.
+            .let { it.copy(reach = it.reach + Offset(0f, 30f * (sin(PI.toFloat() * raised(second)) + sin(PI.toFloat() * carried)))) }
         val gulp = second in 2.05f..2.7f
+        // His face is up again when the pill comes out: held there, it would cover his mouth.
+        val presses = track(second, 9.2f to 0f, 9.6f to 1f, 10.1f to 1f, 10.45f to 0f)
+        val admires = track(second, 0.9f to 1f, 1.5f to 0f, 10.9f to 0f, 11.6f to 1f)
+        val facing = 14f * admires
         return moIdle(t, 0.6f).copy(
-            leftArm = MoArm(Offset(-12f, 42f - 6f * flex), bend = 0.55f, hold = MoHold.Pinched),
-            rightArm = hand,
+            leftArm = MoArm(Offset(-12f, 42f - 6f * flex), bend = 0.55f, hold = MoHold.Pinched).stayingPut(frame, -1f, facing),
+            rightArm = hand.stayingPut(frame, 1f, facing),
             mouth = when {
                 proud > 0.12f -> MoMouth.Grin(open = 0.35f + 0.33f * flex, tongue = false)
                 gulp -> MoMouth.Flat(width = 9f)
                 raised(second) > 0.25f && second < 2.05f -> MoMouth.Oh(size = 6f + 6f * raised(second) * (1f - swallowed(second)))
                 else -> MoMouth.Smile(width = 14f, depth = 11f)
             },
+            facing = facing,
+            nod = (if (body == MoBodyKind.Low) 5f else 11f) * presses,
             tilt = 3f * flex,
             // Up on his toes with every flex.
             hips = Offset(0f, -8f * flex),
@@ -277,6 +293,7 @@ private object StandOnTheScale : MoAct("doing_weighing_stand_on_the_scale", MoOc
             legs = MoLeg(toe = 0f).both(),
             hips = Offset(side * 6f * reading, 0f),
             tilt = side * 5f * reading,
+            nod = (if (body == MoBodyKind.Low) 8f else 24f) * reading,
             mouth = MoMouth.Smile(width = 15f - 3f * reading, depth = 13f - 3f * reading),
         ).eyes(MoEye(gaze = Offset(-side * 0.4f * reading, 0.9f * reading)))
     }

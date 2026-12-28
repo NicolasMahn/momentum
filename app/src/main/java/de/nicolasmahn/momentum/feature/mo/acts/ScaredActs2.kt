@@ -72,7 +72,11 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.stayingPut
+import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -86,9 +90,16 @@ import kotlin.math.sin
  * show anywhere else. Only the draught takes him over.
  */
 
+/** A mitten that comes to rest on the cheek of its own [side], beside his mouth and clear of his eye, on a Mo who is [facing] any way. */
+internal fun MoBody.onHisCheek(side: Float, facing: Float, nod: Float = 0f): MoArm {
+    val cheek = seen(Offset(CENTRE + side * (shoulderHalf - 9f), shoulderY - 4f), 6f, facing, nod).at
+    return MoArm(reachTo(cheek, side, facing), bend = 0.8f, thumb = 0f)
+}
+
 /** His streak stands beside him as a swaying tower of coins, and he does not dare to steady it. */
 private object CoinTower : MoAct("scared_the_coin_tower", MoOccasion.Scared, intensity = MoIntensity.Mild) {
     private const val PITCH = 12f
+    private const val SWAY = 3.4f
 
     // A full stack reaches his shoulder, which is what makes the tower look ready to go over.
     private fun coins(v: MoVariant) = 7 + v.pick(3, salt = 1)
@@ -96,7 +107,10 @@ private object CoinTower : MoAct("scared_the_coin_tower", MoOccasion.Scared, int
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
     // Positive leans toward him. Half a second in, so the first frame already shows it bending.
-    private fun lean(t: Float) = wave(t + 0.5f, 3.4f)
+    private fun lean(t: Float) = wave(t + 0.5f, SWAY)
+
+    /** Every second time it leans away from him he dares to look round at the viewer: can nobody help? */
+    private fun pleads(t: Float) = track(cycle(t, 2f * SWAY) * 2f * SWAY, 1.25f to 0f, 1.6f to 1f, 2.35f to 1f, 2.7f to 0f)
 
     private fun topY(v: MoVariant) = FEET - 8f - (coins(v) - 1) * PITCH
 
@@ -105,33 +119,37 @@ private object CoinTower : MoAct("scared_the_coin_tower", MoOccasion.Scared, int
         val lean = lean(t)
         val toward = max(lean, 0f)
         val b = MoBodies.of(body)
-        // The mitten hovers clear above the top coin, wherever that is on this body, and lifts further
-        // as the tower comes at him. The elbow bows inward, so no part of the arm crosses the coin
-        // that is doing the sliding.
-        val hover = MoArm(
-            Offset(24f - 5f * toward + 3f * wave(t, 0.9f), topY(v) - 27f - 8f * toward - b.shoulderY),
-            bend = -0.4f,
-            thumb = 0f,
-        )
-        // Beside his mouth, and clear of his eye on either body.
-        val cheek = MoArm(Offset(-26f, b.eyeY + 38f - b.shoulderY), bend = 0.5f, thumb = 0f)
-        val eye = MoEye(iris = 0.55f, gaze = Offset(s, ((topY(v) - b.eyeY) / 110f).coerceIn(-0.2f, 0.8f) - 0.1f * lean))
+        val pleads = pleads(t)
         val idle = moIdle(t, energy = 0.7f)
-        return idle.copy(
-            leftEye = eye,
-            rightEye = eye,
-            brows = MoBrows(MoBrowKind.Worried, lift = 3f),
-            // He holds his breath while it hangs at the end of a sway.
-            mouth = if (abs(lean) > 0.85f) MoMouth.Flat(8f) else MoMouth.Oh(size = 5f),
-            leftArm = if (s < 0f) hover else cheek,
-            rightArm = if (s < 0f) cheek else hover,
-            armsInFront = true,
+        val stance = idle.copy(
+            legs = MoLegs(turned = s * 0.3f),
+            facing = s * mix(36f, 12f, pleads),
+            nod = (if (body == MoBodyKind.Low) 6f else 12f) * (1f - pleads),
             // He shrinks back as it comes at him, and goes after it as it leaves.
             tilt = s * (3f - 2.5f * ease(toward)),
             hips = Offset(-s * 6f * lean, 0f),
             // He stands well over, both to make room for the tower and because he wants no part of it.
             offset = Offset(-s * 38f, 0f),
             squash = idle.squash - 0.125f * max(0f, abs(lean) - 0.8f),
+        )
+        // The mitten hovers clear above the top coin, wherever that is on this body, and lifts further as the tower comes at him.
+        val overTheTop = Offset(CENTRE + s * (92f - 9f * lean + 3f * wave(t, 0.9f)), topY(v) - 27f - 8f * toward)
+        val hover = MoArm(stance.reachTo(overTheTop, s, b), bend = -0.3f, inFront = false, thumb = 0f)
+        val cheek = b.onHisCheek(-s, stance.facing, stance.nod)
+        val eye = MoEye(iris = 0.55f, gaze = Offset(s * 0.7f, ((topY(v) - b.eyeY) / 110f).coerceIn(-0.2f, 0.8f) - 0.1f * lean) * (1f - pleads))
+        return stance.copy(
+            leftEye = eye,
+            rightEye = eye,
+            brows = MoBrows(MoBrowKind.Worried, lift = 3f + 3f * pleads),
+            mouth = when {
+                pleads > 0.5f -> MoMouth.Wavy
+                // He holds his breath while it hangs at the end of a sway.
+                abs(lean) > 0.85f -> MoMouth.Flat(11f)
+                else -> MoMouth.Oh(size = 7f)
+            },
+            leftArm = if (s < 0f) hover else cheek,
+            rightArm = if (s < 0f) cheek else hover,
+            armsInFront = true,
         )
     }
 
@@ -165,6 +183,9 @@ private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared)
     private fun beat(t: Float, v: MoVariant): Float =
         max(twitch(t, rate(v), beat = 0.16f, offset = 0.07f), 0.8f * twitch(t, rate(v), beat = 0.16f, offset = 0.07f - 0.22f))
 
+    /** He looks down at it for every third beat, and up at the viewer again: did they see that? */
+    private fun looksDown(t: Float, v: MoVariant) = track(cycle(t, 3f * rate(v)) * 3f, 1.2f to 0f, 1.45f to 1f, 2.15f to 1f, 2.35f to 0f)
+
     // His chest, on the side of his heart: a neglected mouth hangs down the middle of it.
     private fun chest(b: MoBody, s: Float) = Offset(CENTRE + s * 47f, b.mouth.y + 27f)
 
@@ -175,7 +196,8 @@ private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared)
         val pressed = chest(b, 1f) + Offset(21f + 5f * beat, 8f + 4f * beat)
         val clutch = MoArm(Offset(pressed.x - CENTRE - b.shoulderHalf, pressed.y - b.shoulderY), bend = 0.45f)
         val loose = MoArm(MoArm.Down.reach + Offset(wave(t, 0.12f), 0f), bend = 0.1f)
-        val eye = MoEye(iris = 0.42f, scale = 1.05f + 0.03f * beat)
+        val down = looksDown(t, v)
+        val eye = MoEye(iris = 0.42f + 0.12f * down, scale = 1.05f + 0.03f * beat, gaze = Offset(side(v) * 0.6f, 0.9f) * down)
         val idle = moIdle(t, energy = 0.6f)
         return idle.copy(
             leftEye = eye,
@@ -187,6 +209,7 @@ private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared)
             rightArm = if (side(v) < 0f) loose else clutch,
             armsInFront = true,
             legs = MoLeg(swing = -4f).both(),
+            nod = (if (body == MoBodyKind.Low) 5f else 12f) * down,
             squash = idle.squash - 0.045f * beat,
         )
     }
@@ -206,7 +229,8 @@ private object PoundingHeart : MoAct("scared_pounding_heart", MoOccasion.Scared)
         heart(at + Offset(0f, 4f), z + 1f, MoPropPinkDark)
         heart(at, z, MoPropPink)
         grip(rig, s)
-        coldSweat(if (s > 0f) rig.leftEye else rig.rightEye, -s, cycle(t, rate(v), offset = 0.3f))
+        // From where his eye is when he looks up, or it would go down with his nod.
+        coldSweat(Offset(if (s > 0f) rig.body.leftEyeX else rig.body.rightEyeX, rig.body.eyeY), -s, cycle(t, rate(v), offset = 0.3f))
         if (v.chance(70, salt = 4) && beat > 0.3f) {
             // The mitten has the lower side of the heart, so the thump rings out beside and above it.
             for (degrees in listOf(-202f, -38f)) for (ring in 0..1) {
@@ -263,11 +287,14 @@ private object TheCuckoo : MoAct("scared_the_cuckoo", MoOccasion.Scared) {
         fun landed(start: Float) = sin(((c - start - LANDS) / 0.06f).coerceIn(0f, 1f) * PI.toFloat())
         val landing = if (twice(v)) landed(0f) + 0.7f * landed(SECOND) else landed(0f)
 
-        val arm = mix(
-            mix(MoArm(Offset(-14f, 30f), bend = 0.5f), MoArm(Offset(-26f, 24f), bend = 0.5f, thumb = 0f), tense),
-            MoArm(Offset(40f, -50f), bend = 0.2f),
-            up,
-        )
+        // The shock is for the viewer. Only then he turns to the clock, slowly, and he has just turned away again when it strikes.
+        val watches = ease((c - LANDS - late - 0.06f) / 0.18f) * (1f - ease((c - 0.7f) / 0.18f))
+        val b = MoBodies.of(body)
+        val facing = s * 36f * watches
+        fun arm(side: Float): MoArm {
+            val held = mix(MoArm(Offset(-14f, 30f), bend = 0.5f), MoArm(Offset(-26f, 24f), bend = 0.5f, thumb = 0f), tense)
+            return mix(held, MoArm(Offset(40f, -50f), bend = 0.2f), up).stayingPut(b, side, facing)
+        }
         val eye = MoEye(
             iris = mix(mix(0.6f, 0.45f, tense), 0.3f, up),
             scale = 1f + 0.12f * up,
@@ -283,10 +310,12 @@ private object TheCuckoo : MoAct("scared_the_cuckoo", MoOccasion.Scared) {
                 tense > 0.5f -> MoMouth.Zigzag
                 else -> MoMouth.Wavy
             },
-            leftArm = arm,
-            rightArm = arm,
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
             armsInFront = true,
-            legs = MoLeg(lift = 8f * hop, swing = 10f * hop, roll = -24f * hop).both(),
+            legs = MoLeg(lift = 8f * hop, swing = 10f * hop, roll = -24f * hop).both().copy(turned = 0f),
+            facing = facing,
+            nod = -20f * watches,
             offset = Offset(-s * 6f * hop, -26f * hop),
             hips = Offset(0f, 7f * landing),
             flare = 32f * hop,
@@ -356,9 +385,12 @@ private object Draught : MoAct("scared_draught", MoOccasion.Scared, intensity = 
         val d = wind(v)
         val g = gust(t, v)
         val b = MoBodies.of(body)
-        val shield = MoArm(Offset(28f, -50f - 8f * g), bend = 0.6f)
+        // Into the wind, and round a little in the lull: is it over?
+        val facing = -d * mix(12f, 29f, ease(g / 0.4f))
+        // Out before his face, where it hides neither the eye he squeezes nor his teeth.
+        val shield = MoArm(Offset(32f, -60f - 8f * g), bend = 0.3f, inFront = false).stayingPut(b, -d, facing)
         // The other arm comes across his chest, below the mouth on either body.
-        val across = MoArm(Offset(-60f, b.mouth.y + 30f - b.shoulderY), bend = 0.4f, thumb = 0f)
+        val across = MoArm(Offset(-60f, b.mouth.y + 32f - b.shoulderY), bend = 0.4f, thumb = 0f).stayingPut(b, d, facing)
         val windward = if (g > 0.5f) {
             MoEye(shape = MoEyeShape.Shut)
         } else {
@@ -378,6 +410,10 @@ private object Draught : MoAct("scared_draught", MoOccasion.Scared, intensity = 
             rightArm = if (d > 0f) across else shield,
             armsInFront = true,
             legs = MoLeg(swing = 9f).both(),
+            facing = facing,
+            nod = 5f * g,
+            // The wind has pushed him back, which leaves room before his face for the mitten that shields it.
+            offset = Offset(d * 10f, 0f),
             // Blown flat and fluttering, never gone; in the lull it springs halfway back.
             sway = idle.sway * 0.3f + d * (12f + 20f * g) + wave(t, 0.08f) * 5f * g,
             flare = -6f - 16f * g,
@@ -454,8 +490,14 @@ private object ComfortBlanket : MoAct("scared_comfort_blanket", MoOccasion.Scare
         val first = if (v.chance(50, salt = 3)) 1f else -1f
         // Under his chin at rest, below even a neglected mouth; level with his mouth when he hides,
         // which puts the edge just under his eyes.
-        val hand = MoArm(Offset(-(b.shoulderHalf - 48f), b.mouth.y + 34f - 33f * up - b.shoulderY), bend = 0.55f, hold = MoHold.Over)
-        val eye = MoEye(iris = 0.45f - 0.15f * up, scale = 1.05f, gaze = Offset(first * sin(t * 1.3f + 0.9f) * 0.9f * (1f - up), -0.1f))
+        val watched = first * sin(t * 1.3f + 0.9f) * (1f - up)
+        val facing = 26f * watched
+        // The blanket goes round with him, but not as far as his face, so it still covers him.
+        fun hand(side: Float): MoArm {
+            val edge = b.seen(Offset(CENTRE + side * 48f, b.mouth.y + 34f - 33f * up), 6f, 0.5f * facing).at
+            return MoArm(b.reachTo(edge, side, facing), bend = 0.55f, hold = MoHold.Over)
+        }
+        val eye = MoEye(iris = 0.45f - 0.15f * up, scale = 1.05f, gaze = Offset(watched * 0.8f, -0.1f))
         val start = twitch(t, period(v), beat = 0.25f, offset = 0.38f)
         val idle = moIdle(t, energy = 0.5f)
         return idle.copy(
@@ -463,10 +505,11 @@ private object ComfortBlanket : MoAct("scared_comfort_blanket", MoOccasion.Scare
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Worried, lift = 4f + 3f * up),
             mouth = MoMouth.Wavy,
-            leftArm = hand,
-            rightArm = hand,
+            leftArm = hand(-1f),
+            rightArm = hand(1f),
             armsInFront = true,
             legs = MoLeg(swing = -6f).both(),
+            facing = facing,
             flare = 14f * start,
             squash = idle.squash + 0.03f * start,
             shake = wave(t, 0.07f) * (0.5f + 1.2f * up),
