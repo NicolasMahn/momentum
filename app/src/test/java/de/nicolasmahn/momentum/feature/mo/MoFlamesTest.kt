@@ -3,6 +3,7 @@ package de.nicolasmahn.momentum.feature.mo
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.sign
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,7 +69,7 @@ class MoFlamesTest {
 
     @Test
     fun hisFlamesStayInsideEachOther() {
-        val lyingOver = listOf(-1f, -0.5f, -0.35f, 0.35f, 0.5f, 1f).associate { "Calm, over by $it" to MoTempers.Calm.flopped(abs(it), it) }
+        val lyingOver = listOf(-1f, -0.5f, -0.35f, 0.35f, 0.5f, 1f).associate { "Calm, over by $it" to MoTempers.Calm.flopped(abs(it), sign(it)) }
         val out = mutableMapOf<String, Float>()
         for ((name, temper) in tempers + lyingOver) for (kind in MoBodies.Burning) for (frame in 0 until FRAMES step 6) {
             val fire = MoFlames.here().burn(kind, temper, frame / 60f)
