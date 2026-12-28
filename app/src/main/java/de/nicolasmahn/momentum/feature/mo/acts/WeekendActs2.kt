@@ -23,6 +23,7 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
+import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
@@ -37,13 +38,18 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.limb
+import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
+import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
+import de.nicolasmahn.momentum.feature.mo.swung
 import de.nicolasmahn.momentum.feature.mo.twitch
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -92,12 +98,15 @@ private object LikeTheFlamingo : MoAct("weekend_one_leg_like_the_flamingo", MoOc
         // each other, and they snap open faster than he tips, so a mitten is outside his silhouette
         // for the whole wobble. The reach stops where one would leave the frame on the far side.
         val spread = sqrt(max(k, 0f))
-        fun wing(beat: Float) = MoArm(
-            Offset(-10f + 30f * spread, 24f - 38f * spread + beat * 12f * k),
-            bend = 0.9f - 0.8f * spread,
-        )
-        val beat = wave(t, 0.16f)
-        val watch = Offset(s * 0.9f * (1f - away), -0.1f * (1f - away))
+        val figure = MoBodies.of(body)
+        val facing = s * mix(28f, 12f, away)
+        // Turned, both stay out on his flanks, the far one behind him, or it would beat before his eye.
+        fun wing(side: Float): MoArm {
+            val folded = if (side == s) 2f else -10f
+            val at = Offset(CENTRE + side * (figure.shoulderHalf + mix(folded, 22f, spread)), figure.shoulderY + 24f - 38f * spread - side * wave(t, 0.16f) * 12f * k)
+            return MoArm(figure.reachTo(at, side, facing), bend = 0.9f - 0.8f * spread)
+        }
+        val watch = Offset(s * 0.6f, -0.1f) * (1f - away)
         val eye = if (k > 0.3f) MoEye(gaze = watch, iris = 0.5f, scale = 1.05f) else MoEye(gaze = watch)
         // The standing foot comes in under his middle, like the bird's, and the other is up out of sight
         // until the stumble drops it far enough to show.
@@ -108,13 +117,13 @@ private object LikeTheFlamingo : MoAct("weekend_one_leg_like_the_flamingo", MoOc
             rightEye = eye,
             brows = if (k > 0.3f) MoBrows(MoBrowKind.Raised, lift = 5f) else MoBrows(),
             mouth = if (k > 0.3f) MoMouth.Oh(size = 8f) else MoMouth.Smile(14f + 3f * proud, 10f + 5f * proud),
-            leftArm = wing(beat),
-            rightArm = wing(-beat),
-            armsInFront = true,
+            leftArm = wing(-1f),
+            rightArm = wing(1f),
             legs = if (v.chance(50, salt = 2)) MoLegs(tucked, stands) else MoLegs(stands, tucked),
             // Two slow wobbles of balance, and the stumble that throws him away from the bird.
             tilt = wave(t, 2.3f) * 2f + wave(t, 0.9f) * 0.8f - s * 7f * k,
             flare = 8f * k,
+            facing = facing,
             offset = Offset(-s * 14f, -hop(at)),
         )
     }
@@ -164,7 +173,7 @@ private object LikeTheFlamingo : MoAct("weekend_one_leg_like_the_flamingo", MoOc
     override val ownsTheFloor get() = true
 }
 
-/** Nowhere to be: chin in both mittens, he watches a snail take the whole floor to cross it. */
+/** Nowhere to be: chin in his mitten, his head goes along with a snail that takes the whole floor to cross it, until he has to change hands. */
 private object ASnailGoesBy : MoAct("weekend_a_snail_goes_by", MoOccasion.Weekend, intensity = MoIntensity.Mild) {
     private const val CROSSING = 18f
     private const val SIZE = 1.3f
@@ -172,6 +181,13 @@ private object ASnailGoesBy : MoAct("weekend_a_snail_goes_by", MoOccasion.Weeken
     // They stop on opposite sides of him when the little one follows.
     private const val PAUSE_X = 102f
     private const val TRAIL = 204f
+
+    /** Where in its crossing it passes his middle, and where he looks back for the next one. */
+    private const val PASSES = 0.20f
+    private const val LOOKS_BACK = 0.95f
+
+    /** By how much one hand is ahead of that and the other one behind it. */
+    private const val APART = 0.005f
 
     private fun direction(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -185,30 +201,51 @@ private object ASnailGoesBy : MoAct("weekend_a_snail_goes_by", MoOccasion.Weeken
         else -> PAUSE_X + (extent - PAUSE_X) * ((c - 0.55f) / 0.45f).let { it * it }
     }
 
+    /**
+     * How far his chin is in one mitten, the one on the side where the snail goes or the one where it comes from. He changes
+     * hands as it passes, the new one there before the old one goes. The shoulder on the side he faces would lie on his eye,
+     * so that arm goes behind him.
+     */
+    private fun propping(c: Float, whereItGoes: Boolean): Float {
+        fun changed(at: Float) = weekendRamp(c, at - 0.009f, at + 0.009f)
+        return if (whereItGoes) 1f - changed(PASSES + APART) + changed(LOOKS_BACK - APART) else changed(PASSES - APART) - changed(LOOKS_BACK + APART)
+    }
+
     /** The pause in the middle, where it lifts its stalks at him. */
     private fun resting(c: Float) = weekendRamp(c, 0.46f, 0.49f) * (1f - weekendRamp(c, 0.51f, 0.54f))
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val d = direction(v)
         val c = round(t)
-        val gazeX = d * (position(c, 220f) / 150f).coerceIn(-1f, 1f) *
+        val gazeX = d * (position(c, 220f) / 115f).coerceIn(-1f, 1f) *
             (1f - weekendRamp(c, 0.90f, 1f)) - d * weekendRamp(c, 0.90f, 1f)
         val still = resting(c)
         val eye = if (still > 0.5f) {
             MoEye(shape = MoEyeShape.Happy)
         } else {
-            MoEye(gaze = Offset(gazeX, 0.9f), lidDrop = 0.28f)
+            MoEye(gaze = Offset(0.7f * gazeX, 0.9f), lidDrop = 0.28f)
         }
-        // Both mittens propping his chin: below the mouth and to either side of it, on either body.
-        val prop = MoArm(Offset(-58f, 14f), bend = 0.5f)
+        val figure = MoBodies.of(body)
+        val facing = 30f * gazeX
+        // Least where it passes, or its shell would hide his smile.
+        val nod = mix(5f, 15f, abs(gazeX))
+        // Beside his mouth, wherever his head goes.
+        fun arm(side: Float): MoArm {
+            val chin = figure.seen(Offset(CENTRE + side * 32f, figure.shoulderY + 16f), half = 6f, facing, nod).at
+            val propping = propping(c, whereItGoes = side == d)
+            // Only once it is out beside him does it change to behind him.
+            return swung(MoArm(Offset(14f, 38f), bend = 0.3f), MoArm(figure.reachTo(chin, side, facing), bend = 0.5f), propping)
+                .copy(inFront = propping > 0.15f)
+        }
         return moIdle(t, energy = 0.6f).copy(
             leftEye = eye,
             rightEye = eye,
             mouth = MoMouth.Smile(13f + 5f * still, 9f + 7f * still),
-            leftArm = prop,
-            rightArm = prop,
-            armsInFront = true,
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
             legs = MoLegs(sitting = true),
+            facing = facing,
+            nod = nod,
             tilt = gazeX * 2.5f,
         )
     }

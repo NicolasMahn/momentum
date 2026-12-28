@@ -108,14 +108,19 @@ private object BirdOnMitten : MoAct("happy_bird_on_mitten", MoOccasion.Happy, in
 
     private fun period(v: MoVariant) = v.between(6f, 9f, salt = 4)
 
+    /** Where he holds it: far enough from his face for its beak. */
+    private const val PERCH_OUT = 150f
+
     /** 0 while he stares at the bird, 1 while he beams at the viewer, once in every period. */
     private fun glance(t: Float, v: MoVariant) = window(cycle(t, period(v), offset = 0.1f), from = 0.72f, to = 0.92f, ramp = 0.05f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val side = side(v)
         val glance = glance(t, v)
-        val eye = MoEye(gaze = lerp(Offset(side, -0.3f), Offset.Zero, glance), iris = 0.82f, scale = 1.06f)
-        val perch = MoArm(Offset(40f, -18f), bend = 0.12f)
+        val eye = MoEye(gaze = lerp(Offset(side * 0.6f, -0.1f), Offset.Zero, glance), iris = 0.82f, scale = 1.06f)
+        val figure = MoBodies.of(body)
+        val facing = side * mix(36f, 12f, glance)
+        val perch = MoArm(figure.reachTo(Offset(CENTRE + side * PERCH_OUT, figure.shoulderY - 18f), side, facing), bend = 0.12f)
         return moIdle(t, energy = 0.5f).copy(
             leftEye = eye,
             rightEye = eye,
@@ -126,6 +131,9 @@ private object BirdOnMitten : MoAct("happy_bird_on_mitten", MoOccasion.Happy, in
             // He does not even dare to breathe: only his tip still sways.
             squash = 0f,
             tilt = side * -2f,
+            facing = facing,
+            legs = MoLegs(turned = side * 0.35f),
+            offset = Offset(-side * 24f, 0f),
             flare = 8f * glance,
             blinks = false,
         )
@@ -178,12 +186,12 @@ private object CatByTheFire : MoAct("happy_cat_by_the_fire", MoOccasion.Happy, i
     private fun side(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
     /** Once in a while he looks up from the cat at the viewer, holds it a moment, and looks back down. */
-    private fun lookUp(t: Float) = window(cycle(t, 9f, offset = 0.55f), from = 0f, to = 0.22f, ramp = 0.06f)
+    private fun lookUp(t: Float) = window(cycle(t, 9f, offset = 0.55f), from = 0f, to = 0.26f, ramp = 0.09f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val side = side(v)
         val up = lookUp(t)
-        val eye = MoEye(gaze = lerp(Offset(side * 0.9f, 0.9f), Offset.Zero, up), iris = 0.78f, lidDrop = mix(0.3f, 0.1f, up))
+        val eye = MoEye(gaze = lerp(Offset(side * 0.6f, 0.9f), Offset.Zero, up), iris = 0.78f, lidDrop = mix(0.25f, 0.1f, up))
         // The arm above the cat is held clear of it.
         val careful = MoArm(Offset(16f, 20f), bend = 0.45f)
         return moIdle(t, energy = 0.5f).copy(
@@ -193,6 +201,8 @@ private object CatByTheFire : MoAct("happy_cat_by_the_fire", MoOccasion.Happy, i
             leftArm = if (side < 0f) careful else MoArm.Down,
             rightArm = if (side > 0f) careful else MoArm.Down,
             tilt = side * -2.5f,
+            facing = side * mix(28f, 12f, up),
+            nod = mix(18f, 0f, up),
             flare = -6f,
         )
     }
@@ -240,18 +250,22 @@ private object CatByTheFire : MoAct("happy_cat_by_the_fire", MoOccasion.Happy, i
     override val ownsTheFloor get() = true
 }
 
-/** A potted sunflower has decided he is the sun: it bows to him as he sways, and he beams back. */
+/** A potted sunflower has decided he is the sun: it bows to him as he sways, and he beams back at it. Now and then he has to show us. */
 private object SunflowerSun : MoAct("happy_sunflower_sun", MoOccasion.Happy, intensity = MoIntensity.Mild) {
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
     /** How far he leans toward the flower, from -1 to 1. The quarter period starts him leaning in. */
     private fun lean(t: Float) = wave(t + 1.1f, 4.4f)
 
+    /** Every other time he leans back out he looks at the viewer: his flower did that. */
+    private fun glance(t: Float) = window(cycle(t, 8.8f), from = 0.15f, to = 0.38f, ramp = 0.06f)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val side = side(v)
         val lean = lean(t)
         val close = lean > 0.3f
-        val eye = if (close) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(side * 0.85f, -0.6f))
+        val glance = glance(t)
+        val eye = if (close) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(side * 0.5f, -0.6f) * (1f - glance))
         val idle = moIdle(t)
         val relaxed = MoArm(Offset(14f, 20f), bend = 0.3f)
         return idle.copy(
@@ -264,7 +278,9 @@ private object SunflowerSun : MoAct("happy_sunflower_sun", MoOccasion.Happy, int
             sway = idle.sway + side * 2f * lean,
             tilt = side * 3f * lean,
             // The heel his weight has left comes up.
-            legs = MoLegs(MoLeg(roll = -14f * max(0f, side * lean)), MoLeg(roll = -14f * max(0f, -side * lean))),
+            legs = MoLegs(MoLeg(roll = -14f * max(0f, side * lean)), MoLeg(roll = -14f * max(0f, -side * lean)), turned = side * 0.35f),
+            facing = side * mix(36f, 12f, glance),
+            nod = mix(-14f, 0f, glance),
             hips = Offset(side * 4f * lean, 0f),
             flare = 6f * max(0f, lean),
             // His small flames stay low, or they grow over the face of the flower.
@@ -299,13 +315,13 @@ private object SunflowerSun : MoAct("happy_sunflower_sun", MoOccasion.Happy, int
         chunk(Offset(x, 402f), 50f, 40f, pot, potLedge, corner = 8f)
         chunk(Offset(x, 381f), 58f, 12f, pot, potLedge, corner = 5f, drop = 4f)
 
-        // Narrowed, with its heart a little toward him, the head reads as turned his way.
-        withTransform({ scale(0.9f, 1f, head) }) {
+        // Narrowed, with its heart toward him, the head is turned his way.
+        withTransform({ scale(0.78f, 1f, head) }) {
             for (index in 0 until 12) blade(head, index * 30f + 15f, 38f + 6f * spread, 14f, petalShade)
             for (index in 0 until 12) blade(head, index * 30f, 42f + 7f * spread, 15f, petal)
         }
-        oval(head + Offset(-side * 3f, 0f), 16f, 17f, MoPropBrown)
-        oval(head + Offset(-side * 3f, 0f), 9.5f, 10.5f, MoPropWood)
+        oval(head + Offset(-side * 6f, 0f), 13f, 17f, MoPropBrown)
+        oval(head + Offset(-side * 7.5f, 0f), 7f, 10.5f, MoPropWood)
     }
 
     override val ownsTheFloor get() = true
