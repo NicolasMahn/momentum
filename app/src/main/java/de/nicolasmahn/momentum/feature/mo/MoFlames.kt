@@ -768,10 +768,12 @@ private class Skin {
         // From his left side over all his tips to his right side, and back along his lowest ball, where nothing else ever is.
         val floor = y[0] + r[0] * sin(START)
         val most = MoOutline.MOST_SPOTS - MoOutline.MOST_HOLES * (HOLE + 1) - ARC - 1
-        // Deep in a crook a walk may turn round and round. One with another stride comes down there beside that place.
-        for (stride in STRIDES) {
+        val left = x[0] - r[0] * cos(START)
+        seen.clear()
+        if (!walk(seen, left, floor, most) { atX, atY -> atX > x[0] && atY > floor }) {
+            // Deep in a crook a walk may turn round and round.
             seen.clear()
-            if (walk(seen, x[0] - r[0] * cos(START), floor, most, stride) { atX, atY -> atX > x[0] && atY > floor }) break
+            feel(seen, left, floor, most) { atX, atY -> atX > x[0] && atY > floor }
         }
         thick = r[0]
         for (i in 0 until ARC) {
@@ -801,7 +803,7 @@ private class Skin {
             var spots = 0
             var isKnown = false
             seen.beginHole()
-            val isClosed = walk(seen, airX, airY, HOLE, LONGEST_STEP) { atX, atY ->
+            val isClosed = walk(seen, airX, airY, HOLE) { atX, atY ->
                 if (spots++ == 0) isKnown = seen.isNear(atX, atY, 0.6f * LONGEST_STEP)
                 isKnown || spots > 5 && seen.isBackAtStart(atX, atY, 0.6f * LONGEST_STEP)
             }
@@ -814,10 +816,10 @@ private class Skin {
      * Walks along the skin from the spot of it that is the nearest to ([fromX], [fromY]), with him on its right, and says
      * whether it [arrives] within so many spots.
      */
-    private inline fun walk(seen: MoOutline, fromX: Float, fromY: Float, most: Int, stride: Float, arrives: (Float, Float) -> Boolean): Boolean {
+    private inline fun walk(seen: MoOutline, fromX: Float, fromY: Float, most: Int, arrives: (Float, Float) -> Boolean): Boolean {
         var atX = fromX
         var atY = fromY
-        var step = stride
+        var step = LONGEST_STEP
         var lastX = 0f
         var lastY = 0f
         var lastOutX = 0f
@@ -838,7 +840,7 @@ private class Skin {
             val isSharp = bend < -0.5f || straight < 0f
             val isAcross = off <= 2f && step > SHORTEST_STEP && seen.spots > start && distance((atX + lastX) / 2f, (atY + lastY) / 2f) > 0.12f * step
             val isBack = (atY - lastY) * lastOutX - (atX - lastX) * lastOutY < 0f
-            if (seen.spots > start && step < stride && (isBack || crossings > 0 && straight < 0f)) {
+            if (seen.spots > start && step < LONGEST_STEP && (isBack || crossings > 0 && straight < 0f)) {
                 // Down in a crook the side he came from is still the nearer one, and further out no longer.
                 step += SHORTEST_STEP
                 isInCrook = true
@@ -857,9 +859,9 @@ private class Skin {
                 crossings = if (isSharp) crossings + 1 else 0
                 isInCrook = false
                 step = when {
-                    isSharp -> min(crossings * SHORTEST_STEP, stride)
+                    isSharp -> min(crossings * SHORTEST_STEP, LONGEST_STEP)
                     straight < 0.93f -> max(step * 0.55f, min(step, SHORTEST_STEP))
-                    straight > 0.985f -> min(step * 1.35f, stride)
+                    straight > 0.985f -> min(step * 1.35f, LONGEST_STEP)
                     else -> step
                 }
                 lastX = atX
@@ -871,6 +873,56 @@ private class Skin {
             atY = lastY + lastOutX * step
         }
         return false
+    }
+
+    /**
+     * Goes the way of a [walk] from square to square of a grid instead, along those his edge runs through. That cuts the crooks
+     * a little short, but no two squares lead into the same one, so it can turn nowhere and always [arrives].
+     */
+    private inline fun feel(seen: MoOutline, fromX: Float, fromY: Float, most: Int, arrives: (Float, Float) -> Boolean) {
+        // The two ends of the side of a square his edge crosses: one in him, one out of him.
+        var inX = fromX + SQUARE / 2f
+        var inY = fromY
+        var outX = fromX - SQUARE / 2f
+        var outY = fromY
+        var deep = distance(inX, inY)
+        var off = distance(outX, outY)
+        val start = seen.spots
+        while (seen.spots < start + most) {
+            val share = deep / (deep - off)
+            val atX = mix(inX, outX, share)
+            val atY = mix(inY, outY, share)
+            if (arrives(atX, atY)) return
+            val here = distance(atX, atY)
+            val slopeX = (distance(atX + NUDGE, atY) - here) / NUDGE
+            val slopeY = (distance(atX, atY + NUDGE) - here) / NUDGE
+            val slope = length(slopeX, slopeY).coerceAtLeast(1e-4f)
+            spot(seen, atX, atY, slopeX / slope, slopeY / slope, follows = if (seen.spots == start) 1f else 0.3f)
+
+            // The other two corners of the square ahead.
+            val aheadX = inY - outY
+            val aheadY = outX - inX
+            val besideIn = distance(inX + aheadX, inY + aheadY)
+            if (besideIn >= 0f) {
+                outX = inX + aheadX
+                outY = inY + aheadY
+                off = besideIn
+                continue
+            }
+            val besideOut = distance(outX + aheadX, outY + aheadY)
+            if (besideOut < 0f) {
+                inX = outX + aheadX
+                inY = outY + aheadY
+                deep = besideOut
+            } else {
+                inX += aheadX
+                inY += aheadY
+                outX += aheadX
+                outY += aheadY
+                deep = besideIn
+                off = besideOut
+            }
+        }
     }
 
     private fun spot(seen: MoOutline, atX: Float, atY: Float, outX: Float, outY: Float, follows: Float) {
@@ -911,7 +963,9 @@ private class Skin {
         const val START = 0.25f
         const val LONGEST_STEP = 8f
         const val SHORTEST_STEP = 1.6f
-        val STRIDES = floatArrayOf(LONGEST_STEP, 0.85f * LONGEST_STEP, 0.7f * LONGEST_STEP, 0.55f * LONGEST_STEP, 0.4f * LONGEST_STEP)
+
+        /** How wide a square of the grid is that he is felt out with. */
+        const val SQUARE = 6f
 
         /** A gap narrower than this is none. */
         const val SHORTEST_JUMP = 0.05f

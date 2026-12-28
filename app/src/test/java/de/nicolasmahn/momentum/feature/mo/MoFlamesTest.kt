@@ -24,14 +24,16 @@ class MoFlamesTest {
     @Test
     fun noMomentOfHisOutlineStandsOutFromTheOnesBesideIt() {
         val flashes = mutableListOf<String>()
-        for ((name, temper) in tempers) for (kind in MoBodies.Burning) for (sway in listOf(-14f, 0f, 14f)) {
+        // Turned by 14 degrees, two small flames come so close that the corner between them is at its sharpest.
+        val seen = listOf(0f to -14f, 0f to 0f, 0f to 14f, 14f to 0f)
+        for ((name, temper) in tempers) for (kind in MoBodies.Burning) for ((degrees, sway) in seen) {
             val areas = List(FRAMES) { frame ->
-                val fire = MoFlames.here().burn(kind, temper, frame / 60f, sway = sway, flare = abs(sway))
+                val fire = MoFlames.here().burn(kind, temper, frame / 60f, turn = Math.toRadians(degrees.toDouble()).toFloat(), sway = sway, flare = abs(sway))
                 List(fire.count) { fire.outline(it).area() }
             }
             for (frame in 1 until FRAMES - 1) for (flame in areas[frame].indices) {
                 val off = areas[frame][flame] - (areas[frame - 1][flame] + areas[frame + 1][flame]) / 2f
-                if (abs(off) > SEEN) flashes += "$name $kind, sway $sway, flame $flame at ${frame / 60f} s: ${off.toInt()}"
+                if (abs(off) > SEEN) flashes += "$name $kind, turned $degrees, sway $sway, flame $flame at ${frame / 60f} s: ${off.toInt()}"
             }
         }
         assertEquals(flashes.joinToString("\n"), 0, flashes.size)

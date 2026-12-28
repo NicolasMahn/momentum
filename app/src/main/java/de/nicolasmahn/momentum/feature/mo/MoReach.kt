@@ -56,6 +56,12 @@ internal fun MoPose.reachTo(point: Offset, side: Float, body: MoBody): Offset = 
 /** This arm on a [body] turned to [facing]: the hand stays where a Mo who looks at the viewer has it, and only his shoulder goes round. */
 internal fun MoArm.stayingPut(body: MoBody, side: Float, facing: Float): MoArm = copy(reach = body.reachTo(hand(body, this, side), side, facing))
 
+/** A mitten that comes to rest on the cheek of its own [side], beside his mouth and clear of his eye, on a Mo who is [facing] any way. */
+internal fun MoBody.onHisCheek(side: Float, facing: Float, nod: Float = 0f): MoArm {
+    val cheek = seen(Offset(CENTRE + side * (shoulderHalf - 9f), shoulderY - 4f), 6f, facing, nod).at
+    return MoArm(reachTo(cheek, side, facing), bend = 0.8f, thumb = 0f)
+}
+
 /**
  * Both feet on their toes by [amount], from 0 to 1. It goes with [MoPose.hips] that rise by
  * [ON_HIS_TOES] at 1: a stretch leaves him standing, and only a hop is an offset.

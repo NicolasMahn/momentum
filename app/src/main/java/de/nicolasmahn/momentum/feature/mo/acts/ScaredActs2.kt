@@ -69,6 +69,7 @@ import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
+import de.nicolasmahn.momentum.feature.mo.onHisCheek
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
@@ -89,12 +90,6 @@ import kotlin.math.sin
  * More of the streak being in danger: small frights that show in his hands and his eyes before they
  * show anywhere else. Only the draught takes him over.
  */
-
-/** A mitten that comes to rest on the cheek of its own [side], beside his mouth and clear of his eye, on a Mo who is [facing] any way. */
-internal fun MoBody.onHisCheek(side: Float, facing: Float, nod: Float = 0f): MoArm {
-    val cheek = seen(Offset(CENTRE + side * (shoulderHalf - 9f), shoulderY - 4f), 6f, facing, nod).at
-    return MoArm(reachTo(cheek, side, facing), bend = 0.8f, thumb = 0f)
-}
 
 /** His streak stands beside him as a swaying tower of coins, and he does not dare to steady it. */
 private object CoinTower : MoAct("scared_the_coin_tower", MoOccasion.Scared, intensity = MoIntensity.Mild) {
