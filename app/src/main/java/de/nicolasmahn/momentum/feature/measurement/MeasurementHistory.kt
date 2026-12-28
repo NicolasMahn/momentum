@@ -69,7 +69,6 @@ import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.LocalViewColors
 import de.nicolasmahn.momentum.core.ui.ViewColors
 import de.nicolasmahn.momentum.core.ui.platformAnimationsEnabled
-import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -272,9 +271,7 @@ private fun NumberWithUnit(
 
 @Composable
 internal fun MeasurementDateAxis(days: List<MeasurementHistoryDay>) {
-    val last = days.lastIndex
-    val first = LocalDate.parse(days.first().dateKey)
-    val labelled = listOf(0, (last + 1) / 2, last).distinct()
+    val labelled = listOf(0, days.size / 2, days.lastIndex).distinct()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -283,7 +280,7 @@ internal fun MeasurementDateAxis(days: List<MeasurementHistoryDay>) {
     ) {
         labelled.forEach { index ->
             Text(
-                text = dateText(first.plusDays(index.toLong()).toString(), DateStyle.DayMonth).resolve(),
+                text = dateText(days[index].dateKey, DateStyle.DayMonth).resolve(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
