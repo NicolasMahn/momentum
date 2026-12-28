@@ -229,7 +229,8 @@ private object HaulingTimeOver : MoAct("scared_holding_time_level", MoOccasion.S
         val stance = idle.copy(
             legs = MoLegs(turned = s * 0.3f),
             offset = Offset(-s * STANDS_ASIDE, 0f),
-            facing = s * mix(37f, 12f, pleads),
+            // A little less while he heaves, or his gritted teeth would go round his edge.
+            facing = s * (mix(37f, 12f, pleads) - 12f * grip),
             nod = body.nodsDown(12f, most = 9f) * (1f - pleads),
             sway = idle.sway - s * 18f * hauling,
             squash = idle.squash - 0.05f * hauling,

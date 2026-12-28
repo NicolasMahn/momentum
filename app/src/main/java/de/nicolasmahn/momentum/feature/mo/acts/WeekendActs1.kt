@@ -583,12 +583,14 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
         val shiver = span(p, 0.86f, 0.90f) * (1f - span(p, 0.94f, 1f))
         val figure = MoBodies.of(body)
         // The dizzy spell is for us.
-        val facing = 36f * (1f - span(p, 0.60f, 0.66f) + span(p, 0.86f, 0.97f))
+        val away = 1f - span(p, 0.60f, 0.66f) + span(p, 0.86f, 0.97f)
+        val facing = 36f * away
         val nod = 5f * out
         val lips = figure.seen(figure.mouth, half = 6f, facing, nod).at
         // From below: a mitten is as big as the ball is at first, and would hide it from the front.
-        // Turned to it he holds it from his side, or the ball would hide all of the arm but the mitten.
-        val grip = centre(lips, f, spin) + Offset(radius(f) * mix(-0.35f, 0.45f, spin), radius(f) * squeeze(f) * mix(0.85f, 0.6f, spin) + 8f)
+        // Turned to it he carries it on his forearm, or the ball would hide all of the arm but the mitten.
+        val under = centre(lips, f, spin) + Offset(radius(f) * mix(0.45f, 0f, away), radius(f) * squeeze(f) * mix(0.6f, 1f, away) + 8f)
+        val grip = under.copy(y = under.y.coerceAtMost(FEET - 8f))
         // Dizzy, he staggers from one foot to the other, less and less, until his head clears.
         val reeling = ((p - 0.60f) / 0.30f).coerceIn(0f, 1f)
         val stagger = wobble * sin(reeling * 4f * PI.toFloat()) * (1f - reeling * reeling * reeling) * spin
@@ -604,7 +606,7 @@ private object WeekendBeachBall : MoAct("weekend_blowing_up_the_beach_ball", MoO
                 else -> MoMouth.Oh(size = 6f + breath)
             },
             leftArm = mix(MoArm.Hip, MoArm(Offset(26f, -10f + wave(t, 0.5f) * 6f), bend = 0.1f), spin),
-            rightArm = MoArm(figure.reachTo(grip, side = 1f, facing), bend = mix(1f, 0.6f, spin)),
+            rightArm = MoArm(figure.reachTo(grip, side = 1f, facing), bend = mix(0.6f, -0.5f, away)),
             facing = facing,
             nod = nod,
             offset = Offset(-STANDS_ASIDE, 0f),

@@ -586,8 +586,8 @@ private object PebbleComesBack : MoAct("angry_pebble_comes_back", MoOccasion.Ang
             Offset(-side * 0.4f, 0.9f),
             ease(span(since, BUMP, BUMP + 0.12f)),
         )
-        val facing = side * track(since, 0.05f to 28f, 0.4f to 42f, 1f to 42f, 1.4f to 12f, BUMP to 12f, BUMP + 0.25f to -28f)
-        val down = body.nodsDown(20f, most = 10f)
+        val facing = side * track(since, 0.05f to 22f, 0.4f to 42f, 1f to 42f, 1.4f to 12f, BUMP to 12f, BUMP + 0.25f to -22f)
+        val down = body.nodsDown(20f, most = 7f)
         val nod = track(since, 0.05f to down, 0.4f to 6f, 1f to 6f, 1.4f to 0f, BUMP to 0f, BUMP + 0.2f to down)
         val sulk = window(since, 1.1f, 1.4f, BUMP, BUMP + 0.08f)
         val eye = MoEye(lid = mix(0.8f, 1f, kick.outrage), lidDrop = 0.35f * sulk, iris = 0.56f, scale = 1f + 0.06f * kick.outrage, gaze = gaze)
