@@ -71,10 +71,6 @@
     <string name="measurement_chart_selected_none">Selected %1$s: nothing logged</string>
     <string name="measurement_chart_selected">Selected %1$s: %2$s</string>
     <string name="measurement_chart_selected_with_trend">Selected %1$s: %2$s, trend %3$s</string>
-    <!-- Under a value the chart leads to past today. %s: the day it is for. -->
-    <string name="measurement_ahead_on">%s, going by the last 4 weeks</string>
-    <!-- The same, spoken with the chart. %1$s: the value; %2$s: the day. -->
-    <string name="measurement_chart_ahead">Going by the last 4 weeks: %1$s on %2$s</string>
 
     <!-- Settings: making a measurement, and the page of one a person made. This is the title of its setup. -->
     <!-- The name a new measurement starts with until one is typed. -->

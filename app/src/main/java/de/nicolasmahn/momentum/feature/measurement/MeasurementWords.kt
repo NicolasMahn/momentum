@@ -107,11 +107,6 @@ internal data class MeasurementWords(
     fun selectedWithTrend(day: UiText, value: Double, trend: Double) =
         uiText(R.string.measurement_chart_selected_with_trend, day, said(value), said(trend))
 
-    /** The day of a value the chart leads to, and what that follows from. */
-    fun aheadOn(day: UiText) = uiText(R.string.measurement_ahead_on, day)
-
-    fun chartAhead(day: UiText, value: Double) = uiText(R.string.measurement_chart_ahead, said(value), day)
-
     /** A reply is read as the field is, so it is asked for and refused in the field's words. */
     val replyPrompt get() = fieldLabel
     val replyInvalid get() = error(MeasurementScreenError.Invalid)
