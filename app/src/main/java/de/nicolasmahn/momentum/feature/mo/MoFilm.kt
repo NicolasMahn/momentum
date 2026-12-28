@@ -46,34 +46,38 @@ import kotlinx.coroutines.delay
 
 /**
  * A moment that was filmed and is not drawn: Mo in the round, on the app's own plain ground. It tells its story once and then
- * goes round from [loopFrom], where the file has to have a picture that needs none before it.
+ * goes round from [LoopFrom], where the file has to have a picture that needs none before it.
  */
-internal class MoFilm(
+internal data class MoFilm(
     @param:RawRes val file: Int,
-    /** The film's own first picture and the first one of its loop. One of them stands there until the film runs, so nobody sees it begin. */
-    @param:DrawableRes val first: Int,
+    /** The first picture of its loop. */
     @param:DrawableRes val loop: Int,
     /** The whole moment in one picture: for a phone without animations, and for one that cannot play the film. */
     @param:DrawableRes val still: Int,
-    /** When he has the floor back, and what he brings lands beside him. */
-    val landing: Duration,
-    val loopFrom: Duration,
-    val aspectRatio: Float,
-)
+) {
+    /** What every film has in common: he begins as he stands on Home, and lands and comes round at the same moment. */
+    companion object {
+        @get:DrawableRes
+        val First = R.drawable.mo_level_first
 
-private val SparkFilm = MoFilm(
-    file = R.raw.mo_level_spark,
-    first = R.drawable.mo_level_spark_first,
-    loop = R.drawable.mo_level_spark_loop,
-    still = R.drawable.mo_level_spark_still,
-    landing = 4.45.seconds,
-    loopFrom = 6.1.seconds,
-    aspectRatio = 816f / 1264f,
-)
+        /** When he has the floor back, and what he brings lands beside him. */
+        val Landing = 4.45.seconds
+        val LoopFrom = 6.1.seconds
+        const val AspectRatio = 816f / 1264f
+    }
+}
 
-/** The film of the moment this level is reached, or null while that moment is drawn. */
-internal val MoLevel.film: MoFilm?
-    get() = if (this == MoLevel.Spark) SparkFilm else null
+/** The film of the moment this level is reached. The higher the level, the more fire burns on around him when he has landed. */
+internal val MoLevel.film: MoFilm
+    get() = when (this) {
+        MoLevel.Spark -> MoFilm(R.raw.mo_level_spark, R.drawable.mo_level_spark_loop, R.drawable.mo_level_spark_still)
+        MoLevel.Flicker -> MoFilm(R.raw.mo_level_flicker, R.drawable.mo_level_flicker_loop, R.drawable.mo_level_flicker_still)
+        MoLevel.Ember -> MoFilm(R.raw.mo_level_ember, R.drawable.mo_level_ember_loop, R.drawable.mo_level_ember_still)
+        MoLevel.Flame -> MoFilm(R.raw.mo_level_flame, R.drawable.mo_level_flame_loop, R.drawable.mo_level_flame_still)
+        MoLevel.Fire -> MoFilm(R.raw.mo_level_fire, R.drawable.mo_level_fire_loop, R.drawable.mo_level_fire_still)
+        MoLevel.Blaze -> MoFilm(R.raw.mo_level_blaze, R.drawable.mo_level_blaze_loop, R.drawable.mo_level_blaze_still)
+        MoLevel.Inferno -> MoFilm(R.raw.mo_level_inferno, R.drawable.mo_level_inferno_loop, R.drawable.mo_level_inferno_still)
+    }
 
 /**
  * [film] as large as its place allows. While he has not [landed] it starts at its beginning, also when the app comes back from
@@ -87,7 +91,7 @@ internal fun MoFilmed(film: MoFilm, landed: Boolean, onLanded: () -> Unit, modif
     var running by remember(film) { mutableStateOf(false) }
     val ground = MaterialTheme.colorScheme.background
     Box(modifier, contentAlignment = Alignment.BottomCenter) {
-        Box(Modifier.aspectRatio(film.aspectRatio).drawWithContent { drawContent(); edgesInto(ground) }) {
+        Box(Modifier.aspectRatio(MoFilm.AspectRatio).drawWithContent { drawContent(); edgesInto(ground) }) {
             if (plays) {
                 FilmScreen(
                     film = film,
@@ -97,7 +101,7 @@ internal fun MoFilmed(film: MoFilm, landed: Boolean, onLanded: () -> Unit, modif
                     onUnplayable = { unplayable = true },
                 )
             }
-            // A screen without a film on it is empty or black, so a picture stands in front of it whenever none runs.
+            // A screen without a film on it is empty or black, so a picture stands in front of it whenever none runs. Nobody sees the film begin.
             val showing = plays && running
             val picture = remember(film, showing) { Animatable(1f) }
             LaunchedEffect(picture) { if (showing) picture.animateTo(0f, tween(HandOverMillis)) }
@@ -106,7 +110,7 @@ internal fun MoFilmed(film: MoFilm, landed: Boolean, onLanded: () -> Unit, modif
                 val shown = when {
                     !plays -> film.still
                     landed -> film.loop
-                    else -> film.first
+                    else -> MoFilm.First
                 }
                 Image(
                     painter = painterResource(shown),
@@ -139,9 +143,9 @@ private fun FilmScreen(film: MoFilm, landed: Boolean, onRunning: (Boolean) -> Un
         try {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
-                    film.play(context, surface, from = if (hasLanded) film.loopFrom else Duration.ZERO) { shown ->
+                    film.play(context, surface, from = if (hasLanded) MoFilm.LoopFrom else Duration.ZERO) { shown ->
                         onRunning(true)
-                        if (shown >= film.landing && !hasLanded) onLanded()
+                        if (shown >= MoFilm.Landing && !hasLanded) onLanded()
                     }
                     onUnplayable()
                 } finally {

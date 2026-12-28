@@ -111,7 +111,6 @@ import de.nicolasmahn.momentum.feature.mo.acts.LeapInto
 import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoScene
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
-import de.nicolasmahn.momentum.feature.mo.acts.Triumph
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -136,9 +135,9 @@ internal class MoBackfill(val label: String, val dateText: String, val onOpen: (
 
 /**
  * A level reached takes over the screen: Mo crouches, leaps and blazes, and the level's medal lands
- * at his side. A level with a [film] shows him in the round and brings its own light; on any other
- * he is drawn on a warm stage and rays turn behind him. Everything moves by drawing only, so nothing
- * is measured again while it plays; with animations off it is the final frame. It waits for a tap.
+ * at his side. The [film] brings its own light, so the stage has none. Everything moves by drawing
+ * only, so nothing is measured again while it plays; with animations off it is the final frame. It
+ * waits for a tap.
  */
 @Composable
 internal fun MoLevelTakeover(
@@ -149,14 +148,13 @@ internal fun MoLevelTakeover(
     modifier: Modifier = Modifier,
 ) {
     val level = arrival.level
-    val film = level.film
     MomentStage(
-        light = if (film == null) StageLight.Warm else StageLight.None, testTag = "mo_level_takeover", modifier = modifier,
+        light = StageLight.None, testTag = "mo_level_takeover", modifier = modifier,
         figure = {
             MomentKicker(stringResource(R.string.mo_level_new, level.ordinal + 1, MoLevel.entries.size), MoCoin)
             // Mo takes the height the words and buttons leave, so nothing below him is ever squeezed out.
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
-                key(arrival) { if (film == null) DrawnLeap(level) else FilmedLeap(film, level) }
+                key(arrival) { FilmedLeap(level) }
             }
         },
     ) {
@@ -192,33 +190,19 @@ internal fun MoLevelTakeover(
     }
 }
 
-@Composable
-private fun BoxScope.DrawnLeap(level: MoLevel) {
-    val motion = platformAnimationsEnabled()
-    val progress = rememberMoment(level, LeapMillis)
-    Canvas(Modifier.fillMaxSize()) { drawRays(progress.floatValue) }
-    Mo(look = remember(motion) { leapInto(Triumph, motion) }, modifier = Modifier.fillMaxHeight(StageFigureHeight))
-    LevelMedal(level) { progress.floatValue }
-}
-
 /** The leap itself is in the film, so what is left of the moment's progress is the part in which the medal lands. */
 @Composable
-private fun BoxScope.FilmedLeap(film: MoFilm, level: MoLevel) {
+private fun BoxScope.FilmedLeap(level: MoLevel) {
     val motion = platformAnimationsEnabled()
     var landed by rememberSaveable { mutableStateOf(!motion) }
     val progress = remember { Animatable(if (landed) 1f else MedalComes) }
     LaunchedEffect(landed) {
         if (landed) progress.animateTo(1f, tween((LeapMillis * (1f - MedalComes)).toInt(), easing = LinearEasing))
     }
-    MoFilmed(film, landed, onLanded = { landed = true }, Modifier.matchParentSize())
-    LevelMedal(level) { progress.value }
-}
-
-@Composable
-private fun BoxScope.LevelMedal(level: MoLevel, progress: () -> Float) {
+    MoFilmed(level.film, landed, onLanded = { landed = true }, Modifier.matchParentSize())
     Medal(
         days = level.days,
-        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).landing(progress),
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).landing { progress.value },
     )
 }
 
