@@ -54,6 +54,7 @@ import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.flopped
+import de.nicolasmahn.momentum.feature.mo.hand
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -144,6 +145,9 @@ private object BlowingTipBackUp : MoAct("lazy_blowing_tip_back_up", MoOccasion.L
             // A low flame hangs over anyway, so there the breath has to lift it.
             flare = mix(if (body == MoBodyKind.Low) 26f else 0f, -14f, d),
             tilt = 1.5f * d,
+            // His face goes up to it, and so the breath leaves it upwards. Once the tip stands he has a pleased look for us.
+            facing = 8f * watching,
+            nod = -22f * watching,
         )
     }
 
@@ -172,6 +176,9 @@ private object DumbbellStaysDown : MoAct("lazy_dumbbell_stays_down", MoOccasion.
 
     private fun heave(sec: Float) = track(sec, 1f to 0f, 1.9f to 0.8f, 3.6f to 1f, 3.85f to 0f)
 
+    /** From 0, his face at the dumbbell, to 1, at us: only once he has let go, worn out. */
+    private fun givingUp(sec: Float) = track(sec, 3.7f to 0f, 4.05f to 1f, 5.3f to 1f, 5.8f to 0f)
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val sec = seconds(t)
@@ -180,21 +187,27 @@ private object DumbbellStaysDown : MoAct("lazy_dumbbell_stays_down", MoOccasion.
         val since = sec - 3.8f
         val rebound = if (since in 0f..1f) sin(since / 0.4f * 2f * PI.toFloat()) * (1f - ease(since)) else 0f
         val idle = moIdle(t, energy = 0.7f)
+        val givingUp = givingUp(sec)
         val heaved = idle.copy(
+            // Half turned to it the whole time: only the rest of him comes round to us.
+            legs = MoLegs(turned = s * 0.3f),
+            facing = s * mix(36f, 10f, givingUp),
+            // He strains with his head up, which also keeps his teeth on him while he is squashed and leans over.
+            nod = -6f * (1f - givingUp),
             squash = idle.squash - 0.07f - v.between(0.08f, 0.14f, salt = 5) * h - 0.06f * rebound,
             tilt = s * (3f + 4f * h),
             offset = Offset(-s * APART, 0f),
             shake = wave(t, 0.07f) * 1.4f * h,
         )
-        val grip = MoArm(heaved.reachTo(bar(v) + Offset(0f, -4f), s, MoBodies.of(body)), bend = 0.45f, inFront = true)
+        val grip = MoArm(heaved.reachTo(bar(v) + Offset(0f, -4f), s, MoBodies.of(body)), bend = 0.45f)
         // A clenched fist held close: standing this far over, a flung-out arm would leave the picture.
         val counterweight = mix(MoArm.Hip, MoArm(Offset(-24f, 13f), bend = 0.8f), h).copy(inFront = true)
         val heaving = sec in 1f..3.7f
         val panting = sec > 3.7f && sec < 5.3f
         val eye = when {
-            heaving -> MoEye(lidDrop = 0.2f, gaze = Offset(-s * 0.7f, -0.4f))
-            panting -> MoEye(lidDrop = 0.55f, gaze = Offset(0f, 0.3f))
-            else -> MoEye(lidDrop = 0.35f)
+            heaving -> MoEye(lidDrop = 0.2f, gaze = Offset(s * 0.4f, 0.6f))
+            panting -> MoEye(lidDrop = 0.5f)
+            else -> MoEye(lidDrop = 0.35f, gaze = Offset(s * 0.4f, 0.6f) * (1f - givingUp))
         }
         return heaved.copy(
             leftEye = eye,
@@ -225,9 +238,9 @@ private object DumbbellStaysDown : MoAct("lazy_dumbbell_stays_down", MoOccasion.
         val s = side(v)
         val fly = (seconds(t) - 3f) / 0.7f
         if (fly !in 0f..1f) return
-        // It stays close to his brow: he stands far over and leans further, so a long arc would leave the
-        // picture. High enough to clear the light mark on his flank, which would swallow it.
-        val brow = (if (s < 0f) rig.rightEye else rig.leftEye) + Offset(-s * 24f, -78f)
+        // It stays close to the back of his head: he stands far over and leans further, so a long arc would leave the
+        // picture.
+        val brow = Offset(CENTRE - s * 66f, rig.body.eyeY - 78f)
         drop(brow + Offset(-s * 14f * fly, -26f * fly + 22f * fly * fly), 8f, MoPropWater.copy(alpha = 1f - fly * fly))
     }
 
@@ -252,9 +265,13 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
         val patting = (sec - 1.76f) / 1.6f
         val lift = if (patting in 0f..1f) 12f * abs(sin(pats * PI.toFloat() * patting)) else 0f
         val idle = moIdle(t, energy = 0.5f)
+        // He turns to us for the plea alone, and so it counts.
+        val plea = track(sec, 3.4f to 0f, 3.75f to 1f, 4.95f to 1f, 5.3f to 0f)
         // One sigh while he sits there beaten, before the next try.
         val sitting = idle.copy(
-            legs = MoLegs(sitting = true),
+            legs = MoLegs(sitting = true, turned = s * 0.3f),
+            facing = s * mix(35f, 10f, plea),
+            nod = -5f * plea,
             squash = idle.squash - 0.04f - 0.025f * track(sec, 6.4f to 0f, 7f to 1f, 7.7f to 0f),
             tilt = s * 10f * lean,
             // Off to the far side, so the reach toward the remote has room to be a reach.
@@ -269,8 +286,8 @@ private object RemoteOutOfReach : MoAct("lazy_remote_out_of_reach", MoOccasion.L
         val trying = sec <= 3.5f
         val eye = when {
             pleading -> MoEye(lid = -0.4f, gaze = Offset(0f, -0.4f))
-            trying -> MoEye(lidDrop = 0.3f, gaze = Offset(s * 0.9f, 0.8f))
-            else -> MoEye(lidDrop = 0.5f, gaze = Offset(s * 0.8f, 0.7f))
+            trying -> MoEye(lidDrop = 0.3f, gaze = Offset(s * 0.5f, 0.8f))
+            else -> MoEye(lidDrop = 0.5f, gaze = Offset(s * 0.4f, 0.7f))
         }
         return sitting.copy(
             leftEye = eye,
@@ -323,28 +340,33 @@ private object OvertakenByASnail : MoAct("lazy_overtaken_by_a_snail", MoOccasion
 
     private fun road(v: MoVariant) = ROAD + if (pair(v)) TRAIL else 0f
 
-    /** How far the leading snail is past his middle. The loop starts with it beside his near foot. */
-    private fun past(t: Float, v: MoVariant) = cycle(t, crossing(v), offset = (ROAD / 2f - 71f) / road(v)) * road(v) - ROAD / 2f
+    /** How far the leading snail is past his middle. The loop starts with it just ahead of his feet. */
+    private fun past(t: Float, v: MoVariant) = cycle(t, crossing(v), offset = (ROAD / 2f + 64f) / road(v)) * road(v) - ROAD / 2f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val d = direction(v)
         val past = past(t, v)
         val level = (1f - abs(past) / 40f).coerceIn(0f, 1f)
-        // His eyes let go of it near either edge, so they never jump when it comes round again.
-        val following = ease((190f - abs(past)) / 60f)
+        // It comes up from behind, he turns his face along with it, and once it has left him he has one flat look for us.
+        val seen = track(past, -100f to 0f, -60f to 1f, 85f to 1f, 97f to 0f)
+        val glance = track(past, 85f to 0f, 97f to 1f, 137f to 1f, 149f to 0f)
+        val facing = d * track(past, -100f to 42f, -60f to 27f, 45f to 42f, 85f to 42f, 97f to 13f, 137f to 13f, 149f to 42f)
         val speed = road(v) / crossing(v)
         // The sag is gone again by the time the snail comes round, so the loop has no seam.
         val sag = ease((past - 40f) / speed / 1.5f) * ease((road(v) - ROAD / 2f - past) / speed / 2f)
         val eye = MoEye(
             lidDrop = 0.5f - 0.25f * level,
-            gaze = mix(Offset(0f, 0.25f), Offset(d * (past / 150f).coerceIn(-1f, 1f), 0.9f), following),
+            gaze = mix(Offset(d * 0.4f * (1f - glance), 0.1f * (1f - glance)), Offset(d * (past / 90f).coerceIn(-0.6f, 0.4f), 0.9f), seen),
         )
         val phase = t / STRIDE
         // The fists of somebody who runs, at the height of somebody who does not mean it.
-        fun fist(side: Float, ahead: Offset, behind: Offset) =
-            MoArm(mix(behind, ahead, 0.5f + 0.5f * OnTheSpot.arm(phase, side)), bend = 0.65f, inFront = side != d)
-        fun arm(side: Float) =
-            if (side == d) fist(side, ahead = Offset(20f, 0f), behind = Offset(0f, 28f)) else fist(side, ahead = Offset(-34f, 6f), behind = Offset(12f, 24f))
+        val shape = MoBodies.of(body)
+        fun fist(side: Float, ahead: Float, behind: Float): MoArm {
+            val swung = 0.5f + 0.5f * OnTheSpot.arm(phase, side)
+            val at = Offset(CENTRE + d * mix(behind, ahead, swung), shape.shoulderY + mix(30f, 12f, swung))
+            return MoArm(shape.reachTo(at, side, facing), bend = 0.65f, inFront = side != d)
+        }
+        fun arm(side: Float) = if (side == d) fist(side, ahead = 114f, behind = 66f) else fist(side, ahead = mix(-14f, -46f, glance), behind = -88f)
         val idle = moIdle(t, energy = 0.5f)
         return idle.copy(
             leftEye = eye,
@@ -355,7 +377,8 @@ private object OvertakenByASnail : MoAct("lazy_overtaken_by_a_snail", MoOccasion
             rightArm = arm(1f),
             legs = OnTheSpot.legs(phase, d),
             hips = OnTheSpot.hips(phase),
-            facing = d * 25f,
+            facing = facing,
+            nod = 8f * seen,
             tilt = d * 4f,
             sway = idle.sway + d * 5f * level,
             squash = idle.squash - 0.03f * sag,
@@ -413,13 +436,17 @@ private object TheWaitingShoes : MoAct("lazy_the_waiting_shoes", MoOccasion.Lazy
 
     private fun looking(t: Float): Float {
         val sec = cycle(t, PERIOD) * PERIOD
-        return track(sec, 3.15f to 0f, 3.7f to 1f, 5.6f to 1f, 6.3f to 0f)
+        return track(sec, 3.1f to 0f, 3.75f to 1f, 5.6f to 1f, 6.3f to 0f)
     }
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val look = looking(t)
-        val eye = MoEye(lidDrop = 0.35f, gaze = mix(Offset(-s * 0.85f, -0.45f), Offset(s * 0.9f, 0.85f), look))
+        val eye = MoEye(lidDrop = 0.35f, gaze = mix(Offset(-s * 0.5f, -0.6f), Offset(s * 0.5f, 0.85f), look))
+        val shape = MoBodies.of(body)
+        val facing = s * mix(-36f, 38f, look)
+        // Both hands tucked behind him, as if the shoes might be handed to him otherwise. They stay there however he turns.
+        fun tucked(side: Float) = MoArm.Hip.copy(reach = shape.reachTo(hand(shape, MoArm.Hip, side), side, facing), inFront = false)
         // He whistles, so he taps the time to it, with the foot that is farther from them.
         val tapping = MoLeg(roll = 16f * pulse(t, 1.4f) * (1f - look))
         return moIdle(t, energy = 0.6f).copy(
@@ -431,10 +458,12 @@ private object TheWaitingShoes : MoAct("lazy_the_waiting_shoes", MoOccasion.Lazy
                 look > 0.5f -> MoMouth.Wavy
                 else -> MoMouth.Flat(10f)
             },
-            // Both hands tucked behind him, as if the shoes might be handed to him otherwise.
-            leftArm = MoArm.Hip,
-            rightArm = MoArm.Hip,
-            legs = if (s > 0f) MoLegs(left = tapping) else MoLegs(right = tapping),
+            leftArm = tucked(-1f),
+            rightArm = tucked(1f),
+            // His feet stay as they are. It is only his head that he cannot keep away from them.
+            legs = (if (s > 0f) MoLegs(left = tapping) else MoLegs(right = tapping)).copy(turned = -s * 0.15f),
+            facing = facing,
+            nod = mix(-12f, 5f, look),
             tilt = mix(-s * 2.5f, s * 1.5f, look),
             // He stands well clear of them, which also leaves the shoes room to be seen.
             offset = Offset(-s * 44f, 0f),

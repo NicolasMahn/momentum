@@ -38,6 +38,7 @@ import de.nicolasmahn.momentum.domain.mo.MoIntensity
 import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
+import de.nicolasmahn.momentum.feature.mo.MITTEN
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBody
@@ -73,6 +74,8 @@ import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.puffAway
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
+import de.nicolasmahn.momentum.feature.mo.seen
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.smoke
 import de.nicolasmahn.momentum.feature.mo.steam
@@ -197,19 +200,21 @@ private object LookAtThatClock : MoAct("angry_look_at_that_clock", MoOccasion.An
 
     private fun jab(t: Float) = twitch(t, JAB_EVERY, beat = 0.35f, offset = START)
 
-    /** 1 while his eyes are on the clock, 0 while they are on us: one glance each way every two jabs. */
-    private fun onTheClock(t: Float): Float {
-        val glance = cycle(t, JAB_EVERY * 2f, offset = START)
-        return ease(glance / 0.05f) * (1f - ease((glance - 0.5f) / 0.05f))
-    }
+    /** 1 while he faces the clock, 0 while he faces us: one jab each way, and he has turned before it lands. */
+    private fun onTheClock(t: Float): Float =
+        track(cycle(t, JAB_EVERY * 2f, offset = START / 2f + 0.12f), 0f to 0f, 0.12f to 1f, 0.5f to 1f, 0.62f to 0f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val s = side(v)
         val jab = jab(t)
+        val onTheClock = onTheClock(t)
+        val facing = s * mix(12f, 40f, onTheClock)
         // The nightstand lifts the clock to the height of his shoulder on either body, so a straight
         // jab points at it, and the mitten stops at its rim: he raps on it, he does not cover it.
-        val pointing = MoArm(Offset(21f + 14f * jab, HUB - MoBodies.of(body).shoulderY), bend = 0.15f)
-        val eye = MoEye(lid = 1f, iris = 0.56f, gaze = mix(Offset(0f, 0.1f), Offset(s * 0.9f, 0.5f), onTheClock(t)))
+        val shape = MoBodies.of(body)
+        val rim = Offset(CENTRE + s * (shape.shoulderHalf + 21f + 14f * jab), HUB)
+        val pointing = MoArm(shape.reachTo(rim, s, facing), bend = 0.15f)
+        val eye = MoEye(lid = 1f, iris = 0.56f, gaze = mix(Offset(0f, 0.1f), Offset(s * 0.5f, 0.4f), onTheClock))
         return moIdle(t, energy = 1.6f).copy(
             leftEye = eye,
             rightEye = eye,
@@ -218,6 +223,9 @@ private object LookAtThatClock : MoAct("angry_look_at_that_clock", MoOccasion.An
             leftArm = if (s < 0f) pointing else MoArm.Hip,
             rightArm = if (s > 0f) pointing else MoArm.Hip,
             flare = 8f + 8f * jab,
+            // His feet stay half turned to it, and he keeps a little of his turn: his arms stay on their sides of him.
+            legs = MoLegs(turned = s * 0.3f),
+            facing = facing,
             // He stands a little aside, which is the room the nightstand needs.
             offset = Offset(-s * STANDS_ASIDE, 0f),
             tilt = s * 2f * jab,
@@ -278,7 +286,8 @@ private object LookAtThatClock : MoAct("angry_look_at_that_clock", MoOccasion.An
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        angerMark(rig.temple(), 0.8f + 0.2f * jab(t))
+        // The temple he keeps in our sight when he turns to the clock.
+        angerMark(rig.temple(side = -side(v)), 0.8f + 0.2f * jab(t))
     }
 
     override val ownsTheFloor get() = true
@@ -631,6 +640,9 @@ private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity =
     private const val PAST_THE_EDGE = 42f
     private const val TRAIL = 60f
 
+    /** How far he turns after it, in degrees: any further, and his far arm lies on his eye. */
+    private const val TURNS = 21f
+
     private fun heading(v: MoVariant) = if (v.chance(50, salt = 2)) 1f else -1f
 
     /**
@@ -653,26 +665,39 @@ private object TheSnail : MoAct("angry_the_snail", MoOccasion.Angry, intensity =
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val (rear, front) = ends(t, v)
-        val eye = MoEye(lid = 0.5f, lidDrop = 0.42f, iris = 0.6f, gaze = Offset((heading(v) * 1.35f * across((rear + front) / 2f)).coerceIn(-1f, 1f), 0.9f))
+        // He turns his face along with it. When it is gone he looks up at us, and is turned back by the time the next one comes.
+        val across = across((rear + front) / 2f)
+        val along = track(across, -1f to 0f, -0.88f to -1f, -0.75f to -1f, 0.65f to 1f, 0.88f to 1f, 1f to 0f)
+        // And once in a while, still tapping: are you seeing this?
+        val since = cycle(t, 10f) * 10f
+        val stare = max(track(abs(across), 0.88f to 0f, 1f to 1f), track(since, 7f to 0f, 7.4f to 1f, 9.1f to 1f, 9.5f to 0f))
+        val facing = heading(v) * TURNS * along * (1f - 0.7f * stare)
+        val eye = MoEye(lid = 0.5f, lidDrop = 0.42f, iris = 0.6f, gaze = Offset(heading(v) * 0.6f * along, 0.9f) * (1f - stare))
         // Five quick taps, then the foot rests. The first frame catches it in the air.
-        val since = cycle(t, 2f, offset = 0.03f) * 2f
-        val tap = if (since < TAP * 5f) max(0f, sin(since / TAP * 2f * PI.toFloat())) else 0f
+        val beat = cycle(t, 2f, offset = 0.03f) * 2f
+        val tap = if (beat < TAP * 5f) max(0f, sin(beat / TAP * 2f * PI.toFloat())) else 0f
         val tapping = MoLeg(roll = 26f * tap)
         val leftTaps = leftTaps(v)
         // Folded under his mouth, one on the other, and the upper hand beside his mouth instead of right below it.
         val shape = MoBodies.of(body)
-        val fold = foldedUnderHisMouth(shape)
-        val upper = MoArm(Offset(-105f, fold), bend = 0.3f, thumb = 0.2f)
-        val lower = MoArm(Offset(-92f, fold + 5f), bend = 0.3f, thumb = 0.2f)
+        val fold = shape.shoulderY + foldedUnderHisMouth(shape)
+        // They lie on his front and go round with it.
+        fun folded(side: Float, past: Float, y: Float) =
+            MoArm(shape.reachTo(shape.seen(Offset(CENTRE - side * past, y), MITTEN, facing).at, side, facing), bend = 0.3f, thumb = 0.2f)
+        fun upper(side: Float) = folded(side, past = 13f, fold)
+        fun lower(side: Float) = folded(side, past = 0f, fold + 5f)
         val base = moIdle(t, energy = 0.9f)
         return base.copy(
             leftEye = eye,
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Angry),
             mouth = MoMouth.Flat(13f),
-            leftArm = if (leftTaps) upper else lower,
-            rightArm = if (leftTaps) lower else upper,
+            leftArm = if (leftTaps) upper(-1f) else lower(-1f),
+            rightArm = if (leftTaps) lower(1f) else upper(1f),
             armsInFront = true,
+            facing = facing,
+            nod = 2f * (1f - stare),
+            tilt = heading(v) * 3.5f * along * (1f - stare),
             legs = MoLegs(left = if (leftTaps) tapping else MoLeg(), right = if (leftTaps) MoLeg() else tapping),
             sway = base.sway + 3f * tap,
             flare = 3f,

@@ -911,7 +911,7 @@ private class Skin {
         const val START = 0.25f
         const val LONGEST_STEP = 8f
         const val SHORTEST_STEP = 1.6f
-        val STRIDES = floatArrayOf(LONGEST_STEP, 0.85f * LONGEST_STEP, 0.7f * LONGEST_STEP)
+        val STRIDES = floatArrayOf(LONGEST_STEP, 0.85f * LONGEST_STEP, 0.7f * LONGEST_STEP, 0.55f * LONGEST_STEP, 0.4f * LONGEST_STEP)
 
         /** A gap narrower than this is none. */
         const val SHORTEST_JUMP = 0.05f
