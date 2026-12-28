@@ -64,6 +64,7 @@ internal class LeapInto(private val then: MoAct) : MoAct("leap_into_${then.id}",
             mouth = if (t < SPRINGS) MoMouth.Smile() else if (t < LANDS) MoMouth.Grin(open = 1f) else next.mouth,
             leftArm = arm(next.leftArm),
             rightArm = arm(next.rightArm),
+            // From the landing on, while they are still up beside him: half way down they would go behind him first.
             armsInFront = t > LANDS && next.armsInFront,
             legs = next.legs.copy(left = mix(flying, next.legs.left, handedOver), right = mix(flying, next.legs.right, handedOver)),
             hips = next.hips * handedOver,
@@ -81,7 +82,7 @@ internal class LeapInto(private val then: MoAct) : MoAct("leap_into_${then.id}",
     override fun DrawScope.world(t: Float, v: MoVariant, picture: Rect) = with(then) { world(t - STANDS, v, picture) }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        if (t >= LANDS) with(then) { held(t - STANDS, v, rig) }
+        if (t >= STANDS) with(then) { held(t - STANDS, v, rig) }
     }
 
     override fun DrawScope.foreground(t: Float, v: MoVariant, picture: Rect) = with(then) { foreground(t - STANDS, v, picture) }

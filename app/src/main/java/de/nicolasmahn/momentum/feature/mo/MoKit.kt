@@ -583,7 +583,7 @@ internal fun MoBody.seen(point: Offset, half: Float, facing: Float, nod: Float =
     val outside = (min(aside + half * cos(angle), round) - cheek).coerceAtLeast(0f)
     return MoSpot(
         at = Offset(CENTRE + (aside - gone / 2f - outside) * sign(sin(angle)), FEET - skin.low.z - upNow),
-        narrow = if (cos(angle) <= 0f) 0f else cos(angle) - gone / 2f / half,
+        narrow = if (cos(angle) <= 0f) 0f else if (gone == 0f) cos(angle) else cos(angle) - gone / 2f / half,
         low = low,
     )
 }

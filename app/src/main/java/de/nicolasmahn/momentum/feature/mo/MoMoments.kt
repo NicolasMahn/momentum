@@ -254,7 +254,7 @@ internal fun MoLossTakeover(
                     else -> MoState.Cold
                 }
                 Mo(
-                    look = MoLook(state, scene = if (state == MoState.Cold) null else MoScene(BurningDown, MoVariant.Plain)),
+                    look = remember(state) { MoLook(state, scene = if (state == MoState.Cold) null else MoScene(BurningDown, MoVariant.Plain)) },
                     modifier = Modifier
                         .fillMaxHeight(LossFigureHeight)
                         .graphicsLayer {
@@ -270,6 +270,7 @@ internal fun MoLossTakeover(
                             scaleY = shrink - flicker
                             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
                         },
+                    restart = loss,
                 )
             }
         },
