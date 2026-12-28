@@ -38,6 +38,7 @@ import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoArm
+import de.nicolasmahn.momentum.feature.mo.MoBodies
 import de.nicolasmahn.momentum.feature.mo.MoBody
 import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
@@ -63,6 +64,7 @@ import de.nicolasmahn.momentum.feature.mo.moIdle
 import de.nicolasmahn.momentum.feature.mo.oval
 import de.nicolasmahn.momentum.feature.mo.polyline
 import de.nicolasmahn.momentum.feature.mo.pulse
+import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.shape
 import de.nicolasmahn.momentum.feature.mo.sparkle
 import de.nicolasmahn.momentum.feature.mo.stance
@@ -125,10 +127,8 @@ private fun DrawScope.band(colour: Color, width: Float, points: List<Offset>) {
     drawPath(path, colour, style = Stroke(width = width, cap = StrokeCap.Butt))
 }
 
-/** A finished day: he roasts a corn cob over his own tip, never past golden, and eats it off the stick. */
+/** A finished day: he roasts a corn cob over his own tip, never past golden, with his face up to it all the while, and eats it off the stick. */
 private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, intensity = MoIntensity.Mild) {
-    private val overTheFlame = MoArm(Offset(24f, -60f), bend = 0.3f)
-    private val atTheMouth = MoArm(Offset(-26f, 20f), bend = 0.5f)
 
     private fun side(v: MoVariant) = if (v.chance(50, salt = 1)) 1f else -1f
 
@@ -142,9 +142,14 @@ private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, inten
         val c = round(t, v)
         val side = side(v)
         val down = lowered(c)
+        val facing = side * mix(18f, 10f, down)
+        val figure = MoBodies.of(body)
+        fun hand(out: Float, below: Float) = figure.reachTo(Offset(CENTRE + side * out, figure.shoulderY + below), side, facing)
+        val overTheFlame = MoArm(hand(out = 116f, below = -60f), bend = 0.3f)
+        val atTheMouth = MoArm(hand(out = 66f, below = 20f), bend = 0.5f)
         val stick = swung(overTheFlame, atTheMouth, down).copy(inFront = true)
         val chewing = c in 0.74f..0.90f
-        val eye = if (c in 0.74f..0.93f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(side * 0.55f, mix(-0.9f, 0.8f, down)))
+        val eye = if (c in 0.74f..0.93f) MoEye(shape = MoEyeShape.Happy) else MoEye(gaze = Offset(side * 0.4f, mix(-0.8f, 0.8f, down)))
         val idle = moIdle(t)
         return idle.copy(
             leftEye = eye,
@@ -158,6 +163,8 @@ private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, inten
             },
             leftArm = if (side < 0f) stick else MoArm.Hip,
             rightArm = if (side > 0f) stick else MoArm.Hip,
+            facing = facing,
+            nod = mix(-20f, 3f, down),
             // He turns himself up a little while it toasts.
             flare = (5f + 3f * pulse(t, 1.1f)) * (1f - down),
             squash = idle.squash + if (chewing) 0.015f * pulse(t, 0.28f) else 0f,
@@ -229,10 +236,9 @@ private object RoastedCorn : MoAct("happy_roasted_corn", MoOccasion.Happy, inten
     }
 }
 
-/** A round streak: he crouches, shoots a spark off his tip, and jumps for joy when it bursts into a ring. */
+/** A round streak: he crouches, shoots a spark off his tip, follows it up, jumps for joy when it bursts into a ring, and once more for us. */
 private object OwnFireworks : MoAct("happy_own_fireworks", MoOccasion.Happy, intensity = MoIntensity.Strong) {
     private const val LAUNCH_SECONDS = 2.4f
-    private val armsUp = MoArm(Offset(32f, -64f), bend = 0.3f)
     private val fistsTucked = MoArm(Offset(-4f, 26f), bend = 0.6f)
     private val colours = listOf(MoPropPink, MoPropSky, MoPropMint, MoPropGold, MoPropPurple)
 
@@ -265,9 +271,16 @@ private object OwnFireworks : MoAct("happy_own_fireworks", MoOccasion.Happy, int
             c < 0.3f -> MoEye(gaze = Offset(corner * 0.8f * (c / 0.3f), -0.9f), iris = 0.6f)
             else -> MoEye(shape = MoEyeShape.Star)
         }
+        // The spark goes to the other corner every time, so in the crouch he is square on again.
+        val atSpark = span(c, 0.04f, 0.16f) * (1f - span(c, 0.46f, 0.6f))
+        val facing = corner * 34f * atSpark
+        val figure = MoBodies.of(body)
         // His fists stay tucked through the wrap of the cycle and let go as he springs.
         val tucked = if (c < 0.5f) 1f - span(c, 0f, 0.1f) else crouch
-        val arm = mix(mix(MoArm.Down, fistsTucked, tucked), armsUp, cheer)
+        fun arm(side: Float): MoArm {
+            val up = Offset(CENTRE + side * (figure.shoulderHalf + 32f), figure.shoulderY - 64f)
+            return mix(mix(MoArm.Down, fistsTucked, tucked), MoArm(figure.reachTo(up, side, facing), bend = 0.3f), cheer)
+        }
         val idle = moIdle(t, energy = 1.6f)
         return idle.copy(
             palette = MoPalettes.Golden,
@@ -278,9 +291,11 @@ private object OwnFireworks : MoAct("happy_own_fireworks", MoOccasion.Happy, int
                 c < 0.3f -> MoMouth.Oh(size = 8f)
                 else -> MoMouth.Beam
             },
-            leftArm = arm,
-            rightArm = arm,
+            leftArm = arm(-1f),
+            rightArm = arm(1f),
             legs = foot.both(),
+            facing = facing,
+            nod = -20f * atSpark,
             hips = Offset(0f, 7f * crouch + 5f * dip - 8f * tiptoe),
             // He gathers himself, springs, and the flame that shot up settles while the ring fades.
             squash = idle.squash + when {
@@ -534,7 +549,8 @@ private object BeachBallOnTip : MoAct("happy_beach_ball_on_tip", MoOccasion.Happ
         val touching = ease(1f - min(b, 1f - b) / 0.09f)
         val flick = bump(b, 0.05f, 0.25f)
         val balance = wave(t, period(body))
-        val eye = MoEye(gaze = Offset(0.3f * heading * crossing(b, 0f, 0.4f), -1f), iris = 0.7f)
+        val ball = heading * crossing(b, 0f, 0.4f)
+        val eye = MoEye(gaze = Offset(0.3f * ball, -0.9f), iris = 0.7f)
         // Two steps to the side: the foot on that side first, then the other one after it.
         fun foot(side: Float): MoLeg {
             val from = if (side == heading) 0.2f else 0.54f
@@ -547,9 +563,12 @@ private object BeachBallOnTip : MoAct("happy_beach_ball_on_tip", MoOccasion.Happ
             rightEye = eye,
             brows = MoBrows(MoBrowKind.Raised, lift = 3f),
             mouth = if (touching > 0.4f) MoMouth.TongueOut else MoMouth.Grin(open = 0.6f),
-            leftArm = MoArm(Offset(36f, -14f + 5f * balance), bend = 0.2f),
-            rightArm = MoArm(Offset(36f, -14f - 5f * balance), bend = 0.2f),
+            leftArm = MoArm(Offset(36f, -14f + 5f * balance), bend = 0.2f, inFront = false),
+            rightArm = MoArm(Offset(36f, -14f - 5f * balance), bend = 0.2f, inFront = false),
             legs = MoLegs(foot(-1f), foot(1f)),
+            // All of his face goes with the ball.
+            facing = 12f * ball,
+            nod = -22f,
             hips = Offset(REACH * place, 0f),
             sway = idle.sway + LEAN * place,
             // The tip gives as the ball lands and flicks it back up. He stands a little low, for balance.
@@ -602,7 +621,7 @@ internal fun DrawScope.beachBall(centre: Offset, radius: Float, spin: Float, wed
 
 /** A finished day: a few balloons too many lift him just off the floor, and he looks down at the gap, delighted. */
 private object BalloonLift : MoAct("happy_balloon_lift", MoOccasion.Happy, intensity = MoIntensity.Mild) {
-    private val holding = MoArm(Offset(30f, -62f), bend = 0.25f)
+    private val holding = MoArm(Offset(30f, -62f), bend = 0.25f, inFront = false)
     private val balloons = listOf(
         MoPropRed to MoPropRedDark,
         MoPropBlue to MoPropBlueDark,
@@ -618,8 +637,8 @@ private object BalloonLift : MoAct("happy_balloon_lift", MoOccasion.Happy, inten
         val glance = cycle(t, 6.8f)
         // He looks down at the gap for the first half, then up at the viewer, and back down.
         val down = 1f - span(glance, 0.50f, 0.58f) + span(glance, 0.95f, 1f)
-        val eye = MoEye(gaze = Offset(0f, 0.95f * down))
-        val balance = MoArm(Offset(43f, 6f + 6f * wave(t, 1.6f)), bend = 0.2f)
+        val eye = MoEye(gaze = Offset(0f, 0.8f * down))
+        val balance = MoArm(Offset(43f, 6f + 6f * wave(t, 1.6f)), bend = 0.2f, inFront = false)
         val paddle = wave(t, 0.7f)
         val idle = moIdle(t)
         return idle.copy(
@@ -632,6 +651,9 @@ private object BalloonLift : MoAct("happy_balloon_lift", MoOccasion.Happy, inten
             // His feet hang by their toes and tread the air.
             legs = MoLegs(MoLeg(lift = 5f + 5f * paddle, roll = -20f + 14f * paddle), MoLeg(lift = 5f - 5f * paddle, roll = -20f - 14f * paddle)),
             offset = Offset(0f, -v.between(16f, 28f, salt = 6) - 9f * pulse(t, 3.4f)),
+            // He has a look on either side of him.
+            facing = -14f * side * down * cos(glance * 2f * TURN),
+            nod = (if (body == MoBodyKind.Low) 12f else 17f) * down,
             // He hangs from the hand that holds them, stretched a little by the pull.
             tilt = -3f * side + 1.5f * wave(t, 3.4f),
             squash = idle.squash + 0.02f,

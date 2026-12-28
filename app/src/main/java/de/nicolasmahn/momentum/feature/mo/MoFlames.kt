@@ -645,7 +645,7 @@ private class Skin {
                     for (chain in 2 until chains) if (isAtHisSide(chain)) {
                         val between = far - side * beside(chain)
                         if (between <= 0f || between >= far) continue
-                        needed = max(needed, away(i, side, first[chain], first[chain + 1]) * grown(chain) * min(between / NEIGHBOURS, 1f))
+                        needed = max(needed, away(i, side, first[chain], first[chain + 1]) * grown(chain) * min(between / NEIGHBOURS, 1f) * (1f - 5f * behind[chain]))
                     }
                     needed = needed.coerceAtMost(view.roomBeside(x[i], y[i], r[i], side))
                     val along = (i - first[out]) / (LICK_BALLS - 1f)
