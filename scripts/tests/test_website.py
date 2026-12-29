@@ -1,9 +1,13 @@
 import base64
+import html
+import re
 import sys
 import tempfile
+import tomllib
 import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -45,14 +49,7 @@ class WebsiteTest(unittest.TestCase):
                 for text, (_, paths) in website.TEXTS.items()
                 for language, path in paths.items()
             }
-            icon = (Path(directory) / "icon.svg").read_text(encoding="utf-8")
 
-        home = built["home", "en"]
-        self.assertIn('<html lang="en">', home)
-        self.assertIn("<h1>Momentum</h1>", home)
-        self.assertIn('<a href="privacy/" lang="en" hreflang="en">Privacy policy for Momentum</a>', home)
-        self.assertIn('<a href="legal-notice/" lang="en" hreflang="en">Legal notice</a>', home)
-        self.assertIn('<a href="de/" lang="de" hreflang="de">Deutsch</a>', home)
         imprint = built["legal-notice", "de"]
         self.assertIn('<html lang="de">', imprint)
         self.assertIn("<h1>Impressum</h1>", imprint)
@@ -61,13 +58,69 @@ class WebsiteTest(unittest.TestCase):
         self.assertIn('<a href="../../legal-notice/" lang="en" hreflang="en">English</a>', imprint)
         self.assertIn('<link rel="icon" href="../../icon.svg">', imprint)
         # Every block of the source reaches the page: nothing the app shows is missing here.
-        for (text, language), html in built.items():
+        for (text, language), page in built.items():
             source = website.source(text, language)
-            self.assertEqual(source.count("\n## "), html.count("<h2>"))
-            self.assertEqual(sum(line.startswith("- ") for line in source.splitlines()), html.count("<li>"))
-        # Mo is on the front page only, and he is the app's own icon.
-        self.assertIn(icon, home)
-        self.assertNotIn("<svg", imprint)
+            self.assertEqual(source.count("\n## "), page.count("<h2>"))
+            self.assertEqual(sum(line.startswith("- ") for line in source.splitlines()), page.count("<li>"))
+
+    def test_the_front_page_links_to_the_texts_and_to_the_other_language(self):
+        english = website.home("en", website.TEXTS)
+        german = website.home("de", website.TEXTS)
+
+        self.assertIn('<html lang="en">', english)
+        self.assertIn('<a href="privacy/">Privacy policy</a>', english)
+        self.assertIn('<a href="legal-notice/">Legal notice</a>', english)
+        self.assertIn('<a href="de/" lang="de" hreflang="de">Deutsch</a>', english)
+        self.assertIn('<html lang="de">', german)
+        self.assertIn('<a href="datenschutz/">Datenschutz</a>', german)
+        self.assertIn('<a href="impressum/">Impressum</a>', german)
+        self.assertIn('<a href="../" lang="en" hreflang="en">English</a>', german)
+
+    def test_every_file_the_front_page_loads_is_built(self):
+        with tempfile.TemporaryDirectory() as directory:
+            website.build(directory)
+            for path in website.HOME_PATHS.values():
+                folder = Path(directory) / path
+                page = (folder / "index.html").read_text(encoding="utf-8")
+                for file in re.findall(r'(?:src|data-film|href)="([^":#]*\.\w+)"', page):
+                    self.assertTrue((folder / file).is_file(), file)
+                [card] = re.findall(rf'og:image" content="{website.SITE_URL}(.+?)"', page)
+                self.assertTrue((Path(directory) / card).is_file(), card)
+            for script in (Path(directory) / "home").glob("*.js"):
+                for file in re.findall(r'from "\./(.+?)"', script.read_text(encoding="utf-8")):
+                    self.assertTrue((script.parent / file).is_file(), file)
+            css = (Path(directory) / "home/page.css").read_text(encoding="utf-8")
+            for file in re.findall(r"url\(([^\":]*?)\)", css):
+                self.assertTrue((Path(directory) / "home" / file).is_file(), file)
+            for color in re.findall(r"var\(--(mo_\w+)\)", css):
+                self.assertIn(f"--{color}: #", css)
+
+    def test_the_languages_show_the_same_screens_and_name_every_day_of_the_week(self):
+        words = {language: tomllib.loads((website.HOME / f"{language}.toml").read_text(encoding="utf-8")) for language in website.HOME_PATHS}
+
+        for text in words.values():
+            self.assertEqual(7, len(set(text["days"].split())))
+            self.assertEqual([one["file"] for one in words["en"]["pictures"]], [one["file"] for one in text["pictures"]])
+
+    def test_a_tester_joins_the_group_before_opting_in_and_installs_last(self):
+        for language in website.HOME_PATHS:
+            with mock.patch.object(website, "ON_GOOGLE_PLAY", False):
+                page = website.home(language, website.TEXTS)
+
+            self.assertIn('class="button" href="#test"', page)
+            links = [html.escape(link) for link in (website.JOIN_LINK, website.OPT_IN_LINK, website.STORE_LINK)]
+            places = [page.index(f'href="{link}"') for link in links]
+            self.assertEqual(sorted(places), places)
+
+    def test_on_google_play_the_button_leads_to_the_store_and_the_test_is_gone(self):
+        for language in website.HOME_PATHS:
+            with mock.patch.object(website, "ON_GOOGLE_PLAY", True):
+                page = website.home(language, website.TEXTS)
+
+            self.assertIn(f'class="button" href="{website.STORE_LINK}"', page)
+            self.assertNotIn('id="test"', page)
+            self.assertNotIn(website.OPT_IN_LINK, page)
+            self.assertNotIn("accounts.google.com", page)
 
     def test_the_video_the_play_console_links_to_keeps_its_address(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -84,7 +137,7 @@ class WebsiteTest(unittest.TestCase):
 
     def test_a_text_left_out_is_neither_built_nor_linked(self):
         with tempfile.TemporaryDirectory() as directory:
-            website.build(directory, ["home", "privacy-policy"])
+            website.build(directory, ["privacy-policy"])
 
             self.assertFalse((Path(directory) / "legal-notice").exists())
             self.assertNotIn("legal-notice", (Path(directory) / "index.html").read_text(encoding="utf-8"))

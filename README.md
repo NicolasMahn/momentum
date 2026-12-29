@@ -60,6 +60,6 @@ Questions: momentum@nicolas-mahn.de
 
 Momentum's own code is under the [MIT License](LICENSE).
 
-Mo is not. Everything in `feature/mo`, his films and their stills (`mo_*` in `res/raw` and `res/drawable-nodpi`), the launcher icon and the pictures in `docs/pet/` are under [CC BY-NC 4.0](LICENSES/CC-BY-NC-4.0.txt): he may be used, changed and shared under that license's terms for anything that is not commercial. Because the app contains Mo, a commercial version needs permission or its own character.
+Mo is not. Everything in `feature/mo`, his films and their stills (`mo_*` in `res/raw` and `res/drawable-nodpi`), the launcher icon and the pictures in `docs/pet/` and on the website (`docs/store/website/home/mo/`) are under [CC BY-NC 4.0](LICENSES/CC-BY-NC-4.0.txt): he may be used, changed and shared under that license's terms for anything that is not commercial. Because the app contains Mo, a commercial version needs permission or its own character.
 
 [`NOTICE`](NOTICE) has the exact paths, and what to change if you publish a version of your own.
