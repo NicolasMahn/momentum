@@ -255,7 +255,7 @@ class Film:
         """The app's warm stage, gone before it reaches an edge, so the film's ground is the page's."""
         y, x = np.mgrid[0:self.h, 0:self.w]
         middle = (self.feet[0], self.feet[1] - 170 * self.unit)
-        reach = 0.98 * min(self.w - middle[0], middle[0]) if not self.wide else 620
+        reach = 0.98 * min(self.w - middle[0], middle[0]) if not self.wide else 545
         far = np.clip(np.hypot(x - middle[0], y - middle[1]) / reach, 0, 1)
         out = np.where(far < 0.5, far / 0.5, 1)[..., None]
         colour = np.array(WARM_GLOW) * (1 - out) + np.array(WARM_MID) * out
