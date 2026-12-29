@@ -435,9 +435,9 @@ private object TryingNotToGrin : MoAct("proud_trying_not_to_grin", MoOccasion.Pr
     override val ownsTheFloor get() = true
 }
 
-/** Bent over the streak coin, he polishes it with his tongue out until a glint dazzles him, and holds it away to check. */
+/** He polishes the streak coin with his tongue out, until a glint pops off it and dazzles him. */
 private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin", MoOccasion.Proud, intensity = MoIntensity.Mild) {
-    private const val LOOP = 6.6f
+    private const val LOOP = 6f
     private const val RADIUS = 24f
 
     /** The outline of the cloth he polishes with, hanging from his mitten. */
@@ -461,18 +461,9 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
 
     /**
      * The coin sits in front of his belly, where both mittens reach it with a stubby arm and the two
-     * of them read as one gesture. It is low enough to clear his tongue, which hangs 20 below the mouth of a face bent over it.
+     * of them read as one gesture. The 46 clears his tongue, which hangs 20 below the mouth.
      */
-    private fun onHisBelly(body: MoBody) = body.mouth + Offset(0f, if (body.kind == MoBodyKind.Low) 47f else 51f)
-
-    /** How far he holds it away from him, to look at what he has done. */
-    private fun away(c: Float) = span(c, 0.7f, 0.76f) * (1f - span(c, 0.84f, 0.9f))
-
-    /** On its way out and back it goes round under his mouth. */
-    private fun coin(c: Float, hold: Float, body: MoBody): Offset {
-        val away = away(c)
-        return mix(onHisBelly(body), Offset(CENTRE + hold * 131f, body.shoulderY - 14f), away) + Offset(0f, 72f * away * (1f - away))
-    }
+    private fun coin(mouth: Offset) = mouth + Offset(0f, 46f)
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val c = clock(t)
@@ -481,22 +472,19 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
         val g = glint(c)
         val h = huff(c)
         val speed = rubSpeed(v)
-        val away = away(c)
-        val facing = hold * 30f * away
-        val k = coin(c, hold, shape)
-        val home = onHisBelly(shape)
+        val k = coin(shape.mouth)
         // High on the coin's face, so the mitten reads as a hand working on it and not as a hole in it.
         val onCoin = MoArm(
-            shape.reachTo(home + Offset(-hold * 18f, -8f), -hold, facing) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
+            shape.reachTo(k + Offset(-hold * 18f, -8f), -hold, facing = 0f) + Offset(8f * cos(t * speed), 6f * sin(t * speed)),
             bend = 0.5f,
         )
-        val hover = MoArm(shape.reachTo(home + Offset(-hold * 48f, -22f), -hold, facing), bend = 0.4f)
-        val flung = mix(MoArm(Offset(34f, -2f), bend = 0.3f), hover, span(c, 0.69f, 0.76f))
-        val polishing = mix(if (c < 0.3f) hover else flung, onCoin, rubbing(c))
-        // The holding mitten cups the lower edge, so the two arms mirror each other round the coin. Held away, it has the near one.
-        val holding = MoArm(shape.reachTo(k + mix(Offset(hold * 23f, 11f), Offset(hold * -9f, 24f), away), hold, facing), bend = mix(0.6f, 0.3f, away), inFront = away < 0.7f, hold = MoHold.Pinched)
+        val hover = MoArm(shape.reachTo(k + Offset(-hold * 48f, -22f), -hold, facing = 0f), bend = 0.4f)
+        val away = mix(MoArm(Offset(34f, -2f), bend = 0.3f), hover, span(c, 0.69f, 0.76f))
+        val polishing = mix(if (c < 0.3f) hover else away, onCoin, rubbing(c))
+        // The holding mitten cups the lower edge, so the two arms mirror each other round the coin.
+        val holding = MoArm(shape.reachTo(k + Offset(hold * 23f, 11f), hold, facing = 0f), bend = 0.6f, hold = MoHold.Pinched)
 
-        val onTheCoin = mix(Offset(hold * 0.2f, 0.9f), Offset(hold * 0.75f, 0.05f), away)
+        val onTheCoin = Offset(hold * 0.2f, 0.9f)
         val eye = when {
             g > 0.3f -> MoEye(shape = MoEyeShape.Star)
             else -> MoEye(gaze = onTheCoin)
@@ -506,7 +494,7 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
             rightEye = eye,
             brows = when {
                 g > 0.3f -> MoBrows()
-                away > 0.1f -> MoBrows(MoBrowKind.Raised, skew = 6f)
+                c in 0.72f..0.9f -> MoBrows(MoBrowKind.Raised, skew = 6f)
                 else -> MoBrows()
             },
             mouth = when {
@@ -518,8 +506,6 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
             leftArm = if (hold < 0f) holding else polishing,
             rightArm = if (hold < 0f) polishing else holding,
             armsInFront = true,
-            facing = facing,
-            nod = (if (body == MoBodyKind.Low) 3f else 6f) * (1f - g) * (1f - away),
             tilt = hold * 2f * rubbing(c),
             flare = 16f * g,
             hips = Offset(0f, -5f * g),
@@ -533,10 +519,10 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
         val hold = holdSide(v)
         val g = glint(c)
         val h = huff(c)
-        val k = coin(c, hold, rig.body)
+        val k = coin(rig.mouth)
 
         // He turns it edge-on and back to check it, so it narrows instead of spinning.
-        val turn = bump(c, 0.75f, 0.85f)
+        val turn = bump(c, 0.74f, 0.88f)
         val lean = if (v.chance(50, salt = 4)) 1f else -1f
         withTransform({
             rotate(lean * 14f * turn, k)
@@ -560,7 +546,7 @@ private object PolishingTheStreakCoin : MoAct("proud_polishing_the_streak_coin",
 
         breath(rig.mouth + Offset(0f, 2f), k + Offset(0f, 18f), t, bump(h, 0f, 1f))
         val glintColour = v.of(listOf(MoPropWhite, MoPropMoon, MoPropSky), salt = 2)
-        sparkle(k + Offset(hold * 24f, -14f), 44f * g, 1f, glintColour)
+        sparkle(k + Offset(hold * 18f, -18f), 46f * g, 1f, glintColour)
     }
 
     /** His cloth. Its free end trails the rubbing by [swing]: that, and its folds, say it is cloth. */
