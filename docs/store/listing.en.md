@@ -87,7 +87,7 @@ Momentum is made by one person. It records what you do and shows you patterns. I
 
 `scripts/store_graphics.py` draws them; its captions are the text on them. The rules are in Play Console Help: [preview assets](https://support.google.com/googleplay/android-developer/answer/9866151). Descriptions for screen readers, at most 140 characters each:
 
-- Feature graphic: Mo, a flame, jumps for joy beside the words "Mo runs on your habits." Behind him sits a small, burnt-out grey Mo.
+- Feature graphic: Split in two. Left, Mo the flame cheers: "All habits ticked." Right, he is grey and in tears: "I'll do it tomorrow."
 - 1: The home screen with four finished habits. Mo burns brightly and waves; the streak counts 75 days.
 - 2: The home screen with four open habits. Mo is small, grey and in tears, hugging his last ember.
 - 3: The same day after one finished checklist. Mo burns again and cheers.

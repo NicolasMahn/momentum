@@ -19,7 +19,7 @@ its name.
 `film` cuts recordings of the debug build into the video Play shows in front of the screenshots,
 under the same captions. `<raw>/film.json` names the cuts, in order, for each language:
 `{"en": [["hot", "en-hot.mp4", 0.5, 3.0], ...]}`, each a caption's name, a recording or a still beside
-it, where the cut starts and how many seconds it lasts. The caption `line` is the banner's. Play wants
+it, where the cut starts and how many seconds it lasts. The captions `done` and `open` are the banner's. Play wants
 at least four fifths of the video to be the app itself, and plays only its first 30 seconds unasked.
 
 The pictures are drawn by Chrome without a window, which has to be installed. They are not kept
@@ -50,8 +50,9 @@ SCREEN = (87, 352, 906, 1568)
 # frame around it. This lifts it back to what a screenshot shows.
 LIFT = "format=rgb24,lutrgb=" + ":".join(f"{channel}='val+max(0,4*(1-val/64))'" for channel in "rgb")
 
-# The banner's one line. It has to say what the app does to someone who has never heard of Mo.
-LINES = {"en": "Mo runs on your habits.", "de": "Mo lebt von deinen Gewohnheiten."}
+# The banner's two halves, over a delighted Mo and a sad one. It has to be funny to someone who has
+# never heard of him. The preview video ends on the same two lines.
+LINES = {"en": ("All habits ticked.", "“I’ll do it tomorrow.”"), "de": ("Alles abgehakt.", "„Mach ich morgen.“")}
 
 # What each screenshot says above the screen, in the order of the page: first Mo's story, then the
 # tools. Play allows no "best", "free" or "new" here, no call to action, and at most a fifth of the
@@ -109,7 +110,7 @@ def sheet(body, style=""):
 <style>
 {faces}
 :root {{ --ground: {colors["mo_icon_background"]}; --middle: {colors["mo_icon_middle"]}; --belly: {colors["mo_icon_belly"]};
-    --ink: {colors["mo_icon_ink"]}; --slate: {colors["MoSlateGloss"]}; --slate-deep: {colors["MoSlate"]}; }}
+    --ink: {colors["mo_icon_ink"]}; --slate: {colors["MoSlateGloss"]}; --slate-deep: {colors["MoSlate"]}; --eye: {colors["mo_icon_eye"]}; }}
 html, body {{ margin: 0; height: 100%; overflow: hidden; }}
 body {{ background: {colors["mo_icon_background"]}; color: {colors["mo_icon_gloss"]}; font-family: Nunito, sans-serif; }}
 {style}
@@ -145,23 +146,25 @@ def icon(directory):
 
 
 def feature(stills, directory):
-    # Play may cut the edges off and lay its own controls over them, so the words and he stay clear of
-    # them. Behind him stands what he comes to when nothing gets done, on the same floor and to scale.
+    # With a video on the page, Play lays its play button over the middle, so words and faces keep clear of it.
     style = """
-body { background: linear-gradient(100deg, var(--belly) 34%, var(--middle) 73%, var(--slate) 73.1%, var(--slate-deep) 100%); color: var(--ink); }
-img { position: absolute; height: 470px; bottom: 6px; }
-.hot { left: 40px; }
-.husk { right: -48px; }
-p { position: absolute; left: 398px; top: 0; height: 100%; width: 360px; display: flex; align-items: center; margin: 0; font-size: 80px; line-height: 1.02; font-weight: 800; letter-spacing: -1.5px; }
-p:lang(de) { font-size: 49px; letter-spacing: -1px; }
+body { background: linear-gradient(97deg, var(--belly) 0%, var(--middle) 50%, var(--slate) 50.15%, var(--slate-deep) 100%); }
+img { position: absolute; }
+.hot { height: 480px; left: 62px; bottom: -62px; }
+.cold { height: 800px; right: -50px; bottom: -78px; }
+p { position: absolute; top: 30px; margin: 0; width: 440px; text-align: center; font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: -1.2px; }
+p:lang(de) { font-size: 50px; }
+.done { left: 32px; color: var(--ink); }
+.open { right: 24px; color: var(--eye); }
 """
-    for language, line in LINES.items():
+    for language, (done, not_done) in LINES.items():
         body = (
-            f'<div class="glow"></div><img class="hot" src="{(stills / "blazing.png").resolve().as_uri()}">'
-            f'<img class="husk" src="{(stills / "husk.png").resolve().as_uri()}"><p lang="{language}">{html.escape(line)}</p>'
+            f'<img class="hot" src="{(stills / "blazing.png").resolve().as_uri()}"><img class="cold" src="{(stills / "cold.png").resolve().as_uri()}">'
+            f'<p class="done" lang="{language}">{html.escape(done)}</p><p class="open" lang="{language}">{html.escape(not_done)}</p>'
         )
-        draw(sheet(body, style), 1024, 500, directory / language / "feature-graphic.png")
-        print(directory / language / "feature-graphic.png")
+        target = directory / language / "feature-graphic.png"
+        draw(sheet(body, style), 1024, 500, target)
+        print(target)
 
 
 def size(png):
@@ -234,8 +237,11 @@ def film_cut(raw, language, cut, mask, target):
     left, top, width, height = SCREEN
     still = Path(source).suffix == ".png"
     ground = target.with_suffix(".png")
-    caption = LINES[language] if name == "line" else caption_of(language, name, source)
-    draw(framed(caption, "hot" if name == "line" else name), 1080, 1920, ground)
+    if name in ("done", "open"):
+        caption, scene = LINES[language][name == "open"], {"done": "hot", "open": "cold"}[name]
+    else:
+        caption, scene = caption_of(language, name, source), name
+    draw(framed(caption, scene), 1080, 1920, ground)
     # A recording holds no frames while nothing moves, so it is cut only once the gaps are filled.
     app = "" if still else f"fps=60,trim=start={start},setpts=PTS-STARTPTS,{LIFT},"
     screen = (f"[1]{app}scale={width}:-2:flags=lanczos,crop={width}:{height}:0:ih*{STATUS_BAR},format=rgba[app];"

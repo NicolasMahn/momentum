@@ -85,7 +85,7 @@ Momentum wird von einer einzelnen Person entwickelt. Die App hält fest, was du 
 
 Beschreibungen für Screenreader, höchstens 140 Zeichen:
 
-- Banner: Mo, eine Flamme, springt vor Freude neben den Worten „Mo lebt von deinen Gewohnheiten.“ Hinten sitzt ein kleiner, ausgebrannter grauer Mo.
+- Banner: Zweigeteilt. Links jubelt Mo, die Flamme: „Alles abgehakt.“ Rechts ist er grau und weint: „Mach ich morgen.“
 - 1: Startseite mit vier erledigten Gewohnheiten. Mo brennt hell und winkt, der Streak steht bei 75 Tagen.
 - 2: Startseite mit vier offenen Gewohnheiten. Mo ist klein, grau und den Tränen nah und umarmt seine letzte Glut.
 - 3: Derselbe Tag nach einer erledigten Checkliste. Mo brennt wieder und jubelt.
