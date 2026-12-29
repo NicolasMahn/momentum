@@ -6,8 +6,8 @@ The privacy policy and the legal notice exist once per language, in
 pages here are built from them, so the two cannot say different things.
 
 The front page is in `docs/store/website/home/`: its words once per language, its layout and its
-style. It has one button. `ON_GOOGLE_PLAY` below says where that leads: to the steps a tester takes,
-or straight to Google Play. Its film of Mo is the app's own.
+style. Mo stands in a scene of his own, and whoever visits ticks his day. It has one button.
+`ON_GOOGLE_PLAY` below says where that leads: to the steps a tester takes, or straight to Google Play.
 
 `docs/store/website/review/` is served as it is, under `/review/`. It holds what Google Play's
 reviewers are sent to: the video the foreground-service declaration in the Play Console links to.
@@ -59,9 +59,9 @@ JOIN_LINK = "https://accounts.google.com/ServiceLogin?passive=true&continue=" + 
     "https://groups.google.com/g/momentum-with-mo-testers", safe=""
 )
 
-FILM = RESOURCES / "raw/mo_level_fire.mp4"
-FILM_START = RESOURCES / "drawable-nodpi/mo_level_first.webp"
-FILM_SIZE = (816, 1264)
+# Mo's film and a still of him, under his own license; see NOTICE.
+MO = HOME / "mo"
+MO_SIZE = (880, 1030)
 
 SITE_URL = "https://momentum.nicolas-mahn.de/"
 SERVER = os.environ.get("MOMENTUM_SITE_SERVER", "root@momentum.nicolas-mahn.de")
@@ -227,14 +227,13 @@ def home(language, texts):
     way = words["store" if ON_GOOGLE_PLAY else "test"]
     others = {code: path for code, path in HOME_PATHS.items() if code != language}
     # An attribute takes the plain words, so quotes are escaped too and nothing becomes a link.
-    values = {name: html.escape(words[name]) for name in ("title", "description", "headline", "film")}
-    values |= {name: inline(words[name]) for name in ("story", "about", "privacy")}
+    values = {name: html.escape(words[name]) for name in ("title", "description", "headline", "film", "tick")}
     values |= {
         "language": language,
         "address": SITE_URL + here,
         "root": posixpath.relpath("/", "/" + here) + "/",
-        "film_width": FILM_SIZE[0],
-        "film_height": FILM_SIZE[1],
+        "film_width": MO_SIZE[0],
+        "film_height": MO_SIZE[1],
         "button": inline(way["button"]),
         "button_link": STORE_LINK if ON_GOOGLE_PLAY else "#test",
         "note": inline(way["note"]),
@@ -271,11 +270,12 @@ def build_home(directory, texts):
     parts = directory / "home"
     parts.mkdir(parents=True, exist_ok=True)
     colors = "".join(f"  --{name}: {color};\n" for name, color in app_colors().items())
+    tick = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='{app_colors()['mo_icon_ink']}' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M5 13l5 5L19 7'/></svg>"
+    colors += f'  --tick: url("data:image/svg+xml,{urllib.parse.quote(tick)}");\n'
     css = (HOME / "page.css").read_text(encoding="utf-8")
     (parts / "page.css").write_text(f":root {{\n{colors}}}\n{css}", encoding="utf-8")
-    shutil.copyfile(HOME / "page.js", parts / "page.js")
-    shutil.copyfile(FILM, parts / "mo.mp4")
-    shutil.copyfile(FILM_START, parts / "mo.webp")
+    for file in (HOME / "page.js", HOME / "scene.js", MO / "mo.mp4", MO / "mo.webp"):
+        shutil.copyfile(file, parts / file.name)
     for font in ("nunito_medium.ttf", "nunito_extrabold.ttf"):
         shutil.copyfile(RESOURCES / "font" / font, parts / font)
     # The typeface's license asks to travel with it.

@@ -15,30 +15,30 @@ $alternates
 <link rel="stylesheet" href="${root}home/page.css">
 </head>
 <body>
+<main>
+<section class="scene">
+<canvas aria-hidden="true"></canvas>
+<video data-film="${root}home/mo.mp4" muted playsinline aria-hidden="true" tabindex="-1"></video>
 <header>
-<span class="name"><img src="${root}icon.svg" alt="" width="36" height="36">Momentum</span>
+<span class="name">Momentum</span>
 $languages
 </header>
-<main>
-<section class="hero">
-<video src="${root}home/mo.mp4" poster="${root}home/mo.webp" width="$film_width" height="$film_height" aria-label="$film" autoplay muted loop playsinline></video>
-<div>
+<div class="stage"><img class="mo" src="${root}home/mo.webp" width="$film_width" height="$film_height" alt="$film"></div>
+<div class="week" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i><button type="button" aria-label="$tick"></button></div>
+<div class="words">
 <h1>$headline</h1>
-<p>$story</p>
+<div class="get">
 <a class="button" href="$button_link">$button</a>
 <p class="note">$note</p>
 </div>
+</div>
 </section>
 $steps
-<section class="about">
-<p>$about</p>
-<p>$privacy</p>
-</section>
 </main>
 <footer>
 $texts
 <a href="mailto:momentum@nicolas-mahn.de">momentum@nicolas-mahn.de</a>
 </footer>
-<script src="${root}home/page.js"></script>
+<script type="module" src="${root}home/page.js"></script>
 </body>
 </html>

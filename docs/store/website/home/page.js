@@ -1,10 +1,6 @@
-const film = document.querySelector("video");
-// A loop that runs for more than five seconds needs a way to stop it.
-film.addEventListener("click", () => (film.paused ? film.play() : film.pause()));
-if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  film.autoplay = false;
-  film.pause();
-}
+import { openScene } from "./scene.js";
+
+openScene(document.querySelector(".scene"));
 
 const steps = [...document.querySelectorAll(".test li")];
 if (steps.length) {

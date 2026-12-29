@@ -81,12 +81,12 @@ class WebsiteTest(unittest.TestCase):
             for path in website.HOME_PATHS.values():
                 folder = Path(directory) / path
                 page = (folder / "index.html").read_text(encoding="utf-8")
-                for file in re.findall(r'(?:src|poster|href)="([^":#]*\.\w+)"', page):
+                for file in re.findall(r'(?:src|data-film|href)="([^":#]*\.\w+)"', page):
                     self.assertTrue((folder / file).is_file(), file)
             css = (Path(directory) / "home/page.css").read_text(encoding="utf-8")
-            for file in re.findall(r"url\((.*?)\)", css):
+            for file in re.findall(r"url\(([^\":]*?)\)", css):
                 self.assertTrue((Path(directory) / "home" / file).is_file(), file)
-            for color in re.findall(r"var\(--(\w+)\)", css):
+            for color in re.findall(r"var\(--(mo_\w+)\)", css):
                 self.assertIn(f"--{color}: #", css)
 
     def test_a_tester_joins_the_group_before_opting_in_and_installs_last(self):
