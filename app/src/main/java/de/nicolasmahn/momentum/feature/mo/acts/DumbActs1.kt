@@ -61,7 +61,6 @@ import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.flopped
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -387,7 +386,7 @@ private object SquareBlockRoundHole : MoAct("dumb_square_block_round_hole", MoOc
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val (colour, dark) = v.of(blocks, salt = 3)
         // The flat undersides rest on the box top at lift 0; the star rests on its two lower points.
-        val c = pose(t, v, rig.body.kind).fromWorld(block(t, v), rig.body)
+        val c = rig.still(block(t, v))
         when (kind(v)) {
             0 -> chunk(c, 42f, 38f, colour, dark, corner = 5f, drop = 4f)
             1 -> for ((tone, down) in listOf(dark to 4f, colour to 0f)) {

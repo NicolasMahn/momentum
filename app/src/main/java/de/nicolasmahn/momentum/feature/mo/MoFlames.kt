@@ -1086,7 +1086,7 @@ private class Way {
 }
 
 /** Draws a round line through points: it goes through the middles between them and is bent by the points themselves. */
-private class Pen {
+internal class Pen {
     private var x = 0f
     private var y = 0f
     private var isDown = false

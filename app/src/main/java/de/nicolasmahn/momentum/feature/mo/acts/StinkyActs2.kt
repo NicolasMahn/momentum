@@ -53,7 +53,6 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -553,7 +552,7 @@ private object FlowerLeansAway : MoAct("stinky_flower_leans_away", MoOccasion.St
         val s = side(v)
         val p = progress(t)
         // Straight ahead of him, to where the flower stood before it bent away.
-        val flower = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE + s * (POT + 4f), FEET - 88f), rig.body)
+        val flower = rig.still(Offset(CENTRE + s * (POT + 4f), FEET - 88f))
         stinkBreath(
             rig.mouth + Offset(s * 6f, 6f),
             flower,
@@ -705,11 +704,10 @@ private object CloudFollowsHim : MoAct("stinky_cloud_follows_him", MoOccasion.St
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v)
         val size = v.between(19f, 25f, salt = 5)
-        val pose = pose(t, v, rig.body.kind)
         val him = spot(crossing(t, v).body)
         // It hangs in the still world whatever he does, until he walks into it and shoves it along.
         fun hanging(lag: Float, rest: Float, y: Float) =
-            pose.fromWorld(Offset(CENTRE + s * max(trailing(t, lag, rest), rest - GIVE - him), y), rig.body)
+            rig.still(Offset(CENTRE + s * max(trailing(t, lag, rest), rest - GIVE - him), y))
         // Beside a shoulder tongue on either body, near his face, never as high as his tip.
         val height = rig.body.top + (if (rig.body.kind == MoBodyKind.Tall) 104f else 68f) + 3f * wave(t, 2.1f)
         val centre = hanging(lagOf(v), BESIDE, height)

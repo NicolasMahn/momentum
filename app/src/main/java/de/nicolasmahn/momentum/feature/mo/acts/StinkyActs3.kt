@@ -38,7 +38,6 @@ import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -132,7 +131,7 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
         for (index in 0 until total) {
             val along = life(t, index, total)
             val drifting = Offset(sin(along * 7f + index) * 3f, 0f)
-            val at = pose.fromWorld(bend(start, bow, end, along) + drifting, rig.body)
+            val at = rig.still(bend(start, bow, end, along) + drifting)
             val size = (5f + 16f * ease(along / 0.7f)) * (1f - ease((along - 0.9f) / 0.1f))
             // Pink going in, green coming out: the story reads by colour alone, bottom to top. The
             // green opens up while the pink closes, because every mixture of the two is a brown smudge.

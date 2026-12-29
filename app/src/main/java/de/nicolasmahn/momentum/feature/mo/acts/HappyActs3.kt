@@ -58,7 +58,6 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -386,8 +385,8 @@ private object TippyTaps : MoAct("happy_tippy_taps", MoOccasion.Happy) {
         for (side in listOf(-1f, 1f)) {
             val foot = if (side < 0f) stance.left else stance.right
             val since = if (side == lead) (beat + 0.5f).mod(1f) else beat
-            val from = pose.fromWorld(Offset(foot.at.x + side * 22f, FEET - 5f), rig.body)
-            val to = pose.fromWorld(Offset(foot.at.x + side * 38f, FEET - 24f), rig.body)
+            val from = rig.still(Offset(foot.at.x + side * 22f, FEET - 5f))
+            val to = rig.still(Offset(foot.at.x + side * 38f, FEET - 24f))
             puffAway(from, to, since, size = 7f, MoPropSand.copy(alpha = 0.6f * tapping))
         }
     }
@@ -538,10 +537,9 @@ private object FlyingAKite : MoAct("happy_flying_a_kite", MoOccasion.Happy) {
 
         // The kite keeps its corner of the sky while he leans, so it is placed in the world and
         // brought into his space: only the string, which starts in his mitten, joins the two.
-        val pose = pose(t, v, rig.body.kind)
         val sky = Offset(CENTRE + side * 124f + 6f * wave(t, 1.5f), 56f + 8f * wave(t, 2f) - 6f * gust)
         val lean = side * 15f * PI.toFloat() / 180f
-        fun kite(x: Float, y: Float) = pose.fromWorld(sky + Offset(x * cos(lean) - y * sin(lean), x * sin(lean) + y * cos(lean)), rig.body)
+        fun kite(x: Float, y: Float) = rig.still(sky + Offset(x * cos(lean) - y * sin(lean), x * sin(lean) + y * cos(lean)))
         val top = kite(0f, -24f)
         val bottom = kite(0f, 38f)
         val inward = kite(-side * 23f, 0f)
@@ -556,7 +554,7 @@ private object FlyingAKite : MoAct("happy_flying_a_kite", MoOccasion.Happy) {
         val tail = (0..bows * 2).map { index ->
             // The wriggle grows from nothing where the tail is tied on.
             val wriggle = sin(index * 1.2f - cycle(t, 1.25f) * 2f * PI.toFloat()) * 6f * minOf(index, 3) / 3f
-            pose.fromWorld(sky + Offset(-side * 9.8f + side * 2f * index + wriggle, 36.7f + 9.5f * index), rig.body)
+            rig.still(sky + Offset(-side * 9.8f + side * 2f * index + wriggle, 36.7f + 9.5f * index))
         }
         polyline(MoPropCream, 2.5f, tail)
         for (index in 1..bows) {

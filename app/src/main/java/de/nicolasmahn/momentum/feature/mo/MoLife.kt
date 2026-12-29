@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import de.nicolasmahn.momentum.core.ui.theme.MoIceShine
 import de.nicolasmahn.momentum.core.ui.theme.MoSlateGloss
+import de.nicolasmahn.momentum.domain.mo.MoOccasion
 import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.feature.mo.acts.bodyKind
 import kotlin.math.PI
@@ -31,6 +32,9 @@ internal enum class MoManner {
     /** He dies down: somebody is there, and for a moment he burns up. */
     Low,
     Angry,
+
+    /** He sees something coming all the time, and there it is. */
+    Scared,
     Asleep,
     Cold,
     Husk,
@@ -89,7 +93,7 @@ internal class MoLife(val seed: Int) {
     fun tap(spot: MoSpotTouched, manner: MoManner, at: Offset, kind: MoBodyKind, placed: (Offset) -> Offset = { it }) {
         val luck = chance(seed, 90, ++taps)
         if (spot == MoSpotTouched.Beside) {
-            if (manner == MoManner.Ticklish || manner == MoManner.Low || manner == MoManner.Angry) face.show(MoFelt.LooksThere, at)
+            if (manner in LookUp) face.show(MoFelt.LooksThere, at)
             return
         }
         sinceTap = 0f
@@ -97,7 +101,7 @@ internal class MoLife(val seed: Int) {
         // He gives way to the finger, so he leans to the side it did not come from.
         val away = (-(at.x - CENTRE) / 80f).coerceIn(-1f, 1f)
         val soft = when (manner) {
-            MoManner.Ticklish, MoManner.Angry -> 1f
+            MoManner.Ticklish, MoManner.Angry, MoManner.Scared -> 1f
             MoManner.Low, MoManner.Asleep -> 0.75f
             MoManner.Cold -> 0.45f
             MoManner.Husk, MoManner.Frozen -> 0f
@@ -107,8 +111,8 @@ internal class MoLife(val seed: Int) {
             sway.push(34f * soft * if (abs(away) < 0.1f) luck else away)
             squash.push(-0.05f * soft)
         } else {
-            // One who is cross rears up at it.
-            squash.push((if (manner == MoManner.Angry) 0.1f else -0.115f) * soft)
+            // One who is cross rears up at it, and one who is scared shoots up.
+            squash.push(if (manner == MoManner.Angry) 0.1f else if (manner == MoManner.Scared) 0.15f else -0.115f * soft)
             tilt.push(4.5f * soft * away)
             sway.push(24f * soft * away)
         }
@@ -116,7 +120,7 @@ internal class MoLife(val seed: Int) {
         face.show(felt(spot, manner, luck), at)
         shakes = when (manner) {
             MoManner.Ticklish -> if (spot == MoSpotTouched.Belly || spot == MoSpotTouched.Feet) min(shakes + 0.55f, 1.3f) else shakes
-            MoManner.Angry -> 1.4f
+            MoManner.Angry, MoManner.Scared -> 1.4f
             MoManner.Husk, MoManner.Frozen -> 1f
             else -> shakes
         }
@@ -135,6 +139,7 @@ internal class MoLife(val seed: Int) {
         }
         MoManner.Low -> MoFelt.Hopes
         MoManner.Angry -> MoFelt.Snaps
+        MoManner.Scared -> MoFelt.Jumps
         MoManner.Asleep -> if (spot == MoSpotTouched.LeftEye || spot != MoSpotTouched.RightEye && luck < 0f) MoFelt.LeftEyePeeks else MoFelt.RightEyePeeks
         MoManner.Cold -> MoFelt.Pleads
         MoManner.Husk, MoManner.Frozen -> null
@@ -142,7 +147,7 @@ internal class MoLife(val seed: Int) {
 
     private fun throwSparks(manner: MoManner, finger: Offset, body: MoBall, placed: (Offset) -> Offset) {
         val kind = when (manner) {
-            MoManner.Ticklish, MoManner.Angry, MoManner.Low -> SparkKind.Flame
+            MoManner.Ticklish, MoManner.Angry, MoManner.Scared, MoManner.Low -> SparkKind.Flame
             MoManner.Husk -> SparkKind.Ash
             MoManner.Frozen -> SparkKind.Ice
             MoManner.Asleep, MoManner.Cold -> return
@@ -161,10 +166,10 @@ internal class MoLife(val seed: Int) {
         while (sparks.size > MOST_SPARKS) sparks.removeAt(0)
     }
 
-    /** What is left of [pose] while he feels something. */
-    fun felt(pose: MoPose): MoPose {
+    /** What is left of [pose] while he feels something. He has it on [body]. */
+    fun felt(pose: MoPose, body: MoBody): MoPose {
         val laughs = shakes * sin(TAU * 7.2f * shaken)
-        return face.on(pose, laughing = min(shakes, 1f)).copy(
+        return face.on(pose, body, laughing = min(shakes, 1f)).copy(
             squash = pose.squash + squash.at + 0.02f * laughs,
             tilt = pose.tilt + tilt.at,
             sway = pose.sway + sway.at,
@@ -188,7 +193,7 @@ internal class MoLife(val seed: Int) {
     /** How far the light of a knock has come across the ice, or null when there is none. */
     val glint: Float? get() = (sinceTap / 0.55f).takeIf { it < 1f }
 
-    /** The little flames that leap off him. They come from his sides and his back, so all of him stands before them. */
+    /** The little flames that leap off him. They come from his sides and his back, so he and all that is around him stand before them. */
     fun DrawScope.flamesOff(palette: MoPalette) = sparks(palette) { it == SparkKind.Flame }
 
     /** What a knock breaks off him, or off the ice around him. */
@@ -230,6 +235,9 @@ internal class MoLife(val seed: Int) {
         /** So many in a row are too many. */
         const val TOO_MANY = 7
         const val MOST_SPARKS = 24
+
+        /** Who turns to a finger beside him. The others have no eyes for it. */
+        val LookUp = setOf(MoManner.Ticklish, MoManner.Low, MoManner.Angry, MoManner.Scared)
     }
 }
 
@@ -269,6 +277,7 @@ internal enum class MoFelt(val seconds: Float, val then: MoFelt? = null) {
     Dizzy(1.9f),
     Hopes(1.5f),
     Snaps(0.8f),
+    Jumps(0.6f),
     LeftEyePeeks(1.3f),
     RightEyePeeks(1.3f),
     Pleads(1.6f),
@@ -313,13 +322,15 @@ private class MoFeltFace {
         isTurning = false
     }
 
-    fun on(pose: MoPose, laughing: Float): MoPose {
+    fun on(pose: MoPose, body: MoBody, laughing: Float): MoPose {
         if (now == null && lids == 1f) return pose
-        val felt = now ?: return pose.copy(leftEye = pose.leftEye.shutTo(lids), rightEye = pose.rightEye.shutTo(lids))
-        val shown = felt.on(pose, finger, laughing)
-        // A mouth that an act has put something on or in front of is not his to use.
-        val mouth = if (pose.mouth == MoMouth.Hidden) pose.mouth else shown.mouth
-        return shown.copy(leftEye = shown.leftEye.shutTo(lids), rightEye = shown.rightEye.shutTo(lids), mouth = mouth, blinks = false)
+        val shown = now?.on(pose, finger, laughing) ?: pose
+        val busy = pose.atWork(body)
+        fun eye(his: MoEye, felt: MoEye, isCovered: Boolean) = (if (isCovered) his else felt).shutTo(lids)
+        return shown.copy(
+            leftEye = eye(pose.leftEye, shown.leftEye, busy.leftEye), rightEye = eye(pose.rightEye, shown.rightEye, busy.rightEye),
+            mouth = if (busy.mouth) pose.mouth else shown.mouth, blinks = now == null && pose.blinks,
+        )
     }
 
     private fun MoEye.shutTo(share: Float) = if (shape == MoEyeShape.Happy || shape == MoEyeShape.Shut) this else copy(open = open * share)
@@ -327,10 +338,12 @@ private class MoFeltFace {
     private fun MoFelt.on(pose: MoPose, finger: Offset, laughing: Float): MoPose {
         fun looks(from: MoEye = MoEye()): MoPose {
             fun gaze(x: Float) = ((finger - Offset(CENTRE + x, 290f)) / 90f).let { it / max(it.getDistance(), 1f) }
-            return pose.copy(leftEye = from.copy(gaze = gaze(-40f)), rightEye = from.copy(gaze = gaze(40f)), brows = MoBrows())
+            // An eye that is large in his act, behind a magnifying glass, stays as large.
+            return pose.copy(leftEye = from.copy(gaze = gaze(-40f), scale = from.scale * pose.leftEye.scale), rightEye = from.copy(gaze = gaze(40f), scale = from.scale * pose.rightEye.scale), brows = MoBrows())
         }
+        fun both(eye: MoEye) = pose.copy(leftEye = eye.copy(scale = pose.leftEye.scale), rightEye = eye.copy(scale = pose.rightEye.scale))
         return when (this) {
-            MoFelt.Giggles -> pose.copy(brows = MoBrows(), mouth = MoMouth.Grin(open = 0.4f + 0.55f * laughing)).eyes(MoEye(shape = MoEyeShape.Happy))
+            MoFelt.Giggles -> both(MoEye(shape = MoEyeShape.Happy)).copy(brows = MoBrows(), mouth = MoMouth.Grin(open = 0.4f + 0.55f * laughing))
             MoFelt.Startled -> looks(MoEye(iris = 0.56f, scale = 1.06f)).copy(brows = MoBrows(MoBrowKind.Raised, lift = 4f), mouth = MoMouth.Oh(9f))
             MoFelt.LeftEyeHit, MoFelt.RightEyeHit -> {
                 val open = looks()
@@ -341,15 +354,19 @@ private class MoFeltFace {
                     brows = MoBrows(MoBrowKind.Worried), mouth = MoMouth.Wavy,
                 )
             }
-            MoFelt.LooksUp -> pose.copy(brows = MoBrows(MoBrowKind.Raised, lift = 3f), mouth = MoMouth.Oh(8f)).eyes(MoEye(gaze = Offset(0f, -1f)))
+            MoFelt.Jumps -> looks(MoEye(iris = 0.42f, scale = 1.1f)).copy(brows = MoBrows(MoBrowKind.Raised, lift = 5f), mouth = MoMouth.Oh(11f))
+            MoFelt.LooksUp -> both(MoEye(gaze = Offset(0f, -1f))).copy(brows = MoBrows(MoBrowKind.Raised, lift = 3f), mouth = MoMouth.Oh(8f))
             MoFelt.LooksThere -> looks().copy(brows = pose.brows)
-            MoFelt.Dizzy -> pose.copy(brows = MoBrows(MoBrowKind.Worried), mouth = MoMouth.Wavy).eyes(MoEye(shape = MoEyeShape.Spiral))
-            MoFelt.Hopes -> pose.copy(brows = MoBrows(MoBrowKind.Raised), mouth = MoMouth.Smile(13f, 11f)).eyes(MoEye(iris = 0.84f, gaze = Offset(0f, -0.25f)))
+            MoFelt.Dizzy -> both(MoEye(shape = MoEyeShape.Spiral)).copy(brows = MoBrows(MoBrowKind.Worried), mouth = MoMouth.Wavy)
+            // His fire goes up and so do his eyes. The corners of his mouth only do if they were down.
+            MoFelt.Hopes -> both(MoEye(iris = 0.84f, gaze = Offset(0f, -0.25f)))
+                .copy(brows = MoBrows(MoBrowKind.Raised), mouth = if (pose.mouth is MoMouth.Frown || pose.mouth == MoMouth.Wavy) MoMouth.Smile(13f, 11f) else pose.mouth)
             // He stays as cross as he is. A finger on him is one thing more.
             MoFelt.Snaps -> looks(pose.leftEye.copy(shape = MoEyeShape.Round, open = 1f, lidDrop = 0f, lid = max(pose.leftEye.lid, 0.8f), iris = 0.5f)).copy(brows = MoBrows(MoBrowKind.Glaring), mouth = MoMouth.Gritted)
-            MoFelt.LeftEyePeeks -> pose.copy(leftEye = MoEye(lidDrop = 0.5f), mouth = MoMouth.Flat(11f))
-            MoFelt.RightEyePeeks -> pose.copy(rightEye = MoEye(lidDrop = 0.5f), mouth = MoMouth.Flat(11f))
-            MoFelt.Pleads -> pose.copy(brows = MoBrows(MoBrowKind.Worried, lift = 2f), mouth = MoMouth.Smile(9f, 8f)).eyes(MoEye(iris = 0.86f))
+            // Asleep he snores on, and one who has opened his eyes meanwhile needs no peeking.
+            MoFelt.LeftEyePeeks -> if (pose.leftEye.isAsleep) pose.copy(leftEye = MoEye(lidDrop = 0.5f)) else pose
+            MoFelt.RightEyePeeks -> if (pose.rightEye.isAsleep) pose.copy(rightEye = MoEye(lidDrop = 0.5f)) else pose
+            MoFelt.Pleads -> both(MoEye(iris = 0.86f)).copy(brows = MoBrows(MoBrowKind.Worried, lift = 2f))
         }
     }
 
@@ -360,13 +377,38 @@ private class MoFeltFace {
     }
 }
 
+/** What of his face an act needs for itself while he is tapped. */
+private class MoAtWork(val leftEye: Boolean, val rightEye: Boolean, val mouth: Boolean)
+
+/**
+ * A mouth that whistles, chews, snores or is being brushed goes on with it, or its notes and its toothbrush would be left with
+ * nothing to do with him. And what lies under his hand stays as it is: a surprised eye is larger than the hand on it.
+ */
+private fun MoPose.atWork(body: MoBody): MoAtWork {
+    val hands = listOf(leftArm to -1f, rightArm to 1f).filter { (arm, side) -> isInFront(arm, side) }.map { (arm, side) -> hand(body, arm, side, facing) }
+    fun isUnderAHand(x: Float, y: Float, half: Float) = body.seen(Offset(x, y), half, facing, nod).at.let { at -> hands.any { (it - at).getDistance() < HAND } }
+    return MoAtWork(
+        leftEye = isUnderAHand(body.leftEyeX, body.eyeY, body.eyeRadius),
+        rightEye = isUnderAHand(body.rightEyeX, body.eyeY, body.eyeRadius),
+        mouth = when (mouth) {
+            MoMouth.Hidden, MoMouth.Whistle, MoMouth.Beam, is MoMouth.Oh, is MoMouth.Chew, is MoMouth.Yawn -> true
+            else -> isUnderAHand(body.mouth.x, body.mouth.y, half = 19f)
+        },
+    )
+}
+
+/** So near to the middle of his hand a thing on his face lies under it. */
+private const val HAND = 30f
+
 /** How this Mo takes being tapped while he holds himself as in [pose]. */
 internal fun MoLook.mannerIn(pose: MoPose?): MoManner = when {
     frozen -> MoManner.Frozen
     pose == null -> MoManner.Husk
     state == MoState.Cold -> MoManner.Cold
-    pose.isAsleep(playingScene?.act?.occasion) -> MoManner.Asleep
-    angry || pose.isAngry -> MoManner.Angry
+    pose.isHalfAsleep(playingScene?.act?.occasion) -> MoManner.Asleep
+    // His face may be between two moods, and the vein on his temple is not.
+    angry || pose.isAngry || playingScene?.act?.occasion == MoOccasion.Angry -> MoManner.Angry
+    pose.palette == MoPalettes.Pale || playingScene?.act?.occasion == MoOccasion.Scared -> MoManner.Scared
     state == MoState.Dimming -> MoManner.Low
     else -> MoManner.Ticklish
 }

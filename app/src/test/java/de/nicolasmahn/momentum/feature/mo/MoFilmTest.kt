@@ -15,7 +15,6 @@ import de.nicolasmahn.momentum.domain.mo.MoLevel
 import de.nicolasmahn.momentum.domain.mo.MoLevelArrival
 import java.nio.ByteBuffer
 import java.time.LocalDate
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,11 +39,11 @@ class MoFilmTest {
     fun animationsAsBefore() = durationScale(1f)
 
     @Test
-    fun withoutAnimationsTheStillStandsThereAtOnce() {
+    fun withoutAnimationsHeStandsThereAtOnce() {
         durationScale(0f)
         show(MoLevel.Spark)
 
-        picture("mo_film_still").assertIsDisplayed()
+        picture("mo_at_his_level").assertIsDisplayed()
     }
 
     /** Or the medal would wait for good for a leap that nobody plays, as after animations were turned off in the middle of it. */
@@ -52,14 +51,14 @@ class MoFilmTest {
     fun withoutAnimationsHeHasLandedAtOnce() {
         durationScale(0f)
         var landed by mutableStateOf(false)
-        compose.setContent { WorkoutTrackerTheme { MoFilmed(MoLevel.Spark.film, landed, onLanded = { landed = true }) } }
+        compose.setContent { WorkoutTrackerTheme { MoFilmed(MoLevel.Spark, landed, onLanded = { landed = true }) } }
 
         compose.runOnIdle { assertTrue(landed) }
     }
 
     /** A test has neither a graphics chip nor a decoder, so it is a phone that cannot play the film. */
     @Test
-    fun aPhoneThatCannotPlayItShowsTheStillInstead() {
+    fun onAPhoneThatCannotPlayItHeStandsThereInstead() {
         compose.mainClock.autoAdvance = false
         show(MoLevel.Spark)
         compose.mainClock.advanceTimeByFrame()
@@ -67,7 +66,7 @@ class MoFilmTest {
 
         compose.mainClock.advanceTimeBy(4_000)
 
-        picture("mo_film_still").assertIsDisplayed()
+        picture("mo_at_his_level").assertIsDisplayed()
     }
 
     @Test
@@ -83,12 +82,9 @@ class MoFilmTest {
         assertEquals(1, done)
     }
 
-    /**
-     * What the player takes for granted: a picture that needs none before it where the loop starts, or the seam shows; pictures
-     * in the order they are seen; and nothing to hear.
-     */
+    /** What the player takes for granted: pictures in the order they are seen, nothing to hear, and an end where he goes on by himself. */
     @Test
-    fun everyFilmCanGoRoundWithoutASeam() {
+    fun everyFilmEndsWhereHeTakesOver() {
         for (film in MoLevel.entries.map { it.film }) {
             val bytes = ApplicationProvider.getApplicationContext<Context>().resources.openRawResource(film.file).use { it.readBytes() }
             val track = ByteBuffer.wrap(bytes).box("moov").boxes().filter { it.first == "trak" }.single().second
@@ -100,10 +96,8 @@ class MoFilmTest {
             val aSecond = media.box("mdhd").apply { position(position() + 12) }.getInt()
             val (runs, count, step) = table.box("stts").apply { position(position() + 4) }.let { Triple(it.getInt(), it.getInt(), it.getInt()) }
             assertEquals("Its pictures do not follow each other evenly", 1, runs)
-            val alone = table.box("stss").apply { position(position() + 4) }.let { box -> List(box.getInt()) { (box.getInt() - 1) * step } }
 
-            assertTrue("No picture stands alone where the loop starts", (MoFilm.LoopFrom.toDouble(DurationUnit.SECONDS) * aSecond).toInt() in alone)
-            assertTrue("It ends before its loop", (count * step).toDouble() / aSecond > (MoFilm.LoopFrom + 1.seconds).toDouble(DurationUnit.SECONDS))
+            assertEquals(MoFilm.End.toDouble(DurationUnit.SECONDS), (count * step).toDouble() / aSecond, 0.001)
         }
     }
 

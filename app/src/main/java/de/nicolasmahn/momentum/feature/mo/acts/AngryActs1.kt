@@ -52,7 +52,6 @@ import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.elbow
 import de.nicolasmahn.momentum.feature.mo.feetMoved
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.hand
 import de.nicolasmahn.momentum.feature.mo.limb
@@ -617,9 +616,8 @@ private object OwnStormCloud : MoAct("angry_own_storm_cloud", MoOccasion.Angry) 
         val s = side(v)
         val at = sinceBolt(t)
         val charge = charge(at)
-        val now = pose(t, v, rig.body.kind)
         // The cloud hangs in the room, not on him, so it stays where it is while he jumps and trembles.
-        fun room(point: Offset) = now.fromWorld(point, rig.body)
+        fun room(point: Offset) = rig.still(point)
         val cloud = room(Offset(CENTRE + s * 118f + wave(t, 0.1f) * 1.5f, rig.body.top + 38f))
         val size = 29f * (0.85f + 0.25f * charge)
         val (top, underside) = v.of(listOf(MoPropGreyDark to MoPropCharcoal, MoPropSteel to MoPropNavy), salt = 3)

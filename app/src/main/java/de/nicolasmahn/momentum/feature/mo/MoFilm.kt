@@ -7,11 +7,13 @@ import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -40,91 +43,103 @@ import androidx.lifecycle.repeatOnLifecycle
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.ui.platformAnimationsEnabled
 import de.nicolasmahn.momentum.domain.mo.MoLevel
-import kotlin.time.Duration
+import de.nicolasmahn.momentum.domain.mo.MoState
+import de.nicolasmahn.momentum.feature.mo.acts.AtHisLevel
+import de.nicolasmahn.momentum.feature.mo.acts.MoScene
+import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
 /**
- * A moment that was filmed and is not drawn: Mo in the round, on the app's own plain ground. It tells its story once and then
- * goes round from [LoopFrom], where the file has to have a picture that needs none before it.
+ * The leap with which he takes a level: Mo in the round, on the app's own plain ground. It plays once, and [AtHisLevel] goes on
+ * from its last picture, drawn and alive.
  */
-internal data class MoFilm(
-    @param:RawRes val file: Int,
-    /** The first picture of its loop. */
-    @param:DrawableRes val loop: Int,
-    /** The whole moment in one picture: for a phone without animations, and for one that cannot play the film. */
-    @param:DrawableRes val still: Int,
-) {
-    /** What every film has in common: he begins as he stands on Home, and lands and comes round at the same moment. */
+internal data class MoFilm(@param:RawRes val file: Int) {
+    /** What every film has in common: he begins as he stands on Home, and lands at the same moment. */
     companion object {
         @get:DrawableRes
         val First = R.drawable.mo_level_first
 
         /** When he has the floor back, and what he brings lands beside him. */
         val Landing = 4.45.seconds
-        val LoopFrom = 6.1.seconds
-        const val AspectRatio = 816f / 1264f
+        val End = 6.1.seconds
+
+        /** Its size in pixels, how large he is in it at its end, and where the floor under him is. */
+        const val WIDTH = 816f
+        const val HEIGHT = 1264f
+        const val UNIT = 2.05f
+        const val FLOOR = 1062f
     }
 }
 
 /** The film of the moment this level is reached. The higher the level, the more fire burns on around him when he has landed. */
 internal val MoLevel.film: MoFilm
     get() = when (this) {
-        MoLevel.Spark -> MoFilm(R.raw.mo_level_spark, R.drawable.mo_level_spark_loop, R.drawable.mo_level_spark_still)
-        MoLevel.Flicker -> MoFilm(R.raw.mo_level_flicker, R.drawable.mo_level_flicker_loop, R.drawable.mo_level_flicker_still)
-        MoLevel.Ember -> MoFilm(R.raw.mo_level_ember, R.drawable.mo_level_ember_loop, R.drawable.mo_level_ember_still)
-        MoLevel.Flame -> MoFilm(R.raw.mo_level_flame, R.drawable.mo_level_flame_loop, R.drawable.mo_level_flame_still)
-        MoLevel.Fire -> MoFilm(R.raw.mo_level_fire, R.drawable.mo_level_fire_loop, R.drawable.mo_level_fire_still)
-        MoLevel.Blaze -> MoFilm(R.raw.mo_level_blaze, R.drawable.mo_level_blaze_loop, R.drawable.mo_level_blaze_still)
-        MoLevel.Inferno -> MoFilm(R.raw.mo_level_inferno, R.drawable.mo_level_inferno_loop, R.drawable.mo_level_inferno_still)
+        MoLevel.Spark -> MoFilm(R.raw.mo_level_spark)
+        MoLevel.Flicker -> MoFilm(R.raw.mo_level_flicker)
+        MoLevel.Ember -> MoFilm(R.raw.mo_level_ember)
+        MoLevel.Flame -> MoFilm(R.raw.mo_level_flame)
+        MoLevel.Fire -> MoFilm(R.raw.mo_level_fire)
+        MoLevel.Blaze -> MoFilm(R.raw.mo_level_blaze)
+        MoLevel.Inferno -> MoFilm(R.raw.mo_level_inferno)
     }
 
 /**
- * [film] as large as its place allows. While he has not [landed] it starts at its beginning, also when the app comes back from
- * the background; after that only its loop is left to show.
+ * He leaps to [level] and stands there from then on, as large as his place allows. While he has not [landed] the film starts at
+ * its beginning, also when the app comes back from the background; after that he simply stands there. So he does at once without
+ * animations, and on a phone that cannot play the film.
  */
 @Composable
-internal fun MoFilmed(film: MoFilm, landed: Boolean, onLanded: () -> Unit, modifier: Modifier = Modifier) {
-    var unplayable by remember(film) { mutableStateOf(false) }
-    val plays = platformAnimationsEnabled() && !unplayable
-    LaunchedEffect(plays) { if (!plays) onLanded() }
-    var running by remember(film) { mutableStateOf(false) }
+internal fun MoFilmed(level: MoLevel, landed: Boolean, onLanded: () -> Unit, modifier: Modifier = Modifier) {
+    val animated = platformAnimationsEnabled()
+    var leaps by remember(level) { mutableStateOf(!landed) }
+    if (!animated) leaps = false
+    LaunchedEffect(leaps) { if (!leaps) onLanded() }
+    var running by remember(level) { mutableStateOf(false) }
+    // He comes in over his picture before that goes, or his body would dim for a moment. Both share this time, one after the other.
+    val handedOver = remember(level) { Animatable(if (leaps) 0f else 1f) }
+    LaunchedEffect(leaps, running) { if (!leaps) if (running) handedOver.animateTo(1f, tween(HandOverMillis, easing = LinearEasing)) else handedOver.snapTo(1f) }
+    val shows by remember(handedOver) { derivedStateOf { handedOver.value < 1f } }
     val ground = MaterialTheme.colorScheme.background
     Box(modifier, contentAlignment = Alignment.BottomCenter) {
-        Box(Modifier.aspectRatio(MoFilm.AspectRatio).drawWithContent { drawContent(); edgesInto(ground) }) {
-            if (plays) {
-                FilmScreen(
-                    film = film,
-                    landed = landed,
-                    onRunning = { running = it },
-                    onLanded = onLanded,
-                    onUnplayable = { unplayable = true },
-                )
-            }
-            // A screen without a film on it is empty or black, so a picture stands in front of it whenever none runs. Nobody sees the film begin.
-            val showing = plays && running
-            val picture = remember(film, showing) { Animatable(1f) }
-            LaunchedEffect(picture) { if (showing) picture.animateTo(0f, tween(HandOverMillis)) }
-            val stands by remember(picture) { derivedStateOf { picture.value > 0f } }
-            if (stands) {
-                val shown = when {
-                    !plays -> film.still
-                    landed -> film.loop
-                    else -> MoFilm.First
+        Box(Modifier.aspectRatio(MoFilm.WIDTH / MoFilm.HEIGHT)) {
+            if (shows) Box(Modifier.fillMaxSize().drawWithContent { drawContent(); edgesInto(ground); drawRect(ground, alpha = secondHalf(handedOver.value)) }) {
+                FilmScreen(level.film, landed, onRunning = { running = it }, onLanded = onLanded, onOver = { leaps = false })
+                // A screen without a film on it is empty or black, so a picture stands in front of it until one runs. Nobody sees the film begin.
+                val picture = remember { Animatable(1f) }
+                LaunchedEffect(running) { if (running) picture.animateTo(0f, tween(HandOverMillis)) }
+                val stands by remember { derivedStateOf { picture.value > 0f } }
+                if (stands) {
+                    Image(
+                        painter = painterResource(MoFilm.First),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = picture.value }.testTag("mo_film_waits"),
+                    )
                 }
-                Image(
-                    painter = painterResource(shown),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = picture.value }.testTag(if (plays) "mo_film_waits" else "mo_film_still"),
-                )
+            }
+            if (!leaps) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = firstHalf(handedOver.value) }.testTag("mo_at_his_level"), contentAlignment = AsInTheFilm) {
+                    Mo(remember(level) { MoLook(MoState.Blazing, scene = MoScene(AtHisLevel(level), MoVariant.Plain)) }, Modifier.fillMaxWidth(BOX_WIDTH * MoFilm.UNIT / MoFilm.WIDTH))
+                }
             }
         }
     }
 }
 
-/** Where the film runs. It rests while the app is out of sight. */
+private fun firstHalf(share: Float) = (2f * share).coerceAtMost(1f)
+
+private fun secondHalf(share: Float) = (2f * share - 1f).coerceAtLeast(0f)
+
+/** Puts his box where he stands on the floor of the film. */
+private val AsInTheFilm = run {
+    val height = BOX_HEIGHT * MoFilm.UNIT
+    val top = MoFilm.FLOOR + FLOOR_MARGIN * MoFilm.UNIT - height
+    BiasAlignment(horizontalBias = 0f, verticalBias = 2f * top / (MoFilm.HEIGHT - height) - 1f)
+}
+
+/** Where the film runs, until it is [onOver] or cannot be played. It rests while the app is out of sight, and one in which he has [landed] by then is over. */
 @Composable
-private fun FilmScreen(film: MoFilm, landed: Boolean, onRunning: (Boolean) -> Unit, onLanded: () -> Unit, onUnplayable: () -> Unit) {
+private fun FilmScreen(film: MoFilm, landed: Boolean, onRunning: (Boolean) -> Unit, onLanded: () -> Unit, onOver: () -> Unit) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val hasLanded by rememberUpdatedState(landed)
@@ -136,21 +151,26 @@ private fun FilmScreen(film: MoFilm, landed: Boolean, onRunning: (Boolean) -> Un
             // It comes with the first drawing. A window drawn without the graphics chip never gets one.
             return@LaunchedEffect lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 delay(ScreenPatience)
-                onUnplayable()
+                onOver()
             }
         }
         val surface = Surface(texture)
         try {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                try {
-                    film.play(context, surface, from = if (hasLanded) MoFilm.LoopFrom else Duration.ZERO) { shown ->
-                        onRunning(true)
-                        if (shown >= MoFilm.Landing && !hasLanded) onLanded()
+                if (!hasLanded) {
+                    var isOver = false
+                    try {
+                        film.play(context, surface) { shown ->
+                            onRunning(true)
+                            if (shown >= MoFilm.Landing && !hasLanded) onLanded()
+                        }
+                        isOver = true
+                    } finally {
+                        // What it showed last stays on the screen for him to take over from. A film that was cut short begins again.
+                        if (!isOver) onRunning(false)
                     }
-                    onUnplayable()
-                } finally {
-                    onRunning(false)
                 }
+                onOver()
             }
         } finally {
             surface.release()
@@ -196,7 +216,7 @@ private fun DrawScope.edgesInto(ground: Color) {
     drawRect(Brush.horizontalGradient(listOf(clear, ground), startX = right.x, endX = size.width), right, down)
 }
 
-private const val HandOverMillis = 150
+private const val HandOverMillis = 260
 private val ScreenPatience = 3.seconds
 
 /** The share of a film's width that is nothing but ground on every side. */

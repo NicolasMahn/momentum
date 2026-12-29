@@ -52,7 +52,6 @@ import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -231,7 +230,7 @@ private object WalkingTheRock : MoAct("dumb_walking_the_rock", MoOccasion.Dumb, 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val colour = v.of(listOf(MoPropRed, MoPropSky, MoPropPink, MoPropGreen), salt = 2)
         val hand = if (side(v) > 0f) rig.rightHand else rig.leftHand
-        val end = pose(t, v, rig.body.kind).fromWorld(clip(t, v), rig.body)
+        val end = rig.still(clip(t, v))
         val slack = 1f - tug(seconds(t, v))
         val sag = Offset(side(v) * (20f + 3f * wave(t, 1.7f)) * slack, (16f + 3f * wave(t + 0.4f, 1.7f)) * slack)
         curve(hand, (hand + end) / 2f + sag, end, colour, 4.5f)

@@ -202,7 +202,7 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
     // Inside the ice nothing moves: he is drawn at rest and only the ice glints.
     val time = if (look.frozen) 0f else seconds
     val alive = life?.takeIf { !look.frozen }
-    val pose = look.poseAt(time)?.let { it.copy(shake = it.shake + shiver) }?.let { alive?.felt(it) ?: it }
+    val pose = look.poseAt(time)?.let { it.copy(shake = it.shake + shiver) }?.let { alive?.felt(it, MoBodies.of(look.state.bodyKind())) ?: it }
     val temper = look.temperAt(time).let { alive?.felt(it) ?: it }
     // What cannot give way is only shaken by a knock.
     val knock = if (pose == null || look.frozen) life?.knock ?: 0f else 0f
@@ -229,13 +229,13 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
                 right = CENTRE + BOX_WIDTH / 2f / scale,
                 bottom = FEET + FLOOR_MARGIN / scale,
             )
+            withTransform({ translate(0f, -rise) }) { life?.run { flamesOff(pose?.palette ?: MoPalettes.Warm) } }
             if (scene != null) belowThePictureTop(picture.top) { with(scene.act) { world(seconds, scene.variant, picture) } }
             // Behind him, for his flames reach as far as they do.
             if (scene != null && look.state == MoState.Blazing && scene.act.sparkles && !look.frozen) blazingSparkles(seconds)
             // A hop or a leap takes him off the floor with whatever he holds. The world he stands
             // in stays where it is: a scale he has jumped off does not come up under his feet.
             withTransform({ translate(knock, -rise) }) {
-                life?.run { flamesOff(pose?.palette ?: MoPalettes.Warm) }
                 when {
                     pose == null -> drawHusk(time, ground, life?.heat ?: 0f)
                     scene == null -> drawPlain(look, pose, temper, time, alive)
@@ -279,7 +279,7 @@ internal fun designPoint(state: MoState, box: Offset): Offset {
 
 internal const val BOX_WIDTH = 320f
 internal const val BOX_HEIGHT = 432f
-private const val FLOOR_MARGIN = 6f
+internal const val FLOOR_MARGIN = 6f
 internal const val CENTRE = 115f
 internal const val FEET = 425f
 private const val BLAZING_BODY = 343f

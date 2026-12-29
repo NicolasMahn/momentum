@@ -439,6 +439,8 @@ internal class MoRig(
     /** The way he is turned and how far his face is tipped, as in [MoPose.facing] and [MoPose.nod]. */
     val facing: Float = 0f,
     val nod: Float = 0f,
+    /** How he holds himself in this very frame, which is not all his act's doing: somebody may have tapped him. */
+    private val pose: MoPose,
 ) {
     val leftHand = hand(body, leftArm, side = -1f, facing)
     val rightHand = hand(body, rightArm, side = 1f, facing)
@@ -462,6 +464,9 @@ internal class MoRig(
      * [point] is where it lies on a Mo who looks at the viewer, and it reaches [half] of its width to each side.
      */
     fun seen(point: Offset, half: Float = 6f): MoSpot = body.seen(point, half, facing, nod)
+
+    /** Where a [point] of the still world lies in here: the hook a thread hangs from, the floor under what he holds. It stays there whatever he does. */
+    fun still(point: Offset): Offset = pose.fromWorld(point, body)
 }
 
 /**
@@ -551,6 +556,7 @@ internal fun DrawScope.drawPosed(
                 lift = lift,
                 facing = pose.facing,
                 nod = pose.nod,
+                pose = pose,
             ),
         )
     }

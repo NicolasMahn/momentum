@@ -131,15 +131,15 @@ private fun strongMood(pose: MoPose, occasion: MoOccasion?): MoTemper? = when {
     else -> null
 }
 
-/** Whether he sleeps in an act for this [occasion]. */
-internal fun MoPose.isAsleep(occasion: MoOccasion?): Boolean = occasion in Nights && bothEyes { it.isAsleep }
+/** Whether he sleeps in an act for this [occasion], if only with one eye. */
+internal fun MoPose.isHalfAsleep(occasion: MoOccasion?): Boolean = occasion in Nights && (leftEye.isAsleep || rightEye.isAsleep)
 
 /** Whether he is cross, or worse. */
 internal val MoPose.isAngry: Boolean get() = palette == MoPalettes.Rage || brows.kind == MoBrowKind.Glaring || brows.kind == MoBrowKind.Angry
 
 private inline fun MoPose.bothEyes(are: (MoEye) -> Boolean): Boolean = are(leftEye) && are(rightEye)
 
-private val MoEye.isAsleep get() = shape == MoEyeShape.Shut || shape == MoEyeShape.Round && open < 0.15f
+internal val MoEye.isAsleep get() = shape == MoEyeShape.Shut || shape == MoEyeShape.Round && open < 0.15f
 private val MoEye.isStartled get() = shape == MoEyeShape.Round && iris < 0.58f
 private val MoEye.isBeaming get() = shape == MoEyeShape.Happy || shape == MoEyeShape.Star || shape == MoEyeShape.Heart
 private val MoMouth.isDown get() = this is MoMouth.Frown || this == MoMouth.Wavy || this == MoMouth.Pout

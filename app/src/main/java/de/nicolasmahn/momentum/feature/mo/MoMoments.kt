@@ -199,7 +199,7 @@ private fun BoxScope.FilmedLeap(level: MoLevel) {
     LaunchedEffect(landed) {
         if (landed) progress.animateTo(1f, tween((LeapMillis * (1f - MedalComes)).toInt(), easing = LinearEasing))
     }
-    MoFilmed(level.film, landed, onLanded = { landed = true }, Modifier.matchParentSize())
+    MoFilmed(level, landed, onLanded = { landed = true }, Modifier.matchParentSize())
     Medal(
         days = level.days,
         modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 8.dp).landing { progress.value },

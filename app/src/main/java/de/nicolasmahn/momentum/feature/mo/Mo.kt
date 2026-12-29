@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -63,12 +64,16 @@ private fun Modifier.tapped(onTap: (Offset) -> Boolean): Modifier {
     val tap by rememberUpdatedState(onTap)
     return pointerInput(Unit) {
         awaitEachGesture {
-            // As the finger comes down: a button waits for it to be lifted, and he starts at once.
             val finger = awaitFirstDown()
-            if (tap(finger.position / (size.height / BOX_HEIGHT))) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            // A finger that sets out to scroll is not meant for him. One that rests on him he feels without waiting for it to be lifted.
+            val scrolls = withTimeoutOrNull(RESTS_MILLIS) { waitForUpOrCancellation() == null } ?: false
+            if (!scrolls && tap(finger.position / (size.height / BOX_HEIGHT))) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
         }
     }
 }
+
+/** A finger that has not moved for so long is no longer about to scroll. */
+private const val RESTS_MILLIS = 100L
 
 /** Has [life] feel a tap at [at] in his box, [t] seconds into what he does, and says whether it met him and not the air beside him. */
 internal fun MoLook.tapped(life: MoLife, at: Offset, t: Float): Boolean {

@@ -59,7 +59,6 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -789,7 +788,6 @@ private object HisOwnFireworks : MoAct("proud_his_own_fireworks", MoOccasion.Pro
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val pose = pose(t, v, rig.body.kind)
         val u = cycle(t, LAUNCH, offset = 0.5f)
         sparkle(rig.tip + Offset(0f, -4f), 14f * bump(u, 0.19f, 0.32f), 1f, MoPropWhite)
 
@@ -797,7 +795,7 @@ private object HisOwnFireworks : MoAct("proud_his_own_fireworks", MoOccasion.Pro
             val q = timeline(t, v, corner)
             if (q >= CLIMB) continue
             // The burst hangs in the world and he does not, so its corner is taken back into his space.
-            val target = pose.fromWorld(centre, rig.body)
+            val target = rig.still(centre)
             val from = rig.tip + Offset(0f, -8f)
             fun onPath(e: Float) = mix(from, target, ease(e)) + Offset(0f, -26f * sin(e * PI.toFloat()))
             val e = q / CLIMB

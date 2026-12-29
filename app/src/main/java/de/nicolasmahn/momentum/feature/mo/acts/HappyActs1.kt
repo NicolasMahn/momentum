@@ -316,12 +316,11 @@ private object OwnFireworks : MoAct("happy_own_fireworks", MoOccasion.Happy, int
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val c = launch(t)
         if (c < 0.03f || c >= 0.3f) return
-        val pose = pose(t, v, rig.body.kind)
         val corner = corner(t, v)
         // Up off the tip in a high lob, and over into the corner, which is no higher than he is when he is tall.
         val from = rig.tip + Offset(-4f, -10f)
-        val over = pose.fromWorld(Offset(CENTRE + corner * 30f, -20f), rig.body)
-        val to = pose.fromWorld(burst(corner), rig.body)
+        val over = rig.still(Offset(CENTRE + corner * 30f, -20f))
+        val to = rig.still(burst(corner))
         fun at(progress: Float): Offset {
             val p = progress.coerceIn(0f, 1f)
             return mix(mix(from, over, p), mix(over, to, p), p)
