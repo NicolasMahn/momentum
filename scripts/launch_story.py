@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""The launch video as a story: somebody starts up an endless staircase, every step lights a flame, and one flame is Mo.
+"""Film the climb and the spark, in portrait and landscape.
 
-    ANDROID_HOME=~/Android/Sdk ./gradlew :app:testDebugUnitTest --rerun --tests '*LaunchFilmTest.waking' \
-        -Pmo.acts.out=<dir> -Pmo.acts.step=3 -Pmo.acts.font=1
-    uv run --python 3.12 --with skia-python --with numpy --with imageio-ffmpeg scripts/launch_story.py <dir> <out>
+    ANDROID_HOME=~/Android/Sdk ./gradlew :app:testDebugUnitTest --rerun --tests '*LaunchStoryTest*' -Pmo.acts.out=<art>
+    uv run --python 3.12 --with skia-python --with numpy --with imageio-ffmpeg scripts/launch_story.py <art> <out>
 
-Mo is drawn by the app's own code. The stairs, the walker and the small flames are drawn here, in a
-scene of its own measured in metres: x runs up the stairs, y is up and z is across them. A frame
-depends on its time alone, so frames are drawn in any order and side by side.
+The app renders both the small fires and Mo. All other motion is evaluated at the frame's time
+so the same edit can be scrubbed with --at, drafted at --size 0.4, or rendered in parallel.
 """
 
 import argparse
@@ -15,6 +13,7 @@ import math
 import random
 import subprocess
 from functools import lru_cache
+from math import cos, pi, sin
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -22,470 +21,517 @@ import imageio_ffmpeg
 import numpy as np
 import skia
 
+from launch_walk import (
+    LANDINGS,
+    RISE,
+    TREAD,
+    check_stride,
+    figure,
+    horizontal,
+    mix,
+    pelvis,
+    point,
+    progress,
+    smooth,
+    tread_bounds,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
-FPS = 30
-LENGTH = 25.5
+FPS, LENGTH = 30, 15
+LIFT, APPEAR, WAVE, MARK = 6.62, 8.4, 9.18, 12.0
+CLIMB_END = 8.5
 
-# The app's own values: GeneratedPalette.kt and MoPalette.kt.
-GROUND = (13, 24, 30)
-ON_SURFACE, ON_VARIANT = (236, 243, 248), (172, 186, 195)
-FLAME = [(253, 71, 17), (254, 124, 28), (247, 196, 1), (255, 240, 122)]
-FIRELIGHT = (255, 128, 44)
-
-RISE, TREAD, HALF = 0.24, 0.36, 1.15
-FLAME_TALL, FLAME_OUT = 0.34, 0.62
-
-# When a foot comes down on each stair. Every step comes a little sooner than the one before.
-STEPS = [6.3, 7.3, 8.15, 8.9, 9.55, 10.15, 10.7, 11.2]
-while STEPS[-1] < LENGTH + 2:
-    STEPS.append(STEPS[-1] + 0.46)
-
-# The flame the camera flies to, and when: it leaves the walker, and Mo's own pictures take over in the blur.
-CHOSEN = 6
-FLIES, ARRIVES, WAKES = 12.3, 15.6, 14.9
-# While he waves you along, the stairs he means come into the picture.
-PARTS = (20.8, 23.6)
-
-# What is said: words, from, to, size, and how far down the picture (upright, wide).
-WORDS = [
-    ("Some days, small habits\ntake convincing.", 0.8, 5.0, 66, (0.17, 0.2)),
-    ("It still makes sense\nto start walking.", 6.9, 11.0, 66, (0.17, 0.2)),
-    ("Mo lives on your\nAndroid home screen.", 16.7, 19.0, 66, (0.74, 0.46)),
-    ("He burns hot when\nyou keep routines.", 19.0, 21.4, 66, (0.74, 0.46)),
-    ("Move one step forward.", 21.6, 99, 66, (0.74, 0.46)),
-    ("Momentum", 22.5, 99, 128, (0.82, 0.6)),
-]
+# Momentum's launcher ground, type and fire. The rest of the palette is the sky at first light.
+GROUND, PAPER = (13, 24, 30), (248, 249, 242)
+FIRE, AMBER, HONEY, STAR = (253, 71, 17), (254, 124, 28), (255, 195, 91), (255, 246, 187)
+NIGHT, BLUE, HAZE = (9, 20, 35), (14, 43, 69), (104, 170, 190)
+DAWN, CLOUD, DEEP = (255, 171, 106), (94, 157, 181), (6, 21, 33)
+FROST, GLINT = (181, 220, 227), (255, 238, 209)
+CLOTHES = {"far": (21, 49, 66), "ink": (6, 17, 29), "cloth": (12, 32, 49), "collar": (28, 62, 80), "sole": (47, 74, 88)}
 
 
-def ease(x):
-    x = min(max(x, 0.0), 1.0)
-    return x * x * x * (x * (6 * x - 15) + 10)
+def tint(a, b, strength):
+    return tuple(round(mix(x, y, strength)) for x, y in zip(a, b))
 
 
-def ramp(t, start, end):
-    return ease((t - start) / (end - start))
+def rgba(rgb, alpha=1):
+    return skia.Color(*rgb, round(255 * min(1, max(0, alpha))))
 
 
-def mix(a, b, k):
-    return a + (b - a) * k
+def paint(rgb, alpha=1, **kwargs):
+    return skia.Paint(Color=rgba(rgb, alpha), AntiAlias=True, **kwargs)
 
 
-def colour(rgb, alpha=1.0):
-    return skia.Color4f(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, alpha)
+def gradient(start, end, stops):
+    return skia.Paint(
+        Shader=skia.GradientShader.MakeLinear(
+            [tuple(start), tuple(end)], [rgba(*s[1:]) for s in stops], [s[0] for s in stops]
+        ),
+        AntiAlias=True,
+        Dither=True,
+    )
 
 
-def paint(rgb, alpha=1.0, **more):
-    return skia.Paint(Color4f=colour(rgb, alpha), AntiAlias=True, **more)
-
-
-def radial(centre, radius, rgb, stops, plus=False):
-    """Light of one colour that fades outward. [stops] are (place, strength) pairs."""
-    shader = skia.GradientShader.MakeRadial(
-        skia.Point(*map(float, centre)), max(float(radius), 1e-3),
-        [skia.Color(*rgb, int(255 * min(1, max(0, a)))) for _, a in stops], [p for p, _ in stops])
-    p = skia.Paint(Shader=shader, AntiAlias=True, Dither=True)
-    if plus:
+def glow(c, x, y, rx, ry, rgb, alpha, *, add=True):
+    """Elliptical soft light, with zero slope where it meets the sky."""
+    if alpha < 0.002 or rx < 0.01 or ry < 0.01:
+        return
+    c.save()
+    c.translate(x, y)
+    c.scale(rx, ry)
+    stops = [0, 0.14, 0.3, 0.5, 0.7, 0.85, 1]
+    colours = [rgba(rgb, alpha * (1 - u * u) ** 3) for u in stops]
+    p = skia.Paint(Shader=skia.GradientShader.MakeRadial((0, 0), 1, colours, stops), Dither=True)
+    if add:
         p.setBlendMode(skia.BlendMode.kPlus)
-    return p
+    c.drawCircle(0, 0, 1, p)
+    c.restore()
 
 
-# Light on a surface at a height from the flame, as it falls off with the distance along it.
-POOL = [(r, (1 / (1 + (r * 5) ** 2) ** 1.5 - 0.0075 * r)) for r in (0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.55, 0.75)] + [(1.0, 0.0)]
-HALO = [(r, (1 - r) ** 3) for r in (0, 0.1, 0.2, 0.35, 0.5, 0.7, 0.85, 1.0)]
+def glint(c, x, y, radius, rgb, strength):
+    if strength <= 0 or radius <= 0:
+        return
+    star = skia.Path().moveTo(x, y - radius)
+    for dx, dy in [(0.8, 0), (0, 1), (-0.8, 0), (0, -1)]:
+        star.quadTo(x, y, x + dx * radius, y + dy * radius)
+    c.drawPath(star, paint(rgb, strength))
 
 
-# ---- the walker
-
-def climbed(t):
-    """How many stairs are behind the walker, without a jerk at any step."""
-    times = [STEPS[0] - 1.0] + STEPS
-    if t <= times[0]:
-        return 0.0
-    i = max(k for k, at in enumerate(times) if at <= t)
-    i = min(i, len(times) - 2)
-    span = times[i + 1] - times[i]
-    k = (t - times[i]) / span
-    before = span if i == 0 else times[i] - times[i - 1]
-    after = times[i + 2] - times[i + 1] if i + 2 < len(times) else span
-    a = 0.0 if i == 0 else 2 * span / (span + before)
-    b = 2 * span / (span + after)
-    return i + (k**3 - 2 * k**2 + k) * a + (3 * k**2 - 2 * k**3) + (k**3 - k**2) * b
-
-
-def knee(hip, ankle, thigh=0.45, shin=0.45):
-    d = ankle - hip
-    far = min(np.linalg.norm(d), thigh + shin - 1e-4)
-    along = d / np.linalg.norm(d)
-    reach = (thigh**2 - shin**2 + far**2) / (2 * far)
-    out = math.sqrt(max(thigh**2 - reach**2, 0))
-    forward = np.array([-along[1], along[0], 0.0])
-    if forward[0] < 0:
-        forward = -forward
-    return hip + along * reach + forward * out
+def ridge(seed, amplitude, sharpness):
+    """A fixed skyline. Nearer ridges move faster as the camera follows the climber."""
+    rng = random.Random(seed)
+    values = np.array([0, 0.22, -0.5, 0.4, 0.8, 0.55, -0.6, -0.2, 0.25]) * amplitude
+    for _ in range(7):
+        detail = np.empty(2 * len(values) - 1)
+        detail[::2] = values
+        detail[1::2] = (values[:-1] + values[1:]) / 2 + [rng.uniform(-1, 1) * amplitude * 0.6 for _ in values[1:]]
+        values = detail
+        amplitude *= sharpness
+    path = skia.Path()
+    path.moveTo(-750, 1800)
+    for x, value in zip(np.linspace(-750, 2650, len(values)), values):
+        path.lineTo(x, value)
+    return path.lineTo(2650, 1800).close()
 
 
-def foot(side, t):
-    """Where an ankle is and how far its toes point down. The right foot takes the first stair, and each foot every second one."""
-    steps = list(range(1 if side > 0 else 2, len(STEPS) + 1, 2))
-    at, lift, pitch = 0.0, 0.0, 0.0
-    for n in steps:
-        lands = STEPS[n - 1]
-        leaves = lands - (0.85 if n == 1 else 0.86 * (lands - STEPS[n - 2]))
-        if t >= lands:
-            at = n
-            continue
-        if t > leaves:
-            k = (t - leaves) / (lands - leaves)
-            was = max(n - 2, 0)
-            # Up first and then forward, so the toes clear the edge.
-            forward, up = ease(k**1.25), ease(min(k * 1.45, 1))
-            return at * 0 + mix(was, n, forward), mix(was, n, up) * RISE + 0.07 + 0.09 * math.sin(math.pi * k), 0.55 * math.sin(math.pi * k) * (1 - k)
-        break
-    # Before the first real step the foot comes up once, and goes back down.
-    if side > 0 and t < STEPS[0] - 0.9:
-        lift = 0.17 * ramp(t, 2.7, 3.35) * (1 - ramp(t, 3.75, 4.4))
-        pitch = lift * 1.6
-    return at, at * RISE + 0.07 + lift, pitch
+def cloud(seed, width, tall):
+    """Fine, wind-stretched trails with scalloped crests."""
+    rng = random.Random(seed)
+    path = skia.Path().moveTo(-width / 2, 0)
+    x, y = -width / 2, 0
+    while x < width / 2:
+        right = min(width / 2, x + rng.uniform(0.06, 0.21) * width)
+        top = -tall * sin(pi * ((right + width / 2) / width)) ** 2 * rng.uniform(0.25, 1)
+        path.cubicTo(x + (right - x) * 0.2, y * 1.15, mix(x, right, 0.6), top * 1.6, right, top)
+        x, y = right, top
+    return path.quadTo(width * 0.1, tall * 0.14, -width / 2, 0).close()
 
 
-def walker(t):
-    """The body as round-ended limbs: (from, to, radius at each) in metres."""
-    u = climbed(t)
-    going = ramp(t, STEPS[0] - 0.9, STEPS[0] + 0.8)
-    breath = math.sin(t * 1.9) * 0.006 * (1 - going)
-    phase = u * math.pi
-    sway = 0.022 * math.sin(phase) * going
-    settle = 0.01 * going * math.cos(2 * phase)
-    droop = 1 - 0.75 * ramp(t, STEPS[0] - 1.6, STEPS[0] + 2.0)
-    hip = np.array([(0.38 + u - 0.47 * going) * TREAD, (u - 0.86 * min(u, 1)) * RISE + 0.945 - 0.02 * going + breath * 0.5 + settle, sway])
-    lean = mix(0.05, 0.2, going) + 0.06 * droop
-    spine = np.array([math.sin(lean), math.cos(lean), 0])
-    chest = hip + spine * 0.47 + np.array([0.0, breath, 0])
-    neck = chest + np.array([math.sin(lean + 0.35 * droop), math.cos(lean + 0.35 * droop), 0]) * 0.13
-    nods = lean * 0.4 + 0.62 * droop
-    head = neck + np.array([math.sin(nods), math.cos(nods), 0]) * 0.125
-    limbs = []
-    twist = 0.045 * math.cos(phase) * going
+class Sky:
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+        rng = random.Random(26)
+        self.stars = [
+            (rng.uniform(-40, w + 40), rng.random() * h, rng.uniform(0.4, 1.85), rng.random() * 6) for _ in range(186)
+        ]
+        self.hills = [ridge(seed, height, 0.54) for seed, height in [(76, 80), (27, 128), (3, 156), (20, 230)]]
+        self.clouds = [
+            (
+                cloud(i, rng.uniform(190, 670), rng.uniform(9, 41)),
+                rng.uniform(-150, w + 150),
+                rng.uniform(-246, 76),
+                rng.random(),
+            )
+            for i in range(18)
+        ]
+
+    def draw(self, c, t):
+        w, h = self.w, self.h
+        distance = progress(t) * TREAD
+        # The horizon falls as the climber gains height. The sky behind Mo is left uninterrupted.
+        horizon = h * (0.697 if w < h else 0.726) + distance * 0.31 + h * smooth(t, 7.3, 9.25)
+        warmth = smooth(t, 2.8, 6.65)
+        dusk = smooth(t, 7.65, 9.48)
+        sun = w * (0.65 if w < h else 0.73) - distance * 0.12
+        c.clear(rgba(GROUND))
+        c.drawPaint(
+            gradient(
+                (0, 0),
+                (0, horizon),
+                [
+                    (0, NIGHT),
+                    (0.29, BLUE),
+                    (0.57, (34, 79, 111)),
+                    (0.83, HAZE),
+                    (1, tint((167, 202, 205), DAWN, 0.83 * warmth)),
+                ],
+            )
+        )
+        glow(c, w * 0.42, horizon * 0.43, w * 0.84, horizon * 0.56, (26, 104, 121), 0.31)
+        glow(c, sun, horizon * 0.88, 1230, 605, GLINT, 0.39 + 0.25 * warmth, add=False)
+        glow(c, sun + 41, horizon * 0.94, 810, 216, DAWN, 0.66 * warmth, add=False)
+        # A low dawn spreads as the climb gathers speed.
+        glow(c, sun, horizon * 0.95, 750, 281, AMBER, 0.34 * warmth, add=False)
+        glow(c, sun, horizon * 0.948, 366, 170, GLINT, 0.66 * warmth, add=False)
+        c.drawCircle(sun, horizon * 0.948, 61, paint(GLINT, 0.86 * warmth))
+        for path, x, y, depth in self.clouds:
+            c.save()
+            c.translate(x - (distance * 0.32 + t * 7) * depth, horizon + y * (1.3 if w < h else 1))
+            c.drawPath(path, paint(tint(CLOUD, GLINT, 0.53 + 0.47 * warmth), 0.12 + 0.25 * depth))
+            c.restore()
+        for i, (path, ink) in enumerate(zip(self.hills, [(55, 116, 144), (28, 79, 109), (13, 51, 79), DEEP])):
+            c.save()
+            y = horizon + 34 + i * (81 if w < h else 58)
+            c.translate((w - 1920) * 0.33 - distance * (0.18 + i * 0.19), y + distance * i * 0.04)
+            c.drawPath(path, gradient((0, -160), (0, 170), [(0, ink), (1, tint(ink, NIGHT, 0.64))]))
+            c.restore()
+        c.drawPaint(gradient((0, horizon - 90), (0, horizon + 420), [(0, GROUND, 0), (0.5, DEEP, 0.43), (1, GROUND)]))
+        c.drawColor(rgba(GROUND, dusk))
+        for i, (x, y, radius, phase) in enumerate(self.stars):
+            x -= 0.09 * distance
+            y += 0.07 * distance
+            strength = (1 - smooth(y, 0.27 * h, 0.63 * h)) * (0.5 + 0.3 * sin(phase + t * 1.4))
+            strength *= 1 - 0.7 * dusk
+            if i % 12 == 0:
+                glint(c, x, y, radius * 4.5, FROST, strength)
+            elif strength > 0.02:
+                c.drawCircle(x, y, radius, paint(FROST, strength))
+
+
+def framing(t, w, h):
+    """Stay in profile. The wider view reveals the path, then holds while the spark crosses it."""
+    open_up = smooth(t, 3.84, 7.22)
+    if w < h:
+        x = w * mix(0.30, 0.54, open_up)
+        y = h * mix(0.76, 0.576, open_up)
+        scale = mix(4.0, 1.31, open_up)
+    else:
+        x = w * mix(0.54, 0.58, open_up)
+        y = h * mix(0.81, 0.543, open_up)
+        scale = mix(3.48, 1.53, open_up)
+    # Let the climber get a little ahead of us as the spark overtakes him.
+    follow = progress(t - 0.155 * smooth(t, 2.45, 4.12))
+    # Round off the start of the upward pan over the first weight transfer.
+    rise = max(0, follow - 1.18) + 0.18 * min(1.0, max(0, (follow - 0.82) / 0.36)) ** 2
+    return x - horizontal(follow) * scale, y + rise * RISE * scale, scale
+
+
+@lru_cache(maxsize=128)
+def load_image(folder, sequence, frame):
+    return skia.Image.open(str(folder / sequence / f"{frame:04d}.png"))
+
+
+def draw_image(c, image, x, y, side, alpha=1):
+    region = skia.Rect.MakeXYWH(x - side / 2, y - side / 2, side, side)
+    c.drawImageRect(image, region, skia.SamplingOptions(skia.CubicResampler.Mitchell()), skia.Paint(Alphaf=alpha))
+
+
+def tread(c, art, n, t, u):
+    bounds = tread_bounds(n)
+    x, y = n * TREAD + 4, bounds.top()
+    age = t - LANDINGS[n] if 0 < n < len(LANDINGS) else -1
+    heat = smooth(age, 0, 0.125)
+    strike = heat * (1 - smooth(age, 0.14, 0.49))
+    strength = 1 - 0.50 * smooth(n - u, 4, 15)
+    # A tread has only its top edge. The sky shows between every two footfalls.
+    glow(c, bounds.centerX(), bounds.centerY(), bounds.width(), 7, NIGHT, 0.18 * (1 - heat), add=False)
+    glow(c, x, y, 34, 8, HONEY, 0.38 * heat + 0.32 * strike)
+    c.drawRoundRect(bounds, 1.38, 1.38, paint(tint((209, 239, 244), STAR, heat), strength))
+    if age < 0:
+        return
+    # The light appears on contact. It can be seen as a whole flame once the boot has lifted.
+    fire_x = x - 13 * (1 - smooth(u - n, 1.15, 1.72))
+    size = 0.32 * heat + 0.68 * smooth(u - n, 0.94, 1.41)
+    tall = (21 + 1.35 * sin(6 * t + n)) * size
+    glow(c, fire_x, y - 5, 46, 37, AMBER, heat * (0.35 + strike * 0.4))
+    if tall > 0.1:
+        image = load_image(art, "fire", round(age * FPS))
+        draw_image(c, image, fire_x, y - tall * 0.5, tall * 480 / 312)
+    if age < 0.86:
+        rng = random.Random(n * 235)
+        for _ in range(13):
+            vx, vy = rng.uniform(-45, 37), rng.uniform(21, 86)
+            life, size = rng.uniform(0.34, 0.86), rng.uniform(0.52, 1.28)
+            if age < life:
+                k = age / life
+                px, py = fire_x + vx * age, y - vy * age + 24 * age * age
+                r = (1 - k) * size
+                c.drawCircle(px, py, r, paint(tint(STAR, AMBER, k)))
+
+
+def climber(c, t):
+    parts = list(figure(t))
+    hip = pelvis(t, progress(t))
+    warm = smooth(t, LANDINGS[1], LANDINGS[1] + 0.25)
+    edge = gradient(
+        hip - point(0, 90),
+        hip + point(0, 91),
+        [(0, FROST), (0.52, tint(CLOUD, HONEY, 0.5 * warm)), (1, tint(CLOUD, HONEY, warm))],
+    )
+    c.save()
+    c.translate(0.83, -0.65 + 1.31 * warm)
+    for path, _ in parts:
+        c.drawPath(path, edge)
+    c.restore()
+    for path, part in parts:
+        ink = CLOTHES[part]
+        shade = tint(ink, AMBER, warm * (0.37 if part == "sole" else 0.075))
+        if part == "collar":
+            ink = shade = tint(ink, AMBER, warm * 0.8)
+        c.drawPath(path, gradient(hip + point(0, 37), hip + point(0, 94), [(0, ink), (1, shade)]))
+
+
+def ascent(c, art, t, w, h):
+    u = progress(t)
+    x, y, scale = framing(t, w, h)
+    c.save()
+    c.translate(x, y)
+    c.scale(scale, scale)
+    for n in range(0, math.ceil((w - x) / (TREAD * scale)) + 2):
+        tread(c, art, n, t, u)
+    climber(c, t)
+    c.restore()
+
+
+def flight(t, w, h):
+    """The spark moves independently of the stairs. Each knot gives position and velocity in frame units."""
+    if w < h:
+        keys = [
+            (LIFT, -0.08, 0.76, 0.96, -0.46),
+            (7.18, 0.31, 0.52, 0.44, -0.52),
+            (7.76, 0.73, 0.285, 0.77, 0.04),
+            (8.08, 0.91, 0.415, -0.03, 0.61),
+            (APPEAR, 0.69, 0.568, -0.90, 0.08),
+            (8.91, 0.465, 0.396, 0.02, 0.02),
+            (WAVE, 0.50, 0.438, 0, 0),
+        ]
+    else:
+        keys = [
+            (LIFT, -0.06, 0.90, 1.06, -0.39),
+            (7.18, 0.383, 0.539, 0.48, -0.86),
+            (7.76, 0.682, 0.146, 0.54, 0.08),
+            (8.08, 0.798, 0.369, -0.04, 1.13),
+            (APPEAR, 0.666, 0.605, -0.60, 0.13),
+            (8.91, 0.48, 0.328, 0.02, 0.04),
+            (WAVE, 0.5, 0.404, 0, 0),
+        ]
+    for a, b in zip(keys, keys[1:]):
+        if t < b[0]:
+            break
+    dt = b[0] - a[0]
+    k = max(0, min((t - a[0]) / dt, 1))
+    return point(
+        *(
+            scale * (mix(a[i], b[i], smooth(k)) + dt * k * (1 - k) * ((1 - k) * a[i + 2] - k * b[i + 2]))
+            for i, scale in [(1, w), (2, h)]
+        )
+    )
+
+
+def trail(c, t, w, h):
+    if t < LIFT or t >= APPEAR + 0.78:
+        return
+    approach = smooth(t, 7.18, APPEAR + 0.24)
+    fade = 1 - smooth(t, APPEAR - 0.08, APPEAR + 0.78)
+    r = (12 + 37 * approach) * fade
+    head = flight(t, w, h)
+    times = np.linspace(t - 0.59, t, 82)
+    spine = np.array([flight(at, w, h) for at in times])
+    vx, vy = np.gradient(spine, axis=0).T
+    across = np.stack([-vy, vx], axis=1) / np.maximum(0.001, np.hypot(vx, vy)[:, None])
+    u = np.linspace(0, 1, len(spine))[:, None]
+    for i, (x, y) in enumerate(spine[::2]):
+        glow(c, x, y, r * 2.6, r * 2.6, AMBER, 0.057 * fade * smooth(i, 0, 27))
+
+    def ribbon(line, width, rgb, alpha):
+        offset = across * width
+        points = np.concatenate([line - offset, (line + offset)[::-1]])
+        path = skia.Path().addPoly([skia.Point(*p) for p in points], True)
+        c.drawPath(path, paint(rgb, alpha * fade))
+
     for side in (-1, 1):
-        n, y, pitch = foot(side, t)
-        ankle = np.array([(n + 0.3) * TREAD + 0.0, y, side * 0.095])
-        socket = hip + np.array([0, -0.02, side * 0.085])
-        toe = ankle + np.array([0.17 * math.cos(pitch), -0.035 - 0.17 * math.sin(pitch), side * 0.015])
-        # A leg that would have to grow comes up on its toes instead.
-        gap = ankle - socket
-        if np.linalg.norm(gap) > 0.895:
-            ankle = socket + gap / np.linalg.norm(gap) * 0.895
-        joint = knee(socket, ankle)
-        limbs += [(socket, joint, 0.092, 0.064), (joint, ankle, 0.064, 0.046), (ankle + np.array([-0.035, -0.02, 0]), toe, 0.044, 0.034)]
-        shoulder = chest + np.array([twist * side, -0.035 - 0.02 * droop, side * 0.165])
-        swing = mix(0.04, 0.0, going) - side * 0.5 * math.cos(phase) * going
-        bend = mix(0.18, 0.75, going) + 0.2 * max(0, swing)
-        elbow = shoulder + np.array([math.sin(swing), -math.cos(swing), side * 0.10]) * 0.29
-        hand = elbow + np.array([math.sin(swing + bend), -math.cos(swing + bend), -side * 0.02]) * 0.27
-        limbs += [(shoulder, elbow, 0.062, 0.05), (elbow, hand, 0.05, 0.036), (hand, hand + (hand - elbow) * 0.2, 0.04, 0.03)]
-        limbs += [(chest + np.array([0, 0.015, 0]), shoulder, 0.075, 0.068), (shoulder + np.array([0, -0.03, -side * 0.05]), hip + np.array([0, 0.02, side * 0.055]), 0.095, 0.115)]
-    limbs += [(chest, hip, 0.12, 0.13), (chest + np.array([0, -0.02, 0]), neck, 0.105, 0.062), (neck, head, 0.062, 0.07), (head + np.array([0.022, -0.035, 0]), head + np.array([-0.012, 0.02, 0]), 0.076, 0.105)]
-    return hip, limbs
+        separation = side * (1 - u) * r * (1.42 + np.sin(7 * u + 2 * t + side))
+        ribbon(spine + across * separation, r * 0.043 * np.sin(pi * u), HONEY, 0.72)
+    for width, rgb, alpha in [(0.92, FIRE, 0.47), (0.62, AMBER, 0.98), (0.35, HONEY, 1), (0.18, STAR, 1)]:
+        ribbon(spine, r * width * u**2.5, rgb, alpha)
+    # Embers leave the curve with the speed and direction they had on release.
+    rng = random.Random(50)
+    for i in range(182):
+        born = LIFT + i * 0.013
+        age = t - born
+        spread = rng.uniform(-114, 114)
+        life, size = rng.uniform(0.18, 0.57), rng.uniform(2.1, 6.6)
+        if not 0 < age < life:
+            continue
+        p = flight(born, w, h)
+        velocity = (p - flight(born - 0.01, w, h)) / 0.01
+        direction = point(-velocity[1], velocity[0]) / max(1.0, math.hypot(*velocity))
+        at = p + (velocity * 0.14 + direction * spread) * age - point(0, 75 * age * age)
+        c.drawCircle(*at, size * (1 - age / life), paint(HONEY if i % 3 else GLINT, fade))
+    glow(c, *head, r * 6.3, r * 6.3, AMBER, 0.33 * fade)
+    glow(c, *head, r * 2.6, r * 2.6, HONEY, 0.52 * fade)
+    c.drawCircle(*head, r, paint(AMBER, fade))
+    c.drawCircle(*head, r * 0.81, paint(STAR, fade))
+    glint(c, *head, r * 2.1, PAPER, fade)
 
 
-# ---- the camera
-
-class Camera:
-    def __init__(self, eye, target, fov, w, h):
-        z = target - eye
-        self.eye = eye
-        z = z / np.linalg.norm(z)
-        x = np.cross(z, [0, 1, 0])
-        x = x / np.linalg.norm(x)
-        y = np.cross(x, z)
-        turn = np.stack([x, -y, z])
-        focal = h / 2 / math.tan(math.radians(fov) / 2)
-        # In the wide picture the scene keeps to the right, and the dark on the left is for the words.
-        lens = np.array([[focal, 0, w * (0.62 if w > h else 0.5)], [0, focal, h / 2], [0, 0, 1]])
-        self.m = lens @ np.hstack([turn, (-turn @ eye)[:, None]])
-        self.focal, self.z = focal, z
-
-    def __call__(self, p):
-        """The place in the picture, and how many pixels a metre takes there."""
-        x, y, w = self.m @ np.append(p, 1.0)
-        return np.array([x / w, y / w]), self.focal / w
-
-    def depth(self, p):
-        return float((np.asarray(p) - self.eye) @ self.z)
-
-    def plane(self, a, b, origin):
-        """The matrix that draws in metres on a flat surface of the scene."""
-        m = np.stack([self.m[:, a], self.m[:, b], self.m @ np.append(origin, 1.0)], 1)
-        # Scaled by a positive number only: the sign says what lies behind the camera.
-        return skia.Matrix.MakeAll(*map(float, (m / np.abs(m).max()).ravel()))
-
-
-def camera(t, w, h):
-    wide = w > h
-    hip, _ = walker(t)
-    # (time, how far up from the hip it looks and how far ahead, yaw, pitch, distance)
-    keys = [(0.0, 0.42, 0.55, 47, 2.0, 6.6), (5.6, 0.36, 0.5, 43, 3.0, 5.5), (9.0, 0.25, 0.35, 50, 9.0, 5.7), (12.9, 1.6, 1.5, 58, 13.0, 21.0), (99, 1.6, 1.5, 58, 13.0, 21.0)]
-    i = max(k for k, key in enumerate(keys) if key[0] <= t)
-    k = 0.5 - 0.5 * math.cos(math.pi * min(1, (t - keys[i][0]) / (keys[i + 1][0] - keys[i][0])))
-    up, ahead, yaw, pitch, far = (mix(a, b, k) for a, b in zip(keys[i][1:], keys[i + 1][1:]))
-    if wide:
-        up, ahead = up * 0.4 - 0.05, ahead * 0.4
-    target = hip + np.array([ahead, up, 0])
-    # Into the flame: it turns to look at it at once, and then closes in on it at an even pace.
-    turns, nears = ramp(t, FLIES, FLIES + 2.0), ramp(t, FLIES, ARRIVES)
-    chosen = place(CHOSEN) + np.array([0, 0.13, 0])
-    chosen = chosen + np.array([0.1, 0.0 if not wide else 0.06, 0]) * ramp(t, *PARTS)
-    target = mix(target, chosen, turns)
-    yaw, pitch = mix(yaw, 14 + 8 * ramp(t, *PARTS), nears), mix(pitch, 9 + 3 * ramp(t, *PARTS), nears)
-    far = math.exp(mix(math.log(far), math.log(1.55 + 0.75 * ramp(t, *PARTS)), nears))
-    a, b = math.radians(yaw), math.radians(pitch)
-    eye = target + far * np.array([-math.cos(a) * math.cos(b), math.sin(b), math.sin(a) * math.cos(b)])
-    return Camera(eye, target, 36, w, h)
+def hero(c, art, t, w, h):
+    if t < APPEAR:
+        return
+    arrive = smooth(t, APPEAR, 8.99)
+    tuck = smooth(t, 11.28, 12.32)
+    x, y = flight(t, w, h)
+    full = 886 if w < h else 625
+    size = mix(52, full, arrive)
+    # His feet are 187 units below the centre of the icon. Keep them on the light as he bounces.
+    hop = smooth(t, 11.32, 11.64) * (1 - smooth(t, 11.64, 12.32))
+    y += 6 * sin((t - WAVE) * 4.8) * (1 - tuck) * smooth(t, WAVE, WAVE + 0.4) - 48 * hop
+    y = mix(y, h * (0.388 if w < h else 0.342), tuck)
+    size = mix(size, 632 if w < h else 463, tuck)
+    ground = h * (0.438 if w < h else 0.404) + full * 187 / 343
+    glow(c, w / 2, ground + 2, size * 0.55, size * 0.065, AMBER, 0.27 * arrive * (1 - tuck))
+    light = smooth(t, APPEAR, 8.65)
+    glow(c, x, y + size * 0.09, size * 1.2, size * 1.2, AMBER, 0.12 * light)
+    glow(c, x, y + size * 0.1, size * 0.61, size * 0.63, FIRE, 0.27 * light)
+    for i in range(20):
+        start = 8.73 + i % 4 * 0.038
+        k = (t - start) / (1.2 + 0.12 * (i % 5))
+        if not 0 < k < 1:
+            continue
+        angle = i * (2 * pi / 20) + 0.07 * sin(i)
+        distance = size * (0.21 + (0.49 + 0.061 * (i % 3)) * (2 - k) * k)
+        px, py = x + distance * cos(angle), y + distance * sin(angle) * 0.86 + size * (0.23 * k * k - 0.18 * k)
+        glint(c, px, py, size * (0.017 + i % 3 * 0.008) * (1 - k), HONEY if i % 2 else STAR, 1 - k)
+    for i, (sx, sy) in enumerate([(-0.49, -0.23), (0.46, -0.36), (0.55, 0.07), (-0.55, 0.16)]):
+        strength = (0.67 + 0.33 * sin(5.3 * t + i * 2.7)) * smooth(t, 9.3, 10.1) * (1 - smooth(t, 12.3, 13.2))
+        glint(c, x + size * sx, y + size * sy, size * 0.042 * strength, HONEY if i % 2 else GLINT, strength)
+    mo = load_image(art, "spark", min(round((MARK - APPEAR) * FPS), round((t - APPEAR) * FPS)))
+    draw_image(c, mo, x, y, size * 480 / 343, smooth(t, APPEAR, APPEAR + 0.10))
 
 
-def place(n):
-    """Where the flame of a stair stands: on the side of the foot that lit it."""
-    return np.array([(n + 0.56) * TREAD, n * RISE, FLAME_OUT if n % 2 else -FLAME_OUT])
+@lru_cache(maxsize=2)
+def face(weight):
+    path = ROOT / f"app/src/main/res/font/nunito_{weight}.ttf"
+    return skia.Typeface.MakeFromFile(str(path))
 
 
-def burning(n, t):
-    """How large the flame of a stair is, and how bright, from the moment a foot comes down."""
-    age = t - STEPS[n - 1] - 0.02
-    if age <= 0:
-        return 0.0, 0.0
-    size = 1 - math.exp(-7 * age) * math.cos(11 * age)
-    flicker = 1 + 0.05 * math.sin(t * 9.1 + n * 2.4) + 0.04 * math.sin(t * 14.7 + n * 1.3)
-    return max(size, 0), min(1, age * 9) * (1 + 0.9 * math.exp(-3.2 * age)) * flicker
+def line(c, text, x, y, size, alpha, *, ink=PAPER, centre=True, weight="extrabold", tracking=-0.022):
+    if alpha <= 0:
+        return
+    font = skia.Font(face(weight), size)
+    font.setHinting(skia.FontHinting.kNone)
+    font.setLinearMetrics(True)
+    font.setSubpixel(True)
+    widths = font.getWidths(font.textToGlyphs(text))
+    positions = np.cumsum([0] + [n + tracking * size for n in widths[:-1]])
+    if centre:
+        positions -= (positions[-1] + widths[-1]) / 2
+    blob = skia.TextBlob.MakeFromPosTextH(text, positions, 0, font)
+    c.drawTextBlob(blob, x, y, paint(ink, alpha))
 
 
-# ---- the picture
+def lettering(c, t, w, h):
+    upright = w < h
+    x = w / 2 if upright else 159
+    y = 357 if upright else 308
+    opening = smooth(t, 0.03, 0.35)
+    out = smooth(t, 2.7, 3.08)
+    second = smooth(t, 0.21, 0.59)
+    line(
+        c,
+        "Some days,",
+        x,
+        y + 32 * (1 - opening) - 25 * out,
+        118 if upright else 111,
+        opening * (1 - out),
+        centre=upright,
+    )
+    line(
+        c,
+        "small habits are hard to start.",
+        x,
+        y + 90 + 28 * (1 - second) - 20 * out,
+        63 if upright else 53,
+        second * (1 - out),
+        centre=upright,
+        weight="semibold",
+    )
+    walk = smooth(t, 3.05, 3.50)
+    gone = smooth(t, 5.37, 5.98)
+    line(
+        c,
+        "Walk anyway.",
+        x,
+        y + 64 + 36 * (1 - walk) - 20 * gone,
+        123 if upright else 112,
+        walk * (1 - gone),
+        centre=upright,
+    )
+    if t < 9:
+        return
+    up = smooth(t, 9.10, 9.61)
+    aside = smooth(t, 11.02, 11.43)
+    line(
+        c,
+        "Your routines keep Mo warm.",
+        w / 2,
+        (1482 if upright else 913) + 28 * (1 - up) + 10 * aside,
+        64 if upright else 66,
+        up * (1 - aside),
+    )
+    # The name resolves behind the flying figure, clearing his face as he folds into the icon.
+    settle = smooth(t, 11.13, 12.35)
+    alpha = smooth(t, 9.34, 10.1) * (0.126 + 0.874 * smooth(t, 11.52, 12.36))
+    width = mix(w * 0.986, 918 if upright else 1090, settle)
+    size = width / 5.15
+    baseline = mix(h * (0.353 if upright else 0.345), 1260 if upright else 781, settle)
+    line(c, "Momentum", w / 2, baseline, size, alpha, tracking=-0.044)
+    cta = smooth(t, 12.02, 12.62)
+    line(
+        c,
+        "Move one step forward.",
+        w / 2,
+        (1377 if upright else 895) + 18 * (1 - cta),
+        65,
+        cta,
+        ink=HONEY,
+        weight="semibold",
+    )
+
 
 class Film:
-    def __init__(self, pictures, w, h):
-        self.dir, self.w, self.h, self.wide = pictures, w, h, w > h
-        self.k = min(w, h) / 1080
-        self.fonts = {name: skia.Typeface.MakeFromFile(str(ROOT / f"app/src/main/res/font/nunito_{name}.ttf")) for name in ("extrabold", "semibold")}
-        info = skia.ImageInfo.Make(w, h, skia.ColorType.kRGBA_F16_ColorType, skia.AlphaType.kPremul_AlphaType)
-        self.surface, self.world = skia.Surface.MakeRaster(info), skia.Surface.MakeRaster(info)
-
-    def fog(self, cam, p):
-        return math.exp(-max(cam.depth(p) - 4, 0) / 15)
-
-    def face(self, canvas, matrix, rect, base, lights):
-        """One flat side of a stair, in its own metres, with the pools of light that fall on it."""
-        canvas.save()
-        canvas.concat(matrix)
-        canvas.drawRect(rect, skia.Paint(Color4f=colour(base), AntiAlias=True))
-        for centre, height, strength in lights:
-            if strength > 0.01:
-                stops = [(p, a * strength) for p, a in POOL]
-                canvas.drawRect(rect, radial(centre, height * 5, FIRELIGHT, stops, plus=True))
-        canvas.restore()
-
-    def stair(self, canvas, cam, n, t):
-        x, y = n * TREAD, n * RISE
-        clear = self.fog(cam, (x, y, 0))
-        if cam.depth((x + TREAD, y, 0)) < 0.25 or clear < 0.02:
-            return
-        shade = lambda rgb: tuple(mix(g, c, clear) for g, c in zip(GROUND, rgb))
-        near = [(m, place(m), burning(m, t)[1]) for m in range(max(1, n - 3), min(len(STEPS), n + 4) + 1)]
-        # The others stand back while he has the stage.
-        stage = 0.45 * ramp(t, FLIES + 1.5, ARRIVES) * (1 - 0.6 * ramp(t, *PARTS))
-        near = [(m, p, b * (1 if m == CHOSEN else 1 - stage)) for m, p, b in near if b > 0]
-        # The side of the staircase, which the light only grazes.
-        side = [((p[0], p[1] + 0.05), 0.2, 0.16 * b * clear) for m, p, b in near if p[2] > 0 and m >= n]
-        canvas.save()
-        self.face(canvas, cam.plane(0, 1, (0, 0, HALF)), skia.Rect.MakeLTRB(x, max(y - 1.6, 0) if n < 8 else y - 1.6, x + TREAD + 0.004, y), shade((10, 19, 24)), side)
-        canvas.restore()
-        over = [((p[0], p[2]), 0.15 + (m - n) * RISE, (1.0, 0.34, 0.13, 0.05, 0.02)[m - n] * b * clear) for m, p, b in near if m >= n]
-        self.face(canvas, cam.plane(0, 2, (0, y, 0)), skia.Rect.MakeLTRB(x, -HALF, x + TREAD, HALF), shade((31, 48, 58)), over)
-        front = [((p[2], p[1] + 0.14), (0.17, 0.5, 0.85)[n - m - 1], (0.85, 0.24, 0.07)[n - m - 1] * b * clear) for m, p, b in near if m < n]
-        self.face(canvas, cam.plane(2, 1, (x, 0, 0)), skia.Rect.MakeLTRB(-HALF, y - RISE, HALF, y), shade((18, 31, 39)), front)
-        # The edge catches what light there is.
-        canvas.save()
-        canvas.concat(cam.plane(2, 1, (x, 0, 0)))
-        canvas.drawRect(skia.Rect.MakeLTRB(-HALF, y - 0.012, HALF, y), skia.Paint(Color4f=colour(shade((52, 74, 86))), AntiAlias=True))
-        canvas.restore()
-
-    def flame(self, canvas, cam, n, t, alpha=1.0, blur=0.0):
-        size, bright = burning(n, t)
-        if size <= 0 or cam.depth(place(n)) < 0.5:
-            return
-        at, unit = cam(place(n))
-        tall = FLAME_TALL * size * unit * (1 + 0.04 * math.sin(t * 7.3 + n))
-        clear = self.fog(cam, place(n)) ** 0.5
-        lean = 0.07 * math.sin(t * 5.1 + n * 1.7) + 0.04 * math.sin(t * 11.3 + n)
-        layer = skia.Paint(Alphaf=min(1, alpha * clear))
-        if blur > 0.3:
-            layer.setImageFilter(skia.ImageFilters.Blur(blur, blur))
-        canvas.saveLayer(None, layer)
-        for (scale, drop), rgb in zip(((1, 0), (0.76, 0.0), (0.52, 0.0), (0.28, -0.03)), FLAME):
-            s, foot_y = tall * scale, at[1] + tall * (drop - 0.02 * (1 - scale))
-            wide, tip = s * 0.36, at[0] + s * lean * 1.6
-            path = skia.Path()
-            path.moveTo(at[0], foot_y)
-            path.cubicTo(at[0] - wide * 1.25, foot_y, at[0] - wide * 1.25, foot_y - s * 0.46, at[0] - wide * 0.55 + (tip - at[0]) * 0.3, foot_y - s * 0.66)
-            path.quadTo(at[0] - wide * 0.1 + (tip - at[0]) * 0.5, foot_y - s * 0.82, tip, foot_y - s)
-            path.quadTo(at[0] + wide * 0.35 + (tip - at[0]) * 0.6, foot_y - s * 0.78, at[0] + wide * 0.78 + (tip - at[0]) * 0.2, foot_y - s * 0.55)
-            path.cubicTo(at[0] + wide * 1.3, foot_y - s * 0.3, at[0] + wide * 1.05, foot_y, at[0], foot_y)
-            canvas.drawPath(path, paint(rgb))
-        canvas.restore()
-        # A few sparks as it catches.
-        age = t - STEPS[n - 1]
-        if age < 0.9:
-            chance = random.Random(n)
-            for _ in range(7):
-                angle, speed = chance.uniform(-1.0, 1.0), chance.uniform(0.35, 0.9)
-                rise = speed * age * 0.75 - 0.25 * age * age
-                p = place(n) + np.array([0, 0.12 + rise, math.sin(angle) * speed * age * 0.5])
-                spark, u = cam(p)
-                canvas.drawCircle(*map(float, spark), 0.011 * u * (1 - age / 0.9), paint(FLAME[2], 1 - age / 0.9))
-
-    def halo(self, canvas, cam, n, t, strength):
-        _, bright = burning(n, t)
-        middle = place(n) + np.array([0, 0.14, 0])
-        if bright <= 0 or cam.depth(middle) < 0.5:
-            return
-        at, unit = cam(middle)
-        reach = 0.75 * unit
-        stops = [(p, a * 0.36 * bright * strength * self.fog(cam, middle) ** 0.7) for p, a in HALO]
-        canvas.drawCircle(*map(float, at), reach, radial(at, reach, FIRELIGHT, stops, plus=True))
-
-    def person(self, canvas, cam, t):
-        hip, limbs = walker(t)
-        shapes = []
-        for a, b, ra, rb in limbs:
-            (pa, ua), (pb, ub) = cam(a), cam(b)
-            ra, rb = ra * ua, rb * ub
-            d = pb - pa
-            far = np.linalg.norm(d)
-            for middle, r in ((pa, ra), (pb, rb)):
-                shapes.append(skia.Path().addCircle(*map(float, middle), r))
-            if far > abs(ra - rb) + 1e-3:
-                along = d / far
-                across = np.array([-along[1], along[0]])
-                sine = (ra - rb) / far
-                cosine = math.sqrt(1 - sine * sine)
-                left, right = along * sine + across * cosine, along * sine - across * cosine
-                shapes.append(skia.Path().addPoly([skia.Point(*map(float, p)) for p in (pa + left * ra, pb + left * rb, pb + right * rb, pa + right * ra)], True))
-        at, unit = cam(hip)
-        # Which way the light comes from, and how much of it there is.
-        pull, warm = np.zeros(2), 0.0
-        for n in range(1, len(STEPS) + 1):
-            bright = burning(n, t)[1]
-            if bright > 0:
-                lamp = place(n) + np.array([0, 0.15, 0])
-                force = bright / (0.35 + np.sum((lamp - hip) ** 2))
-                pull += (cam(lamp)[0] - at) / unit * force
-                warm += force
-        warm = min(1, warm * 0.8)
-        cold = np.array([0.55, -0.85])
-        way = pull / (np.linalg.norm(pull) + 1e-6) if warm > 0 else cold
-        for direction, rgb, strength in ((cold, (92, 126, 146), 1.0), (way, (255, 146, 62), warm)):
-            canvas.saveLayer(None, skia.Paint(Alphaf=min(1.0, float(strength))))
-            edge = paint(rgb)
-            for shape in shapes:
-                canvas.drawPath(shape, edge)
-            shift = -direction * 0.017 * unit * (1 if rgb[0] < 200 else 1.5)
-            dark = paint((7, 13, 17))
-            dark.setBlendMode(skia.BlendMode.kSrcATop if rgb[0] < 200 else skia.BlendMode.kDstOut)
-            dark.setMaskFilter(skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, max(0.004 * unit, 0.4)))
-            canvas.translate(*map(float, shift))
-            for shape in shapes:
-                canvas.drawPath(shape, dark)
-            canvas.restore()
-
-    @lru_cache(maxsize=4)
-    def picture(self, frame):
-        last = len(list((self.dir / "waking").glob("*.png"))) - 1
-        return skia.Image.open(str(self.dir / "waking" / f"{min(max(frame, 0), last):04d}.png"))
-
-    def mo(self, canvas, cam, t, alpha, blur):
-        picture = self.picture(round((t - WAKES) * FPS))
-        at, unit = cam(place(CHOSEN))
-        # His box is 320 by 432 with a margin of 160, 110 and 90 round it; his feet are at 426 and his body is 343 tall.
-        per = FLAME_TALL * 1.12 * unit / 343
-        left, top = at[0] - (160 + 160) * per, at[1] - (110 + 424) * per
-        layer = skia.Paint(Alphaf=alpha)
-        if blur > 0.3:
-            layer.setImageFilter(skia.ImageFilters.Blur(blur, blur))
-        canvas.drawImageRect(picture, skia.Rect.MakeXYWH(float(left), float(top), 640 * per, 632 * per), skia.SamplingOptions(skia.FilterMode.kLinear, skia.MipmapMode.kLinear), layer)
-
-    def words(self, canvas, t):
-        for text, starts, ends, size, where in WORDS:
-            alpha = ramp(t, starts, starts + 0.5) * (1 - ramp(t, ends - 0.4, ends))
-            if alpha <= 0:
-                continue
-            font = skia.Font(self.fonts["extrabold" if size > 60 else "semibold"], size * self.k * (0.86 if self.wide else 1))
-            font.setSubpixel(True)
-            y = where[1 if self.wide else 0] * self.h + 14 * self.k * (1 - ramp(t, starts, starts + 0.6))
-            lines = text.split("\n")
-            for i, line in enumerate(lines):
-                canvas.drawString(line, (130 * self.k if self.wide else (self.w - font.measureText(line)) / 2), y + i * font.getSize() * 1.25, font, paint(ON_SURFACE, alpha))
+    def __init__(self, art, width, height):
+        self.art, self.w, self.h = art, width, height
+        self.design = (1080, 1920) if width < height else (1920, 1080)
+        self.sky = Sky(*self.design)
+        info = skia.ImageInfo.Make(width, height, skia.ColorType.kRGBA_F16_ColorType, skia.AlphaType.kPremul_AlphaType)
+        self.surface = skia.Surface.MakeRaster(info)
+        self.buff = np.empty((height, width, 4), np.float16)
+        self.info = info
+        self.grain = np.random.default_rng(42).random((height, width, 1), np.float32)
 
     def frame(self, t):
-        w, h = self.w, self.h
-        cam = camera(t, w, h)
-        hip, _ = walker(t)
-        c = self.world.getCanvas()
-        c.clear(colour(GROUND))
-        # Cold light from somewhere up there, which the walker stands out against.
-        up, unit = cam(hip + np.array([2.2, 1.3, -0.5]))
-        night = (1 - 0.5 * ramp(t, FLIES, ARRIVES))
-        reach = float(max(2.9 * unit, 0.42 * h))
-        c.drawPaint(radial(up, reach, (74, 108, 128), [(p, a * 0.62 * night) for p, a in HALO]))
-        # The floor before the first stair.
-        if cam.depth((0, 0, 0)) > 0.3 and t < FLIES + 2:
-            c.save()
-            c.concat(cam.plane(0, 2, (0, 0, 0)))
-            floor = skia.Rect.MakeLTRB(-2.4, -2.6, TREAD, 2.6)
-            c.drawRect(floor, radial((0.3, 0.0), 2.4, (40, 60, 72), [(p, a * 0.9) for p, a in HALO]))
-            for m in (1, 2):
-                b = burning(m, t)[1]
-                p = place(m)
-                c.drawRect(floor, radial((p[0], p[2]), 1.4 + m * 0.4, FIRELIGHT, [(q, a * 0.3 * b / m) for q, a in POOL], plus=True))
-            c.restore()
-        stands = max(int(climbed(t)) - 1, 0)
-        top = min(130, int((cam.eye[0]) / TREAD) + 125)
-        flying = ramp(t, FLIES, ARRIVES)
-        for n in range(top, 0, -1):
-            self.stair(c, cam, n, t)
-            if n <= len(STEPS) and n != CHOSEN:
-                self.flame(c, cam, n, t)
-            if n == max(stands, 1):
-                self.person(c, cam, t)
-        for n in range(1, len(STEPS) + 1):
-            self.halo(c, cam, n, t, 1.0)
-
-        out = self.surface.getCanvas()
-        world = self.world.makeImageSnapshot()
-        soft = self.k * (15 * ramp(t, FLIES + 1.2, ARRIVES) - 9 * ramp(t, *PARTS))
-        out.clear(colour(GROUND))
-        if soft > 0.3:
-            out.drawImage(world, 0, 0, skia.SamplingOptions(), skia.Paint(ImageFilter=skia.ImageFilters.Blur(soft, soft, skia.TileMode.kClamp)))
-            # His own stair stays sharp under him.
-            x, y = CHOSEN * TREAD, CHOSEN * RISE
-            band = skia.Path()
-            band.addPoly([skia.Point(*map(float, cam(p)[0])) for p in ((x, y - RISE * 0.5, -HALF), (x + TREAD * 0.9, y + 0.0, -HALF), (x + TREAD * 0.9, y + 0.0, HALF), (x, y - RISE * 0.5, HALF))], True)
-            out.saveLayer(None, None)
-            out.drawPath(band, skia.Paint(MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, 26 * self.k), AntiAlias=True))
-            out.drawImage(world, 0, 0, skia.SamplingOptions(), skia.Paint(BlendMode=skia.BlendMode.kSrcIn))
-            out.restore()
-        else:
-            out.drawImage(world, 0, 0)
-        # The chosen flame goes out of focus on the way, and what comes back into focus has a face.
-        blur = 30 * self.k * ramp(t, FLIES + 1.3, FLIES + 2.2) * (1 - ramp(t, ARRIVES - 0.75, ARRIVES + 0.15))
-        him = ramp(t, FLIES + 2.0, FLIES + 2.55)
-        if him < 1:
-            self.flame(out, cam, CHOSEN, t, alpha=1 - him**3, blur=blur)
-        if him > 0:
-            self.mo(out, cam, t, him, blur)
-        self.words(out, t)
-        picture = np.empty((h, w, 4), np.float16)
-        self.surface.readPixels(skia.ImageInfo.Make(w, h, skia.ColorType.kRGBA_F16_ColorType, skia.AlphaType.kPremul_AlphaType), picture, w * 8, 0, 0)
-        # A little grain keeps the dark gradients from showing steps.
-        grain = np.random.default_rng(int(t * 1000)).random((h, w, 1), np.float32)
-        return np.clip(picture[..., :3].astype(np.float32) * 255 + grain * 1.6 - 0.3, 0, 255).astype(np.uint8)
+        w, h = self.design
+        c = self.surface.getCanvas()
+        c.save()
+        c.scale(self.w / w, self.h / h)
+        self.sky.draw(c, t)
+        if t < CLIMB_END:
+            if t > 7.7:
+                c.saveLayer(None, skia.Paint(Alphaf=1 - smooth(t, 7.7, CLIMB_END)))
+            ascent(c, self.art, t, w, h)
+            if t > 7.7:
+                c.restore()
+        lettering(c, t, w, h)
+        trail(c, t, w, h)
+        hero(c, self.art, t, w, h)
+        c.restore()
+        self.surface.readPixels(self.info, self.buff, self.w * 8, 0, 0)
+        # One fixed grain pattern keeps the gradients free of bands without shimmer on the hold.
+        rgb = self.buff[:, :, :3].astype(np.float32)
+        rgb *= 255
+        rgb += self.grain * 2.2 - 0.6
+        return np.clip(rgb, 0, 255).astype(np.uint8)
 
 
 def begin(*args):
@@ -499,7 +545,54 @@ def drawn(index):
 
 def still(job):
     t, path = job
-    skia.Image.fromarray(np.dstack([film.frame(t), np.full((film.h, film.w, 1), 255, np.uint8)]), skia.ColorType.kRGBA_8888_ColorType).save(str(path))
+    rgba = np.dstack([film.frame(t), np.full((film.h, film.w), 255, np.uint8)])
+    skia.Image.fromarray(rgba, skia.ColorType.kRGBA_8888_ColorType).save(str(path))
+
+
+def encode(path, w, h, frames, threads):
+    colour = "scale=out_color_matrix=bt709:out_range=tv,setsar=1,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+    command = [
+        imageio_ffmpeg.get_ffmpeg_exe(),
+        "-y",
+        "-v",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{w}x{h}",
+        "-r",
+        str(FPS),
+        "-i",
+        "-",
+        "-filter_threads",
+        "1",
+        "-vf",
+        colour,
+        "-c:v",
+        "libx264",
+        "-threads",
+        str(threads),
+        "-refs",
+        "4",
+        "-preset",
+        "slow",
+        "-crf",
+        "17",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        str(path),
+    ]
+    with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
+        for frame in frames:
+            encoder.stdin.write(frame)
+        encoder.stdin.close()
+        if encoder.wait():
+            raise SystemExit("ffmpeg failed")
+    print(path, flush=True)
 
 
 def main():
@@ -512,25 +605,20 @@ def main():
     parser.add_argument("--size", type=float, default=1.0, help="part of the full size, for a draft")
     parser.add_argument("--jobs", type=int, default=8, help="how many frames are drawn at once")
     args = parser.parse_args()
+    if args.size < 0.01 or args.jobs < 1:
+        parser.error("--size must be at least 0.01 and --jobs must be positive")
+    if not args.at:
+        check_stride(CLIMB_END, FPS)
     args.out.mkdir(parents=True, exist_ok=True)
     for shape in [args.only] if args.only else ["upright", "wide"]:
-        w, h = (int(side * args.size) // 2 * 2 for side in ((1920, 1080) if shape == "wide" else (1080, 1920)))
+        design = (1920, 1080) if shape == "wide" else (1080, 1920)
+        w, h = (int(side * args.size) // 2 * 2 for side in design)
         with Pool(args.jobs, begin, (args.pictures, w, h)) as pool:
             if args.at:
                 pool.map(still, [(t, args.out / f"{args.name}-{shape}-{t:05.2f}.png") for t in args.at], chunksize=1)
-                continue
-            encoder = subprocess.Popen(
-                [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(FPS), "-i", "-",
-                 "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
-                 "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", str(args.out / f"{args.name}-{shape}.mp4")],
-                stdin=subprocess.PIPE,
-            )
-            for frame in pool.imap(drawn, range(int(LENGTH * FPS)), chunksize=4):
-                encoder.stdin.write(frame)
-            encoder.stdin.close()
-            if encoder.wait():
-                raise SystemExit("ffmpeg failed")
-            print(args.out / f"{args.name}-{shape}.mp4")
+            else:
+                frames = pool.imap(drawn, range(int(LENGTH * FPS)), chunksize=1)
+                encode(args.out / f"{args.name}-{shape}.mp4", w, h, frames, min(5, args.jobs))
 
 
 if __name__ == "__main__":

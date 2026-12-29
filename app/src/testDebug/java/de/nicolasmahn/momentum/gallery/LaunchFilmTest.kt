@@ -44,7 +44,6 @@ import de.nicolasmahn.momentum.feature.mo.MoBodyKind
 import de.nicolasmahn.momentum.feature.mo.MoBrowKind
 import de.nicolasmahn.momentum.feature.mo.MoBrows
 import de.nicolasmahn.momentum.feature.mo.MoEye
-import de.nicolasmahn.momentum.feature.mo.MoEyeShape
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLegs
 import de.nicolasmahn.momentum.feature.mo.MoLook
@@ -105,19 +104,6 @@ class LaunchFilmTest {
                         CanvasDrawScope().draw(this, layoutDirection, drawContext.canvas, box) { drawMo(clip.look, clip.from + t, MomentumDarkBackground) }
                     }
                 }
-            }
-        }
-    }
-
-    /** He wakes on his stair, for `scripts/launch_story.py`. */
-    @Test
-    fun waking() {
-        assumeTrue(out != null)
-        val dir = File(out, "waking").apply { mkdirs() }
-        val look = MoLook(MoState.Blazing, scene = MoScene(Waking, MoVariant.Plain))
-        for (frame in 0 until (12 * FPS).toInt() step every) {
-            shot(File(dir, "%04d.png".format(frame))) { box ->
-                CanvasDrawScope().draw(this, layoutDirection, drawContext.canvas, box) { drawMo(look, frame / FPS, MomentumDarkBackground) }
             }
         }
     }
@@ -270,28 +256,6 @@ private class Freezing(private val wide: Boolean) : MoAct("launch_freezing", MoO
 
     private companion object {
         const val TICKED = 3.3f
-    }
-}
-
-/** Asleep in his own light, he opens his eyes, looks up the stairs behind him, then at you, and waves you along. */
-private object Waking : MoAct("launch_waking", MoOccasion.Happy) {
-    override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val open = track(t, 1.5f to 0f, 1.66f to 0.45f, 1.8f to 0.15f, 2.05f to 1f)
-        val upstairs = track(t, 2.35f to 0f, 2.6f to 1f, 3.35f to 1f, 3.6f to 0f)
-        val beckons = track(t, 6.7f to 0f, 6.95f to 1f, 9.2f to 1f, 9.5f to 0f)
-        val glad = ease((t - 3.6f) / 0.25f)
-        // His hand goes out to the side and scoops in over his shoulder, towards the stairs.
-        val scoop = 0.5f - 0.5f * wave(t - 6.95f + 0.1875f, 0.75f)
-        val hand = MoArm(mix(Offset(58f, -12f), Offset(22f, -66f), scoop), bend = 0.3f)
-        val eye = if (open <= 0.02f) MoEye(MoEyeShape.Shut) else MoEye(open = open, gaze = Offset(0.55f, -0.85f) * upstairs)
-        return moIdle(t, energy = 0.5f + 0.8f * glad).copy(
-            mouth = if (glad > 0.35f) MoMouth.Grin(0.9f * glad) else MoMouth.Smile(width = 14f, depth = 9f),
-            brows = if (upstairs > 0.4f) MoBrows(MoBrowKind.Raised, lift = 3f * upstairs) else MoBrows(),
-            facing = 24f * upstairs,
-            nod = -10f * upstairs,
-            tilt = 5f * beckons * (0.5f + 0.5f * scoop),
-            blinks = t > 3.8f,
-        ).arms(MoArm.Down).copy(rightArm = mix(MoArm.Down, hand, beckons)).eyes(eye)
     }
 }
 

@@ -22,15 +22,10 @@ import de.nicolasmahn.momentum.core.ui.theme.MomentumDarkBackground
 import de.nicolasmahn.momentum.domain.mo.MoNeglect
 import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.feature.mo.CENTRE
-import de.nicolasmahn.momentum.feature.mo.MoArm
-import de.nicolasmahn.momentum.feature.mo.MoBodies
-import de.nicolasmahn.momentum.feature.mo.MoBody
-import de.nicolasmahn.momentum.feature.mo.MoLeg
+import de.nicolasmahn.momentum.feature.mo.LauncherMo
 import de.nicolasmahn.momentum.feature.mo.MoLook
-import de.nicolasmahn.momentum.feature.mo.MoPose
 import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
-import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.drawMo
 import de.nicolasmahn.momentum.feature.mo.drawPosed
 import java.io.File
@@ -170,23 +165,17 @@ class MoActRenderTest {
     @Test
     fun icon() {
         assumeTrue(out != null)
-        val body = MoBodies.Tall.run {
-            MoBody(
-                kind, top, pivot, eyeY, leftEyeX, rightEyeX, eyeRadius, mouth, shoulderY, shoulderHalf = 40f,
-                legTop, bottom, leftLegX, rightLegX, leftFootX, rightFootX, defaultPalette,
-            )
-        }
-        val pose = MoPose(legs = MoLeg(lift = 60f).both(), blinks = false).arms(MoArm(Offset(-20f, -30f), bend = 0f, inFront = false))
+        val body = LauncherMo.body()
         fun picture(content: DrawScope.() -> Unit) = ImageBitmap(ICON.toInt(), ICON.toInt()).also {
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(it), Size(ICON, ICON), content)
         }
         fun DrawScope.inPlace(content: DrawScope.() -> Unit) = withTransform({
             translate(ICON / 2f, ICON / 2f)
             scale(ICON_SCALE, ICON_SCALE, Offset.Zero)
-            translate(-CENTRE, -ICON_MIDDLE)
+            translate(-CENTRE, -LauncherMo.MIDDLE)
         }) { content() }
 
-        val him = picture { inPlace { drawPosed(body, pose, ICON_MOMENT) } }
+        val him = picture { inPlace { drawPosed(body, LauncherMo.pose, LauncherMo.MOMENT) } }
         val mark = picture {
             drawImage(him, colorFilter = ColorFilter.tint(Color.White))
             inPlace {
@@ -235,10 +224,6 @@ class MoActRenderTest {
 
         /** He fills the middle two thirds, which is all a launcher shows. */
         const val ICON_SCALE = 1.66f
-        const val ICON_MIDDLE = 238f
-
-        /** One tall flame with a small one on either side, and nothing that has let go of him. */
-        const val ICON_MOMENT = 8.3f
     }
 
     private fun save(sheet: Bitmap, name: String) {
