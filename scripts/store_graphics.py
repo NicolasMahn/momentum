@@ -7,6 +7,7 @@ store cannot show a Momentum the app does not have. Sizes are Play's.
     scripts/store_graphics.py icon <directory>                  icon.png, 512 x 512
     scripts/store_graphics.py feature <stills> <directory>      <language>/feature-graphic.png, 1024 x 500
     scripts/store_graphics.py screenshots <raw> <directory>     <language>/NN-name.png, 1080 x 1920
+    scripts/store_graphics.py film <raw> <directory>            <language>/preview.mp4, 1080 x 1920
 
 `<stills>` is what `scripts/mo_acts.py stills` draws: Mo's looks, large and on nothing.
 
@@ -15,18 +16,26 @@ anyone's records. The debug gallery's "Store picture" buttons fill the app for e
 expects `<raw>/<language>/NN-name.png` and puts each under the caption that `CAPTIONS` holds for
 its name.
 
+`film` cuts recordings of the debug build into the video Play shows in front of the screenshots,
+under the same captions. `<raw>/film.json` names the cuts, in order, for each language:
+`{"en": [["hot", "en-hot.mp4", 0.5, 3.0], ...]}`, each a caption's name, a recording or a still beside
+it, where the cut starts and how many seconds it lasts. The caption `line` is the banner's. Play wants
+at least four fifths of the video to be the app itself, and plays only its first 30 seconds unasked.
+
 The pictures are drawn by Chrome without a window, which has to be installed. They are not kept
 in the repository: draw them again when the app or a caption changes.
 """
 
 import argparse
 import html
+import json
 import re
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import website
@@ -35,6 +44,11 @@ FONTS = website.RESOURCES / "font"
 CHROME = ("google-chrome", "chromium", "chromium-browser")
 # How much of a shot's height the status bar takes on the test emulator.
 STATUS_BAR = 0.05
+# The app's part of a framed picture, inside the border: left, top, width and height.
+SCREEN = (87, 352, 906, 1568)
+# Android's recorder darkens what is nearly black, which would leave the app's ground darker than the
+# frame around it. This lifts it back to what a screenshot shows.
+LIFT = "format=rgb24,lutrgb=" + ":".join(f"{channel}='val+max(0,4*(1-val/64))'" for channel in "rgb")
 
 # The banner's one line. It has to say what the app does to someone who has never heard of Mo.
 LINES = {"en": "Mo runs on your habits.", "de": "Mo lebt von deinen Gewohnheiten."}
@@ -120,7 +134,6 @@ def draw(page, width, height, target):
             ],
             check=True, capture_output=True,
         )
-    print(target)
 
 
 def icon(directory):
@@ -128,6 +141,7 @@ def icon(directory):
     # so the store icon shows 88 units and leaves him air on every side.
     page = sheet(mo("10 10 88 88"), "svg { display: block; width: 512px; height: 512px; }")
     draw(page, 512, 512, directory / "icon.png")
+    print(directory / "icon.png")
 
 
 def feature(stills, directory):
@@ -139,7 +153,7 @@ img { position: absolute; height: 470px; bottom: 6px; }
 .hot { left: 40px; }
 .husk { right: -48px; }
 p { position: absolute; left: 398px; top: 0; height: 100%; width: 360px; display: flex; align-items: center; margin: 0; font-size: 80px; line-height: 1.02; font-weight: 800; letter-spacing: -1.5px; }
-p:lang(de) { font-size: 52px; }
+p:lang(de) { font-size: 49px; letter-spacing: -1px; }
 """
     for language, line in LINES.items():
         body = (
@@ -147,6 +161,7 @@ p:lang(de) { font-size: 52px; }
             f'<img class="husk" src="{(stills / "husk.png").resolve().as_uri()}"><p lang="{language}">{html.escape(line)}</p>'
         )
         draw(sheet(body, style), 1024, 500, directory / language / "feature-graphic.png")
+        print(directory / language / "feature-graphic.png")
 
 
 def size(png):
@@ -156,31 +171,83 @@ def size(png):
     return struct.unpack(">II", header[16:24])
 
 
-def screenshots(raw, directory):
-    style = """
+FRAME = """
 body { display: flex; flex-direction: column; align-items: center; background: linear-gradient(var(--top), var(--bottom)); color: var(--ink); }
 p { margin: 0; height: 340px; padding: 0 70px; box-sizing: border-box; display: flex; align-items: center; flex: none;
     text-align: center; font-size: 84px; line-height: 1.08; font-weight: 800; letter-spacing: -1.5px; text-wrap: balance; }
-div { width: 930px; flex: none; overflow: hidden; border-radius: 64px; border: 12px solid var(--ground); background: var(--ground); }
+div { width: 930px; flex: none; overflow: hidden; border-radius: 64px; border: 12px solid var(--ground); background: var(--ground); box-sizing: border-box; min-height: 1700px; }
 img { display: block; width: 100%; }
 """
+
+
+def framed(caption, ground, picture=""):
+    """The page of one screenshot: a caption over the app's screen, on the scene's own ground."""
+    top, bottom, ink = (named_colors()[color] for color in GROUNDS[ground])
+    colors = f"body {{ --top: {top}; --bottom: {bottom}; --ink: {ink}; }}"
+    return sheet(f"<p>{html.escape(caption)}</p><div>{picture}</div>", FRAME + colors)
+
+
+def caption_of(language, name, source):
+    caption = CAPTIONS.get(language, {}).get(name)
+    if caption is None:
+        sys.exit(f"{source} has no caption: add '{name}' for '{language}' to CAPTIONS.")
+    return caption
+
+
+def screenshots(raw, directory):
     shots = sorted(raw.glob("*/*.png"))
     if not shots:
         sys.exit(f"No screenshots in {raw}: expected <language>/NN-name.png.")
-    colors = named_colors()
     for shot in shots:
         language, name = shot.parent.name, shot.stem.split("-", 1)[-1]
-        caption = CAPTIONS.get(language, {}).get(name)
-        if caption is None:
-            sys.exit(f"{shot} has no caption: add '{name}' for '{language}' to CAPTIONS.")
-        top, bottom, ink = (colors[color] for color in GROUNDS[name])
         width, height = size(shot)
         # The status bar shows the device's clock and icons, so the frame starts under it.
         hidden = round(height * STATUS_BAR)
         picture = f'<img style="margin-top: -{hidden / width:.4%}" src="{shot.resolve().as_uri()}">'
-        ground = f"body {{ --top: {top}; --bottom: {bottom}; --ink: {ink}; }}"
-        page = sheet(f"<p>{html.escape(caption)}</p><div>{picture}</div>", style + ground)
-        draw(page, 1080, 1920, directory / language / shot.name)
+        draw(framed(caption_of(language, name, shot), name, picture), 1080, 1920, directory / language / shot.name)
+        print(directory / language / shot.name)
+
+
+def film(raw, directory):
+    plan = json.loads((raw / "film.json").read_text(encoding="utf-8"))
+    _, _, width, height = SCREEN
+    for language, cuts in plan.items():
+        with tempfile.TemporaryDirectory() as made:
+            made = Path(made)
+            # White where the app shows: its upper corners are round and it runs off the bottom.
+            mask = made / "mask.png"
+            draw(sheet("<div></div>", f"body {{ background: black; }} div {{ background: white; height: {height + 200}px; border-radius: 52px; }}"),
+                 width, height, mask)
+            pieces = [made / f"{number:02}.mp4" for number in range(len(cuts))]
+            with ThreadPoolExecutor(max_workers=4) as workers:
+                list(workers.map(lambda piece, cut: film_cut(raw, language, cut, mask, piece), pieces, cuts))
+            listing = made / "pieces.txt"
+            listing.write_text("".join(f"file '{piece}'\n" for piece in pieces), encoding="utf-8")
+            target = directory / language / "preview.mp4"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            run_ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", "-movflags", "+faststart", target)
+            print(target)
+
+
+def film_cut(raw, language, cut, mask, target):
+    name, source, start, seconds = cut
+    left, top, width, height = SCREEN
+    still = Path(source).suffix == ".png"
+    ground = target.with_suffix(".png")
+    caption = LINES[language] if name == "line" else caption_of(language, name, source)
+    draw(framed(caption, "hot" if name == "line" else name), 1080, 1920, ground)
+    # A recording holds no frames while nothing moves, so it is cut only once the gaps are filled.
+    app = "" if still else f"fps=60,trim=start={start},setpts=PTS-STARTPTS,{LIFT},"
+    screen = (f"[1]{app}scale={width}:-2:flags=lanczos,crop={width}:{height}:0:ih*{STATUS_BAR},format=rgba[app];"
+              "[2]format=gray[mask];[app][mask]alphamerge[screen];"
+              f"[0][screen]overlay={left}:{top}:format=auto,format=yuv420p")
+    loop = ["-loop", "1", "-framerate", "60"] if still else []
+    run_ffmpeg("-loop", "1", "-framerate", "60", "-i", ground, *loop, "-i", raw / source, "-loop", "1", "-framerate", "60", "-i", mask,
+               "-filter_complex", screen, "-t", seconds, "-r", "60", "-c:v", "libopenh264", "-b:v", "20M", "-threads", "4", target)
+
+
+def run_ffmpeg(*arguments):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, arguments)], check=True)
 
 
 def main():
@@ -193,11 +260,16 @@ def main():
     framed = commands.add_parser("screenshots")
     framed.add_argument("raw", type=Path)
     framed.add_argument("directory", type=Path)
+    filmed = commands.add_parser("film")
+    filmed.add_argument("raw", type=Path)
+    filmed.add_argument("directory", type=Path)
     arguments = parser.parse_args()
     if arguments.command == "icon":
         icon(arguments.directory)
     elif arguments.command == "feature":
         feature(arguments.stills, arguments.directory)
+    elif arguments.command == "film":
+        film(arguments.raw, arguments.directory)
     else:
         screenshots(arguments.raw, arguments.directory)
 
