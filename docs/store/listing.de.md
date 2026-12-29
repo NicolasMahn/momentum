@@ -26,19 +26,11 @@ Momentum
 
 ## Kurzbeschreibung
 
-Variante A, 74 von 80 Zeichen. Sie sagt, wofür die App da ist und wer Mo ist:
+80 von 80 Zeichen, aus demselben Grund wie im Englischen:
 
 ```text
-Erfasse, was dir wichtig ist. Mo, eine kleine Flamme, hilft dranzubleiben.
+Ein Habit-Tracker mit einer kleinen Flamme, die auf deinem Startbildschirm lebt.
 ```
-
-Variante B, 64 von 80 Zeichen. Sie stellt den Datenschutz nach vorn:
-
-```text
-Ein Habit-Tracker ohne Konto und ohne Werbung. Mo ist mit dabei.
-```
-
-Ich empfehle A, aus demselben Grund wie im Englischen.
 
 ## Vollständige Beschreibung
 
@@ -88,5 +80,17 @@ Gut zu wissen
 
 Momentum wird von einer einzelnen Person entwickelt. Die App hält fest, was du tust, und zeigt dir Muster. Sie ist kein Medizinprodukt und dient nicht dazu, Krankheiten zu erkennen, zu behandeln, zu heilen oder ihnen vorzubeugen. Für medizinischen Rat, auch zu Gewicht, Medikamenten oder Substanzkonsum, wende dich bitte an medizinisches Fachpersonal.
 ```
+
+## Bilder und Video
+
+Beschreibungen für Screenreader, höchstens 140 Zeichen:
+
+- Banner: Zweigeteilt. Links jubelt Mo, die Flamme: „Alles abgehakt.“ Rechts ist er grau und weint: „Mach ich morgen.“
+- 1: Startseite mit vier erledigten Gewohnheiten. Mo brennt hell und winkt, der Streak steht bei 75 Tagen.
+- 2: Startseite mit vier offenen Gewohnheiten. Mo ist klein, grau und den Tränen nah und umarmt seine letzte Glut.
+- 3: Derselbe Tag nach einer erledigten Checkliste. Mo brennt wieder und jubelt.
+- 4: Mo wartet in einem Eisblock. Der Streak steht weiter bei 72 Tagen, einer von zwei Freezes ist verbraucht.
+- 5: Bankdrücken mit Gewicht und drei Sätzen, die man an Zahlenrädern einstellt, und einem Knopf zum Abschließen.
+- 6: Statistik: ein Kalender der geschafften Tage und je eine Zeile für Aktivität, Morgens, Gewicht und Lesen.
 
 Worauf jede Aussage beruht, steht in `listing.en.md`. Die deutschen Wörter kommen aus `app/src/main/res/values-de/` und `docs/glossary.md`.

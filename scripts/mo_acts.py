@@ -19,6 +19,7 @@ pictures. These are drawn by the app's own code, run in a unit test with real gr
     scripts/mo_acts.py classic                    his looks without an act: plain, angry, frozen,
                                                   thriving and neglected
     scripts/mo_acts.py reference                  his five states, the picture docs/mo.md opens with
+    scripts/mo_acts.py stills                     each of his looks alone, large and on nothing
     scripts/mo_acts.py icon                       the launcher icon and its one-colour form
     scripts/mo_acts.py film doing_brushing --from 0 --to 0.4 --frames 8 --close face
     scripts/mo_acts.py kit                        every mouth, eye and arm of the kit, on every body
@@ -83,6 +84,7 @@ TESTS = {
     "variants": "MoActRenderTest.variants",
     "classic": "MoActRenderTest.classic",
     "reference": "MoActRenderTest.reference",
+    "stills": "MoActRenderTest.stills",
     "icon": "MoActRenderTest.icon",
     "kit": "MoActRenderTest.kit",
     "audit": "MoActAuditTest",
@@ -164,6 +166,8 @@ def main():
     close_up(classic)
 
     command("reference", "his five states, the picture docs/mo.md opens with")
+    stills = command("stills", "each of his looks alone, large and on nothing, for pictures made outside the app")
+    stills.add_argument("ids", nargs="*", help="names: blazing, steady, dimming, cold, husk, frozen")
     command("icon", "the launcher icon and its one-colour form")
 
     kit = command("kit", "every mouth, eye and arm of the kit, on every body")

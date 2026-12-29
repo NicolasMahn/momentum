@@ -163,6 +163,20 @@ class MoActRenderTest {
         save(picture.asAndroidBitmap(), "mo-reference.png")
     }
 
+    /** Each of his looks alone, large and on nothing, for pictures made outside the app: the store page, the website. */
+    @Test
+    fun stills() {
+        assumeTrue(out != null)
+        val looks = MoState.entries.associate { it.name.lowercase() to MoLook(it) } + ("frozen" to MoLook(MoState.Steady, frozen = true))
+        looks.filterKeys(::wanted).forEach { (name, look) ->
+            val picture = ImageBitmap(CELL_WIDTH * STILL_SCALE, CELL_HEIGHT * STILL_SCALE)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(picture), Size(picture.width.toFloat(), picture.height.toFloat())) {
+                drawMo(look, 0f, MomentumDarkBackground)
+            }
+            save(picture.asAndroidBitmap(), "$name.png")
+        }
+    }
+
     /**
      * Him in the launcher icon and on the splash screen, and as the one colour of a themed icon, whose eyes and mouth are holes.
      * He has no limbs there: at the size of an icon they are only bumps on his outline.
@@ -229,6 +243,7 @@ class MoActRenderTest {
         const val IN_A_ROW = 8
         const val REFERENCE_SCALE = 1.25f
         const val REFERENCE_MARGIN = 40f
+        const val STILL_SCALE = 4
 
         /** The splash screen shows the icon 288 dp wide: sharp there on a screen of three pixels to a dp. */
         const val ICON = 864f
