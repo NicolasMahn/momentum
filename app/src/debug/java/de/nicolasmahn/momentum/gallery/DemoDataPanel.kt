@@ -28,7 +28,6 @@ import de.nicolasmahn.momentum.persistence.AndroidConfigurationDefaults
 import de.nicolasmahn.momentum.persistence.PreferencesTrackerRepository
 import de.nicolasmahn.momentum.persistence.rows.SqliteRowStore
 import de.nicolasmahn.momentum.domain.activity.JoggingActivityId
-import de.nicolasmahn.momentum.domain.settings.DashboardFeature
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.persistence.FeatureVisibilityRepository
 import de.nicolasmahn.momentum.persistence.PreferencesFeatureVisibilityRepository
@@ -156,7 +155,7 @@ private fun fillStoreScene(context: Context, repository: TrackerRepository, scen
     val words = if (context.resources.configuration.locales[0].language == "de") StoreWords.German else StoreWords.English
     val state = storeHistory(currentDateKey(), scene, words)
     val saved = runCatching { repository.save(state) }.getOrDefault(false)
-    if (saved) PreferencesFeatureVisibilityRepository(context).save(FeatureVisibilitySettings(disabledFeatures = setOf(DashboardFeature.Substances)))
+    if (saved) PreferencesFeatureVisibilityRepository(context).save(StoreVisibility)
     return DemoDataOutcome(saved, if (saved) "Ready. Reopen Momentum to see it." else "Could not write the debug app's records.")
 }
 

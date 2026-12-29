@@ -21,7 +21,12 @@ import de.nicolasmahn.momentum.domain.checklist.rulesOn
 import de.nicolasmahn.momentum.domain.checklist.setDayRecord
 import de.nicolasmahn.momentum.domain.checklist.ticks
 import de.nicolasmahn.momentum.domain.measurement.MeasurementBank
+import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.domain.mo.TrackerMoPolicy
+import de.nicolasmahn.momentum.domain.mo.moMood
+import de.nicolasmahn.momentum.domain.settings.DashboardFeature
+import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
+import de.nicolasmahn.momentum.domain.time.DefaultWeeklyGoalMinutes
 import de.nicolasmahn.momentum.domain.time.addTimeMinutes
 import de.nicolasmahn.momentum.feature.logactivity.RecordActivityResult
 import de.nicolasmahn.momentum.feature.logactivity.gym.planned
@@ -34,13 +39,14 @@ import kotlin.math.round
 import kotlin.random.Random
 
 /** The moments the pictures on Google Play show, each a history that leaves Mo in that state today. */
-internal enum class StoreScene(val title: String, val emptyDays: Set<Int>) {
-    Hot("Store picture: Mo is hot", emptySet()),
-    Cold("Store picture: Mo is cold", (0..6).toSet()),
-    Husk("Store picture: Mo is a husk", (0..11).toSet()),
-    // The earlier missed day uses up the token every bank starts with, so yesterday costs a freeze.
-    Forgiven("Store picture: a freeze saved yesterday", setOf(0, 1, 20)),
+internal enum class StoreScene(val title: String) {
+    Hot("Store picture: Mo is hot"),
+    Cold("Store picture: Mo is cold"),
+    Forgiven("Store picture: a freeze saved yesterday"),
 }
+
+/** What the pictures leave out: the made-up person tracks no substances. */
+internal val StoreVisibility = FeatureVisibilitySettings(disabledFeatures = setOf(DashboardFeature.Substances))
 
 private const val StoreHistoryDayCount = 75
 private const val MorningsId = "chk_store_mornings"
@@ -63,11 +69,21 @@ internal data class StoreWords(val mornings: String, val items: List<String>, va
     }
 }
 
+internal fun storeHistory(todayKey: String, scene: StoreScene, words: StoreWords): AppState = when (scene) {
+    StoreScene.Hot -> storeHistory(todayKey, words, emptyDays = emptySet())
+    // What a missed day costs depends on its weekday, so the days are left empty until he is cold.
+    StoreScene.Cold -> (1..StoreHistoryDayCount).asSequence()
+        .map { storeHistory(todayKey, words, emptyDays = (0 until it).toSet()) }
+        .first { moMood(it, StoreVisibility, LocalDate.parse(todayKey)).state == MoState.Cold }
+    // The earlier missed day uses up the token every bank starts with, so yesterday costs a freeze.
+    StoreScene.Forgiven -> storeHistory(todayKey, words, emptyDays = setOf(0, 1, 20))
+}
+
 /**
- * A person who keeps a small, ordinary setup, up to the days [scene] leaves empty. The banks fill
- * so slowly that a freeze, not a token, saves a missed day.
+ * A person who keeps a small, ordinary setup, except on [emptyDays], counted back from today. The
+ * banks fill so slowly that a freeze, not a token, saves a missed day.
  */
-internal fun storeHistory(todayKey: String, scene: StoreScene, words: StoreWords): AppState {
+private fun storeHistory(todayKey: String, words: StoreWords, emptyDays: Set<Int>): AppState {
     val clock = DemoDayClock(todayKey)
     val random = Random(seed = 5)
     val slowBank = ChecklistRewards(maxPasses = 1, everyKeptDays = StoreHistoryDayCount * 2)
@@ -88,17 +104,20 @@ internal fun storeHistory(todayKey: String, scene: StoreScene, words: StoreWords
     var state = AppState(checklists = listOf(mornings), measurements = listOf(weight), time = listOf(sampleReadingTime(words.reading)), activity = activity)
     var sessions = 0
     for (daysAgo in (StoreHistoryDayCount - 1) downTo 0) {
-        if (daysAgo in scene.emptyDays) continue
+        if (daysAgo in emptyDays) continue
         val dateKey = clock.dateKey(daysAgo)
         state = setDayRecord(state, mornings, dateKey, DayRecord(mornings.rulesOn(LocalDate.parse(dateKey)).ticks), clock.millis(daysAgo, 7))
         val trend = 75.8 - 2.4 * (StoreHistoryDayCount - daysAgo) / StoreHistoryDayCount
         state = replaceMeasurementDay(state, weight.id, dateKey, clock.millis(daysAgo, 7), round((trend + random.nextDouble(-0.45, 0.45)) * 10) / 10)
-        state = state.copy(timeLogs = addTimeMinutes(state.timeLogs, DemoReadingId, dateKey, listOf(15, 20, 25, 30).random(random), clock.millis(daysAgo, 21)))
+        // The history can start late in a week, whose goal it still has to reach.
+        val minutes = if (daysAgo == StoreHistoryDayCount - 1) DefaultWeeklyGoalMinutes else listOf(15, 20, 25, 30).random(random)
+        state = state.copy(timeLogs = addTimeMinutes(state.timeLogs, DemoReadingId, dateKey, minutes, clock.millis(daysAgo, 21)))
         val sport = when (clock.dayOfWeek(daysAgo)) {
             DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY -> null
             DayOfWeek.TUESDAY, DayOfWeek.THURSDAY -> JoggingActivityId to random.nextInt(28, 47)
             DayOfWeek.SATURDAY -> BoulderingActivityId to random.nextInt(80, 120)
-            DayOfWeek.SUNDAY -> continue
+            // A day of rest, but today counts toward the streak only with something recorded.
+            DayOfWeek.SUNDAY -> if (daysAgo == 0) JoggingActivityId to random.nextInt(28, 47) else continue
         }
         if (sport != null) {
             val result = recordActivity(

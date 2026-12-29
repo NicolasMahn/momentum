@@ -12,9 +12,10 @@ store cannot show a Momentum the app does not have. Sizes are Play's.
 `<stills>` is what `scripts/mo_acts.py stills` draws: Mo's looks, large and on nothing.
 
 `screenshots` frames full-screen shots of the debug build, taken with made-up data and never from
-anyone's records. The debug gallery's "Store picture" buttons fill the app for each of them. It
-expects `<raw>/<language>/NN-name.png` and puts each under the caption that `CAPTIONS` holds for
-its name.
+anyone's records. The debug gallery's "Store picture" buttons fill the app: `hot`, `cold` and
+`forgiven` have one each, `rekindled` is the cold one after a finished task, and `workout` and
+`statistics` are screens of the hot one. It expects `<raw>/<language>/NN-name.png` and puts each
+under the caption that `CAPTIONS` holds for its name.
 
 `film` cuts recordings of the debug build into the video Play shows in front of the screenshots,
 under the same captions. `<raw>/film.json` names the cuts, in order, for each language:

@@ -167,7 +167,7 @@ def main():
 
     command("reference", "his five states, the picture docs/mo.md opens with")
     stills = command("stills", "each of his looks alone, large and on nothing, for pictures made outside the app")
-    stills.add_argument("ids", nargs="*", help="names: blazing, steady, dimming, cold, husk, frozen, coin, cube")
+    stills.add_argument("ids", nargs="*", help="names: blazing, steady, dimming, cold, husk, frozen")
     command("icon", "the launcher icon and its one-colour form")
 
     kit = command("kit", "every mouth, eye and arm of the kit, on every body")

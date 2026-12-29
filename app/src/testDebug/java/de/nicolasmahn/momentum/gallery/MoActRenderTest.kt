@@ -21,8 +21,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import de.nicolasmahn.momentum.core.ui.theme.MomentumDarkBackground
 import de.nicolasmahn.momentum.domain.mo.MoNeglect
 import de.nicolasmahn.momentum.domain.mo.MoState
-import de.nicolasmahn.momentum.feature.mo.drawFreezeCube
-import de.nicolasmahn.momentum.feature.mo.drawStreakCoin
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.MoArm
 import de.nicolasmahn.momentum.feature.mo.MoBodies
@@ -169,17 +167,14 @@ class MoActRenderTest {
     @Test
     fun stills() {
         assumeTrue(out != null)
-        fun still(name: String, width: Int, height: Int, content: DrawScope.() -> Unit) {
-            val picture = ImageBitmap(width, height)
-            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(picture), Size(width.toFloat(), height.toFloat()), content)
-            save(picture.asAndroidBitmap(), "$name.png")
-        }
         val looks = MoState.entries.associate { it.name.lowercase() to MoLook(it) } + ("frozen" to MoLook(MoState.Steady, frozen = true))
         looks.filterKeys(::wanted).forEach { (name, look) ->
-            still(name, CELL_WIDTH * STILL_SCALE, CELL_HEIGHT * STILL_SCALE) { drawMo(look, 0f, MomentumDarkBackground) }
+            val picture = ImageBitmap(CELL_WIDTH * STILL_SCALE, CELL_HEIGHT * STILL_SCALE)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(picture), Size(picture.width.toFloat(), picture.height.toFloat())) {
+                drawMo(look, 0f, MomentumDarkBackground)
+            }
+            save(picture.asAndroidBitmap(), "$name.png")
         }
-        if (wanted("coin")) still("coin", STILL_ICON, STILL_ICON) { drawStreakCoin() }
-        if (wanted("cube")) still("cube", STILL_ICON, STILL_ICON) { drawFreezeCube() }
     }
 
     /**
@@ -249,7 +244,6 @@ class MoActRenderTest {
         const val REFERENCE_SCALE = 1.25f
         const val REFERENCE_MARGIN = 40f
         const val STILL_SCALE = 4
-        const val STILL_ICON = 256
 
         /** The splash screen shows the icon 288 dp wide: sharp there on a screen of three pixels to a dp. */
         const val ICON = 864f
