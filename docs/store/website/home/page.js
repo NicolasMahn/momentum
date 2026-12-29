@@ -1,6 +1,12 @@
 import { openScene } from "./scene.js";
 
-openScene(document.body);
+// Without a scene the page has a picture of him, and everything else is the same.
+const page = document.body;
+if (page.classList.contains("alive"))
+  openScene(page).catch((error) => {
+    page.classList.remove("alive");
+    throw error;
+  });
 
 const steps = [...document.querySelectorAll(".test li")];
 if (steps.length) {
