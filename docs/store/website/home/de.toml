@@ -1,0 +1,29 @@
+# The front page's words in German. `**bold**` works; everything else is plain text.
+title = "Momentum mit Mo"
+description = "Mo ist eine winzige Flamme auf deinem Startbildschirm. Lässt du es schleifen, wird er kalt. Eine erledigte Aufgabe wärmt ihn wieder auf."
+headline = "Lass Mo nicht kalt werden."
+story = "Mo ist eine winzige Flamme auf deinem Startbildschirm. Lässt du es schleifen, wird er kalt und grau. Eine erledigte Aufgabe wärmt ihn wieder auf."
+film = "Mo, eine kleine Flamme, springt in die Luft, landet und stemmt die Hände in die Hüften."
+about = "Momentum ist seine App, ein Habit-Tracker für Android. Training, Lesen, Zähneputzen, kein Alkohol: Du entscheidest, was zählt."
+privacy = "Kein Konto und keine Werbung. Ich als Entwickler bekomme nie zu sehen, was du einträgst. Die Datenschutzerklärung sagt genau, wann eine Kopie die App verlässt."
+privacy_policy = "Datenschutz"
+legal_notice = "Impressum"
+
+[test]
+button = "Momentum vorab holen"
+note = "Für Android. Drei Schritte, weil es noch getestet wird."
+heading = "In drei Schritten zu Mo"
+account = "Nimm bei allen drei dasselbe Google-Konto: **das aus deinem Play Store.**"
+in_app = "Du hast diese Seite in einer anderen App geöffnet. Dort klappt die Anmeldung bei Google oft nicht."
+in_app_button = "Im Browser öffnen"
+join = "Der Testgruppe beitreten"
+join_how = "Melde dich an, falls Google fragt. Tippe dann auf **Gruppe beitreten** und komm hierher zurück."
+opt_in = "Tester werden"
+opt_in_how = "Tippe auf **Tester werden** und komm hierher zurück."
+install = "Momentum installieren"
+install_how = "Google Play öffnet sich. Tippe auf **Installieren**."
+trouble = "Google sagt, die App ist nicht verfügbar? Dann war bei einem Schritt ein anderes Konto dabei, oder Google braucht noch ein paar Minuten. Klappt es nicht? Schreib an momentum@nicolas-mahn.de, ich helfe dir."
+
+[store]
+button = "Momentum holen"
+note = "Für Android, bei Google Play."

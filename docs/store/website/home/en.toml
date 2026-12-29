@@ -1,0 +1,29 @@
+# The front page's words in English. `**bold**` works; everything else is plain text.
+title = "Momentum with Mo"
+description = "Mo is a tiny flame on your home screen. Slack off and he goes cold. One finished task warms him up again."
+headline = "Don’t let Mo go cold."
+story = "Mo is a tiny flame on your home screen. Slack off and he cools to a grey husk. One finished task warms him up again."
+film = "Mo, a small flame, leaps into the air, lands and puts his hands on his hips."
+about = "Momentum is his app, a habit tracker for Android. Working out, reading, brushing your teeth, staying away from alcohol: you pick what counts."
+privacy = "No account and no ads. I, the developer, never receive what you record. The privacy policy says exactly when a copy leaves the app."
+privacy_policy = "Privacy policy"
+legal_notice = "Legal notice"
+
+[test]
+button = "Get Momentum early"
+note = "For Android. Three steps, because it is still being tested."
+heading = "Three steps to Mo"
+account = "Use the same Google account in all three: **the one your Play Store uses.**"
+in_app = "You opened this page inside another app, where signing in to Google often fails."
+in_app_button = "Open in my browser"
+join = "Join the tester group"
+join_how = "Sign in if Google asks. Then tap **Join group** and come back here."
+opt_in = "Become a tester"
+opt_in_how = "Tap **Become a tester** and come back here."
+install = "Install Momentum"
+install_how = "Google Play opens. Tap **Install**."
+trouble = "Google says the app is not available? Then one step used a different account, or Google needs a few more minutes. Still stuck? Write to momentum@nicolas-mahn.de and I’ll help."
+
+[store]
+button = "Get Momentum"
+note = "For Android, on Google Play."

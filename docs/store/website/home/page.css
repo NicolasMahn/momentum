@@ -1,0 +1,52 @@
+/* The colors are the app's own: scripts/website.py puts its named colors in front of this file. */
+@font-face { font-family: Nunito; font-weight: 500; font-display: swap; src: url(nunito_medium.ttf); }
+@font-face { font-family: Nunito; font-weight: 800; font-display: swap; src: url(nunito_extrabold.ttf); }
+
+:root { color-scheme: dark; scroll-behavior: smooth; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--mo_icon_background); color: var(--mo_icon_gloss); font: 500 1.125rem/1.5 Nunito, system-ui, sans-serif; }
+header, main, footer { max-width: 68rem; margin: 0 auto; padding: 0 1.25rem; }
+header { display: flex; justify-content: space-between; align-items: center; padding-top: 0.75rem; }
+.name { display: flex; align-items: center; gap: 0.5rem; font-weight: 800; }
+a { color: inherit; text-underline-offset: 0.2em; }
+header a, footer a { display: inline-block; padding: 0.65rem 0; }
+h1, h2 { font-weight: 800; line-height: 1.1; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.2rem, 6vw, 4rem); }
+h2 { font-size: 1.75rem; }
+p { margin: 0; text-wrap: pretty; }
+.note { font-size: 1rem; opacity: 0.8; }
+
+/* A ledge under the face, as every button in the app has. */
+.button {
+  display: inline-block; padding: 0.85rem 1.75rem; border-radius: 1rem; font-weight: 800; font-size: 1.2rem;
+  text-align: center; text-decoration: none; background: var(--mo_icon_middle); color: var(--mo_icon_ink);
+  box-shadow: 0 5px 0 var(--mo_icon_ledge);
+}
+.button:active { translate: 0 4px; box-shadow: 0 1px 0 var(--mo_icon_ledge); }
+:focus-visible { outline: 3px solid var(--mo_icon_belly); outline-offset: 4px; }
+
+.hero { text-align: center; }
+.hero video { display: block; margin: 0 auto; width: auto; height: 40svh; max-width: 100%; object-fit: contain;
+  /* Compression leaves the film's ground a shade off the page's, so its edges fade. */
+  mask: linear-gradient(to right, transparent, black 8%, black 92%, transparent); }
+.hero div { display: grid; gap: 1rem; justify-items: center; }
+
+.test { max-width: 34rem; margin: 5rem auto 0; display: grid; gap: 1.25rem; scroll-margin-top: 1.5rem; }
+.test ol { list-style: none; counter-reset: step; margin: 0.5rem 0; padding: 0; display: grid; gap: 1.75rem; }
+.test li { counter-increment: step; display: grid; grid-template-columns: 2.5rem 1fr; gap: 0.75rem 0.5rem; align-items: center; scroll-margin-top: 1.5rem; }
+.test li::before { content: counter(step); font-weight: 800; font-size: 1.75rem; color: var(--mo_icon_belly); }
+.test li p { grid-column: 2; }
+/* Only the step that is next is lit. The others can still be pressed. */
+.test li:not(.next) .button { background: none; color: inherit; box-shadow: inset 0 0 0 2px var(--mo_icon_ledge); }
+.in-app:not([hidden]) { display: grid; gap: 1rem; }
+
+.about { max-width: 34rem; margin: 5rem auto 0; display: grid; gap: 1rem; }
+footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.5rem; margin-top: 4rem; padding-bottom: 2rem; font-size: 1rem; }
+
+@media (min-width: 50rem) {
+  .hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 3rem; align-items: center; text-align: left; min-height: calc(100svh - 4rem); }
+  .hero video { height: min(82svh, 46rem); order: 1; }
+  .hero div { justify-items: start; gap: 1.5rem; font-size: 1.3rem; }
+  .test, .about { margin-top: 6rem; }
+}
+@media (prefers-reduced-motion: reduce) { :root { scroll-behavior: auto; } }

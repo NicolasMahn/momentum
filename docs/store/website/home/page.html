@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="$language">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title</title>
+<meta name="description" content="$description">
+<meta property="og:type" content="website">
+<meta property="og:title" content="$headline">
+<meta property="og:description" content="$description">
+<meta property="og:url" content="$address">
+<link rel="canonical" href="$address">
+$alternates
+<link rel="icon" href="${root}icon.svg">
+<link rel="stylesheet" href="${root}home/page.css">
+</head>
+<body>
+<header>
+<span class="name"><img src="${root}icon.svg" alt="" width="36" height="36">Momentum</span>
+$languages
+</header>
+<main>
+<section class="hero">
+<video src="${root}home/mo.mp4" poster="${root}home/mo.webp" width="$film_width" height="$film_height" aria-label="$film" autoplay muted loop playsinline></video>
+<div>
+<h1>$headline</h1>
+<p>$story</p>
+<a class="button" href="$button_link">$button</a>
+<p class="note">$note</p>
+</div>
+</section>
+$steps
+<section class="about">
+<p>$about</p>
+<p>$privacy</p>
+</section>
+</main>
+<footer>
+$texts
+<a href="mailto:momentum@nicolas-mahn.de">momentum@nicolas-mahn.de</a>
+</footer>
+<script src="${root}home/page.js"></script>
+</body>
+</html>
