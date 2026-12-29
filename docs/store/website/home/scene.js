@@ -236,9 +236,9 @@ export async function openScene(page) {
     const gone = Math.min(1, Math.max(0, (scrollY - under) / (innerHeight * 0.6)));
     const far = gone * gone * (3 - 2 * gone);
     const sun = story.step(seconds, gone > 0.35 ? passed() : null);
-    const here = Math.max(0, 1 - far * 2.4);
-    page.style.setProperty("--here", here.toFixed(3));
-    page.classList.toggle("away", here === 0);
+    const here = Math.max(0, 1 - far * 2.4).toFixed(3);
+    page.style.setProperty("--here", here);
+    page.classList.toggle("away", Number(here) === 0);
     pictures.forEach((picture, index) => picture.style.setProperty("--off", Math.max(-1, Math.min(1, (middles[index] - scrollY) / innerHeight - 0.5)).toFixed(3)));
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
 

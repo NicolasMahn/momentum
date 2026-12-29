@@ -42,7 +42,7 @@ header a, footer a { display: inline-block; padding: 0.65rem 0; }
 /* What stands with him on the hill is gone before he passes it on his way to the corner. */
 .drawn :is(.day, .words, .on, .about) { opacity: var(--here); }
 .drawn.away :is(.day, .words) { pointer-events: none; }
-.drawn .words:has(:focus-visible) { opacity: 1; }
+.drawn .words:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 .on { position: absolute; left: 50%; bottom: 1.9rem; width: 0.8rem; height: 0.8rem; margin-left: -0.4rem; border: solid currentcolor; border-width: 0 3px 3px 0; border-radius: 2px; rotate: 45deg; animation: on 2s ease-in-out infinite; }
 /* What it is, for whoever looks for it. */
 .about { position: absolute; left: 0.75rem; bottom: 0.4rem; font-size: 0.7rem; }
