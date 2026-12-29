@@ -57,11 +57,11 @@ FEET = ((SIDE + BOX_W / 2) * UNIT, (TOP + FLOOR) * UNIT)
 LOOPS = {"content": 171, "judging": 108, "sulking": 139, "waiting": 96, "company": 142}
 LEAD, SEAM, SPARE = 15, 10, 8
 
-# How he comes back: when each picture of him takes over from the last, in seconds, and how tall his body
+# How he comes back: the picture with which each clip of him takes over from the last, and how tall his body
 # is in it. The last of them is `content` from before its beginning.
-CLIPS = [("ticked", 0.0, 171.5), ("flare", 0.15, 343.0), ("content", 3.45, 343.0)]
-CHANGES = 0.3
-REVIVE = round(CLIPS[-1][1] * FPS) + LEAD
+CLIPS = [("ticked", 0, 171.5), ("flare", 5, 343.0), ("content", 104, 343.0)]
+CHANGES = 9
+REVIVE = CLIPS[-1][1] + LEAD
 # A leap for somebody who ticks while he still burns: past the moment his body changes.
 LEAP = 15
 
@@ -84,19 +84,19 @@ class Film:
     def picture(self, clip, frame):
         return Image.open(self.dir / clip / f"{frame:04d}.png").convert("RGBA")
 
-    def at(self, t):
-        """He at a moment of coming back, one body turning into the next."""
-        index = max(i for i, clip in enumerate(CLIPS) if clip[1] <= t)
+    def back(self, at):
+        """One picture of him coming back, one body turning into the next."""
+        index = max(i for i, clip in enumerate(CLIPS) if clip[1] <= at)
         name, start, tall = CLIPS[index]
-        change = (t - start) / CHANGES
-        now = self.picture(name, round((t - start) * FPS))
+        change = (at - start) / CHANGES
+        now = self.picture(name, at - start)
         if index == 0 or change >= 1:
             return placed(now)
         # The next body comes up through him from the ground while both are drawn equally tall.
         before, began, was = CLIPS[index - 1]
         amount = ease(change)
         height = was + (tall - was) * amount
-        old = placed(self.picture(before, round((t - began) * FPS)), height / was)
+        old = placed(self.picture(before, at - began), height / was)
         new = placed(now, height / tall)
         rows = np.arange(SIZE[1])[:, None]
         edge = FEET[1] - (height * 1.35 * amount * 1.2 - 40) * UNIT
@@ -119,7 +119,7 @@ class Film:
     def frame(self, index):
         name = max((name for name in STARTS if STARTS[name] <= index), key=STARTS.get)
         index -= STARTS[name]
-        return solid(self.at(index / FPS)) if name == "revive" else self.loop(name, index)
+        return solid(self.back(index)) if name == "revive" else self.loop(name, index)
 
 
 def placed(picture, grown=1.0):

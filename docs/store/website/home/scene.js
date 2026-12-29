@@ -191,9 +191,9 @@ export async function openScene(page) {
 
   // Held whole, so a jump to another part of it never waits for the network.
   const film = await hold(video.dataset.film, (part) => page.style.setProperty("--held", part));
-  // The dots all light up before he wakes.
-  await new Promise((done) => setTimeout(done, 400));
   video.src = URL.createObjectURL(film);
+  // The dots all light up before he wakes.
+  await new Promise((done) => setTimeout(done, 300));
   // A phone that saves power may not play it before it is touched. Until then the picture stands there.
   setTimeout(() => opened ?? page.classList.remove("alive"), 3000);
 
@@ -235,7 +235,7 @@ export async function openScene(page) {
     const small = front.clientHeight / CORNER;
     corner = { x: width - small * 0.6, y: 18, tall: small };
     middles = pictures.map((picture) => picture.offsetTop + picture.offsetHeight / 2);
-    night = [...page.querySelectorAll(".end, .test")].find((part) => part.offsetHeight).offsetTop;
+    night = find(".end").offsetTop;
     set.dpr(dpr);
     set.size(canvas.width, canvas.height);
   }
@@ -271,10 +271,11 @@ export async function openScene(page) {
 
     const gone = Math.min(1, Math.max(0, (scrollY - under) / (innerHeight * 0.6)));
     const far = gone * gone * (3 - 2 * gone);
-    const sun = story.step(seconds, gone > 0.35 ? passed() : null);
-    const here = Math.max(0, 1 - far * 2.4).toFixed(3);
-    page.style.setProperty("--here", here);
-    page.classList.toggle("away", Number(here) === 0);
+    const here = Math.max(0, 1 - far * 2.4);
+    // As long as the arrows can be seen they move the days, and after that scrolling does.
+    const sun = story.step(seconds, here > 0 ? null : passed());
+    page.style.setProperty("--here", here.toFixed(3));
+    page.classList.toggle("away", here === 0);
     pictures.forEach((picture, index) => picture.style.setProperty("--off", Math.max(-1, Math.min(1, (middles[index] - scrollY) / innerHeight - 0.5)).toFixed(3)));
     take();
     if (turning && !video.seeking) turning.since ??= now;

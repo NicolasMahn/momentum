@@ -1,6 +1,7 @@
 // What happens to Mo. Monday is ticked. Then nothing gets done and he goes grey, until on Saturday one task
-// brings him back, and there time stops. It plays by itself, once. Whoever presses an arrow or ticks a day has
-// the clock from then on: time stands still until they move it.
+// brings him back, and there time stops. It plays by itself, once; for somebody who scrolled away before the
+// end, it begins again when they come back. Whoever presses an arrow or ticks a day has the clock from then
+// on: time stands still until they move it.
 
 // The parts of his film (mo.mp4) in seconds, from and to, as website_film.py cut it.
 const FILM = {
@@ -29,8 +30,8 @@ const LIGHT = 0.74;
 const NOON = LIGHT / 2;
 const REST = 0.5;
 
-// The days that get ticked in the story, and when.
-const TICKED = [0, 5];
+// The story goes from one ticked day to the next, so many days later, and this is when they get ticked.
+const DAYS = 5;
 const TICK = 0.34;
 // Days in a second: while the story plays, when somebody steps through them, and the most there may ever
 // be, however fast somebody scrolls: the sky must not flash.
@@ -45,7 +46,7 @@ export function tellStory({ video, stage, spark, day, keep }) {
   const [leaf, box, back, next] = ["b", ".box", ".before", ".after"].map((name) => day.querySelector(name));
   const kept = new Set();
   // Days since the first Monday, how far they are to go, and whether they still go there by themselves.
-  let time = 0, aim = TICKED.at(-1) + REST, alone = true;
+  let time = 0, aim = DAYS + REST, alone = true, first = 0;
   let along = null, today = 0, part = "content", tall = BLAZES, litAt = -1e9;
 
   leaf.textContent = names[0];
@@ -80,7 +81,7 @@ export function tellStory({ video, stage, spark, day, keep }) {
   }
 
   function turnTo(count) {
-    const way = Math.sign(count - today) || 1;
+    const way = Math.sign(count - today);
     today = count;
     back.disabled = count === 0;
     const turn = leaf.animate([{ transform: "none" }, { transform: `rotateX(${way * -90}deg)` }], { duration: 130, easing: "ease-in" });
@@ -148,22 +149,26 @@ export function tellStory({ video, stage, spark, day, keep }) {
     step(seconds, away) {
       if (away !== null && along === null) {
         tick();
-        alone = false;
+        alone &&= today < first + DAYS;
         along = Math.floor(time) + 1 + NOON;
       } else if (away === null && along !== null) {
         along = null;
-        aim = today + REST;
+        first = today;
+        aim = today + (alone ? DAYS : 0) + REST;
+        // Days they only went by on the page have yet to come.
+        for (const later of kept) if (later > today) kept.delete(later);
         flare();
       }
 
       const left = (along === null ? aim : along + away - 1) - time;
-      const most = seconds * (alone ? STORY : along === null ? STEP : FASTEST);
-      time = Math.max(0, time + Math.max(-most, Math.min(most, left * Math.min(1, seconds * (along === null ? 3 : 9)))));
+      // Where the browser will not play him yet, the days wait for him.
+      const most = video.paused ? 0 : seconds * (along !== null ? FASTEST : alone ? STORY : STEP);
+      time += Math.max(-most, Math.min(most, left * Math.min(1, seconds * (along === null ? 3 : 9))));
 
       if (Math.floor(time) !== today) turnTo(Math.floor(time));
       // With him along every day is a good one.
       if (along !== null) kept.add(today);
-      if (alone && TICKED.includes(today) && time % 1 > TICK) tick();
+      if (alone && (today === first || today === first + DAYS) && time % 1 > TICK) tick();
       day.classList.toggle("missed", !kept.has(today) && time % 1 > LIGHT);
 
       if (!video.seeking) {
