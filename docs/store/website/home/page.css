@@ -22,34 +22,35 @@ h1 { font-weight: 800; line-height: 1.05; text-wrap: balance; margin: 0; font-si
 
 /* The world lies behind the page. A strip of it lies in front as well, so what is read goes by behind Mo. */
 .world, .front { position: fixed; left: 0; width: 100%; pointer-events: none; }
-.world { top: 0; height: 100lvh; z-index: -1; transition: opacity 0.5s; }
+.world { top: 0; height: 100lvh; z-index: -1; }
 .front { bottom: 0; height: calc(var(--tall) * 1.6); z-index: 2; opacity: 0;
   mask: radial-gradient(circle calc(var(--tall) * 0.85) at calc(100% - var(--tall) * 0.6) calc(100% - var(--tall) * 0.5), #000 50%, #0000), linear-gradient(to top, #000 0.75rem, #0000 3.5rem); }
-body:not(.drawn) :is(.world, .front) { opacity: 0; }
+body:not(.drawn) :is(.world, .front) { visibility: hidden; }
 
-.scene { position: relative; display: flex; flex-direction: column; align-items: center; height: 100svh; min-height: 34rem; padding: 0.75rem 1.25rem 2.1rem; overflow-x: clip; }
-.scene > :not(.on) { position: relative; }
+.scene { position: relative; display: flex; flex-direction: column; align-items: center; height: 100svh; min-height: 34rem; padding: 0.5rem 1.25rem 3.4rem; overflow-x: clip; }
+.scene > :not(.on, .about) { position: relative; }
 .scene video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-header { width: 100%; display: flex; justify-content: space-between; align-items: center; }
-.name { font-weight: 800; }
+header { width: 100%; text-align: right; }
 header a, footer a { display: inline-block; padding: 0.65rem 0; }
 
 /* He stands on its lower edge. The picture stands in for the scene until that is drawn, and where it cannot be. */
 .stage { flex: 1; min-height: 0; width: 100%; }
 .mo { display: block; height: 128%; width: auto; max-width: none; position: absolute; left: 50%; bottom: -6%; translate: -50% 0; }
-.drawn .mo { visibility: hidden; transition: visibility 0s 0.4s; }
+.drawn .mo { visibility: hidden; }
 
 /* What stands with him on the hill is gone before he passes it on his way to the corner. */
-.day, .words, .on { opacity: var(--here, 1); }
-.on { position: absolute; left: 50%; bottom: 0.55rem; width: 0.8rem; height: 0.8rem; margin-left: -0.4rem; border: solid currentcolor; border-width: 0 3px 3px 0; border-radius: 2px; rotate: 45deg; animation: on 2s ease-in-out infinite; }
+.day, .words, .on, .about { opacity: var(--here, 1); }
+.on { position: absolute; left: 50%; bottom: 1.9rem; width: 0.8rem; height: 0.8rem; margin-left: -0.4rem; border: solid currentcolor; border-width: 0 3px 3px 0; border-radius: 2px; rotate: 45deg; animation: on 2s ease-in-out infinite; }
+/* What it is, for whoever looks for it. */
+.about { position: absolute; left: 0.75rem; bottom: 0.4rem; font-size: 0.7rem; }
 @keyframes on { 50% { translate: 0 -0.35rem; } }
 
-/* The day it is, on a leaf that turns, and the one thing to do on it. */
-.day { display: flex; align-items: center; gap: 0.75rem; margin: 1.3rem 0 1.5rem; padding: 0.4rem 1.25rem 0.4rem 0.4rem; border-radius: 1.1rem; font-weight: 800; font-size: clamp(0.95rem, 4.4vw, 1.2rem); white-space: nowrap; perspective: 20rem;
+/* The day it is, on a leaf that turns, and whether it is done. */
+.day { display: flex; align-items: center; gap: 0.5rem; margin: 1.3rem 0 1.5rem; padding: 0.4rem; border-radius: 1.1rem; font-weight: 800; font-size: 1.25rem; perspective: 20rem;
   background: color-mix(in srgb, var(--mo_icon_background) 88%, transparent); border: 2px solid color-mix(in srgb, var(--mo_icon_ice_ledge) 40%, transparent); }
 .day[hidden] { display: none; }
 .day b { width: 6.6em; padding: 0.5rem 0; border-radius: 0.75rem; text-align: center; background: var(--mo_icon_gloss); color: var(--mo_icon_ink); }
-.day i { width: 2rem; height: 2rem; border-radius: 28%; border: 3px solid var(--mo_icon_ice_ledge); }
+.day i { width: 2.6rem; height: 2.6rem; border-radius: 28%; border: 3px solid var(--mo_icon_ice_ledge); }
 .day > * { transition: opacity 0.35s; }
 .day.missed > * { opacity: 0.45; }
 .day.kept i { border-color: transparent; background: var(--mo_icon_belly) var(--tick) center / 84% no-repeat; box-shadow: 0 3px 0 var(--mo_icon_ledge); animation: done 0.35s ease-out; }
@@ -57,7 +58,6 @@ header a, footer a { display: inline-block; padding: 0.65rem 0; }
 .spark { position: fixed; z-index: 3; width: 1rem; height: 1rem; margin: -0.5rem; border-radius: 50%; opacity: 0; pointer-events: none; background: var(--mo_icon_gloss); box-shadow: 0 0 0.6rem 0.3rem var(--mo_icon_belly), 0 0 1.6rem 0.7rem var(--mo_icon_middle); }
 
 .words { width: 100%; max-width: 78rem; display: grid; gap: 1.1rem; justify-items: center; text-align: center; }
-.get { display: grid; gap: 0.9rem; justify-items: center; }
 
 /* The app's screens rise from behind the hill, one to a day. `--off` is how far one is from the middle. */
 .pictures { display: grid; overflow-x: clip; }
@@ -85,7 +85,9 @@ figcaption { order: -1; max-width: 12em; text-align: center; text-wrap: balance;
 footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.5rem; padding: 1.5rem 1.25rem calc(var(--tall) * 1.5); font-size: 1rem; }
 
 @media (min-width: 60rem) and (min-aspect-ratio: 1) {
-  .scene { padding: 1rem 2.5rem 2.25rem; }
+  .scene { padding: 1rem 2.5rem 2.75rem; }
+  .about { left: auto; right: 2.5rem; bottom: 0.9rem; }
+  .on { bottom: 0.9rem; }
   .words { grid-template-columns: 1fr auto; align-items: end; justify-items: start; text-align: left; max-width: none; }
   h1 { max-width: 9em; }
   figure { grid-template-columns: auto minmax(0, 26rem); justify-content: center; align-items: center; gap: 5rem; }

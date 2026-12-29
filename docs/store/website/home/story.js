@@ -1,5 +1,5 @@
-// What happens to Mo. Every day has one task. Four days pass without it and he goes grey; on the next
-// it gets done, and he burns again. All of it plays by itself; a tap on the task only does it sooner.
+// What happens to Mo. Four days pass and nothing gets done, and he goes grey; the next is ticked, and he
+// burns again. All of it plays by itself; a tap on the day only ticks it sooner.
 // His acting is a film (mo.mp4). The parts of it in seconds, as website_film.py cut it:
 const FILM = { wait: 7.6667, waitEnds: 10.8667, revive: 11.1333, leap: 11.6333, company: 15.1, companyEnds: 19.8333 };
 
@@ -23,7 +23,7 @@ export function tellStory({ video, day, stage, spark }) {
   const leaf = day.querySelector("b");
   leaf.textContent = names[0];
   let number = 0, begun = 0, loops = 0, ticked = false, litAt = -1e9;
-  // Once the task is done, or he is brought along, the rest of the day passes with the rest of the film.
+  // Once the day is ticked, or he is brought along, the rest of the day passes with the rest of the film.
   let rest = null;
   let along = null;
   let shown = 0;

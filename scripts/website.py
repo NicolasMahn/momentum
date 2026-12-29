@@ -60,7 +60,8 @@ JOIN_LINK = "https://accounts.google.com/ServiceLogin?passive=true&continue=" + 
     "https://groups.google.com/g/momentum-with-mo-testers", safe=""
 )
 
-# Mo's film and a still of him, under his own license; see NOTICE.
+# Mo's film, a still of him, and the picture a shared link shows, which is the banner of the store
+# page. They are under his own license; see NOTICE. `scripts/website_film.py` makes film and still.
 MO = HOME / "mo"
 MO_SIZE = (880, 1030)
 # Pictures of the app's screens, one file per language.
@@ -230,10 +231,11 @@ def home(language, texts):
     way = words["store" if ON_GOOGLE_PLAY else "test"]
     others = {code: path for code, path in HOME_PATHS.items() if code != language}
     # An attribute takes the plain words, so quotes are escaped too and nothing becomes a link.
-    values = {name: html.escape(words[name]) for name in ("title", "description", "headline", "film", "days", "task")}
+    values = {name: html.escape(words[name]) for name in ("title", "description", "headline", "film", "days")}
     values |= {
         "language": language,
         "address": SITE_URL + here,
+        "card": f"{SITE_URL}home/card-{language}.jpg",
         "root": posixpath.relpath("/", "/" + here) + "/",
         "film_width": MO_SIZE[0],
         "film_height": MO_SIZE[1],

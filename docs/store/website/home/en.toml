@@ -2,10 +2,9 @@
 title = "Momentum with Mo"
 description = "A tiny flame on your home screen. Slack off and he goes cold. One finished task warms him up again."
 headline = "Don’t let Mo go cold."
-film = "Mo, a small flame, burns brightly. For four days nobody reads their page, and he sulks and turns small and grey. Then one page is read, and he bursts into flame again."
-# The week the days on the page are counted by, and the one task of each day.
+film = "Mo, a small flame, burns brightly. Four days pass and nothing gets done, and he sulks and turns small and grey. Then one day is ticked, and he bursts into flame again."
+# What the days on the page are called.
 days = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday"
-task = "Read one page"
 privacy_policy = "Privacy policy"
 legal_notice = "Legal notice"
 

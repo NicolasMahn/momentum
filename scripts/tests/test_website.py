@@ -84,6 +84,8 @@ class WebsiteTest(unittest.TestCase):
                 page = (folder / "index.html").read_text(encoding="utf-8")
                 for file in re.findall(r'(?:src|data-film|href)="([^":#]*\.\w+)"', page):
                     self.assertTrue((folder / file).is_file(), file)
+                [card] = re.findall(rf'og:image" content="{website.SITE_URL}(.+?)"', page)
+                self.assertTrue((Path(directory) / card).is_file(), card)
             for script in (Path(directory) / "home").glob("*.js"):
                 for file in re.findall(r'from "\./(.+?)"', script.read_text(encoding="utf-8")):
                     self.assertTrue((script.parent / file).is_file(), file)

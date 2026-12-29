@@ -9,6 +9,8 @@
 <meta property="og:title" content="$headline">
 <meta property="og:description" content="$description">
 <meta property="og:url" content="$address">
+<meta property="og:image" content="$card">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="$address">
 $alternates
 <link rel="icon" href="${root}icon.svg">
@@ -21,18 +23,15 @@ $alternates
 <section class="scene">
 <video data-film="${root}home/mo.mp4" muted playsinline aria-hidden="true" tabindex="-1"></video>
 <header>
-<span class="name">Momentum</span>
 $languages
 </header>
 <div class="stage"><img class="mo" src="${root}home/mo.webp" width="$film_width" height="$film_height" alt="$film"></div>
-<div class="day" data-names="$days" hidden aria-hidden="true"><b></b><i></i><span>$task</span></div>
+<div class="day" data-names="$days" hidden aria-hidden="true"><b></b><i></i></div>
 <div class="words">
 <h1>$headline</h1>
-<div class="get">
 <a class="button" href="$button_link">$button</a>
-<p class="note">$note</p>
 </div>
-</div>
+<p class="about">$note</p>
 <i class="on" aria-hidden="true"></i>
 </section>
 <div class="pictures">

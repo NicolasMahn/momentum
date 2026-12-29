@@ -15,11 +15,15 @@ const FRAGMENT = `
 precision highp float;
 uniform vec2 size, feet, look, sun;
 // [body] is his size in the world's units, [up] the height of the sun: 1 at noon, below 0 at night.
-uniform float unit, body, time, warm, chill, since, wind, dpr, up;
+uniform float unit, body, time, warm, chill, since, wind, dpr, up, dawn;
 uniform sampler2D film;
 uniform vec3 night, ember, flame, glow, ice, snowlight;
 
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+// Chance, for whole numbers only and in whole numbers small enough to be exact. Graphics chips round
+// fractions differently, and on a Pixel that tore the hills into cliffs.
+float wrap(float x) { return x - 289.0 * floor((x + 0.5) / 289.0); }
+float mixed(float x) { return wrap((34.0 * x + 1.0) * x); }
+float hash(vec2 p) { return mixed(wrap(mixed(wrap(p.x)) + wrap(p.y))) / 289.0; }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
@@ -110,6 +114,9 @@ void main() {
   colour = mix(colour, snow, smoothstep(-1.0, 1.0, deep));
   colour = mix(colour, mix(ember, flame, 0.65), ring * 0.62);
 
+  // The world comes up round him, who was there before it as a still picture.
+  colour = mix(night, colour, dawn);
+
   // Mo: his colours above, how solid he is below.
   vec2 m = (b + vec2(${PICTURE.feet[0]}.0, ${PICTURE.feet[1]}.0)) / vec2(${PICTURE.width}.0, ${PICTURE.height}.0);
   if (m.x > 0.0 && m.x < 1.0 && m.y > 0.004 && m.y < 0.996) {
@@ -154,7 +161,7 @@ void main() {
     colour = mix(colour, mix(snowlight, vec3(1.0), 0.25 + 0.5 * fern), grown * (0.18 + 0.5 * fern) * cold);
   }
 
-  gl_FragColor = vec4(colour + (hash(p + time) - 0.5) / 128.0, 1.0);
+  gl_FragColor = vec4(colour + (hash(floor(p) + floor(time * 60.0)) - 0.5) / 128.0, 1.0);
 }`;
 
 export async function openScene(page) {
@@ -173,7 +180,7 @@ export async function openScene(page) {
   const set = prepare(gl);
   const copy = front.getContext("2d", { alpha: false });
   const view = { x: 0, y: 0, toX: 0, toY: 0, wind: 0, blow: 0, near: 0, warm: 1, chill: 0 };
-  let hill, corner, middles, night, dpr, sharpness = innerWidth < 700 ? 2 : 1.5, before = 0, slow = 0;
+  let hill, corner, middles, night, dpr, sharpness = innerWidth < 700 ? 2 : 1.5, before = 0, slow = 0, opened;
 
   find(".day").hidden = false;
   const story = tellStory({ video, stage, day: find(".day"), spark: find(".spark") });
@@ -243,6 +250,8 @@ export async function openScene(page) {
     const x = mix(hill.x, corner.x) - view.x * 5 * world, y = mix(hill.y, innerHeight - corner.y) - view.y * 2 * world;
     const width = canvas.width / dpr;
 
+    opened ??= now;
+    set.dawn(Math.min(1, (now - opened) / 900));
     set.time((now / 1000) % 1000);
     set.since(story.since(now));
     set.warm(view.warm);
@@ -308,5 +317,5 @@ function prepare(gl) {
     const place = gl.getUniformLocation(program, name);
     return (...value) => gl[`uniform${value.length}f`](place, ...value);
   };
-  return Object.fromEntries(["size", "feet", "look", "sun", "unit", "body", "time", "warm", "chill", "since", "wind", "dpr", "up"].map((name) => [name, setter(name)]));
+  return Object.fromEntries(["size", "feet", "look", "sun", "unit", "body", "time", "warm", "chill", "since", "wind", "dpr", "up", "dawn"].map((name) => [name, setter(name)]));
 }

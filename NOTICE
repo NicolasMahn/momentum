@@ -16,6 +16,7 @@ of him, and the code that draws them. These paths are Mo:
     app/src/main/res/raw/mo_*
     docs/pet/
     docs/store/website/home/mo/
+    app/src/testDebug/java/de/nicolasmahn/momentum/gallery/WebsiteFilmTest.kt
 
 They are not under the MIT License. They are licensed under the Creative
 Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0);
