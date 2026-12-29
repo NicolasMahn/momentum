@@ -64,9 +64,9 @@ private fun Modifier.tapped(onTap: (Offset) -> Boolean): Modifier {
     val tap by rememberUpdatedState(onTap)
     return pointerInput(Unit) {
         awaitEachGesture {
-            val finger = awaitFirstDown()
+            awaitFirstDown()
             // A finger that goes on to scroll was not meant for him, however long it lay on him first.
-            waitForUpOrCancellation() ?: return@awaitEachGesture
+            val finger = waitForUpOrCancellation() ?: return@awaitEachGesture
             if (tap(finger.position / (size.height / BOX_HEIGHT))) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
         }
     }

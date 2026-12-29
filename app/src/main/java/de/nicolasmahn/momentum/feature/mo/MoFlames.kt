@@ -739,7 +739,7 @@ private class Skin {
      */
     fun stayUnder(around: Skin) {
         for (chain in 2 until chains) {
-            if (loose[chain] || behind[chain] > 0f) continue
+            if (behind[chain] > 0f) continue
             val over = (2 until around.chains).firstOrNull { around.number[it] == number[chain] && !around.loose[it] } ?: continue
             for (i in first[chain] until first[chain + 1]) {
                 val out = around.distance(x[i], y[i]) + r[i] + UNDER
