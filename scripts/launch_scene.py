@@ -130,7 +130,7 @@ class Sky:
             for i in range(18)
         ]
 
-    def draw(self, c, t, air, launch):
+    def draw(self, c, t, air, launch, *, evening=False):
         w, h = self.w, self.h
         distance = max(0, progress(t)) * TREAD
         # The horizon falls as the climber gains height. The sky behind Mo is left uninterrupted.
@@ -140,6 +140,8 @@ class Sky:
             + h * smooth(air, 0.68, 2.63)
         )
         warmth = smooth(t, 4.95, launch)
+        if evening:
+            warmth *= 0.55
         dusk = smooth(air, 1.03, 2.86)
         sun = w * (0.65 if w < h else 0.73) - distance * 0.12
         c.clear(rgba(GROUND))
@@ -162,7 +164,8 @@ class Sky:
         # A low dawn spreads as the climb gathers speed.
         glow(c, sun, horizon * 0.95, 750, 281, AMBER, 0.34 * warmth, add=False)
         glow(c, sun, horizon * 0.948, 366, 170, GLINT, 0.66 * warmth, add=False)
-        c.drawCircle(sun, horizon * 0.948, 61, paint(GLINT, 0.86 * warmth))
+        if not evening:
+            c.drawCircle(sun, horizon * 0.948, 61, paint(GLINT, 0.86 * warmth))
         for path, x, y, depth in self.clouds:
             c.save()
             c.translate(x - (distance * 0.32 + t * 7) * depth, horizon + y * (1.3 if w < h else 1))
@@ -175,6 +178,17 @@ class Sky:
             c.drawPath(path, gradient((0, -160), (0, 170), [(0, ink), (1, tint(ink, NIGHT, 0.64))]))
             c.restore()
         c.drawPaint(gradient((0, horizon - 90), (0, horizon + 420), [(0, GROUND, 0), (0.5, DEEP, 0.43), (1, GROUND)]))
+        if evening:
+            c.drawPaint(gradient((0, 0), (0, horizon), [(0, NIGHT, 0.45), (0.66, (25, 29, 68), 0.42), (1, (63, 47, 90), 0.24)]))
+            moon_x = w * 0.219 - distance * 0.14
+            moon_y = h * 0.255 + distance * 0.25
+            glow(c, moon_x, moon_y, 220, 220, GLINT, 0.16)
+            moon = skia.Op(
+                skia.Path.Circle(moon_x, moon_y, 42),
+                skia.Path.Circle(moon_x + 19, moon_y - 15, 41),
+                skia.PathOp.kDifference_PathOp,
+            )
+            c.drawPath(moon, paint(GLINT))
         c.drawColor(rgba(GROUND, dusk))
         for i, (x, y, radius, phase) in enumerate(self.stars):
             x -= 0.09 * distance
@@ -187,7 +201,7 @@ class Sky:
                 c.drawCircle(x, y, radius, paint(FROST, strength))
 
 
-def living_room(c, t, upright):
+def living_room(c, t, upright, *, empty=False):
     """The big window looks out on the same mountains we climb into."""
 
     def block(x, y, w, h, r, fill):
@@ -313,6 +327,8 @@ def living_room(c, t, upright):
         block(x, -20, 1.5, 5, 0.7, paint((68, 98, 114)))
 
     # Contact shadows follow the soles and fall away on lift.
+    if empty:
+        return
     u = progress(t)
     for near in (False, True):
         b = boot(near, u, t)
@@ -381,10 +397,15 @@ def tread(c, art, n, t, u):
                 c.drawCircle(px, py, r, paint(tint(STAR, AMBER, k)))
 
 
-def climber(c, t, air):
-    parts = list(figure(t, smooth(air, 0.62, 1.04) * (1 - smooth(air, 1.14, 1.57))))
+def climber(c, t, air, *, phone=None):
+    gaze = smooth(air, 0.62, 1.04) * (1 - smooth(air, 1.14, 1.57))
+    parts = list(figure(t, gaze, phone=phone))
     hip = pelvis(t, progress(t))
     warm = smooth(t, LANDINGS[1], LANDINGS[1] + 0.25)
+    silhouette(c, parts, hip, warm)
+
+
+def silhouette(c, parts, hip, warm):
     edge = gradient(
         hip - point(0, 90),
         hip + point(0, 91),
@@ -396,6 +417,11 @@ def climber(c, t, air):
         c.drawPath(path, edge)
     c.restore()
     for path, part in parts:
+        if part == "screen":
+            box = path.computeTightBounds()
+            glow(c, box.centerX() - 4, box.centerY(), 36, 36, FROST, 0.22)
+            c.drawPath(path, paint(PAPER))
+            continue
         ink = CLOTHES[part]
         shade = tint(ink, AMBER, warm * (0.37 if part == "sole" else 0.075))
         if part == "collar":

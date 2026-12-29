@@ -186,7 +186,7 @@ def line(c, text, x, y, size, alpha, *, ink=PAPER, weight="extrabold", tracking=
     font.setLinearMetrics(True)
     font.setSubpixel(True)
     widths = font.getWidths(font.textToGlyphs(text))
-    positions = np.cumsum([0] + [n + tracking * size for n in widths[:-1]])
+    positions = np.cumsum([0.0] + [n + tracking * size for n in widths[:-1]])
     positions -= (positions[-1] + widths[-1]) / 2
     blob = skia.TextBlob.MakeFromPosTextH(text, positions, 0, font)
     c.drawTextBlob(blob, x, y, paint(ink, alpha))
@@ -221,11 +221,7 @@ class Film:
         self.info = info
         self.grain = np.random.default_rng(42).random((height, width, 1), np.float32)
 
-    def frame(self, t):
-        w, h = self.design
-        c = self.surface.getCanvas()
-        c.save()
-        c.scale(self.w / w, self.h / h)
+    def draw(self, c, t, w, h):
         walk = self.edit.walk_time(t)
         air = t - self.edit.launch
         launch = self.edit.walk_time(self.edit.launch)
@@ -240,6 +236,13 @@ class Film:
         trail(c, air, w, h)
         hero(c, self.art, air, w, h)
         lettering(c, air, w, h)
+
+    def frame(self, t):
+        w, h = self.design
+        c = self.surface.getCanvas()
+        c.save()
+        c.scale(self.w / w, self.h / h)
+        self.draw(c, t, w, h)
         c.restore()
         self.surface.readPixels(self.info, self.buff, self.w * 8, 0, 0)
         # One fixed grain pattern keeps the gradients free of bands without shimmer on the hold.
@@ -249,9 +252,9 @@ class Film:
         return np.clip(rgb, 0, 255).astype(np.uint8)
 
 
-def begin(*args):
+def begin(film_class, *args):
     global film
-    film = Film(*args)
+    film = film_class(*args)
 
 
 def drawn(index):
@@ -335,22 +338,24 @@ def encode(path, w, h, frames, threads, audio):
     print(path, flush=True)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main(film_class=Film, *, edit=None, name="mo-story", description=__doc__):
+    parser = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pictures", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--only", choices=["upright", "wide"])
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--at", type=float, nargs="+", help="save these moments as pictures instead of a film")
     output.add_argument("--audio", type=Path, help="English narration and effects mixed as a PCM WAV")
-    parser.add_argument("--short", action="store_true", help="15-second cut with a shorter lead-in")
-    parser.add_argument("--name", default="mo-story")
+    if edit is None:
+        parser.add_argument("--short", action="store_true", help="15-second cut with a shorter lead-in")
+    parser.add_argument("--name", default=name)
     parser.add_argument("--size", type=float, default=1.0, help="part of the full size, for a draft")
     parser.add_argument("--jobs", type=int, default=8, help="how many frames are drawn at once")
     args = parser.parse_args()
     if args.size < 0.01 or args.jobs < 1:
         parser.error("--size must be at least 0.01 and --jobs must be positive")
-    edit = SHORT if args.short else STORY
+    if edit is None:
+        edit = SHORT if args.short else STORY
     if args.at and not all(0 <= t < edit.length for t in args.at):
         parser.error("--at must be within the film")
     try:
@@ -363,7 +368,7 @@ def main():
     for shape in [args.only] if args.only else ["upright", "wide"]:
         design = (1920, 1080) if shape == "wide" else (1080, 1920)
         w, h = (int(side * args.size) // 2 * 2 for side in design)
-        with Pool(args.jobs, begin, (args.pictures, w, h, edit)) as pool:
+        with Pool(args.jobs, begin, (film_class, args.pictures, w, h, edit)) as pool:
             if args.at:
                 pool.map(still, [(t, args.out / f"{args.name}-{shape}-{t:05.2f}.png") for t in args.at], chunksize=1)
             else:

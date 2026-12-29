@@ -333,7 +333,7 @@ def arm_pose(shoulder, joint, t, u, side):
     return elbow, wrist, hand
 
 
-def figure(t, look_up=0):
+def figure(t, look_up=0, *, phone=None):
     """The shoulder leads the rise. The hips follow only after the feet come back under the body."""
     u = progress(t)
     hip = pelvis(t, u)
@@ -366,11 +366,18 @@ def figure(t, look_up=0):
         (7.7, -0.063),
     )
     chin += 0.026 * walk * sin(2 * pi * u - 0.35) - 0.44 * look_up
+    if phone is not None:
+        chin += 0.25 - 0.055 * phone
     head = hip + turn((3.2 + 5.0 * (1 - smooth(t, 0.94, 1.58)), -66.5), lean)
+    yield from dressed(t, u, hip, head, chin, lean, yaw, lambda near: boot(near, u, t), phone)
+
+
+def dressed(t, u, hip, head, chin, lean, yaw, shoes, phone=None):
+    """Keep the same proportions and clothing through the room, stairs and street."""
     for near in (False, True):
         side = 1 if near else -1
         left = hip_joint(hip, u, near)
-        shoe = boot(near, u, t)
+        shoe = shoes(near)
         joint = knee(left, shoe.ankle)
         role = "ink" if near else "far"
         yield fitted(SHIN, joint, shoe.ankle, 45), role
@@ -385,6 +392,47 @@ def figure(t, look_up=0):
             yield placed(COLLAR, hip, lean), "collar"
         shoulder = hip + turn((-2 + side * 2.7 * yaw, -44.4), lean)
         elbow, wrist, hand = arm_pose(shoulder, joint, t, u, side)
+        if near and phone is not None:
+            elbow = shoulder + turn((0, 29), -0.24 - 0.10 * phone)
+            wrist = elbow + turn((0, 28), -2.04 - 0.13 * phone)
+            hand = -2.21 - 0.09 * phone
+            palm = wrist + turn((0, 8), hand)
+            angle = 0.42 - 0.14 * phone
+            device = skia.Path.RRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(-1.65, -12, 3.3, 17), 1.1, 1.1))
+            yield placed(device, palm, angle), "ink"
+            yield placed(outline((-1.7, -11), (-0.85, -11), (-0.85, 3), (-1.7, 3)), palm, angle), "screen"
         yield placed(HAND, wrist, hand), role
         yield fitted(UPPER_ARM, shoulder, elbow, 29), role
         yield fitted(SLEEVE, elbow, wrist, 28), role
+
+
+# The following evening, on level pavement. Stride phase is in steps, with alternating contacts.
+PACE = 0.556
+STEP = 58.0
+
+
+def pavement_boot(u, near):
+    n = floor(u)
+    plant = n if n % 2 == int(near) else n - 1
+    k = u - plant
+    pitch = curve(
+        k, (0, -0.22), (0.25, 0), (0.75, 0), (1.0, 0.36),
+        (1.21, 0.84), (1.31, 0.93), (1.61, 0.02), (1.80, -0.29), (2, -0.22),
+    )
+    gap = curve(k, (1.19, 0), (1.36, 6), (1.54, 7.3), (1.76, 4.5), (1.93, 1.8), (2, 0))
+    swing = curve(k, (1.19, 0), (1.36, 0.091), (1.54, 0.398), (1.77, 0.852), (1.95, 0.993), (2, 1))
+    return grounded((plant + 2 * swing) * STEP, 0, pitch, gap)
+
+
+def pavement_pose(t):
+    u = t / PACE
+    n = floor(u)
+    k = u - n
+    height = curve(k, (0, 89), (0.11, 88.6), (0.47, 94.2), (0.64, 94.9), (0.91, 89.3), (1, 89))
+    hip = point((u - 0.48) * STEP, -height)
+    lean = 0.078 + 0.017 * sin(2 * pi * u)
+    head = hip + turn((3.2, -66.5), lean)
+    chin = -0.10 + 0.035 * sin(2 * pi * u - 0.35)
+    shoes = [pavement_boot(u, near) for near in (False, True)]
+    parts = dressed(STAND + t, u, hip, head, chin, lean, cos(pi * u), lambda near: shoes[near])
+    return hip, list(parts), shoes
