@@ -15,16 +15,17 @@ $alternates
 <link rel="stylesheet" href="${root}home/page.css">
 </head>
 <body>
+<canvas class="world" aria-hidden="true"></canvas>
+<canvas class="front" aria-hidden="true"></canvas>
 <main>
 <section class="scene">
-<canvas aria-hidden="true"></canvas>
 <video data-film="${root}home/mo.mp4" muted playsinline aria-hidden="true" tabindex="-1"></video>
 <header>
 <span class="name">Momentum</span>
 $languages
 </header>
 <div class="stage"><img class="mo" src="${root}home/mo.webp" width="$film_width" height="$film_height" alt="$film"></div>
-<div class="week" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i><button type="button" aria-label="$tick"></button></div>
+<div class="day" data-names="$days" hidden aria-hidden="true"><b></b><i></i><span>$task</span></div>
 <div class="words">
 <h1>$headline</h1>
 <div class="get">
@@ -32,13 +33,19 @@ $languages
 <p class="note">$note</p>
 </div>
 </div>
+<i class="on" aria-hidden="true"></i>
 </section>
+<div class="pictures">
+$pictures
+</div>
+<section class="end"><a class="button" href="$button_link">$button</a></section>
 $steps
 </main>
 <footer>
 $texts
 <a href="mailto:momentum@nicolas-mahn.de">momentum@nicolas-mahn.de</a>
 </footer>
+<div class="spark" aria-hidden="true"></div>
 <script type="module" src="${root}home/page.js"></script>
 </body>
 </html>

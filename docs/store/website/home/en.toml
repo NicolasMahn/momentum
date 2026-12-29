@@ -2,8 +2,10 @@
 title = "Momentum with Mo"
 description = "A tiny flame on your home screen. Slack off and he goes cold. One finished task warms him up again."
 headline = "Don’t let Mo go cold."
-film = "Mo, a small flame, burns brightly. Days are missed, and he sulks and turns small and grey. One task is ticked, and he bursts into flame again."
-tick = "Tick today"
+film = "Mo, a small flame, burns brightly. For four days nobody reads their page, and he sulks and turns small and grey. Then one page is read, and he bursts into flame again."
+# The week the days on the page are counted by, and the one task of each day.
+days = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday"
+task = "Read one page"
 privacy_policy = "Privacy policy"
 legal_notice = "Legal notice"
 
@@ -23,3 +25,19 @@ trouble = "“Not available”? Check that all three used the same account, wait
 [store]
 button = "Get Momentum"
 note = "A habit tracker for Android. No account, no ads."
+
+# What goes by when somebody scrolls. The captions are the ones on Google Play where both show the same.
+[[pictures]]
+file = "habits"
+caption = "You choose what counts."
+alt = "Four habits in the app, all done for today: activity, mornings, weight and reading."
+
+[[pictures]]
+file = "workout"
+caption = "Workouts, one exercise at a time."
+alt = "A bench press in the app: the weight and the repetitions of three sets."
+
+[[pictures]]
+file = "statistics"
+caption = "See what keeping at it does."
+alt = "The statistics in the app: a calendar with a flame for every day kept, and a small chart for each habit."

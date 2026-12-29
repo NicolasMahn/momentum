@@ -1,6 +1,6 @@
 import { openScene } from "./scene.js";
 
-openScene(document.querySelector(".scene"));
+openScene(document.body);
 
 const steps = [...document.querySelectorAll(".test li")];
 if (steps.length) {

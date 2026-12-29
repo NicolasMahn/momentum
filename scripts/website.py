@@ -6,7 +6,8 @@ The privacy policy and the legal notice exist once per language, in
 pages here are built from them, so the two cannot say different things.
 
 The front page is in `docs/store/website/home/`: its words once per language, its layout and its
-style. Mo stands in a scene of his own, and whoever visits ticks his day. It has one button.
+style. Mo lives through a few days in a scene of his own, and comes along when somebody scrolls to
+the pictures of the app. It has one button.
 `ON_GOOGLE_PLAY` below says where that leads: to the steps a tester takes, or straight to Google Play.
 
 `docs/store/website/review/` is served as it is, under `/review/`. It holds what Google Play's
@@ -62,6 +63,8 @@ JOIN_LINK = "https://accounts.google.com/ServiceLogin?passive=true&continue=" + 
 # Mo's film and a still of him, under his own license; see NOTICE.
 MO = HOME / "mo"
 MO_SIZE = (880, 1030)
+# Pictures of the app's screens, one file per language.
+SCREENS = HOME / "app"
 
 SITE_URL = "https://momentum.nicolas-mahn.de/"
 SERVER = os.environ.get("MOMENTUM_SITE_SERVER", "root@momentum.nicolas-mahn.de")
@@ -227,7 +230,7 @@ def home(language, texts):
     way = words["store" if ON_GOOGLE_PLAY else "test"]
     others = {code: path for code, path in HOME_PATHS.items() if code != language}
     # An attribute takes the plain words, so quotes are escaped too and nothing becomes a link.
-    values = {name: html.escape(words[name]) for name in ("title", "description", "headline", "film", "tick")}
+    values = {name: html.escape(words[name]) for name in ("title", "description", "headline", "film", "days", "task")}
     values |= {
         "language": language,
         "address": SITE_URL + here,
@@ -237,6 +240,7 @@ def home(language, texts):
         "button": inline(way["button"]),
         "button_link": STORE_LINK if ON_GOOGLE_PLAY else "#test",
         "note": inline(way["note"]),
+        "pictures": "\n".join(picture(language, here, **one) for one in words["pictures"]),
         "steps": "" if ON_GOOGLE_PLAY else test_steps(way, SITE_URL + here),
         "alternates": "\n".join(
             f'<link rel="alternate" hreflang="{code}" href="{SITE_URL}{path}">' for code, path in HOME_PATHS.items()
@@ -251,6 +255,24 @@ def home(language, texts):
         ),
     }
     return Template((HOME / "page.html").read_text(encoding="utf-8")).substitute(values)
+
+
+def picture(language, here, file, caption, alt):
+    """One screen of the app, with what it is about."""
+    name = f"{file}-{language}.webp"
+    width, height = webp_size(SCREENS / name)
+    return (
+        f'<figure><img src="{link(here, "home")}{name}" width="{width}" height="{height}" loading="lazy" alt="{html.escape(alt)}">'
+        f"<figcaption>{inline(caption)}</figcaption></figure>"
+    )
+
+
+def webp_size(file):
+    """Width and height of a picture in WebP's plain form, so the page keeps its place while it loads."""
+    head = file.read_bytes()[:30]
+    if head[12:16] != b"VP8 ":
+        raise ValueError(f"{file} is not a plain lossy WebP")
+    return tuple(int.from_bytes(head[at : at + 2], "little") & 0x3FFF for at in (26, 28))
 
 
 def test_steps(words, address):
@@ -274,7 +296,7 @@ def build_home(directory, texts):
     colors += f'  --tick: url("data:image/svg+xml,{urllib.parse.quote(tick)}");\n'
     css = (HOME / "page.css").read_text(encoding="utf-8")
     (parts / "page.css").write_text(f":root {{\n{colors}}}\n{css}", encoding="utf-8")
-    for file in (HOME / "page.js", HOME / "scene.js", MO / "mo.mp4", MO / "mo.webp"):
+    for file in (*HOME.glob("*.js"), *MO.iterdir(), *SCREENS.glob("*.webp")):
         shutil.copyfile(file, parts / file.name)
     for font in ("nunito_medium.ttf", "nunito_extrabold.ttf"):
         shutil.copyfile(RESOURCES / "font" / font, parts / font)

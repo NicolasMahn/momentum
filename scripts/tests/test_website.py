@@ -3,6 +3,7 @@ import html
 import re
 import sys
 import tempfile
+import tomllib
 import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -83,11 +84,21 @@ class WebsiteTest(unittest.TestCase):
                 page = (folder / "index.html").read_text(encoding="utf-8")
                 for file in re.findall(r'(?:src|data-film|href)="([^":#]*\.\w+)"', page):
                     self.assertTrue((folder / file).is_file(), file)
+            for script in (Path(directory) / "home").glob("*.js"):
+                for file in re.findall(r'from "\./(.+?)"', script.read_text(encoding="utf-8")):
+                    self.assertTrue((script.parent / file).is_file(), file)
             css = (Path(directory) / "home/page.css").read_text(encoding="utf-8")
             for file in re.findall(r"url\(([^\":]*?)\)", css):
                 self.assertTrue((Path(directory) / "home" / file).is_file(), file)
             for color in re.findall(r"var\(--(mo_\w+)\)", css):
                 self.assertIn(f"--{color}: #", css)
+
+    def test_the_languages_show_the_same_screens_and_name_every_day_of_the_week(self):
+        words = {language: tomllib.loads((website.HOME / f"{language}.toml").read_text(encoding="utf-8")) for language in website.HOME_PATHS}
+
+        for text in words.values():
+            self.assertEqual(7, len(set(text["days"].split())))
+            self.assertEqual([one["file"] for one in words["en"]["pictures"]], [one["file"] for one in text["pictures"]])
 
     def test_a_tester_joins_the_group_before_opting_in_and_installs_last(self):
         for language in website.HOME_PATHS:
