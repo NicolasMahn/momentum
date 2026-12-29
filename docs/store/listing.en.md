@@ -28,19 +28,11 @@ Several other apps on Google Play are called Momentum, so the plain name is hard
 
 ## Short description
 
-Alternative A, 69 of 80 characters. It says what the app is for and who Mo is:
+78 of 80 characters. The owner approved it on 2026-12-29 with the pictures below. It sells Mo first and still holds "habit tracker", which people search for and the app name leaves out:
 
 ```text
-Track the habits you choose. Mo, a small flame, helps you keep at it.
+A habit tracker with a tiny flame who lives on your home screen and needs you.
 ```
-
-Alternative B, 65 of 80 characters. It leads with privacy:
-
-```text
-A habit tracker with no account and no ads. Mo keeps you company.
-```
-
-I recommend A. It describes what you can do with the app. B tells a stranger nothing about what they will do with the app.
 
 ## Full description
 
@@ -91,10 +83,23 @@ Good to know
 Momentum is made by one person. It records what you do and shows you patterns. It is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. For medical advice, including about weight, medication or substance use, please talk to a healthcare professional.
 ```
 
+## Pictures and video
+
+`scripts/store_graphics.py` draws them; its captions are the text on them. The rules are in Play Console Help: [preview assets](https://support.google.com/googleplay/android-developer/answer/9866151). Descriptions for screen readers, at most 140 characters each:
+
+- Feature graphic: Split in two. Left, Mo the flame cheers: "All habits ticked." Right, he is grey and in tears: "I'll do it tomorrow."
+- 1: The home screen with four finished habits. Mo burns brightly and waves; the streak counts 75 days.
+- 2: The home screen with four open habits. Mo is small, grey and in tears, hugging his last ember.
+- 3: The same day after one finished checklist. Mo burns again and cheers.
+- 4: Mo waits inside a block of ice. The streak still stands at 72 days, and one of two freezes is used.
+- 5: A bench press with its weight and three sets to choose on number wheels, and a button to finish.
+- 6: Statistics: a calendar of kept days and one row each for activity, mornings, weight and reading.
+
 ## What each claim rests on
 
 - Kinds to track and their examples: `app/src/main/res/values/strings_settings.xml` (`settings_new_*_description`, `settings_activity_description`, `settings_substances_description`) and `docs/glossary.md`.
 - The promise comes from `docs/welcome-and-positioning.md`.
+- "Lives on your home screen": the widget, `mo_widget_description`. "One task warms him up again": from cold, one finished task brings his flame back; from burnt out, it takes more than one.
 - Mo: `docs/mo.md` ("He never dies, and one completed action always warms him", "Guilt, not contempt"); nudges "only while something is overdue": `settings_timing_mo`; widget: `mo_widget_description`.
 - Tokens, Freezes, levels, protected days: `docs/glossary.md`, game words.
 - Do Not Disturb: `time_focus_message` in `strings_time.xml`.

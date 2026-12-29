@@ -1,0 +1,44 @@
+# The front page's words in German. `**bold**` is a button to look for on Google's pages.
+title = "Momentum mit Mo"
+description = "Mo ist eine winzige Flamme auf deinem Startbildschirm. Lässt du es schleifen, wird er kalt. Eine erledigte Aufgabe wärmt ihn wieder auf."
+headline = "Lass Mo nicht kalt werden."
+mo = "Mo, eine kleine Flamme, brennt hell."
+film = "Mo, eine kleine Flamme, brennt hell. Vier Tage vergehen, ohne dass etwas erledigt wird, er schmollt und wird klein und grau. Dann wird ein Tag abgehakt, und er lodert wieder auf."
+# What the days on the page are called.
+days = "Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag"
+privacy_policy = "Datenschutz"
+legal_notice = "Impressum"
+
+[test]
+button = "Momentum vorab holen"
+note = "Ein Habit-Tracker für Android. Ohne Konto, ohne Werbung."
+account = "Nimm für alle drei das Google-Konto aus deinem Play Store."
+in_app = "In anderen Apps klappt die Google-Anmeldung oft nicht."
+in_app_button = "Im Browser öffnen"
+join = "Der Gruppe beitreten"
+join_how = "Tippe auf **Gruppe beitreten**, dann komm zurück."
+opt_in = "Tester werden"
+# Google shows this page in English on a German phone too.
+opt_in_how = "Tippe auf **Become a tester**, dann komm zurück."
+install = "Momentum installieren"
+trouble = "„Nicht verfügbar“? Prüfe, ob es überall dasselbe Konto war, warte ein paar Minuten oder schreib an momentum@nicolas-mahn.de."
+
+[store]
+button = "Momentum holen"
+note = "Ein Habit-Tracker für Android. Ohne Konto, ohne Werbung."
+
+# What goes by when somebody scrolls. The captions are the ones on Google Play where both show the same.
+[[pictures]]
+file = "habits"
+caption = "Du entscheidest, was zählt."
+alt = "Vier Gewohnheiten in der App, alle für heute erledigt: Aktivität, morgens, Gewicht und Lesen."
+
+[[pictures]]
+file = "workout"
+caption = "Training, eine Übung nach der anderen."
+alt = "Bankdrücken in der App: das Gewicht und die Wiederholungen von drei Sätzen."
+
+[[pictures]]
+file = "statistics"
+caption = "Sieh, was Dranbleiben bringt."
+alt = "Die Statistik in der App: ein Kalender mit einer Flamme für jeden geschafften Tag und ein kleines Diagramm für jede Gewohnheit."

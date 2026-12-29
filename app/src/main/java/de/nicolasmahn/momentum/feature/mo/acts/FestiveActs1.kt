@@ -71,7 +71,6 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -681,7 +680,7 @@ private object SledHeadOn : MoAct(
         val lean = tilt(t, v) * PI.toFloat() / 180f
         val curl = Offset(d * (CURL.x - CENTRE), CURL.y - FEET)
         val turned = Offset(curl.x * cos(lean) - curl.y * sin(lean), curl.x * sin(lean) + curl.y * cos(lean))
-        val nose = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE, FEET - height(t, v)) + turned, rig.body)
+        val nose = rig.still(Offset(CENTRE, FEET - height(t, v)) + turned)
         curve(hand, Offset((hand.x + nose.x) / 2f - d * 6f, nose.y - 4f), nose, rope, 4.5f)
         grip(rig, d)
     }

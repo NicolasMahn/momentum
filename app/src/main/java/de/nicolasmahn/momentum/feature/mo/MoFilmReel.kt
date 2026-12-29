@@ -17,15 +17,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
- * Plays the film on [surface] until the caller is cancelled, and returns only if this phone cannot play it. It starts at
- * [from], the film's beginning or its loop, and goes round the loop from then on. [onShown] hears how far the film is, on
- * another thread, once a picture has reached the screen.
+ * Plays the film on [surface] once and returns when its last picture is on the screen, or as soon as it turns out that this
+ * phone cannot play it. [onShown] hears how far the film is, on another thread, once a picture has reached the screen.
  *
- * The decoder is fed here and not by a MediaPlayer, which seeks at the end of a round and stands still meanwhile. The first
- * picture of the loop needs none before it, so the decoder can take it right after the last one and never stops. There is no
- * sound in a film, so whoever listens to music goes on listening.
+ * The decoder is fed here, picture by picture, and not by a MediaPlayer: what he brings lands with one certain picture, and he
+ * takes over from the last one, so it has to be known which one is on the screen.
  */
-internal suspend fun MoFilm.play(context: Context, surface: Surface, from: Duration, onShown: (Duration) -> Unit) {
+internal suspend fun MoFilm.play(context: Context, surface: Surface, onShown: (Duration) -> Unit) {
     withContext(Dispatchers.IO) {
         val source = MediaExtractor()
         var decoder: MediaCodec? = null
@@ -33,15 +31,14 @@ internal suspend fun MoFilm.play(context: Context, surface: Surface, from: Durat
             context.resources.openRawResourceFd(file).use { source.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             val format = source.getTrackFormat(0)
             source.selectTrack(0)
-            source.seekTo(from.inWholeMicroseconds, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
             decoder = MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
             decoder.configure(format, surface, null, 0)
             decoder.start()
-            val reel = MoFilmReel(source, decoder, MoFilm.LoopFrom, length = format.getLong(MediaFormat.KEY_DURATION).microseconds)
+            val reel = MoFilmReel(source, decoder)
             var now = Duration.ZERO
             var began: Duration? = null
             var shown: Duration? = null
-            while (true) {
+            while (!reel.isOver) {
                 ensureActive()
                 val picture = reel.next() ?: continue
                 if (began == null) {
@@ -55,9 +52,11 @@ internal suspend fun MoFilm.play(context: Context, surface: Surface, from: Durat
                 shown?.let(onShown)
                 shown = picture.due
             }
+            nextRefresh()
+            shown?.let(onShown)
         } catch (failure: Exception) {
             if (failure is CancellationException) throw failure
-            // Decoders fail in as many ways as there are phones, and each of them has the same answer: the still picture.
+            // Decoders fail in as many ways as there are phones, and each of them has the same answer: he is drawn.
             Log.w("MoFilm", "The film cannot be played", failure)
         } finally {
             decoder?.release()
@@ -66,25 +65,20 @@ internal suspend fun MoFilm.play(context: Context, surface: Surface, from: Durat
     }
 }
 
-/** The file going through the [decoder], its loop laid behind itself again and again as if the film never ended. */
-private class MoFilmReel(
-    private val source: MediaExtractor,
-    private val decoder: MediaCodec,
-    private val loopFrom: Duration,
-    private val length: Duration,
-) {
-    /** [due] is counted from the beginning of the film and on through every round. */
+/** The file going through the [decoder]. */
+private class MoFilmReel(private val source: MediaExtractor, private val decoder: MediaCodec) {
+    /** [due] is counted from the beginning of the film. */
     inner class Picture(private val index: Int, val due: Duration) {
         fun show() = decoder.releaseOutputBuffer(index, true)
     }
 
+    var isOver = false
+        private set
     private val info = MediaCodec.BufferInfo()
-
-    /** What the rounds so far add to the times in the file. */
-    private var rounds = Duration.ZERO
+    private var isFed = false
     private var emptyHanded = 0
 
-    /** The next decoded picture, or null if there is none yet. */
+    /** The next decoded picture, or null if there is none yet or none any more. */
     fun next(): Picture? {
         feed()
         val index = decoder.dequeueOutputBuffer(info, DecoderWait.inWholeMicroseconds)
@@ -93,19 +87,22 @@ private class MoFilmReel(
             return null
         }
         emptyHanded = 0
+        isOver = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+        // The end may come with the last picture or on its own.
+        if (info.size == 0) {
+            decoder.releaseOutputBuffer(index, false)
+            return null
+        }
         return Picture(index, info.presentationTimeUs.microseconds)
     }
 
     private fun feed() {
-        while (true) {
+        while (!isFed) {
             val index = decoder.dequeueInputBuffer(0)
             if (index < 0) return
-            if (source.sampleTime < 0) {
-                source.seekTo(loopFrom.inWholeMicroseconds, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-                rounds += length - loopFrom
-            }
             val size = source.readSampleData(requireNotNull(decoder.getInputBuffer(index)), 0)
-            decoder.queueInputBuffer(index, 0, size, source.sampleTime + rounds.inWholeMicroseconds, 0)
+            isFed = size < 0
+            if (isFed) decoder.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM) else decoder.queueInputBuffer(index, 0, size, source.sampleTime, 0)
             source.advance()
         }
     }

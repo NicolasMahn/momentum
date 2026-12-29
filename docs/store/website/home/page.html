@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="$language">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title</title>
+<meta name="description" content="$description">
+<meta property="og:type" content="website">
+<meta property="og:title" content="$headline">
+<meta property="og:description" content="$description">
+<meta property="og:url" content="$address">
+<meta property="og:image" content="$card">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="$address">
+$alternates
+<link rel="icon" href="${root}icon.svg">
+<link rel="stylesheet" href="${root}home/page.css">
+</head>
+<body>
+<canvas class="world" role="img" aria-label="$film"></canvas>
+<canvas class="front" aria-hidden="true"></canvas>
+<main>
+<section class="scene">
+<video data-film="${root}home/mo.mp4" muted playsinline aria-hidden="true" tabindex="-1"></video>
+<header>
+$languages
+</header>
+<div class="stage"><img class="mo" src="${root}home/mo.webp" width="$film_width" height="$film_height" alt="$mo"></div>
+<div class="day" data-names="$days" hidden aria-hidden="true"><b></b><i></i></div>
+<div class="words">
+<h1>$headline</h1>
+<a class="button" href="$button_link">$button</a>
+</div>
+<p class="about">$note</p>
+<i class="on" aria-hidden="true"></i>
+</section>
+<div class="pictures">
+$pictures
+</div>
+<section class="end"><a class="button" href="$button_link">$button</a></section>
+$steps
+</main>
+<footer>
+$texts
+<a href="mailto:momentum@nicolas-mahn.de">momentum@nicolas-mahn.de</a>
+</footer>
+<div class="spark" aria-hidden="true"></div>
+<script type="module" src="${root}home/page.js"></script>
+</body>
+</html>

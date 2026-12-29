@@ -60,7 +60,6 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -248,8 +247,7 @@ private object JackInTheBox : MoAct("idle_jack_in_the_box", MoOccasion.Idle) {
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val s = side(v, 3)
         val p = sincePop(t, v)
-        val pose = pose(t, v, rig.body.kind)
-        fun still(point: Offset) = pose.fromWorld(point, rig.body)
+        fun still(point: Offset) = rig.still(point)
         val axle = axle(v)
         val knob = still(knob(t, v))
         limb(still(Offset(boxX(v) - s * 34f, axle.y)), still(axle), MoPropSteel, 6f)

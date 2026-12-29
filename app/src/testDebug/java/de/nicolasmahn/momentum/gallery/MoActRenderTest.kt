@@ -24,6 +24,7 @@ import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.LauncherMo
 import de.nicolasmahn.momentum.feature.mo.MoLook
+import de.nicolasmahn.momentum.feature.mo.MoSpotTouched
 import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.drawMo
@@ -51,6 +52,14 @@ class MoActRenderTest {
     private val close = System.getProperty("mo.acts.close")?.let { name -> MoCloseUp.entries.first { it.name.equals(name, ignoreCase = true) } } ?: MoCloseUp.Whole
 
     private val teeth = System.getProperty("mo.acts.teeth")?.let(MoNeglect::valueOf)
+
+    /** `1.2:Belly;2.0:Flame`: when he is tapped, and where. */
+    private val taps = System.getProperty("mo.acts.taps").orEmpty().split(';').filter { it.isNotBlank() }.map { tap ->
+        tap.split(':').let { (seconds, spot) -> MoTap(seconds.toFloat(), MoSpotTouched.valueOf(spot)) }
+    }
+
+    /** The moment of [look], in the life of one who was tapped if [taps] says so. */
+    private fun shot(look: MoLook, seconds: Float, label: String?) = MoShot(look, seconds, label, if (taps.isEmpty()) null else look.lived(seconds, taps))
 
     // Eight whole cells of 240 px make a sheet 1920 px wide, which is as much as a reviewer can
     // take in. A close-up is asked for to see more, so it keeps its full size.
@@ -90,8 +99,8 @@ class MoActRenderTest {
             val states = act.states().filter { film.state == null || it == film.state }
             val long = film.moments.size > IN_A_ROW
             val inARow = if (close == MoCloseUp.Whole || long) IN_A_ROW else IN_A_ROW / 2
-            val rows = states.flatMap { state -> film.moments.map { MoActMoment(state, film.seed, it, teeth) }.chunked(inARow) }
-            save(moActSheet(act, rows, if (long && close != MoCloseUp.Whole) scale / 2f else scale, close), "${act.id}.png")
+            val rows = states.flatMap { state -> film.moments.map { shot(MoActMoment(state, film.seed, it, teeth).look(act), it, label = null) }.chunked(inARow) }
+            save(moSheet(rows, if (long && close != MoCloseUp.Whole) scale / 2f else scale, close), "${act.id}.png")
         }
     }
 
@@ -112,7 +121,7 @@ class MoActRenderTest {
             ).redirectErrorStream(true).redirectOutput(File(out, "${act.id}.log")).start()
             encoder.outputStream.use { pipe ->
                 film.moments.forEach { seconds ->
-                    val shots = states.map { MoShot(MoActMoment(it.state, film.seed, seconds, teeth).look(act), seconds, "%.2f".format(Locale.ROOT, seconds)) }
+                    val shots = states.map { shot(MoActMoment(it.state, film.seed, seconds, teeth).look(act), seconds, "%.2f".format(Locale.ROOT, seconds)) }
                     moSheet(listOf(shots), scale, close).compress(Bitmap.CompressFormat.PNG, 100, pipe)
                 }
             }
@@ -128,7 +137,7 @@ class MoActRenderTest {
         assumeTrue(out != null)
         val moments = System.getProperty("mo.acts.film")?.let { Film.of(it).moments } ?: ReviewMoments
         MoClassicLooks.filter { wanted(it.name) }.forEach { set ->
-            val rows = set.looks.map { (label, look) -> moments.mapIndexed { index, seconds -> MoShot(look, seconds, label.takeIf { index == 0 }) } }
+            val rows = set.looks.map { (label, look) -> moments.mapIndexed { index, seconds -> shot(look, seconds, label.takeIf { index == 0 }) } }
             save(moSheet(rows, scale, close), "${set.name}.png")
         }
     }
@@ -156,6 +165,20 @@ class MoActRenderTest {
             }
         }
         save(picture.asAndroidBitmap(), "mo-reference.png")
+    }
+
+    /** Each of his looks alone, large and on nothing, for pictures made outside the app: the store page, the website. */
+    @Test
+    fun stills() {
+        assumeTrue(out != null)
+        val looks = MoState.entries.associate { it.name.lowercase() to MoLook(it) } + ("frozen" to MoLook(MoState.Steady, frozen = true))
+        looks.filterKeys(::wanted).forEach { (name, look) ->
+            val picture = ImageBitmap(CELL_WIDTH * STILL_SCALE, CELL_HEIGHT * STILL_SCALE)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(picture), Size(picture.width.toFloat(), picture.height.toFloat())) {
+                drawMo(look, 0f, MomentumDarkBackground)
+            }
+            save(picture.asAndroidBitmap(), "$name.png")
+        }
     }
 
     /**
@@ -218,6 +241,7 @@ class MoActRenderTest {
         const val IN_A_ROW = 8
         const val REFERENCE_SCALE = 1.25f
         const val REFERENCE_MARGIN = 40f
+        const val STILL_SCALE = 4
 
         /** The splash screen shows the icon 288 dp wide: sharp there on a screen of three pixels to a dp. */
         const val ICON = 864f

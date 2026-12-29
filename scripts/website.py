@@ -3,8 +3,12 @@
 
 The privacy policy and the legal notice exist once per language, in
 `app/src/main/assets/privacy/`. The app shows those files under Settings, About Momentum, and the
-pages here are built from them, so the two cannot say different things. The front page's words are
-in `docs/store/website/`, and its picture of Mo is the app's own launcher icon.
+pages here are built from them, so the two cannot say different things.
+
+The front page is in `docs/store/website/home/`: its words once per language, its layout and its
+style. Mo lives through a few days in a scene of his own, and comes along when somebody scrolls to
+the pictures of the app. It has one button.
+`ON_GOOGLE_PLAY` below says where that leads: to the steps a tester takes, or straight to Google Play.
 
 `docs/store/website/review/` is served as it is, under `/review/`. It holds what Google Play's
 reviewers are sent to: the video the foreground-service declaration in the Play Console links to.
@@ -31,8 +35,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
+import urllib.parse
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
+from string import Template
 
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ROOT / "app/src/main/res"
@@ -40,14 +47,35 @@ COMPOSE = ROOT / "deploy/website/docker-compose.yml"
 CADDYFILE = ROOT / "deploy/website/Caddyfile"
 REVIEW = ROOT / "docs/store/website/review"
 
+HOME = ROOT / "docs/store/website/home"
+
+# Turn this to True on the day Google Play shows Momentum to everyone, and publish.
+ON_GOOGLE_PLAY = False
+
+STORE_LINK = "https://play.google.com/store/apps/details?id=de.nicolasmahn.momentum"
+OPT_IN_LINK = "https://play.google.com/apps/testing/de.nicolasmahn.momentum"
+# By way of Google's sign-in, which lets a signed-in person straight through. Someone who is signed
+# out sees no way to join on the group's own page, only a button to write to its owner.
+JOIN_LINK = "https://accounts.google.com/ServiceLogin?passive=true&continue=" + urllib.parse.quote(
+    "https://groups.google.com/g/momentum-with-mo-testers", safe=""
+)
+
+# Mo's film, a still of him, and the picture a shared link shows, which is the banner of the store
+# page. They are under his own license; see NOTICE. `scripts/website_film.py` makes film and still.
+MO = HOME / "mo"
+MO_SIZE = (880, 1030)
+# Pictures of the app's screens, one file per language.
+SCREENS = HOME / "app"
+
 SITE_URL = "https://momentum.nicolas-mahn.de/"
 SERVER = os.environ.get("MOMENTUM_SITE_SERVER", "root@momentum.nicolas-mahn.de")
 SERVER_KEY = Path(os.environ.get("MOMENTUM_SITE_KEY", Path.home() / ".ssh/av_stuttgart_hetzner"))
 SERVER_DIRECTORY = "/opt/momentum-site"
 
+# Where the front page sits by language.
+HOME_PATHS = {"en": "", "de": "de/"}
 # Each text: where its two files are, and where its page sits by language.
 TEXTS = {
-    "home": (ROOT / "docs/store/website", {"en": "", "de": "de/"}),
     "privacy-policy": (ROOT / "app/src/main/assets/privacy", {"en": "privacy/", "de": "de/datenschutz/"}),
     "legal-notice": (ROOT / "app/src/main/assets/privacy", {"en": "legal-notice/", "de": "de/impressum/"}),
 }
@@ -93,9 +121,6 @@ a {{ color: {colors["mo_icon_middle"]}; }}
 code {{ font: inherit; }}
 ul {{ padding-left: 1.25rem; }}
 li {{ margin: 0.35rem 0; }}
-.mo {{ display: block; width: 9rem; margin: 3rem auto 0; }}
-.mo + h1 {{ text-align: center; font-size: 2.4rem; margin: 1rem 0 0.25rem; }}
-.mo + h1 + p {{ text-align: center; font-size: 1.2rem; margin: 0 0 2.5rem; }}
 """.strip()
 
 
@@ -166,15 +191,15 @@ def page(text, language, texts):
     """One page. It links to the other pages among [texts], the ones being built."""
     title, blocks = body(source(text, language))
     here = TEXTS[text][1][language]
-    # The other texts in this language, then this text in the other languages.
-    others = [
+    # The front page and the other texts in this language, then this text in the other languages.
+    others = [(link(here, HOME_PATHS[language]), language, "Momentum")]
+    others += [
         (link(here, TEXTS[other][1][language]), language, body(source(other, language))[0])
         for other in texts
         if other != text
     ]
     others += [(link(here, path), code, LANGUAGES[code]) for code, path in TEXTS[text][1].items() if code != language]
     links = "\n".join(f'<a href="{href}" lang="{code}" hreflang="{code}">{html.escape(name)}</a>' for href, code, name in others)
-    mo = f'<div class="mo">{icon_svg()}</div>\n' if text == "home" else ""
     return f"""<!doctype html>
 <html lang="{language}">
 <head>
@@ -191,12 +216,94 @@ def page(text, language, texts):
 <nav>
 {links}
 </nav>
-{mo}<h1>{inline(title)}</h1>
+<h1>{inline(title)}</h1>
 {blocks}
 </main>
 </body>
 </html>
 """
+
+
+def home(language, texts):
+    """The front page. It links to the texts among [texts], the ones being built."""
+    words = tomllib.loads((HOME / f"{language}.toml").read_text(encoding="utf-8"))
+    here = HOME_PATHS[language]
+    way = words["store" if ON_GOOGLE_PLAY else "test"]
+    others = {code: path for code, path in HOME_PATHS.items() if code != language}
+    # An attribute takes the plain words, so quotes are escaped too and nothing becomes a link.
+    values = {name: html.escape(words[name]) for name in ("title", "description", "headline", "mo", "film", "days")}
+    values |= {
+        "language": language,
+        "address": SITE_URL + here,
+        "card": f"{SITE_URL}home/card-{language}.jpg",
+        "root": posixpath.relpath("/", "/" + here) + "/",
+        "film_width": MO_SIZE[0],
+        "film_height": MO_SIZE[1],
+        "button": inline(way["button"]),
+        "button_link": STORE_LINK if ON_GOOGLE_PLAY else "#test",
+        "note": inline(way["note"]),
+        "pictures": "\n".join(picture(language, here, **one) for one in words["pictures"]),
+        "steps": "" if ON_GOOGLE_PLAY else test_steps(way, SITE_URL + here),
+        "alternates": "\n".join(
+            f'<link rel="alternate" hreflang="{code}" href="{SITE_URL}{path}">' for code, path in HOME_PATHS.items()
+        ),
+        "languages": "\n".join(
+            f'<a href="{link(here, path)}" lang="{code}" hreflang="{code}">{LANGUAGES[code]}</a>'
+            for code, path in others.items()
+        ),
+        "texts": "\n".join(
+            f'<a href="{link(here, TEXTS[text][1][language])}">{inline(words[text.replace("-", "_")])}</a>'
+            for text in texts
+        ),
+    }
+    return Template((HOME / "page.html").read_text(encoding="utf-8")).substitute(values)
+
+
+def picture(language, here, file, caption, alt):
+    """One screen of the app, with what it is about."""
+    name = f"{file}-{language}.webp"
+    width, height = webp_size(SCREENS / name)
+    return (
+        f'<figure><img src="{link(here, "home")}{name}" width="{width}" height="{height}" loading="lazy" alt="{html.escape(alt)}">'
+        f"<figcaption>{inline(caption)}</figcaption></figure>"
+    )
+
+
+def webp_size(file):
+    """Width and height of a picture in WebP's plain form, so the page keeps its place while it loads."""
+    head = file.read_bytes()[:30]
+    if head[12:16] != b"VP8 ":
+        raise ValueError(f"{file} is not a plain lossy WebP")
+    return tuple(int.from_bytes(head[at : at + 2], "little") & 0x3FFF for at in (26, 28))
+
+
+def test_steps(words, address):
+    """What a tester does before Google Play shows them the app."""
+    links = {"join_link": JOIN_LINK, "opt_in_link": OPT_IN_LINK, "store_link": STORE_LINK, "address": address}
+    values = {name: inline(text) for name, text in words.items()}
+    values |= {name: html.escape(target) for name, target in links.items()}
+    return Template((HOME / "test-steps.html").read_text(encoding="utf-8")).substitute(values)
+
+
+def build_home(directory, texts):
+    for language, path in HOME_PATHS.items():
+        target = directory / path / "index.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(home(language, texts), encoding="utf-8")
+
+    parts = directory / "home"
+    parts.mkdir(parents=True, exist_ok=True)
+    colors = "".join(f"  --{name}: {color};\n" for name, color in app_colors().items())
+    tick = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='{app_colors()['mo_icon_ink']}' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M5 13l5 5L19 7'/></svg>"
+    colors += f'  --tick: url("data:image/svg+xml,{urllib.parse.quote(tick)}");\n'
+    css = (HOME / "page.css").read_text(encoding="utf-8")
+    (parts / "page.css").write_text(f":root {{\n{colors}}}\n{css}", encoding="utf-8")
+    for file in (*HOME.glob("*.js"), *MO.iterdir(), *SCREENS.glob("*.webp")):
+        shutil.copyfile(file, parts / file.name)
+    for font in ("nunito_medium.ttf", "nunito_extrabold.ttf"):
+        shutil.copyfile(RESOURCES / "font" / font, parts / font)
+    # The typeface's license asks to travel with it.
+    shutil.copyfile(ROOT / "app/src/main/assets/licenses/ofl-1.1-nunito.txt", parts / "nunito-license.txt")
 
 
 def unfinished():
@@ -216,6 +323,7 @@ def build(directory, texts=TEXTS):
             target = directory / path / "index.html"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(page(text, language, texts), encoding="utf-8")
+    build_home(directory, texts)
     (directory / "icon.svg").write_text(icon_svg(), encoding="utf-8")
     shutil.copytree(REVIEW, directory / "review", dirs_exist_ok=True)
 

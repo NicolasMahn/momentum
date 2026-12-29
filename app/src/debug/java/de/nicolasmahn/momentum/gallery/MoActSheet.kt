@@ -26,14 +26,21 @@ import de.nicolasmahn.momentum.feature.mo.BOX_WIDTH
 import de.nicolasmahn.momentum.feature.mo.CENTRE
 import de.nicolasmahn.momentum.feature.mo.FEET
 import de.nicolasmahn.momentum.feature.mo.MoBodies
+import de.nicolasmahn.momentum.feature.mo.MoLife
 import de.nicolasmahn.momentum.feature.mo.MoLook
 import de.nicolasmahn.momentum.feature.mo.MoNeglectedDrawing
+import de.nicolasmahn.momentum.feature.mo.MoPose
+import de.nicolasmahn.momentum.feature.mo.MoSpotTouched
 import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoScene
 import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import de.nicolasmahn.momentum.feature.mo.acts.bodyKind
 import de.nicolasmahn.momentum.feature.mo.boxPoint
 import de.nicolasmahn.momentum.feature.mo.drawMo
+import de.nicolasmahn.momentum.feature.mo.seen
+import de.nicolasmahn.momentum.feature.mo.tapped
+import de.nicolasmahn.momentum.feature.mo.toWorld
+import kotlin.math.roundToInt
 
 /**
  * One picture of an act: the state Mo is in, the variant it plays in, and the moment. Neglected
@@ -41,8 +48,41 @@ import de.nicolasmahn.momentum.feature.mo.drawMo
  */
 internal class MoActMoment(val state: MoState, val seed: Int, val seconds: Float, val teeth: MoNeglect? = null)
 
-/** One picture of Mo: how he looks, the moment, and what to write over it. */
-internal class MoShot(val look: MoLook, val seconds: Float, val label: String? = null)
+/** One picture of Mo: how he looks, the moment, and what to write over it. With a [life] he is one who has been on a screen until then. */
+internal class MoShot(val look: MoLook, val seconds: Float, val label: String? = null, val life: MoLife? = null)
+
+/** Somebody taps [spot] of him after so many [seconds]. */
+internal class MoTap(val seconds: Float, val spot: MoSpotTouched)
+
+/** His life on a screen until [seconds], with all [taps] he got on the way. The same [seed] always lives the same. */
+internal fun MoLook.lived(seconds: Float, taps: List<MoTap>, seed: Int = 1): MoLife {
+    val life = MoLife(seed)
+    val frames = (seconds * FRAMES_A_SECOND).roundToInt()
+    for (frame in 1..frames) {
+        val now = frame / FRAMES_A_SECOND
+        life.pass(1f / FRAMES_A_SECOND, temperAt(now).pace)
+        taps.filter { (it.seconds * FRAMES_A_SECOND).roundToInt().coerceAtLeast(1) == frame }.forEach { tapped(life, boxPoint(state, placeOf(it.spot, now)), now) }
+    }
+    return life
+}
+
+/** Where a finger that means [spot] comes down. */
+private fun MoLook.placeOf(spot: MoSpotTouched, now: Float): Offset {
+    val body = MoBodies.of(state.bodyKind())
+    val pose = poseAt(now) ?: MoPose()
+    fun seen(x: Float, y: Float) = body.seen(Offset(x, y), half = 1f, pose.facing, pose.nod).at
+    val onHim = when (spot) {
+        MoSpotTouched.Belly -> Offset(CENTRE + 34f, body.mouth.y + 26f)
+        MoSpotTouched.LeftEye -> seen(body.leftEyeX, body.eyeY)
+        MoSpotTouched.RightEye -> seen(body.rightEyeX, body.eyeY)
+        MoSpotTouched.Flame -> Offset(CENTRE + 12f, body.top + 45f)
+        MoSpotTouched.Feet -> Offset(CENTRE + 30f, FEET - 10f)
+        MoSpotTouched.Beside -> return Offset(CENTRE + 150f, body.eyeY)
+    }
+    return pose.toWorld(onHim, body)
+}
+
+private const val FRAMES_A_SECOND = 60f
 
 /** How much of him a sheet shows in each cell. */
 internal enum class MoCloseUp(val cell: Size) {
@@ -95,7 +135,7 @@ internal fun moSheet(rows: List<List<MoShot>>, scale: Float = 1f, close: MoClose
                         translate(left = -window.left * zoom, top = -window.top * zoom) {
                             // A nested scope gives him a box of his own size, which drawMo scales itself to.
                             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, Size(BOX_WIDTH, BOX_HEIGHT) * zoom) {
-                                drawMo(shot.look, shot.seconds, MomentumDarkBackground)
+                                drawMo(shot.look, shot.seconds, MomentumDarkBackground, life = shot.life)
                             }
                         }
                         shot.label?.let { drawContext.canvas.nativeCanvas.drawText(it, 6f, LABEL_SIZE + 2f, text) }

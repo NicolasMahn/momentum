@@ -16,9 +16,13 @@ pictures. These are drawn by the app's own code, run in a unit test with real gr
     scripts/mo_acts.py film idle_nap --close body --frames 32
                                                   his feet through the whole loop
     scripts/mo_acts.py video idle_nap             the act as a video, for a person to watch
+    scripts/mo_acts.py film idle_nap --from 0.9 --to 3 --tap 1:Belly
+                                                  the same with a finger on him; also for video
+                                                  and classic
     scripts/mo_acts.py classic                    his looks without an act: plain, angry, frozen,
                                                   thriving and neglected
     scripts/mo_acts.py reference                  his five states, the picture docs/mo.md opens with
+    scripts/mo_acts.py stills                     each of his looks alone, large and on nothing
     scripts/mo_acts.py icon                       the launcher icon and its one-colour form
     scripts/mo_acts.py film doing_brushing --from 0 --to 0.4 --frames 8 --close face
     scripts/mo_acts.py kit                        every mouth, eye and arm of the kit, on every body
@@ -83,6 +87,7 @@ TESTS = {
     "variants": "MoActRenderTest.variants",
     "classic": "MoActRenderTest.classic",
     "reference": "MoActRenderTest.reference",
+    "stills": "MoActRenderTest.stills",
     "icon": "MoActRenderTest.icon",
     "kit": "MoActRenderTest.kit",
     "audit": "MoActAuditTest",
@@ -120,6 +125,10 @@ def main():
         added.add_argument("--teeth", choices=["Mild", "Severe", "Dire"],
                            help="give him neglected teeth, which take the place of the mouth the act draws")
 
+    def finger(added):
+        added.add_argument("--tap", action="append", metavar="SECOND:SPOT", dest="taps",
+                           help="tap him then: Belly, LeftEye, RightEye, Flame, Feet or Beside; may be given many times")
+
     def stretch(added, end, frames):
         added.add_argument("--from", dest="start", type=float, default=None if end is None else 0.0, help="first moment, in seconds")
         added.add_argument("--to", dest="end", type=float, default=end, help="last moment, in seconds")
@@ -150,6 +159,7 @@ def main():
     film.add_argument("--state", choices=["Blazing", "Steady", "Dimming", "Cold", "Husk"])
     close_up(film)
     sore_mouth(film)
+    finger(film)
 
     video = command("video", "the act as a video, brightest state beside dimmest; needs ffmpeg")
     video.add_argument("ids", nargs="+", help="id prefixes")
@@ -157,13 +167,17 @@ def main():
     video.add_argument("--seed", type=int, default=1, help="the variant; sheets show 1 above and 7 below")
     close_up(video)
     sore_mouth(video)
+    finger(video)
 
     classic = command("classic", "his looks without an act")
     classic.add_argument("ids", nargs="*", help="name prefixes, such as plain or teeth; all sets without one")
     stretch(classic, end=None, frames=8)
     close_up(classic)
+    finger(classic)
 
     command("reference", "his five states, the picture docs/mo.md opens with")
+    stills = command("stills", "each of his looks alone, large and on nothing, for pictures made outside the app")
+    stills.add_argument("ids", nargs="*", help="names: blazing, steady, dimming, cold, husk, frozen")
     command("icon", "the launcher icon and its one-colour form")
 
     kit = command("kit", "every mouth, eye and arm of the kit, on every body")
@@ -180,6 +194,7 @@ def main():
 
     args = parser.parse_args()
     properties = {"only": ",".join(getattr(args, "ids", [])), "close": getattr(args, "close", None), "teeth": getattr(args, "teeth", None)}
+    properties["taps"] = ";".join(getattr(args, "taps", None) or [])
     if args.command == "moments":
         if args.step_ms < 16 or args.step_ms % 16:
             parser.error("--step-ms must be a positive multiple of 16")

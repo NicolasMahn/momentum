@@ -7,7 +7,7 @@ internal object LauncherMo {
     const val MIDDLE = 238f
 
     /** One tall flame with a small one on either side, and nothing that has let go of him. */
-    const val MOMENT = 8.3f
+    const val MOMENT = 9.65f
 
     fun body() = MoBodies.Tall.run {
         MoBody(

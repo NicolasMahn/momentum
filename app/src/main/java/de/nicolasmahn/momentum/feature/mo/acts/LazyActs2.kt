@@ -70,7 +70,6 @@ import de.nicolasmahn.momentum.feature.mo.puff
 import de.nicolasmahn.momentum.feature.mo.quadTo
 import de.nicolasmahn.momentum.feature.mo.reachTo
 import de.nicolasmahn.momentum.feature.mo.stayingPut
-import de.nicolasmahn.momentum.feature.mo.toWorld
 import de.nicolasmahn.momentum.feature.mo.track
 import de.nicolasmahn.momentum.feature.mo.wave
 import kotlin.math.PI
@@ -173,17 +172,10 @@ private object HammockOneToePush : MoAct("lazy_hammock_one_toe_push", MoOccasion
     }
 
     override fun DrawScope.world(t: Float, v: MoVariant) {
-        // The ropes follow the cloth ends through his transform, which does not depend on the body.
-        val pose = pose(t, v, MoBodyKind.Tall)
         for (x in listOf(-POST, 2f * CENTRE + POST)) {
-            val inward = if (x < CENTRE) 1f else -1f
             // No wider than the post stands from the edge of his view.
             floorShadow(x, 10f, MoPropShadow)
             chunk(Offset(x, (POST_TOP + FEET) / 2f), 16f, FEET - POST_TOP, MoPropWood, MoPropWoodDark, corner = 8f)
-            // Two ropes fan from each post to the gathered end of the cloth, which is what says hammock.
-            val end = pose.toWorld(if (inward > 0f) leftEnd else rightEnd, MoBodies.Tall)
-            limb(Offset(x, POST_TOP + 8f), end, MoPropSand, 4f)
-            limb(Offset(x, POST_TOP + 25f), end, MoPropSand, 4f)
         }
     }
 
@@ -195,6 +187,9 @@ private object HammockOneToePush : MoAct("lazy_hammock_one_toe_push", MoOccasion
         )
         for (end in listOf(leftEnd, rightEnd)) {
             val inward = if (end == leftEnd) 1f else -1f
+            val post = if (end == leftEnd) -POST else 2f * CENTRE + POST
+            // Two ropes fan from each post to the gathered end of the cloth, which is what says hammock.
+            for (knot in listOf(8f, 25f)) limb(rig.still(Offset(post, POST_TOP + knot)), end, MoPropSand, 4f)
             limb(end, end + Offset(inward * 11f, 11f), cloth, 9f)
             drawCircle(MoPropSand, 5f, end)
         }

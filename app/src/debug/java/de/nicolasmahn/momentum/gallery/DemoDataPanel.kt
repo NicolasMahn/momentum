@@ -77,6 +77,15 @@ internal fun DemoDataPanel(modifier: Modifier = Modifier) {
             variant = MomentumButtonVariant.Secondary,
             colors = MomentumButtonDefaults.destructiveColors(MomentumButtonVariant.Secondary),
         )
+        // For `scripts/store_graphics.py`: what the screenshots on Google Play are taken from.
+        StoreScene.entries.forEach { scene ->
+            MomentumButton(
+                text = scene.title,
+                onClick = { scope.launch { outcome = withContext(Dispatchers.IO) { fillStoreScene(context, repository, scene) } } },
+                modifier = Modifier.fillMaxWidth(),
+                variant = MomentumButtonVariant.Secondary,
+            )
+        }
         ReservedMessage(
             text = outcome?.message,
             color = if (outcome?.succeeded == false) {
@@ -141,6 +150,14 @@ private enum class DemoDataAction {
 }
 
 private data class DemoDataOutcome(val succeeded: Boolean, val message: String)
+
+private fun fillStoreScene(context: Context, repository: TrackerRepository, scene: StoreScene): DemoDataOutcome {
+    val words = if (context.resources.configuration.locales[0].language == "de") StoreWords.German else StoreWords.English
+    val state = storeHistory(currentDateKey(), scene, words)
+    val saved = runCatching { repository.save(state) }.getOrDefault(false)
+    if (saved) PreferencesFeatureVisibilityRepository(context).save(StoreVisibility)
+    return DemoDataOutcome(saved, if (saved) "Ready. Reopen Momentum to see it." else "Could not write the debug app's records.")
+}
 
 /**
  * Adds the second checklist, or removes its configuration again. Its records stay either way, as

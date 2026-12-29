@@ -59,7 +59,6 @@ import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -449,7 +448,7 @@ private object CarriedByASmell : MoAct("hungry_carried_by_a_smell", MoOccasion.H
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val soup = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE + from(v) * SOUP, FEET - 34f), rig.body)
+        val soup = rig.still(Offset(CENTRE + from(v) * SOUP, FEET - 34f))
         // It beckons right before his face, low enough to stay clear of his far eye when he peeks down.
         val nose = rig.mouth + Offset(from(v) * 47f, 6f)
         if (v.chance(40, salt = 3)) {

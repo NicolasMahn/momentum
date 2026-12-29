@@ -116,13 +116,13 @@ class LaunchFilmTest {
         // He turns his back on the empty days, which lie to his right in the wide picture.
         val away = (0..99).map(::MoVariant).first { !it.chance(50, salt = 1) && !it.chance(35, salt = 3) && it.between(4.5f, 6f, salt = 2) < 4.8f }
         return listOf(
-            Clip("blazing", 4.3f, acted(MoState.Blazing, Kept(wide))),
+            Clip("blazing", 4.3f, acted(MoState.Blazing, LaunchKept(wide))),
             // The last second runs up to the first moment of the film, so it loops without a jump.
-            Clip("again", 1.1f, acted(MoState.Blazing, Kept(wide)), from = -0.8f),
-            Clip("steady", 2.2f, acted(MoState.Steady, Judging(wide))),
+            Clip("again", 1.1f, acted(MoState.Blazing, LaunchKept(wide)), from = -0.8f),
+            Clip("steady", 2.2f, acted(MoState.Steady, LaunchJudging(wide))),
             Clip("dimming", 2.8f, acted(MoState.Dimming, shoulder, away), from = 0.30f * 4.65f),
-            Clip("cold", 3.9f, acted(MoState.Cold, Freezing(wide))),
-            Clip("flare", 3.8f, acted(MoState.Blazing, LeapInto(Victorious))) { t ->
+            Clip("cold", 3.9f, acted(MoState.Cold, LaunchFreezing(wide))),
+            Clip("flare", 3.8f, acted(MoState.Blazing, LeapInto(LaunchVictorious))) { t ->
                 val burst = (t - 0.36f) / 1.5f
                 if (burst in 0f..1f) CanvasDrawScope().draw(this, layoutDirection, drawContext.canvas, Size(BOX_W * scale, BOX_H * scale)) { drawFireBurst(burst) }
             },
@@ -178,7 +178,7 @@ class LaunchFilmTest {
         const val FPS = 30f
         const val BOX_W = 320f
         const val BOX_H = 432f
-        
+
         // Room for the fire he bursts into, which flies far past his box.
         const val SIDE = 160f
         const val TOP = 110f
@@ -190,7 +190,7 @@ class LaunchFilmTest {
 private fun toTheWeek(wide: Boolean) = if (wide) Offset(0.95f, 0.1f) else Offset(0f, 0.95f)
 
 /** Monday is kept and he throws his arms up. Tuesday is not, and his smile goes while he looks at it, and then at you. */
-private class Kept(private val wide: Boolean) : MoAct("launch_kept", MoOccasion.Happy) {
+private class LaunchKept(private val wide: Boolean) : MoAct("launch_kept", MoOccasion.Happy) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val falls = ease((t - 2.55f) / 0.4f)
         val looks = track(t, 2.3f to 0f, 2.5f to 1f, 3.2f to 1f, 3.36f to 0f)
@@ -210,7 +210,7 @@ private class Kept(private val wide: Boolean) : MoAct("launch_kept", MoOccasion.
 }
 
 /** Hands on his hips, one brow up, a tapping foot. He looks at the empty day once more, and back at you. */
-private class Judging(private val wide: Boolean) : MoAct("launch_judging", MoOccasion.Angry) {
+private class LaunchJudging(private val wide: Boolean) : MoAct("launch_judging", MoOccasion.Angry) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val looks = track(t, 0.35f to 0f, 0.5f to 1f, 0.85f to 1f, 1f to 0f)
         val tap = maxOf(0f, wave(t, 0.36f))
@@ -227,7 +227,7 @@ private class Judging(private val wide: Boolean) : MoAct("launch_judging", MoOcc
 }
 
 /** Grey, holding what is left of his fire. Then a task turns up, and he dares to look at it. */
-private class Freezing(private val wide: Boolean) : MoAct("launch_freezing", MoOccasion.Cold, setOf(MoBodyKind.Droplet)) {
+private class LaunchFreezing(private val wide: Boolean) : MoAct("launch_freezing", MoOccasion.Cold, setOf(MoBodyKind.Droplet)) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val looks = track(t, 2.3f to 0f, 2.55f to 1f)
         val ticked = ease((t - TICKED) / 0.1f)
@@ -260,7 +260,7 @@ private class Freezing(private val wide: Boolean) : MoAct("launch_freezing", MoO
 }
 
 /** Back on his feet he throws his arms up, and then remembers who left him out in the cold. */
-private object Victorious : MoAct("launch_victorious", MoOccasion.Proud) {
+private object LaunchVictorious : MoAct("launch_victorious", MoOccasion.Proud) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val remembers = track(t, 0.4f to 0f, 0.65f to 1f, 1.62f to 1f, 1.86f to 0f)
         val raise = wave(t, 0.95f)
