@@ -1,20 +1,28 @@
-"""The climber in profile. Coordinates are centimetres, positive down and to the right."""
+"""A seated pause, a rise and a climb. Centimetres, positive down and to the right.
+
+Stair proportions, weight transfer and stance timing informed by Grimmer et al.,
+Darmstadt stair ambulation dataset (2023), doi:10.48328/tudatalib-1182 (CC BY 4.0).
+The animation uses original poses and curves, with the feet locked to the set.
+"""
 
 from bisect import bisect_right
 from dataclasses import dataclass
-from math import cos, hypot, pi, sin, sqrt
+from math import cos, floor, hypot, pi, sin, sqrt
 
 import numpy as np
 import skia
 
-TREAD, RISE = 42, 23
-# Weight transfer, in seconds. The accents in the drawing and the camera share this clock.
-LANDINGS = (2.43, 3.32, 4.12, 4.82, 5.44, 5.99, 6.50, 6.97, 7.42, 7.86, 8.29, 8.72, 9.15, 9.58, 10.01)
+TREAD, RISE = 29, 17
+# Two contacts on the floor, then the cadence settles to just under two steps a second.
+STAND = 3.32
+FIRST = 4.01
+LANDINGS = (4.72, 5.47, 6.14, 6.75, 7.34, 7.92, 8.48, 9.03, 9.57, 10.1, 10.62, 11.13, 11.63, 12.13, 12.63, 13.13)
+CONTACTS = (STAND, FIRST, *LANDINGS)
 
 
 def tread_bounds(n):
-    x, y = n * TREAD + 4, -n * RISE
-    return skia.Rect.MakeLTRB(x - (43 if n == 0 else 18.5), y, x + 19.5, y + 2.75)
+    x, y = n * TREAD, -n * RISE
+    return skia.Rect.MakeLTRB(x - 7.6 if n else -500, y, x + 19.5, y + 1.94)
 
 
 def smooth(t, start=0, end=1):
@@ -26,18 +34,33 @@ def mix(a, b, ratio):
     return a + (b - a) * ratio
 
 
+def curve(t, *keys):
+    """Cubic interpolation through (time, value) poses with a flat tangent at each reversal."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    if t >= keys[-1][0]:
+        return keys[-1][1]
+
+    def tangent(i):
+        if i == 0 or i == len(keys) - 1:
+            return 0
+        a, b, c = keys[i - 1 : i + 2]
+        before = (b[1] - a[1]) / (b[0] - a[0])
+        after = (c[1] - b[1]) / (c[0] - b[0])
+        return 2 * before * after / (before + after) if before * after > 0 else 0
+
+    i = bisect_right(keys, (t, float("inf"))) - 1
+    (start, a), (end, b) = keys[i : i + 2]
+    u = (t - start) / (end - start)
+    return mix(a, b, smooth(u)) + (end - start) * u * (1 - u) * ((1 - u) * tangent(i) - u * tangent(i + 1))
+
+
 def progress(t):
-    """Continuous stair count. Match the speed on either side of each landing."""
-    if t <= LANDINGS[0]:
-        return 0.0
-    if t >= LANDINGS[-1]:
-        return len(LANDINGS) - 1
-    i = bisect_right(LANDINGS, t) - 1
-    span = LANDINGS[i + 1] - LANDINGS[i]
-    u = (t - LANDINGS[i]) / span
-    v0 = 0 if i == 0 else 2 * span / (LANDINGS[i + 1] - LANDINGS[i - 1])
-    v1 = 1 if i + 2 == len(LANDINGS) else 2 * span / (LANDINGS[i + 2] - LANDINGS[i])
-    return i + smooth(u) + u * (1 - u) * ((1 - u) * v0 - u * v1)
+    """The last level step is zero. Positive integers are stair contacts."""
+    return curve(t, *POSITIONS)
+
+
+POSITIONS = tuple((time, i - 2) for i, time in enumerate(CONTACTS))
 
 
 def point(x, y):
@@ -55,29 +78,61 @@ class Boot:
     angle: float
 
 
+def grounded(x, y, angle, clearance=0):
+    # The curved sole rolls onto the toe, then pitches forward in the air.
+    bottom = max(placed(path, (0, 0), angle).computeTightBounds().bottom() for path in (SOLE, SHOE))
+    return Boot(point(x + 14 * (1 - cos(angle)) + 6 * sin(angle), y - bottom - clearance), angle)
+
+
+def floor_step(k, start, end, lift, pitch):
+    angle = curve(k, (0, pitch), (0.27, 0.42), (0.51, 0.46), (0.84, -0.13), (1, 0))
+    x = mix(start, end, smooth(k, 0.22, 0.96))
+    gap = curve(k, (0.2, 0), (0.50, lift), (0.74, 3.8), (1, 0))
+    return grounded(x, 0, angle, gap)
+
+
 def boot(near, u, t):
-    """Pivot about the ball of the foot before swinging. Clear the next tread with the toe."""
-    n = int(u)
-    if n % 2 == int(near):
-        return Boot(point(n * TREAD, -n * RISE - 7), 0.0)
+    n = floor(u)
     k = u - n
+    if n < -1:
+        if t < STAND:
+            start = -80 if near else -73
+            plant = -101 if near else -91
+            pull = smooth(t, 1.69 if near else 1.46, 2.26 if near else 2.10)
+            return grounded(mix(start, plant, pull), 0, 0.08 * sin(pi * pull), 2.3 * sin(pi * pull))
+        return floor_step(k, -101, -52, 5.6, 0) if near else grounded(-91, 0, 0.16 * smooth(k, 0.78, 1))
+    if n == -1:
+        return grounded(-52, 0, 0.21 * smooth(k, 0.74, 1)) if near else floor_step(k, -91, 0, 6.8, 0.16)
+    if n % 2 == int(near):
+        # The lead shoe takes the weight while the other toe is still planted.
+        pitch = 0.026 * smooth(k, 0.90, 1)
+        return grounded(n * TREAD, -n * RISE, pitch)
     if n == 0:
-        hesitate = smooth(t, 0.55, 1.07) * (1 - smooth(t, 1.2, 1.74))
-        previous = point(-19 + 18 * hesitate, -7 - 17 * hesitate)
-    else:
-        hesitate = 0.0
-        previous = point((n - 1) * TREAD, -(n - 1) * RISE - 7)
-    next_ankle = point((n + 1) * TREAD, -(n + 1) * RISE - 7)
-    pitch = 0.19 * hesitate + 0.445 * smooth(k, 0, 0.22) * (1 - smooth(k, 0.26, 0.65))
-    pivot = point(14, 7)
-    ankle = previous + pivot - turn(pivot, pitch)
-    # A curved toe rolls beyond the ball of the foot as the heel lifts.
-    lowest = max(placed(path, (0, 0), pitch).computeTightBounds().bottom() for path in (SOLE, SHOE))
-    ankle[1] = previous[1] + 7 - lowest
-    ankle[0] = mix(ankle[0], next_ankle[0], smooth(k, 0.26, 0.94))
-    ankle[1] = mix(ankle[1], next_ankle[1], smooth(k, 0.085, 0.725))
-    ankle[1] -= 11.5 * sin(pi * smooth(k, 0.12, 1)) + 3.0 * sin(pi * smooth(k, 0.66, 1))
-    return Boot(ankle, pitch)
+        pitch = curve(k, (0, 0.21), (0.25, 0.68), (0.48, 0.60), (0.82, 0.10), (1, 0))
+        return grounded(
+            mix(-52, TREAD, smooth(k, 0.23, 0.98)),
+            0,
+            pitch,
+            curve(k, (0.2, 0), (0.5, 11), (0.72, 22.4), (0.84, 22), (1, RISE)),
+        )
+    # About 62% of a stride is spent in stance. At toe-off the other leg is already lifting the body.
+    pitch = curve(
+        k, (0, 0.026), (0.10, 0.169), (0.20, 0.44), (0.34, 0.68), (0.46, 0.74), (0.61, 0.55), (0.8, 0.14), (1, 0)
+    )
+    swing = curve(k, (0.25, 0), (0.46, 0.024), (0.59, 0.214), (0.72, 0.55), (0.88, 0.90), (1, 1))
+    gap = curve(
+        k,
+        (0.206, 0),
+        (0.27, 2.4),
+        (0.34, 9.3),
+        (0.48, 24.5),
+        (0.59, 34.4),
+        (0.69, 39.2),
+        (0.76, 39.7),
+        (0.88, 37.1),
+        (1, 2 * RISE),
+    )
+    return grounded((n - 1 + 2 * swing) * TREAD, -(n - 1) * RISE, pitch, gap)
 
 
 def knee(hip, ankle):
@@ -96,9 +151,9 @@ def check_stride(until, fps):
             shoe = boot(near, u, t)
             for path in (SHOE, SOLE):
                 shape = placed(path, shoe.ankle, shoe.angle)
-                for n in range(max(0, int(u) - 1), int(u) + 2):
+                for n in range(max(0, floor(u) - 1), max(1, floor(u) + 2)):
                     step = tread_bounds(n)
-                    step.fTop += 0.01  # Allow contact at the surface.
+                    step.fTop += 0.01
                     if not skia.Rect.Intersects(shape.getBounds(), step):
                         continue
                     if not skia.Op(shape, skia.Path.Rect(step), skia.PathOp.kIntersect_PathOp).isEmpty():
@@ -106,15 +161,32 @@ def check_stride(until, fps):
 
 
 def horizontal(u):
-    return mix(-9.0, -28, smooth(u)) + u * TREAD
+    if u >= 1:
+        return TREAD * u - 15 + 2.6 * sin(pi * (u - floor(u))) ** 2
+    return curve(u, (-2, -95), (-1, -74), (0, -25), (1, 14), (2, 43))
 
 
 def pelvis(t, u):
-    shift = smooth(t, 0.22, 0.92) - smooth(t, 1.22, 1.87)
-    stride = smooth(u)
-    x = horizontal(u) + 5.5 * shift
-    y = -91 - 4.65 * (1 - stride) + 2.1 * shift + 1.4 * sin(2 * pi * u) - RISE * max(0, u - 1)
-    return point(x, y)
+    if t < STAND:
+        x = curve(t, (0, -148), (0.85, -149), (1.4, -147), (2.22, -134), (2.53, -126), (2.93, -103), (STAND, -95))
+        height = curve(t, (0, 49), (0.9, 48), (1.71, 49), (2.43, 50), (2.75, 65), (3.1, 90.2), (STAND, 95.8))
+        return point(x, -height)
+    if u < 1:
+        height = curve(
+            u, (-2, 95.8), (-1.6, 95.2), (-1, 93), (-0.49, 96), (0, 92.4), (0.4, 94.7), (0.84, 95.5), (1, 95.3)
+        )
+    else:
+        n = floor(u)
+        # Drive up on the weighted leg and coast over it while the swinging foot finds the next step.
+        rise = curve(
+            u - n, (0, 0), (0.10, 2.1), (0.20, 5.7), (0.30, 9.7), (0.50, 15.2), (0.70, 17.5), (0.82, 17.65), (1, 17)
+        )
+        height = 78.3 + n * RISE + rise
+    return point(horizontal(u), -height)
+
+
+def hip_joint(hip, u, near):
+    return hip + point((1 if near else -1) * 2.0 * cos(pi * u) * smooth(u, 0, 1), 0)
 
 
 def outline(origin, *curves):
@@ -238,20 +310,66 @@ COLLAR = outline(
 )
 
 
-def figure(t):
-    """Back to front, with the opposite arm coming forward on each step."""
+def arm_pose(shoulder, joint, t, u, side):
+    # The hands brace against the knees during seat-off, then hang loose into the walk.
+    walk = smooth(u, -2, -0.97)
+    opposite = side * cos(pi * (u - 0.09))
+    swing = -0.17 + walk * (0.37 * opposite - 0.08)
+    bend = 0.26 + walk * (0.27 + 0.12 * opposite + 0.08 * sin(pi * u) * side)
+    elbow = shoulder + turn((0, 29), -swing)
+    wrist = elbow + turn((0, 28), -swing - bend)
+    push = 1 - smooth(t, 2.77, 3.32)
+    if push > 0:
+        aim = joint + point(-12 + 2 * side, -9)
+        dx, dy = aim - shoulder
+        length = hypot(dx, dy)
+        arm = min(56.7, length)
+        reach = point(dx, dy) / length
+        along = (arm**2 + 29**2 - 28**2) / (2 * arm)
+        brace = shoulder + along * reach + sqrt(29**2 - along**2) * point(-reach[1], reach[0])
+        elbow = mix(elbow, brace, push)
+        wrist = mix(wrist, shoulder + arm * reach, push)
+    hand = mix(-swing - bend + 0.08, -1.19, push)
+    return elbow, wrist, hand
+
+
+def figure(t, look_up=0):
+    """The shoulder leads the rise. The hips follow only after the feet come back under the body."""
     u = progress(t)
     hip = pelvis(t, u)
-    walk = smooth(t, 2.15, 3.65)
+    walk = smooth(u, -2, -1)
+    climb = smooth(u, -0.6, 1)
     yaw = cos(pi * u) * walk
-    intent = smooth(t, 1.73, 2.55)
-    lean = 0.12 + 0.03 * sin(t * 3) + 0.225 * walk - 0.118 * intent + 0.043 * sin(2 * pi * u)
-    chin = 0.26 * (1 - intent) + 0.15 * sin(2 * t) * (1 - walk) - 0.135 * intent + 0.043 * sin(2 * pi * u)
-    chin -= 0.44 * smooth(t, 7.24, 7.66) * (1 - smooth(t, 7.76, 8.19))
-    head = hip + turn((3.2 + 3 * (1 - intent), -66.5), lean)
+    lean = curve(
+        t,
+        (0, -0.19),
+        (0.87, -0.235),
+        (1.6, -0.10),
+        (2.14, 0.42),
+        (2.58, 0.83),
+        (2.93, 0.58),
+        (3.36, 0.038),
+        (3.8, 0.13),
+    )
+    lean += climb * 0.095 + 0.034 * walk * sin(2 * pi * u + 0.2)
+    chin = curve(
+        t,
+        (0, 0.27),
+        (0.88, 0.36),
+        (1.51, -0.03),
+        (2.02, 0.15),
+        (2.46, 0.46),
+        (3.20, 0.05),
+        (3.50, -0.08),
+        (4.5, 0.15),
+        (5.5, 0.09),
+        (7.7, -0.063),
+    )
+    chin += 0.026 * walk * sin(2 * pi * u - 0.35) - 0.44 * look_up
+    head = hip + turn((3.2 + 5.0 * (1 - smooth(t, 0.94, 1.58)), -66.5), lean)
     for near in (False, True):
         side = 1 if near else -1
-        left = hip - point(side * 2 * yaw, 0)
+        left = hip_joint(hip, u, near)
         shoe = boot(near, u, t)
         joint = knee(left, shoe.ankle)
         role = "ink" if near else "far"
@@ -265,12 +383,8 @@ def figure(t):
             yield placed(JACKET, hip, lean), "cloth"
             yield placed(HOOD, hip, lean), "ink"
             yield placed(COLLAR, hip, lean), "collar"
-        shoulder = hip + turn((-2 + side * 4 * yaw, -44.4), lean)
-        swing = -0.18 + side * (0.165 * (1 - walk) + 0.66 * yaw)
-        swing += 0.053 * (1 - walk) * sin(t * 3.1 + side)
-        bend = 0.35 + (0.74 + 0.13 * side * yaw) * walk + 0.12 * side * sin(pi * u) * walk
-        elbow = shoulder + turn((0, 29), -swing)
-        wrist = elbow + turn((0, 28), -swing - bend)
-        yield placed(HAND, wrist, -swing - bend + 0.14), role
-        yield placed(UPPER_ARM, shoulder, -swing), role
-        yield placed(SLEEVE, elbow, -swing - bend), role
+        shoulder = hip + turn((-2 + side * 2.7 * yaw, -44.4), lean)
+        elbow, wrist, hand = arm_pose(shoulder, joint, t, u, side)
+        yield placed(HAND, wrist, hand), role
+        yield fitted(UPPER_ARM, shoulder, elbow, 29), role
+        yield fitted(SLEEVE, elbow, wrist, 28), role
