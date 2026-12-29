@@ -28,6 +28,7 @@ import de.nicolasmahn.momentum.feature.mo.MoBody
 import de.nicolasmahn.momentum.feature.mo.MoLeg
 import de.nicolasmahn.momentum.feature.mo.MoLook
 import de.nicolasmahn.momentum.feature.mo.MoPose
+import de.nicolasmahn.momentum.feature.mo.MoSpotTouched
 import de.nicolasmahn.momentum.feature.mo.acts.MoAct
 import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
 import de.nicolasmahn.momentum.feature.mo.both
@@ -56,6 +57,14 @@ class MoActRenderTest {
     private val close = System.getProperty("mo.acts.close")?.let { name -> MoCloseUp.entries.first { it.name.equals(name, ignoreCase = true) } } ?: MoCloseUp.Whole
 
     private val teeth = System.getProperty("mo.acts.teeth")?.let(MoNeglect::valueOf)
+
+    /** `1.2:Belly;2.0:Flame`: when he is tapped, and where. */
+    private val taps = System.getProperty("mo.acts.taps").orEmpty().split(';').filter { it.isNotBlank() }.map { tap ->
+        tap.split(':').let { (seconds, spot) -> MoTap(seconds.toFloat(), MoSpotTouched.valueOf(spot)) }
+    }
+
+    /** The moment of [look], in the life of one who was tapped if [taps] says so. */
+    private fun shot(look: MoLook, seconds: Float, label: String?) = MoShot(look, seconds, label, if (taps.isEmpty()) null else look.lived(seconds, taps))
 
     // Eight whole cells of 240 px make a sheet 1920 px wide, which is as much as a reviewer can
     // take in. A close-up is asked for to see more, so it keeps its full size.
@@ -95,8 +104,8 @@ class MoActRenderTest {
             val states = act.states().filter { film.state == null || it == film.state }
             val long = film.moments.size > IN_A_ROW
             val inARow = if (close == MoCloseUp.Whole || long) IN_A_ROW else IN_A_ROW / 2
-            val rows = states.flatMap { state -> film.moments.map { MoActMoment(state, film.seed, it, teeth) }.chunked(inARow) }
-            save(moActSheet(act, rows, if (long && close != MoCloseUp.Whole) scale / 2f else scale, close), "${act.id}.png")
+            val rows = states.flatMap { state -> film.moments.map { shot(MoActMoment(state, film.seed, it, teeth).look(act), it, label = null) }.chunked(inARow) }
+            save(moSheet(rows, if (long && close != MoCloseUp.Whole) scale / 2f else scale, close), "${act.id}.png")
         }
     }
 
@@ -117,7 +126,7 @@ class MoActRenderTest {
             ).redirectErrorStream(true).redirectOutput(File(out, "${act.id}.log")).start()
             encoder.outputStream.use { pipe ->
                 film.moments.forEach { seconds ->
-                    val shots = states.map { MoShot(MoActMoment(it.state, film.seed, seconds, teeth).look(act), seconds, "%.2f".format(Locale.ROOT, seconds)) }
+                    val shots = states.map { shot(MoActMoment(it.state, film.seed, seconds, teeth).look(act), seconds, "%.2f".format(Locale.ROOT, seconds)) }
                     moSheet(listOf(shots), scale, close).compress(Bitmap.CompressFormat.PNG, 100, pipe)
                 }
             }
@@ -133,7 +142,7 @@ class MoActRenderTest {
         assumeTrue(out != null)
         val moments = System.getProperty("mo.acts.film")?.let { Film.of(it).moments } ?: ReviewMoments
         MoClassicLooks.filter { wanted(it.name) }.forEach { set ->
-            val rows = set.looks.map { (label, look) -> moments.mapIndexed { index, seconds -> MoShot(look, seconds, label.takeIf { index == 0 }) } }
+            val rows = set.looks.map { (label, look) -> moments.mapIndexed { index, seconds -> shot(look, seconds, label.takeIf { index == 0 }) } }
             save(moSheet(rows, scale, close), "${set.name}.png")
         }
     }
@@ -253,7 +262,7 @@ class MoActRenderTest {
         const val ICON_MIDDLE = 238f
 
         /** One tall flame with a small one on either side, and nothing that has let go of him. */
-        const val ICON_MOMENT = 8.3f
+        const val ICON_MOMENT = 9.65f
     }
 
     private fun save(sheet: Bitmap, name: String) {

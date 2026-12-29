@@ -439,6 +439,8 @@ internal class MoRig(
     /** The way he is turned and how far his face is tipped, as in [MoPose.facing] and [MoPose.nod]. */
     val facing: Float = 0f,
     val nod: Float = 0f,
+    /** How he holds himself in this very frame, which is not all his act's doing: somebody may have tapped him. */
+    val pose: MoPose,
 ) {
     val leftHand = hand(body, leftArm, side = -1f, facing)
     val rightHand = hand(body, rightArm, side = 1f, facing)
@@ -462,6 +464,9 @@ internal class MoRig(
      * [point] is where it lies on a Mo who looks at the viewer, and it reaches [half] of its width to each side.
      */
     fun seen(point: Offset, half: Float = 6f): MoSpot = body.seen(point, half, facing, nod)
+
+    /** Where a [point] of the still world lies in here: the hook a thread hangs from, the floor under what he holds. It stays there whatever he does. */
+    fun still(point: Offset): Offset = pose.fromWorld(point, body)
 }
 
 /**
@@ -475,12 +480,13 @@ internal fun DrawScope.drawPosed(
     temper: MoTemper = temperOf(body.kind, pose),
     teeth: MoNeglect? = null,
     lift: Float = 0f,
+    life: MoLife? = null,
     held: DrawScope.(MoRig) -> Unit = {},
 ) {
     val palette = pose.palette ?: body.defaultPalette
     val light = MoLight.of(body.kind, palette)
     val turn = radians(pose.facing)
-    val fire = MoFlames.here().burn(body.kind, temper, t, turn, pose.sway, pose.flare) { pose.toWorld(it, body) }
+    val fire = MoFlames.here().burn(body.kind, temper, t, turn, pose.sway, pose.flare, life?.burnt ?: (t * temper.pace), life?.seed ?: 0) { pose.toWorld(it, body) }
     fun placed(arm: MoArm, side: Float) = arm.copy(inFront = pose.isInFront(arm, side))
     val leftArm = placed(pose.leftArm, side = -1f)
     val rightArm = placed(pose.rightArm, side = 1f)
@@ -495,11 +501,11 @@ internal fun DrawScope.drawPosed(
             fire(fire, turn, temper.bright)
             glosses(fire, turn)
         }
-        val ember = 1f + wave(t, 2.4f) * 0.07f
+        val ember = 1f + wave(t, 2.4f) * 0.07f + 0.3f * (life?.heat ?: 0f)
         if (body.kind == MoBodyKind.Droplet) emberGlow(EmberAt, ember)
         if (pose.legs.sitting) for (foot in stance.feet) light.foot.draw(this) { inset, colour -> oval(pose.fromWorld(foot.at, body), 21f - inset, 13f - inset, colour) }
 
-        val blink = if (pose.blinks) blink(t) else 1f
+        val blink = if (pose.blinks) blink(t, life?.seed ?: 0) else 1f
         fun turned(point: Offset, half: Float, tall: Float = 0f) = body.seen(point, half, pose.facing, pose.nod, tall)
         fun eyeAt(x: Float, eye: MoEye) = (body.eyeRadius * eye.scale).let { turned(Offset(x, body.eyeY), it, tall = 0.6f * it) }
         val left = eyeAt(body.leftEyeX, pose.leftEye)
@@ -550,6 +556,7 @@ internal fun DrawScope.drawPosed(
                 lift = lift,
                 facing = pose.facing,
                 nod = pose.nod,
+                pose = pose,
             ),
         )
     }

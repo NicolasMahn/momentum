@@ -49,7 +49,6 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.fading
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -342,7 +341,7 @@ private object HoistingTheSun : MoAct("morning_hoisting_the_sun", MoOccasion.Mor
         val s = side(v)
         val mitten = if (s < 0f) rig.leftHand else rig.rightHand
         // The pulley stays where it is, whatever he does at the other end of the rope.
-        val top = pose(t, v, rig.body.kind).fromWorld(Offset(ropeX(v), PULLEY_Y + 4f), rig.body)
+        val top = rig.still(Offset(ropeX(v), PULLEY_Y + 4f))
         val grip = mitten + Offset(0f, -7f)
         limb(top, grip, MoPropSand, 5f)
         chunk(mitten, 38f, 11f, MoPropWood, MoPropWoodDark, corner = 5f, drop = 4f)

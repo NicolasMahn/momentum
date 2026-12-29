@@ -57,7 +57,6 @@ import de.nicolasmahn.momentum.feature.mo.both
 import de.nicolasmahn.momentum.feature.mo.chunk
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -308,12 +307,11 @@ private object SparklerDrawing : MoAct("happy_sparkler_drawing", MoOccasion.Happ
     }
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        val pose = pose(t, v, rig.body.kind)
         val u = turn(t, v)
         val side = side(v)
         val colour = v.of(listOf(MoPropGold, MoPropPink, MoPropSky, MoPropMint), salt = 2)
         // The figure hangs still in the air while he leans into it.
-        fun lit(back: Float) = pose.fromWorld(light(u - back, v), rig.body)
+        fun lit(back: Float) = rig.still(light(u - back, v))
 
         // Bands with flat ends, so the fading stroke never overlaps itself into beads.
         val step = TRAIL / (BANDS * STEPS)
@@ -467,7 +465,7 @@ private object GardenSwing : MoAct("happy_garden_swing", MoOccasion.Happy, inten
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val d = ahead(v)
-        val knot = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE + d * NEAR_ROPE, BEAM), rig.body)
+        val knot = rig.still(Offset(CENTRE + d * NEAR_ROPE, BEAM))
         rope(knot, rig.hand(-d), Offset(CENTRE + d * NEAR_ROPE, SEAT_Y), v)
         grip(rig, -d)
     }

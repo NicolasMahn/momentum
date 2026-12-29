@@ -38,7 +38,6 @@ import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.floorShadow
 import de.nicolasmahn.momentum.feature.mo.flopped
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -167,11 +166,10 @@ private object BreathCheck : MoAct("stinky_breath_check", MoOccasion.Stinky) {
         // arm he snatches out, and drifts off.
         val gone = span(p, hit, hit + 0.2f)
         val size = v.between(19f, 23f, salt = 2) * ease(span(p, 0.04f, HUFF - 0.04f))
-        val pose = pose(t, v, rig.body.kind)
         val checking = moIdle(t).copy(tilt = CHECKING * s, offset = Offset(-ASIDE * s, 0f))
         val spilt = caughtAt + Offset(s * 34f * gone, 14f * gone)
         // It lies before his open hand, so no grip closes over it: what knocks him back has to be seen.
-        stinkCloud(pose.fromWorld(checking.toWorld(spilt, rig.body), rig.body), size, t, strength = 1f - ease(gone))
+        stinkCloud(rig.still(checking.toWorld(spilt, rig.body)), size, t, strength = 1f - ease(gone))
     }
 }
 

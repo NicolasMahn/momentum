@@ -61,7 +61,6 @@ import de.nicolasmahn.momentum.feature.mo.drop
 import de.nicolasmahn.momentum.feature.mo.ease
 import de.nicolasmahn.momentum.feature.mo.flameTongue
 import de.nicolasmahn.momentum.feature.mo.floorShadow
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.grip
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
@@ -146,7 +145,7 @@ private object NearlyAnIdea : MoAct("dumb_nearly_an_idea", MoOccasion.Dumb, inte
 
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         // The bulb hangs still while he sways under it and rises to it.
-        val c = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE + side(v) * 102f, rig.body.top - 24f), rig.body)
+        val c = rig.still(Offset(CENTRE + side(v) * 102f, rig.body.top - 24f))
         val on = lit(t, v)
         val glass = if (on) v.of(listOf(MoPropYellow, MoPropMoon, MoPropMint), salt = 3) else MoPropGrey
         if (on) {

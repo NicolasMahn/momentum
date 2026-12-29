@@ -41,7 +41,6 @@ import de.nicolasmahn.momentum.feature.mo.cobweb
 import de.nicolasmahn.momentum.feature.mo.curve
 import de.nicolasmahn.momentum.feature.mo.cycle
 import de.nicolasmahn.momentum.feature.mo.ease
-import de.nicolasmahn.momentum.feature.mo.fromWorld
 import de.nicolasmahn.momentum.feature.mo.limb
 import de.nicolasmahn.momentum.feature.mo.mix
 import de.nicolasmahn.momentum.feature.mo.moIdle
@@ -327,7 +326,7 @@ private object DustSneeze : MoAct("unweighed_dust_sneeze", MoOccasion.Unweighed)
         if (gust < 0.02f) return
         val lips = rig.mouth + if (blow(p) > 0f) Offset(7f, 4f) else Offset.Zero
         // It has to be seen on the short way there, so it leaves his lips in a fan.
-        val scale = pose(t, v, rig.body.kind).fromWorld(Offset(CENTRE + SIDE * (X - 8f), SCALE_BACK), rig.body)
+        val scale = rig.still(Offset(CENTRE + SIDE * (X - 8f), SCALE_BACK))
         breath(lips, scale, t, gust, MoPropCream)
     }
 
@@ -431,12 +430,11 @@ private object WebbedFoot : MoAct("unweighed_webbed_foot", MoOccasion.Unweighed)
         val s = side(v, salt = 1)
         val p = phase(t)
         val pull = pull(p)
-        val pose = pose(t, v, rig.body.kind)
         val twang = wave(t, 0.1f) * 4f * span(p, 0.64f, 0.66f) * (1f - along(p, 0.66f, 0.82f))
         val sag = 10f * (1f - pull) + twang
         // The web stretches between a leg that is his and a scale that stays in the room.
-        val caught = stance(rig.body, pose).let { if (s > 0f) it.right else it.left }
-        val ankle = pose.fromWorld(mix(caught.ankle, caught.hip, 0.35f), rig.body)
+        val caught = stance(rig.body, rig.pose).let { if (s > 0f) it.right else it.left }
+        val ankle = rig.still(mix(caught.ankle, caught.hip, 0.35f))
         // Thin threads from all along the scale's side, tied across to each other: that is what
         // makes them a web. Side by side and untied they are a broom or a hose. They all gather on
         // his ankle and go round it, or it is a net that hangs beside him.
@@ -445,7 +443,7 @@ private object WebbedFoot : MoAct("unweighed_webbed_foot", MoOccasion.Unweighed)
             val share = strand / (count - 1f)
             val from = Offset(CENTRE + s * (BESIDE - 33f - 6f * share), SCALE_BACK + 2f + 30f * share)
             Thread(
-                pose.fromWorld(from, rig.body),
+                rig.still(from),
                 ankle + Offset(s * 13f, -5f + 10f * share),
                 sag = (sag + 4f * (1f - pull)) * (0.5f + share),
             )
