@@ -4,7 +4,9 @@ import androidx.compose.ui.geometry.Offset
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sign
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,6 +22,29 @@ class MoFlamesTest {
         "Shy" to MoTempers.Shy, "Queasy" to MoTempers.Queasy, "Glum" to MoTempers.Glum, "Drowsy" to MoTempers.Drowsy, "Asleep" to MoTempers.Asleep,
         "Tired" to MoTempers.Tired,
     )
+
+    @Test
+    fun everyFireOfHisBeginsAtRestAndGoesItsOwnWay() {
+        for (kind in MoBodies.Burning) {
+            fun shape(seed: Int, t: Float) = MoFlames.here().burn(kind, temperOf(kind, MoPose()), t, seed = seed).outline(0).let { it.edge.copyOf(MoOutline.SPOT * it.spots) }
+            assertArrayEquals("$kind", shape(seed = 0, t = 0f), shape(seed = 7, t = 0f), 0f)
+            assertFalse("$kind", shape(seed = 0, t = 5f).contentEquals(shape(seed = 7, t = 5f)))
+        }
+    }
+
+    /** Whoever looks at his head for a quarter of an hour never sees the same moment again. */
+    @Test
+    fun hisFireNeverComesRound() {
+        val shapes = List(15 * 60 * LOOKS) { look ->
+            val fire = MoFlames.here().burn(MoBodyKind.Tall, MoTempers.Calm, look / LOOKS.toFloat())
+            FloatArray(2 * CREST_BALLS) { fire.crest[3 * (it / 2) + it % 2] }
+        }
+        // Two seconds of his that go the same way would be a loop, and one moment is only the same place.
+        fun apart(one: Int, other: Int) = (0 until 2 * LOOKS).maxOf { look -> shapes[one + look].indices.maxOf { abs(shapes[one + look][it] - shapes[other + look][it]) } }
+        for (one in 0 until shapes.size - 4 * LOOKS step LOOKS) for (other in one + 2 * LOOKS until shapes.size - 2 * LOOKS) {
+            assertTrue("${one / LOOKS} s is ${other / LOOKS.toFloat()} s again", apart(one, other) > 1f)
+        }
+    }
 
     @Test
     fun noMomentOfHisOutlineStandsOutFromTheOnesBesideIt() {
@@ -122,6 +147,9 @@ class MoFlamesTest {
     private companion object {
         /** Long enough for every small flame to be born twice. */
         const val FRAMES = 60 * 8
+
+        /** How often in a second his fire is looked at to see whether it comes round. */
+        const val LOOKS = 5
 
         /** In square units, of which he has about 45000: a gap this wide that is there for one frame only is seen as a flash. */
         const val SEEN = 400f

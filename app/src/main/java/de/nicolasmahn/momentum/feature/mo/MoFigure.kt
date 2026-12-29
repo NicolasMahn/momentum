@@ -53,6 +53,7 @@ import de.nicolasmahn.momentum.feature.mo.acts.bodyKind
 import de.nicolasmahn.momentum.feature.mo.acts.moSessionScene
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -108,8 +109,14 @@ internal data class MoLook(
         MoTemperCourse { temperOf(body, scene.act.pose(it, scene.variant, body), scene.act.occasion, atHisBest = state == MoState.Blazing) }
     }
 
-    /** How his fire burns [t] seconds into the scene he plays. */
-    fun temperAt(t: Float): MoTemper = burning?.at(t) ?: MoTempers.Out
+    /** How he holds himself [t] seconds into the scene he plays. A burnt-out husk has no pose. */
+    fun poseAt(t: Float): MoPose? = when {
+        state == MoState.Husk -> null
+        else -> playingScene?.run { act.pose(t, variant, state.bodyKind()) } ?: plainPose(this, t)
+    }
+
+    /** How his fire burns then. */
+    fun temperAt(t: Float): MoTemper = burning?.at(t) ?: poseAt(t)?.let { temperOf(state.bodyKind(), it, atHisBest = state == MoState.Blazing) } ?: MoTempers.Out
 
     /**
      * Whether he acts [activity] out as he is now. Only a Mo who burns does, and neither in a
@@ -180,8 +187,11 @@ internal data class MoNeglectedDrawing(val prop: MoProp, val neglect: MoNeglect,
  *
  * [lift] is how far off the floor he is, in pixels: a hop or a leap. It is drawn here and not
  * by moving the canvas, so his shadow and the things beside him stay on the floor.
+ *
+ * [life] is what the Mo on a screen has besides: a fire that has been burning for a while, and what he feels when he is
+ * tapped. Without it he is a picture of himself.
  */
-internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift: Float = 0f) {
+internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift: Float = 0f, life: MoLife? = null) {
     val unit = min(size.width / BOX_WIDTH, size.height / BOX_HEIGHT)
     val figure = Figure.of(look.state)
     val scale = figure.scale
@@ -191,7 +201,11 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
     val shiver = if (look.state == MoState.Cold && !look.frozen) wave(seconds, 0.11f) * 1.6f else 0f
     // Inside the ice nothing moves: he is drawn at rest and only the ice glints.
     val time = if (look.frozen) 0f else seconds
-    val pose = scene?.pose(look.state, time)?.let { it.copy(shake = it.shake + shiver) }
+    val alive = life?.takeIf { !look.frozen }
+    val pose = look.poseAt(time)?.let { it.copy(shake = it.shake + shiver) }?.let { alive?.felt(it) ?: it }
+    val temper = look.temperAt(time).let { alive?.felt(it) ?: it }
+    // What cannot give way is only shaken by a knock.
+    val knock = if (pose == null || look.frozen) life?.knock ?: 0f else 0f
 
     withTransform({
         translate(size.width / 2f, size.height - FLOOR_MARGIN * unit)
@@ -220,17 +234,18 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
             if (scene != null && look.state == MoState.Blazing && scene.act.sparkles && !look.frozen) blazingSparkles(seconds)
             // A hop or a leap takes him off the floor with whatever he holds. The world he stands
             // in stays where it is: a scale he has jumped off does not come up under his feet.
-            withTransform({ translate(0f, -rise) }) {
+            withTransform({ translate(knock, -rise) }) {
+                life?.run { flamesOff(pose?.palette ?: MoPalettes.Warm) }
                 when {
-                    look.state == MoState.Husk -> drawHusk(time, ground)
-                    scene == null || pose == null -> drawPlain(look, time, shiver)
-                    else -> drawPosed(MoBodies.of(look.state.bodyKind()), pose, time, look.temperAt(time), look.teethNeglect, lift = rise) { rig ->
+                    pose == null -> drawHusk(time, ground, life?.heat ?: 0f)
+                    scene == null -> drawPlain(look, pose, temper, time, alive)
+                    else -> drawPosed(MoBodies.of(look.state.bodyKind()), pose, time, temper, look.teethNeglect, lift = rise, life = alive) { rig ->
                         with(scene.act) { held(time, scene.variant, rig) }
                     }
                 }
             }
             val ice = if (look.frozen) iceBounds(figure, look) else null
-            if (ice != null) drawIceBlock(ice, seconds)
+            if (ice != null) withTransform({ translate(knock) }) { drawIceBlock(ice, seconds, life?.glint) }
             if (scene != null) {
                 belowThePictureTop(picture.top) {
                     with(scene.act) {
@@ -240,6 +255,7 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
                 }
                 if (pose != null) withTransform({ translate(0f, -rise) }) { drawInFront(MoBodies.of(look.state.bodyKind()), pose) }
             }
+            life?.run { crumbs() }
         }
         // They fell out before he froze, so they lie in front of the block and not in its wall.
         if (look.frozen && scene?.act?.ownsTheFloor != true) drawLostTeeth(look, besideHisFoot = FOOT_REACH * scale)
@@ -253,6 +269,12 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
 internal fun boxPoint(state: MoState, point: Offset): Offset {
     val scale = Figure.of(state).scale
     return Offset(BOX_WIDTH / 2f + (point.x - CENTRE) * scale, BOX_HEIGHT - FLOOR_MARGIN + (point.y - FEET) * scale)
+}
+
+/** The way back: which point of his design space is seen at [box] of his box. */
+internal fun designPoint(state: MoState, box: Offset): Offset {
+    val scale = Figure.of(state).scale
+    return Offset(CENTRE + (box.x - BOX_WIDTH / 2f) / scale, FEET + (box.y - BOX_HEIGHT + FLOOR_MARGIN) / scale)
 }
 
 internal const val BOX_WIDTH = 320f
@@ -290,10 +312,6 @@ private const val PROP_EDGE = 3f
  * rod, a curtain, starts here, and is cut off at the top of his picture.
  */
 internal const val ABOVE_THE_PICTURE = -400f
-
-/** How the act has him right now. A burnt-out husk has no pose. */
-private fun MoScene.pose(state: MoState, time: Float): MoPose? =
-    state.bodyKind().takeIf { it != MoBodyKind.Husk }?.let { act.pose(time, variant, it) }
 
 /**
  * His shadow, under his middle wherever a [pose] has it. It draws in as he leaves the floor, by a
@@ -357,13 +375,12 @@ private enum class Figure(
 
 // ------------------------------------------------------------------------------------ the states
 
-/** His looks without an act, for the moments in which nothing chose one. */
-private fun DrawScope.drawPlain(look: MoLook, t: Float, shiver: Float) {
-    val strong = MoThrivingLook.StrongArms in look.thriving
-    val glasses = MoThrivingLook.Glasses in look.thriving
-    val body = MoBodies.of(look.state.bodyKind())
-    val burnsAsUsual = !look.angry && body.kind == MoBodyKind.Tall
-    val pose = when {
+private val MoLook.burnsAsUsual get() = !angry && state.bodyKind() == MoBodyKind.Tall
+private val MoLook.isStrong get() = burnsAsUsual && MoThrivingLook.StrongArms in thriving
+
+/** How he holds himself when nothing chose an act for him. */
+private fun plainPose(look: MoLook, t: Float): MoPose =
+    when {
         look.angry -> angryPose(t)
         look.state == MoState.Blazing -> blazingPose(t, kicks = look.props.size < 2)
         look.state == MoState.Steady -> moIdle(t)
@@ -371,19 +388,23 @@ private fun DrawScope.drawPlain(look: MoLook, t: Float, shiver: Float) {
             .copy(brows = MoBrows(MoBrowKind.Worried), mouth = MoMouth.Frown(9f))
             .eyes(MoEye(gaze = Offset(0f, -0.8f)))
         else -> coldPose(t)
-    }.let { if (burnsAsUsual && strong) it.arms(StrongArm) else it }
-        .let { if (burnsAsUsual && MoThrivingLook.BrightSmile in look.thriving) it.copy(mouth = MoMouth.Hidden) else it }
-        .let { it.copy(squash = 0f, shake = it.shake + shiver) }
+    }.let { if (look.isStrong) it.arms(StrongArm) else it }
+        .let { if (look.burnsAsUsual && MoThrivingLook.BrightSmile in look.thriving) it.copy(mouth = MoMouth.Hidden) else it }
+        .copy(squash = 0f)
 
+/** His looks without an act, for the moments in which nothing chose one. */
+private fun DrawScope.drawPlain(look: MoLook, pose: MoPose, temper: MoTemper, t: Float, life: MoLife?) {
+    val glasses = MoThrivingLook.Glasses in look.thriving
+    val body = MoBodies.of(look.state.bodyKind())
     if (look.state == MoState.Blazing && !look.angry && !look.frozen) blazingSparkles(t)
-    drawPosed(body, pose, t, temperOf(body.kind, pose, atHisBest = look.state == MoState.Blazing), look.teethNeglect) { rig ->
+    drawPosed(body, pose, t, temper, look.teethNeglect, life = life) { rig ->
         if (look.angry) {
             angerMark(rig.temple(), 0.85f + 0.15f * surge(t))
             if (!look.frozen) spittingTongues(t, rig.tip)
         }
-        if (burnsAsUsual) {
-            if (strong) biceps(rig, pump = 1f + wave(t, 1.4f) * 0.08f)
-            if (strong) sweatband(rig)
+        if (look.burnsAsUsual) {
+            if (look.isStrong) biceps(rig, pump = 1f + wave(t, 1.4f) * 0.08f)
+            if (look.isStrong) sweatband(rig)
             if (glasses) glasses(rig)
             // His glasses reach lower than his eyes do, so his mouth makes room for the rims.
             if (pose.mouth == MoMouth.Hidden && look.teethNeglect == null) withTransform({ translate(0f, if (glasses) 6f else 0f) }) { brightSmile(t) }
@@ -413,7 +434,8 @@ private fun coldPose(t: Float): MoPose = MoPose(
     armsInFront = true,
 ).arms(MoArm(Offset(-62f, 38f), bend = 0.45f))
 
-private fun DrawScope.drawHusk(seconds: Float, ground: Color) {
+/** What is left of him. His spark glows up by [heat] when somebody is there. */
+private fun DrawScope.drawHusk(seconds: Float, ground: Color, heat: Float) {
     val light = MoLight.of(MoBodyKind.Husk, MoPalettes.Ash)
     light.limb.draw(this) { inset, colour ->
         for (side in floatArrayOf(-1f, 1f)) {
@@ -435,7 +457,7 @@ private fun DrawScope.drawHusk(seconds: Float, ground: Color) {
     drawPath(HOLLOW.toPath(), ground, blendMode = if (ground.alpha == 0f) BlendMode.Clear else BlendMode.SrcOver)
     // The one thing that still moves: the spark that says he can be rekindled.
     val pulse = 0.55f + 0.45f * (0.5f + 0.5f * wave(seconds, 3.1f))
-    drawCircle(MoSpark.copy(alpha = pulse), 3f + pulse, Offset(115f, 390f))
+    drawCircle(MoSpark.copy(alpha = min(pulse + heat, 1f)), 3f + pulse + 3.5f * heat, Offset(115f, 390f))
     for ((x, r) in ASH_HUSK) oval(Offset(x, 423f), r, r * 0.55f, MoHusk)
 }
 
@@ -778,8 +800,8 @@ private fun iceBounds(figure: Figure, look: MoLook): Rect {
     return Rect(CENTRE - half, figure.top - 34f, CENTRE + half, FEET + 6f)
 }
 
-/** He sits in a block of ice and only the ice moves: a glint that slides across it now and then. */
-private fun DrawScope.drawIceBlock(ice: Rect, seconds: Float) {
+/** He sits in a block of ice and only the ice moves: a glint that slides across it now and then, and one more once it is [knocked] on. */
+private fun DrawScope.drawIceBlock(ice: Rect, seconds: Float, knocked: Float?) {
     val top = ice.top
     val block = Path().apply {
         addRoundRect(RoundRect(ice, CornerRadius(34f)))
@@ -791,7 +813,7 @@ private fun DrawScope.drawIceBlock(ice: Rect, seconds: Float) {
         // much further out, or the glint would appear inside the ice and vanish inside it. A third
         // of the way across at rest, so the still picture has its glint.
         val reach = sin(GLINT_SLANT * PI.toFloat() / 180f) * (FEET - top + 80f) / 2f
-        val glint = phase(seconds + 1.2f, 3.6f)
+        val glint = knocked ?: phase(seconds + 1.2f, 3.6f)
         val x = ice.left - GLINT_WIDTH - reach + glint * (ice.width + GLINT_WIDTH + reach * 2f)
         withTransform({ rotate(GLINT_SLANT, Offset(x, (top + FEET) / 2f)) }) {
             drawRect(MoIceShine.copy(alpha = 0.29f), Offset(x, top - 40f), Size(26f, FEET - top + 80f))
@@ -921,11 +943,15 @@ internal fun phase(seconds: Float, period: Float): Float = (seconds / period).mo
 
 internal fun twinkle(seconds: Float, offset: Float): Float = 0.75f + 0.25f * wave(seconds + offset * 1.9f, 1.9f)
 
-/** Open most of the time, shut for a moment every few seconds. */
-internal fun blink(seconds: Float): Float {
-    val t = phase(seconds + 1.2f, 4.6f) * 4.6f
-    return if (t < 0.16f) abs(t - 0.08f) / 0.08f else 1f
+/** Open most of the time and shut for a moment every few seconds, sooner or later than one would think, and now and then twice. */
+internal fun blink(seconds: Float, seed: Int = 0): Float {
+    val number = floor(seconds / BLINK_EVERY).toInt()
+    val since = seconds - BLINK_EVERY * (number + 0.55f + 0.3f * chance(seed, 30, number))
+    fun shut(at: Float) = (abs(at - 0.08f) / 0.08f).coerceAtMost(1f)
+    return if (chance(seed, 31, number) > 0.6f) min(shut(since), shut(since - 0.27f)) else shut(since)
 }
+
+private const val BLINK_EVERY = 3.9f
 
 // ----------------------------------------------------------------------------------------- shapes
 

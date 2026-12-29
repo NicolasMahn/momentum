@@ -22,7 +22,7 @@ import kotlin.math.sqrt
  * His fire. He is three flames inside each other, and each of them is balls with a skin stretched over them: a round body,
  * one tall flame that is always there, and small ones that are born round him, let go of their tips and are gone. From any
  * side a ball is a circle and the skin over many is an outline, so a flame is one path, and where the balls are follows from
- * the time alone. MoLight.kt lays the light into these outlines.
+ * the time and a seed alone. It never comes round: one can look at him for an hour. MoLight.kt lays the light into these outlines.
  */
 
 /** A ball of his body: x to the viewer's right of his middle, y away from the viewer, z up from the floor. */
@@ -115,9 +115,16 @@ internal class MoFlames private constructor() {
     /** Where each small flame has gone out of the way of the others. */
     private val ways = List(PLACES) { Way() }
 
+    /** What moves his tall flame, and the small ones a moment later. */
+    private val air = Air()
+    private val airBelow = Air()
+
     /**
      * Lets his fire burn in [kind] with [temper] at [t], turned by [turn] radians to the viewer's right. [sway] and [flare] are
      * the pose's, and [placed] says where in his picture that pose, which leans and moves all of him, puts a spot of him.
+     *
+     * [burnt] is how long it has been burning, in seconds of its own, which run faster in a rage than in his sleep. At 0 he has
+     * the shape he is known by, and from there every [seed] burns another way.
      */
     fun burn(
         kind: MoBodyKind,
@@ -126,11 +133,13 @@ internal class MoFlames private constructor() {
         turn: Float = 0f,
         sway: Float = 0f,
         flare: Float = 0f,
+        burnt: Float = t * temper.pace,
+        seed: Int = 0,
         placed: (Offset) -> Offset = { it },
     ): MoFlames {
         val body = MoBodies.of(kind)
         val flames = flamesOf(kind)
-        val time = REST + t * temper.pace
+        val time = REST + burnt
         // A hook that is blown back or pressed down lands on his head, so it gives way only a little.
         val hooked = hooked(temper)
         val blown = if (temper.hang > 0f) max(sway, -HOOK_GIVES) else min(sway, HOOK_GIVES)
@@ -143,7 +152,8 @@ internal class MoFlames private constructor() {
             view.add(skin, flame.low.x, flame.low.y, flame.low.z, flame.low.r)
             view.add(skin, flame.high.x, flame.high.y, flame.high.z, flame.high.r)
             skin.end()
-            crest(skin, flame, temper, time - flame.late, t - flame.late, view)
+            air.blow(time - flame.late, seed)
+            crest(skin, flame, temper, air, t - flame.late, view)
             if (index > 0) skin.keepIn(around, flame, flames[index - 1])
             skin.end()
             skin.copyChain(1, around)
@@ -151,7 +161,8 @@ internal class MoFlames private constructor() {
                 around.copyInto(crest)
                 tip = highest()
             }
-            for (number in 0 until PLACES) lick(index, flame, number, temper, time - flame.late, view)
+            airBelow.blow(time - flame.late - 0.12f, seed)
+            for (number in 0 until PLACES) lick(index, flame, number, temper, time - flame.late, seed, view)
             // An inner flame goes where the one around it goes, or it would look out of it.
             if (index == 0) skin.spread(ways, view)
             skin.follow(ways)
@@ -180,23 +191,28 @@ internal class MoFlames private constructor() {
     }
 
     /** Small flame [number] of flame [index] at its moment: it is born, grows, lets go of its tip, sinks into him and is gone. */
-    private fun lick(index: Int, flame: MoFlame, number: Int, temper: MoTemper, t: Float, view: View) {
+    private fun lick(index: Int, flame: MoFlame, number: Int, temper: MoTemper, t: Float, seed: Int, view: View) {
         val skin = skins[index]
         val place = LICKS[number]
-        val size = place.size * (temper.tongues - number).coerceIn(0f, 1f)
-        if (size == 0f) return
-        val age = t * LIVES + place.first
+        // Some live long and some do not, but none of them ever grows younger.
+        val age = t * LIVES + place.first + LIVES_DIFFER * wander(seed, 20 + number, (t - REST) / 3.7f)
         val life = floor(age).toInt()
         val s = age - life
-        val angle = place.angle + luck(number, life, 0) * 0.157f
+        // Those he shows at rest are the same in every fire, and what comes after them is new.
+        val isNew = life > floor(REST * LIVES + place.first).toInt()
+        fun luck(salt: Int) = if (isNew) chance(seed, 40 + 10 * number + salt, life) else atRest(number, life, salt)
+        val grows = if (isNew) 0.86f + 0.24f * luck(4) else 1f
+        val size = place.size * grows * (temper.tongues - number).coerceIn(0f, 1f)
+        if (size == 0f) return
+        val angle = place.angle + luck(0) * if (isNew) 0.23f else 0.157f
         val wayX = cos(angle)
         val wayY = sin(angle)
         val grown = ease(s / 0.5f)
         val gone = ease((s - 0.56f) / 0.36f)
         // It sinks into him before it gets thin: a thin end is a spike and no flame.
         val thick = size * flame.lickBroad * (0.45f + 0.55f * grown) * sqrt(1f - gone)
-        val side = lean(t - 0.12f, 0.75f)
-        val across = 0.12f * luck(number, life, 3)
+        val side = airBelow.lean(0.75f)
+        val across = 0.12f * luck(3)
         // What stands before him or behind him does not melt into his edge, for it is not at it.
         val depth = wayX * view.sin + wayY * view.cos
         var x = wayX * (flame.lickOut - 13f * s)
@@ -205,7 +221,7 @@ internal class MoFlames private constructor() {
         val behind = ((depth - BEHIND) / (1f - BEHIND)).coerceAtLeast(0f)
         // However wild he gets, what stands behind him does not grow past his tall flame.
         val high = min(temper.lick, 1f) + max(temper.lick - 1f, 0f) * (1f - behind)
-        val long = size * flame.lick * high * (1f + 0.14f * luck(number, life, 1))
+        val long = size * flame.lick * high * (1f + 0.14f * luck(1)) * (1f + 0.16f * airBelow.gust)
         // The flames inside it come after it and still stand there when it is gone, so its room is found first.
         if (index == 0) rooms[number] = view.room(x, y, z, x + 0.6f * long * sin(side), z + long)
         if (thick < 0.5f) return
@@ -215,7 +231,7 @@ internal class MoFlames private constructor() {
             val u = i / (LICK_BALLS - 1f)
             if (i > 0) {
                 // Out from his side, up along him, and its tip curls away.
-                val out = 0.34f - 2f * u * (1f - u) + 0.12f * luck(number, life, 2)
+                val out = 0.34f - 2f * u * (1f - u) + 0.12f * luck(2)
                 val toX = wayX * sin(out) - wayY * across + sin(side * u)
                 val toY = wayY * sin(out) + wayX * across
                 val toZ = cos(out)
@@ -232,7 +248,7 @@ internal class MoFlames private constructor() {
         // It has burnt up by the time the flame it came from is gone.
         val risen = (s - 0.5f) / 0.41f
         if (risen >= 1f) return
-        x += 5f * sin(6f * risen + luck(number, life, 0))
+        x += 5f * sin(6f * risen + luck(0))
         z += (50f * risen * place.size + 26f * gone) * temper.lick
         // A low fire does not throw it clear of him, and a tip that only peeps out of him is a thorn.
         val thrown = ease((temper.lick - 0.52f) / 0.08f)
@@ -412,19 +428,56 @@ private fun hooked(temper: MoTemper): Float = ease((abs(temper.hang) - 0.35f) / 
 
 private const val LICK_BALLS = 6
 
-/** Everything in his fire comes round some whole number of times in this many seconds. */
-private const val LOOP = 6f
-
-/** Where in it he starts: the widget and every still picture show this moment, with his tip hooked to the right and a flame on either side. */
+/** Where in his fire he starts: the widget and every still picture show this moment, with his tip hooked to the right and a flame on either side. */
 internal const val REST = 2f
 
 private const val TAU = 2f * PI.toFloat()
 
-/** Comes round [times] times in a [LOOP], starting [at] of the way in. */
-private fun rolling(t: Float, times: Float, at: Float = 0f): Float = sin(TAU * (t * times / LOOP + at))
+/**
+ * The air that moves his fire. It rolls to and fro at a pace of its own, now wider and now less, sooner or later than one
+ * would think, and every few seconds a gust goes through him. No moment of it comes back.
+ */
+private class Air {
+    /** How far each of the two ways he swings has come, in rounds, and how wide it is. */
+    private var slow = 0f
+    private var slowWide = 0f
+    private var fast = 0f
+    private var fastWide = 0f
 
-/** How far his fire leans at the share [u] of its height: the foot first and the tip last. */
-private fun lean(t: Float, u: Float): Float = u * (0.33f * rolling(t, 2f, -0.24f * u) + 0.12f * rolling(t, 5f, 0.13f - 0.4f * u))
+    /** Which way it blows on the whole. */
+    private var push = 0f
+
+    /** The gust that goes through him now, from 0 to 1. */
+    var gust = 0f
+        private set
+
+    /** How much longer his tall flame is than it is on average, as a share of it. */
+    var breath = 0f
+        private set
+
+    fun blow(t: Float, seed: Int) {
+        val burnt = t - REST
+        fun wanders(salt: Int, seconds: Float) = wander(seed, salt, burnt / seconds)
+        slow = (t + 0.5f * wanders(0, 2.9f)) / 3f
+        slowWide = 1f + 0.26f * wanders(1, 2.1f) + 0.14f * wanders(2, 11f)
+        fast = (t + 0.2f * wanders(3, 1.3f)) / 1.2f
+        fastWide = 1f + 0.4f * wanders(4, 1.7f)
+        breath = 0.07f * sin(TAU * ((t + 0.35f * wanders(5, 1.9f)) / 2f + 0.2f)) + 0.03f * sin(TAU * (t + 0.15f * wanders(6, 1.1f)) * 7f / 6f)
+
+        val number = floor(burnt / GUST_EVERY).toInt()
+        val since = burnt - GUST_EVERY * (number + 0.42f + 0.28f * chance(seed, 7, number))
+        gust = if (burnt < 0f) 0f else ease(since / 0.35f) * (1f - ease((since - 0.35f) / 1.5f)) * (0.65f + 0.35f * chance(seed, 8, number))
+        push = 0.07f * wanders(9, 3.3f) + 0.13f * gust * if (chance(seed, 10, number) > 0f) 1f else -1f
+    }
+
+    /** How far his fire leans at the share [u] of its height: the foot first and the tip last. */
+    fun lean(u: Float): Float = u * (0.33f * slowWide * sin(TAU * (slow - 0.24f * u)) + 0.12f * fastWide * sin(TAU * (fast + 0.13f - 0.4f * u)) + push)
+
+    private companion object {
+        /** In seconds of his fire. The next one never begins before the last is over. */
+        const val GUST_EVERY = 7f
+    }
+}
 
 /** Him as the viewer sees him: turned, and swayed and drawn out as his pose has him. */
 private class View(val cos: Float, val sin: Float, val pivot: Float, val reach: Float, val sway: Float, flare: Float, val placed: (Offset) -> Offset) {
@@ -476,17 +529,17 @@ private class View(val cos: Float, val sin: Float, val pivot: Float, val reach: 
 private const val FLUTTER = 21f
 
 /** Begins his tall flame, for the caller to end. It is always there: it swings as a whole, and it is now longer, now shorter. */
-private fun crest(skin: Skin, flame: MoFlame, temper: MoTemper, t: Float, seconds: Float, view: View) {
+private fun crest(skin: Skin, flame: MoFlame, temper: MoTemper, air: Air, seconds: Float, view: View) {
     val hang = temper.hang * flame.droops
     var x = -4f - 4f * hang
     var y = 4f
     var z = flame.crestFoot
-    val breath = min(temper.swing, 1f) * (0.07f * rolling(t, 3f, 0.2f) + 0.03f * rolling(t, 7f)) + 0.04f * temper.flutter * sin(FLUTTER * 0.7f * seconds)
+    val breath = min(temper.swing, 1f) * (air.breath + 0.07f * air.gust) + 0.04f * temper.flutter * sin(FLUTTER * 0.7f * seconds)
     val flop = temper.flop * flame.droops
     val flopped = abs(flop)
     // One that lies over needs more of its length, to hang clear of him at his side.
     val wanted = flame.crest * temper.tall * (1f + breath) * (1f + 0.35f * flopped)
-    val aside = mix(0.6f * sin(temper.swing * lean(t, 0.75f) + 0.2f), 0.9f * flop, flopped)
+    val aside = mix(0.6f * sin(temper.swing * air.lean(0.75f) + 0.2f), 0.9f * flop, flopped)
     val long = wanted * view.room(x, y, z, x + aside * wanted, z + mix(1f, 0.3f, flopped) * wanted)
     // One that lies over stays full, or he has a quiff.
     val slim = max(0.77f * abs(hang), 0.45f * flopped)
@@ -504,7 +557,7 @@ private fun crest(skin: Skin, flame: MoFlame, temper: MoTemper, t: Float, second
         if (i > 0) {
             val step = (u - before) * long
             before = u
-            val angle = temper.swing * lean(t, u) + trembling * u * sin(FLUTTER * seconds - 4f * u) + curl * (u - 0.42f) * u +
+            val angle = temper.swing * air.lean(u) + trembling * u * sin(FLUTTER * seconds - 4f * u) + curl * (u - 0.42f) * u +
                 hang * (0.6f * u + 1.45f * u * u * u * u * u * u) + flop * 1.2f * (ease(u / 0.4f) + u * u * u * u)
             x += sin(angle) * step
             y += 0.16f * (u - 0.35f) * step
@@ -537,13 +590,18 @@ private val LICKS = listOf(
     Lick(180f, 0.52f, 1f), Lick(126f, 0.12f, 0.8f), Lick(2f, 0.02f, 1f), Lick(54f, 0.60f, 0.8f),
     Lick(90f, 0.35f, 0.92f), Lick(-48f, 0.45f, 0.75f), Lick(-130f, 0.95f, 0.75f),
 )
-private const val LIVES = 2f / LOOP
+
+/** How many of them stand in one place after each other in a second. */
+private const val LIVES = 1f / 3f
+
+/** How far a life may be ahead of its time or behind it. More, and one would stand still or run backwards. */
+private const val LIVES_DIFFER = 0.3f
+
+/** What sets the small flames apart that he shows at rest. */
+private fun atRest(place: Int, life: Int, salt: Int): Float = moHash((place * 31L + life) * 4 + salt).mod(2001) / 1000f - 1f
 
 /** How far back a small flame stands, as a share of the way to his back, before it is seen behind him and not at his side. */
 private const val BEHIND = 0.6f
-
-/** Something between -1 and 1 that is another for every small flame that is born. */
-private fun luck(place: Int, life: Int, salt: Int): Float = moHash((place * 31L + life) * 4 + salt).mod(2001) / 1000f - 1f
 
 /**
  * The balls of one flame as the viewer sees them, in chains: neighbours in a chain have a skin stretched over them, and the
