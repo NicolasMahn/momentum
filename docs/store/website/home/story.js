@@ -1,32 +1,58 @@
-// What happens to Mo. Four days pass and nothing gets done, and he goes grey; the next is ticked, and he
-// burns again. All of it plays by itself; a tap on the day only ticks it sooner.
-// His acting is a film (mo.mp4). The parts of it in seconds, as website_film.py cut it:
-const FILM = { wait: 7.6833, waitEnds: 10.8833, revive: 11.15, leap: 11.65, company: 15.1167, companyEnds: 19.85 };
+// What happens to Mo. Monday is ticked. Then nothing gets done and he goes grey, until on Saturday one task
+// brings him back, and there time stops. It plays by itself, once; for somebody who scrolled away before the
+// end, it begins again when they come back. Whoever presses an arrow or ticks a day has the clock from then
+// on: time stands still until they move it.
 
-// When each day begins, and when the last of them is ticked: just as he looks at it.
-const DAYS = [0, 2.1, 4, 5.8, 7.6, 10];
-const FIRST_TICK = 0.5;
-const TICK = 12.55;
-// From the tick until the spark reaches him.
-const FLIGHT = 0.38;
-// How warm he is through the film: [second, warmth].
-const WARMTH = [[0, 1], [2.4, 1], [4.2, 0.72], [5.4, 0.62], [6.2, 0.38], [7.2, 0.3], [7.9, 0], [11.25, 0], [11.55, 1.5], [12.8, 1.1], [14, 1]];
+// The parts of his film (mo.mp4) in seconds, from and to, as website_film.py cut it.
+const FILM = {
+  content: [0.0167, 5.7167],
+  judging: [5.9833, 9.5833],
+  sulking: [9.85, 14.4833],
+  waiting: [14.75, 17.95],
+  revive: [18.2167, 22.1833],
+  company: [22.45, 27.1833],
+  leap: 18.7167,
+};
 
-// Of a day this much is light. The sun stands highest at NOON.
+// How he is after so many empty days: his part of the film, how warm he is, and how tall in it.
+const MOODS = [
+  { part: "content", warm: 1, tall: 343 },
+  { part: "judging", warm: 0.72, tall: 291.5 },
+  { part: "sulking", warm: 0.38, tall: 205.8 },
+  { part: "waiting", warm: 0, tall: 171.5 },
+];
+const BLAZES = MOODS[0].tall;
+// How warm he is while he comes back, in seconds from the tick.
+const BURST = [[0.1, 0], [0.4, 1.5], [1.65, 1.1], [2.85, 1]];
+
+// Of a day this much is light. The sun stands highest at NOON, and where time stands still it is at REST.
 const LIGHT = 0.74;
 const NOON = LIGHT / 2;
-// The most days that may pass in a second, however fast somebody scrolls: the sky must not flash.
-const FASTEST = 1.1;
+const REST = 0.5;
 
-export function tellStory({ video, day, stage, spark }) {
+// The story goes from one ticked day to the next, so many days later, and this is when they get ticked.
+const DAYS = 5;
+const TICK = 0.34;
+// Days in a second: while the story plays, when somebody steps through them, and the most there may ever
+// be, however fast somebody scrolls: the sky must not flash.
+const STORY = 1 / 3.2;
+const STEP = 0.75;
+const FASTEST = 1.1;
+// From the tick until the spark reaches him.
+const FLIGHT = 0.38;
+
+export function tellStory({ video, stage, spark, day, keep }) {
   const names = day.dataset.names.split(" ");
-  const leaf = day.querySelector("b");
+  const [leaf, box, back, next] = ["b", ".box", ".before", ".after"].map((name) => day.querySelector(name));
+  const kept = new Set();
+  // Those that were ticked only because somebody went by them on the page.
+  const passed = new Set();
+  // Days since the first Monday, how far they are to go, and whether they still go there by themselves.
+  let time = 0, aim = DAYS + REST, alone = true, first = 0;
+  let along = null, today = 0, part = "content", tall = BLAZES, litAt = -1e9;
+
   leaf.textContent = names[0];
-  let number = 0, begun = 0, loops = 0, ticked = false, litAt = -1e9;
-  // Once the day is ticked, or he is brought along, the rest of the day passes with the rest of the film.
-  let rest = null;
-  let along = null;
-  let shown = 0;
+  back.disabled = true;
 
   // A phone that saves power may refuse. Then he stands still, and a tap is one that may play.
   const play = () => video.play().catch(() => {});
@@ -35,31 +61,51 @@ export function tellStory({ video, day, stage, spark }) {
     play();
   }
 
-  const told = () => video.currentTime + loops * (FILM.waitEnds - FILM.wait);
-  const phase = () => {
-    if (rest) return rest.day + (1 - rest.day % 1) * Math.min(1, Math.max(0, (video.currentTime - rest.from) / (FILM.company - rest.from)));
-    const ends = DAYS[number + 1] ?? DAYS[number] + 2 * (TICK - DAYS[number]);
-    return begun + number + Math.min(0.99, (told() - DAYS[number]) / (ends - DAYS[number]));
-  };
+  /** From what he is doing into another part of the film, the one drawn into the other. */
+  function change(to, body, at = FILM[to][0]) {
+    keep(tall, body);
+    [part, tall] = [to, body];
+    jump(at);
+  }
 
-  function turnTo(count, done = false) {
-    ticked = done;
-    const name = names[count % 7];
-    const turn = leaf.animate([{ transform: "none" }, { transform: "rotateX(-90deg)" }], { duration: 130, easing: "ease-in" });
+  /** He bursts into flame. He is still grey when that begins, or he burns already and only leaps. */
+  function flare(grey) {
+    if (grey) change("revive", MOODS.at(-1).tall);
+    else change("revive", BLAZES, FILM.leap);
+    tall = BLAZES;
+  }
+
+  /** How he gets up on a day: with every empty day before it he has less of his fire. */
+  function mood(count) {
+    let empty = 0;
+    while (empty < count && empty < MOODS.length - 1 && !kept.has(count - 1 - empty)) empty++;
+    return kept.has(count) ? MOODS[0] : MOODS[empty];
+  }
+
+  function turnTo(count) {
+    const way = Math.sign(count - today);
+    today = count;
+    back.disabled = count === 0;
+    const turn = leaf.animate([{ transform: "none" }, { transform: `rotateX(${way * -90}deg)` }], { duration: 130, easing: "ease-in" });
     turn.onfinish = () => {
-      leaf.textContent = name;
-      day.classList.toggle("kept", ticked);
-      day.classList.remove("missed");
-      leaf.animate([{ transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 170, easing: "ease-out" });
+      leaf.textContent = names[count % 7];
+      show();
+      leaf.animate([{ transform: `rotateX(${way * 90}deg)` }, { transform: "none" }], { duration: 170, easing: "ease-out" });
     };
   }
 
+  function show() {
+    day.classList.toggle("kept", kept.has(today));
+    box.setAttribute("aria-pressed", kept.has(today));
+  }
+
+  /** The day is done: a spark flies up to him and he bursts into flame, from the grey or from where he stands. */
   function tick() {
-    if (ticked) return;
-    ticked = true;
-    day.classList.add("kept");
-    day.classList.remove("missed");
-    const from = day.querySelector("i").getBoundingClientRect(), to = stage.getBoundingClientRect();
+    if (kept.has(today)) return;
+    const grey = part === "waiting";
+    kept.add(today);
+    show();
+    const from = box.getBoundingClientRect(), to = stage.getBoundingClientRect();
     const x = to.left + to.width / 2 - from.left - from.width / 2, y = to.bottom - to.height * 0.36 - from.top - from.height / 2;
     spark.style.left = `${from.left + from.width / 2}px`;
     spark.style.top = `${from.top + from.height / 2}px`;
@@ -71,30 +117,24 @@ export function tellStory({ video, day, stage, spark }) {
       ],
       { duration: FLIGHT * 1000, easing: "ease-in" },
     );
-  }
-
-  /** He bursts into flame, from the grey or from where he stands, and the day goes on from there. */
-  function flare() {
-    if (rest) return;
-    const grey = video.currentTime >= FILM.wait - 0.3 && video.currentTime < FILM.revive;
-    rest = { day: phase(), from: grey ? FILM.revive : FILM.leap };
     // Only a frozen world has something to melt.
     if (grey) litAt = performance.now() + FLIGHT * 1000;
-    jump(rest.from);
+    flare(grey);
   }
 
-  function begin() {
-    begun = Math.round(phase());
-    number = loops = 0;
-    rest = null;
-    turnTo(begun);
-    jump(0);
+  /** Somebody takes the clock and moves it by so many days. */
+  function go(days) {
+    aim = Math.max(0, Math.floor(alone ? time : aim) + days) + REST;
+    alone = false;
   }
 
-  day.addEventListener("click", () => {
-    if (ticked || rest) return;
+  back.addEventListener("click", () => go(-1));
+  next.addEventListener("click", () => go(1));
+  box.addEventListener("click", () => {
     tick();
-    flare();
+    alone = false;
+    // The day is far from over, whenever that was.
+    aim = today + Math.min(Math.max(time % 1, REST), LIGHT - 0.1);
   });
   // Nobody is drawn in a hidden tab, so his film waits as well.
   document.addEventListener("visibilitychange", () => (document.hidden ? video.pause() : play()));
@@ -103,54 +143,50 @@ export function tellStory({ video, day, stage, spark }) {
 
   return {
     /** How warm he is. */
-    warmth: () => between(WARMTH, video.currentTime),
+    warmth: () => (part === "revive" ? between(BURST, video.currentTime - FILM.revive[0]) : (MOODS.find((mood) => mood.part === part) ?? MOODS[0]).warm),
     /** Seconds since his heat went out, or -1. */
     since: (now) => (now >= litAt && now - litAt < 4000 ? (now - litAt) / 1000 : -1),
 
     /** [away] is how many pictures down the page somebody is, or null while they are with him on his hill. */
     step(seconds, away) {
-      if (away !== null && !along) {
-        if (!ticked) tick();
-        flare();
-        along = { noon: Math.floor(phase()) + 1 + NOON };
-      } else if (away === null && along) {
+      if (away !== null && along === null) {
+        tick();
+        alone &&= today < first + DAYS;
+        along = Math.floor(time) + 1 + NOON;
+      } else if (away === null && along !== null) {
         along = null;
-        rest = null;
-        begun = Math.floor(shown);
-        number = 0;
+        first = today;
+        aim = today + (alone ? DAYS : 0) + REST;
+        // What came after this day has yet to come.
+        for (const later of passed) if (later > today) kept.delete(later);
+        passed.clear();
         flare();
-        rest.day = shown;
-        turnTo(begun, true);
       }
-      const at = video.currentTime;
+
+      const left = (along === null ? aim : along + away - 1) - time;
+      // Where the browser will not play him yet, the days wait for him.
+      const most = video.paused ? 0 : seconds * (along !== null ? FASTEST : alone ? STORY : STEP);
+      time += Math.max(-most, Math.min(most, left * Math.min(1, seconds * (along === null ? 3 : 9))));
+
+      if (Math.floor(time) !== today) turnTo(Math.floor(time));
+      // With him along every day is a good one.
+      if (along !== null && !kept.has(today)) {
+        kept.add(today);
+        passed.add(today);
+      }
+      if (alone && (today === first || today === first + DAYS) && time % 1 > TICK) tick();
+      day.classList.toggle("missed", !kept.has(today) && time % 1 > LIGHT);
+
       if (!video.seeking) {
-        if (rest && at >= FILM.company && !along) begin();
-        else if (along && at >= FILM.companyEnds) jump(FILM.company + (at - FILM.companyEnds));
-        else if (!rest) neglect(at);
+        const at = video.currentTime, [from, to] = FILM[part];
+        // It is still dark when he has made up his mind about the day before.
+        const wants = along === null ? mood(Math.floor(time + 0.08)) : { part: "company", tall: BLAZES };
+        if (part === "revive" ? at >= to || wants.tall !== BLAZES : wants.part !== part) change(wants.part, wants.tall);
+        else if (at >= to) jump(from + (at - to));
       }
-      const aim = along ? along.noon + away - 1 : phase();
-      const most = FASTEST * seconds;
-      shown += Math.max(-most, Math.min(most, (aim - shown) * Math.min(1, seconds * 9)));
-      return light(shown);
+      return light(time);
     },
   };
-
-  function neglect(at) {
-    if (at >= FILM.waitEnds) {
-      loops += 1;
-      jump(FILM.wait + (at - FILM.waitEnds));
-      return;
-    }
-    const now = told();
-    if (number + 1 < DAYS.length && now >= DAYS[number + 1]) {
-      number += 1;
-      turnTo(begun + number);
-    } else if (number === 0 && now >= FIRST_TICK) tick();
-    else if (number === DAYS.length - 1 && now >= TICK) {
-      tick();
-      flare();
-    } else if (!ticked && phase() % 1 > LIGHT) day.classList.add("missed");
-  }
 }
 
 /** Where the sun is on its way across, from 0 to 1, and how high, below 0 at night. */

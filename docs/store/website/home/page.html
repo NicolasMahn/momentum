@@ -15,8 +15,12 @@
 $alternates
 <link rel="icon" href="${root}icon.svg">
 <link rel="stylesheet" href="${root}home/page.css">
+<link rel="modulepreload" href="${root}home/scene.js">
+<link rel="modulepreload" href="${root}home/story.js">
+<link rel="preload" as="fetch" crossorigin href="${root}home/mo.mp4" media="(prefers-reduced-motion: no-preference)">
 </head>
 <body>
+<script>if (matchMedia("(prefers-reduced-motion: no-preference)").matches) document.body.classList.add("alive");</script>
 <canvas class="world" role="img" aria-label="$film"></canvas>
 <canvas class="front" aria-hidden="true"></canvas>
 <main>
@@ -25,19 +29,30 @@ $alternates
 <header>
 $languages
 </header>
-<div class="stage"><img class="mo" src="${root}home/mo.webp" width="$film_width" height="$film_height" alt="$mo"></div>
-<div class="day" data-names="$days" hidden aria-hidden="true"><b></b><i></i></div>
+<div class="stage"><img class="mo" src="${root}home/mo.webp" width="$film_width" height="$film_height" alt="$mo" loading="lazy">
+<div class="wait" aria-hidden="true">
+<svg viewBox="-50 -50 100 100"><mask id="held"><circle r="44" pathLength="1"/></mask><circle r="44" pathLength="20"/><circle r="44" pathLength="20" mask="url(#held)"/></svg>
+<i></i>
+</div>
+</div>
+<div class="day" data-names="$days">
+<button class="before" aria-label="$back"></button>
+<div><b></b><button class="box" aria-label="$done"></button></div>
+<button class="after" aria-label="$next"></button>
+</div>
 <div class="words">
 <h1>$headline</h1>
 <a class="button" href="$button_link">$button</a>
 </div>
-<p class="about">$note</p>
 <i class="on" aria-hidden="true"></i>
 </section>
 <div class="pictures">
 $pictures
 </div>
-<section class="end"><a class="button" href="$button_link">$button</a></section>
+<section class="end">
+<p>$note</p>
+<a class="button" href="$button_link">$button</a>
+</section>
 $steps
 </main>
 <footer>
@@ -45,6 +60,6 @@ $texts
 <a href="mailto:momentum@nicolas-mahn.de">momentum@nicolas-mahn.de</a>
 </footer>
 <div class="spark" aria-hidden="true"></div>
-<script type="module" src="${root}home/page.js"></script>
+<script type="module" src="${root}home/page.js" onerror="document.body.classList.remove('alive')"></script>
 </body>
 </html>

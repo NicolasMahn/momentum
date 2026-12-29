@@ -12,10 +12,15 @@
 the pictures into `docs/store/website/home/mo/` and prints where the parts of the film begin; those
 seconds are `FILM` in `docs/store/website/home/story.js`.
 
-    neglect   he burns, is left alone, judges, sulks and goes grey
-    wait      grey, looking at you and at the day; it loops without a seam
-    revive    the day is ticked, he bursts into flame; its end is the beginning of `neglect`
-    company   in the corner of the page he watches what goes by; it loops, and begins as `neglect` does
+    content   a day is kept, and he is glad
+    judging   a day went by without anything done, and he looks at you
+    sulking   another one, and he does not look at you any more
+    waiting   he is grey, holding what is left of his fire
+    revive    a day is ticked, he bursts into flame; its end runs into `content`
+    company   in the corner of the page he watches what goes by
+
+All but `revive` are loops, so time on the page can stand still in any of them. How he gets from one
+into the next is drawn by the page's shader.
 
 No film format carries transparency in every browser, so each picture holds him twice: his colours
 above, already multiplied by how solid he is, and how solid he is below. The page's shader puts the
@@ -39,33 +44,31 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs/store/website/home/mo"
 FPS = 30
-SIZE = (880, 1030)
+SIZE = (800, 936)
 
 # His box in the pictures, in its own units, and the empty margin round it, as WebsiteFilmTest has them.
 BOX_W, SIDE, TOP, FLOOR = 320, 80, 110, 426
 UNIT = SIZE[0] / (BOX_W + 2 * SIDE)
 FEET = ((SIDE + BOX_W / 2) * UNIT, (TOP + FLOOR) * UNIT)
 
-# He goes grey, and the day is ticked at TICK. When each picture of him takes over from the last, in
-# seconds, and how tall his body is in it. He is back at the first when the two poses are most alike.
-TICK = 10.6
-CLIPS = [("blazing", 0.0, 343.0), ("steady", 3.9, 291.5), ("dimming", 5.5, 205.8), ("cold", 7.3, 171.5), ("flare", 10.75, 343.0), ("again", 14.05, 343.0)]
-CHANGES = 0.3
-COLD, AGAIN = CLIPS[3][1], CLIPS[5][1]
+# The loops: how many pictures each has. A loop is drawn from LEAD pictures before it begins, and its last
+# SEAM ones turn into those. It goes on for SPARE pictures past its end, for a browser that notices the
+# end late.
+LOOPS = {"content": 171, "judging": 108, "sulking": 139, "waiting": 96, "company": 142}
+LEAD, SEAM, SPARE = 15, 10, 8
 
-# The parts of the film in pictures. A loop goes on for a moment past its end, for a browser that
-# notices the end late, and the pictures at its SEAM run into each other.
-NEGLECT = 230
-WAIT = 96
-SPARE = 8
-SEAM = 10
-REVIVE = round((AGAIN + 0.5 - TICK) * FPS)
-COMPANY = round(4.75 * FPS)
-COUNT = NEGLECT + WAIT + SPARE + REVIVE + COMPANY + SPARE
-WAIT_FROM, REVIVE_FROM = NEGLECT, NEGLECT + WAIT + SPARE
-COMPANY_FROM = REVIVE_FROM + REVIVE
+# How he comes back: the picture with which each clip of him takes over from the last, and how tall his body
+# is in it. The last of them is `content` from before its beginning.
+CLIPS = [("ticked", 0, 171.5), ("flare", 5, 343.0), ("content", 104, 343.0)]
+CHANGES = 9
+REVIVE = CLIPS[-1][1] + LEAD
 # A leap for somebody who ticks while he still burns: past the moment his body changes.
-LEAP_FROM = REVIVE_FROM + 15
+LEAP = 15
+
+# The film in order: [part, pictures].
+PARTS = [(name, LOOPS[name] + SPARE) for name in ("content", "judging", "sulking", "waiting")] + [("revive", REVIVE + SPARE), ("company", LOOPS["company"] + SPARE)]
+STARTS = {name: sum(count for _, count in PARTS[:at]) for at, (name, _) in enumerate(PARTS)}
+COUNT = sum(count for _, count in PARTS)
 
 
 def ease(x):
@@ -81,19 +84,19 @@ class Film:
     def picture(self, clip, frame):
         return Image.open(self.dir / clip / f"{frame:04d}.png").convert("RGBA")
 
-    def at(self, t):
-        """He at a moment of the week, one body turning into the next."""
-        index = max(i for i, clip in enumerate(CLIPS) if clip[1] <= t)
+    def back(self, at):
+        """One picture of him coming back, one body turning into the next."""
+        index = max(i for i, clip in enumerate(CLIPS) if clip[1] <= at)
         name, start, tall = CLIPS[index]
-        change = (t - start) / CHANGES
-        now = self.picture(name, round((t - start) * FPS))
+        change = (at - start) / CHANGES
+        now = self.picture(name, at - start)
         if index == 0 or change >= 1:
             return placed(now)
         # The next body comes up through him from the ground while both are drawn equally tall.
         before, began, was = CLIPS[index - 1]
         amount = ease(change)
         height = was + (tall - was) * amount
-        old = placed(self.picture(before, round((t - began) * FPS)), height / was)
+        old = placed(self.picture(before, at - began), height / was)
         new = placed(now, height / tall)
         rows = np.arange(SIZE[1])[:, None]
         edge = FEET[1] - (height * 1.35 * amount * 1.2 - 40) * UNIT
@@ -104,26 +107,19 @@ class Film:
         colour = (a[..., :3] * pa + b[..., :3] * pb) / np.maximum(alpha, 1e-6)
         return Image.fromarray(np.dstack([colour, alpha * 255]).astype("uint8"), "RGBA")
 
-    def acted(self, clip, frame):
-        return solid(placed(self.picture(clip, frame)))
+    def loop(self, name, index):
+        """One picture of a mood that goes round without a seam."""
+        index %= LOOPS[name]
+        into = max(0, (index - (LOOPS[name] - SEAM) + 1) / (SEAM + 1))
+        here = solid(placed(self.picture(name, LEAD + index)))
+        if not into:
+            return here
+        return here * (1 - into) + solid(placed(self.picture(name, LEAD + index - LOOPS[name]))) * into
 
     def frame(self, index):
-        if index < WAIT_FROM:
-            return solid(self.at(index / FPS))
-        if index < REVIVE_FROM:
-            # Its last pictures turn into the ones before its first.
-            index = (index - WAIT_FROM) % WAIT
-            begins = NEGLECT - round(COLD * FPS)
-            into = max(0, (index - (WAIT - SEAM) + 1) / (SEAM + 1))
-            here = self.acted("waiting", begins + index)
-            return here * (1 - into) + self.acted("waiting", begins + index - WAIT) * into if into else here
-        if index < COMPANY_FROM:
-            return solid(self.at(TICK + (index - REVIVE_FROM) / FPS))
-        # This one is drawn from its own beginning, so its first pictures come out of the ones after its last.
-        index = (index - COMPANY_FROM) % COMPANY
-        into = (index + 1) / (SEAM + 1)
-        here = self.acted("company", index)
-        return here if into >= 1 else here * into + self.acted("company", COMPANY + index) * (1 - into)
+        name = max((name for name in STARTS if STARTS[name] <= index), key=STARTS.get)
+        index -= STARTS[name]
+        return solid(self.back(index)) if name == "revive" else self.loop(name, index)
 
 
 def placed(picture, grown=1.0):
@@ -165,7 +161,7 @@ def draw(pictures):
 
 def encode(pictures, out, workers):
     # The page jumps to these, so each can be shown without the ones before it.
-    keys = "expr:" + "+".join(f"eq(n,{at})" for at in (0, WAIT_FROM, REVIVE_FROM, LEAP_FROM, COMPANY_FROM))
+    keys = "expr:" + "+".join(f"eq(n,{at})" for at in (*STARTS.values(), STARTS["revive"] + LEAP))
     encoder = subprocess.Popen(
         [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{SIZE[0]}x{SIZE[1] * 2}", "-r", str(FPS), "-i", "-",
          "-vf", "scale=out_color_matrix=bt709:out_range=tv,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv", "-c:v", "libx264", "-preset", "slow", "-crf", "23", "-pix_fmt", "yuv420p", "-threads", "6",
@@ -193,11 +189,12 @@ def main():
         if not args.pictures:
             draw(pictures)
         args.out.mkdir(parents=True, exist_ok=True)
-        Film(pictures).at(0).save(args.out / "mo.webp", quality=88)
+        placed(Film(pictures).picture("content", LEAD)).save(args.out / "mo.webp", quality=88)
         encode(pictures, args.out / "mo.mp4", args.workers)
-    parts = {"wait": WAIT_FROM, "waitEnds": WAIT_FROM + WAIT, "revive": REVIVE_FROM, "leap": LEAP_FROM, "company": COMPANY_FROM, "companyEnds": COMPANY_FROM + COMPANY}
     # In the middle of each picture: a browser that rounds a little down would show the one before.
-    print(json.dumps({name: round((at + 0.5) / FPS, 4) for name, at in parts.items()}))
+    second = lambda at: round((at + 0.5) / FPS, 4)
+    film = {name: [second(start), second(start + (LOOPS.get(name) or REVIVE))] for name, start in STARTS.items()}
+    print(json.dumps(film | {"leap": second(STARTS["revive"] + LEAP)}))
 
 
 if __name__ == "__main__":

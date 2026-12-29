@@ -15,8 +15,13 @@ const FRAGMENT = `
 precision highp float;
 uniform vec2 size, feet, look, sun;
 // [body] is his size in the world's units, [up] the height of the sun: 1 at noon, below 0 at night.
-uniform float unit, body, time, warm, chill, since, wind, dpr, up, dawn;
-uniform sampler2D film;
+uniform float unit, body, time, warm, chill, since, wind, dpr, up;
+// While he wakes: how far from him it is light already, and how much of him is there, across and up.
+uniform float dawn;
+uniform vec2 grown;
+// His picture now, and the last one of the mood before. [turn] is how large each is drawn, and up to where the new one has come.
+uniform sampler2D film, last;
+uniform vec3 turn;
 uniform vec3 night, ember, flame, glow, ice, snowlight;
 
 // Chance, for whole numbers only and in whole numbers small enough to be exact. Graphics chips round
@@ -42,6 +47,24 @@ float flakes(vec2 p, float cell, float speed, float seed) {
   vec2 at = vec2(0.25 + 0.5 * h, 0.25 + 0.5 * hash(i + seed + 9.0));
   float r = (0.035 + 0.05 * hash(i + seed + 4.0));
   return falls(r * 0.35, r, length(f - at)) * step(0.45, h);
+}
+
+// Mo in one of his pictures, at a place seen from his feet: his colours, already multiplied by how solid he is, and
+// that. The picture has the colours above and how solid he is below.
+vec4 seen(sampler2D picture, vec2 at) {
+  vec2 whole = vec2(${PICTURE.width}.0, ${PICTURE.height}.0);
+  vec2 m = (at + vec2(${PICTURE.feet[0]}.0, ${PICTURE.feet[1]}.0)) / whole;
+  if (m.x <= 0.0 || m.x >= 1.0 || m.y <= 0.004 || m.y >= 0.996) return vec4(0.0);
+  // Four looks to a pixel: the film is larger than he is on most screens.
+  vec4 sum = vec4(0.0);
+  vec2 dot_ = 0.25 / (unit * body * grown * whole);
+  for (int k = 0; k < 4; k++) {
+    vec2 n = clamp(m + dot_ * vec2(mod(float(k), 2.0) * 2.0 - 1.0, k < 2 ? -1.0 : 1.0), 0.004, 0.996);
+    float a = texture2D(picture, vec2(n.x, 0.5 + n.y * 0.5)).r;
+    sum += vec4(texture2D(picture, vec2(n.x, n.y * 0.5)).rgb * step(0.03, a), smoothstep(0.03, 0.97, a)) * 0.25;
+  }
+  // What flies off him is gone before it reaches the edge of his picture.
+  return sum * smoothstep(0.0, 0.10, m.x) * falls(0.90, 1.0, m.x) * smoothstep(0.0, 0.10, m.y);
 }
 
 void main() {
@@ -117,38 +140,29 @@ void main() {
   colour = mix(colour, snow, smoothstep(-1.0, 1.0, deep));
   colour = mix(colour, mix(ember, flame, 0.65), ring * 0.62);
 
-  // The world comes up round him, who was there before it as a still picture.
-  colour = mix(night, colour, dawn);
+  // When he wakes, his light goes out from him and shows the world.
+  float shown = falls(dawn - 260.0, dawn, away);
+  colour = mix(night, colour, shown);
+  colour += mix(ember, flame, 0.5) * exp(-square((away - dawn + 90.0) / 70.0)) * exp(-dawn / 900.0);
 
-  // Mo: his colours above, how solid he is below.
-  vec2 m = (b + vec2(${PICTURE.feet[0]}.0, ${PICTURE.feet[1]}.0)) / vec2(${PICTURE.width}.0, ${PICTURE.height}.0);
-  if (m.x > 0.0 && m.x < 1.0 && m.y > 0.004 && m.y < 0.996) {
-    // Four looks to a pixel: the film is larger than he is on most screens.
-    vec3 paint = vec3(0.0);
-    float solid = 0.0;
-    vec2 dot_ = 0.25 / (unit * body * vec2(${PICTURE.width}.0, ${PICTURE.height}.0));
-    for (int k = 0; k < 4; k++) {
-      vec2 n = clamp(m + dot_ * vec2(mod(float(k), 2.0) * 2.0 - 1.0, k < 2 ? -1.0 : 1.0), 0.004, 0.996);
-      float a = texture2D(film, vec2(n.x, 0.5 + n.y * 0.5)).r;
-      paint += texture2D(film, vec2(n.x, n.y * 0.5)).rgb * step(0.03, a) * 0.25;
-      solid += smoothstep(0.03, 0.97, a) * 0.25;
-    }
-    // What flies off him is gone before it reaches the edge of his picture.
-    float inside = smoothstep(0.0, 0.10, m.x) * falls(0.90, 1.0, m.x) * smoothstep(0.0, 0.10, m.y);
-    colour = colour * (1.0 - solid * inside) + paint * inside;
-  }
+  // Mo. When he turns from one mood into the next, the new body comes up through the old one from the ground,
+  // and both are drawn equally tall meanwhile.
+  vec2 c = (b - heart) / grown + heart;
+  vec4 him = seen(film, c / turn.x);
+  if (turn.y > 0.0) him = mix(seen(last, c / turn.y), him, clamp((c.y - turn.z) / 50.0 + 0.5, 0.0, 1.0));
+  colour = colour * (1.0 - him.a) + him.rgb;
 
   // Snow in front of him and behind; it melts where he is warm.
   vec2 f = q + look * 30.0;
   float melt = 1.0 - clamp(heat * 1.25 * exp(-away / 330.0), 0.0, 1.0);
   float falling = flakes(f, 46.0, 46.0, 1.0) * 0.55 + flakes(f * 1.0 + 17.0, 78.0, 78.0, 5.0) * 0.75 + flakes(q + look * 70.0, 150.0, 140.0, 8.0) * 0.5;
-  colour += mix(ice, vec3(1.0), 0.4) * falling * melt * (0.10 + 0.80 * cold);
+  colour += mix(ice, vec3(1.0), 0.4) * falling * melt * (0.10 + 0.80 * cold) * shown;
 
   // Sparks that rise from him while he burns.
   vec2 e = b + vec2(sin(time * 1.3 + b.y * 0.03) * 12.0, time * 85.0);
   vec2 cell = floor(e / 44.0);
   float spark = falls(0.0, 0.075, length(fract(e / 44.0) - 0.25 - 0.5 * vec2(hash(cell), hash(cell + 5.0)))) * step(0.80, hash(cell + 2.0));
-  colour += flame * spark * light * exp(-square(b.x / 170.0)) * falls(-60.0, 20.0, b.y) * smoothstep(-620.0, -250.0, b.y) * 1.3;
+  colour += flame * spark * light * exp(-square(b.x / 170.0)) * falls(-60.0, 20.0, b.y) * smoothstep(-620.0, -250.0, b.y) * 1.3 * shown;
 
   // Frost grows in from the edges of the glass.
   vec2 g = p / dpr;
@@ -168,25 +182,42 @@ void main() {
 }`;
 
 export async function openScene(page) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const find = (name) => page.querySelector(name);
   const [canvas, front, scene, video, stage] = [".world", ".front", ".scene", ".scene video", ".stage"].map(find);
+  const day = find(".day");
   const pictures = [...page.querySelectorAll(".pictures figure")];
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "low-power" });
-  if (!gl) return;
+  if (!gl) throw new Error("no WebGL");
+  let set = prepare(gl);
 
   // Held whole, so a jump to another part of it never waits for the network.
-  const film = await fetch(video.dataset.film);
-  if (!film.ok) return;
-  video.src = URL.createObjectURL(await film.blob());
+  const film = await hold(video.dataset.film, (part) => page.style.setProperty("--held", part));
+  video.src = URL.createObjectURL(film);
+  // The dots all light up before he wakes.
+  await new Promise((done) => setTimeout(done, 300));
+  // A phone that saves power may not play it before it is touched. Until then the picture stands there.
+  setTimeout(() => opened ?? page.classList.remove("alive"), 3000);
 
-  let set = prepare(gl);
   const copy = front.getContext("2d", { alpha: false });
   const view = { x: 0, y: 0, toX: 0, toY: 0, wind: 0, blow: 0, near: 0, warm: 1, chill: 0 };
   let hill, under, corner, middles, night, dpr, sharpness = innerWidth < 700 ? 2 : 1.5, before = 0, pace = 16, opened;
 
-  find(".day").hidden = false;
-  const story = tellStory({ video, stage, day: find(".day"), spark: find(".spark") });
+  // From one mood into the next: how tall he was and will be, and when the first picture of the new one came.
+  let turning = null;
+  const story = tellStory({
+    video,
+    stage,
+    day,
+    spark: find(".spark"),
+    keep(was, will) {
+      if (video.readyState < 2) return;
+      gl.activeTexture(gl.TEXTURE1);
+      take();
+      gl.activeTexture(gl.TEXTURE0);
+      turning = { was, will };
+    },
+  });
+  const take = () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
 
   function measure() {
     dpr = Math.min(devicePixelRatio, sharpness);
@@ -205,7 +236,7 @@ export async function openScene(page) {
     const small = front.clientHeight / CORNER;
     corner = { x: width - small * 0.6, y: 18, tall: small };
     middles = pictures.map((picture) => picture.offsetTop + picture.offsetHeight / 2);
-    night = [...page.querySelectorAll(".end, .test")].find((part) => part.offsetHeight).offsetTop;
+    night = find(".end").offsetTop;
     set.dpr(dpr);
     set.size(canvas.width, canvas.height);
   }
@@ -233,14 +264,29 @@ export async function openScene(page) {
     // The film is on its way to another part, or a phone will not play it yet, or took the graphics away.
     if (video.readyState < 2 || gl.isContextLost()) return;
 
+    if (!opened) {
+      opened = now;
+      page.classList.add("alive", "drawn");
+      measure();
+    }
+
     const gone = Math.min(1, Math.max(0, (scrollY - under) / (innerHeight * 0.6)));
     const far = gone * gone * (3 - 2 * gone);
-    const sun = story.step(seconds, gone > 0.35 ? passed() : null);
-    const here = Math.max(0, 1 - far * 2.4).toFixed(3);
-    page.style.setProperty("--here", here);
-    page.classList.toggle("away", Number(here) === 0);
+    const here = Math.max(0, 1 - far * 2.4);
+    // As long as the arrows can be seen they move the days, and after that scrolling does.
+    const sun = story.step(seconds, here > 0 ? null : passed());
+    page.style.setProperty("--here", here.toFixed(3));
+    page.classList.toggle("away", here === 0);
+    day.inert = here === 0;
     pictures.forEach((picture, index) => picture.style.setProperty("--off", Math.max(-1, Math.min(1, (middles[index] - scrollY) / innerHeight - 0.5)).toFixed(3)));
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+    take();
+    if (turning && !video.seeking) turning.since ??= now;
+    const turned = turning ? Math.min(1, (now - (turning.since ?? now)) / 320) : 1;
+    if (turned === 1) turning = null;
+    if (turning) {
+      const amount = turned * turned * (3 - 2 * turned), height = turning.was + (turning.will - turning.was) * amount;
+      set.turn(height / turning.will, height / turning.was, 40 - height * 1.62 * amount);
+    } else set.turn(1, 0, 0);
 
     const warm = story.warmth();
     view.warm += (warm - view.warm) * (warm > view.warm ? 0.3 : 0.04);
@@ -259,8 +305,12 @@ export async function openScene(page) {
     const x = mix(hill.x, corner.x) - view.x * 5 * world, y = mix(hill.y - Math.min(scrollY, under), innerHeight - corner.y) - view.y * 2 * world;
     const width = canvas.width / dpr;
 
-    opened ??= now;
-    set.dawn(Math.min(1, (now - opened) / 900));
+    const awake = (now - opened) / 1000;
+    // The light needs a second to the furthest corner. He is there sooner, and a little too large at first.
+    const reach = Math.hypot(width, innerHeight) / (tall / PICTURE.tall) + 300;
+    set.dawn(awake < 1 ? reach * awake * awake : 1e6);
+    const grown = (rate) => Math.max(0.02, 1 - Math.exp(-7 * awake) * Math.cos(rate * awake));
+    set.grown(grown(9), grown(11));
     set.time((now / 1000) % 1000);
     set.since(story.since(now));
     set.warm(view.warm);
@@ -278,7 +328,6 @@ export async function openScene(page) {
     // What is read passes behind him and his hill.
     front.style.opacity = far;
     if (far > 0) copy.drawImage(canvas, 0, Math.min(canvas.height, Math.round(innerHeight * dpr)) - front.height, front.width, front.height, 0, 0, front.width, front.height);
-    page.classList.add("drawn");
   }
 
   addEventListener("pointermove", (event) => {
@@ -288,20 +337,34 @@ export async function openScene(page) {
     view.toY = (event.clientY / innerHeight) * 2 - 1;
     page.style.setProperty("--look", x.toFixed(3));
   });
-  // A phone may take the graphics away while somebody is in another app. The still picture stands in.
+  // A phone may take the graphics away while somebody is in another app. The still picture stands in until he wakes again.
   canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
-    page.classList.remove("drawn");
+    page.classList.remove("alive", "drawn");
   });
   canvas.addEventListener("webglcontextrestored", () => {
     set = prepare(gl);
-    measure();
+    opened = undefined;
   });
   const watch = new ResizeObserver(measure);
   watch.observe(canvas);
   watch.observe(page);
   measure();
   requestAnimationFrame(draw);
+}
+
+/** Fetches a file whole and says on the way how much of it is there, from 0 to 1. */
+async function hold(address, tell) {
+  const answer = await fetch(address);
+  if (!answer.ok) throw new Error(`${address}: ${answer.status}`);
+  const size = Number(answer.headers.get("content-length")), parts = [], reader = answer.body.getReader();
+  for (let held = 0, part; (part = await reader.read()), !part.done; ) {
+    parts.push(part.value);
+    held += part.value.length;
+    if (size) tell(Math.min(1, held / size));
+  }
+  tell(1);
+  return new Blob(parts, { type: answer.headers.get("content-type") });
 }
 
 /** Compiles the scene and returns a setter for each of its values. */
@@ -320,9 +383,13 @@ function prepare(gl) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(gl.getAttribLocation(program, "at"));
   gl.vertexAttribPointer(gl.getAttribLocation(program, "at"), 2, gl.FLOAT, false, 0, 0);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  for (const [name, value] of [["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"], ["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"]])
-    gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
+  for (const [unit, name] of [[1, "last"], [0, "film"]]) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const [name, value] of [["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"], ["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"]])
+      gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
+    gl.uniform1i(gl.getUniformLocation(program, name), unit);
+  }
 
   // The scene wears the app's named colors, like the rest of the page.
   const named = { night: "background", ember: "outer", flame: "middle", glow: "belly", ice: "ice", snowlight: "ice_ledge" };
@@ -335,5 +402,5 @@ function prepare(gl) {
     const place = gl.getUniformLocation(program, name);
     return (...value) => gl[`uniform${value.length}f`](place, ...value);
   };
-  return Object.fromEntries(["size", "feet", "look", "sun", "unit", "body", "time", "warm", "chill", "since", "wind", "dpr", "up", "dawn"].map((name) => [name, setter(name)]));
+  return Object.fromEntries(["size", "feet", "look", "sun", "unit", "body", "time", "warm", "chill", "since", "wind", "dpr", "up", "dawn", "grown", "turn"].map((name) => [name, setter(name)]));
 }

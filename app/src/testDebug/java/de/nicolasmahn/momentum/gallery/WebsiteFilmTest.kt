@@ -50,8 +50,7 @@ import org.robolectric.annotation.GraphicsMode
  * Mo's part in the website's front page, drawn by the app's own code as transparent pictures that
  * `scripts/website_film.py` puts together. It is a tool, not a check: it only runs for that script.
  *
- * It follows the app's own rule for one daily task: a missed day costs two of his ten heat, so he
- * still blazes after the first and is cold after the fourth.
+ * It follows the app's own idea of one daily task: with every empty day he has less of his fire.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -79,15 +78,15 @@ class WebsiteFilmTest {
         fun acted(state: MoState, act: MoAct, variant: MoVariant = MoVariant.Plain) = MoLook(state, scene = MoScene(act, variant))
         val shoulder = MoActBook.first { it.id == "angry_cold_shoulder" }
         val away = (0..99).map(::MoVariant).first { !it.chance(50, salt = 1) && !it.chance(35, salt = 3) && it.between(4.5f, 6f, salt = 2) < 4.8f }
+        // A mood is a loop. It is drawn from a moment before it begins, which its end runs into.
+        fun mood(name: String, period: Float, look: MoLook) = Clip(name, LEAD + period, look, from = -LEAD)
         return listOf(
-            Clip("blazing", 4.3f, acted(MoState.Blazing, Kept)),
-            // The last second runs up to the first moment of the film, so it loops without a jump.
-            Clip("again", 1.6f, acted(MoState.Blazing, Kept), from = -0.5f),
-            Clip("steady", 2.2f, acted(MoState.Steady, Judging)),
-            Clip("dimming", 2.8f, acted(MoState.Dimming, shoulder, away), from = 0.30f * 4.65f),
-            Clip("cold", 3.9f, acted(MoState.Cold, Freezing)),
-            Clip("waiting", 3.7f, acted(MoState.Cold, Waiting)),
-            Clip("company", 5.2f, acted(MoState.Blazing, Company)),
+            mood("content", Content.PERIOD, acted(MoState.Blazing, Content)),
+            mood("judging", Judging.PERIOD, acted(MoState.Steady, Judging)),
+            mood("sulking", SULKS, acted(MoState.Dimming, shoulder, away)),
+            mood("waiting", Waiting.PERIOD, acted(MoState.Cold, Waiting)),
+            mood("company", Company.PERIOD, acted(MoState.Blazing, Company)),
+            Clip("ticked", 0.6f, acted(MoState.Cold, Surprised)),
             Clip("flare", 3.8f, acted(MoState.Blazing, LeapInto(Victorious))) { t ->
                 val burst = (t - 0.36f) / 1.5f
                 if (burst in 0f..1f) CanvasDrawScope().draw(this, layoutDirection, drawContext.canvas, Size(BOX_W * SCALE, BOX_H * SCALE)) { drawFireBurst(burst) }
@@ -111,36 +110,44 @@ class WebsiteFilmTest {
         const val SIDE = 80f
         const val TOP = 110f
         const val BOTTOM = 20f
+        const val LEAD = 0.5f
+
+        /** How long [away] takes to come round, from the act itself. */
+        const val SULKS = 4.65f
     }
 }
 
 /** Where the day lies from him: under his feet. */
 private val ToTheDay = Offset(0f, 0.95f)
 
-/** Monday is kept and he throws his arms up. Tuesday is not, and his smile goes while he looks at it, and then at you. */
-private object Kept : MoAct("website_kept", MoOccasion.Happy) {
+/** The day is kept. He throws his arms up at you, has a look at the day, and is simply glad for a while. */
+private object Content : MoAct("website_content", MoOccasion.Happy) {
+    const val PERIOD = 5.7f
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val falls = ease((t - 2.55f) / 0.4f)
-        val looks = track(t, 2.3f to 0f, 2.5f to 1f, 3.2f to 1f, 3.36f to 0f)
-        val stares = ease((t - 3.2f) / 0.16f)
+        val at = t.mod(PERIOD)
+        val calms = track(at, 1f to 0f, 1.35f to 1f, 5.2f to 1f, 5.6f to 0f)
+        val looks = track(at, 1.7f to 0f, 1.9f to 1f, 2.7f to 1f, 2.95f to 0f)
         val raise = wave(t, 0.95f)
-        val up = MoArm(Offset(31f - raise * 7f, -66f), bend = 0.1f)
-        val open = 0.95f * (1f - falls)
-        return moIdle(t, energy = 1.5f).copy(
-            mouth = if (open > 0.3f) MoMouth.Grin(open) else MoMouth.Flat(13f),
-            brows = if (stares > 0.3f) MoBrows(MoBrowKind.Raised, lift = -4f, skew = 9f * stares) else MoBrows(),
+        val open = 0.95f * (1f - calms)
+        return moIdle(t, energy = 1.5f - 0.5f * calms).copy(
+            mouth = if (open > 0.3f) MoMouth.Grin(open) else MoMouth.Smile(),
             nod = 12f * looks,
-            legs = MoLegs(right = MoLeg(lift = (15f + raise * 4f) * (1f - falls), swing = 34f * (1f - falls), roll = 25f * (1f - falls))),
+            legs = MoLegs(right = MoLeg(lift = (15f + raise * 4f) * (1f - calms), swing = 34f * (1f - calms), roll = 25f * (1f - calms))),
             blinks = false,
-        ).arms(mix(up, MoArm.Down, falls)).eyes(MoEye(gaze = ToTheDay * looks, lidDrop = 0.3f * stares))
+        ).arms(mix(MoArm(Offset(31f - raise * 7f, -66f), bend = 0.1f), MoArm.Down, calms))
+            .eyes(MoEye(gaze = ToTheDay * looks, open = if (at in 3.9f..4.02f) 0.05f else 1f))
     }
 }
 
-/** Hands on his hips, one brow up, a tapping foot. He looks at the empty day once more, and back at you. */
+/** Hands on his hips, one brow up, a tapping foot. He looks at the empty day, and back at you. */
 private object Judging : MoAct("website_judging", MoOccasion.Angry) {
+    private const val TAP = 0.36f
+    const val PERIOD = 10 * TAP
+
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val looks = track(t, 0.35f to 0f, 0.5f to 1f, 0.85f to 1f, 1f to 0f)
-        val tap = maxOf(0f, wave(t, 0.36f))
+        val looks = track(t.mod(PERIOD), 0.9f to 0f, 1.05f to 1f, 1.6f to 1f, 1.75f to 0f)
+        val tap = maxOf(0f, wave(t, TAP))
         return moIdle(t, energy = 0.8f).copy(
             mouth = MoMouth.Flat(15f),
             brows = MoBrows(MoBrowKind.Raised, lift = -5f, skew = 12f),
@@ -152,38 +159,25 @@ private object Judging : MoAct("website_judging", MoOccasion.Angry) {
     }
 }
 
-/** Grey, holding what is left of his fire. Then a task turns up, and he dares to look at it. */
-private object Freezing : MoAct("website_freezing", MoOccasion.Cold, setOf(MoBodyKind.Droplet)) {
+/** Still grey, and the day under him is ticked: he cannot believe it. */
+private object Surprised : MoAct("website_surprised", MoOccasion.Cold, setOf(MoBodyKind.Droplet)) {
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
-        val looks = track(t, 2.3f to 0f, 2.55f to 1f)
-        val ticked = ease((t - TICKED) / 0.1f)
+        val sees = ease(t / 0.1f)
+        val eye = MoEye(gaze = ToTheDay * 0.8f, iris = mix(0.76f, 0.6f, sees), scale = 1f + 0.08f * sees)
         return moIdle(t, energy = 0f).copy(
-            brows = MoBrows(MoBrowKind.Worried, lift = 7f * ticked),
-            mouth = if (ticked > 0.5f) MoMouth.Oh(7f) else MoMouth.Frown(),
+            brows = MoBrows(MoBrowKind.Worried, lift = 7f * sees),
+            mouth = if (sees > 0.5f) MoMouth.Oh(7f) else MoMouth.Frown(),
             armsInFront = true,
-            nod = 8f * looks,
-            squash = 0.05f * ticked - 0.02f * (1f - looks),
-            shake = if (t < TICKED) wave(t, 0.11f) * 1.6f else 0f,
-            blinks = t < 2f,
-        ).arms(MoArm(Offset(-62f, 38f), bend = 0.45f)).let {
-            val gaze = mix(Offset(0f, -0.7f), ToTheDay * 0.8f, looks)
-            val eye = MoEye(gaze = gaze, iris = mix(0.76f, 0.6f, ticked), scale = 1f + 0.08f * ticked)
-            it.copy(leftEye = eye.copy(tear = tear(t, 0.9f)), rightEye = eye.copy(tear = tear(t, 1.5f)))
-        }
+            nod = 8f,
+            squash = 0.05f * sees,
+            blinks = false,
+        ).arms(MoArm(Offset(-62f, 38f), bend = 0.45f)).eyes(eye)
     }
-
-    private fun tear(t: Float, starts: Float) = ((t - starts) / 2.2f).takeIf { it in 0f..1f }
-
-    override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
-        smoke(rig.tip + Offset(28f, 8f), cycle(t, 3f), strength = 1f - ease((t - TICKED) / 0.2f))
-    }
-
-    private const val TICKED = 3.3f
 }
 
 /** Grey and waiting: he looks at you, at the open day, and at you again. After [PERIOD] seconds he is where he began. */
 private object Waiting : MoAct("website_waiting", MoOccasion.Cold, setOf(MoBodyKind.Droplet)) {
-    private const val PERIOD = 3.2f
+    const val PERIOD = 3.2f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val at = t.mod(PERIOD)
@@ -209,7 +203,7 @@ private object Waiting : MoAct("website_waiting", MoOccasion.Cold, setOf(MoBodyK
 
 /** In the corner of the page: he cheers at you, watches what goes by on his left, and is back where he began after [PERIOD] seconds. */
 private object Company : MoAct("website_company", MoOccasion.Happy) {
-    private const val PERIOD = 4.75f
+    const val PERIOD = 4.75f
 
     override fun pose(t: Float, v: MoVariant, body: MoBodyKind): MoPose {
         val at = t.mod(PERIOD)

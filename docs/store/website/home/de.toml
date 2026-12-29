@@ -6,12 +6,16 @@ mo = "Mo, eine kleine Flamme, brennt hell."
 film = "Mo, eine kleine Flamme, brennt hell. Vier Tage vergehen, ohne dass etwas erledigt wird, er schmollt und wird klein und grau. Dann wird ein Tag abgehakt, und er lodert wieder auf."
 # What the days on the page are called.
 days = "Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag"
+# What its three buttons say to a screen reader.
+back = "Einen Tag zurück"
+next = "Einen Tag weiter"
+done = "Erledigt"
 privacy_policy = "Datenschutz"
 legal_notice = "Impressum"
 
 [test]
 button = "Momentum vorab holen"
-note = "Ein Habit-Tracker für Android. Ohne Konto, ohne Werbung."
+note = "Momentum ist ein Habit-Tracker für Android, ohne Konto und ohne Werbung."
 account = "Nimm für alle drei das Google-Konto aus deinem Play Store."
 in_app = "In anderen Apps klappt die Google-Anmeldung oft nicht."
 in_app_button = "Im Browser öffnen"
@@ -25,7 +29,7 @@ trouble = "„Nicht verfügbar“? Prüfe, ob es überall dasselbe Konto war, wa
 
 [store]
 button = "Momentum holen"
-note = "Ein Habit-Tracker für Android. Ohne Konto, ohne Werbung."
+note = "Momentum ist ein Habit-Tracker für Android, ohne Konto und ohne Werbung."
 
 # What goes by when somebody scrolls. The captions are the ones on Google Play where both show the same.
 [[pictures]]

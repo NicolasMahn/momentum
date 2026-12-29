@@ -6,12 +6,16 @@ mo = "Mo, a small flame, burning brightly."
 film = "Mo, a small flame, burns brightly. Four days pass and nothing gets done, and he sulks and turns small and grey. Then one day is ticked, and he bursts into flame again."
 # What the days on the page are called.
 days = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday"
+# What its three buttons say to a screen reader.
+back = "The day before"
+next = "The next day"
+done = "Done"
 privacy_policy = "Privacy policy"
 legal_notice = "Legal notice"
 
 [test]
 button = "Get Momentum early"
-note = "A habit tracker for Android. No account, no ads."
+note = "Momentum is a habit tracker for Android, with no account and no ads."
 account = "Use your Play Store’s Google account for all three."
 in_app = "Google’s sign-in often fails inside other apps."
 in_app_button = "Open in my browser"
@@ -24,7 +28,7 @@ trouble = "“Not available”? Check that all three used the same account, wait
 
 [store]
 button = "Get Momentum"
-note = "A habit tracker for Android. No account, no ads."
+note = "Momentum is a habit tracker for Android, with no account and no ads."
 
 # What goes by when somebody scrolls. The captions are the ones on Google Play where both show the same.
 [[pictures]]
