@@ -184,6 +184,7 @@ void main() {
 export async function openScene(page) {
   const find = (name) => page.querySelector(name);
   const [canvas, front, scene, video, stage] = [".world", ".front", ".scene", ".scene video", ".stage"].map(find);
+  const day = find(".day");
   const pictures = [...page.querySelectorAll(".pictures figure")];
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "low-power" });
   if (!gl) throw new Error("no WebGL");
@@ -206,7 +207,7 @@ export async function openScene(page) {
   const story = tellStory({
     video,
     stage,
-    day: find(".day"),
+    day,
     spark: find(".spark"),
     keep(was, will) {
       if (video.readyState < 2) return;
@@ -276,6 +277,7 @@ export async function openScene(page) {
     const sun = story.step(seconds, here > 0 ? null : passed());
     page.style.setProperty("--here", here.toFixed(3));
     page.classList.toggle("away", here === 0);
+    day.inert = here === 0;
     pictures.forEach((picture, index) => picture.style.setProperty("--off", Math.max(-1, Math.min(1, (middles[index] - scrollY) / innerHeight - 0.5)).toFixed(3)));
     take();
     if (turning && !video.seeking) turning.since ??= now;

@@ -45,6 +45,8 @@ export function tellStory({ video, stage, spark, day, keep }) {
   const names = day.dataset.names.split(" ");
   const [leaf, box, back, next] = ["b", ".box", ".before", ".after"].map((name) => day.querySelector(name));
   const kept = new Set();
+  // Those that were ticked only because somebody went by them on the page.
+  const passed = new Set();
   // Days since the first Monday, how far they are to go, and whether they still go there by themselves.
   let time = 0, aim = DAYS + REST, alone = true, first = 0;
   let along = null, today = 0, part = "content", tall = BLAZES, litAt = -1e9;
@@ -155,8 +157,9 @@ export function tellStory({ video, stage, spark, day, keep }) {
         along = null;
         first = today;
         aim = today + (alone ? DAYS : 0) + REST;
-        // Days they only went by on the page have yet to come.
-        for (const later of kept) if (later > today) kept.delete(later);
+        // What came after this day has yet to come.
+        for (const later of passed) if (later > today) kept.delete(later);
+        passed.clear();
         flare();
       }
 
@@ -167,7 +170,10 @@ export function tellStory({ video, stage, spark, day, keep }) {
 
       if (Math.floor(time) !== today) turnTo(Math.floor(time));
       // With him along every day is a good one.
-      if (along !== null) kept.add(today);
+      if (along !== null && !kept.has(today)) {
+        kept.add(today);
+        passed.add(today);
+      }
       if (alone && (today === first || today === first + DAYS) && time % 1 > TICK) tick();
       day.classList.toggle("missed", !kept.has(today) && time % 1 > LIGHT);
 
