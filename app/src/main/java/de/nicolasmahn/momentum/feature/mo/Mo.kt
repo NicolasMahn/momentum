@@ -65,15 +65,12 @@ private fun Modifier.tapped(onTap: (Offset) -> Boolean): Modifier {
     return pointerInput(Unit) {
         awaitEachGesture {
             val finger = awaitFirstDown()
-            // A finger that sets out to scroll is not meant for him. One that rests on him he feels without waiting for it to be lifted.
-            val scrolls = withTimeoutOrNull(RESTS_MILLIS) { waitForUpOrCancellation() == null } ?: false
-            if (!scrolls && tap(finger.position / (size.height / BOX_HEIGHT))) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            // A finger that goes on to scroll was not meant for him, however long it lay on him first.
+            waitForUpOrCancellation() ?: return@awaitEachGesture
+            if (tap(finger.position / (size.height / BOX_HEIGHT))) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
         }
     }
 }
-
-/** A finger that has not moved for so long is no longer about to scroll. */
-private const val RESTS_MILLIS = 100L
 
 /** Has [life] feel a tap at [at] in his box, [t] seconds into what he does, and says whether it met him and not the air beside him. */
 internal fun MoLook.tapped(life: MoLife, at: Offset, t: Float): Boolean {

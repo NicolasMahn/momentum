@@ -430,11 +430,10 @@ private object WebbedFoot : MoAct("unweighed_webbed_foot", MoOccasion.Unweighed)
         val s = side(v, salt = 1)
         val p = phase(t)
         val pull = pull(p)
-        val pose = pose(t, v, rig.body.kind)
         val twang = wave(t, 0.1f) * 4f * span(p, 0.64f, 0.66f) * (1f - along(p, 0.66f, 0.82f))
         val sag = 10f * (1f - pull) + twang
         // The web stretches between a leg that is his and a scale that stays in the room.
-        val caught = stance(rig.body, pose).let { if (s > 0f) it.right else it.left }
+        val caught = stance(rig.body, rig.pose).let { if (s > 0f) it.right else it.left }
         val ankle = rig.still(mix(caught.ankle, caught.hip, 0.35f))
         // Thin threads from all along the scale's side, tied across to each other: that is what
         // makes them a web. Side by side and untied they are a broom or a hose. They all gather on

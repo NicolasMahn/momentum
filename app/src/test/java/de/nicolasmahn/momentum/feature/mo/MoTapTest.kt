@@ -61,6 +61,18 @@ class MoTapTest {
     }
 
     @Test
+    fun norIsOneThatLiesOnHimAndThenScrolls() {
+        show()
+        him().performTouchInput {
+            down(center)
+            advanceEventTime(400)
+            repeat(10) { moveBy(Offset(0f, -20f)) }
+            up()
+        }
+        compose.runOnIdle { assertEquals(0, felt) }
+    }
+
+    @Test
     fun withoutAnimationsHeIsAPicture() {
         durationScale(0f)
         show()

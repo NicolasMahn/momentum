@@ -109,6 +109,9 @@ class MoLifeTest {
         fun manner(id: String, t: Float = 0f) = MoLook(MoState.Steady, scene = MoScene(MoActBook.first { it.id == id }, MoVariant.Plain)).let { it.mannerIn(it.poseAt(t)) }
         assertEquals(MoManner.Asleep, manner("sleepy_snore_bubble"))
         assertEquals(MoManner.Scared, manner("scared_draught"))
+        // His streak dies tonight, and the task it hangs on is overdue: he acts out that he is scared, so he is.
+        val inFear = MoLook(MoState.Steady, angry = true, scene = MoScene(MoActBook.first { it.id == "scared_draught" }, MoVariant.Plain))
+        assertEquals(MoManner.Scared, manner(inFear))
         // He looks puzzled for a moment there, and is as cross as before.
         assertEquals(MoManner.Angry, manner("angry_service_bell", t = 1f))
         for (state in MoState.entries) assertEquals(MoManner.Frozen, manner(MoLook(state, frozen = true)))
@@ -127,6 +130,13 @@ class MoLifeTest {
             assertEquals("$pose", MoSpotTouched.Feet, touched(Offset(CENTRE + 30f, FEET - 10f)))
             assertEquals("$pose", MoSpotTouched.Beside, touched(Offset(CENTRE + 150f, body.eyeY)))
         }
+    }
+
+    @Test
+    fun hisFlameIsHisAsHighAsItStands() {
+        val overHisHead = Offset(CENTRE, body.top - 35f)
+        assertEquals(MoSpotTouched.Beside, MoLook(MoState.Steady).spotAt(overHisHead, MoPose()).first)
+        assertEquals(MoSpotTouched.Flame, MoLook(MoState.Steady).spotAt(overHisHead, MoPose(temper = MoTempers.Proud.copy(tall = 1.45f))).first)
     }
 
     private fun MoLife.live(seconds: Float) = repeat((seconds / FRAME).toInt()) { pass(FRAME, pace = 1f) }

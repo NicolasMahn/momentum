@@ -51,14 +51,14 @@ class MoFlamesTest {
         val flashes = mutableListOf<String>()
         // Turned by 14 degrees, two small flames come so close that the corner between them is at its sharpest.
         val seen = listOf(0f to -14f, 0f to 0f, 0f to 14f, 14f to 0f)
-        for ((name, temper) in tempers) for (kind in MoBodies.Burning) for ((degrees, sway) in seen) {
+        for (seed in FIRES.take(2)) for ((name, temper) in tempers) for (kind in MoBodies.Burning) for ((degrees, sway) in seen) {
             val areas = List(FRAMES) { frame ->
-                val fire = MoFlames.here().burn(kind, temper, frame / 60f, turn = Math.toRadians(degrees.toDouble()).toFloat(), sway = sway, flare = abs(sway))
+                val fire = MoFlames.here().burn(kind, temper, frame / 60f, turn = Math.toRadians(degrees.toDouble()).toFloat(), sway = sway, flare = abs(sway), seed = seed)
                 List(fire.count) { fire.outline(it).area() }
             }
             for (frame in 1 until FRAMES - 1) for (flame in areas[frame].indices) {
                 val off = areas[frame][flame] - (areas[frame - 1][flame] + areas[frame + 1][flame]) / 2f
-                if (abs(off) > SEEN) flashes += "$name $kind, turned $degrees, sway $sway, flame $flame at ${frame / 60f} s: ${off.toInt()}"
+                if (abs(off) > SEEN) flashes += "$name $kind, fire $seed, turned $degrees, sway $sway, flame $flame at ${frame / 60f} s: ${off.toInt()}"
             }
         }
         assertEquals(flashes.joinToString("\n"), 0, flashes.size)
@@ -66,9 +66,9 @@ class MoFlamesTest {
 
     @Test
     fun noSmallFlameClosesOverAGapBesideHisTallOne() {
-        for ((name, temper) in tempers) for (sway in listOf(-40f, 0f, 40f)) for (frame in 0 until FRAMES) {
-            val fire = MoFlames.here().burn(MoBodyKind.Tall, temper, frame / 60f, sway = sway)
-            assertEquals("$name, sway $sway at ${frame / 60f} s", 0, fire.outline(0).holes)
+        for (seed in FIRES) for ((name, temper) in tempers) for (sway in listOf(-40f, 0f, 40f)) for (frame in 0 until LONG step 6) {
+            val fire = MoFlames.here().burn(MoBodyKind.Tall, temper, frame / 60f, sway = sway, seed = seed)
+            assertEquals("$name, fire $seed, sway $sway at ${frame / 60f} s", 0, fire.outline(0).holes)
         }
     }
 
@@ -85,12 +85,12 @@ class MoFlamesTest {
     @Test
     fun theHookOfALowFlameStaysOpen() {
         val low = temperOf(MoBodyKind.Low, MoPose())
-        for (turn in listOf(-0.6f, 0f, 0.6f)) for (sway in listOf(-40f, 0f, 30f)) for (flare in listOf(-30f, 0f, 20f)) for (frame in 0 until FRAMES) {
-            val fire = MoFlames.here().burn(MoBodyKind.Low, low, frame / 60f, turn, sway, flare)
+        for (seed in FIRES) for (turn in listOf(-0.6f, 0f, 0.6f)) for (sway in listOf(-40f, 0f, 30f)) for (flare in listOf(-30f, 0f, 20f)) for (frame in 0 until LONG step 6) {
+            val fire = MoFlames.here().burn(MoBodyKind.Low, low, frame / 60f, turn, sway, flare, seed = seed)
             fun ball(index: Int) = Offset(fire.crest[3 * index], fire.crest[3 * index + 1]) to fire.crest[3 * index + 2]
             val (end, round) = ball(CREST_BALLS - 1)
             val gap = (0 until CREST_BALLS / 2).minOf { val (at, r) = ball(it); (at - end).getDistance() - r - round }
-            assertTrue("turned $turn, sway $sway, flare $flare at ${frame / 60f} s: $gap", gap > 4f)
+            assertTrue("fire $seed, turned $turn, sway $sway, flare $flare at ${frame / 60f} s: $gap", gap > 4f)
         }
     }
 
@@ -98,9 +98,9 @@ class MoFlamesTest {
     fun hisFlamesStayInsideEachOther() {
         val lyingOver = listOf(-1f, -0.5f, -0.35f, 0.35f, 0.5f, 1f).associate { "Calm, over by $it" to MoTempers.Calm.flopped(abs(it), sign(it)) }
         val out = mutableMapOf<String, Float>()
-        for ((name, temper) in tempers + lyingOver) for (kind in MoBodies.Burning) for (frame in 0 until FRAMES step 6) {
-            val fire = MoFlames.here().burn(kind, temper, frame / 60f)
-            for (flame in 1 until fire.count) out.merge("$name $kind, flame $flame", fire.outline(flame).farthestOutOf(fire.outline(flame - 1)), ::maxOf)
+        for (seed in FIRES) for ((name, temper) in tempers + lyingOver) for (kind in MoBodies.Burning) for (frame in 0 until LONG step 6) {
+            val fire = MoFlames.here().burn(kind, temper, frame / 60f, seed = seed)
+            for (flame in 1 until fire.count) out.merge("$name $kind, fire $seed, flame $flame", fire.outline(flame).farthestOutOf(fire.outline(flame - 1)), ::maxOf)
         }
         assertEquals("", out.filterValues { it > PEEPS_OUT }.entries.joinToString("\n"))
     }
@@ -147,6 +147,12 @@ class MoFlamesTest {
     private companion object {
         /** Long enough for every small flame to be born twice. */
         const val FRAMES = 60 * 8
+
+        /** Long enough for him to do what he seldom does. */
+        const val LONG = 60 * 24
+
+        /** On a screen every fire is another one, and these stand for all of them. In the first he shows himself without a life. */
+        val FIRES = listOf(0, 2, 3)
 
         /** How often in a second his fire is looked at to see whether it comes round. */
         const val LOOKS = 5

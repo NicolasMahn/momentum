@@ -378,8 +378,7 @@ private object TippyTaps : MoAct("happy_tippy_taps", MoOccasion.Happy) {
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val tapping = 1f - hold(t, v)
         val lead = lead(v)
-        val pose = pose(t, v, rig.body.kind)
-        val stance = stance(rig.body, pose)
+        val stance = stance(rig.body, rig.pose)
         // Each foot comes down half a step after the other, and kicks a little dust up past its toes as it lands.
         val beat = cycle(t + STEP / 4f, STEP)
         for (side in listOf(-1f, 1f)) {

@@ -495,9 +495,8 @@ private object SkippingRope : MoAct("happy_skipping_rope", MoOccasion.Happy) {
             drawPath(rope, colour, style = stroke)
         } else {
             // On its way up it is behind him: hidden by his body and legs, in sight again over his tip.
-            val pose = pose(t, v, rig.body.kind)
             clipPath(rig.skin, clipOp = ClipOp.Difference) {
-                clipPath(legs(rig.body, pose), clipOp = ClipOp.Difference) {
+                clipPath(legs(rig.body, rig.pose), clipOp = ClipOp.Difference) {
                     drawPath(rope, colour, style = stroke)
                 }
             }

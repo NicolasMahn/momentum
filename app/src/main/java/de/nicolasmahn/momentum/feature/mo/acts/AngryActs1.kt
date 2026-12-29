@@ -165,13 +165,12 @@ private object HoldingItIn : MoAct("angry_holding_it_in", MoOccasion.Angry, inte
     override fun DrawScope.held(t: Float, v: MoVariant, rig: MoRig) {
         val c = turn(t, v)
         val pressure = pressure(c)
-        val now = pose(t, v, rig.body.kind)
         val puffs = 2 + v.pick(2, salt = 2)
         val first = if (v.chance(50, salt = 3)) 1f else -1f
 
         angerMark(rig.temple(), 0.7f + 0.3f * pressure)
         for (side in listOf(-1f, 1f)) {
-            val vent = rig.body.onFlame(vent(rig.body, side), now)
+            val vent = rig.body.onFlame(vent(rig.body, side), rig.pose)
             // A thin leak while he holds, more of it the fuller he is.
             steam(vent + Offset(side * 6f, -2f), t + side * 0.4f, strength = pressure, height = 34f, strands = 1)
             for (index in 0 until puffs) {

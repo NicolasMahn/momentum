@@ -26,7 +26,7 @@ internal enum class MoSpotTouched { Belly, LeftEye, RightEye, Flame, Feet, Besid
 
 /** How he takes being tapped, which is a matter of how he is at that moment. */
 internal enum class MoManner {
-    /** Awake and well: it tickles. */
+    /** With fire enough to laugh: it tickles. */
     Ticklish,
 
     /** He dies down: somebody is there, and for a moment he burns up. */
@@ -401,16 +401,20 @@ private fun MoPose.atWork(body: MoBody): MoAtWork {
 private const val HAND = 30f
 
 /** How this Mo takes being tapped while he holds himself as in [pose]. */
-internal fun MoLook.mannerIn(pose: MoPose?): MoManner = when {
-    frozen -> MoManner.Frozen
-    pose == null -> MoManner.Husk
-    state == MoState.Cold -> MoManner.Cold
-    pose.isHalfAsleep(playingScene?.act?.occasion) -> MoManner.Asleep
-    // His face may be between two moods, and the vein on his temple is not.
-    angry || pose.isAngry || playingScene?.act?.occasion == MoOccasion.Angry -> MoManner.Angry
-    pose.palette == MoPalettes.Pale || playingScene?.act?.occasion == MoOccasion.Scared -> MoManner.Scared
-    state == MoState.Dimming -> MoManner.Low
-    else -> MoManner.Ticklish
+internal fun MoLook.mannerIn(pose: MoPose?): MoManner {
+    // What he acts out says how he is. Only a Mo who acts nothing out shows that something is overdue.
+    val occasion = playingScene?.act?.occasion
+    return when {
+        frozen -> MoManner.Frozen
+        pose == null -> MoManner.Husk
+        state == MoState.Cold -> MoManner.Cold
+        pose.isHalfAsleep(occasion) -> MoManner.Asleep
+        pose.palette == MoPalettes.Pale || occasion == MoOccasion.Scared -> MoManner.Scared
+        // His face may be between two moods, and the vein on his temple is not.
+        pose.isAngry || occasion == MoOccasion.Angry || (angry && occasion == null) -> MoManner.Angry
+        state == MoState.Dimming -> MoManner.Low
+        else -> MoManner.Ticklish
+    }
 }
 
 /** What of a Mo who holds himself as in [pose] lies at [point] of his design space, and where on him that is when he stands upright. */
@@ -424,10 +428,12 @@ internal fun MoLook.spotAt(point: Offset, pose: MoPose?): Pair<MoSpotTouched, Of
         return (at - body.seen(Offset(x, body.eyeY), body.eyeRadius, pose.facing, pose.nod).at).getDistance() < eye
     }
     val aside = abs(at.x - CENTRE)
+    // An act may have his flame stand taller than it does at rest.
+    val top = body.top - round.crest * ((pose?.temper?.tall ?: 1f) - 1f).coerceAtLeast(0f)
     return when {
         isOn(body.leftEyeX, pose?.leftEye) -> MoSpotTouched.LeftEye
         isOn(body.rightEyeX, pose?.rightEye) -> MoSpotTouched.RightEye
-        at.y > FEET + FINGER || at.y < body.top - FINGER -> MoSpotTouched.Beside
+        at.y > FEET + FINGER || at.y < top - FINGER -> MoSpotTouched.Beside
         at.y > body.bottom -> if (aside < round.low.r) MoSpotTouched.Feet else MoSpotTouched.Beside
         at.y > FEET - round.high.z - 0.5f * round.high.r -> if (aside < round.halfWidthAt(FEET - at.y) + FINGER) MoSpotTouched.Belly else MoSpotTouched.Beside
         aside < round.high.r + FINGER -> MoSpotTouched.Flame

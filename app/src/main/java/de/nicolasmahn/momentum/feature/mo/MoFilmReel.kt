@@ -17,10 +17,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
- * Plays the film on [surface] once and returns when its last picture is on the screen, or at once if this phone cannot play it.
- * [onShown] hears how far the film is, on another thread, once a picture has reached the screen.
+ * Plays the film on [surface] once and returns when its last picture is on the screen, or as soon as it turns out that this
+ * phone cannot play it. [onShown] hears how far the film is, on another thread, once a picture has reached the screen.
  *
- * The decoder is fed here and not by a MediaPlayer, which would take the sound from whoever is listening to music.
+ * The decoder is fed here, picture by picture, and not by a MediaPlayer: what he brings lands with one certain picture, and he
+ * takes over from the last one, so it has to be known which one is on the screen.
  */
 internal suspend fun MoFilm.play(context: Context, surface: Surface, onShown: (Duration) -> Unit) {
     withContext(Dispatchers.IO) {
@@ -55,7 +56,7 @@ internal suspend fun MoFilm.play(context: Context, surface: Surface, onShown: (D
             shown?.let(onShown)
         } catch (failure: Exception) {
             if (failure is CancellationException) throw failure
-            // Decoders fail in as many ways as there are phones, and each of them has the same answer: the still picture.
+            // Decoders fail in as many ways as there are phones, and each of them has the same answer: he is drawn.
             Log.w("MoFilm", "The film cannot be played", failure)
         } finally {
             decoder?.release()

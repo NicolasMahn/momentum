@@ -62,7 +62,6 @@ internal data class MoFilm(@param:RawRes val file: Int) {
 
         /** When he has the floor back, and what he brings lands beside him. */
         val Landing = 4.45.seconds
-        val End = 6.1.seconds
 
         /** Its size in pixels, how large he is in it at its end, and where the floor under him is. */
         const val WIDTH = 816f
@@ -87,7 +86,7 @@ internal val MoLevel.film: MoFilm
 /**
  * He leaps to [level] and stands there from then on, as large as his place allows. While he has not [landed] the film starts at
  * its beginning, also when the app comes back from the background; after that he simply stands there. So he does at once without
- * animations, and on a phone that cannot play the film.
+ * animations, and as soon as it turns out that a phone cannot play the film.
  */
 @Composable
 internal fun MoFilmed(level: MoLevel, landed: Boolean, onLanded: () -> Unit, modifier: Modifier = Modifier) {
@@ -107,7 +106,7 @@ internal fun MoFilmed(level: MoLevel, landed: Boolean, onLanded: () -> Unit, mod
                 FilmScreen(level.film, landed, onRunning = { running = it }, onLanded = onLanded, onOver = { leaps = false })
                 // A screen without a film on it is empty or black, so a picture stands in front of it until one runs. Nobody sees the film begin.
                 val picture = remember { Animatable(1f) }
-                LaunchedEffect(running) { if (running) picture.animateTo(0f, tween(HandOverMillis)) }
+                LaunchedEffect(running) { if (running) picture.animateTo(0f, tween(HandOverMillis)) else picture.snapTo(1f) }
                 val stands by remember { derivedStateOf { picture.value > 0f } }
                 if (stands) {
                     Image(

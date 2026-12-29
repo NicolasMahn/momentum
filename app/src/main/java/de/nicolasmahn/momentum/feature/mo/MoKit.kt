@@ -440,7 +440,7 @@ internal class MoRig(
     val facing: Float = 0f,
     val nod: Float = 0f,
     /** How he holds himself in this very frame, which is not all his act's doing: somebody may have tapped him. */
-    private val pose: MoPose,
+    val pose: MoPose,
 ) {
     val leftHand = hand(body, leftArm, side = -1f, facing)
     val rightHand = hand(body, rightArm, side = 1f, facing)

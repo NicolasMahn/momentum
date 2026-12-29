@@ -123,8 +123,7 @@ private object PerfumeInstead : MoAct("stinky_perfume_instead", MoOccasion.Stink
         stinkWhiff(Offset(CENTRE - h * 108f, rig.body.shoulderY - 50f), t, rise = cycle(t, PERIOD / 2f, offset = 0.2f), climb = 100f)
 
         // What he has sprayed is in the still world, and he slumps beside it without taking it along.
-        val pose = pose(t, v, rig.body.kind)
-        val start = pose.toWorld(nozzle, rig.body)
+        val start = rig.pose.toWorld(nozzle, rig.body)
         val end = Offset(CENTRE + h * 100f, rig.body.top + 34f)
         val bow = Offset(start.x + h * 6f, (start.y + end.y) / 2f)
         val total = clouds(v)

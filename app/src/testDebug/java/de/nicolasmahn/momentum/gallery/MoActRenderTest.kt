@@ -262,7 +262,7 @@ class MoActRenderTest {
         const val ICON_MIDDLE = 238f
 
         /** One tall flame with a small one on either side, and nothing that has let go of him. */
-        const val ICON_MOMENT = 8.3f
+        const val ICON_MOMENT = 15f
     }
 
     private fun save(sheet: Bitmap, name: String) {

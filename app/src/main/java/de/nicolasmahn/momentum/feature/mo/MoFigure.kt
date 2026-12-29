@@ -237,7 +237,7 @@ internal fun DrawScope.drawMo(look: MoLook, seconds: Float, ground: Color, lift:
             // in stays where it is: a scale he has jumped off does not come up under his feet.
             withTransform({ translate(knock, -rise) }) {
                 when {
-                    pose == null -> drawHusk(time, ground, life?.heat ?: 0f)
+                    pose == null -> drawHusk(time, ground, alive?.heat ?: 0f)
                     scene == null -> drawPlain(look, pose, temper, time, alive)
                     else -> drawPosed(MoBodies.of(look.state.bodyKind()), pose, time, temper, look.teethNeglect, lift = rise, life = alive) { rig ->
                         with(scene.act) { held(time, scene.variant, rig) }

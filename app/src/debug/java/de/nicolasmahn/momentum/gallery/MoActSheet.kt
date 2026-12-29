@@ -61,7 +61,7 @@ internal fun MoLook.lived(seconds: Float, taps: List<MoTap>, seed: Int = 1): MoL
     for (frame in 1..frames) {
         val now = frame / FRAMES_A_SECOND
         life.pass(1f / FRAMES_A_SECOND, temperAt(now).pace)
-        taps.filter { (it.seconds * FRAMES_A_SECOND).roundToInt() == frame }.forEach { tapped(life, boxPoint(state, placeOf(it.spot, now)), now) }
+        taps.filter { (it.seconds * FRAMES_A_SECOND).roundToInt().coerceAtLeast(1) == frame }.forEach { tapped(life, boxPoint(state, placeOf(it.spot, now)), now) }
     }
     return life
 }

@@ -15,7 +15,6 @@ import de.nicolasmahn.momentum.domain.mo.MoLevel
 import de.nicolasmahn.momentum.domain.mo.MoLevelArrival
 import java.nio.ByteBuffer
 import java.time.LocalDate
-import kotlin.time.DurationUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -97,7 +96,7 @@ class MoFilmTest {
             val (runs, count, step) = table.box("stts").apply { position(position() + 4) }.let { Triple(it.getInt(), it.getInt(), it.getInt()) }
             assertEquals("Its pictures do not follow each other evenly", 1, runs)
 
-            assertEquals(MoFilm.End.toDouble(DurationUnit.SECONDS), (count * step).toDouble() / aSecond, 0.001)
+            assertEquals(6.1, (count * step).toDouble() / aSecond, 0.001)
         }
     }
 

@@ -166,6 +166,7 @@ internal class MoFlames private constructor() {
             // An inner flame goes where the one around it goes, or it would look out of it.
             if (index == 0) skin.spread(ways, view)
             skin.follow(ways)
+            if (index > 0) skin.stayUnder(skins[index - 1])
             // A flame that has let go carries a smaller one of the next colour inside it.
             if (index == 1) skins[0].dropInto(skin)
             skin.outline(outlines[index])
@@ -195,7 +196,7 @@ internal class MoFlames private constructor() {
         val skin = skins[index]
         val place = LICKS[number]
         // Some live long and some do not, but none of them ever grows younger.
-        val age = t * LIVES + place.first + LIVES_DIFFER * wander(seed, 20 + number, (t - REST) / 3.7f)
+        val age = t * LIVES + place.first + LIVES_DIFFER * wander(seed, 20 + number, (t + flame.late - REST) / 3.7f)
         val life = floor(age).toInt()
         val s = age - life
         // Those he shows at rest are the same in every fire, and what comes after them is new.
@@ -420,6 +421,9 @@ private const val BEND = 9
 /** How far inside the tall flame around it the edge of a tall flame stays. */
 private const val LIES_IN = 4f
 
+/** The same for a small flame, whose edge may come close to that of the one around it. */
+private const val UNDER = 1f
+
 /** How far a hook goes back towards his head, whatever blows at it. */
 private const val HOOK_GIVES = 8f
 
@@ -595,7 +599,7 @@ private val LICKS = listOf(
 private const val LIVES = 1f / 3f
 
 /** How far a life may be ahead of its time or behind it. More, and one would stand still or run backwards. */
-private const val LIVES_DIFFER = 0.3f
+private const val LIVES_DIFFER = 0.2f
 
 /** What sets the small flames apart that he shows at rest. */
 private fun atRest(place: Int, life: Int, salt: Int): Float = moHash((place * 31L + life) * 4 + salt).mod(2001) / 1000f - 1f
@@ -727,6 +731,46 @@ private class Skin {
 
     private fun follow(chain: Int, way: Way) {
         for (i in first[chain] until first[chain + 1]) x[i] += way.at(y[i])
+    }
+
+    /**
+     * Keeps every small flame under the same one of the skin [around] this. It comes a little after that one, so where that one
+     * sinks and bends away, it would come out at its side. It goes in to the middle of that one, and what has no room there is thinner.
+     */
+    fun stayUnder(around: Skin) {
+        for (chain in 2 until chains) {
+            if (loose[chain] || behind[chain] > 0f) continue
+            val over = (2 until around.chains).firstOrNull { around.number[it] == number[chain] && !around.loose[it] } ?: continue
+            for (i in first[chain] until first[chain + 1]) {
+                val out = around.distance(x[i], y[i]) + r[i] + UNDER
+                if (out <= 0f) continue
+                around.pull(over, i, out, this)
+                r[i] = (r[i] - max(around.distance(x[i], y[i]) + r[i] + UNDER, 0f)).coerceAtLeast(0.5f)
+            }
+        }
+    }
+
+    /** Moves ball [i] of [inner] as [far] as that towards the middle line of the small flame [chain]. */
+    private fun pull(chain: Int, i: Int, far: Float, inner: Skin) {
+        var nearest = Float.MAX_VALUE
+        var toX = 0f
+        var toY = 0f
+        for (j in first[chain] until first[chain + 1] - 1) {
+            val alongX = x[j + 1] - x[j]
+            val alongY = y[j + 1] - y[j]
+            val share = (((inner.x[i] - x[j]) * alongX + (inner.y[i] - y[j]) * alongY) / (alongX * alongX + alongY * alongY).coerceAtLeast(0.01f)).coerceIn(0f, 1f)
+            val offX = x[j] + share * alongX - inner.x[i]
+            val offY = y[j] + share * alongY - inner.y[i]
+            val off = length(offX, offY)
+            if (off < nearest) {
+                nearest = off
+                toX = offX
+                toY = offY
+            }
+        }
+        val step = (far / nearest.coerceAtLeast(0.01f)).coerceAtMost(1f)
+        inner.x[i] += step * toX
+        inner.y[i] += step * toY
     }
 
     /** How much of a flame a small one is: just born or nearly gone, it takes no room and needs none. */
