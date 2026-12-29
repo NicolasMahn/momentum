@@ -164,11 +164,12 @@ def draw(pictures):
 
 
 def encode(pictures, out, workers):
-    keys = ",".join(f"{at / FPS:.4f}" for at in (WAIT_FROM, REVIVE_FROM, LEAP_FROM, COMPANY_FROM))
+    # The page jumps to these, so each can be shown without the ones before it.
+    keys = "expr:" + "+".join(f"eq(n,{at})" for at in (0, WAIT_FROM, REVIVE_FROM, LEAP_FROM, COMPANY_FROM))
     encoder = subprocess.Popen(
         [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{SIZE[0]}x{SIZE[1] * 2}", "-r", str(FPS), "-i", "-",
-         "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "slow", "-crf", "23", "-pix_fmt", "yuv420p", "-threads", "6",
-         "-force_key_frames", keys, "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", str(out)],
+         "-vf", "scale=out_color_matrix=bt709:out_range=tv,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv", "-c:v", "libx264", "-preset", "slow", "-crf", "23", "-pix_fmt", "yuv420p", "-threads", "6",
+         "-force_key_frames", keys, "-movflags", "+faststart", str(out)],
         stdin=subprocess.PIPE,
     )
     parts = [range(start, min(start + 12, COUNT)) for start in range(0, COUNT, 12)]
@@ -195,7 +196,8 @@ def main():
         Film(pictures).at(0).save(args.out / "mo.webp", quality=88)
         encode(pictures, args.out / "mo.mp4", args.workers)
     parts = {"wait": WAIT_FROM, "waitEnds": WAIT_FROM + WAIT, "revive": REVIVE_FROM, "leap": LEAP_FROM, "company": COMPANY_FROM, "companyEnds": COMPANY_FROM + COMPANY}
-    print(json.dumps({name: round(at / FPS, 4) for name, at in parts.items()}))
+    # In the middle of each picture: a browser that rounds a little down would show the one before.
+    print(json.dumps({name: round((at + 0.5) / FPS, 4) for name, at in parts.items()}))
 
 
 if __name__ == "__main__":

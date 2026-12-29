@@ -57,7 +57,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WebsiteFilmTest {
     private val out = System.getProperty("mo.acts.out")?.let { File(it) }
-    private val scale = System.getProperty("mo.acts.step", "2.2").toFloat()
 
     @Test
     fun film() {
@@ -91,21 +90,22 @@ class WebsiteFilmTest {
             Clip("company", 5.2f, acted(MoState.Blazing, Company)),
             Clip("flare", 3.8f, acted(MoState.Blazing, LeapInto(Victorious))) { t ->
                 val burst = (t - 0.36f) / 1.5f
-                if (burst in 0f..1f) CanvasDrawScope().draw(this, layoutDirection, drawContext.canvas, Size(BOX_W * scale, BOX_H * scale)) { drawFireBurst(burst) }
+                if (burst in 0f..1f) CanvasDrawScope().draw(this, layoutDirection, drawContext.canvas, Size(BOX_W * SCALE, BOX_H * SCALE)) { drawFireBurst(burst) }
             },
         )
     }
 
     private fun shot(file: File, draw: DrawScope.(Size) -> Unit) {
-        val picture = ImageBitmap(((BOX_W + 2 * SIDE) * scale).toInt(), ((BOX_H + TOP + BOTTOM) * scale).toInt())
+        val picture = ImageBitmap(((BOX_W + 2 * SIDE) * SCALE).toInt(), ((BOX_H + TOP + BOTTOM) * SCALE).toInt())
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(picture), Size(picture.width.toFloat(), picture.height.toFloat())) {
-            translate(SIDE * scale, TOP * scale) { draw(Size(BOX_W * scale, BOX_H * scale)) }
+            translate(SIDE * SCALE, TOP * SCALE) { draw(Size(BOX_W * SCALE, BOX_H * SCALE)) }
         }
         file.outputStream().use { picture.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private companion object {
         const val FPS = 30f
+        const val SCALE = 2.2f
         const val BOX_W = 320f
         const val BOX_H = 432f
         const val SIDE = 80f

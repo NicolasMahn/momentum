@@ -231,7 +231,7 @@ def home(language, texts):
     way = words["store" if ON_GOOGLE_PLAY else "test"]
     others = {code: path for code, path in HOME_PATHS.items() if code != language}
     # An attribute takes the plain words, so quotes are escaped too and nothing becomes a link.
-    values = {name: html.escape(words[name]) for name in ("title", "description", "headline", "film", "days")}
+    values = {name: html.escape(words[name]) for name in ("title", "description", "headline", "mo", "film", "days")}
     values |= {
         "language": language,
         "address": SITE_URL + here,

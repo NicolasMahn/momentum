@@ -19,15 +19,13 @@ if (steps.length) {
     }),
   );
 
-  // Google refuses to sign people in inside another app's own browser window.
-  if (/; wv\)|LinkedInApp|Instagram|FBAN|FBAV/.test(navigator.userAgent)) {
+  // Google refuses to sign people in inside another app's own browser window. Android has a link out of it.
+  if (/Android.*(; wv\)|LinkedInApp|Instagram|FBAN|FBAV)/.test(navigator.userAgent)) {
     const notice = document.querySelector(".in-app");
     notice.hidden = false;
     light(null);
-    if (/Android/.test(navigator.userAgent)) {
-      const { host, pathname } = location;
-      notice.querySelector("a").href =
-        `intent://${host}${pathname}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`;
-    }
+    const { host, pathname } = location;
+    notice.querySelector("a").href =
+      `intent://${host}${pathname}#test#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`;
   }
 }

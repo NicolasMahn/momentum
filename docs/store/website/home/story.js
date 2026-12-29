@@ -1,7 +1,7 @@
 // What happens to Mo. Four days pass and nothing gets done, and he goes grey; the next is ticked, and he
 // burns again. All of it plays by itself; a tap on the day only ticks it sooner.
 // His acting is a film (mo.mp4). The parts of it in seconds, as website_film.py cut it:
-const FILM = { wait: 7.6667, waitEnds: 10.8667, revive: 11.1333, leap: 11.6333, company: 15.1, companyEnds: 19.8333 };
+const FILM = { wait: 7.6833, waitEnds: 10.8833, revive: 11.15, leap: 11.65, company: 15.1167, companyEnds: 19.85 };
 
 // When each day begins, and when the last of them is ticked: just as he looks at it.
 const DAYS = [0, 2.1, 4, 5.8, 7.6, 10];
@@ -42,13 +42,14 @@ export function tellStory({ video, day, stage, spark }) {
     return begun + number + Math.min(0.99, (told() - DAYS[number]) / (ends - DAYS[number]));
   };
 
-  function turnTo(count) {
-    ticked = false;
+  function turnTo(count, done = false) {
+    ticked = done;
     const name = names[count % 7];
     const turn = leaf.animate([{ transform: "none" }, { transform: "rotateX(-90deg)" }], { duration: 130, easing: "ease-in" });
     turn.onfinish = () => {
       leaf.textContent = name;
-      day.classList.remove("kept", "missed");
+      day.classList.toggle("kept", ticked);
+      day.classList.remove("missed");
       leaf.animate([{ transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 170, easing: "ease-out" });
     };
   }
@@ -57,6 +58,7 @@ export function tellStory({ video, day, stage, spark }) {
     if (ticked) return;
     ticked = true;
     day.classList.add("kept");
+    day.classList.remove("missed");
     const from = day.querySelector("i").getBoundingClientRect(), to = stage.getBoundingClientRect();
     const x = to.left + to.width / 2 - from.left - from.width / 2, y = to.bottom - to.height * 0.36 - from.top - from.height / 2;
     spark.style.left = `${from.left + from.width / 2}px`;
@@ -76,7 +78,8 @@ export function tellStory({ video, day, stage, spark }) {
     if (rest) return;
     const grey = video.currentTime >= FILM.wait - 0.3 && video.currentTime < FILM.revive;
     rest = { day: phase(), from: grey ? FILM.revive : FILM.leap };
-    litAt = performance.now() + (grey ? FLIGHT * 1000 : 0);
+    // Only a frozen world has something to melt.
+    if (grey) litAt = performance.now() + FLIGHT * 1000;
     jump(rest.from);
   }
 
@@ -95,6 +98,7 @@ export function tellStory({ video, day, stage, spark }) {
   });
   // Nobody is drawn in a hidden tab, so his film waits as well.
   document.addEventListener("visibilitychange", () => (document.hidden ? video.pause() : play()));
+  for (const touch of ["touchend", "click"]) addEventListener(touch, () => video.paused && play());
   play();
 
   return {
@@ -105,7 +109,6 @@ export function tellStory({ video, day, stage, spark }) {
 
     /** [away] is how many pictures down the page somebody is, or null while they are with him on his hill. */
     step(seconds, away) {
-      const at = video.currentTime;
       if (away !== null && !along) {
         if (!ticked) tick();
         flare();
@@ -117,7 +120,9 @@ export function tellStory({ video, day, stage, spark }) {
         number = 0;
         flare();
         rest.day = shown;
+        turnTo(begun, true);
       }
+      const at = video.currentTime;
       if (!video.seeking) {
         if (rest && at >= FILM.company && !along) begin();
         else if (along && at >= FILM.companyEnds) jump(FILM.company + (at - FILM.companyEnds));

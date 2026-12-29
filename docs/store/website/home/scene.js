@@ -28,6 +28,9 @@ float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
+float square(float x) { return x * x; }
+// From 1 at [from] down to 0 at [to]. smoothstep promises nothing when its edges are the wrong way round.
+float falls(float from, float to, float x) { return 1.0 - smoothstep(from, to, x); }
 float ridge(float x) { return noise(vec2(x, 0.0)) * 0.6 + noise(vec2(x * 2.3, 7.0)) * 0.28 + noise(vec2(x * 6.1, 3.0)) * 0.12; }
 
 // Flakes of one depth: they fall, sway and are blown about by whoever moves over the page.
@@ -38,7 +41,7 @@ float flakes(vec2 p, float cell, float speed, float seed) {
   float h = hash(i + seed);
   vec2 at = vec2(0.25 + 0.5 * h, 0.25 + 0.5 * hash(i + seed + 9.0));
   float r = (0.035 + 0.05 * hash(i + seed + 4.0));
-  return smoothstep(r, r * 0.35, length(f - at)) * step(0.45, h);
+  return falls(r * 0.35, r, length(f - at)) * step(0.45, h);
 }
 
 void main() {
@@ -51,14 +54,14 @@ void main() {
 
   // The heat goes out from him as a ring when the day is ticked, and melts what it passes.
   float front = since * 1500.0;
-  float reached = since < 0.0 ? 1.0 : smoothstep(front, front - 260.0, away);
+  float reached = since < 0.0 ? 1.0 : falls(front - 260.0, front, away);
   float heat = warm * reached;
   float cold = mix(1.0, chill, reached);
-  float ring = since < 0.0 ? 0.0 : exp(-pow((away - front) / 90.0, 2.0)) * exp(-since * 1.6);
+  float ring = since < 0.0 ? 0.0 : exp(-square((away - front) / 90.0)) * exp(-since * 1.6);
 
   float flicker = 0.93 + 0.07 * noise(vec2(time * 7.0, 1.0)) + 0.05 * noise(vec2(time * 17.0, 5.0));
   float day = smoothstep(-0.12, 0.45, up);
-  float dusk = exp(-(up - 0.06) * (up - 0.06) / 0.04);
+  float dusk = exp(-square((up - 0.06) / 0.2));
   // By day his fire shows less, and the sun stays behind the cloud while he is cold.
   float light = heat * flicker * (1.0 - 0.45 * day);
   float veil = 1.0 - 0.4 * cold;
@@ -72,10 +75,10 @@ void main() {
   float off = length(p - sun) / dpr;
   vec3 shine = mix(mix(flame, glow, 0.55), vec3(1.0), 0.55 * day);
   colour += shine * veil * (exp(-off / 46.0) * 0.42 + exp(-off / 170.0) * 0.12) * smoothstep(-0.3, 0.1, up);
-  colour = mix(colour, shine, smoothstep(25.0, 23.0, off) * mix(1.0, 0.75, cold));
+  colour = mix(colour, shine, falls(23.0, 25.0, off) * mix(1.0, 0.75, cold));
   vec2 s = (q + look * 6.0) / 26.0;
   float star = hash(floor(s) + 3.0);
-  colour += ice * smoothstep(0.09, 0.0, length(fract(s) - 0.5)) * step(0.93, star) * (0.35 + 0.35 * sin(time * (1.0 + star * 2.0) + star * 90.0)) * high * 1.6 * (1.0 - day);
+  colour += ice * falls(0.0, 0.09, length(fract(s) - 0.5)) * step(0.93, star) * (0.35 + 0.35 * sin(time * (1.0 + star * 2.0) + star * 90.0)) * high * 1.6 * (1.0 - day);
   colour += (ember * 0.62 + flame * 0.16) * light * exp(-away / 120.0);
   colour += ember * 0.10 * light * exp(-away / 420.0);
 
@@ -106,7 +109,7 @@ void main() {
   float lean = clamp((feet.x - sun.x) / size.x * 2.4, -1.4, 1.4);
   vec2 ground = vec2(q.x, max(deep, 0.0) * 2.2) / body, way = vec2(lean * 170.0, 120.0);
   float on = clamp(dot(ground, way) / dot(way, way), 0.0, 1.0);
-  snow = mix(snow, night, smoothstep(62.0, 22.0, length(ground - way * on)) * (1.0 - 0.6 * on) * day * veil * 0.5);
+  snow = mix(snow, night, falls(22.0, 62.0, length(ground - way * on)) * (1.0 - 0.6 * on) * day * veil * 0.5);
   float glint = step(0.985, hash(floor(p / (2.0 * dpr)))) * (0.5 + 0.5 * sin(time * 2.0 + p.x));
   snow += mix(ice, glow, clamp(light, 0.0, 1.0)) * glint * 0.28 * exp(-floorAway / 260.0);
   // It sinks into the page's own ground, where the words are.
@@ -131,7 +134,7 @@ void main() {
       solid += smoothstep(0.03, 0.97, a) * 0.25;
     }
     // What flies off him is gone before it reaches the edge of his picture.
-    float inside = smoothstep(0.0, 0.10, m.x) * smoothstep(1.0, 0.90, m.x) * smoothstep(0.0, 0.10, m.y);
+    float inside = smoothstep(0.0, 0.10, m.x) * falls(0.90, 1.0, m.x) * smoothstep(0.0, 0.10, m.y);
     colour = colour * (1.0 - solid * inside) + paint * inside;
   }
 
@@ -144,8 +147,8 @@ void main() {
   // Sparks that rise from him while he burns.
   vec2 e = b + vec2(sin(time * 1.3 + b.y * 0.03) * 12.0, time * 85.0);
   vec2 cell = floor(e / 44.0);
-  float spark = smoothstep(0.075, 0.0, length(fract(e / 44.0) - 0.25 - 0.5 * vec2(hash(cell), hash(cell + 5.0)))) * step(0.80, hash(cell + 2.0));
-  colour += flame * spark * light * exp(-pow(b.x / 170.0, 2.0)) * smoothstep(20.0, -60.0, b.y) * smoothstep(-620.0, -250.0, b.y) * 1.3;
+  float spark = falls(0.0, 0.075, length(fract(e / 44.0) - 0.25 - 0.5 * vec2(hash(cell), hash(cell + 5.0)))) * step(0.80, hash(cell + 2.0));
+  colour += flame * spark * light * exp(-square(b.x / 170.0)) * falls(-60.0, 20.0, b.y) * smoothstep(-620.0, -250.0, b.y) * 1.3;
 
   // Frost grows in from the edges of the glass.
   vec2 g = p / dpr;
@@ -153,11 +156,11 @@ void main() {
   // Less of it at the bottom, where the words are.
   float near = min(edge.x, g.y < size.y / dpr * 0.5 ? edge.y * 1.15 : edge.y * 2.6);
   float reach = 95.0 * cold * cold * cold;
-  if (near < reach + 40.0) {
+  if (cold > 0.01 && near < reach + 40.0) {
     vec2 c = g / 21.0;
     float fern = abs(noise(c + noise(c * 0.6) * 3.0) - 0.5) * 2.0;
-    fern = pow(1.0 - fern, 3.0) * 0.7 + noise(g / 5.0) * 0.3;
-    float grown = smoothstep(reach, 0.0, near + fern * -34.0 + 26.0);
+    fern = square(1.0 - fern) * (1.0 - fern) * 0.7 + noise(g / 5.0) * 0.3;
+    float grown = falls(0.0, reach, near + fern * -34.0 + 26.0);
     colour = mix(colour, mix(snowlight, vec3(1.0), 0.25 + 0.5 * fern), grown * (0.18 + 0.5 * fern) * cold);
   }
 
@@ -167,7 +170,7 @@ void main() {
 export async function openScene(page) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const find = (name) => page.querySelector(name);
-  const [canvas, front, video, stage] = [".world", ".front", ".scene video", ".stage"].map(find);
+  const [canvas, front, scene, video, stage] = [".world", ".front", ".scene", ".scene video", ".stage"].map(find);
   const pictures = [...page.querySelectorAll(".pictures figure")];
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "low-power" });
   if (!gl) return;
@@ -177,10 +180,10 @@ export async function openScene(page) {
   if (!film.ok) return;
   video.src = URL.createObjectURL(await film.blob());
 
-  const set = prepare(gl);
+  let set = prepare(gl);
   const copy = front.getContext("2d", { alpha: false });
   const view = { x: 0, y: 0, toX: 0, toY: 0, wind: 0, blow: 0, near: 0, warm: 1, chill: 0 };
-  let hill, corner, middles, night, dpr, sharpness = innerWidth < 700 ? 2 : 1.5, before = 0, slow = 0, opened;
+  let hill, under, corner, middles, night, dpr, sharpness = innerWidth < 700 ? 2 : 1.5, before = 0, pace = 16, opened;
 
   find(".day").hidden = false;
   const story = tellStory({ video, stage, day: find(".day"), spark: find(".spark") });
@@ -197,6 +200,8 @@ export async function openScene(page) {
     const on = stage.getBoundingClientRect();
     const tall = Math.min(on.height, (on.width / 330) * PICTURE.tall);
     hill = { x: on.left + on.width / 2, y: on.bottom + scrollY - 6, tall };
+    // On a low screen part of the hill lies below the edge. That comes into view before he leaves.
+    under = Math.max(0, scene.offsetHeight - innerHeight);
     const small = front.clientHeight / CORNER;
     corner = { x: width - small * 0.6, y: 18, tall: small };
     middles = pictures.map((picture) => picture.offsetTop + picture.offsetHeight / 2);
@@ -209,29 +214,33 @@ export async function openScene(page) {
   function passed() {
     const middle = scrollY + innerHeight / 2;
     const end = Math.min(night + innerHeight / 2, document.documentElement.scrollHeight - innerHeight / 2);
-    const stops = [[innerHeight / 2, 0], ...middles.map((at, index) => [at, index + 1]), [end, middles.length + 0.5]];
+    const stops = [[under + innerHeight / 2, 0], ...middles.map((at, index) => [at, index + 1]), [end, middles.length + 0.5]];
     return between(stops, middle);
   }
 
   function draw(now) {
     requestAnimationFrame(draw);
     const seconds = Math.min(0.1, (now - before) / 1000);
-    // A phone that cannot keep up gets a softer picture rather than a jerky one.
-    slow = now - before > 24 && now - before < 200 ? slow + 1 : Math.max(0, slow - 1);
+    // A phone that cannot keep up, over a second or two, gets a softer picture rather than a jerky one.
+    pace += (Math.min(100, now - before) - pace) * 0.01;
     before = now;
-    if (slow > 40 && sharpness > 0.75) {
-      sharpness = dpr * 0.75;
-      slow = 0;
+    if (pace > 19 && sharpness > 1) {
+      sharpness = Math.max(1, dpr * 0.75);
+      pace = 16;
       measure();
     }
 
-    const gone = Math.min(1, Math.max(0, scrollY / (innerHeight * 0.6)));
+    // The film is on its way to another part, or a phone will not play it yet, or took the graphics away.
+    if (video.readyState < 2 || gl.isContextLost()) return;
+
+    const gone = Math.min(1, Math.max(0, (scrollY - under) / (innerHeight * 0.6)));
     const far = gone * gone * (3 - 2 * gone);
     const sun = story.step(seconds, gone > 0.35 ? passed() : null);
-    page.style.setProperty("--here", Math.max(0, 1 - far * 2.4).toFixed(3));
+    const here = Math.max(0, 1 - far * 2.4);
+    page.style.setProperty("--here", here.toFixed(3));
+    page.classList.toggle("away", here === 0);
     pictures.forEach((picture, index) => picture.style.setProperty("--off", Math.max(-1, Math.min(1, (middles[index] - scrollY) / innerHeight - 0.5)).toFixed(3)));
-    if (video.readyState < 2) return;
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
 
     const warm = story.warmth();
     view.warm += (warm - view.warm) * (warm > view.warm ? 0.3 : 0.04);
@@ -247,7 +256,7 @@ export async function openScene(page) {
     const mix = (a, b) => a + (b - a) * far;
     const world = (hill.tall / PICTURE.tall) * mix(1, 0.75) * (1 + 0.12 * view.near * (1 - far)) * (1 + 0.01 * Math.sin(now / 2600));
     const tall = mix(hill.tall, corner.tall) * (1 + 0.5 * view.near * (1 - far));
-    const x = mix(hill.x, corner.x) - view.x * 5 * world, y = mix(hill.y, innerHeight - corner.y) - view.y * 2 * world;
+    const x = mix(hill.x, corner.x) - view.x * 5 * world, y = mix(hill.y - Math.min(scrollY, under), innerHeight - corner.y) - view.y * 2 * world;
     const width = canvas.width / dpr;
 
     opened ??= now;
@@ -268,7 +277,7 @@ export async function openScene(page) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // What is read passes behind him and his hill.
     front.style.opacity = far;
-    if (far > 0) copy.drawImage(canvas, 0, innerHeight * dpr - front.height, front.width, front.height, 0, 0, front.width, front.height);
+    if (far > 0) copy.drawImage(canvas, 0, Math.min(canvas.height, Math.round(innerHeight * dpr)) - front.height, front.width, front.height, 0, 0, front.width, front.height);
     page.classList.add("drawn");
   }
 
@@ -278,6 +287,15 @@ export async function openScene(page) {
     view.toX = x;
     view.toY = (event.clientY / innerHeight) * 2 - 1;
     page.style.setProperty("--look", x.toFixed(3));
+  });
+  // A phone may take the graphics away while somebody is in another app. The still picture stands in.
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    page.classList.remove("drawn");
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    set = prepare(gl);
+    measure();
   });
   const watch = new ResizeObserver(measure);
   watch.observe(canvas);

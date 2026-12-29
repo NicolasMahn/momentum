@@ -2,6 +2,7 @@
 title = "Momentum with Mo"
 description = "A tiny flame on your home screen. Slack off and he goes cold. One finished task warms him up again."
 headline = "Don’t let Mo go cold."
+mo = "Mo, a small flame, burning brightly."
 film = "Mo, a small flame, burns brightly. Four days pass and nothing gets done, and he sulks and turns small and grey. Then one day is ticked, and he bursts into flame again."
 # What the days on the page are called.
 days = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday"

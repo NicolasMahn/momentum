@@ -25,21 +25,24 @@ h1 { font-weight: 800; line-height: 1.05; text-wrap: balance; margin: 0; font-si
 .world { top: 0; height: 100lvh; z-index: -1; }
 .front { bottom: 0; height: calc(var(--tall) * 1.6); z-index: 2; opacity: 0;
   mask: radial-gradient(circle calc(var(--tall) * 0.85) at calc(100% - var(--tall) * 0.6) calc(100% - var(--tall) * 0.5), #000 50%, #0000), linear-gradient(to top, #000 0.75rem, #0000 3.5rem); }
-body:not(.drawn) :is(.world, .front) { visibility: hidden; }
+body:not(.drawn) :is(.world, .front, .day) { visibility: hidden; }
 
 .scene { position: relative; display: flex; flex-direction: column; align-items: center; height: 100svh; min-height: 34rem; padding: 0.5rem 1.25rem 3.4rem; overflow-x: clip; }
-.scene > :not(.on, .about) { position: relative; }
-.scene video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+header, .stage, .day, .words { position: relative; }
+/* In sight wherever the page is, because some browsers stop a film that is not. */
+.scene video { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 header { width: 100%; text-align: right; }
 header a, footer a { display: inline-block; padding: 0.65rem 0; }
 
 /* He stands on its lower edge. The picture stands in for the scene until that is drawn, and where it cannot be. */
 .stage { flex: 1; min-height: 0; width: 100%; }
-.mo { display: block; height: 128%; width: auto; max-width: none; position: absolute; left: 50%; bottom: -6%; translate: -50% 0; }
+.mo { pointer-events: none; display: block; height: 128%; width: auto; max-width: none; position: absolute; left: 50%; bottom: -6%; translate: -50% 0; }
 .drawn .mo { visibility: hidden; }
 
 /* What stands with him on the hill is gone before he passes it on his way to the corner. */
-.day, .words, .on, .about { opacity: var(--here, 1); }
+.drawn :is(.day, .words, .on, .about) { opacity: var(--here); }
+.drawn.away :is(.day, .words) { pointer-events: none; }
+.drawn .words:has(:focus-visible) { opacity: 1; }
 .on { position: absolute; left: 50%; bottom: 1.9rem; width: 0.8rem; height: 0.8rem; margin-left: -0.4rem; border: solid currentcolor; border-width: 0 3px 3px 0; border-radius: 2px; rotate: 45deg; animation: on 2s ease-in-out infinite; }
 /* What it is, for whoever looks for it. */
 .about { position: absolute; left: 0.75rem; bottom: 0.4rem; font-size: 0.7rem; }
@@ -70,7 +73,9 @@ figcaption { order: -1; max-width: 12em; text-align: center; text-wrap: balance;
 
 /* The steps open when the button is pressed, and stay open for a tab that is loaded again. */
 .test { max-width: 30rem; margin: 0 auto; padding: 3rem 1.25rem 6rem; display: none; gap: 1.25rem; }
-.test:target, .test:has(:target) { display: grid; }
+/* Two rules, because a browser that does not know :has drops the whole one it is in. */
+.test:target { display: grid; }
+.test:has(:target) { display: grid; }
 .test ol { list-style: none; counter-reset: step; margin: 0.5rem 0; padding: 0; display: grid; gap: 1.75rem; }
 .test li { counter-increment: step; display: grid; grid-template-columns: 2.5rem 1fr; gap: 0.75rem 0.5rem; align-items: center; scroll-margin-top: 1.5rem; }
 .test li::before { content: counter(step); font-weight: 800; font-size: 1.75rem; color: var(--mo_icon_belly); }
