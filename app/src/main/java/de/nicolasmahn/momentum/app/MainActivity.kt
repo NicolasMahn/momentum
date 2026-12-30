@@ -24,6 +24,7 @@ import de.nicolasmahn.momentum.core.ui.theme.enableDarkEdgeToEdge
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
+import de.nicolasmahn.momentum.feature.logactivity.gym.WorkoutRecovery
 import de.nicolasmahn.momentum.feature.settings.Example
 import de.nicolasmahn.momentum.persistence.FirstStartLocal
 import de.nicolasmahn.momentum.persistence.PreferencesHolidayRepository
@@ -158,6 +159,7 @@ class MainActivity : AppCompatActivity() {
         val substanceCheckIn = substanceCheckInCoordinator()
         substanceCheckIn.reconcile()
         val firstStart = FirstStartLocal(applicationContext)
+        val workoutRecovery = WorkoutRecovery(applicationContext)
         val firstStartWaits = firstStart.waitsFor(initialState, initialFeatureVisibility, initialReminderSettings.workout)
 
         setContent {
@@ -302,6 +304,7 @@ class MainActivity : AppCompatActivity() {
                 val shown = trackerState
                 MomentumApp(
                     state = shown,
+                    workoutRecovery = workoutRecovery,
                     windowFold = fold,
                     rewardStart = rewardStart,
                     onStateChange = { updated ->

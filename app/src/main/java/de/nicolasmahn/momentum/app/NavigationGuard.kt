@@ -59,9 +59,9 @@ internal class NavigationGuard(unsavedWork: Boolean = false, pending: Navigation
     var pending: NavigationTarget? by mutableStateOf(pending)
         private set
 
-    /** Whether [target] has to wait: it leaves [current], which holds unsaved work. */
-    fun holds(target: NavigationTarget, current: NavigationTarget): Boolean {
-        if (!unsavedWork || target.isAt(current)) return false
+    /** A request can replace a draft even on the same screen, as when a reminder switches sports. */
+    fun holds(target: NavigationTarget, current: NavigationTarget, replacesDraft: Boolean = false): Boolean {
+        if (!unsavedWork || (!replacesDraft && target.isAt(current))) return false
         pending = target
         return true
     }

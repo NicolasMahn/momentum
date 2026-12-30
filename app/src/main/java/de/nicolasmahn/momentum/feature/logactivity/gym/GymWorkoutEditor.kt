@@ -19,11 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -52,13 +49,11 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonLabel
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumNumberCard
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
-import de.nicolasmahn.momentum.core.ui.ReportUnsavedWork
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.domain.AppState
-import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
-import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.WeightUnit
+import de.nicolasmahn.momentum.domain.activity.activityRules
 import de.nicolasmahn.momentum.domain.activity.applyingActivityEdits
 import de.nicolasmahn.momentum.domain.activity.routine.LoggedSet
 import de.nicolasmahn.momentum.domain.activity.routine.RepsASet
@@ -69,24 +64,17 @@ import de.nicolasmahn.momentum.feature.settings.NumberStepper
 import kotlinx.coroutines.delay
 
 /**
- * [activity]'s workout of [selectedDay], a day of its routine, on [dateKey]: one exercise at a time,
- * with the screen to itself, and behind it the list of all exercises.
- *
  * A new workout opens on its first exercise, a recorded one on the list. One tap records the
  * exercise as its table shows it and goes on to the next one not done, or to the list after the
  * last. Back leads from an exercise to the list, and from there it is the caller's: nothing is
- * left to finish, as every exercise done is stored. Numbers changed but not recorded stay while
- * the workout is open, and [onUnsavedChange] says whether there are any.
+ * left to finish, as every exercise done is stored. Numbers changed but not recorded stay in
+ * [workout] while it is open.
  */
 @Composable
 internal fun GymWorkoutEditor(
-    configuration: ActivityConfiguration,
-    activity: ListedActivity,
-    selectedDay: String,
-    dateKey: String,
+    workout: OpenWorkout,
     state: AppState,
     onStateChange: (AppState) -> Boolean,
-    onUnsavedChange: (Boolean) -> Unit,
     /** What the page on screen is called, for the header: the exercise, or the day over its list. */
     onTitleChange: (String) -> Unit,
     /** Another page shows, for whoever scrolls this one. */
@@ -94,18 +82,16 @@ internal fun GymWorkoutEditor(
     /** The field for how long it took, where Activity asks for it. It stands under the list. */
     durationField: (@Composable () -> Unit)? = null,
 ) {
-    val day = activity.day(selectedDay) ?: return
+    val configuration = state.activityRules
+    val activity = configuration.activity(workout.activity.id) ?: workout.activity
+    val day = activity.day(workout.day.id) ?: workout.day
+    val dateKey = workout.dateKey
     val focusManager = LocalFocusManager.current
     // As the workout opened: a set recorded meanwhile, or a plan changed elsewhere, moves nothing under the person's hands.
-    var exercises by remember(activity.id, day.id, dateKey) { mutableStateOf(state.sessionExercises(activity, day, dateKey)) }
-    var opened by remember(activity.id, day.id, dateKey) { mutableStateOf(createDraft(activity, day, exercises, state, dateKey)) }
-    // The sets of each exercise whose numbers were changed and not recorded yet.
-    var changed by rememberSaveable(activity.id, day.id, dateKey, stateSaver = ChangedSetsSaver) { mutableStateOf(emptyMap()) }
-    var place by rememberSaveable(activity.id, day.id, dateKey) {
-        mutableIntStateOf(if (state.sessionFor(activity, day, dateKey) == null && exercises.isNotEmpty()) 0 else TheList)
-    }
-    var editing by remember(place) { mutableStateOf<PlanPart?>(null) }
-    var error by remember(activity.id, day.id, dateKey) { mutableStateOf<Int?>(null) }
+    var exercises by remember(workout) { mutableStateOf(state.sessionExercises(activity, day, dateKey)) }
+    var opened by remember(workout) { mutableStateOf(createDraft(activity, day, exercises, state, dateKey)) }
+    val place = exercises.indexOfFirst { it.id == workout.exerciseId }
+    var error by remember(workout) { mutableStateOf<Int?>(null) }
     // The filled button stays under the thumb while the page changes, so the second tap of a double
     // tap would record an exercise nobody did. It rests for a moment after each use.
     var resting by remember { mutableStateOf(false) }
@@ -116,27 +102,25 @@ internal fun GymWorkoutEditor(
         }
     }
 
-    fun draftOf(id: String): ExerciseDraft = opened.getValue(id).let { asOpened -> changed[id]?.let { asOpened.copy(sets = it) } ?: asOpened }
+    fun draftOf(id: String): ExerciseDraft = opened.getValue(id).let { asOpened -> workout.changedSets[id]?.let { asOpened.copy(sets = it) } ?: asOpened }
 
     fun change(id: String, draft: ExerciseDraft) {
         error = null
-        changed = if (draft.sets == opened.getValue(id).sets) changed - id else changed + (id to draft.sets)
+        workout.change(id, draft.sets.takeUnless { it == opened.getValue(id).sets })
     }
 
-    fun goTo(next: Int) {
+    fun goTo(next: String?) {
         focusManager.clearFocus()
         error = null
-        place = next
+        workout.show(next)
         onPageChange()
     }
-
-    ReportUnsavedWork(changed.isNotEmpty(), onUnsavedChange)
 
     val exercise = exercises.getOrNull(place)
     val title = exercise?.label ?: day.label
     LaunchedEffect(title) { onTitleChange(title) }
 
-    BackHandler(enabled = exercise != null) { if (editing != null) editing = null else goTo(TheList) }
+    BackHandler(enabled = exercise != null) { if (workout.editing != null) workout.editing = null else goTo(null) }
 
     if (exercise == null) {
         WorkoutOverview(exercises, opened, configuration.weightUnit, durationField, onOpen = ::goTo)
@@ -164,9 +148,9 @@ internal fun GymWorkoutEditor(
         // Left out altogether, the exercise is still to do, and its wheels stay on none.
         if (done.isNotEmpty()) opened = opened + (exercise.id to ExerciseDraft.of(done, exercise.rows))
         else if (draft.recorded.isNotEmpty()) opened = opened + (exercise.id to draft.copy(recorded = emptyList()))
-        changed = changed - exercise.id
+        workout.finish(exercise.id)
         resting = true
-        goTo((place + 1..exercises.lastIndex).firstOrNull { opened.getValue(exercises[it].id).recorded.isEmpty() } ?: TheList)
+        goTo(exercises.drop(place + 1).firstOrNull { opened.getValue(it.id).recorded.isEmpty() }?.id)
     }
 
     /** Stores [numbers] as the plan's for this exercise, for every later workout, and shows them here. */
@@ -183,13 +167,15 @@ internal fun GymWorkoutEditor(
 
     fun closePlan() {
         focusManager.clearFocus()
-        editing = null
+        workout.editing = null
         resting = true
     }
 
     key(exercise.id) {
-        when (editing) {
-            PlanPart.Weight -> WeightEditor(
+        when (val edit = workout.editing) {
+            is ExerciseEdit.Weight -> WeightEditor(
+                edit = edit,
+                onChange = { workout.editing = it },
                 weightKg = draft.weightKg,
                 plan = plan,
                 unit = stringResource(configuration.weightUnit.symbol),
@@ -204,10 +190,17 @@ internal fun GymWorkoutEditor(
                     stored
                 },
             )
-            PlanPart.Reps -> RepsEditor(plan = requireNotNull(plan), testTag = "workout_${exercise.id}", onSave = { numbers -> savePlan(numbers).also { if (it) closePlan() } })
+            is ExerciseEdit.Reps -> RepsEditor(
+                edit = edit,
+                onChange = { workout.editing = it },
+                testTag = "workout_${exercise.id}",
+                onSave = { savePlan(requireNotNull(plan).copy(sets = edit.sets, reps = edit.reps)).also { if (it) closePlan() } },
+            )
             null -> ExercisePage(
                 exercise = exercise,
                 draft = draft,
+                column = workout.columns[exercise.id],
+                onColumnChange = { workout.selectColumn(exercise.id, it) },
                 last = remember(state.sessions, exercises, dateKey) { lastSets(state, exercises, dateKey) }.getValue(exercise.id),
                 increaseWeight = remember(state.sessions, exercises, dateKey) {
                     latestWorkoutSummaries(state.copy(sessions = state.sessions.filter { it.dateKey < dateKey }), exercises)
@@ -217,7 +210,7 @@ internal fun GymWorkoutEditor(
                 onChange = { change(exercise.id, it) },
                 onEdit = {
                     error = null
-                    editing = it
+                    workout.editing = it
                 },
                 onDone = ::record,
             )
@@ -228,39 +221,27 @@ internal fun GymWorkoutEditor(
 /** What the plan asks of the exercise, where the workout may change it: not of one removed from the plan or never in it. */
 private val SessionExercise.changeablePlan: RoutineExercise? get() = configured?.takeUnless { it.removed }
 
-/** The list's place, before the first exercise. */
-private const val TheList = -1
-
-private enum class PlanPart { Weight, Reps }
-
-/** Changed sets as text, so what a person dialled outlives the activity. */
-private val ChangedSetsSaver = listSaver<Map<String, List<SetDraft>>, String>(
-    save = { changed -> changed.flatMap { (id, sets) -> listOf(id, sets.joinToString(";") { "${it.weightKg ?: ""}|${it.reps}" }) } },
-    restore = { saved ->
-        saved.chunked(2).associate { (id, sets) ->
-            id to sets.split(";").map { set -> set.split("|").let { (weight, reps) -> SetDraft(weight.toDoubleOrNull(), reps.toDouble()) } }
-        }
-    },
-)
-
 /** One exercise: its table, what of the plan can be changed here, and the one button that records it. */
 @Composable
 private fun ExercisePage(
     exercise: SessionExercise,
     draft: ExerciseDraft,
+    column: Int?,
+    onColumnChange: (Int) -> Unit,
     last: List<LoggedSet>,
     increaseWeight: Boolean,
     unit: WeightUnit,
     @StringRes error: Int?,
     onChange: (ExerciseDraft) -> Unit,
-    onEdit: (PlanPart) -> Unit,
+    onEdit: (ExerciseEdit) -> Unit,
     onDone: (onWeightMissing: () -> Unit) -> Unit,
 ) {
     val locale = currentLocale()
     val symbol = stringResource(unit.symbol)
     val plan = exercise.changeablePlan
     // A weight never chosen is the one number that has to be, so it is the first asked for.
-    var open by remember { mutableIntStateOf(if (draft.lacksWeight(exercise.weighted)) WeightColumn else 0) }
+    val open = column?.takeIf { it in draft.sets.indices || it == WeightColumn && exercise.weighted }
+        ?: if (draft.lacksWeight(exercise.weighted)) WeightColumn else 0
 
     @Composable
     fun inUnit(kg: Double) = stringResource(R.string.activity_gym_weight, formatMetricNumber(kg, locale), symbol)
@@ -284,7 +265,10 @@ private fun ExercisePage(
                 text = ::number,
                 note = draft.weightKg?.let { kg -> lastKg?.takeIf { it != kg }?.let { formatSignedMetric(kg - it, locale) } },
                 testTag = "workout_${exercise.id}_weight",
-                onValue = { onChange(draft.withWeight(it)) },
+                onValue = {
+                    onColumnChange(WeightColumn)
+                    onChange(draft.withWeight(it))
+                },
                 hint = nextKg?.takeIf { next -> draft.weightKg.let { it == null || it < next } },
                 spokenHint = nextKg?.let { stringResource(R.string.activity_gym_increase_weight, inUnit(it)) },
             ),
@@ -305,12 +289,15 @@ private fun ExercisePage(
                         else -> null
                     },
                     testTag = "workout_${exercise.id}_reps_$index",
-                    onValue = { onChange(draft.withReps(index, it)) },
+                    onValue = {
+                        onColumnChange(index)
+                        onChange(draft.withReps(index, it))
+                    },
                     aimedFor = { plan != null && it >= plan.reps.first && it <= plan.reps.last },
                 )
             },
             open = open,
-            onOpen = { open = it },
+            onOpen = onColumnChange,
         )
 
         // One above the other where large text leaves no room for both.
@@ -324,18 +311,18 @@ private fun ExercisePage(
                     text = if (plan != null) stringResource(R.string.activity_gym_step, inUnit(stepKg)) else symbol,
                     spoken = stringResource(R.string.activity_gym_edit_weight),
                     testTag = "workout_${exercise.id}_edit_weight",
-                    onClick = { onEdit(PlanPart.Weight) },
+                    onClick = { onEdit(ExerciseEdit.Weight()) },
                 )
                 if (plan != null) EditButton(
                     text = repsText(plan.reps.asText(), one = false),
                     spoken = stringResource(R.string.activity_gym_edit_reps),
                     testTag = "workout_${exercise.id}_edit_reps",
-                    onClick = { onEdit(PlanPart.Reps) },
+                    onClick = { onEdit(ExerciseEdit.Reps(plan.sets, plan.reps)) },
                 )
             }
         }
 
-        FinishedButton("workout_exercise_done") { onDone { open = WeightColumn } }
+        FinishedButton("workout_exercise_done") { onDone { onColumnChange(WeightColumn) } }
         ReservedMessage(text = error?.let { stringResource(it) }, testTag = "workout_error")
     }
 }
@@ -365,12 +352,20 @@ private fun RowScope.EditButton(text: String, spoken: String, testTag: String, o
  * which is the plan's. [onSave] answers whether the plan took it.
  */
 @Composable
-private fun WeightEditor(weightKg: Double?, plan: RoutineExercise?, unit: String, testTag: String, onSave: (weightKg: Double?, stepKg: Double) -> Boolean) {
+private fun WeightEditor(
+    edit: ExerciseEdit.Weight,
+    onChange: (ExerciseEdit.Weight) -> Unit,
+    weightKg: Double?,
+    plan: RoutineExercise?,
+    unit: String,
+    testTag: String,
+    onSave: (weightKg: Double?, stepKg: Double) -> Boolean,
+) {
     val locale = currentLocale()
     val shownWeight = weightKg?.let { formatMetricNumber(it, locale) }.orEmpty()
     val shownStep = plan?.weight?.let { formatMetricNumber(it.stepKg, locale) }
-    var weight by rememberSaveable { mutableStateOf(shownWeight) }
-    var step by rememberSaveable { mutableStateOf(shownStep.orEmpty()) }
+    val weight = edit.weight ?: shownWeight
+    val step = edit.step ?: shownStep.orEmpty()
     var refused by remember { mutableStateOf(false) }
     // A number left as it was shown stays exactly that number, though the field shows it rounded.
     val typedWeight = if (weight == shownWeight) weightKg else parseMetricNumber(weight)
@@ -380,7 +375,7 @@ private fun WeightEditor(weightKg: Double?, plan: RoutineExercise?, unit: String
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         MomentumTextField(
             value = weight,
-            onValueChange = { weight = it },
+            onValueChange = { text -> onChange(edit.copy(weight = text.takeUnless { it == shownWeight })) },
             label = stringResource(R.string.activity_gym_weight_in, unit),
             error = if (weightRefused) stringResource(R.string.activity_gym_weight_invalid) else null,
             modifier = Modifier.fillMaxWidth(),
@@ -389,7 +384,7 @@ private fun WeightEditor(weightKg: Double?, plan: RoutineExercise?, unit: String
         )
         if (shownStep != null) MomentumTextField(
             value = step,
-            onValueChange = { step = it },
+            onValueChange = { text -> onChange(edit.copy(step = text.takeUnless { it == shownStep })) },
             label = stringResource(R.string.activity_gym_step_in, unit),
             error = if (typedStep == null) stringResource(R.string.activity_settings_step_invalid, unit) else null,
             modifier = Modifier.fillMaxWidth(),
@@ -403,20 +398,19 @@ private fun WeightEditor(weightKg: Double?, plan: RoutineExercise?, unit: String
 
 /** How many sets the plan asks for and the reps each aims for. [onSave] answers whether the plan took them. */
 @Composable
-private fun RepsEditor(plan: RoutineExercise, testTag: String, onSave: (RoutineExercise) -> Boolean) {
-    var sets by rememberSaveable { mutableIntStateOf(plan.sets) }
-    var from by rememberSaveable { mutableIntStateOf(plan.reps.first) }
-    var to by rememberSaveable { mutableIntStateOf(plan.reps.last) }
+private fun RepsEditor(edit: ExerciseEdit.Reps, onChange: (ExerciseEdit.Reps) -> Unit, testTag: String, onSave: () -> Boolean) {
+    val from = edit.reps.first
+    val to = edit.reps.last
     var refused by remember { mutableStateOf(false) }
 
     @Composable
     fun Stepper(@StringRes label: Int, value: Int, range: IntRange, tag: String, onChange: (Int) -> Unit) =
         NumberStepper(label = stringResource(label), value = value, range = range, valueText = value.toString(), testTag = "${testTag}_$tag", onChange = { onChange(it); true })
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Stepper(R.string.activity_settings_sets, sets, SetsAnExercise, "sets") { sets = it }
-        Stepper(R.string.activity_settings_reps_from, from, RepsASet.first..to, "reps_from") { from = it }
-        Stepper(R.string.activity_settings_reps_to, to, from..RepsASet.last, "reps_to") { to = it }
-        FinishedButton("workout_edit_done") { refused = !onSave(plan.copy(sets = sets, reps = from..to)) }
+        Stepper(R.string.activity_settings_sets, edit.sets, SetsAnExercise, "sets") { onChange(edit.copy(sets = it)) }
+        Stepper(R.string.activity_settings_reps_from, from, RepsASet.first..to, "reps_from") { onChange(edit.copy(reps = it..to)) }
+        Stepper(R.string.activity_settings_reps_to, to, from..RepsASet.last, "reps_to") { onChange(edit.copy(reps = from..it)) }
+        FinishedButton("workout_edit_done") { refused = !onSave() }
         ReservedMessage(text = if (refused) stringResource(R.string.activity_gym_save_failed) else null, testTag = "workout_error")
     }
 }
@@ -428,11 +422,11 @@ private fun WorkoutOverview(
     opened: Map<String, ExerciseDraft>,
     unit: WeightUnit,
     durationField: (@Composable () -> Unit)?,
-    onOpen: (Int) -> Unit,
+    onOpen: (String) -> Unit,
 ) {
     val colors = LocalViewColors.current
     Column(Modifier.fillMaxWidth().testTag("workout_overview"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        exercises.forEachIndexed { index, exercise ->
+        exercises.forEach { exercise ->
             val draft = opened.getValue(exercise.id)
             val plan = exercise.configured
             MomentumNumberCard(
@@ -442,7 +436,7 @@ private fun WorkoutOverview(
                     plan != null -> repsText(plan.reps.asText(), one = false)
                     else -> stringResource(R.string.activity_gym_exercise_not_in_plan)
                 },
-                onClick = { onOpen(index) },
+                onClick = { onOpen(exercise.id) },
                 testTag = "workout_open_${exercise.id}",
                 // One bar for each set, full once it is recorded.
                 picture = { size -> GoalBars(draft.sets.indices.map { if (it < draft.recorded.size) 1f else 0f }, colors, size) },

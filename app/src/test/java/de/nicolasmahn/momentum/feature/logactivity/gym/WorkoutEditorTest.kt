@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.BoulderingActivityId
+import de.nicolasmahn.momentum.domain.activity.GymActivityId
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.routine.ExerciseLog
 import de.nicolasmahn.momentum.domain.activity.routine.ExerciseWeight
@@ -31,7 +32,11 @@ import de.nicolasmahn.momentum.domain.activity.routine.RoutineExercise
 import de.nicolasmahn.momentum.domain.activity.routine.WorkoutSession
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.feature.logactivity.WorkoutState
+import de.nicolasmahn.momentum.feature.logactivity.rememberWorkoutState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,25 +60,23 @@ class WorkoutEditorTest {
     private var writes = 0
     private var stores = true
     private var title = ""
-    private var unsaved = false
+    private lateinit var workout: OpenWorkout
+    private val unsaved get() = workout.hasUnsavedExercise(requireNotNull(state.activity))
 
     private fun show(sessions: List<WorkoutSession> = emptyList(), exercises: List<RoutineExercise> = session.exercises) {
         val sport = bouldering.copy(routine = Routine(listOf(session.copy(exercises = exercises))))
         val rules = testActivityConfiguration()
         val configuration = rules.copy(activities = rules.activities.map { if (it.id == sport.id) sport else it })
         state = AppState(activity = configuration, sessions = sessions)
+        workout = state.openWorkout(sport, requireNotNull(sport.day(session.id)), Today)
         compose.setContent {
             WorkoutTrackerTheme {
                 // With the room the Activity screen leaves it.
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     GymWorkoutEditor(
-                        configuration = configuration,
-                        activity = sport,
-                        selectedDay = session.id,
-                        dateKey = Today,
+                        workout = workout,
                         state = state,
                         onStateChange = { if (stores && it != state) { state = it; writes += 1 }; stores },
-                        onUnsavedChange = { unsaved = it },
                         onTitleChange = { title = it },
                     )
                 }
@@ -118,6 +121,30 @@ class WorkoutEditorTest {
         id = "$dateKey-day_s", activityId = BoulderingActivityId, day = session.id, dateKey = dateKey, timestampMillis = 1L,
         exerciseLogs = listOf(ExerciseLog(exerciseId, exerciseId, sets.toList())),
     )
+
+    @Test
+    fun aPendingEditCannotReopenAClosedWorkout() {
+        val rules = testActivityConfiguration()
+        val gym = requireNotNull(rules.activity(GymActivityId))
+        val recovery = WorkoutRecovery(compose.activity)
+        state = AppState(activity = rules)
+        lateinit var workouts: WorkoutState
+        compose.setContent { workouts = rememberWorkoutState(state, recovery) }
+        compose.runOnIdle { workouts.open(state, gym, requireNotNull(gym.day("A")), Today, "") }
+        compose.waitForIdle()
+        assertNotNull(recovery.read(state))
+
+        // The last edit and closing the workout can reach the app before the next frame.
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle {
+            requireNotNull(workouts.current).durationText = "25"
+            workouts.close()
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        assertNull(recovery.read(state))
+    }
 
     /** What the table suggests is no record. One tap records an exercise as it shows and goes on, and ends on the list. */
     @Test

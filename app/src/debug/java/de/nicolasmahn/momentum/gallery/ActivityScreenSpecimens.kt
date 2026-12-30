@@ -37,6 +37,7 @@ import de.nicolasmahn.momentum.feature.logactivity.OtherActivityChoices
 import de.nicolasmahn.momentum.feature.logactivity.activitiesUnderOther
 import de.nicolasmahn.momentum.feature.logactivity.gym.GymPlanPicker
 import de.nicolasmahn.momentum.feature.logactivity.gym.GymWorkoutEditor
+import de.nicolasmahn.momentum.feature.logactivity.gym.openWorkout
 import de.nicolasmahn.momentum.feature.logactivity.tiles
 import de.nicolasmahn.momentum.reminder.MoReminderVoice
 import de.nicolasmahn.momentum.reminder.activityReminderSubject
@@ -137,13 +138,12 @@ private fun RoutineOnScreenSpecimen(initial: AppState, activityId: String) {
 private fun WeightlessEditorSpecimen() {
     var state by remember { mutableStateOf(boulderingRoutineState()) }
     GymWorkoutEditor(
-        configuration = state.activityRules,
-        activity = requireNotNull(state.activityRules.activity(BoulderingActivityId)),
-        selectedDay = "day_boulder",
-        dateKey = FixtureTodayKey,
+        workout = remember {
+            val activity = requireNotNull(state.activityRules.activity(BoulderingActivityId))
+            state.openWorkout(activity, requireNotNull(activity.day("day_boulder")), FixtureTodayKey)
+        },
         state = state,
         onStateChange = { state = it; true },
-        onUnsavedChange = {},
         onTitleChange = {},
     )
 }
@@ -210,13 +210,12 @@ private fun OtherOpenSpecimen(configuration: ActivityConfiguration) {
 private fun RecordedSessionEditorSpecimen() {
     var state by remember { mutableStateOf(recordedSessionState()) }
     GymWorkoutEditor(
-        configuration = state.activityRules,
-        activity = requireNotNull(state.activityRules.activity(GymActivityId)),
-        selectedDay = "A",
-        dateKey = FixtureTodayKey,
+        workout = remember {
+            val activity = requireNotNull(state.activityRules.activity(GymActivityId))
+            state.openWorkout(activity, requireNotNull(activity.day("A")), FixtureTodayKey)
+        },
         state = state,
         onStateChange = { state = it; true },
-        onUnsavedChange = {},
         onTitleChange = {},
     )
 }
