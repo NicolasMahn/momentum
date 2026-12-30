@@ -1,14 +1,21 @@
 package de.nicolasmahn.momentum.feature.mo
 
+import android.view.View
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import de.nicolasmahn.momentum.app.colorsDrawnIn
+import de.nicolasmahn.momentum.core.ui.theme.MoPropSilver
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.checklist.MoMotif
@@ -22,6 +29,9 @@ import de.nicolasmahn.momentum.domain.mo.MoState
 import de.nicolasmahn.momentum.domain.mo.MoStreak
 import de.nicolasmahn.momentum.domain.mo.MoViewKind
 import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.feature.mo.acts.MoActBook
+import de.nicolasmahn.momentum.feature.mo.acts.MoScene
+import de.nicolasmahn.momentum.feature.mo.acts.MoVariant
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -33,12 +43,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 /**
- * What Mo on Home does about a save, followed on a held clock. With animations on, a save is
- * taken in 450 ms after it arrives, the hop it starts is over within about a second, and he acts
- * it out for nine seconds from when it shows. Each test is one thing that happens in the middle
- * of that.
+ * Follow Mo on a held clock. Home opens on the first save's act. With animations on, he takes
+ * the save 450 ms later, when the hop or burst starts. The act has nine seconds from then, or
+ * from touchdown if he has to land before he can show it.
  */
 @RunWith(RobolectricTestRunner::class)
 class MoHeaderSaveTest {
@@ -52,7 +62,38 @@ class MoHeaderSaveTest {
     private lateinit var reaction: MoSaveReaction
 
     @Test
-    fun aSaveIsTakenAsItShowsAndIsActedOutForNineSeconds() {
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun thePillPackIsThereFromTheFirstFrameBackHome() {
+        val snail = MoScene(MoActBook.single { it.id == "idle_snail_crossing" }, MoVariant(0))
+        val supplements = MoNeed.Supplements.view.trackerRef
+        mood = mood.copy(trackerContent = mapOf(supplements to MoContentKey(MoViewKind.Checklist, MoMotif.Pills)))
+        pending = supplements
+        lateinit var screen: View
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            screen = LocalView.current
+            WorkoutTrackerTheme {
+                MoHeader(
+                    mood, moHeight = 300.dp, scene = snail, celebrate = pending, onCelebrated = { pending = null },
+                    // Keep the whole canvas inside the test window even at the top of his hop.
+                    modifier = Modifier.padding(top = 32.dp),
+                )
+            }
+        }
+
+        // The silver foil of the blister pack is absent from the snail scene.
+        fun hasPack() = MoPropSilver.toArgb() in compose.colorsDrawnIn(screen, "home_mo")
+        assertTrue("as Home appears", hasPack())
+        after(300)
+        assertTrue("before the hop", hasPack())
+        after(260)
+        assertTrue("during the hop", hasPack())
+        after(9_000)
+        assertEquals("back to his day", false, hasPack())
+    }
+
+    @Test
+    fun aSaveIsTakenAtTheHopAndLastsNineSecondsFromThere() {
         pending = weight
         start()
 
@@ -88,7 +129,7 @@ class MoHeaderSaveTest {
     }
 
     @Test
-    fun aHomeLeftBeforeTheSaveShowedPlaysItOnReturn() {
+    fun leavingBeforeTheHopKeepsTheSaveWaitingForTheNextVisit() {
         pending = weight
         start()
         after(200)
@@ -224,9 +265,9 @@ class MoHeaderSaveTest {
     fun aSaveTakenInWithAnimationsOffBringsHimToRestAtOnce() {
         var animated = true
         val reaction = driven { animated }
-        take { reaction.accept(MoSaveAct.Running, 0, burning) }
+        reaction.take(MoSaveAct.Running, burning)
         after(300)
-        take { reaction.accept(MoSaveAct.Weighing, 0, burning) }
+        reaction.take(MoSaveAct.Weighing, burning)
         after(120)
         assertTrue("in the air", reaction.hop.value > 0f)
         assertTrue("with the fire still out", reaction.burst.value < 1f)
@@ -234,7 +275,7 @@ class MoHeaderSaveTest {
         // Animations are switched off, and the next save arrives before he has landed.
         animated = false
         var height = reaction.hop.value
-        take { reaction.accept(MoSaveAct.Reading, 0, burning) }
+        reaction.take(MoSaveAct.Reading, burning)
         repeat(2) {
             assertTrue("he moved from $height to ${reaction.hop.value} with animations off", abs(reaction.hop.value) <= abs(height))
             height = reaction.hop.value
@@ -253,13 +294,13 @@ class MoHeaderSaveTest {
     fun theWayAHopLiftsHimOnlyChangesWhileHeIsOnTheFloor() {
         val reaction = driven { true }
         // A sore mouth does not brush: his day's act hops with him, as one picture.
-        take { reaction.accept(MoSaveAct.Brushing, 0, sore) }
+        reaction.take(MoSaveAct.Brushing, sore)
         after(120)
         assertEquals(false, reaction.hopsAlone)
         assertTrue(reaction.hop.value > 0f)
 
         // The next save he does act out, and that hop lifts him alone. He is still in the air.
-        take { reaction.accept(MoSaveAct.Weighing, 0, sore) }
+        reaction.take(MoSaveAct.Weighing, sore)
         var alone = reaction.hopsAlone
         var changes = 0
         var hopped = false
@@ -319,11 +360,11 @@ class MoHeaderSaveTest {
     @Test
     fun aWorkoutAfterAHopBurstsIntoFireAndBringsHimDown() {
         val reaction = driven { true }
-        take { reaction.accept(MoSaveAct.Weighing, 0, burning) }
+        reaction.take(MoSaveAct.Weighing, burning)
         after(120)
         assertTrue(reaction.hop.value > 0f)
 
-        take { reaction.accept(MoSaveAct.Running, 0, burning) }
+        reaction.take(MoSaveAct.Running, burning)
         after(300)
         assertTrue("the fire is out and about", reaction.burst.value > 0f && reaction.burst.value < 1f)
         after(4_000)
@@ -338,16 +379,16 @@ class MoHeaderSaveTest {
         val reaction = driven { true }
         // Three things were overdue. In his tantrum he acts nothing out: the workout sets him on
         // fire, and for the teeth he hops with his day around him.
-        take { reaction.accept(MoSaveAct.Running, 0, fuming) }
+        reaction.take(MoSaveAct.Running, fuming)
         after(200)
-        take { reaction.accept(MoSaveAct.Brushing, 0, fuming) }
+        reaction.take(MoSaveAct.Brushing, fuming)
         after(120)
         assertTrue("in the air", reaction.hop.value > 0f)
         assertEquals(false, reaction.hopsAlone)
 
         // The third save ends the tantrum and lifts him alone, so he touches down first. The
         // fire must not wait for that.
-        take { reaction.accept(MoSaveAct.Weighing, 0, burning) }
+        reaction.take(MoSaveAct.Weighing, burning)
         var height = reaction.hop.value
         var fire = reaction.burst.value
         var waiting = 0
@@ -377,8 +418,8 @@ class MoHeaderSaveTest {
     }
 
     /** With nothing on screen nothing asks for a frame, so a change has to be handed over. */
-    private fun take(change: () -> Unit) {
-        compose.runOnIdle(change)
+    private fun MoSaveReaction.take(activity: MoSaveAct, look: MoLook) {
+        compose.runOnIdle { accept(MoSavePlayed(activity, 0), look) }
         compose.waitForIdle()
     }
 

@@ -429,7 +429,7 @@ class MoSaveReactionWindowTest {
 
         fun save(activity: MoSaveAct, look: MoLook) {
             if (sinceTheSave >= TO_ANSWER * slowed) assertAnsweredTheLastSave()
-            reaction.accept(activity, 0, look)
+            reaction.accept(MoSavePlayed(activity, 0), look)
             workout = activity == MoSaveAct.Running
             // He is at the top already: that is where this save would take him.
             answered = !workout && reaction.hop.value >= HOP_TOP

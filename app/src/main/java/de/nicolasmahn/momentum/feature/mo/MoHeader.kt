@@ -72,17 +72,17 @@ internal fun MoHeader(
     val motion = platformAnimationsEnabled()
     // How he is without the save: what decides whether he acts it out.
     val plain = remember(mood, overdue, angry) { MoLook.of(mood, overdue = overdue, angry = angry) }
-    // A save is read after a wait, by which time he and the day may be newer ones.
+    // Keep one identity from the first frame through the hop so his act's clock never starts over.
+    val activity = celebrate?.let { mood.contentKey(it).figure.saveAct }
+    val save = remember(celebrate, activity, saveTurn) { activity?.let { MoSavePlayed(it, saveTurn) } }
     val current by rememberUpdatedState(plain)
-    val currentMood by rememberUpdatedState(mood)
-    val currentTurn by rememberUpdatedState(saveTurn)
     val celebrated by rememberUpdatedState(onCelebrated)
 
-    LaunchedEffect(celebrate) {
-        val need = celebrate ?: return@LaunchedEffect
-        // Home is still sliding in when he first appears; wait so the moment is actually seen.
+    LaunchedEffect(save) {
+        if (save == null) return@LaunchedEffect
+        // Wait for Home to come into view so the hop or burst is seen.
         if (motion) delay(ARRIVAL_MILLIS)
-        reaction.accept(currentMood.contentKey(need).figure.saveAct, currentTurn, current)
+        reaction.accept(save, current)
         // Taken the moment he reacts to it. What follows runs on without it, so that a Home left
         // in the middle of the hop does not find the same save waiting when it is returned to.
         celebrated()
@@ -100,8 +100,10 @@ internal fun MoHeader(
     LaunchedEffect(reaction.playing, plain) { reaction.keepWhile(plain) }
 
     val body = mood.state.bodyKind()
-    // The frame in which he stops acting it out already shows his day.
-    val moment = reaction.playing?.takeIf { plain.actsOut(it.activity) }
+    // Arrive already acting out the save. After the first hop starts, only the reaction knows
+    // when it is safe to change acts, since he may have to land first.
+    val showing = if (reaction.reactions == 0) save else reaction.playing
+    val moment = showing?.takeIf { plain.actsOut(it.activity) }
     val doingScene = remember(moment, body) { moment?.let { moDoingScene(it.activity, body, it.turn) } }
     val moDescription = mood.state.description().resolve()
 
@@ -115,8 +117,7 @@ internal fun MoHeader(
                     if (reaction.burst.value < 1f) drawFireBurst(reaction.burst.value)
                 }
                 Mo(
-                    // The activity is the one the save was accepted with, for choosing the act and
-                    // for drawing it: a task given another motif meanwhile changes neither.
+                    // Once the hop starts, a change to the task's motif leaves this act alone.
                     look = plain.copy(doing = moment?.activity, scene = doingScene ?: scene),
                     modifier = Modifier
                         .fillMaxHeight()

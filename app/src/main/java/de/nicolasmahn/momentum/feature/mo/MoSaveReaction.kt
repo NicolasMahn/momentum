@@ -39,7 +39,7 @@ internal class MoSavePlayed(val activity: MoSaveAct, val turn: Int)
  */
 @Stable
 internal class MoSaveReaction {
-    /** The save he is acting out, or null. */
+    /** The save whose nine seconds are running. Home can show the first act before the hop starts. */
     var playing: MoSavePlayed? by mutableStateOf(null)
         private set
 
@@ -78,13 +78,12 @@ internal class MoSaveReaction {
     private var moved = 0
 
     /**
-     * A save has arrived. Whether he acts it out is decided here, once, by how he [look]s now. A
-     * save he does not act out is not kept for later, and leaves alone whatever is playing, be that
-     * his day or an earlier save. He is moved by it all the same, see [drive].
+     * Takes the save when its hop or burst is due. Home may already be showing this act as it
+     * comes into view. If he cannot act it out now, he keeps his day or an earlier save and
+     * only the motion runs (see [drive]).
      */
-    fun accept(activity: MoSaveAct, turn: Int, look: MoLook) {
-        if (look.actsOut(activity)) {
-            val save = MoSavePlayed(activity, turn)
+    fun accept(save: MoSavePlayed, look: MoLook) {
+        if (look.actsOut(save.activity)) {
             // Lifted alone or standing, the floor is where it belongs, and standing is also where
             // his lift may change. So what he plays and how he is lifted change in one step.
             if (hopsAlone || hop.value == 0f) {
@@ -95,7 +94,7 @@ internal class MoSaveReaction {
                 coming = save
             }
         }
-        bursting = activity == MoSaveAct.Running
+        bursting = save.activity == MoSaveAct.Running
         reactions++
     }
 
