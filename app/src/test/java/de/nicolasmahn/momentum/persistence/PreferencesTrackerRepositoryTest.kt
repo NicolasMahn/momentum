@@ -11,6 +11,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import de.nicolasmahn.momentum.persistence.rows.MemoryRowStore
+import de.nicolasmahn.momentum.persistence.rows.TrackerRows
 
 class PreferencesTrackerRepositoryTest {
     @Test fun aNewInstallationSeedsOnlyActivityOnceInTheChosenLanguage() {
@@ -35,14 +36,29 @@ class PreferencesTrackerRepositoryTest {
 
             val fromRows = CurrentTrackerStore()
             assertTrue(trackerRepository(fromRows).save(AppState(activity = activityNamed(stored))))
-            val repository = trackerRepository(fromRows)
-            val shown = repository.loadIfReadable()!!
-            assertEquals(activityNamed(read), shown.activity)
-            // A screen saves from what it was shown.
-            assertTrue(repository.save(shown.copy(measurementLogs = listOf(MeasurementLog("sensor", "2026-12-30", 1L, 5.0))), base = shown))
-            assertTrue(fromRows.rows.rows().any { "\"label\":\"$read\"" in it.body })
-            assertEquals(1, repository.loadIfReadable()!!.measurementLogs.size)
+            assertEquals(activityNamed(read), trackerRepository(fromRows).loadIfReadable()!!.activity)
         }
+    }
+
+    @Test fun readingTheFormerWordNeverPutsOldSportSettingsOverNewerOnes() {
+        val store = CurrentTrackerStore()
+        val old = testActivityConfiguration().copy(label = "Activity")
+        assertTrue(trackerRepository(store).save(AppState(activity = old)))
+        val screen = trackerRepository(store)
+        val shown = screen.loadIfReadable()!!
+        val newer = old.copy(label = "Sport", activities = old.activities.dropLast(1))
+        // Settings changed elsewhere, in a copy of the app that still writes the former word.
+        assertTrue(store.rows.commit(TrackerRows.changes(store.rows.rows(), AppState(activity = newer.copy(label = "Activity")))))
+
+        val log = MeasurementLog("sensor", "2026-12-30", 1L, 5.0)
+        assertTrue(screen.save(shown.copy(measurementLogs = listOf(log)), base = shown))
+        val after = screen.loadIfReadable()!!
+        assertEquals(newer, after.activity)
+        assertEquals(listOf(log), after.measurementLogs)
+
+        // A change to the view itself still saves, and stores the current word with it.
+        assertTrue(screen.save(after.copy(activity = old.copy(label = "Sport")), base = after))
+        assertTrue(store.rows.rows().single { it.kind == "activity" }.body.contains("\"label\":\"Sport\""))
     }
 
     @Test fun currentSiblingSettingsCanPrecedeTrackerInitialization() {

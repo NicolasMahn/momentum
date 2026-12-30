@@ -191,7 +191,7 @@
     <string name="statistics_export_term_kept">- **Geschafft:** Der Tag hat den Plan der Ansicht erfüllt.</string>
     <string name="statistics_export_term_missed">- **Verpasst:** Der Tag hat den Plan nicht erfüllt, und nichts hat ihn entschuldigt.</string>
     <string name="statistics_export_term_excused">- **Entschuldigt:** krank, oder im Urlaub an einem Tag, an dem der Bereich nichts verlangt.</string>
-    <string name="statistics_export_term_rest">- **Ruhetag:** ein Tag ohne Training, den das Wochenziel von Sport erlaubt. Kein Versäumnis.</string>
+    <string name="statistics_export_term_rest">- **Ruhetag:** ein Tag ohne Training, den dein Wochenziel für Sport zulässt. Kein Versäumnis.</string>
     <string name="statistics_export_term_free">- **Freier Tag:** ein Tag, den ein Wochenziel freilässt. Kein Versäumnis.</string>
     <string name="statistics_export_term_protected">- **Geschützt:** ein verpasster Tag, dessen Streak ein Token (eine Ansicht) oder ein Freeze (alle Ansichten) gerettet hat. Der Eintrag bleibt verpasst.</string>
     <string name="statistics_export_about">- Erfasst über: %s.</string>
