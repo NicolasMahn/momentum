@@ -742,9 +742,9 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
                         testTag = "${tag}_sets",
                         onChange = { draft.setSets(exercise.id, it) },
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExerciseNumberField(activity, exercise, ExerciseNumber.RepsFrom, exercise.reps.first.toString(), stringResource(R.string.activity_settings_reps_from), draft, tag, Modifier.weight(1f))
-                        ExerciseNumberField(activity, exercise, ExerciseNumber.RepsTo, exercise.reps.last.toString(), stringResource(R.string.activity_settings_reps_to), draft, tag, Modifier.weight(1f))
+                    ExerciseNumberFields { field ->
+                        ExerciseNumberField(activity, exercise, ExerciseNumber.RepsFrom, exercise.reps.first.toString(), stringResource(R.string.activity_settings_reps_from), draft, tag, field)
+                        ExerciseNumberField(activity, exercise, ExerciseNumber.RepsTo, exercise.reps.last.toString(), stringResource(R.string.activity_settings_reps_to), draft, tag, field)
                     }
                     val weight = exercise.weight
                     MomentumCheckboxRow(
@@ -754,24 +754,18 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
                     ) {
                         Text(text = stringResource(R.string.activity_settings_with_weight), style = MaterialTheme.typography.bodyLarge)
                     }
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        FlowRow(
-                            maxItemsInEachRow = if (maxWidth < 310.dp * LocalDensity.current.fontScale) 1 else 2,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            if (weight != null) {
-                                ExerciseNumberField(
-                                    activity, exercise, ExerciseNumber.StartWeight,
-                                    weight.startKg?.let { formatMetricNumber(it, locale) }.orEmpty(),
-                                    stringResource(R.string.activity_settings_start_weight), draft, tag, Modifier.weight(1f), suffix = kg,
-                                )
-                            }
+                    ExerciseNumberFields { field ->
+                        if (weight != null) {
                             ExerciseNumberField(
-                                activity, exercise, ExerciseNumber.StartReps, exercise.startReps.toString(),
-                                stringResource(R.string.activity_settings_start_reps), draft, tag, Modifier.weight(1f),
+                                activity, exercise, ExerciseNumber.StartWeight,
+                                weight.startKg?.let { formatMetricNumber(it, locale) }.orEmpty(),
+                                stringResource(R.string.activity_settings_start_weight), draft, tag, field, suffix = kg,
                             )
                         }
+                        ExerciseNumberField(
+                            activity, exercise, ExerciseNumber.StartReps, exercise.startReps.toString(),
+                            stringResource(R.string.activity_settings_start_reps), draft, tag, field,
+                        )
                     }
                 }
             }
@@ -779,10 +773,22 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
     }
 }
 
+/** Two of an exercise's numbers side by side, or one above the other where their labels would not fit. Each takes the modifier it is given. */
+@Composable
+private fun ExerciseNumberFields(fields: @Composable (Modifier) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 310.dp * LocalDensity.current.fontScale) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { fields(Modifier.fillMaxWidth()) }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { fields(Modifier.weight(1f)) }
+        }
+    }
+}
+
 /** What an exercise asks, in one line: its sets and its rep range. */
 @Composable
 private fun exerciseSummary(exercise: RoutineExercise): String {
-    return if (LocalWindowInfo.current.containerDpSize.width < 300.dp * LocalDensity.current.fontScale) {
+    return if (LocalWindowInfo.current.containerDpSize.width < 380.dp * LocalDensity.current.fontScale) {
         stringResource(R.string.activity_settings_short_target, exercise.sets, exercise.reps.first, exercise.reps.last)
     } else {
         pluralStringResource(R.plurals.activity_gym_exercise_target, exercise.sets, exercise.sets, exercise.reps.first, exercise.reps.last)

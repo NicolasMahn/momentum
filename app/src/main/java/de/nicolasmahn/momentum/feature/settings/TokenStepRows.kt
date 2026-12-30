@@ -16,11 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.nicolasmahn.momentum.R
@@ -29,6 +26,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonDefaults
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
+import de.nicolasmahn.momentum.core.ui.widestTextWidth
 
 /**
  * One step a week earns tokens by, as [TokenStepRows] lays it out: [lead], when the step is
@@ -106,13 +104,6 @@ internal fun TokenStepRows(
             }
         }
     }
-}
-
-/** The widest of [texts] set in [style], for a lead column of plain words. */
-@Composable
-internal fun widestTextWidth(texts: List<String>, style: TextStyle): Dp {
-    val measurer = rememberTextMeasurer()
-    return with(LocalDensity.current) { texts.maxOf { measurer.measure(it, style).size.width }.toDp() }
 }
 
 /** How wide a row's controls are: the stepper with the widest value it can show, [mostTokens], the gap, and the remove. */

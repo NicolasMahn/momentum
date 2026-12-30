@@ -130,8 +130,8 @@ Mo's game has its own objects. They keep one name in every language, like a bran
 | routine day | Tag | A day of a routine with its exercises, a row on its sport's page and a page of its own: "Tag A", "Tag hinzufügen", "Tag A entfernen", "Eine Routine behält mindestens einen Tag."; the screen's picker and a session say "Gym · Tag A" with the sport's name, and the reminder says the one next in turn: "Tag B ist als Nächstes dran." |
 | exercise | Übung | One exercise of a routine day: "Übung hinzufügen", "Ein Tag behält mindestens eine Übung." An exercise may have no weight, "Mit Gewicht" ("With weight") unchecked in its fold; then it has no kg fields and its sets are reps alone. |
 | target (of an exercise) | Vorgabe | The fold under an exercise that holds its sets, reps and weight, its row reading "Vorgabe" and then the numbers. Never "Plan". |
-| reps | Wdh. | Wiederholungen, shortened wherever a field or a fold holds them: "8–10 Wdh.", "Wdh. von", "Wdh. bis", "Start-Wdh.", and on the button that edits them in a workout. |
-| starting set (of an exercise) | Startgewicht, Start-Wdh. | The weight and reps a session starts with until a set has been recorded, suggested on its wheels. For a weighted exercise, leaving Startgewicht empty leaves the kg wheel on "–", which asks for the weight before the exercise is recorded. Entering 0 kg means bodyweight. |
+| reps | Wiederholungen | Always written out, never "Wdh."; where the word does not fit it is left out, "3 × 8–10". "8–10 Wiederholungen", "Wiederholungen von", "Wiederholungen bis", "Startwiederholungen", and on the button that edits them in a workout. |
+| starting set (of an exercise) | Startgewicht, Startwiederholungen | The weight and reps a session starts with until a set has been recorded, suggested on its wheels. For a weighted exercise, leaving Startgewicht empty leaves the kg wheel on "–", which asks for the weight before the exercise is recorded. Entering 0 kg means bodyweight. |
 | step (of an exercise's weight) | Schrittweite | How far apart the numbers on the kg wheel are, "± 2,5 kg" on the button that changes it, set in the workout; a new exercise's is 2.5 kg. |
 
 ## Substances

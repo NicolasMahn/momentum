@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,13 +24,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumNumberCard
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
+import de.nicolasmahn.momentum.core.ui.widestTextWidth
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.WeightUnit
@@ -300,21 +302,24 @@ private fun ExercisePage(
             onOpen = onColumnChange,
         )
 
-        // One above the other where large text leaves no room for both.
+        val stepText = if (plan != null) stringResource(R.string.activity_gym_step, inUnit(stepKg)) else symbol
+        val planReps = plan?.let { repsText(it.reps.asText(), one = false) }
+        val widestButton = widestTextWidth(listOfNotNull(stepText, planReps), MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) + EditButtonChrome
+        // One above the other where the words leave no room for both.
         BoxWithConstraints {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                maxItemsInEachRow = if (maxWidth < 280.dp * LocalDensity.current.fontScale) 1 else 2,
+                maxItemsInEachRow = if (maxWidth < widestButton * 2 + 8.dp) 1 else 2,
             ) {
                 if (exercise.weighted) EditButton(
-                    text = if (plan != null) stringResource(R.string.activity_gym_step, inUnit(stepKg)) else symbol,
+                    text = stepText,
                     spoken = stringResource(R.string.activity_gym_edit_weight),
                     testTag = "workout_${exercise.id}_edit_weight",
                     onClick = { onEdit(ExerciseEdit.Weight()) },
                 )
-                if (plan != null) EditButton(
-                    text = repsText(plan.reps.asText(), one = false),
+                if (plan != null && planReps != null) EditButton(
+                    text = planReps,
                     spoken = stringResource(R.string.activity_gym_edit_reps),
                     testTag = "workout_${exercise.id}_edit_reps",
                     onClick = { onEdit(ExerciseEdit.Reps(plan.sets, plan.reps)) },
@@ -330,6 +335,9 @@ private fun ExercisePage(
 @Composable
 private fun FinishedButton(testTag: String, onClick: () -> Unit) =
     MomentumButton(text = stringResource(R.string.activity_gym_finished), onClick = onClick, modifier = Modifier.fillMaxWidth(), testTag = testTag)
+
+/** What an [EditButton] holds beside its words: the padding at both ends, the gap and the pencil. */
+private val EditButtonChrome = 24.dp * 2 + 8.dp + 18.dp
 
 /** What the plan says now, on the button that changes it. */
 @Composable
