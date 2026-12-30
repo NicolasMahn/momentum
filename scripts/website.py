@@ -15,6 +15,8 @@ reviewers are sent to: the video the foreground-service declaration in the Play 
 
     scripts/website.py build <directory>    write the site into a directory, to look at it
     scripts/website.py publish              build it and put it on the web server
+    scripts/website.py icons                draw the icon's pixel files again, after Mo's icon changed
+                                            (needs Pillow)
 
 `publish` makes the texts public. It refuses while one still holds a blank such as
 `<postal code>`; `--unfinished` publishes the finished texts and leaves the others out.
@@ -64,6 +66,10 @@ JOIN_LINK = "https://accounts.google.com/ServiceLogin?passive=true&continue=" + 
 # page. They are under his own license; see NOTICE. `scripts/website_film.py` makes film and still.
 MO = HOME / "mo"
 MO_SIZE = (800, 936)
+# The icon in pixels, beside `icon.svg`: Safari before 26 shows no SVG icon, an iPhone's home screen
+# takes only a PNG, and much that is not a browser asks for /favicon.ico without reading a page.
+FAVICON = MO / "favicon.ico"
+TOUCH_ICON = MO / "apple-touch-icon.png"
 # Pictures of the app's screens, one file per language.
 SCREENS = HOME / "app"
 
@@ -106,6 +112,36 @@ def icon_svg():
         f'<rect x="18" y="18" width="72" height="72" rx="16" fill="{app_colors()["mo_icon_background"]}"/>'
         f"{mo_figure()}</svg>"
     )
+
+
+def icon_links(root):
+    """What a page's head says about the icon. [root] is the way from the page to the site's top."""
+    # Without its size, Chrome would take the .ico over the sharper SVG.
+    return (
+        f'<link rel="icon" href="{root}{FAVICON.name}" sizes="32x32">\n'
+        f'<link rel="icon" href="{root}icon.svg" type="image/svg+xml">\n'
+        f'<link rel="apple-touch-icon" href="{root}{TOUCH_ICON.name}">'
+    )
+
+
+def draw_icons():
+    """Draws the icon's pixel files from the picture `icon_svg` shows, cut the same way."""
+    from PIL import Image, ImageDraw
+
+    with Image.open(RESOURCES / "drawable-nodpi/mo_icon.webp") as picture:
+        mo = picture.convert("RGBA")
+    unit = mo.width / 108
+    square = Image.new("RGBA", mo.size, app_colors()["mo_icon_background"])
+    square.alpha_composite(mo)
+    square = square.crop([round(edge * unit) for edge in (18, 18, 90, 90)])
+
+    # An iPhone rounds the corners itself and turns see-through ones black.
+    square.convert("RGB").resize((180, 180), Image.Resampling.LANCZOS).save(TOUCH_ICON, optimize=True)
+
+    corners = Image.new("L", square.size)
+    ImageDraw.Draw(corners).rounded_rectangle((0, 0, square.width - 1, square.height - 1), 16 * unit, fill=255)
+    square.putalpha(corners)
+    square.save(FAVICON, sizes=[(16, 16), (32, 32), (48, 48)])
 
 
 def style():
@@ -206,7 +242,7 @@ def page(text, language, texts):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
-<link rel="icon" href="{link(here, "")}icon.svg">
+{icon_links(link(here, ""))}
 <style>
 {style()}
 </style>
@@ -237,6 +273,7 @@ def home(language, texts):
         "address": SITE_URL + here,
         "card": f"{SITE_URL}home/card-{language}.jpg",
         "root": posixpath.relpath("/", "/" + here) + "/",
+        "icons": icon_links(posixpath.relpath("/", "/" + here) + "/"),
         "film_width": MO_SIZE[0],
         "film_height": MO_SIZE[1],
         "button": inline(way["button"]),
@@ -298,7 +335,11 @@ def build_home(directory, texts):
     colors += f'  --tick: url("data:image/svg+xml,{urllib.parse.quote(tick)}");\n'
     css = (HOME / "page.css").read_text(encoding="utf-8")
     (parts / "page.css").write_text(f":root {{\n{colors}}}\n{css}", encoding="utf-8")
-    for file in (*HOME.glob("*.js"), *MO.iterdir(), *SCREENS.glob("*.webp")):
+    icons = (FAVICON, TOUCH_ICON)
+    for file in icons:
+        shutil.copyfile(file, directory / file.name)
+    pictures = [file for file in MO.iterdir() if file not in icons]
+    for file in (*HOME.glob("*.js"), *pictures, *SCREENS.glob("*.webp")):
         shutil.copyfile(file, parts / file.name)
     for font in ("nunito_medium.ttf", "nunito_extrabold.ttf"):
         shutil.copyfile(RESOURCES / "font" / font, parts / font)
@@ -362,9 +403,12 @@ def main():
     commands.add_parser("publish", help="put the site on the web server").add_argument(
         "--unfinished", action="store_true", help="publish the finished texts and leave out those with a blank"
     )
+    commands.add_parser("icons", help="draw the icon's pixel files again")
     arguments = parser.parse_args()
     if arguments.command == "build":
         build(arguments.directory)
+    elif arguments.command == "icons":
+        draw_icons()
     else:
         publish(arguments.unfinished)
 

@@ -56,7 +56,7 @@ class WebsiteTest(unittest.TestCase):
         self.assertIn('<a href="../" lang="de" hreflang="de">Momentum</a>', imprint)
         self.assertIn('<a href="../datenschutz/" lang="de" hreflang="de">Datenschutzerklärung für Momentum</a>', imprint)
         self.assertIn('<a href="../../legal-notice/" lang="en" hreflang="en">English</a>', imprint)
-        self.assertIn('<link rel="icon" href="../../icon.svg">', imprint)
+        self.assertIn('<link rel="icon" href="../../icon.svg"', imprint)
         # Every block of the source reaches the page: nothing the app shows is missing here.
         for (text, language), page in built.items():
             source = website.source(text, language)
@@ -141,6 +141,19 @@ class WebsiteTest(unittest.TestCase):
 
             self.assertFalse((Path(directory) / "legal-notice").exists())
             self.assertNotIn("legal-notice", (Path(directory) / "index.html").read_text(encoding="utf-8"))
+
+    def test_every_page_names_icons_that_are_built(self):
+        with tempfile.TemporaryDirectory() as directory:
+            website.build(directory)
+            # Asked for at the top of the site, without a page naming it.
+            self.assertTrue((Path(directory) / "favicon.ico").is_file())
+            pages = list(Path(directory).rglob("*.html"))
+            self.assertEqual(6, len(pages))
+            for page in pages:
+                icons = re.findall(r'<link rel="(?:icon|apple-touch-icon)" href="(.+?)"', page.read_text(encoding="utf-8"))
+                self.assertEqual(["favicon.ico", "icon.svg", "apple-touch-icon.png"], [Path(icon).name for icon in icons])
+                for icon in icons:
+                    self.assertTrue((page.parent / icon).is_file(), f"{page}: {icon}")
 
     def test_the_icon_holds_the_picture_of_the_launcher_icon(self):
         icon = ElementTree.fromstring(website.icon_svg())
