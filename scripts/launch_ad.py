@@ -227,6 +227,10 @@ def home_time(c, t, w, h, sky, art):
             c.drawColor(rgba(GROUND, fade))
     else:
         c.clear(rgba(GROUND))
+    signature(c, art, air, w, h)
+
+
+def signature(c, art, air, w, h):
     trail(c, air, w, h)
     hero(c, art, air, w, h)
     vertical = w < h

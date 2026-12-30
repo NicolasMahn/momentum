@@ -204,15 +204,16 @@ def lock_screen(c, day, swipe, arrival, cool):
     reminder(c, swipe, arrival)
 
 
-def launcher(c, art, day, *, touch_time=None):
+def launcher(c, art, day, *, touch_time=None, widget=True, drag=None):
     """The widget stays still until a new day. Mo moves once the app is open."""
     cool = {"Monday": 0.06, "Tuesday": 0.32, "Wednesday": 0.6, "Thursday": 0.81, "Friday": 1.0}.get(day, 0)
     wallpaper(c, cool)
     status(c)
     line(c, REMINDER if day == "Monday" else WAITING, 180, 90, 51, 1, tracking=-0.04)
     line(c, day, 180, 122, 21, 1, weight="semibold")
-    blit(c, picture(art, f"walk/widget/{day.lower()}.png"), 88, 147, 184, 212)
-    if touch_time is not None:
+    if widget and drag is None:
+        blit(c, picture(art, f"walk/widget/{day.lower()}.png"), 88, 147, 184, 212)
+    if widget and touch_time is not None:
         touch(c, touch_time, 209, 287)
     c.drawRect(
         skia.Rect.MakeLTRB(0, 360, 360, 580),
@@ -223,6 +224,10 @@ def launcher(c, art, day, *, touch_time=None):
         c.save()
         c.translate(x, 417)
         fill = ((79, 131, 215), (50, 123, 123), GROUND, (117, 92, 163))[i]
+        if i == 2 and not widget and touch_time is not None:
+            pulse = smooth(touch_time, -1.04, -0.34) * (1 - smooth(touch_time, 0, 0.38))
+            glow(c, 0, 0, 58, 58, HONEY, 0.74 * pulse)
+            c.drawCircle(0, 0, 27, stroke(HONEY, 1.5, 0.83 * pulse))
         c.drawCircle(0, 0, 24.7, paint(fill))
         if i == 0:
             box(c, -13.6, -9.6, 27.2, 19.2, 3.2, stroke(PAPER, 2.15))
@@ -245,6 +250,21 @@ def launcher(c, art, day, *, touch_time=None):
         line(c, name, 0, 41.5, 12, 0.4, ink=INK)
         line(c, name, 0, 41, 12, 1)
         c.restore()
+    if not widget and touch_time is not None:
+        touch(c, touch_time, 221, 417)
+    if widget and drag is not None:
+        # A finger brings the actual widget up onto the wallpaper and lets go.
+        moving = 1 - smooth(drag, 0.03, 0.87)
+        press = 1 - smooth(drag, 0.81, 1.08)
+        x, y = 180 + moving * 32, 253 + moving * 219
+        if press > 0:
+            box(c, 86, 145, 188, 216, 26, stroke(PAPER, 1.2, 0.55 * press))
+            glow(c, x, y + 9, 170, 192, NIGHT, 0.52 * press, add=False)
+        scale = 1 + 0.075 * press
+        blit(
+            c, picture(art, f"walk/widget/{day.lower()}.png"), x - 92 * scale, y - 106 * scale, 184 * scale, 212 * scale
+        )
+        touch(c, drag + 0.15, x + 47, y + 63, pressed=1.05)
 
 
 @lru_cache(maxsize=1)
@@ -256,7 +276,7 @@ def taps(art):
 
 def app(c, art, sequence, frame):
     c.drawRect(skia.Rect.MakeWH(WIDTH, HEIGHT), paint(GROUND))
-    time = REMINDER if sequence == "intro" else WAITING if sequence == "cold" and frame < 49 else BACK_HOME
+    time = REMINDER if sequence in ("intro", "setup") else WAITING if sequence == "cold" and frame < 49 else BACK_HOME
     status(c, time)
     top = 28
     blit(c, load_image(art / "walk", sequence, frame), 0, top, WIDTH, 760)

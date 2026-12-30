@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -47,10 +48,13 @@ import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.DayRecord
 import de.nicolasmahn.momentum.domain.checklist.ViewHue
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
+import de.nicolasmahn.momentum.domain.checklist.addChecklist
+import de.nicolasmahn.momentum.domain.checklist.applyingEdits
 import de.nicolasmahn.momentum.domain.checklist.progressOf
 import de.nicolasmahn.momentum.domain.checklist.recordOn
 import de.nicolasmahn.momentum.domain.checklist.rulesOn
 import de.nicolasmahn.momentum.domain.checklist.setDayRecord
+import de.nicolasmahn.momentum.domain.checklist.starterChecklist
 import de.nicolasmahn.momentum.domain.checklist.ticks
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.mo.MoState
@@ -66,6 +70,8 @@ import de.nicolasmahn.momentum.feature.mo.drawStreakCoin
 import de.nicolasmahn.momentum.feature.mo.moPicture
 import de.nicolasmahn.momentum.feature.mo.renderMoBitmap
 import de.nicolasmahn.momentum.feature.mo.renderMoIcon
+import de.nicolasmahn.momentum.feature.settings.ChecklistSetup
+import de.nicolasmahn.momentum.feature.settings.SetupReminders
 import de.nicolasmahn.momentum.feature.tracker.ChecklistTrackerModule
 import java.io.File
 import java.time.LocalDate
@@ -81,7 +87,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Film the checklist, its save reaction and the widget in one fictional week for scripts/launch_ad.py. */
+/** Film the walk, the dashboard and the widget for the launch ads. Each take uses one fictional history. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-rGB-w1320dp-h2760dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -99,12 +105,14 @@ class WalkAdTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val dir = File(requireNotNull(System.getProperty("mo.acts.out")), "walk")
-    private val today = LocalDate.of(2026, 11, 6)
+    private val out = File(requireNotNull(System.getProperty("mo.acts.out")))
+    private lateinit var dir: File
+    private val monday = LocalDate.of(2026, 11, 2)
+    private var today = monday.plusDays(4)
     private val reminderAt = LocalTime.of(18, 45)
     private val daysOff = HolidaySchedule()
     private val visibility = FeatureVisibilitySettings(disabledFeatures = setOf(DashboardFeature.Activity, DashboardFeature.Substances))
-    private val checklist = ChecklistConfiguration(
+    private var checklist = ChecklistConfiguration(
         id = "chk_walk",
         label = "Walk after dinner",
         icon = ViewIcon.Walk,
@@ -134,7 +142,7 @@ class WalkAdTest {
         ReminderSettings(),
         day.atTime(
             when {
-                day == today.minusDays(4) -> reminderAt
+                day == monday -> reminderAt
                 day == today && state.recordOn(checklist.id, day.toString()).ticks.isNotEmpty() -> reminderAt.plusMinutes(65)
                 else -> reminderAt.plusMinutes(45)
             },
@@ -172,14 +180,16 @@ class WalkAdTest {
     }
 
     @Test
-    fun walk() {
-        val before = history()
-        val days = (6L downTo 0).map { today.minusDays(it) }
-        val ledger = days.map { day ->
-            widget(before, day, day.dayOfWeek.name.lowercase())
-            "$day " + moMood(before, visibility, day).state
-        }
-        File(dir, "days.txt").writeText(ledger.joinToString("\n") + "\n")
+    fun walk() = shoot(File(out, "walk"), history())
+
+    @Test
+    fun firstWalk() {
+        checklist = AppState().starterChecklist("Evening walk", monday).copy(icon = ViewIcon.Walk, hue = ViewHue.Teal)
+        shoot(File(out, "first/walk"), null)
+    }
+
+    private fun shoot(directory: File, history: AppState?) {
+        dir = directory.apply { mkdirs() }
         val app = RuntimeEnvironment.getApplication()
         val config = Configuration(app.resources.configuration).apply {
             setLocale(Locale.UK)
@@ -254,10 +264,74 @@ class WalkAdTest {
         val oldScale = ValueAnimator.getDurationScale()
         animators.invoke(null, 1f)
         try {
+            val before = history ?: run {
+                var created: AppState? = null
+                var closed = false
+                show {
+                    ChecklistSetup(
+                        starter = { checklist },
+                        today = monday,
+                        reminders = SetupReminders(false, Bedtime(LocalTime.of(7, 0), null), daysOff) { _, _, _, _, _ -> },
+                        mood = null,
+                        progress = { AppState().progressOf(it, monday.toString(), daysOff) },
+                        onCreate = { starter, edits ->
+                            created = AppState().addChecklist(starter).applyingEdits(starter.id, edits, monday)
+                            true
+                        },
+                        onClose = { closed = it == checklist.id },
+                        leaveRequested = false,
+                        onLeaveAnswered = {},
+                        onUnsavedWorkChange = {},
+                        // The illustrated keyboard takes the lower part of the screen in this close-up.
+                        modifier = Modifier.padding(bottom = 372.dp),
+                    )
+                }
+                val task = "Walk after dinner"
+                val field = "checklist_setup_item_0_0"
+                val create = "checklist_setup_create"
+                val strokes = listOf(10, 12, 14, 16, 19, 21, 23, 24, 26, 28, 31, 33, 35, 37, 38, 40, 42)
+                check(strokes.size == task.length)
+                // Light the same keys in the illustrated keyboard that actually changed the field.
+                File(dir, "typing.csv").printWriter().use { keys ->
+                    keys.println("frame,key")
+                    strokes.zip(task.toList()).forEach { (frame, key) -> keys.println("$frame,$key") }
+                }
+                film("setup", 84) { frame ->
+                    when (frame) {
+                        3 -> press("setup", frame, field, 46f * SCALE)
+                        6 -> release(field)
+                        in strokes -> compose.onNodeWithTag(field).performTextReplacement(task.take(strokes.indexOf(frame) + 1))
+                        65 -> press("setup", frame, create)
+                        69 -> release(create)
+                    }
+                }
+                check(closed)
+                val fresh = checkNotNull(created)
+                checklist = fresh.checklists.single()
+                check(checklist.items.single().label == task && checklist.checkpoints.none { it.remind })
+                check(fresh.checklistDays.isEmpty())
+                today = monday.plusDays(2)
+                fresh
+            }
+            val days = if (history == null) {
+                val evenings = listOf(monday, monday.plusDays(1), today)
+                val moods = evenings.map { moMood(before, visibility, it).state }
+                check(moods == listOf(MoState.Steady, MoState.Dimming, MoState.Cold)) {
+                    "The first three evenings now show $moods. Check the narration before filming."
+                }
+                evenings
+            } else {
+                (6L downTo 0).map(today::minusDays)
+            }
+            val ledger = days.map { day ->
+                widget(before, day, day.dayOfWeek.name.lowercase())
+                "$day " + moMood(before, visibility, day).state
+            }
+            File(dir, "days.txt").writeText(ledger.joinToString("\n") + "\n")
             var state by mutableStateOf(before)
             var entered = false
-            val row = "home_checklist_chk_walk"
-            val item = "ad_status_walk"
+            val row = "home_checklist_${checklist.id}"
+            val item = "ad_status_${checklist.items.single().id}"
             val save = "ad_save"
             show { Dashboard(state, today, false) { entered = true } }
             film("cold", 66) { frame ->
@@ -284,6 +358,7 @@ class WalkAdTest {
                 }
             }
             check(state.recordOn(checklist.id, today.toString()).ticks == checklist.rulesOn(today).ticks)
+            if (history == null) check(state.checklistDays.size == 1)
             check(days.dropLast(1).all { state.recordOn(checklist.id, it.toString()) == before.recordOn(checklist.id, it.toString()) })
             val after = moMood(state, visibility, today).state
             check(after > MoState.Cold)
@@ -291,7 +366,7 @@ class WalkAdTest {
             widget(state, today, "saved")
             show { Dashboard(state, today, true) {} }
             film("saved", 92)
-            show { Dashboard(before, today.minusDays(4), false) {} }
+            show { Dashboard(before, monday, false) {} }
             film("intro", 70)
         } finally {
             animators.invoke(null, oldScale)

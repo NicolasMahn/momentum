@@ -397,15 +397,15 @@ def tread(c, art, n, t, u):
                 c.drawCircle(px, py, r, paint(tint(STAR, AMBER, k)))
 
 
-def climber(c, t, air, *, phone=None):
+def climber(c, t, air, *, phone=None, footwear=None):
     gaze = smooth(air, 0.62, 1.04) * (1 - smooth(air, 1.14, 1.57))
     parts = list(figure(t, gaze, phone=phone))
     hip = pelvis(t, progress(t))
     warm = smooth(t, LANDINGS[1], LANDINGS[1] + 0.25)
-    silhouette(c, parts, hip, warm)
+    silhouette(c, parts, hip, warm, footwear=footwear)
 
 
-def silhouette(c, parts, hip, warm):
+def silhouette(c, parts, hip, warm, *, footwear=None):
     edge = gradient(
         hip - point(0, 90),
         hip + point(0, 91),
@@ -416,7 +416,13 @@ def silhouette(c, parts, hip, warm):
     for path, _ in parts:
         c.drawPath(path, edge)
     c.restore()
+    near = False
     for path, part in parts:
+        # Dress each foot in depth order. The near shin can pass in front of the far laces.
+        if part == "sole" and footwear:
+            footwear(c, near)
+            near = True
+            continue
         if part == "screen":
             box = path.computeTightBounds()
             glow(c, box.centerX() - 4, box.centerY(), 36, 36, FROST, 0.22)
@@ -429,7 +435,7 @@ def silhouette(c, parts, hip, warm):
         c.drawPath(path, gradient(hip + point(0, 37), hip + point(0, 94), [(0, ink), (1, shade)]))
 
 
-def ascent(c, art, t, w, h, air, launch):
+def ascent(c, art, t, w, h, air, launch, *, footwear=None):
     u = progress(t)
     x, y, scale = framing(t, w, h, launch)
     c.save()
@@ -451,5 +457,5 @@ def ascent(c, art, t, w, h, air, launch):
         for n in range(1, math.ceil((w - x) / (TREAD * scale)) + 2):
             tread(c, art, n, t, u)
         c.restore()
-    climber(c, t, air)
+    climber(c, t, air, footwear=footwear)
     c.restore()

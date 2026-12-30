@@ -91,7 +91,7 @@ def lamppost(c, x, floor_y, height):
     c.restore()
 
 
-def street(c, sky, elapsed, air, w, h):
+def street(c, sky, elapsed, air, w, h, *, trainers=None):
     vertical = w < h
     sky.draw(c, 6.7 + elapsed * 0.55, -1.0, 9.0, evening=True)
     c.drawColor(rgba(BLUE, 0.13))
@@ -102,6 +102,10 @@ def street(c, sky, elapsed, air, w, h):
     # The shoe's world position stays fixed through stance. Travel is measured against the ground.
     subject = w * ((0.475 - 0.045 * view) if vertical else (0.33 - 0.085 * view)) + 48 * elapsed
     floor_y = h * (0.465 + 0.288 * vanish if vertical else 0.857)
+    if trainers:
+        subject = w * ((0.375 if vertical else 0.32) + 0.165 * elapsed)
+        floor_y = h * (0.768 if vertical else 0.853)
+        scale = (5.64 if vertical else 4.12) - 0.51 * vanish
     travel = hip[0] * scale - subject
     kerb = floor_y - 61
     base = kerb - 108
@@ -156,5 +160,6 @@ def street(c, sky, elapsed, air, w, h):
     c.scale(scale, scale)
     for foot in feet:
         glow(c, foot.ankle[0] + 8, 2, 48, 5, NIGHT, 0.8, add=False)
-    silhouette(c, parts, hip, 0.54 + 0.46 * intensity)
+    footwear = (lambda canvas, near: trainers(canvas, feet[near], near)) if trainers else None
+    silhouette(c, parts, hip, 0.54 + 0.46 * intensity, footwear=footwear)
     c.restore()
