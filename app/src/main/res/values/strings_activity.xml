@@ -167,7 +167,7 @@
     <string name="activity_settings_exercise_name">Exercise</string>
     <!-- What a day added to the plan is called until it is renamed. %s: its letter, D after the seeded A, B and C. -->
     <string name="activity_settings_day_lettered">Day %s</string>
-    <!-- The sets and rep range when space is tight, for example "3 × 8–10 reps". -->
+    <!-- The sets and rep range when space is tight, for example "3 × 8–10 reps"; German leaves the long word out. -->
     <string name="activity_settings_short_target">%1$d × %2$d–%3$d reps</string>
     <!-- The exercise's numbers: a stepper and typed fields, each labelled, with the rule in the label's place while a field holds no number it may. -->
     <string name="activity_settings_sets">Sets</string>

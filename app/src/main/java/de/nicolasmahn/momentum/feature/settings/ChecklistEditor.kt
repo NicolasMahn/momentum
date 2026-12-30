@@ -85,6 +85,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumTileGrid
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
 import de.nicolasmahn.momentum.core.ui.viewColors
+import de.nicolasmahn.momentum.core.ui.widestTextWidth
 import de.nicolasmahn.momentum.domain.checklist.AboutDay
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ChecklistEdit

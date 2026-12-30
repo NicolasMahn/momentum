@@ -37,8 +37,8 @@
 
     <!-- %1$d: sets; %2$d and %3$d: the lowest and highest target reps. -->
     <plurals name="activity_gym_exercise_target">
-        <item quantity="one">%1$d Satz · %2$d–%3$d Wdh.</item>
-        <item quantity="other">%1$d Sätze · %2$d–%3$d Wdh.</item>
+        <item quantity="one">%1$d Satz · %2$d–%3$d Wiederholungen</item>
+        <item quantity="other">%1$d Sätze · %2$d–%3$d Wiederholungen</item>
     </plurals>
     <plurals name="activity_gym_plan_exercises">
         <item quantity="one">%d Übung</item>
@@ -54,8 +54,8 @@
     <string name="activity_gym_plan_next">Als Nächstes</string>
     <!-- %s: reps without a weight, for example "6" or "6.5", as the average or the starting set above. -->
     <plurals name="activity_gym_reps">
-        <item quantity="one">%s Wdh.</item>
-        <item quantity="other">%s Wdh.</item>
+        <item quantity="one">%s Wiederholung</item>
+        <item quantity="other">%s Wiederholungen</item>
     </plurals>
     <!-- Under an exercise a recorded session holds that the plan does not know. -->
     <string name="activity_gym_exercise_not_in_plan">Nicht im Plan</string>
@@ -69,7 +69,7 @@
     <string name="activity_gym_set_left_out">Nicht gemacht</string>
     <!-- What TalkBack says before the step or the rep range on the two edit buttons. -->
     <string name="activity_gym_edit_weight">Gewicht bearbeiten</string>
-    <string name="activity_gym_edit_reps">Sätze und Wdh. bearbeiten</string>
+    <string name="activity_gym_edit_reps">Sätze und Wiederholungen bearbeiten</string>
     <!-- %s: the unit, for example "kg". -->
     <string name="activity_gym_weight_in">Gewicht (%s)</string>
     <string name="activity_gym_step_in">Schritt (%s)</string>
@@ -145,13 +145,13 @@
     <string name="activity_settings_day_name">Tag</string>
     <string name="activity_settings_exercise_name">Übung</string>
     <string name="activity_settings_day_lettered">Tag %s</string>
-    <string name="activity_settings_short_target">%1$d × %2$d–%3$d Wdh.</string>
+    <string name="activity_settings_short_target">%1$d × %2$d–%3$d</string>
     <string name="activity_settings_sets">Sätze</string>
     <string name="activity_settings_target">Vorgabe</string>
-    <string name="activity_settings_reps_from">Wdh. von</string>
-    <string name="activity_settings_reps_to">Wdh. bis</string>
+    <string name="activity_settings_reps_from">Wiederholungen von</string>
+    <string name="activity_settings_reps_to">Wiederholungen bis</string>
     <string name="activity_settings_start_weight">Startgewicht</string>
-    <string name="activity_settings_start_reps">Start-Wdh.</string>
+    <string name="activity_settings_start_reps">Startwiederholungen</string>
     <string name="activity_settings_reps_invalid">1–100</string>
     <string name="activity_settings_reps_at_most">Höchstens %d</string>
     <string name="activity_settings_reps_at_least">Mindestens %d</string>

@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.feature.settings
 
+import de.nicolasmahn.momentum.core.ui.widestTextWidth
 import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.WeightUnit
 import androidx.compose.foundation.layout.Arrangement

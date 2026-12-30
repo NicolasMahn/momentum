@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Dp
+import de.nicolasmahn.momentum.core.ui.MomentumDisclosureChrome
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -61,6 +62,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumDialogAction
 import de.nicolasmahn.momentum.core.ui.MomentumDisclosure
 import de.nicolasmahn.momentum.core.ui.MomentumPopOut
 import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
+import de.nicolasmahn.momentum.core.ui.widestTextWidth
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.DistanceUnit
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
@@ -726,50 +728,46 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
             // An error opens the fold, and the fold stays open once it is fixed: a field shown again
             // with its error must not fold away under the first digit that settles it.
             LaunchedEffect(refused) { if (refused) open = true }
-            MomentumDisclosure(
-                label = stringResource(R.string.activity_settings_target),
-                summary = exerciseSummary(exercise),
-                expanded = open || refused,
-                onExpandedChange = { if (!refused) open = it },
-                testTag = "${tag}_plan",
-            ) {
-                Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    NumberStepper(
-                        label = stringResource(R.string.activity_settings_sets),
-                        value = exercise.sets,
-                        range = SetsAnExercise,
-                        valueText = exercise.sets.toString(),
-                        testTag = "${tag}_sets",
-                        onChange = { draft.setSets(exercise.id, it) },
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExerciseNumberField(activity, exercise, ExerciseNumber.RepsFrom, exercise.reps.first.toString(), stringResource(R.string.activity_settings_reps_from), draft, tag, Modifier.weight(1f))
-                        ExerciseNumberField(activity, exercise, ExerciseNumber.RepsTo, exercise.reps.last.toString(), stringResource(R.string.activity_settings_reps_to), draft, tag, Modifier.weight(1f))
-                    }
-                    val weight = exercise.weight
-                    MomentumCheckboxRow(
-                        checked = weight != null,
-                        onCheckedChange = { draft.setWeighted(exercise.id, it) },
-                        testTag = "${tag}_weight",
-                    ) {
-                        Text(text = stringResource(R.string.activity_settings_with_weight), style = MaterialTheme.typography.bodyLarge)
-                    }
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        FlowRow(
-                            maxItemsInEachRow = if (maxWidth < 310.dp * LocalDensity.current.fontScale) 1 else 2,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                MomentumDisclosure(
+                    label = stringResource(R.string.activity_settings_target),
+                    summary = exerciseSummary(exercise, maxWidth),
+                    expanded = open || refused,
+                    onExpandedChange = { if (!refused) open = it },
+                    testTag = "${tag}_plan",
+                ) {
+                    Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        NumberStepper(
+                            label = stringResource(R.string.activity_settings_sets),
+                            value = exercise.sets,
+                            range = SetsAnExercise,
+                            valueText = exercise.sets.toString(),
+                            testTag = "${tag}_sets",
+                            onChange = { draft.setSets(exercise.id, it) },
+                        )
+                        ExerciseNumberFields { field ->
+                            ExerciseNumberField(activity, exercise, ExerciseNumber.RepsFrom, exercise.reps.first.toString(), stringResource(R.string.activity_settings_reps_from), draft, tag, field)
+                            ExerciseNumberField(activity, exercise, ExerciseNumber.RepsTo, exercise.reps.last.toString(), stringResource(R.string.activity_settings_reps_to), draft, tag, field)
+                        }
+                        val weight = exercise.weight
+                        MomentumCheckboxRow(
+                            checked = weight != null,
+                            onCheckedChange = { draft.setWeighted(exercise.id, it) },
+                            testTag = "${tag}_weight",
                         ) {
+                            Text(text = stringResource(R.string.activity_settings_with_weight), style = MaterialTheme.typography.bodyLarge)
+                        }
+                        ExerciseNumberFields { field ->
                             if (weight != null) {
                                 ExerciseNumberField(
                                     activity, exercise, ExerciseNumber.StartWeight,
                                     weight.startKg?.let { formatMetricNumber(it, locale) }.orEmpty(),
-                                    stringResource(R.string.activity_settings_start_weight), draft, tag, Modifier.weight(1f), suffix = kg,
+                                    stringResource(R.string.activity_settings_start_weight), draft, tag, field, suffix = kg,
                                 )
                             }
                             ExerciseNumberField(
                                 activity, exercise, ExerciseNumber.StartReps, exercise.startReps.toString(),
-                                stringResource(R.string.activity_settings_start_reps), draft, tag, Modifier.weight(1f),
+                                stringResource(R.string.activity_settings_start_reps), draft, tag, field,
                             )
                         }
                     }
@@ -779,13 +777,33 @@ private fun ExerciseEditor(activity: ListedActivity, exercise: RoutineExercise, 
     }
 }
 
-/** What an exercise asks, in one line: its sets and its rep range. */
+/** Two of an exercise's numbers side by side, or one above the other where their labels would not fit. Each takes the modifier it is given. */
 @Composable
-private fun exerciseSummary(exercise: RoutineExercise): String {
-    return if (LocalWindowInfo.current.containerDpSize.width < 300.dp * LocalDensity.current.fontScale) {
+private fun ExerciseNumberFields(fields: @Composable (Modifier) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 320.dp * LocalDensity.current.fontScale) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { fields(Modifier.fillMaxWidth()) }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { fields(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/**
+ * What an exercise asks, in one line: its sets and its rep range, in full where [width] holds the
+ * words. That is asked of the widest usual numbers, so the rows of a day agree.
+ */
+@Composable
+private fun exerciseSummary(exercise: RoutineExercise, width: Dp): String {
+    @Composable
+    fun full(sets: Int, reps: IntRange) = pluralStringResource(R.plurals.activity_gym_exercise_target, sets, sets, reps.first, reps.last)
+    val typography = MaterialTheme.typography
+    val words = widestTextWidth(listOf(full(10, 20..20)), typography.titleSmall) +
+        widestTextWidth(listOf(stringResource(R.string.activity_settings_target)), typography.bodyMedium)
+    return if (width < words + MomentumDisclosureChrome) {
         stringResource(R.string.activity_settings_short_target, exercise.sets, exercise.reps.first, exercise.reps.last)
     } else {
-        pluralStringResource(R.plurals.activity_gym_exercise_target, exercise.sets, exercise.sets, exercise.reps.first, exercise.reps.last)
+        full(exercise.sets, exercise.reps)
     }
 }
 
