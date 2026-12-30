@@ -271,6 +271,25 @@ internal class ActivitySettingsDraft(
         return taken
     }
 
+    /**
+     * Drops an activity no session can name yet, while its view is being set up. [removeActivity]
+     * keeps a removed one for its history, and its name with it; here the name is free again.
+     */
+    fun discardActivity(activityId: String) {
+        // Later edits to the activity find nothing to change and are left out of the replay.
+        takeBack { it is ActivityEdit.AddActivity && it.activity.id == activityId }
+        follow(
+            stored.copy(
+                activities = stored.activities.filterNot { it.id == activityId },
+                week = stored.week.map { it.withoutActivity(activityId) },
+            ),
+            today,
+        )
+        forget { it.isAtOrUnder(activityKey(activityId)) }
+        // Another activity's field may have been waiting for the name that is free now.
+        edited.activities.filter { nameTaken(it.id) }.forEach { nameActivity(it.id, textOf(activityKey(it.id))?.trim()) }
+    }
+
     fun nameDay(dayId: String, name: String?) {
         val key = dayKeyOf(dayId) ?: return
         named(key, name)
