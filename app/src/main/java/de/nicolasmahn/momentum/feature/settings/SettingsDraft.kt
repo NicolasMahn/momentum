@@ -86,6 +86,11 @@ internal abstract class SettingsDraft<S, E>(
         .onSuccess { edits = edits.dropLast(1) + listOfNotNull(edit.takeUnless { undoes }) }
         .isSuccess
 
+    /** Takes back every edit [gone] names, as if it was never made. */
+    protected fun takeBack(gone: (E) -> Boolean) {
+        edits = edits.filterNot(gone)
+    }
+
     /** The edits were stored, so nothing is left to save. A kind that keeps typed text beside them lets it go here too. */
     open fun saved() {
         edits = emptyList()

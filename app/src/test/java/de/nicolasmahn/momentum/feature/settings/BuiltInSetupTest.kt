@@ -40,6 +40,21 @@ class BuiltInSetupTest {
     }
 
     @Test
+    fun aDiscardedSportLeavesItsPlannedDayAndHoldsNothingBack() {
+        val gym = ListedActivity("studio", "Gym", ViewIcon.Dumbbell)
+        val swim = ListedActivity("swim", "Swimming", ViewIcon.Swimming)
+        val fresh = newInstallationActivity("Sport").copy(activities = listOf(gym, swim))
+        val day = fresh.week.current.days.first().day
+        val draft = ActivitySettingsDraft(fresh.copy(week = fresh.week.map { it.planning(day, swim.id) }), today)
+        draft.nameActivity(swim.id, null)
+
+        draft.discardActivity(swim.id)
+        assertEquals(listOf(gym), draft.edited.activities)
+        assertNull(draft.edited.week.current.plannedOn(day))
+        assertFalse(draft.heldBack)
+    }
+
+    @Test
     fun onlyTheDaysAndExercisesKeptInSetupAreCreated() {
         val gym = SeededGym
         val days = requireNotNull(gym.routine).days

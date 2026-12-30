@@ -39,6 +39,7 @@ import de.nicolasmahn.momentum.core.text.titleRes
 import de.nicolasmahn.momentum.core.ui.MomentumButton
 import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumCheckboxRow
+import de.nicolasmahn.momentum.core.ui.MomentumRemoveButton
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.domain.activity.ActivityConfiguration
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
@@ -117,6 +118,12 @@ internal fun ActivitySetup(
     val matching = view.activityNamed(typed)
     val newIcon = chosenIcon ?: matching?.icon ?: OtherActivityIcon
     val duplicate = matching?.id in selected
+    val suggestedNames = suggestions.values.map(::activityNameKey)
+    // A suggestion is only unticked. What a person added themselves can also be removed.
+    fun isOwn(id: String): Boolean {
+        val listed = draft.stored.activity(id) ?: return true
+        return id in existingIds && activityNameKey(listed.label) !in suggestedNames
+    }
     fun needsAttention(id: String) = draft.holdsAnError(ActivitySettingsDraft.activityKey(id))
     val invalid = selected.any(::needsAttention) || (matching != null && needsAttention(matching.id))
 
@@ -229,6 +236,12 @@ internal fun ActivitySetup(
                         onAddRoutine = {
                             draft.addDay(item, named, resources) { day -> path = ActivitiesLevel.Day(item.id, day).path }
                         },
+                        onRemove = if (!isOwn(item.id)) null else {
+                            {
+                                selected = selected - item.id
+                                draft.discardActivity(item.id)
+                            }
+                        },
                         tag = tag,
                     )
                 }
@@ -313,7 +326,10 @@ internal fun ActivitySettingsDraft.translateSuggestions(suggestions: Map<ViewIco
     follow(stored.copy(activities = translated), today)
 }
 
-/** Routine and minutes are independent. The pencil opens the rest of the sport’s settings. */
+/**
+ * Routine and minutes are independent. The pencil opens the rest of the sport’s settings.
+ * [onRemove] takes the row off the list; null for a suggestion, which is only unticked.
+ */
 @Composable
 private fun ActivityChoice(
     activity: ListedActivity,
@@ -324,6 +340,7 @@ private fun ActivityChoice(
     onCheckedChange: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onAddRoutine: () -> Unit,
+    onRemove: (() -> Unit)?,
     tag: String,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -351,6 +368,12 @@ private fun ActivityChoice(
                         Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(22.dp))
                     }
                 }
+                if (onRemove != null) MomentumRemoveButton(
+                    description = stringResource(R.string.checklist_editor_remove, activity.label),
+                    onRemove = onRemove,
+                    testTag = "${tag}_remove",
+                    variant = MomentumButtonVariant.Quiet,
+                )
             }
             if (checked) {
                 ActivityOptions(

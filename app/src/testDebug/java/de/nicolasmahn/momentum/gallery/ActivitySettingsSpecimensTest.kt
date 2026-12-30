@@ -51,7 +51,7 @@ class ActivitySettingsSpecimensTest {
 
     @Test
     fun tappingTheLabelOrSwitchTogglesOnlyThatSportsDuration() {
-        val setup = specimens.getValue("ActivitySetup, adding a routine and logging duration")
+        val setup = specimens.getValue("ActivitySetup, adding a routine, logging duration and removing an own sport")
         compose.setContent { WorkoutTrackerTheme { setup.content() } }
 
         val gym = compose.onNodeWithTag("new_activity_Dumbbell_logs_duration")

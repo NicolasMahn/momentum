@@ -32,6 +32,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.time.currentHabitDate
+import de.nicolasmahn.momentum.domain.activity.OtherActivityIcon
 import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
 import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
@@ -312,6 +313,48 @@ class NewInstallationStartTest {
             val activities = requireNotNull(PreferencesTrackerRepository(context).load().activity).activities
             assertEquals(listOf(context.getString(R.string.builtin_gym), "Test", "Swimming"), activities.map { it.label })
             assertEquals(ViewIcon.Swimming, activities.last().icon)
+        }
+    }
+
+    @Test
+    fun aSportAddedInSetupCanBeRemovedAndItsNameUsedAgain() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            click("start_scratch")
+            scrollAndClick("settings_activity_new")
+            scrollAndClick("new_activity_Running")
+            compose.onNodeWithTag("new_activity_Running_remove").assertDoesNotExist()
+            compose.onNodeWithTag("new_activity_own_0").performTextReplacement("Swimming")
+            click("new_activity_add")
+            ownSport("_logs_duration").performScrollTo().performClick()
+            repeat(2) { ownSport("_remove").performScrollTo().performClick() }
+            compose.onNodeWithText("Swimming").assertDoesNotExist()
+
+            compose.onNodeWithTag("new_activity_own_0").performTextReplacement("Swimming")
+            click("new_activity_add")
+            compose.onNodeWithText("Swimming").assertIsOn()
+            ownSport("_logs_duration").assertIsOff()
+            click("new_activity_create")
+            val activities = requireNotNull(PreferencesTrackerRepository(context).load().activity).activities
+            assertEquals(listOf(context.getString(R.string.builtin_jogging), "Swimming"), activities.map { it.label })
+        }
+    }
+
+    @Test
+    fun aSportAddedToAnExampleCanBeRemovedWhenTheExampleIsOpenedAgain() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scrollAndClick("example_Sam")
+            scrollAndClick("settings_group_activity")
+            compose.onNodeWithTag("new_activity_own_0").performTextReplacement("Swimming")
+            click("new_activity_add")
+            click("new_activity_create")
+            scrollAndClick("settings_group_activity")
+            compose.onNodeWithTag("new_activity_Dumbbell_remove").assertDoesNotExist()
+            repeat(2) { scrollAndClick("new_activity_${OtherActivityIcon.name}_remove") }
+            compose.onNodeWithText("Swimming").assertDoesNotExist()
+            click("new_activity_create")
+            click("example_create")
+            val view = requireNotNull(PreferencesTrackerRepository(context).load().activity)
+            assertEquals(ViewIcon.Dumbbell, view.activities.single().icon)
         }
     }
 
@@ -973,6 +1016,13 @@ class NewInstallationStartTest {
         compose.onNodeWithTag(tag).performScrollTo().performClick()
         compose.waitForIdle()
     }
+
+    /** A sport the person added has a random ID, so its row on the setup page is found by how its tag starts. */
+    private fun ownSport(suffix: String) =
+        compose.onNode(SemanticsMatcher("Own sport $suffix") { node ->
+            val tag = node.config.getOrElse(SemanticsProperties.TestTag) { "" }
+            tag.startsWith("new_activity_act_") && tag.endsWith(suffix)
+        })
 
     private fun detail(suffix: String, contains: Boolean = false) =
         compose.onNode(SemanticsMatcher("Activity detail $suffix") { node ->

@@ -70,10 +70,11 @@ import java.time.DayOfWeek
  * week and with steps; the icon grid's longest labels; and the settings row the list is made of.
  */
 internal val activitySettingsSpecimens = listOf(
-    GallerySpecimen("ActivitySetup, adding a routine and logging duration") {
+    GallerySpecimen("ActivitySetup, adding a routine, logging duration and removing an own sport") {
         val gym = ListedActivity(GymActivityId, stringResource(R.string.builtin_gym), ViewIcon.Dumbbell)
         val run = ListedActivity(JoggingActivityId, stringResource(R.string.builtin_jogging), ViewIcon.Running, duration = DurationLogging.On)
-        val activity = newInstallationActivity("Sport").copy(activities = listOf(gym, run))
+        val own = ListedActivity(BoulderingActivityId, "Tennis", ViewIcon.Tennis)
+        val activity = newInstallationActivity("Sport").copy(activities = listOf(gym, run, own))
         ScreenFrame(height = 720.dp) {
             ActivitySetup(
                 activity = activity,
