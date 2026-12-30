@@ -9,7 +9,7 @@ internal const val FullHeat = 100
 /** Where a Mo nobody has a history with begins. */
 internal const val StartingHeat = 60
 
-/** A full day warms him by this much and an empty one cools him by as much, so each empty day costs him a whole state. */
+/** A full day warms him by this much and one with nothing held cools him by as much, which is a whole state. */
 private const val DayHeat = 25
 
 /** The most heat the day that ended a streak leaves him: he is dimming at once, however bright he was. */

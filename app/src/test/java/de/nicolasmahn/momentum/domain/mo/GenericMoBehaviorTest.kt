@@ -154,6 +154,15 @@ class GenericMoBehaviorTest {
         assertTrue(afterEmptyDays(4, covered = true).streak.days > 0)
     }
 
+    @Test fun aTaskKeptTodayWithoutARecordDoesNotLiftHim() {
+        val dropped = observation(mapOf(monday.minusWeeks(2) to 1L))
+        val assumed = observation(mapOf(monday to 1L)).copy(ref = other, target = ObservationTarget.Daily({ it == today }))
+        val recorded = assumed.copy(recordedAt = assumed.recordedAt + (today to 2L))
+        assertEquals(listOf(other), mood(dropped, assumed).keptTrackersToday)
+        assertEquals(MoState.Husk, mood(dropped, assumed).state)
+        assertEquals(MoState.Cold, mood(dropped, recorded).state)
+    }
+
     @Test fun aDayMovesHisHeatByTheShareOfItsTasksThatHeld() {
         assertEquals(listOf(-25, -12, 0, 13, 25), listOf(0.0, 0.25, 0.5, 0.75, 1.0).map { dayHeat(it) })
         assertEquals(0, dayHeat(null))

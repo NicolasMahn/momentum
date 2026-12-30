@@ -96,8 +96,8 @@ data class MoMood(
  * with the data.
  *
  * Heat is a percentage ([heatAfterDay]). Each finished day moves it by the share of that day's
- * commitments that held, a free day holding like a record, so from full heat every empty day costs
- * him a state and the fourth leaves a Husk. The day that ends a streak leaves him Dimming at best.
+ * commitments that held, a free day holding like a record, so from full heat every day with
+ * nothing held costs him a state and the fourth leaves a Husk. The day that ends a streak leaves him Dimming at best.
  * Today can only warm him, because it is not over yet, and only by its records: a free day is
  * settled at the 04:00 day boundary. While he is Dimming or colder, its first record lifts him at least one state,
  * so that acting always brings visible relief.
@@ -229,12 +229,13 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
 
     val todayInLedger = ledger.on(today)
     val keptShareToday = todayInLedger.keptShare
-    val hasKeptTask = keptShareToday != null && keptShareToday > 0.0
+    // A task can be kept today without a record, as one assumed done is. Only acting warms him.
+    val hasKeptTask = todayInLedger.keptTrackers.any { ledger.observations.getValue(it).latestActionToday(today) != null }
     val hasPartialAction = ledger.hasPartialActionOn(today)
     if (hasKeptTask || hasPartialAction) {
         // A configured partial action brings relief; only complete commitments add completion heat.
         val warmed = heat + if (hasKeptTask) dayHeat(keptShareToday).coerceAtLeast(0) else 0
-        // Relief is for rekindling. A Mo who already burns warms only by the share of today that is done.
+        // Relief is for rekindling. A Mo who already burns warms only once more than half of today is done.
         val before = MoState.of(heat)
         val relief = if (before < MoState.Steady) MoState.entries[before.ordinal + 1].minimumHeat else 0
         heat = maxOf(warmed, relief).coerceAtMost(FullHeat)
