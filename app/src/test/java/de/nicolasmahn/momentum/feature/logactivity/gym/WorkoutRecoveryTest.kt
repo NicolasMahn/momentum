@@ -58,14 +58,29 @@ class WorkoutRecoveryTest {
         now += Duration.ofHours(6).toMillis()
         assertNull(recovery.read(state, recentOnly = true))
         val workouts = WorkoutState(recovery, null)
-        workouts.open(state, gym, day, "2026-12-31", "")
-        assertEquals("bench_press", workouts.current?.exerciseId)
         workouts.open(state, gym, day, dateKey, "")
         assertEquals(saved.snapshot(), workouts.current?.snapshot())
-        workouts.open(state, gym, day, dateKey, "25")
-        assertEquals("25", workouts.current?.durationText)
         workouts.close()
         assertNull(recovery.read(state))
+    }
+
+    @Test
+    fun pickingTheSamePlanRespectsTheChosenDateAndNewMinutes() {
+        val recovery = WorkoutRecovery(ApplicationProvider.getApplicationContext())
+        val saved = state.openWorkout(gym, day, dateKey, "19")
+        saved.show(row.id)
+
+        fun pick(date: String): OpenWorkout {
+            recovery.write(saved.snapshot())
+            val workouts = WorkoutState(recovery, null)
+            workouts.open(state, gym, day, date, "25")
+            return requireNotNull(workouts.current)
+        }
+
+        assertEquals("bench_press", pick("2026-12-31").exerciseId)
+        val sameDate = pick(dateKey)
+        assertEquals(row.id, sameDate.exerciseId)
+        assertEquals("25", sameDate.durationText)
     }
 
     @Test

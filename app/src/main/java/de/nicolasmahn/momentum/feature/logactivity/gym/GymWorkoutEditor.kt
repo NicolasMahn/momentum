@@ -83,8 +83,8 @@ internal fun GymWorkoutEditor(
     durationField: (@Composable () -> Unit)? = null,
 ) {
     val configuration = state.activityRules
-    val activity = workout.activity
-    val day = workout.day
+    val activity = configuration.activity(workout.activity.id) ?: workout.activity
+    val day = activity.day(workout.day.id) ?: workout.day
     val dateKey = workout.dateKey
     val focusManager = LocalFocusManager.current
     // As the workout opened: a set recorded meanwhile, or a plan changed elsewhere, moves nothing under the person's hands.

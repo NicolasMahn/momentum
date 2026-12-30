@@ -23,6 +23,7 @@ import de.nicolasmahn.momentum.domain.activity.CyclingActivityId
 import de.nicolasmahn.momentum.domain.activity.testActivityConfiguration
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -112,14 +113,42 @@ class RecordingBannerTest {
         assertTrue(recorder.recording.value?.paused == true)
     }
 
-    @Test
-    fun theBannerStandsOnEveryScreenButTheRecordingsOwnPageAndLeadsThere() {
+    private fun show() {
         compose.setContent {
             back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             WorkoutTrackerTheme {
                 MomentumApp(state = state, onStateChange = { state = it; true }, onActivitySave = ActivitySaveNotExpected)
             }
         }
+    }
+
+    private fun goBack() {
+        compose.runOnUiThread { requireNotNull(back).onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun aSetAddedToThePlanStillRecordsAfterVisitingTheRoute() {
+        show()
+        click("activity_route_banner")
+        goBack()
+        click("activity_choice_gym")
+        click("gym_plan_a")
+        click("workout_bench_press_edit_reps")
+        click("workout_bench_press_sets_more")
+        click("workout_edit_done")
+        compose.onNodeWithTag("workout_bench_press_reps_3").performSemanticsAction(SemanticsActions.SetProgress) { it(9f) }
+        compose.waitForIdle()
+        click("activity_route_banner")
+        compose.onNodeWithTag("activity_route_panel").assertIsDisplayed()
+        goBack()
+        click("workout_exercise_done")
+        assertEquals(4, state.sessions.sumOf { it.totalLoggedSets })
+    }
+
+    @Test
+    fun theBannerStandsOnEveryScreenButTheRecordingsOwnPageAndLeadsThere() {
+        show()
         compose.onNodeWithTag("activity_route_banner").assertIsDisplayed().assertTextContains("Go back to the recording: Cycling (paused)")
 
         // From Home it opens the recording's page, where it stands aside.
@@ -128,15 +157,13 @@ class RecordingBannerTest {
         compose.onNodeWithTag("activity_route_banner").assertDoesNotExist()
 
         // Back closes the page onto the Activity screen, where the banner is again.
-        compose.runOnUiThread { requireNotNull(back).onBackPressed() }
-        compose.waitForIdle()
+        goBack()
         compose.onNodeWithTag("activity_route_panel").assertDoesNotExist()
         compose.onNodeWithTag("activity_standard_choices").assertExists()
         compose.onNodeWithTag("activity_route_banner").assertIsDisplayed()
 
         // And in Settings, from where it leads back as well.
-        compose.runOnUiThread { requireNotNull(back).onBackPressed() }
-        compose.waitForIdle()
+        goBack()
         click("home_settings")
         compose.onNodeWithTag("activity_route_banner").assertIsDisplayed()
         click("activity_route_banner")
