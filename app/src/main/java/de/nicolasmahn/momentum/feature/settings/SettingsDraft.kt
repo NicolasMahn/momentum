@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
  * yet added. What a page shows is its edits replayed in order over the latest stored value, never
  * reordered, with one the stored value refuses left out; Save hands the edits over. Only a kind's
  * own [keepInstead] replaces the last edit with one that overrides it, or takes it away when the
- * page is back where it started.
+ * page is back where it started, and only [takeBack] drops one made earlier.
  *
  * Each kind of draft keeps its own rules: what dirty means ([isDirty]), and what its edits are
  * applied with, which it brings to [keep] and to its own replay. Blank names and typed text stay

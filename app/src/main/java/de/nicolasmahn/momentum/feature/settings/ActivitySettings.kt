@@ -286,6 +286,8 @@ internal class ActivitySettingsDraft(
             today,
         )
         forget { it.isAtOrUnder(activityKey(activityId)) }
+        // Another activity's field may have been waiting for the name that is free now.
+        edited.activities.filter { nameTaken(it.id) }.forEach { nameActivity(it.id, textOf(activityKey(it.id))?.trim()) }
     }
 
     fun nameDay(dayId: String, name: String?) {

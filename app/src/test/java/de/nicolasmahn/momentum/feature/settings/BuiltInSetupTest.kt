@@ -55,6 +55,20 @@ class BuiltInSetupTest {
     }
 
     @Test
+    fun aSportWaitingForTheNameOfADiscardedOneTakesIt() {
+        val draft = ActivitySettingsDraft(newInstallationActivity("Sport"), today)
+        val swimming = requireNotNull(draft.addActivity("Swimming", NamedActivityIds()))
+        val swim = requireNotNull(draft.addActivity("Swim", NamedActivityIds()))
+        draft.keepText(ActivitySettingsDraft.activityKey(swim), "Swimming ")
+        draft.nameActivity(swim, "Swimming")
+        assertTrue(draft.nameTaken(swim))
+
+        draft.discardActivity(swimming)
+        assertFalse(draft.nameTaken(swim))
+        assertEquals("Swimming", draft.edited.activity(swim)?.label)
+    }
+
+    @Test
     fun onlyTheDaysAndExercisesKeptInSetupAreCreated() {
         val gym = SeededGym
         val days = requireNotNull(gym.routine).days
