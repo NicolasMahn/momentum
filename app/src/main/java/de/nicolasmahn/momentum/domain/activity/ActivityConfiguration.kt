@@ -413,6 +413,12 @@ data class ActivityLabels(
     val gym: GymLabels,
 )
 
+/** What the app itself called this view while it was named Activity. Installations and backups from then hold it as the view's label. */
+private val FormerAppWords = setOf("Activity", "Aktivität")
+
+/** The app's former word is no name a person chose, so it reads as [word], what the app calls the view now. */
+fun ActivityConfiguration.withCurrentAppWord(word: String): ActivityConfiguration = if (label in FormerAppWords) copy(label = word) else this
+
 /**
  * Activity as a new installation stores it: nothing listed, and off Home from the beginning
  * ([de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility]), so a person meets no
@@ -477,7 +483,7 @@ private val EnglishExerciseNames: Map<String, String> = mapOf(
  * 29 reads them, and a seeded label that another activity's name would take keeps them.
  */
 val EnglishActivityLabels = ActivityLabels(
-    activity = "Activity",
+    activity = "Sport",
     bouldering = "Bouldering",
     cycling = "Cycling",
     jogging = "Jogging",

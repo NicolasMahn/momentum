@@ -10,7 +10,7 @@ Opening an example goes straight to its editable list. Each row shows the tracke
 
 Suggest an editable title beside the tracker’s icon button. The button opens two rows of symbols, with the current one first. “More icons” shows the rest. The same choice appears under Look. Keep the essential fields in the draft and show the optional settings and their current values under “Set up details”. Each link opens the relevant tab, including answers for questions and the unit for a measurement. “Back to draft” and the Back gesture keep edits. Tracker reminders start off.
 
-Accepting a typed activity name adds a checked row. Each selected sport has two rows. The first adds or opens a routine. Tap anywhere on the second to switch duration logging on or off for that sport. The pencil also opens the name and icon. A new routine opens on its first exercise. An existing routine shows its number of days.
+Accepting a typed sport name adds a checked row. Each selected sport has two rows. The first adds or opens a routine. Tap anywhere on the second to switch duration logging on or off for that sport. The pencil also opens the name and icon. A new routine opens on its first exercise. An existing routine shows its number of days.
 
 Sam’s example uses the beginner tables on page 4 of Jeremy Ethier’s full-body workouts A and B. It starts with the gym on Monday, Wednesday and Friday. The most recent session determines which day comes next. The split squat counts repetitions per leg and the row uses the chest-supported option. Weighted exercises ask for a personal load at the first workout. A blank weight never records a bodyweight set. Routine settings store sets and rep ranges. The source’s rest intervals have no corresponding field. Starting from scratch leaves all sports, including jogging and the gym, without routines.
 
@@ -45,7 +45,7 @@ Each view tracks progress toward a specific goal. Recording is how Momentum know
 | Measurement | Record a measurement, regardless of its value or direction. |
 | Questions | Record the answers for the day being asked about, regardless of answer quality. |
 | Time | Meet the weekly target with recorded minutes. A completion mark without minutes invents no duration. |
-| Activity | Record activity on the configured number of days. |
+| Sport | Record sport on the configured number of days. |
 | Checklist | Complete the due actions under its configured rules. Partial records remain facts. |
 | Substances | Follow the chosen logging or staying-away goal. Amounts do not increase the reward. |
 

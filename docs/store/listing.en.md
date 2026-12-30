@@ -55,7 +55,7 @@ Pick what you want to track or choose parts of an example to get started.
 - Measurement: one number a day with your own unit, such as your weight. A chart shows your records and a trend line.
 - Questions: your own multiple-choice questions, each answered with one tap.
 - Timer: minutes toward a weekly goal, such as reading, meditating or practising an instrument.
-- Activity: log workouts and sports. An activity can have a routine with days, exercises, sets, reps and weights.
+- Sport: log workouts and sports. A sport can have a routine with days, exercises, sets, reps and weights.
 - Substances: choose what you track, log a use or "None today", and decide what you want to stay away from. Amounts are optional. Rewards never depend on them.
 
 Start recording right away or pick your own answers, look and reminders first. New trackers count toward your streak unless you turn that off. Add more from Home or Settings with “Track something new”.

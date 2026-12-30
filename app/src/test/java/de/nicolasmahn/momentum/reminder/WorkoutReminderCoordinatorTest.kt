@@ -45,7 +45,7 @@ class WorkoutReminderCoordinatorTest {
         val state = AppState(sessions = listOf(workout("2026-09-14", "B", completed = true))).withActivity()
 
         assertEquals(true, coordinator(state, wednesday, scheduler, notifier).onReminderDue())
-        assertEquals(listOf(MoReminderSubject.Activity(GymActivityId, UiText.Verbatim("Gym"), UiText.Verbatim("Day C"), label = "Activity")), notifier.notifications)
+        assertEquals(listOf(MoReminderSubject.Activity(GymActivityId, UiText.Verbatim("Gym"), UiText.Verbatim("Day C"), label = "Sport")), notifier.notifications)
         assertEquals(LocalDate.parse("2026-09-17"), scheduler.calls.single().earliestDate)
         assertEquals(SeededActivityRules.week.current.chosen, scheduler.calls.single().days)
     }
@@ -55,11 +55,11 @@ class WorkoutReminderCoordinatorTest {
     fun aPlannedActivityWithoutARoutineNamesNoDayAndAnyActivityNamesNothing() {
         val tuesday = FakeNotifier()
         assertEquals(true, coordinator(AppState().withActivity(), "2026-09-15", notifier = tuesday).onReminderDue())
-        assertEquals(listOf(MoReminderSubject.Activity("bouldering", UiText.Verbatim("Bouldering"), nextDay = null, label = "Activity")), tuesday.notifications)
+        assertEquals(listOf(MoReminderSubject.Activity("bouldering", UiText.Verbatim("Bouldering"), nextDay = null, label = "Sport")), tuesday.notifications)
 
         val thursday = FakeNotifier()
         assertEquals(true, coordinator(AppState().withActivity(), "2026-09-17", notifier = thursday).onReminderDue())
-        assertEquals(listOf(MoReminderSubject.Activity(activityId = null, planned = null, nextDay = null, label = "Activity")), thursday.notifications)
+        assertEquals(listOf(MoReminderSubject.Activity(activityId = null, planned = null, nextDay = null, label = "Sport")), thursday.notifications)
     }
 
     /** Reconciling schedules the alarm on the stored week's days, a week other than the default included. */
@@ -78,7 +78,7 @@ class WorkoutReminderCoordinatorTest {
         val gymRemoved = AppState().withActivity(SeededActivityRules.copy(activities = SeededActivityRules.activities.map { if (it.id == GymActivityId) it.copy(removed = true) else it }))
 
         assertEquals(true, coordinator(gymRemoved, wednesday, notifier = notifier).onReminderDue())
-        assertEquals(listOf(MoReminderSubject.Activity(activityId = null, planned = null, nextDay = null, label = "Activity")), notifier.notifications)
+        assertEquals(listOf(MoReminderSubject.Activity(activityId = null, planned = null, nextDay = null, label = "Sport")), notifier.notifications)
     }
 
     /** A rest day said in the app, or a token set aside, stops the asking: nothing is shown, and the next day's alarm is still set. */

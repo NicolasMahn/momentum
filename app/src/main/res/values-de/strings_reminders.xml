@@ -71,7 +71,7 @@ lines speak about him in the third person. Each tone keeps four lines, rotated o
     <!-- Activity on a day planned as any activity: the lines name no session. -->
     <string name="reminder_activity_plain_title_warm">Mo ist bereit für Bewegung</string>
     <string name="reminder_activity_plain_title_faint">Mo wartet auf etwas Bewegung</string>
-    <string name="reminder_activity_plain_title_out">Mo ist erloschen · Aktivität</string>
+    <string name="reminder_activity_plain_title_out">Mo ist erloschen · Sport</string>
     <string name="reminder_activity_plain_warm_1">Heute steht etwas Aktives an. Leg los und trag es danach ein, damit ich es spüre.</string>
     <string name="reminder_activity_plain_warm_2">Ich hab mich schon aufgewärmt, egal wofür du dich entscheidest. Los, und trag es ein, wenn du zurück bist.</string>
     <string name="reminder_activity_plain_warm_3">Heute ein aktiver Tag. Auch eine kurze Einheit zählt, sobald sie erfasst ist.</string>
@@ -83,7 +83,7 @@ lines speak about him in the third person. Each tone keeps four lines, rotated o
     <string name="reminder_activity_plain_out_1">Ein aktiver Tag war geplant. Machen und eintragen entfacht ihn wieder.</string>
     <string name="reminder_activity_plain_out_2">Schon länger kein Training. Heute etwas Aktives, erfasst, und sein Funke glüht wieder.</string>
     <string name="reminder_activity_plain_out_3">Der Tag ist noch offen. Ein Eintrag genügt, um ihn zurückzuholen.</string>
-    <string name="reminder_activity_plain_out_4">Eine einzige erfasste Aktivität reicht, um ihn wieder zu entfachen.</string>
+    <string name="reminder_activity_plain_out_4">Eine einzige erfasste Einheit reicht, um ihn wieder zu entfachen.</string>
 
     <!-- Supplements. %1$s: the supplements due today, one of the two lists below. -->
     <string name="reminder_supplements_item_multivitamin">Multivitamin</string>

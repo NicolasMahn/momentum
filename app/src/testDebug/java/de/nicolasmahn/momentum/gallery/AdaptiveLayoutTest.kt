@@ -281,7 +281,7 @@ class AdaptiveLayoutTest {
         node("pin_home").assertContentDescriptionEquals("Startseite lösen")
         assertEquals(pin, bounds("pin_home"))
         node("home_log_activity").performScrollTo().performClick()
-        checkLabels("Activity", count = 2)
+        checkLabels("Sport", count = 2)
     }
 
     @Test

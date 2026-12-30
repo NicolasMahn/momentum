@@ -2,8 +2,11 @@ package de.nicolasmahn.momentum.persistence
 
 import android.content.Context
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.activity.withCurrentAppWord
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
+import de.nicolasmahn.momentum.persistence.json.ActivityOwner
 import de.nicolasmahn.momentum.persistence.json.AppStateJsonCodec
+import de.nicolasmahn.momentum.persistence.json.encode
 import de.nicolasmahn.momentum.persistence.rows.RowChanges
 import de.nicolasmahn.momentum.persistence.rows.RowMerge
 import de.nicolasmahn.momentum.persistence.rows.RowStore
@@ -119,10 +122,11 @@ class PreferencesTrackerRepository internal constructor(
         val pending = rows.meta(ImportedKey)
         if (stored.isNotEmpty()) {
             if (rows.meta(FormatKey) != RowsFormat) return StateReadResult.Unreadable
-            val state = runCatching {
+            val held = runCatching {
                 val (document, sessions) = TrackerRows.assemble(stored)
                 AppStateJsonCodec.decodeVersion32(document).copy(recordedTimeSessions = sessions)
             }.getOrElse { return StateReadResult.Unreadable }
+            val state = held.withCurrentAppWords()
             if (documentKeys.isNotEmpty()) {
                 // A document left by an upgrade that stopped before removing it is spent: the
                 // import's marker names it until it is removed. Any other document beside the rows
@@ -131,7 +135,7 @@ class PreferencesTrackerRepository internal constructor(
                 val leftover = documentKeys.associateWith { requireNotNull(store.read(it)) }
                 if (pending == null || fingerprint(leftover) != pending) return StateReadResult.Unreadable
             }
-            remember(state, stored)
+            remember(state, if (state == held) stored else rowsAsShown(stored, state))
             // An import whose cleanup is unfinished refuses writes until it is finished.
             if (pending != null) return StateReadResult.Available(state, writable = finishImport())
             return StateReadResult.Available(state)
@@ -144,11 +148,23 @@ class PreferencesTrackerRepository internal constructor(
         }
         val raw = store.read(STATE_V32_KEY) ?: return StateReadResult.Unreadable
         val ledger = store.read(RECORDED_TIME_SESSIONS_KEY) ?: return StateReadResult.Unreadable
-        val state = runCatching { AppStateJsonCodec.decodeVersion32(raw).copy(recordedTimeSessions = RecordedTimeSessionsCodec.decode(ledger)) }
+        val state = runCatching { AppStateJsonCodec.decodeVersion32(raw).copy(recordedTimeSessions = RecordedTimeSessionsCodec.decode(ledger)).withCurrentAppWords() }
             .getOrElse { return StateReadResult.Unreadable }
         // Until the rows hold it, the document is read but not written over.
         return StateReadResult.Available(state, writable = upgradeToRows(state, mapOf(STATE_V32_KEY to raw, RECORDED_TIME_SESSIONS_KEY to ledger)))
     }
+
+    /**
+     * The [stored] rows with the app's current word in them. The word is nothing a screen changed, so
+     * a save of something else must not write the view's settings over newer ones because of it.
+     */
+    private fun rowsAsShown(stored: List<StoredRow>, state: AppState): List<StoredRow> {
+        val shown = state.activity?.encode()?.toString() ?: return stored
+        return stored.map { if (it.kind == ActivityOwner) it.copy(body = shown) else it }
+    }
+
+    /** Only the repository reads the former word as the current one. The codec keeps what is stored, so a backup still matches its rows. */
+    private fun AppState.withCurrentAppWords(): AppState = copy(activity = activity?.withCurrentAppWord(defaults.activity().label))
 
     /**
      * Moves the document into rows: its bytes are kept first, then the rows, the layout and the

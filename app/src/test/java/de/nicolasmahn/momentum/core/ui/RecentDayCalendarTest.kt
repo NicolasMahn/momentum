@@ -30,8 +30,8 @@ class RecentDayCalendarTest {
     @Test
     fun todayDescriptionRetainsFeatureStatus() {
         assertEquals(
-            "Today, Thu, Sep 17: No activity. Select date.",
-            todayDescription(status = "No activity", action = "Select date"),
+            "Today, Thu, Sep 17: No sport. Select date.",
+            todayDescription(status = "No sport", action = "Select date"),
         )
     }
 
@@ -39,8 +39,8 @@ class RecentDayCalendarTest {
     @Config(qualifiers = "de")
     fun germanTodayDescriptionUsesGermanDate() {
         assertEquals(
-            "Heute, Do., 17. Sept.: Keine Aktivität. Datum auswählen.",
-            todayDescription(status = "Keine Aktivität", action = "Datum auswählen"),
+            "Heute, Do., 17. Sept.: Kein Sport. Datum auswählen.",
+            todayDescription(status = "Kein Sport", action = "Datum auswählen"),
         )
     }
 

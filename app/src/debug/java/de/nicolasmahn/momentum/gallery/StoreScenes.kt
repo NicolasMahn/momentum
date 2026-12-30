@@ -63,7 +63,7 @@ internal data class StoreWords(val mornings: String, val items: List<String>, va
     companion object {
         val English = StoreWords("Mornings", listOf("Brush teeth", "Stretch", "Vitamins"), "Weight", "Reading", EnglishActivityLabels)
         val German = StoreWords("Morgens", listOf("Zähne putzen", "Dehnen", "Vitamine"), "Gewicht", "Lesen", ActivityLabels(
-            activity = "Aktivität", bouldering = "Bouldern", cycling = "Radfahren", jogging = "Laufen",
+            activity = "Sport", bouldering = "Bouldern", cycling = "Radfahren", jogging = "Laufen",
             gym = GymLabels(gym = "Krafttraining", dayA = "Tag A", dayB = "Tag B", dayC = "Tag C", exercise = GermanExerciseNames::getValue),
         ))
     }

@@ -2,7 +2,9 @@ A new Mo, round and glowing. Tap him! His fire shows his mood and never repeats.
 
 Your workout remembers your exercise, set, weight and reps.
 
-Statistics: tap a view for its page. New: runs, gym exercises, Substances.
+Statistics: tap a view for its page.
+
+Activity is now called Sport.
 
 Reminders only need notifications allowed.
 

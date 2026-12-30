@@ -73,7 +73,7 @@ internal val activitySettingsSpecimens = listOf(
     GallerySpecimen("ActivitySetup, adding a routine and logging duration") {
         val gym = ListedActivity(GymActivityId, stringResource(R.string.builtin_gym), ViewIcon.Dumbbell)
         val run = ListedActivity(JoggingActivityId, stringResource(R.string.builtin_jogging), ViewIcon.Running, duration = DurationLogging.On)
-        val activity = newInstallationActivity("Activity").copy(activities = listOf(gym, run))
+        val activity = newInstallationActivity("Sport").copy(activities = listOf(gym, run))
         ScreenFrame(height = 720.dp) {
             ActivitySetup(
                 activity = activity,

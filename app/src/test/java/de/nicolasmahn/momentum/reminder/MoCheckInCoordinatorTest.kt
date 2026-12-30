@@ -173,7 +173,7 @@ class MoCheckInCoordinatorTest {
             listOf(
                 "It's 3 PM! Overdue: Supplements, Care, Weight, Daily practice. " +
                     "Off you go, and watch me cool down.",
-                "9 PM, and I'm still waiting for: Supplements, Care, Weight, Daily practice, Activity. " +
+                "9 PM, and I'm still waiting for: Supplements, Care, Weight, Daily practice, Sport. " +
                     "Go now, before I boil over.",
             ),
             fixture.notifier.shown.map { it.text },

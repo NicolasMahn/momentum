@@ -43,7 +43,7 @@ import java.time.LocalTime
 class CreateExampleTest {
     private val today = LocalDate.of(2026, 12, 11)
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val empty = AppState(activity = newInstallationActivity("Activity"))
+    private val empty = AppState(activity = newInstallationActivity("Sport"))
 
     @Test
     fun onlyTheChosenViewsAreCreatedInOneCommitAndARetryCannotDuplicateThem() {

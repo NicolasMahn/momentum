@@ -57,7 +57,7 @@ class BuiltInSetupTest {
     fun onlyUntouchedHiddenViewsAreOfferedForCreation() {
         val workout = WorkoutReminderSettings()
         val fresh = NewInstallationVisibility
-        val activity = newInstallationActivity("Activity")
+        val activity = newInstallationActivity("Sport")
         val substances = SubstanceSettings()
         assertTrue(fresh.canCreateActivity(activity, workout))
         assertTrue(fresh.canCreateSubstances(substances))

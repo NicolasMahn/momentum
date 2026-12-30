@@ -1250,7 +1250,7 @@ class LaunchpadNavigationTest {
         composeRule.onNodeWithTag("activity_choice_gym").performClick()
         composeRule.onNodeWithTag("activity_choice_gym").assertIsSelected()
 
-        composeRule.onNodeWithText("Activity").assertIsDisplayed()
+        composeRule.onNodeWithText("Sport").assertIsDisplayed()
         composeRule.onNodeWithTag("activity_history").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("activity_name").assertDoesNotExist()
         composeRule.onNodeWithTag("activity_save").assertDoesNotExist()
@@ -1294,7 +1294,7 @@ class LaunchpadNavigationTest {
             }
         }
 
-        composeRule.onNodeWithText("Activity").assertIsDisplayed()
+        composeRule.onNodeWithText("Sport").assertIsDisplayed()
         composeRule.onNodeWithTag("activity_choice_gym").assertIsSelected()
         composeRule.onNodeWithTag("activity_history").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("gym_plan_a").performScrollTo().assertIsDisplayed()

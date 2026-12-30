@@ -11,7 +11,7 @@
     <string name="setup_title_measurement">Measurement title</string>
     <string name="setup_title_questions">Title for these questions</string>
     <string name="setup_title_time">Timer title</string>
-    <string name="setup_title_activity">Activity tracker title</string>
+    <string name="setup_title_activity">Sport tracker title</string>
     <string name="setup_title_substances">Substance tracker title</string>
     <string name="setup_title_missing">Enter a title</string>
     <string name="setup_appearance">Icon and colour</string>
@@ -29,12 +29,12 @@
     <string name="setup_checklist_rules">Schedule</string>
     <string name="setup_checklist_summary">Days and goals per item</string>
     <string name="setup_week">Week</string>
-    <string name="setup_week_summary">Plan an activity for each day</string>
-    <string name="setup_back_to_activity">Back to activity</string>
+    <string name="setup_week_summary">Plan a sport for each day</string>
+    <string name="setup_back_to_activity">Back to sport</string>
     <string name="setup_activity_add">Add to selection</string>
     <string name="setup_home_icons">Home icons</string>
     <string name="setup_activity_icons">icons</string>
-    <string name="setup_activity_create">Create activity tracker</string>
+    <string name="setup_activity_create">Create sport tracker</string>
     <string name="setup_substances_create">Create substance tracker</string>
     <string name="setup_choose_for_days">Choose a substance first to set a weekly goal.</string>
     <string name="setup_retry">Try again</string>

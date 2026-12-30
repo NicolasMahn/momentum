@@ -3,7 +3,7 @@
     <string name="mo_widget_description">Mo zeigt, wie es um deine Routinen und deinen Streak steht.</string>
 
     <!-- Feature names: the screen titles, the Home tiles and every sentence that names a feature. -->
-    <string name="feature_activity">Aktivität</string>
+    <string name="feature_activity">Sport</string>
     <string name="feature_weight">Gewicht</string>
     <string name="feature_supplements">Nahrungsergänzung</string>
     <string name="feature_reading">Lesen</string>
