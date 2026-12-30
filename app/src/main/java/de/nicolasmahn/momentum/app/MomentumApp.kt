@@ -172,7 +172,8 @@ import de.nicolasmahn.momentum.domain.substance.SubstanceEdit
 import de.nicolasmahn.momentum.domain.substance.applyingSubstanceEdits
 import de.nicolasmahn.momentum.feature.questions.QuestionsDayChange
 import de.nicolasmahn.momentum.feature.logactivity.ActivityLogScreen
-import de.nicolasmahn.momentum.feature.logactivity.WorkoutHeading
+import de.nicolasmahn.momentum.feature.logactivity.gym.WorkoutRecovery
+import de.nicolasmahn.momentum.feature.logactivity.rememberWorkoutState
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordingBanner
 import de.nicolasmahn.momentum.feature.logactivity.route.RecordingPage
 import de.nicolasmahn.momentum.feature.logactivity.route.RouteRecorder
@@ -347,6 +348,7 @@ internal fun MomentumApp(
     onReminderCompletion: (ReminderCompletionNotification) -> Unit = {},
     /** The one timed session of the app, whichever time view it is of. */
     timeSessions: TimeSessions = TimeSessions.of(LocalContext.current.applicationContext),
+    workoutRecovery: WorkoutRecovery? = null,
     onChooseExample: (Example) -> Unit = {},
     examplePreview: ExamplePreview? = null,
     windowFold: WindowFold? = null,
@@ -357,10 +359,16 @@ internal fun MomentumApp(
     asksForNotifications: Boolean = false,
     onNotificationsAnswered: () -> Unit = {},
 ) {
+    val workouts = rememberWorkoutState(
+        state, workoutRecovery,
+        resume = requestedNavigation == null && !firstStartOpen && examplePreview == null &&
+            timeSessions.session == null && featureVisibility.isVisible(DashboardFeature.Activity),
+    )
     var selectedScreenName by rememberSaveable {
         mutableStateOf(when {
             examplePreview != null -> AppDestination.Settings.name
             firstStartOpen -> AppDestination.SettingsPage.name
+            workouts.current != null -> AppDestination.Activity.name
             else -> AppDestination.Home.name
         })
     }
@@ -380,7 +388,6 @@ internal fun MomentumApp(
     var createdPageKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedActivityId by rememberSaveable { mutableStateOf<String?>(null) }
     val recordingPage = remember { RecordingPage() }
-    val workoutHeading = remember { WorkoutHeading() }
     var requestedChecklistDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedSubstanceDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedLoggedDateKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -658,6 +665,7 @@ internal fun MomentumApp(
         }
         selectedSettingsPage = target.pageKey
         val screen = if (canOpen(target)) target.screen else AppDestination.Home
+        if (screen != AppDestination.Activity) workouts.close()
         // Back from a recording opens Activity on the day it is of, which is not always today.
         val recordedOn = when (val page = target.statisticsPage) {
             is StatisticsPage.Recording -> state.recordedRoute(page.entryId)?.entry?.dateKey
@@ -695,7 +703,11 @@ internal fun MomentumApp(
 
     fun openTarget(target: NavigationTarget) {
         val normalized = target.normalized()
-        if (!guard.holds(normalized, here())) go(normalized)
+        val sport = (normalized.activityTarget as? ActivityLaunchTarget.Activity)?.activityId
+        val workout = workouts.current
+        val replacesWorkout = workout != null && sport != null && sport != workout.activity.id &&
+            state.activity?.activity(sport)?.removed == false
+        if (!guard.holds(normalized, here(), replacesDraft = replacesWorkout)) go(normalized)
     }
 
     fun open(screen: AppDestination, checklistId: String? = null, loggedViewId: String? = null, page: SettingsPage? = null) =
@@ -1080,7 +1092,7 @@ internal fun MomentumApp(
                         // both the same way; without a dispatcher, as in a preview, it goes back itself.
                         val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                         // A workout has the screen to itself, header included: it is called what is being done.
-                        val workout = workoutHeading.shown.takeIf { selectedScreen == AppDestination.Activity }
+                        val workout = workouts.heading.takeIf { selectedScreen == AppDestination.Activity }
                         val narrowPane = pinnedPane != null && pinnedPane.trailingSize < 360.dp
                         TopNavigation(
                             compact = sidebar || narrowPane,
@@ -1194,7 +1206,7 @@ internal fun MomentumApp(
                             onInitialDateConsumed = { requestedActivityDateKey = null },
                             onOpenRoute = { entryId, justFinished -> openStatistics(StatisticsPage.Recording(entryId, justFinished)) },
                             recordingPage = recordingPage,
-                            workoutHeading = workoutHeading,
+                            workouts = workouts,
                             onOpenWorkout = { sessionId, justFinished -> openStatistics(StatisticsPage.Workout(sessionId, justFinished)) },
                         )
 

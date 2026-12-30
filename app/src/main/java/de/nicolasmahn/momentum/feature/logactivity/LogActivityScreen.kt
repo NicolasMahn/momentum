@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -73,11 +72,11 @@ import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.activityRules
 import de.nicolasmahn.momentum.domain.activity.nextRoutineDay
-import de.nicolasmahn.momentum.domain.activity.routine.RoutineDay
 import de.nicolasmahn.momentum.domain.mo.MoWeekProgress
 import de.nicolasmahn.momentum.feature.checklist.presentation
 import de.nicolasmahn.momentum.feature.logactivity.gym.GymPlanPicker
 import de.nicolasmahn.momentum.feature.logactivity.gym.GymWorkoutEditor
+import de.nicolasmahn.momentum.feature.logactivity.gym.OpenWorkout
 import de.nicolasmahn.momentum.feature.logactivity.gym.sessionFor
 import de.nicolasmahn.momentum.feature.logactivity.gym.unfoldingFrom
 import de.nicolasmahn.momentum.feature.logactivity.gym.withWorkoutDuration
@@ -115,30 +114,32 @@ internal fun ActivityLogScreen(
     leave: LeaveGuard = LeaveGuard.None,
     /** Whether the recording's page is open, which the app keeps so its banner can open it from any screen. */
     recordingPage: RecordingPage = remember { RecordingPage() },
-    /** What the app's header says while a workout has the screen. */
-    workoutHeading: WorkoutHeading = remember { WorkoutHeading() },
+    workouts: WorkoutState = rememberWorkoutState(state),
     modifier: Modifier = Modifier,
 ) {
     val rules = state.activityRules
     val tiles = rules.tiles()
+    fun tileOf(activity: ListedActivity): ActivityMark = tiles.firstOrNull { it is ActivityMark.Listed && it.activityId == activity.id } ?: ActivityMark.Other
+
+    val openDay = workouts.current
+    val returningTo = openDay?.activity?.let(::tileOf)
+    val underOther = openDay?.activity?.takeIf { returningTo == ActivityMark.Other }
     // The tile a person tapped, kept as text; one that left the configuration since is no choice.
     // Until there is one the day's plan chooses, and on a day without a plan nothing does.
-    var tappedChoice by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedRoutineDayId by rememberSaveable { mutableStateOf<String?>(null) }
-    var nameText by rememberSaveable { mutableStateOf("") }
+    var tappedChoice by rememberSaveable { mutableStateOf(returningTo?.choice) }
+    var nameText by rememberSaveable { mutableStateOf(underOther?.label.orEmpty()) }
     // The activity picked under Other, by ID, so an entry moves to the one that was tapped and
     // not to whichever activity its name finds; a name typed by hand is a choice by name again.
-    var chosenOtherId by rememberSaveable { mutableStateOf<String?>(null) }
+    var chosenOtherId by rememberSaveable { mutableStateOf(underOther?.id) }
     // The day the form works on, picked in the calendar below. It survives the activity being
     // recreated, as a correction must stay on its day.
-    var selectedDateKey by rememberSaveable { mutableStateOf(initialDateKey?.takeIf(::isValidDateKey) ?: todayKey) }
-    var durationText by rememberSaveable { mutableStateOf("") }
+    var selectedDateKey by rememberSaveable { mutableStateOf(openDay?.dateKey ?: initialDateKey?.takeIf(::isValidDateKey) ?: todayKey) }
+    var entryDuration by rememberSaveable { mutableStateOf("") }
+    val durationText = openDay?.durationText ?: entryDuration
     var message by remember { mutableStateOf<ActivityFormMessage?>(null) }
     val timeline = remember(state.activityEntries, state.sessions, rules, selectedDateKey) {
         activityTimelineForDate(state, selectedDateKey)
     }
-
-    fun tileOf(activity: ListedActivity): ActivityMark = tiles.firstOrNull { it is ActivityMark.Listed && it.activityId == activity.id } ?: ActivityMark.Other
 
     // The week's plan names the activity of a weekday; it is what a day without a record still asks.
     val planned = LocalDate.parse(selectedDateKey)
@@ -159,14 +160,6 @@ internal fun ActivityLogScreen(
     val selectedActivityId = selectedActivity?.id
     // The chosen activity's routine takes the place of the plain entry.
     val hasRoutine = selectedActivity?.hasRoutine == true
-    // The day open in the editor, resolved through the whole configuration with removed ones kept:
-    // the chosen activity's retained day, for a new or continued session, or any day a session on
-    // the date was recorded on, so a session stays open though its day left the routine meanwhile.
-    // A day the routine no longer offers with nothing recorded on the date is no selection, nor
-    // is another activity's day the screen was saved with.
-    val openDay = selectedRoutineDayId
-        ?.let { dayId -> rules.activityOfDay(dayId)?.let { activity -> OpenRoutineDay(activity, requireNotNull(activity.day(dayId))) } }
-        ?.takeIf { (activity, day) -> (hasRoutine && activity.id == selectedActivityId && !day.removed) || state.sessionFor(activity, day, selectedDateKey) != null }
     // A session opened from history can belong to a removed sport. A name under Other can
     // also resolve to an existing sport, just as it does when the entry is saved.
     val durationActivity = openDay?.activity ?: selectedActivity ?: rules.activityNamed(nameText)
@@ -180,16 +173,11 @@ internal fun ActivityLogScreen(
         ?.toIntOrNull()
     val durationIsValid = typedDuration.isBlank() || (parsedDuration != null && parsedDuration > 0)
 
-    // Numbers dialled in the open workout for an exercise that was not recorded since.
-    var exerciseUnsaved by remember { mutableStateOf(false) }
-    // Whether the open workout was changed since it was opened, so leaving it shows what became of it.
-    var workoutChanged by rememberSaveable { mutableStateOf(false) }
-
     // What the form holds and has not saved: something typed for a new entry, or in an open workout
     // an exercise not recorded yet, or minutes that are none or have no recorded set to belong to.
     // An activity picked from Other's list is a choice, not typing.
     val unsaved = if (openDay != null) {
-        exerciseUnsaved || logsDuration && durationText.trim() != state.sessionFor(openDay.activity, openDay.day, selectedDateKey)?.durationMinutes?.toString().orEmpty()
+        openDay.hasUnsavedExercise(rules) || logsDuration && durationText.trim() != openDay.session?.durationMinutes?.toString().orEmpty()
     } else {
         typedDuration.isNotBlank() || (selectedMark == ActivityMark.Other && chosenOtherId == null && nameText.isNotBlank())
     }
@@ -226,9 +214,8 @@ internal fun ActivityLogScreen(
      * would be saved with the next day or entry as if they had been typed for it.
      */
     fun closeDay() {
-        selectedRoutineDayId = null
-        durationText = ""
-        workoutChanged = false
+        workouts.close()
+        entryDuration = ""
     }
 
     // The workout that was just left, whose page opens once the records handed to this screen hold it.
@@ -236,7 +223,7 @@ internal fun ActivityLogScreen(
 
     /** Leaving a workout is what finishes it: everything done is stored, and its page says what came of it if anything changed. */
     fun leaveWorkout() {
-        if (workoutChanged) finishedWorkoutId = openDay?.let { state.sessionFor(it.activity, it.day, selectedDateKey)?.id }
+        if (openDay?.recordedChanges == true) finishedWorkoutId = openDay.session?.id
         closeDay()
     }
 
@@ -253,7 +240,7 @@ internal fun ActivityLogScreen(
 
     fun selectActivity(mark: ActivityMark) {
         tappedChoice = mark.choice
-        if (openDay != null) closeDay() else selectedRoutineDayId = null
+        if (openDay != null) closeDay()
         nameText = ""
         chosenOtherId = null
         message = null
@@ -304,7 +291,7 @@ internal fun ActivityLogScreen(
             // The reminder asks for today's log of the activity it named: minutes typed before it
             // came were typed for another day or activity, and are let go.
             chooseActivity(activity)
-            durationText = ""
+            entryDuration = ""
             selectedDateKey = todayKey
             coroutineScope.launch { screenScrollState.animateScrollTo(0) }
         }
@@ -436,7 +423,7 @@ internal fun ActivityLogScreen(
                         nameText = ""
                         chosenOtherId = null
                     }
-                    durationText = ""
+                    entryDuration = ""
                     message = null
                     focusManager.clearFocus()
                 } else {
@@ -500,14 +487,13 @@ internal fun ActivityLogScreen(
         }
 
         /** Stores [updated] with the minutes the field holds. Without the field a recorded duration stays: it is a fact. */
-        fun storeWorkout(day: OpenRoutineDay, updated: AppState, minutesText: String = typedDuration): Boolean {
+        fun storeWorkout(day: OpenWorkout, updated: AppState, minutesText: String = typedDuration): Boolean {
             val typed = minutesText.trim()
             val minutes = typed.toIntOrNull()?.takeIf { it > 0 }
-            val withMinutes = if (logsDuration && (typed.isEmpty() || minutes != null)) updated.withWorkoutDuration(day.activity, day.day, selectedDateKey, minutes) else updated
+            val withMinutes = if (logsDuration && (typed.isEmpty() || minutes != null)) updated.withWorkoutDuration(day.activity, day.day, day.dateKey, minutes) else updated
             if (withMinutes == state) return true
-            val before = state.sessionFor(day.activity, day.day, selectedDateKey)
             return onStateChange(withMinutes).also { stored ->
-                if (stored && withMinutes.sessionFor(day.activity, day.day, selectedDateKey) != before) workoutChanged = true
+                if (stored) day.stored(withMinutes.sessionFor(day.activity, day.day, day.dateKey))
             }
         }
 
@@ -516,7 +502,7 @@ internal fun ActivityLogScreen(
             value = durationText,
             onValueChange = {
                 keepPlannedChoice()
-                durationText = it
+                if (openDay == null) entryDuration = it else openDay.durationText = it
                 if (message?.errorField == ActivityFormField.Duration) message = null
                 if (openDay != null) storeWorkout(openDay, state, minutesText = it)
             },
@@ -537,7 +523,7 @@ internal fun ActivityLogScreen(
         // else to do here. Back leads out of it.
         if (openDay != null) {
             val workoutScroll = rememberScrollState()
-            DisposableEffect(workoutHeading) { onDispose { workoutHeading.shown = null } }
+            DisposableEffect(workouts) { onDispose { workouts.heading = null } }
             Box(modifier.fillMaxSize().imePadding().verticalScroll(workoutScroll), contentAlignment = Alignment.TopCenter) {
                 Column(
                     modifier = Modifier
@@ -548,14 +534,10 @@ internal fun ActivityLogScreen(
                 ) {
                     SelectedDayLine(selectedDateKey = selectedDateKey, openingDateKey = todayKey, testTag = "activity_selected_day")
                     GymWorkoutEditor(
-                        configuration = rules,
-                        activity = openDay.activity,
-                        selectedDay = openDay.day.id,
-                        dateKey = selectedDateKey,
+                        workout = openDay,
                         state = state,
                         onStateChange = { storeWorkout(openDay, it) },
-                        onUnsavedChange = { exerciseUnsaved = it },
-                        onTitleChange = { workoutHeading.shown = WorkoutHeading.Shown(it, formIcon) },
+                        onTitleChange = { workouts.heading = WorkoutState.Heading(it, formIcon) },
                         onPageChange = { coroutineScope.launch { workoutScroll.scrollTo(0) } },
                         durationField = if (logsDuration) ({ DurationField() }) else null,
                     )
@@ -576,7 +558,6 @@ internal fun ActivityLogScreen(
                     todayKey = todayKey,
                     onDayClick = { day ->
                         selectedDateKey = day.dateKey
-                        selectedRoutineDayId = null
                         message = null
                     },
                 )
@@ -712,14 +693,10 @@ internal fun ActivityLogScreen(
 
                                     else -> {
                                         keepPlannedChoice()
-                                        // A recorded session opens on its own minutes, as it does from
-                                        // the day's records; a new one takes what was typed for it.
-                                        activity.day(day)?.let { state.sessionFor(activity, it, selectedDateKey) }?.durationMinutes
-                                            ?.let { durationText = it.toString() }
                                         message = null
                                         unfoldFrom = cardTop
                                         pickerReturns = false
-                                        selectedRoutineDayId = day
+                                        workouts.open(state, activity, requireNotNull(activity.day(day)), selectedDateKey, typedDuration)
                                     }
                                 }
                             },
@@ -761,18 +738,8 @@ internal fun ActivityLogScreen(
 /** Every line the route's reserved message may show, so its space fits the longest at any font. */
 private val RouteMessages = listOf(R.string.activity_route_location_needed, R.string.activity_route_location_off, R.string.activity_save_failed, R.string.activity_route_unsaved)
 
-/** What the app's header says while a workout has the screen, in place of the view's name and its tokens. */
-internal class WorkoutHeading {
-    data class Shown(val title: String, val icon: ImageVector)
-
-    var shown by mutableStateOf<Shown?>(null)
-}
-
 /** As wide as a workout gets on an open or large screen, so its buttons stay within reach of each other. */
 private val WorkoutWidth = 520.dp
-
-/** The routine day the editor is open on, with the activity whose routine it belongs to. */
-private data class OpenRoutineDay(val activity: ListedActivity, val day: RoutineDay)
 
 /** A tile's choice as the saved screen state keeps it: text, so a tile gone since reads as no choice. */
 private val ActivityMark.choice: String

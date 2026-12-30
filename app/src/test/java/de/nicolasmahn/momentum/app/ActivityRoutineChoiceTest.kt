@@ -6,15 +6,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import de.nicolasmahn.momentum.core.time.currentDateKey
 import de.nicolasmahn.momentum.core.ui.theme.WorkoutTrackerTheme
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
 import de.nicolasmahn.momentum.domain.activity.BoulderingActivityId
+import de.nicolasmahn.momentum.domain.activity.GymActivityId
 import de.nicolasmahn.momentum.domain.activity.ListedActivity
 import de.nicolasmahn.momentum.domain.activity.applyingEdits
 import de.nicolasmahn.momentum.domain.activity.routine.Routine
@@ -99,6 +102,32 @@ class ActivityRoutineChoiceTest {
         click("activity_other_jogging")
         compose.onNodeWithTag("gym_plan_day_flow").assertDoesNotExist()
         compose.onNodeWithTag("activity_save").assertExists()
+    }
+
+    @Test
+    fun anIncomingReminderCannotDropTheOpenExercise() {
+        show()
+        click("activity_choice_gym")
+        click("gym_plan_a")
+        click("workout_bench_press_edit_weight")
+        val weight = compose.onNodeWithTag("workout_bench_press_weight_field")
+        weight.performTextReplacement("31,25")
+
+        fun remind(id: String) {
+            compose.runOnIdle { request = AppNavigationRequest(AppDestination.Activity, activityTarget = ActivityLaunchTarget.Activity(id)) }
+            compose.waitForIdle()
+        }
+
+        remind(GymActivityId)
+        remind("act_gone")
+        compose.onNodeWithTag("activity_discard").assertDoesNotExist()
+        weight.assertTextContains("31,25")
+        remind(BoulderingActivityId)
+        compose.onNodeWithTag("activity_discard_stay").performSemanticsAction(SemanticsActions.OnClick)
+        weight.assertTextContains("31,25")
+        remind(BoulderingActivityId)
+        compose.onNodeWithTag("activity_discard_confirm").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("activity_choice_bouldering").assertIsSelected()
     }
 
     @Test

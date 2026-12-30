@@ -12,7 +12,7 @@ import android.os.Looper
 import android.util.Log
 import android.widget.RemoteViews
 import de.nicolasmahn.momentum.R
-import de.nicolasmahn.momentum.app.MainActivity
+import de.nicolasmahn.momentum.app.appPendingIntent
 import de.nicolasmahn.momentum.core.locale.withAppLanguage
 import de.nicolasmahn.momentum.core.text.resolve
 import de.nicolasmahn.momentum.core.ui.theme.MomentumDarkBackground
@@ -134,12 +134,6 @@ private fun moWidgetViews(context: Context): RemoteViews {
         now = LocalDateTime.of(today, now.toLocalTime()),
         bedtime = context.currentBedtime(reminders, now),
     ).look
-    val open = PendingIntent.getActivity(
-        context,
-        0,
-        Intent(context, MainActivity::class.java),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
     val words = context.withAppLanguage().resources
     return RemoteViews(context.packageName, R.layout.mo_widget).apply {
         // The widget's own background is the app's dark background, so the Husk's hollow matches it.
@@ -153,7 +147,7 @@ private fun moWidgetViews(context: Context): RemoteViews {
         setTextViewText(R.id.mo_widget_streak, mood.streak.days.toString())
         setTextViewText(R.id.mo_widget_freezes, mood.streak.freezes.toString())
         setContentDescription(R.id.mo_widget_score, mood.streak.summary().resolve(words))
-        setOnClickPendingIntent(R.id.mo_widget_root, open)
+        setOnClickPendingIntent(R.id.mo_widget_root, appPendingIntent(context))
     }
 }
 
