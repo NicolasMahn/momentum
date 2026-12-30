@@ -120,6 +120,57 @@ class GenericMoBehaviorTest {
         assertEquals(listOf(evening), mood(acted).trackerOpenParts.getValue(ref))
     }
 
+    /** Kept until [emptyDays] days ago. Two early misses spent the first token and the first freeze; only a [covered] bank earned more. */
+    private fun afterEmptyDays(emptyDays: Int, covered: Boolean): MoMood {
+        val began = monday.minusWeeks(2)
+        val earlyMisses = setOf(began.plusDays(1), began.plusDays(2))
+        val actions = generateSequence(began) { it.plusDays(1) }
+            .takeWhile { it < today.minusDays(emptyDays.toLong()) }
+            .filterNot { it in earlyMisses }
+            .associateWith { 1L }
+        val configured = observation(actions)
+        val rules = if (covered) RewardRules(20, Earn.EveryKeptDays(1)) else RewardRules(1, Earn.EveryKeptDays(1000))
+        val reward = dailyTrackerReward(
+            ref, today, { rules }, began, Dated.always(true),
+            openOn = { if (it in actions) 0 else 1 }, takesPartOn = { true }, bankShownOn = { true },
+        )
+        return MoEvaluation(AppState(), visibility, today, additionalRewards = listOf(reward), additionalObservations = listOf(configured)).moodWithTrackerChoices(emptySet())
+    }
+
+    @Test fun aLostStreakDimsHimAtOnceAndEveryEmptyDayAfterItFurther() {
+        assertEquals(
+            listOf(MoState.Blazing, MoState.Dimming, MoState.Cold, MoState.Husk, MoState.Husk),
+            (0..4).map { afterEmptyDays(it, covered = false).state },
+        )
+        assertTrue(afterEmptyDays(0, covered = false).streak.days > 0)
+        assertEquals(0, afterEmptyDays(1, covered = false).streak.days)
+    }
+
+    @Test fun aHeldStreakSparesHimTheDropButNotTheCooling() {
+        assertEquals(
+            listOf(MoState.Blazing, MoState.Steady, MoState.Dimming, MoState.Cold, MoState.Husk),
+            (0..4).map { afterEmptyDays(it, covered = true).state },
+        )
+        assertTrue(afterEmptyDays(4, covered = true).streak.days > 0)
+    }
+
+    @Test fun aTaskKeptTodayWithoutARecordDoesNotLiftHim() {
+        val dropped = observation(mapOf(monday.minusWeeks(2) to 1L))
+        val assumed = observation(mapOf(monday to 1L)).copy(ref = other, target = ObservationTarget.Daily({ it == today }))
+        val recorded = assumed.copy(recordedAt = assumed.recordedAt + (today to 2L))
+        assertEquals(listOf(other), mood(dropped, assumed).keptTrackersToday)
+        assertEquals(MoState.Husk, mood(dropped, assumed).state)
+        assertEquals(MoState.Cold, mood(dropped, recorded).state)
+    }
+
+    @Test fun aDayMovesHisHeatByTheShareOfItsTasksThatHeld() {
+        assertEquals(listOf(-25, -12, 0, 13, 25), listOf(0.0, 0.25, 0.5, 0.75, 1.0).map { dayHeat(it) })
+        assertEquals(0, dayHeat(null))
+        assertTrue("one miss of eight costs less than one of two", dayHeat(7 / 8.0) > dayHeat(1 / 2.0))
+        assertEquals(0, heatAfterDay(10, 0.0, endedStreak = false))
+        assertEquals(FullHeat, heatAfterDay(90, 1.0, endedStreak = false))
+    }
+
     @Test fun protectionDoesNotEraseNeglectOrCreateThriving() {
         val configured = observation(mapOf(monday.minusDays(1) to 1L))
         val reward = dailyTrackerReward(
