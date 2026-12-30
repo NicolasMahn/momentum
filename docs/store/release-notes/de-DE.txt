@@ -1,4 +1,4 @@
-Neuer Mo: rund, Licht im Bauch, seine Flammen zeigen seine Laune. Tipp ihn an! Sein Feuer wiederholt sich nie, jede Belohnung ist eine Show, jedes Level hat einen Film.
+Mo ist rund und glüht. Tipp ihn an! Sein Feuer zeigt seine Laune und wiederholt sich nie. Jede Belohnung eine Show, jedes Level ein Film.
 
 Training: eine Übung pro Bildschirm, Gewicht und Wdh. per Rad.
 
@@ -9,3 +9,5 @@ Erinnerungen brauchen nur noch Benachrichtigungen.
 Gewicht: Wähle den Trend im Diagramm. Im Urlaub lässt Zz einen Tag aus.
 
 Bei Wochenzielen für Substanzen gilt der Konsumtag.
+
+Mo reagiert sofort auf Einträge.
