@@ -232,7 +232,7 @@ class NewInstallationStartTest {
 
     @Test
     @Config(qualifiers = "de")
-    fun anUntouchedActivityNameFollowsTheLanguageOfSetup() =
+    fun theFormerNameOfTheViewIsNotKeptWhenItIsSetUp() =
         assertCreatedActivityName(saved = "Activity", expected = "Sport")
 
     private fun assertCreatedActivityName(saved: String, expected: String) {

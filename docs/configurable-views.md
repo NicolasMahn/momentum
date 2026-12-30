@@ -8,7 +8,7 @@ record model and capabilities; the ID identifies one instance within that type. 
 icons and units do not select hidden rules. A view called Weight, Eating or Reading is an ordinary
 instance of its configured kind. A new installation seeds Activity alone, in the current app language. People see that view as
 Sport: a stored label that is the app's former word, "Activity" or "Aktivität", reads as the current
-word (`withCurrentAppWord`), and a save of its settings stores it.
+word (`withCurrentAppWord`), and a save of its settings or a write without a base stores it.
 
 Configuration explicitly declares numerical value policy, complete question prompts, reward banks,
 checkpoints, dated targets and Mo participation. Every typed configuration, including Substances,

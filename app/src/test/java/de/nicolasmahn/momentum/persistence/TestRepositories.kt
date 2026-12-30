@@ -14,7 +14,7 @@ internal fun testConfigurationDefaults(reminders: TrackerStringStore? = null): C
 
 internal val GermanDefaults: ConfigurationDefaults = ConfigurationDefaults { defaultActivityConfiguration(GermanActivityLabels) }
 
-/** Activity's words as a German installation seeds them, every one unlike its English word. */
+/** Activity's words as a German installation seeds them, every one but Sport unlike its English word. */
 internal val GermanActivityLabels = ActivityLabels(
     activity = "Sport",
     bouldering = "Bouldern",

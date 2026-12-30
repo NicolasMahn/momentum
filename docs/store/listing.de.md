@@ -91,6 +91,6 @@ Beschreibungen für Screenreader, höchstens 140 Zeichen:
 - 3: Derselbe Tag nach einer erledigten Checkliste. Mo brennt wieder und jubelt.
 - 4: Mo wartet in einem Eisblock. Der Streak steht weiter bei 72 Tagen, einer von zwei Freezes ist verbraucht.
 - 5: Bankdrücken mit Gewicht und drei Sätzen, die man an Zahlenrädern einstellt, und einem Knopf zum Abschließen.
-- 6: Statistik: ein Kalender der geschafften Tage und je eine Zeile für Sport, Morgens, Gewicht und Lesen.
+- 6: Statistik: ein Kalender der geschafften Tage und je eine Zeile für Aktivität, Morgens, Gewicht und Lesen.
 
 Worauf jede Aussage beruht, steht in `listing.en.md`. Die deutschen Wörter kommen aus `app/src/main/res/values-de/` und `docs/glossary.md`.

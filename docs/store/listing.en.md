@@ -93,7 +93,7 @@ Momentum is made by one person. It records what you do and shows you patterns. I
 - 3: The same day after one finished checklist. Mo burns again and cheers.
 - 4: Mo waits inside a block of ice. The streak still stands at 72 days, and one of two freezes is used.
 - 5: A bench press with its weight and three sets to choose on number wheels, and a button to finish.
-- 6: Statistics: a calendar of kept days and one row each for sport, mornings, weight and reading.
+- 6: Statistics: a calendar of kept days and one row each for activity, mornings, weight and reading.
 
 ## What each claim rests on
 
