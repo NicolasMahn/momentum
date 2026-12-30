@@ -6,7 +6,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 
-/** The widest of [texts] set in [style], for a lead column of plain words. */
+/** The widest of [texts] set in [style], each on one line. */
 @Composable
 internal fun widestTextWidth(texts: List<String>, style: TextStyle): Dp {
     val measurer = rememberTextMeasurer()

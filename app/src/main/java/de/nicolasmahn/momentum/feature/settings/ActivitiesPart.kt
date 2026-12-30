@@ -798,7 +798,7 @@ private fun exerciseSummary(exercise: RoutineExercise, width: Dp): String {
     @Composable
     fun full(sets: Int, reps: IntRange) = pluralStringResource(R.plurals.activity_gym_exercise_target, sets, sets, reps.first, reps.last)
     val typography = MaterialTheme.typography
-    val words = widestTextWidth(listOf(full(4, 20..20)), typography.titleSmall) +
+    val words = widestTextWidth(listOf(full(10, 20..20)), typography.titleSmall) +
         widestTextWidth(listOf(stringResource(R.string.activity_settings_target)), typography.bodyMedium)
     return if (width < words + MomentumDisclosureChrome) {
         stringResource(R.string.activity_settings_short_target, exercise.sets, exercise.reps.first, exercise.reps.last)

@@ -105,5 +105,6 @@ class RepsWordsFitTest {
     @Test @Config(qualifiers = "de-w320dp-h800dp-xhdpi") fun settingsOnANarrowPhoneInLargeText() = settingsReadWhole(1.3f, short)
     @Test @Config(qualifiers = "de-w411dp-h891dp-xhdpi") fun workoutOnAUsualPhone() = workoutReadsWhole(1f)
     @Test @Config(qualifiers = "de-w360dp-h800dp-xhdpi") fun workoutOnASmallPhone() = workoutReadsWhole(1f)
+    @Test @Config(qualifiers = "de-w320dp-h800dp-xhdpi") fun workoutOnANarrowPhone() = workoutReadsWhole(1f)
     @Test @Config(qualifiers = "de-w320dp-h800dp-xhdpi") fun workoutOnANarrowPhoneInLargeText() = workoutReadsWhole(1.3f)
 }
