@@ -4,7 +4,9 @@ import android.content.Context
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.withCurrentAppWord
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
+import de.nicolasmahn.momentum.persistence.json.ActivityOwner
 import de.nicolasmahn.momentum.persistence.json.AppStateJsonCodec
+import de.nicolasmahn.momentum.persistence.json.encode
 import de.nicolasmahn.momentum.persistence.rows.RowChanges
 import de.nicolasmahn.momentum.persistence.rows.RowMerge
 import de.nicolasmahn.momentum.persistence.rows.RowStore
@@ -157,8 +159,8 @@ class PreferencesTrackerRepository internal constructor(
      * a save of something else must not write the view's settings over newer ones because of it.
      */
     private fun rowsAsShown(stored: List<StoredRow>, state: AppState): List<StoredRow> {
-        val shown = TrackerRows.changes(stored, state).written.associateBy { RowKey(it.kind, it.id) }
-        return stored.map { shown[RowKey(it.kind, it.id)] ?: it }
+        val shown = state.activity?.encode()?.toString() ?: return stored
+        return stored.map { if (it.kind == ActivityOwner) it.copy(body = shown) else it }
     }
 
     /** Only the repository reads the former word as the current one. The codec keeps what is stored, so a backup still matches its rows. */
