@@ -129,3 +129,6 @@ internal fun MomentumDisclosure(
         }
     }
 }
+
+/** What a disclosure's row holds beside its label and summary: the padding at both ends, the two gaps and the arrow. */
+internal val MomentumDisclosureChrome = 4.dp * 2 + 12.dp + 8.dp + 24.dp

@@ -3,6 +3,7 @@ package de.nicolasmahn.momentum.feature.logactivity.gym
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -51,6 +52,7 @@ import de.nicolasmahn.momentum.core.ui.MomentumButtonVariant
 import de.nicolasmahn.momentum.core.ui.MomentumNumberCard
 import de.nicolasmahn.momentum.core.ui.MomentumTextField
 import de.nicolasmahn.momentum.core.ui.ReservedMessage
+import de.nicolasmahn.momentum.core.ui.numberCardWidthWithPicture
 import de.nicolasmahn.momentum.core.ui.widestTextWidth
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.activity.ActivityEdit
@@ -303,7 +305,7 @@ private fun ExercisePage(
         )
 
         val stepText = if (plan != null) stringResource(R.string.activity_gym_step, inUnit(stepKg)) else symbol
-        val planReps = plan?.let { repsText(it.reps.asText(), one = false) }
+        val planReps = plan?.let { plannedRepsText(it.reps) }
         val widestButton = widestTextWidth(listOfNotNull(stepText, planReps), MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) + EditButtonChrome
         // One above the other where the words leave no room for both.
         BoxWithConstraints {
@@ -349,7 +351,8 @@ private fun RowScope.EditButton(text: String, spoken: String, testTag: String, o
         testTag = testTag,
         faceModifier = Modifier.semantics { contentDescription = "$spoken, $text" },
     ) {
-        MomentumButtonLabel(text)
+        // The words give way, so the pencil keeps its size.
+        Box(Modifier.weight(1f, fill = false)) { MomentumButtonLabel(text) }
         Spacer(Modifier.width(8.dp))
         Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
     }
@@ -433,26 +436,38 @@ private fun WorkoutOverview(
     onOpen: (String) -> Unit,
 ) {
     val colors = LocalViewColors.current
-    Column(Modifier.fillMaxWidth().testTag("workout_overview"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        exercises.forEach { exercise ->
-            val draft = opened.getValue(exercise.id)
-            val plan = exercise.configured
-            MomentumNumberCard(
-                title = exercise.label,
-                value = when {
-                    draft.recorded.isNotEmpty() -> setsText(draft.recorded, unit).resolve()
-                    plan != null -> repsText(plan.reps.asText(), one = false)
-                    else -> stringResource(R.string.activity_gym_exercise_not_in_plan)
-                },
-                onClick = { onOpen(exercise.id) },
-                testTag = "workout_open_${exercise.id}",
-                // One bar for each set, full once it is recorded.
-                picture = { size -> GoalBars(draft.sets.indices.map { if (it < draft.recorded.size) 1f else 0f }, colors, size) },
-            )
+    val values = exercises.map { exercise ->
+        val recorded = opened.getValue(exercise.id).recorded
+        val plan = exercise.configured
+        when {
+            recorded.isNotEmpty() -> setsText(recorded, unit).resolve()
+            plan != null -> plannedRepsText(plan.reps)
+            else -> stringResource(R.string.activity_gym_exercise_not_in_plan)
         }
-        durationField?.invoke()
+    }
+    val widthWithPicture = numberCardWidthWithPicture(values)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val pictured = maxWidth >= widthWithPicture
+        Column(Modifier.fillMaxWidth().testTag("workout_overview"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            exercises.forEachIndexed { index, exercise ->
+                val draft = opened.getValue(exercise.id)
+                // One bar for each set, full once it is recorded.
+                val bars: @Composable (Modifier) -> Unit = { size -> GoalBars(draft.sets.indices.map { if (it < draft.recorded.size) 1f else 0f }, colors, size) }
+                MomentumNumberCard(
+                    title = exercise.label,
+                    value = values[index],
+                    onClick = { onOpen(exercise.id) },
+                    testTag = "workout_open_${exercise.id}",
+                    picture = bars.takeIf { pictured },
+                )
+            }
+            durationField?.invoke()
+        }
     }
 }
+
+@Composable
+private fun plannedRepsText(reps: IntRange): String = repsText(reps.asText(), one = reps == 1..1)
 
 @Composable
 private fun repsText(reps: String, one: Boolean): String = pluralStringResource(R.plurals.activity_gym_reps, if (one) 1 else 2, reps)

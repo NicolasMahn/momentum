@@ -140,3 +140,9 @@ private const val GoalBarFraction = 0.72f
 private val PictureWidth = 72.dp
 private val PictureHeight = 32.dp
 private val ShareBarHeight = 6.dp
+
+/** The least width at which a card without an icon keeps every word of [values] whole beside its picture. */
+@Composable
+internal fun numberCardWidthWithPicture(values: List<String>): Dp =
+    widestTextWidth(values.flatMap { it.split(' ') }, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) +
+        14.dp + 8.dp + 12.dp * 2 + PictureWidth + 24.dp
