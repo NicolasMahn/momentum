@@ -191,7 +191,7 @@
     <string name="statistics_export_term_kept">- **Geschafft:** Der Tag hat den Plan der Ansicht erfüllt.</string>
     <string name="statistics_export_term_missed">- **Verpasst:** Der Tag hat den Plan nicht erfüllt, und nichts hat ihn entschuldigt.</string>
     <string name="statistics_export_term_excused">- **Entschuldigt:** krank, oder im Urlaub an einem Tag, an dem der Bereich nichts verlangt.</string>
-    <string name="statistics_export_term_rest">- **Ruhetag:** ein Tag ohne Training, den das Wochenziel von Aktivität erlaubt. Kein Versäumnis.</string>
+    <string name="statistics_export_term_rest">- **Ruhetag:** ein Tag ohne Training, den das Wochenziel von Sport erlaubt. Kein Versäumnis.</string>
     <string name="statistics_export_term_free">- **Freier Tag:** ein Tag, den ein Wochenziel freilässt. Kein Versäumnis.</string>
     <string name="statistics_export_term_protected">- **Geschützt:** ein verpasster Tag, dessen Streak ein Token (eine Ansicht) oder ein Freeze (alle Ansichten) gerettet hat. Der Eintrag bleibt verpasst.</string>
     <string name="statistics_export_about">- Erfasst über: %s.</string>
@@ -216,7 +216,7 @@
     <string name="statistics_export_activity_days">%1$d Trainingstage pro Woche, Montag bis Sonntag, also bis zu %2$d Ruhetage</string>
     <string name="statistics_export_activity_rule">Ein Tag ohne Training ist ein Ruhetag, solange die Woche noch Ruhetage hat, sonst verpasst.</string>
     <string name="statistics_export_activity_planned">- Geplante Tage: %s.</string>
-    <string name="statistics_export_activity_activities">- Aktivitäten: %s.</string>
+    <string name="statistics_export_activity_activities">- Sportarten: %s.</string>
     <string name="statistics_export_activity_with_routine">%s (mit Routine)</string>
     <string name="statistics_export_activity_routine">- Routine von %s, Tage der Reihe nach:</string>
     <string name="statistics_export_routine_day">- %1$s: %2$s</string>
@@ -226,7 +226,7 @@
     </plurals>
     <string name="statistics_export_exercise_step">%1$s, in Schritten von %2$s %3$s</string>
     <string name="statistics_export_exercise_weight">%1$s, begonnen mit %2$s %4$s, in Schritten von %3$s %4$s</string>
-    <string name="statistics_export_activity_header">| Datum | Aktivität | Ergebnis |</string>
+    <string name="statistics_export_activity_header">| Datum | Sportart | Ergebnis |</string>
     <string name="statistics_export_session">%1$s, %2$s</string>
     <string name="statistics_export_sets_weight">%1$d × %2$s mit %3$s %4$s</string>
     <string name="statistics_export_sets">%1$d × %2$s</string>

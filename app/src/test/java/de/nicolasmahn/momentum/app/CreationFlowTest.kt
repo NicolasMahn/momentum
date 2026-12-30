@@ -278,7 +278,7 @@ class CreationFlowTest {
     private var reminderSaves = 0
 
     private fun startWithFirstWriteFailing(reminder: Boolean = false): StateRestorationTester {
-        state = AppState(activity = newInstallationActivity("Activity"))
+        state = AppState(activity = newInstallationActivity("Sport"))
         var visibility by mutableStateOf(NewInstallationVisibility)
         var attempts = 0
         val restoration = StateRestorationTester(compose)
@@ -400,7 +400,7 @@ class CreationFlowTest {
 
     @Test
     fun visibleActivityAndSubstancesKeepTheirColorsInUseEvenWithEmptyLists() {
-        state = AppState(activity = newInstallationActivity("Activity"), substances = SubstanceSettings(hue = ViewHue.Orange))
+        state = AppState(activity = newInstallationActivity("Sport"), substances = SubstanceSettings(hue = ViewHue.Orange))
         compose.setContent { App() }
         compose.onNodeWithTag("home_log_activity").assertExists()
         compose.onNodeWithTag("home_substances").assertExists()

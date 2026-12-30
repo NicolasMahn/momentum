@@ -14,7 +14,7 @@
     <string name="activity_entry_remove">Remove %s</string>
     <string name="activity_entry_remove_failed">Couldn\'t remove this record. Try again.</string>
 
-    <string name="activity_calendar_none">No activity</string>
+    <string name="activity_calendar_none">No sport</string>
     <string name="activity_calendar_select">Select date</string>
 
     <!-- A week holidays or sick days make lighter. %1$d: active days kept so far; %2$d: days it asks for. -->
@@ -22,18 +22,18 @@
         <item quantity="one">Lighter week · %1$d of %2$d active day</item>
         <item quantity="other">Lighter week · %1$d of %2$d active days</item>
     </plurals>
-    <string name="activity_name_label">Activity</string>
+    <string name="activity_name_label">Sport</string>
     <string name="activity_name_placeholder">For example, bowling</string>
     <string name="activity_duration_label">Duration in minutes (optional)</string>
     <!-- Short enough to fit the label line it borrows inside the duration field. -->
     <string name="activity_duration_invalid">Enter minutes as a whole number above 0</string>
-    <string name="activity_save">Save activity</string>
+    <string name="activity_save">Save</string>
     <string name="activity_saved">Saved</string>
-    <string name="activity_save_failed">Couldn\'t save the activity. Try again.</string>
+    <string name="activity_save_failed">Couldn\'t save this record. Try again.</string>
 
-    <string name="activity_error_missing_name">Enter an activity name.</string>
+    <string name="activity_error_missing_name">Enter the name of the sport.</string>
     <string name="activity_error_duration">Duration must be greater than zero.</string>
-    <string name="activity_error_not_found">Activity not found.</string>
+    <string name="activity_error_not_found">Sport not found.</string>
 
     <!-- %1$d: sets; %2$d and %3$d: the lowest and highest target reps. -->
     <plurals name="activity_gym_exercise_target">
@@ -93,13 +93,13 @@
     <string name="activity_gym_set">%1$s × %2$s</string>
 
     <!-- Settings: Activity's page. The part that holds the week's days and the activities, each with its routine, named by Activity's own word. -->
-    <string name="activity_settings_activities_part">Activities</string>
+    <string name="activity_settings_activities_part">Sports</string>
     <!-- What Activity's third part is called on its page: the week's days, what is planned on each and the reminder that comes on them. -->
     <string name="activity_settings_week_part">Week</string>
     <!-- Over one field per chosen day, named by the day, that opens the list of what may be planned on it. -->
     <string name="activity_settings_planned">Planned</string>
     <!-- The first choice of that list: any activity done that day counts as planned. -->
-    <string name="activity_settings_any_activity">Any activity</string>
+    <string name="activity_settings_any_activity">Any sport</string>
     <!-- On a row of the Activities list or of an activity's routine, in place of its summary, while a field on the page it opens holds a blank name, a name in use or a number it may not have, which holds Save back. -->
     <string name="activity_settings_to_fix">Something to fix</string>
     <!-- In the fold of an exercise's numbers: whether it is done with a weight. Off, the start weight and the step leave the fold. -->
@@ -142,11 +142,11 @@
         <item quantity="other">A week with %1$d active days or more earns %2$s.</item>
     </plurals>
     <!-- The field that names an activity to add, beside Add. -->
-    <string name="activity_settings_new_activity">New activity</string>
+    <string name="activity_settings_new_activity">New sport</string>
     <!-- The individual switch, followed by the default under the list of activities. -->
     <string name="activity_settings_logs_duration">Log how long it took</string>
     <string name="activity_settings_duration_default">Log duration by default</string>
-    <string name="activity_settings_logs_duration_note">Applies to Other and activities without their own setting.</string>
+    <string name="activity_settings_logs_duration_note">Applies to Other and sports without their own setting.</string>
     <!-- Shown in a name field's label line while another activity, a removed one included, has the name typed. -->
     <string name="activity_settings_name_taken">Already in use</string>
     <!-- Spoken by the button that moves an activity, a day or an exercise one place up. %s: its name. -->

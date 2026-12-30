@@ -24,7 +24,7 @@ import java.time.LocalDate
 class FirstStartLocalTest {
     private val local = FirstStartLocal(ApplicationProvider.getApplicationContext<Context>())
     private val workout = WorkoutReminderSettings()
-    private val fresh = AppState(activity = newInstallationActivity("Activity"))
+    private val fresh = AppState(activity = newInstallationActivity("Sport"))
     private val today = LocalDate.of(2026, 11, 8)
 
     @Test

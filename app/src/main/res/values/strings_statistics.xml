@@ -194,7 +194,7 @@
     <string name="statistics_export_term_kept">- **Kept:** the day met the view\'s plan.</string>
     <string name="statistics_export_term_missed">- **Missed:** the day did not meet the plan and nothing excused it.</string>
     <string name="statistics_export_term_excused">- **Excused:** sick, or away on a day the view does not ask for.</string>
-    <string name="statistics_export_term_rest">- **Rest day:** a day without training that Activity\'s weekly goal allows. Not a miss.</string>
+    <string name="statistics_export_term_rest">- **Rest day:** a day without training that Sport\'s weekly goal allows. Not a miss.</string>
     <string name="statistics_export_term_free">- **Free day:** a day a weekly goal leaves free. Not a miss.</string>
     <string name="statistics_export_term_protected">- **Protected:** a missed day whose streak was saved by a token (one view) or a freeze (all views). The record stays missed.</string>
     <!-- %s: today. -->
@@ -225,7 +225,7 @@
     <string name="statistics_export_activity_days">%1$d training days a week, Monday to Sunday, so up to %2$d rest days</string>
     <string name="statistics_export_activity_rule">A day without training is a rest day while the week has rest days left, otherwise missed.</string>
     <string name="statistics_export_activity_planned">- Planned days: %s.</string>
-    <string name="statistics_export_activity_activities">- Activities: %s.</string>
+    <string name="statistics_export_activity_activities">- Sports: %s.</string>
     <string name="statistics_export_activity_with_routine">%s (with a routine)</string>
     <string name="statistics_export_activity_routine">- %s routine, days taken in turn:</string>
     <!-- %1$s: the routine day; %2$s: its exercises. -->
@@ -237,7 +237,7 @@
     <!-- %1$s: the exercise and its target; then the weights; last: their unit. -->
     <string name="statistics_export_exercise_step">%1$s, steps of %2$s %3$s</string>
     <string name="statistics_export_exercise_weight">%1$s, started at %2$s %4$s, steps of %3$s %4$s</string>
-    <string name="statistics_export_activity_header">| Date | Activity | Result |</string>
+    <string name="statistics_export_activity_header">| Date | Sport | Result |</string>
     <!-- %1$s: the activity; %2$s: the routine day. -->
     <string name="statistics_export_session">%1$s, %2$s</string>
     <!-- One set or a run of equal sets. %1$d: how many; %2$s: reps; %3$s: weight. -->

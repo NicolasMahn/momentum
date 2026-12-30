@@ -16,7 +16,7 @@ internal val GermanDefaults: ConfigurationDefaults = ConfigurationDefaults { def
 
 /** Activity's words as a German installation seeds them, every one unlike its English word. */
 internal val GermanActivityLabels = ActivityLabels(
-    activity = "Aktivität",
+    activity = "Sport",
     bouldering = "Bouldern",
     cycling = "Radfahren",
     jogging = "Joggen",

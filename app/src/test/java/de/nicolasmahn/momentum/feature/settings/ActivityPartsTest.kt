@@ -128,7 +128,7 @@ class ActivityPartsTest {
 
     /**
      * Week's toggles choose the days, the line under them says what they earn and what rests, and
-     * one row per chosen day plans what is done on it, "Any activity" or an activity by name;
+     * one row per chosen day plans what is done on it, "Any sport" or an activity by name;
      * choosing a day moves nothing above the rows.
      */
     @Test
@@ -142,14 +142,14 @@ class ActivityPartsTest {
         compose.onNodeWithTag("${tag}_week_note").assertTextEquals("5 active days in a week earn a token. The other 2 days are rest days.")
         compose.onNodeWithTag("${tag}_week_plan_1").assertTextContains("Monday").assertTextContains("Gym")
         compose.onNodeWithTag("${tag}_week_plan_2").assertTextContains("Bouldering")
-        compose.onNodeWithTag("${tag}_week_plan_4").assertTextContains("Any activity")
+        compose.onNodeWithTag("${tag}_week_plan_4").assertTextContains("Any sport")
         compose.onNodeWithTag("${tag}_week_plan_6").assertDoesNotExist()
         val plans = top("${tag}_week_plan_1")
 
         click("${tag}_week_day_6")
         click("${tag}_week_day_7")
         compose.onNodeWithTag("${tag}_week_note").assertTextEquals("7 active days in a week earn a token. There are no rest days.")
-        compose.onNodeWithTag("${tag}_week_plan_6").assertTextContains("Saturday").assertTextContains("Any activity")
+        compose.onNodeWithTag("${tag}_week_plan_6").assertTextContains("Saturday").assertTextContains("Any sport")
         assertEquals(plans, top("${tag}_week_plan_1"), 0f)
 
         click("${tag}_week_plan_2")
@@ -215,7 +215,7 @@ class ActivityPartsTest {
         compose.onNodeWithTag("${tag}_up").assertContentDescriptionEquals("Back to Gym")
         click("${tag}_up")
         assertEquals(ActivitiesLevel.Activity("gym"), level)
-        compose.onNodeWithTag("${tag}_up").assertContentDescriptionEquals("Back to Activities")
+        compose.onNodeWithTag("${tag}_up").assertContentDescriptionEquals("Back to Sports")
         click("${tag}_up")
         assertEquals(ActivitiesLevel.List, level)
         compose.onNodeWithTag("${tag}_up").assertDoesNotExist()
@@ -738,7 +738,7 @@ class ActivityPartsTest {
         val draft = ActivitySettingsDraft(testActivityConfiguration(), today)
         activities(draft)
         compose.onNodeWithTag("${tag}_logs_duration").assertIsOff().assertContentDescriptionEquals("Log duration by default")
-        compose.onNodeWithTag("${tag}_logs_duration_note").assertTextEquals("Applies to Other and activities without their own setting.")
+        compose.onNodeWithTag("${tag}_logs_duration_note").assertTextEquals("Applies to Other and sports without their own setting.")
         assertTrue(top("${tag}_new_activity") < top("${tag}_logs_duration"))
         assertFalse(draft.canSave)
 

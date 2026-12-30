@@ -204,11 +204,11 @@ class TestReminderTest {
             wallClockDate = { today },
         ).onReminderDue()
         val subject = activityReminderSubject(records, today.dayOfWeek)
-        assertEquals(MoReminderSubject.Activity(GymActivityId, UiText.Verbatim("Gym"), UiText.Verbatim("Day A"), label = "Activity"), subject)
+        assertEquals(MoReminderSubject.Activity(GymActivityId, UiText.Verbatim("Gym"), UiText.Verbatim("Day A"), label = "Sport"), subject)
         assertEquals(subject, handed)
         assertEquals(TestReminder.Activity(subject), TestReminder.Activity(activityReminderSubject(records, today.dayOfWeek)))
         // On a day the week does not choose nothing is planned, and the test says so as the reminder would on such a day.
-        assertEquals(MoReminderSubject.Activity(activityId = null, planned = null, nextDay = null, label = "Activity"), activityReminderSubject(records, DayOfWeek.THURSDAY))
+        assertEquals(MoReminderSubject.Activity(activityId = null, planned = null, nextDay = null, label = "Sport"), activityReminderSubject(records, DayOfWeek.THURSDAY))
     }
 
     /** Eating's test is about the day that just ended, as its coordinator's notification is. */

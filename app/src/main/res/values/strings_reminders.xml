@@ -71,7 +71,7 @@ lines speak about him in the third person. Each tone keeps four lines, rotated o
     <!-- Activity on a day planned as any activity: the lines name no session. -->
     <string name="reminder_activity_plain_title_warm">Mo is ready to move</string>
     <string name="reminder_activity_plain_title_faint">Mo is waiting for something active</string>
-    <string name="reminder_activity_plain_title_out">Mo has gone out · Activity</string>
+    <string name="reminder_activity_plain_title_out">Mo has gone out · Sport</string>
     <string name="reminder_activity_plain_warm_1">Something active is on today\'s plan. Do it, then log it so I can feel it.</string>
     <string name="reminder_activity_plain_warm_2">I\'m warmed up for whatever you pick today. Go, and put it in when you\'re back.</string>
     <string name="reminder_activity_plain_warm_3">An active day today. Even a short session counts once it is logged.</string>
@@ -83,7 +83,7 @@ lines speak about him in the third person. Each tone keeps four lines, rotated o
     <string name="reminder_activity_plain_out_1">An active day was planned. Doing it and logging it rekindles him.</string>
     <string name="reminder_activity_plain_out_2">Nothing has been trained in a while. Something active today, logged, lights his spark.</string>
     <string name="reminder_activity_plain_out_3">Today is still open. One record is all it takes to bring him back.</string>
-    <string name="reminder_activity_plain_out_4">One logged activity is enough to rekindle him.</string>
+    <string name="reminder_activity_plain_out_4">One logged session is enough to rekindle him.</string>
 
     <!-- Supplements. %1$s: the supplements still open, Supplements' own three by the words below and any other as the user named it, joined as a list. -->
     <string name="reminder_supplements_item_multivitamin">multivitamin</string>

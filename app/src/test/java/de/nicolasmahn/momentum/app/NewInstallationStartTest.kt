@@ -233,7 +233,7 @@ class NewInstallationStartTest {
     @Test
     @Config(qualifiers = "de")
     fun anUntouchedActivityNameFollowsTheLanguageOfSetup() =
-        assertCreatedActivityName(saved = "Activity", expected = "Aktivität")
+        assertCreatedActivityName(saved = "Activity", expected = "Sport")
 
     private fun assertCreatedActivityName(saved: String, expected: String) {
         val repository = PreferencesTrackerRepository(context)

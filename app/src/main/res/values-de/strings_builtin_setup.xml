@@ -5,7 +5,7 @@
     <string name="builtin_jogging">Joggen</string>
     <string name="builtin_cycling">Radfahren</string>
     <string name="builtin_bouldering">Bouldern</string>
-    <string name="builtin_choose_activity">Wähle mindestens eine Aktivität aus oder gib eine ein.</string>
+    <string name="builtin_choose_activity">Wähle mindestens eine Sportart aus oder gib eine ein.</string>
     <string name="builtin_choose_substance">Wähle mindestens eine Substanz aus oder gib eine ein.</string>
     <string name="builtin_duplicate">Verwende jeden Namen nur einmal.</string>
     <string name="builtin_retry">Auf der Startseite anzeigen</string>

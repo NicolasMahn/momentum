@@ -74,7 +74,7 @@ class ActivityPageSaveTest {
         page.configuration.named(ActivityViewId, null)
         assertFalse(page.canSave(reminders))
         assertTrue(page.hasUnsavedWork(reminders))
-        assertEquals("Activity", page.configuration.edited.label)
+        assertEquals("Sport", page.configuration.edited.label)
         assertFalse(page.configuration.nameStored(ActivityViewId))
 
         // Also when the reminder is all that changed.
@@ -165,7 +165,7 @@ class ActivityPageSaveTest {
         assertEquals(listOf("configuration"), calls)
         assertFalse(reminders.workout.enabled)
         assertNull(page.reminder.waitingFor)
-        assertEquals("Activity", activity.label)
+        assertEquals("Sport", activity.label)
         assertTrue(page.shown().canSave(reminders))
         assertTrue(page.hasUnsavedWork(reminders))
 

@@ -69,7 +69,7 @@ class MadeMeasurementsTest {
         val others = listOf(ViewHue.Orange, ViewHue.Sky, ViewHue.Purple).mapIndexed { index, hue ->
             testMadeMeasurement(id = "msr_$index", label = "M$index").copy(hue = hue)
         }
-        val fresh = AppState(measurements = others, activity = newInstallationActivity("Activity"))
+        val fresh = AppState(measurements = others, activity = newInstallationActivity("Sport"))
         val active = fresh.withActivity()
         val both = active.copy(substances = SubstanceSettings(tracked = setOf(SubstanceKind.COFFEE.id)))
 
@@ -85,7 +85,7 @@ class MadeMeasurementsTest {
 
     @Test fun emptyHiddenTrackersKeepTheirCustomColorsInUse() {
         val hidden = AppState(
-            activity = newInstallationActivity("Activity").copy(hue = ViewHue.Orange),
+            activity = newInstallationActivity("Sport").copy(hue = ViewHue.Orange),
             substances = SubstanceSettings(hue = ViewHue.Green),
         )
         assertEquals(ViewHue.Sky, hidden.starterMeasurement("Next").hue)

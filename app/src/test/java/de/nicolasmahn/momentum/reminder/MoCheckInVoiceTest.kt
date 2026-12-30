@@ -147,7 +147,7 @@ class MoCheckInVoiceTest {
             val archived = mood(state, missingToday = listOf(MoNeed.Activity)).copy(trackerLabels = emptyMap())
             val text = requireNotNull(nudgeMessage(archived, listOf(MoNeed.Activity))).text
             assertTrue(text, text.contains("activity"))
-            assertFalse(text, text.contains("Aktivität"))
+            assertFalse(text, text.contains("Sport"))
         }
     }
 

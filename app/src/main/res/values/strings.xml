@@ -10,7 +10,7 @@ StringTranslationTest fails for any string a language leaves out.
     <string name="mo_widget_description">Mo shows how your routines are doing, and your streak.</string>
 
     <!-- Feature names: the screen titles, the Home tiles and every sentence that names a feature. -->
-    <string name="feature_activity">Activity</string>
+    <string name="feature_activity">Sport</string>
     <string name="feature_weight">Weight</string>
     <string name="feature_supplements">Supplements</string>
     <string name="feature_reading">Reading</string>

@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.persistence
 
 import android.content.Context
 import de.nicolasmahn.momentum.domain.AppState
+import de.nicolasmahn.momentum.domain.activity.withCurrentAppWord
 import de.nicolasmahn.momentum.domain.settings.NewInstallationVisibility
 import de.nicolasmahn.momentum.persistence.json.AppStateJsonCodec
 import de.nicolasmahn.momentum.persistence.rows.RowChanges
@@ -121,7 +122,7 @@ class PreferencesTrackerRepository internal constructor(
             if (rows.meta(FormatKey) != RowsFormat) return StateReadResult.Unreadable
             val state = runCatching {
                 val (document, sessions) = TrackerRows.assemble(stored)
-                AppStateJsonCodec.decodeVersion32(document).copy(recordedTimeSessions = sessions)
+                AppStateJsonCodec.decodeVersion32(document).copy(recordedTimeSessions = sessions).withCurrentAppWords()
             }.getOrElse { return StateReadResult.Unreadable }
             if (documentKeys.isNotEmpty()) {
                 // A document left by an upgrade that stopped before removing it is spent: the
@@ -144,11 +145,14 @@ class PreferencesTrackerRepository internal constructor(
         }
         val raw = store.read(STATE_V32_KEY) ?: return StateReadResult.Unreadable
         val ledger = store.read(RECORDED_TIME_SESSIONS_KEY) ?: return StateReadResult.Unreadable
-        val state = runCatching { AppStateJsonCodec.decodeVersion32(raw).copy(recordedTimeSessions = RecordedTimeSessionsCodec.decode(ledger)) }
+        val state = runCatching { AppStateJsonCodec.decodeVersion32(raw).copy(recordedTimeSessions = RecordedTimeSessionsCodec.decode(ledger)).withCurrentAppWords() }
             .getOrElse { return StateReadResult.Unreadable }
         // Until the rows hold it, the document is read but not written over.
         return StateReadResult.Available(state, writable = upgradeToRows(state, mapOf(STATE_V32_KEY to raw, RECORDED_TIME_SESSIONS_KEY to ledger)))
     }
+
+    /** The next save stores the current word. The codec keeps what is stored, so a backup still matches its rows. */
+    private fun AppState.withCurrentAppWords(): AppState = copy(activity = activity?.withCurrentAppWord(defaults.activity().label))
 
     /**
      * Moves the document into rows: its bytes are kept first, then the rows, the layout and the

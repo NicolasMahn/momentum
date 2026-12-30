@@ -27,6 +27,24 @@ class PreferencesTrackerRepositoryTest {
         assertTrue(store.rows.rows().isNotEmpty())
     }
 
+    @Test fun theAppsFormerWordForSportReadsAsItsCurrentOneAndAChosenNameStays() {
+        fun activityNamed(label: String) = testActivityConfiguration().copy(label = label)
+        listOf("Activity" to "Sport", "Aktivität" to "Sport", "Training" to "Training").forEach { (stored, read) ->
+            val fromDocument = CurrentTrackerStore(currentValues(AppState(activity = activityNamed(stored))))
+            assertEquals(activityNamed(read), trackerRepository(fromDocument).loadIfReadable()!!.activity)
+
+            val fromRows = CurrentTrackerStore()
+            assertTrue(trackerRepository(fromRows).save(AppState(activity = activityNamed(stored))))
+            val repository = trackerRepository(fromRows)
+            val shown = repository.loadIfReadable()!!
+            assertEquals(activityNamed(read), shown.activity)
+            // A screen saves from what it was shown.
+            assertTrue(repository.save(shown.copy(measurementLogs = listOf(MeasurementLog("sensor", "2026-12-30", 1L, 5.0))), base = shown))
+            assertTrue(fromRows.rows.rows().any { "\"label\":\"$read\"" in it.body })
+            assertEquals(1, repository.loadIfReadable()!!.measurementLogs.size)
+        }
+    }
+
     @Test fun currentSiblingSettingsCanPrecedeTrackerInitialization() {
         val siblings = mapOf(
             PreferencesHabitRuleStartRepository.SettingsKey to "2026-10-25",

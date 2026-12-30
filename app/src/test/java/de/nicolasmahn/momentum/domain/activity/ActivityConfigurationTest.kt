@@ -55,7 +55,7 @@ class ActivityConfigurationTest {
         assertEquals(listOf("Gym", "Bouldering", "Cycling", "Jogging"), seeded.activities.map { it.label })
         assertEquals(listOf(ViewIcon.Dumbbell, ViewIcon.Bouldering, ViewIcon.Bicycle, ViewIcon.Running), seeded.activities.map { it.icon })
         assertEquals(listOf(true, false, false, false), seeded.activities.map { it.hasRoutine })
-        assertEquals("Activity" to ViewIcon.Hiking, seeded.label to seeded.icon)
+        assertEquals("Sport" to ViewIcon.Hiking, seeded.label to seeded.icon)
     }
 
     /** The week asks the table Activity always had, and a day less for each sick day; the free days are the rest. */

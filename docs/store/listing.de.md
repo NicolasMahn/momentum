@@ -53,7 +53,7 @@ Wähle, was du erfassen möchtest, oder übernimm Teile eines Beispiels.
 - Messwert: eine Zahl pro Tag mit deiner eigenen Einheit, etwa dein Gewicht. Ein Diagramm zeigt deine Einträge und eine Trendlinie.
 - Fragen: deine eigenen Multiple-Choice-Fragen, jede beantwortest du mit einem Tippen.
 - Timer: Minuten für ein Wochenziel, etwa Lesen, Meditieren oder ein Instrument üben.
-- Aktivität: Training und Sport erfassen. Eine Aktivität kann eine Routine haben, mit Tagen, Übungen, Sätzen, Wiederholungen und Gewichten.
+- Sport: Training und Sportarten erfassen. Eine Sportart kann eine Routine haben, mit Tagen, Übungen, Sätzen, Wiederholungen und Gewichten.
 - Substanzen: Wähle, was du erfasst, trag einen Konsum ein oder „Heute nichts“, und entscheide, worauf du verzichten willst. Mengen sind freiwillig. Belohnungen hängen nie von ihnen ab.
 
 Leg direkt mit dem ersten Eintrag los oder passe vorher Antworten, Aussehen und Erinnerungen an. Neues zählt für deinen Streak, wenn du das nicht ausschaltest. „Etwas Neues erfassen“ findest du auf der Startseite und in den Einstellungen.
@@ -91,6 +91,6 @@ Beschreibungen für Screenreader, höchstens 140 Zeichen:
 - 3: Derselbe Tag nach einer erledigten Checkliste. Mo brennt wieder und jubelt.
 - 4: Mo wartet in einem Eisblock. Der Streak steht weiter bei 72 Tagen, einer von zwei Freezes ist verbraucht.
 - 5: Bankdrücken mit Gewicht und drei Sätzen, die man an Zahlenrädern einstellt, und einem Knopf zum Abschließen.
-- 6: Statistik: ein Kalender der geschafften Tage und je eine Zeile für Aktivität, Morgens, Gewicht und Lesen.
+- 6: Statistik: ein Kalender der geschafften Tage und je eine Zeile für Sport, Morgens, Gewicht und Lesen.
 
 Worauf jede Aussage beruht, steht in `listing.en.md`. Die deutschen Wörter kommen aus `app/src/main/res/values-de/` und `docs/glossary.md`.
