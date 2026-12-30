@@ -20,9 +20,9 @@ import java.time.LocalDate
 enum class MoState(internal val minimumHeat: Int) {
     Husk(0),
     Cold(1),
-    Dimming(4),
-    Steady(6),
-    Blazing(8),
+    Dimming(40),
+    Steady(60),
+    Blazing(80),
     ;
 
     internal companion object {
@@ -95,9 +95,10 @@ data class MoMood(
  * Derives Mo's mood from existing records only, so he has no store of his own and cannot disagree
  * with the data.
  *
- * Heat runs from 0 to 10. Each finished day moves it by how much of that day's commitments held, a
- * free day holding like a record, so from full heat he survives one missed day and is a Husk after
- * five. Today can only warm him, because it is not over yet, and only by its records: a free day is
+ * Heat is a percentage ([heatAfterDay]). Each finished day moves it by the share of that day's
+ * commitments that held, a free day holding like a record, so from full heat every empty day costs
+ * him a state and the fourth leaves a Husk. The day that ends a streak leaves him Dimming at best.
+ * Today can only warm him, because it is not over yet, and only by its records: a free day is
  * settled at the 04:00 day boundary. While he is Dimming or colder, its first record lifts him at least one state,
  * so that acting always brings visible relief.
  */
@@ -217,10 +218,12 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
     val today = ledger.today
     val firstDay = maxOf(today.minusDays(HISTORY_DAYS), ledger.firstDay ?: today)
 
-    var heat = STARTING_HEAT
+    val streak = habitStreak(ledger, holidays)
+    val endedStreak = streak.daysThatEndedIt()
+    var heat = StartingHeat
     var daysCold = 0
     ledger.finishedDays(start = firstDay).forEach { day ->
-        heat = (heat + finishedDayDelta(ledger.on(day).heldShare)).coerceIn(0, MAX_HEAT)
+        heat = heatAfterDay(heat, ledger.on(day).heldShare, endedStreak = day in endedStreak)
         daysCold = if (MoState.of(heat) <= MoState.Cold) daysCold + 1 else 0
     }
 
@@ -230,14 +233,13 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
     val hasPartialAction = ledger.hasPartialActionOn(today)
     if (hasKeptTask || hasPartialAction) {
         // A configured partial action brings relief; only complete commitments add completion heat.
-        val warmed = heat + if (hasKeptTask) finishedDayDelta(keptShareToday).coerceAtLeast(0) else 0
-        // Relief is for rekindling. A Mo who already burns has to earn Blazing with a full day.
+        val warmed = heat + if (hasKeptTask) dayHeat(keptShareToday).coerceAtLeast(0) else 0
+        // Relief is for rekindling. A Mo who already burns warms only by the share of today that is done.
         val before = MoState.of(heat)
         val relief = if (before < MoState.Steady) MoState.entries[before.ordinal + 1].minimumHeat else 0
-        heat = maxOf(warmed, relief).coerceAtMost(MAX_HEAT)
+        heat = maxOf(warmed, relief).coerceAtMost(FullHeat)
     }
 
-    val streak = habitStreak(ledger, holidays)
     val checkIns = ledger.trackers.mapNotNull { ref ->
         when {
             streak.standings[ref]?.awaitingCheckIn != null -> ref to MoStatus.Missed
@@ -357,14 +359,4 @@ private fun TrackerObservation.todayProgress(day: LocalDate, standing: MoStreakS
     return DayProgress(done, parts.size, assumedOn(day))
 }
 
-private const val MAX_HEAT = 10
-private const val STARTING_HEAT = 6
 private const val HISTORY_DAYS = 21L
-
-private fun finishedDayDelta(share: Double?): Int = when {
-    share == null -> 0
-    share >= 1.0 -> 2
-    share >= 0.5 -> 1
-    share > 0.0 -> -1
-    else -> -2
-}
