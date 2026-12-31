@@ -2,7 +2,7 @@ package de.nicolasmahn.momentum.feature.tracker
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.LocalDayCovers
@@ -115,14 +115,14 @@ internal class QuestionsTrackerModule(
 
         @Composable
         override fun Setup(host: TrackerSettingsHost) {
-            val context = LocalContext.current
+            val resources = LocalResources.current
             QuestionsSetup(
                 starter = {
                     newQuestions(
-                        context.getString(R.string.questions_destination),
+                        resources.getString(R.string.questions_destination),
                         starterQuestion(
-                            text = context.getString(R.string.questions_settings_question),
-                            answerLabels = DefaultAnswerLabels.map(context::getString),
+                            text = resources.getString(R.string.questions_settings_question),
+                            answerLabels = DefaultAnswerLabels.map(resources::getString),
                         ),
                     )
                 },

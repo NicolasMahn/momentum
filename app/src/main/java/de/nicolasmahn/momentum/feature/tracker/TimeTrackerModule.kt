@@ -2,7 +2,7 @@ package de.nicolasmahn.momentum.feature.tracker
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.LocalDayCovers
@@ -116,9 +116,9 @@ internal class TimeTrackerModule(
 
         @Composable
         override fun Setup(host: TrackerSettingsHost) {
-            val context = LocalContext.current
+            val resources = LocalResources.current
             TimeSetup(
-                starter = { newTime(context.getString(R.string.time_destination)) },
+                starter = { newTime(resources.getString(R.string.time_destination)) },
                 today = host.today,
                 onCreate = actions.create,
                 example = actions.example(host.exampleEntry, state.time),

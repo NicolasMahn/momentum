@@ -52,7 +52,7 @@ Connected tests run only on an emulator, or on a phone you list in `~/.config/mo
 
 ## Contribute
 
-Issues and pull requests are welcome. A pull request needs the `unit-tests` check to be green. Please open an issue before a large change: the app has firm opinions, most of them written down in `AGENTS.md`. A contribution takes the license of the files it changes.
+Issues and pull requests are welcome. A pull request needs the `unit-tests` and `lint` checks to be green. A comment on it says which changed lines no unit test reached; it informs and never blocks. Please open an issue before a large change: the app has firm opinions, most of them written down in `AGENTS.md`. A contribution takes the license of the files it changes.
 
 Questions: momentum@nicolas-mahn.de
 

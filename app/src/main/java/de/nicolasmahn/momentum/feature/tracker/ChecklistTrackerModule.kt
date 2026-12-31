@@ -2,6 +2,7 @@ package de.nicolasmahn.momentum.feature.tracker
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
@@ -119,7 +120,7 @@ internal class ChecklistTrackerModule(
         override val testTag = "settings_checklist_new"
 
         @Composable override fun Setup(host: TrackerSettingsHost) {
-            val context = LocalContext.current
+            val resources = LocalResources.current
             val entry = host.exampleEntry?.let { ref -> state.checklists.single { it.id == ref.id } }
             ChecklistSetup(
                 example = entry?.let { original ->
@@ -129,7 +130,7 @@ internal class ChecklistTrackerModule(
                         delete = { onDelete(original.id) },
                     )
                 },
-                starter = { starter(context.getString(R.string.checklist_new_label)) },
+                starter = { starter(resources.getString(R.string.checklist_new_label)) },
                 today = host.today,
                 onCreate = onCreate,
                 reminders = host.setupReminders(typeId),

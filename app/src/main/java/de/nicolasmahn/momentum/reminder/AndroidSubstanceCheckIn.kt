@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.reminder
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -150,6 +151,7 @@ internal class SubstanceCheckInNotification(
         onlyAlertOnce = true,
     )
 
+    @SuppressLint("MissingPermission")
     private fun notify(message: MoReminderMessage, dateKey: String, opens: Boolean, withAction: Boolean, onlyAlertOnce: Boolean): Boolean {
         if (!notificationsAllowed()) return false
         val resources = applicationContext.withAppLanguage().resources

@@ -31,6 +31,10 @@ val uploadKey: Properties? = uploadKeyFile.takeIf { it.isFile }?.let { file ->
     Properties().apply { file.inputStream().use(::load) }
 }
 
+// Which lines the unit tests reach, for the test-gap comment on a pull request. It slows the tests
+// down, so only CI asks for it: `-Pmomentum.coverage :app:createDebugUnitTestCoverageReport`.
+val measuresTests = providers.gradleProperty("momentum.coverage").isPresent
+
 android {
     namespace = "de.nicolasmahn.momentum"
     compileSdk {
@@ -73,6 +77,7 @@ android {
             // Connected tests use a disposable package and can never replace Momentum's personal data.
             applicationIdSuffix = ".test"
             versionNameSuffix = "-test"
+            enableUnitTestCoverage = measuresTests
         }
         create("personal") {
             initWith(getByName("debug"))
@@ -105,6 +110,13 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             test.jvmArgs("--add-exports", "java.base/jdk.internal.access=ALL-UNNAMED")
+            if (measuresTests) {
+                test.extensions.configure<JacocoTaskExtension> {
+                    // Robolectric loads the app's classes itself, and then they have no location.
+                    isIncludeNoLocationClasses = true
+                    excludes = listOf("jdk.internal.*")
+                }
+            }
             // scripts/mo_acts.py renders Mo's acts through the unit tests; it says what and where.
             providers.gradlePropertiesPrefixedBy("mo.acts.").get().forEach { (name, value) -> test.systemProperty(name, value) }
         }
@@ -112,6 +124,8 @@ android {
     lint {
         // StringTranslationTest is the one check that German is complete, listing every gap by file.
         informational += "MissingTranslation"
+        // CI stops on errors only. The tests are not shipped, and reading them takes a while.
+        ignoreTestSources = true
     }
 }
 
