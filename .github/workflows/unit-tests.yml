@@ -37,10 +37,16 @@ jobs:
         # Maven Central has rate-limited the large Robolectric downloads on hosted runners.
         env:
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
-        # The report comes from the same tests; it adds which lines they reached.
+        run: ./gradlew -Pmomentum.coverage :app:testDebugUnitTest
+
+      # The tests above decide. What they reached is only for the comment, so nothing here may stop
+      # a merge.
+      - name: Write down which lines the tests reached
+        continue-on-error: true
         run: ./gradlew -Pmomentum.coverage :app:createDebugUnitTestCoverageReport
 
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: coverage
           path: app/build/reports/coverage/test/debug/report.xml

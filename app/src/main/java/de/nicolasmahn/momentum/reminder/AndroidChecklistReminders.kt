@@ -214,8 +214,8 @@ internal const val ActionMarkAllDone = "de.nicolasmahn.momentum.action.MARK_ALL_
 internal const val ReplyResultKey = "measurement_reply"
 private const val ExtraActionViewId = "de.nicolasmahn.momentum.extra.ACTION_VIEW_ID"
 private const val ExtraActionCheckpointId = "de.nicolasmahn.momentum.extra.ACTION_CHECKPOINT_ID"
-private const val ExtraActionDueDay = "de.nicolasmahn.momentum.extra.ACTION_DUE_DAY"
-private const val ExtraActionRecordDay = "de.nicolasmahn.momentum.extra.ACTION_RECORD_DAY"
+internal const val ExtraActionDueDay = "de.nicolasmahn.momentum.extra.ACTION_DUE_DAY"
+internal const val ExtraActionRecordDay = "de.nicolasmahn.momentum.extra.ACTION_RECORD_DAY"
 
 /** Takes a slot's notification away, as when its view is completed in the app. */
 internal fun dismissChecklistReminder(context: Context, key: String) {

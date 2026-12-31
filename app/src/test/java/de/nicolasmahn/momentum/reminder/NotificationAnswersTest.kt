@@ -5,10 +5,10 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.RemoteInput
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
@@ -59,7 +59,7 @@ class NotificationAnswersTest {
         val key = slotKey(ReminderViewKind.Measurement, waist.id, DayCheckpointId)
         assertTrue(ChecklistReminderNotification(context).show(waist, key, days, quietly = false))
 
-        press(MeasurementReplyReceiver(), key, reply = "81.5")
+        press(key, reply = "81.5")
 
         val stored = PreferencesTrackerRepository(context).load().measurementLogs.single()
         assertEquals(waist.id to "2026-10-13", stored.measurementId to stored.dateKey)
@@ -72,7 +72,7 @@ class NotificationAnswersTest {
         val key = slotKey(plants.id, "cpt_morning")
         assertTrue(ChecklistReminderNotification(context).show(plants, plants.checkpoints.single(), plants.items, key, days, quietly = false))
 
-        press(MarkAllDoneReceiver(), key)
+        press(key)
 
         val stored = PreferencesTrackerRepository(context).load().checklistDays.single()
         assertEquals("2026-10-13", stored.dateKey)
@@ -80,23 +80,37 @@ class NotificationAnswersTest {
         assertNull(posted(key))
     }
 
-    /** Another app can send a receiver anything, or nothing. */
-    @Test fun anAnswerThatNamesNoDayStoresNothing() {
+    /** Without its day an answer could only be guessed into a record, so it is dropped. */
+    @Test fun anAnswerThatLostItsDayStoresNothing() {
         PreferencesTrackerRepository(context).save(AppState(measurements = listOf(waist), checklists = listOf(plants)))
+        val waistKey = slotKey(ReminderViewKind.Measurement, waist.id, DayCheckpointId)
+        val plantsKey = slotKey(plants.id, "cpt_morning")
+        ChecklistReminderNotification(context).show(waist, waistKey, days, quietly = false)
+        ChecklistReminderNotification(context).show(plants, plants.checkpoints.single(), plants.items, plantsKey, days, quietly = false)
 
-        MeasurementReplyReceiver().onReceive(context, Intent(ActionReplyMeasurement))
-        MarkAllDoneReceiver().onReceive(context, Intent(ActionMarkAllDone))
+        listOf(ExtraActionDueDay, ExtraActionRecordDay).forEach { day ->
+            val reply = answer(waistKey).withReply(action(waistKey), "81.5").apply { removeExtra(day) }
+            MeasurementReplyReceiver().onReceive(context, reply)
+            MarkAllDoneReceiver().onReceive(context, answer(plantsKey).apply { removeExtra(day) })
+        }
 
         val stored = PreferencesTrackerRepository(context).load()
         assertTrue(stored.measurementLogs.isEmpty() && stored.checklistDays.isEmpty())
     }
 
-    private fun press(receiver: BroadcastReceiver, key: String, reply: String? = null) {
-        val action = requireNotNull(posted(key)).actions.single()
-        val sent = Intent(shadowOf(action.actionIntent).savedIntent)
-        assertEquals(receiver.javaClass.name, sent.component?.className)
-        reply?.let { RemoteInput.addResultsToIntent(action.remoteInputs, sent, Bundle().apply { putCharSequence(action.remoteInputs.single().resultKey, it) }) }
-        receiver.onReceive(context, sent)
+    /** Sent as Android sends it: a receiver missing in the manifest, or a reply that may not be added, stores nothing. */
+    private fun press(key: String, reply: String? = null) {
+        val action = action(key)
+        action.actionIntent.send(context, 0, reply?.let { Intent().withReply(action, it) })
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun action(key: String): Notification.Action = requireNotNull(posted(key)).actions.single()
+
+    private fun answer(key: String) = Intent(shadowOf(action(key).actionIntent).savedIntent)
+
+    private fun Intent.withReply(action: Notification.Action, reply: String) = apply {
+        RemoteInput.addResultsToIntent(action.remoteInputs, this, Bundle().apply { putCharSequence(action.remoteInputs.single().resultKey, reply) })
     }
 
     private fun posted(key: String): Notification? =
