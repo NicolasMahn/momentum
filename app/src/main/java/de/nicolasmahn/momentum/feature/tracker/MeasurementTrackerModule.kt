@@ -1,7 +1,7 @@
 package de.nicolasmahn.momentum.feature.tracker
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.domain.AppState
@@ -108,9 +108,9 @@ internal class MeasurementTrackerModule(
 
         @Composable
         override fun Setup(host: TrackerSettingsHost) {
-            val context = LocalContext.current
+            val resources = LocalResources.current
             MeasurementSetup(
-                starter = { newMeasurement(context.getString(R.string.measurement_new_label)) },
+                starter = { newMeasurement(resources.getString(R.string.measurement_new_label)) },
                 today = host.today,
                 onCreate = actions.create,
                 example = actions.example(host.exampleEntry, state.measurements),

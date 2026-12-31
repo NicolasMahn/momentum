@@ -1,5 +1,6 @@
 package de.nicolasmahn.momentum.reminder
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
@@ -427,6 +428,7 @@ internal class ChecklistReminderNotification(context: Context) : ChecklistRemind
      * Every slot's notification is the same one, told apart by its [key] as its tag. One [withMo]
      * is said in the tone of his mood as it stands, read when it posts, and wears his face.
      */
+    @SuppressLint("MissingPermission")
     private fun post(
         message: (MoMood?) -> MoReminderMessage,
         withMo: Boolean,
