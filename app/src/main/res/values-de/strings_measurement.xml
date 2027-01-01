@@ -35,7 +35,6 @@
     <string name="measurement_away_optional">Im Urlaub, freiwillig</string>
     <string name="measurement_away_due">Im Urlaub, weiter fällig</string>
     <string name="measurement_sick_not_due">Krank, nicht fällig</string>
-    <string name="measurement_plan_holiday">Ich bin im Urlaub</string>
     <!-- %s: the value. -->
     <string name="measurement_trend">Trend %s</string>
 

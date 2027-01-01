@@ -113,8 +113,6 @@ internal data class TrackerScreenHost(
     val checkpointTokens: CheckpointTokens? = null,
     /** How the screen is left while it holds unsaved work. */
     val leave: LeaveGuard = LeaveGuard.None,
-    /** Opens the Holidays page with a holiday starting today; null where nothing can be planned, as in an example. */
-    val onPlanHoliday: (() -> Unit)? = null,
     val onInitialDateConsumed: () -> Unit,
 )
 

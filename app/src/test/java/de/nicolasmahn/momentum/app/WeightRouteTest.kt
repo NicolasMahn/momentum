@@ -10,7 +10,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -97,17 +96,9 @@ class WeightRouteTest {
         assertEquals(2, answered.size)
     }
 
-    /** Someone on holiday says so where they are asked to weigh themselves: the page opens with today chosen and Back returns to Weight. */
     @Test
-    fun aHolidayIsPlannedFromWeightAndItsZzQuietsTheDay() {
-        val app = HolidayApp(WhenAway.Due, HolidaySchedule())
-        compose.onNodeWithTag("top_quiet").assertDoesNotExist()
-        click("measurement_plan_holiday")
-        click("holiday_add")
-        assertEquals(listOf(DayRange(currentHabitDate(), currentHabitDate())), app.schedule.holidays)
-
-        compose.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.OnClick)
-        compose.onNodeWithTag("measurement_plan_holiday").assertDoesNotExist()
+    fun aWeightStillDueOnHolidayIsQuietedWithTheZz() {
+        val app = HolidayApp(WhenAway.Due)
         compose.onNodeWithTag("measurement_selected_note").assertTextEquals("On holiday, still due")
         compose.onNodeWithTag("top_quiet").assertIsNotSelected()
 
@@ -120,7 +111,7 @@ class WeightRouteTest {
 
     @Test
     fun aWeightNotDueOnHolidayShowsTheZzOnAndCanBeAskedForAgain() {
-        val app = HolidayApp(WhenAway.Excused, HolidaySchedule(listOf(DayRange(currentHabitDate(), currentHabitDate()))))
+        val app = HolidayApp(WhenAway.Excused)
         compose.onNodeWithTag("top_quiet").assertIsSelected()
 
         click("top_quiet")
@@ -137,8 +128,8 @@ class WeightRouteTest {
         compose.waitForIdle()
     }
 
-    /** The app on Weight's screen, with Weight in the streak under [rule]. */
-    private inner class HolidayApp(rule: WhenAway, holidays: HolidaySchedule) {
+    /** The app on Weight's screen on a holiday, with Weight in the streak under [rule]. */
+    private inner class HolidayApp(rule: WhenAway) {
         val recorded = MeasurementLog(WeightMeasurementId, currentHabitDate().minusDays(1).toString(), 1, 81.7)
         var state by mutableStateOf(
             AppState(
@@ -146,7 +137,7 @@ class WeightRouteTest {
                 measurementLogs = listOf(recorded),
             ),
         )
-        var schedule by mutableStateOf(holidays)
+        val schedule = HolidaySchedule(listOf(DayRange(currentHabitDate(), currentHabitDate())))
         private var choices by mutableStateOf<PassChoices?>(null)
         val weight get() = state.measurements.single()
 
@@ -158,7 +149,6 @@ class WeightRouteTest {
                         onStateChange = { state = it; true },
                         onActivitySave = ActivitySaveNotExpected,
                         holidaySchedule = schedule,
-                        onHolidayScheduleChange = { schedule = it; true },
                         passChoices = choices,
                         onPassChoicesChange = { choices = it; true },
                     )

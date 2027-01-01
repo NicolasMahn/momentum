@@ -82,7 +82,6 @@ internal class MeasurementTrackerModule(
                     initialDateKey = host.initialDateKey,
                     onInitialDateConsumed = host.onInitialDateConsumed,
                     leave = host.leave,
-                    onPlanHoliday = host.onPlanHoliday,
                 )
             }
 

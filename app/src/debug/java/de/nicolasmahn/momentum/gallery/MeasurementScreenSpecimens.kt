@@ -105,7 +105,6 @@ private fun MeasurementScreenSpecimen(measurement: MeasurementConfiguration, sta
                 true
             },
             todayKey = FixtureTodayKey,
-            onPlanHoliday = {},
         )
     }
 }
