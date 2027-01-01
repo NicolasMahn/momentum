@@ -7,8 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -21,10 +22,12 @@ import de.nicolasmahn.momentum.domain.LoggedViewKind
 import de.nicolasmahn.momentum.domain.LoggedViewRef
 import de.nicolasmahn.momentum.feature.weight.transcript
 import de.nicolasmahn.momentum.core.time.currentHabitDate
+import de.nicolasmahn.momentum.persistence.PassChoices
 import de.nicolasmahn.momentum.domain.holiday.DayRange
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.isOptionalOn
-import de.nicolasmahn.momentum.domain.measurement.MadeMeasurementWhenAway
+import de.nicolasmahn.momentum.domain.checklist.Dated
+import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.measurement.testWeightMeasurement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -93,40 +96,65 @@ class WeightRouteTest {
         assertEquals(2, answered.size)
     }
 
-    /**
-     * Someone on holiday says so where they are asked to weigh themselves: the page opens with
-     * today chosen, Back returns to Weight, and a Weight still due on holiday can be made optional there.
-     */
     @Test
-    fun aHolidayIsPlannedFromWeightAndMakesItOptional() {
-        val weight = testWeightMeasurement().copy(whenAway = MadeMeasurementWhenAway)
-        var state by mutableStateOf(AppState(measurements = listOf(weight)))
-        var schedule by mutableStateOf(HolidaySchedule())
-        compose.setContent {
-            WorkoutTrackerTheme {
-                MomentumApp(
-                    state = state,
-                    onStateChange = { state = it; true },
-                    onActivitySave = ActivitySaveNotExpected,
-                    holidaySchedule = schedule,
-                    onHolidayScheduleChange = { schedule = it; true },
-                )
-            }
-        }
-        fun click(tag: String) = compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
-        click("home_measurement_weight")
-        click("measurement_plan_holiday")
-        click("holiday_add")
-        assertEquals(listOf(DayRange(currentHabitDate(), currentHabitDate())), schedule.holidays)
-
-        compose.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.OnClick)
-        compose.onNodeWithTag("measurement_plan_holiday").assertDoesNotExist()
+    fun aWeightStillDueOnHolidayIsQuietedWithTheZz() {
+        val app = HolidayApp(WhenAway.Due)
         compose.onNodeWithTag("measurement_selected_note").assertTextEquals("On holiday, still due")
+        compose.onNodeWithTag("top_quiet").assertIsNotSelected()
 
-        click("measurement_optional_on_holiday")
+        click("top_quiet")
+        compose.onNodeWithTag("top_quiet").assertIsSelected()
         compose.onNodeWithTag("measurement_selected_note").assertTextEquals("On holiday, optional")
-        compose.onNodeWithTag("measurement_optional_on_holiday").assertDoesNotExist()
-        assertTrue(state.measurements.single().isOptionalOn(currentHabitDate(), schedule))
-        assertEquals(emptyList<MeasurementLog>(), state.measurementLogs)
+        assertTrue(app.weight.isOptionalOn(currentHabitDate(), app.schedule))
+        assertEquals(listOf(app.recorded), app.state.measurementLogs)
+    }
+
+    @Test
+    fun aWeightNotDueOnHolidayShowsTheZzOnAndCanBeAskedForAgain() {
+        val app = HolidayApp(WhenAway.Excused)
+        compose.onNodeWithTag("top_quiet").assertIsSelected()
+
+        click("top_quiet")
+        compose.onNodeWithTag("top_quiet").assertIsNotSelected()
+        assertTrue(app.weight.isOptionalOn(currentHabitDate(), app.schedule))
+
+        click("top_quiet")
+        compose.onNodeWithTag("top_quiet").assertIsSelected()
+        assertEquals(listOf(app.recorded), app.state.measurementLogs)
+    }
+
+    private fun click(tag: String) {
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    /** The app on Weight's screen on a holiday, with Weight in the streak under [rule]. */
+    private inner class HolidayApp(rule: WhenAway) {
+        val recorded = MeasurementLog(WeightMeasurementId, currentHabitDate().minusDays(1).toString(), 1, 81.7)
+        var state by mutableStateOf(
+            AppState(
+                measurements = listOf(testWeightMeasurement().copy(whenAway = Dated.always(rule))),
+                measurementLogs = listOf(recorded),
+            ),
+        )
+        val schedule = HolidaySchedule(listOf(DayRange(currentHabitDate(), currentHabitDate())))
+        private var choices by mutableStateOf<PassChoices?>(null)
+        val weight get() = state.measurements.single()
+
+        init {
+            compose.setContent {
+                WorkoutTrackerTheme {
+                    MomentumApp(
+                        state = state,
+                        onStateChange = { state = it; true },
+                        onActivitySave = ActivitySaveNotExpected,
+                        holidaySchedule = schedule,
+                        passChoices = choices,
+                        onPassChoicesChange = { choices = it; true },
+                    )
+                }
+            }
+            click("home_measurement_weight")
+        }
     }
 }

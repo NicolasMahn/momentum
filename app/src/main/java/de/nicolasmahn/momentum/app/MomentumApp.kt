@@ -382,8 +382,6 @@ internal fun MomentumApp(
     }.getOrNull()
     var selectedSettingsPage by rememberSaveable { mutableStateOf(if (firstStartOpen) SettingsPage.Views.key else null) }
     var addingFromHome by rememberSaveable { mutableStateOf(false) }
-    // The view that led to the Holidays page, until the person goes anywhere else.
-    var holidayFor by rememberSaveable(stateSaver = OptionalTrackerRefSaver) { mutableStateOf(null) }
     // Home offers a shortcut to edit the new tracker until the person moves on.
     var createdPageKey by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedActivityId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -650,7 +648,6 @@ internal fun MomentumApp(
             SettingsPage.NewView -> !inSettings || addingFromHome
             else -> addingFromHome && page?.parentPage == SettingsPage.NewView
         }
-        holidayFor = target.holidayFor
         if (target.screen == AppDestination.Settings && startedOnFirstLaunch) reviewingSetup = true
         if (target.screen != AppDestination.SettingsPage || target.pageKey != createdPageKey) {
             createdPageKey = null
@@ -745,7 +742,6 @@ internal fun MomentumApp(
         if (selectedScreenName == AppDestination.StatisticsPage.name) return statisticsTrail.back(::canOpen)
         if (selectedScreenName != AppDestination.SettingsPage.name) return NavigationTarget(AppDestination.Home)
         returnFromEdit()?.let { return it }
-        holidayFor?.let { return NavigationTarget(AppDestination.Tracker, tracker = it) }
         if (directResultKey != null && selectedSettingsPage == directResultKey) return NavigationTarget(AppDestination.Settings)
         if (addingFromHome && selectedSettingsPage == SettingsPage.NewView.key) return NavigationTarget(AppDestination.Home)
         val parent = selectedSettingsPage?.let(SettingsPage::fromKey)?.parentPage
@@ -1062,6 +1058,9 @@ internal fun MomentumApp(
                         // A checklist with several checkpoints shows its tokens on them, not here.
                         val bank = standingRef?.takeUnless(mood::tokensOnCheckpoints)?.let { mood.streak.standings[it] }
                         val restDays = mood.restDaysLeft(ActivityTrackerRef).takeIf { standingRef == ActivityTrackerRef && mood.plannedRestDays() > 0 }
+                        // Mo asks only for the views he has begun to watch, so only those have anything to quiet.
+                        val holidayAsk = shownTracker?.takeIf { it.ref == standingRef && it.ref in mood.watchedTrackersToday }
+                            ?.holidayAsk(moEvaluation.today, holidaySchedule)
                         val pageFeature = when (val page = shownPage) {
                             is SettingsPage.Feature -> page.feature
                             SettingsPage.Substances -> DashboardFeature.Substances
@@ -1108,7 +1107,7 @@ internal fun MomentumApp(
                                 IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.testTag("settings_search")) {
                                     Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search))
                                 }
-                            }) else standingRef?.takeIf { workout == null }?.takeIf { bank != null || restDays != null || mood.canQuiet(it) }?.let { ref ->
+                            }) else standingRef?.takeIf { workout == null }?.takeIf { bank != null || restDays != null || holidayAsk != null || mood.canQuiet(it) }?.let { ref ->
                                 {
                                     val command = reservationCommand(ref)
                                     MoTaskStanding(
@@ -1124,8 +1123,9 @@ internal fun MomentumApp(
                                         thisWeek = ref in mood.weekJudgedTrackers,
                                         resting = ref in mood.restChosenTrackers,
                                         onRest = command?.takeIf { mood.canChooseRest(ref) },
-                                        quiet = ref in mood.quietTrackersToday,
-                                        onQuiet = command?.takeIf { mood.canQuiet(ref) },
+                                        quiet = holidayAsk?.quiet ?: (ref in mood.quietTrackersToday),
+                                        onQuiet = holidayAsk?.let { ask -> { chosen -> if (ask.makeOptional()) setAside(ref, chosen) } }
+                                            ?: command?.takeIf { mood.canQuiet(ref) },
                                     )
                                 }
                             },
@@ -1218,9 +1218,6 @@ internal fun MomentumApp(
                                         initialDateKey = requestedLoggedDateKey ?: requestedChecklistDateKey,
                                         checkpointTokens = checkpointTokens(view.ref),
                                         leave = leaveGuard,
-                                        onPlanHoliday = if (examplePreview != null) null else ({
-                                            openTarget(NavigationTarget(AppDestination.SettingsPage, pageKey = SettingsPage.Holidays.key, holidayFor = view.ref))
-                                        }),
                                         onInitialDateConsumed = {
                                             requestedLoggedDateKey = null
                                             requestedChecklistDateKey = null
@@ -1313,7 +1310,6 @@ internal fun MomentumApp(
                                 todayKey = todayKey,
                                 holidaySchedule = holidaySchedule,
                                 onHolidayScheduleChange = onHolidayScheduleChange,
-                                holidayStartsToday = holidayFor != null,
                                 settings = reminderSettings,
                                 onSettingsChange = onReminderSettingsChange,
                                 featureVisibility = featureVisibility,

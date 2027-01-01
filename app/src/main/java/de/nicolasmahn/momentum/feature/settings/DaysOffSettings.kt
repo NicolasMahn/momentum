@@ -41,8 +41,7 @@ import java.time.YearMonth
 /**
  * Holidays or sick days on one page: the calendar to choose days in, then how many days each year
  * holds and each range as a row with its inline removal. A chosen range is saved by the button
- * under the calendar, and a removal by its second tap. With [startsToday] the page opens with
- * today chosen as the first day, so only the last is left to tap.
+ * under the calendar, and a removal by its second tap.
  */
 @Composable
 internal fun DaysOffSettings(
@@ -51,12 +50,11 @@ internal fun DaysOffSettings(
     todayKey: String,
     onChange: (HolidaySchedule) -> Boolean,
     modifier: Modifier = Modifier,
-    startsToday: Boolean = false,
 ) {
     val today = LocalDate.parse(todayKey)
     val words = kind.words
     var month by remember { mutableStateOf(YearMonth.from(today)) }
-    var draft by remember { mutableStateOf(DayRangeDraft(first = today.takeIf { startsToday })) }
+    var draft by remember { mutableStateOf(DayRangeDraft()) }
     var failed by remember { mutableStateOf(false) }
     // An untouched calendar moves on with the day; a chosen range or a month looked up stays.
     FollowTodayEffect(

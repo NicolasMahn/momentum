@@ -57,7 +57,6 @@ import de.nicolasmahn.momentum.core.ui.MomentumPopOutGroup
 import de.nicolasmahn.momentum.core.ui.MomentumStepPopOut
 import de.nicolasmahn.momentum.core.ui.StepEditButton
 import de.nicolasmahn.momentum.core.ui.StepRefusal
-import de.nicolasmahn.momentum.core.ui.glyph
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.holiday.DayOff
 import de.nicolasmahn.momentum.domain.measurement.MaximumMeasurementStep
@@ -86,11 +85,6 @@ import de.nicolasmahn.momentum.domain.measurement.MeasurementRecord
  * the draft opened on. Whoever stores it decides against the records as they are at that moment,
  * so this screen never writes the state it was shown over one that changed meanwhile.
  *
- * While today is open, a button under the chart answers someone who is away. Before a holiday is
- * planned it leads to the Holidays page through [onPlanHoliday]; on a holiday it makes this
- * measurement optional through [onOptionalOnHoliday], which says whether it was stored. From then
- * on it still asks, a skipped day costs nothing, and the header's "Zz" quiets one.
- *
  * [initialDateKey] is a day a reminder asked about, opened once on arrival, which
  * [onInitialDateConsumed] acknowledges. It moves a screen nobody touched and never replaces a
  * number being typed.
@@ -105,11 +99,9 @@ internal fun MeasurementScreen(
     initialDateKey: String? = null,
     onInitialDateConsumed: () -> Unit = {},
     leave: LeaveGuard = LeaveGuard.None,
-    onPlanHoliday: (() -> Unit)? = null,
-    onOptionalOnHoliday: () -> Boolean = { false },
 ) {
     key(measurement.id) {
-        MeasurementDays(state, measurement, onDayChange, onStepChange, todayKey, initialDateKey, onInitialDateConsumed, leave, onPlanHoliday, onOptionalOnHoliday)
+        MeasurementDays(state, measurement, onDayChange, onStepChange, todayKey, initialDateKey, onInitialDateConsumed, leave)
     }
 }
 
@@ -123,8 +115,6 @@ private fun MeasurementDays(
     initialDateKey: String?,
     onInitialDateConsumed: () -> Unit,
     leave: LeaveGuard,
-    onPlanHoliday: (() -> Unit)?,
-    onOptionalOnHoliday: () -> Boolean,
 ) {
     val locale = currentLocale()
     val words = remember(measurement.id, measurement.label, measurement.unit, measurement.valuePolicy) { measurement.words() }
@@ -265,28 +255,6 @@ private fun MeasurementDays(
                         null -> words.noneLogged
                     },
                 )
-                // The last thing on the screen, so nothing moves when today no longer needs it.
-                if (selectedLog == null && draft.dateKey == todayKey) {
-                    if (dayOff == null && onPlanHoliday != null) {
-                        MomentumButton(
-                            text = stringResource(R.string.measurement_plan_holiday),
-                            onClick = onPlanHoliday,
-                            modifier = Modifier.fillMaxWidth(),
-                            variant = MomentumButtonVariant.Quiet,
-                            icon = DayOff.Away.glyph,
-                            testTag = "measurement_plan_holiday",
-                        )
-                    } else if (dayOff == DayOff.Away && holidayRule != WhenAway.Optional) {
-                        MomentumButton(
-                            text = stringResource(R.string.measurement_optional_on_holiday),
-                            onClick = { error = if (onOptionalOnHoliday()) null else MeasurementScreenError.HolidayRuleFailed },
-                            modifier = Modifier.fillMaxWidth(),
-                            variant = MomentumButtonVariant.Quiet,
-                            icon = DayOff.Away.glyph,
-                            testTag = "measurement_optional_on_holiday",
-                        )
-                    }
-                }
             },
         ) {
             Column(

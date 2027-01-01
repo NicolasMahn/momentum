@@ -13,7 +13,10 @@ import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.checklist.ViewIcon
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
+import de.nicolasmahn.momentum.domain.holiday.DayOff
+import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.measurement.MeasurementEdit
+import de.nicolasmahn.momentum.domain.measurement.isMeasurementLogged
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.feature.checklist.vector
 import de.nicolasmahn.momentum.feature.measurement.MeasurementDayChange
@@ -23,6 +26,7 @@ import de.nicolasmahn.momentum.feature.settings.MadeMeasurementSettingsPage
 import de.nicolasmahn.momentum.feature.settings.MeasurementSetup
 import de.nicolasmahn.momentum.feature.settings.ViewWrite
 import de.nicolasmahn.momentum.feature.settings.settingsSections
+import java.time.LocalDate
 
 /** The measurement kind owns its screens, setup, settings and typed store connections. */
 internal class MeasurementTrackerModule(
@@ -59,6 +63,14 @@ internal class MeasurementTrackerModule(
             override val statistics get() = statisticsIndex.facts(configuration)
             override val opensOnReminderDate = true
 
+            override fun holidayAsk(today: LocalDate, daysOff: HolidaySchedule): HolidayAsk? {
+                val rule = configuration.whenAway.on(today)
+                if (daysOff.dayOff(today) != DayOff.Away || rule == WhenAway.Optional || state.isMeasurementLogged(configuration.id, today.toString())) return null
+                return HolidayAsk(quiet = rule == WhenAway.Excused) {
+                    actions.save(configuration.id, listOf(MeasurementEdit.SetWhenAway(WhenAway.Optional))) != ViewWrite.NotStored
+                }
+            }
+
             @Composable
             override fun Screen(host: TrackerScreenHost) {
                 MeasurementScreen(
@@ -70,8 +82,6 @@ internal class MeasurementTrackerModule(
                     initialDateKey = host.initialDateKey,
                     onInitialDateConsumed = host.onInitialDateConsumed,
                     leave = host.leave,
-                    onPlanHoliday = host.onPlanHoliday,
-                    onOptionalOnHoliday = { actions.save(configuration.id, listOf(MeasurementEdit.SetWhenAway(WhenAway.Optional))) != ViewWrite.NotStored },
                 )
             }
 

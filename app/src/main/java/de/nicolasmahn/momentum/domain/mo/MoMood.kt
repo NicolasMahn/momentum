@@ -56,6 +56,8 @@ data class MoMood(
     val trackerOrder: List<TrackerRef> = emptyList(),
     /** The tasks a token covers by choice today; a week's amount only on its Sunday. */
     val selectedTrackerChoices: Set<TrackerRef> = emptySet(),
+    /** The tasks Mo has begun to watch by today. One without a first record may not have begun. */
+    val watchedTrackersToday: Set<TrackerRef> = emptySet(),
     /** The tasks still asked for today although leaving them open costs nothing ([TrackerObservation.optionalOn]). */
     val optionalTrackersToday: Set<TrackerRef> = emptySet(),
     /**
@@ -294,10 +296,11 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
     val sunday = monday.plusDays(DayOfWeek.SUNDAY.value - 1L)
     val shortWeeks = ledger.catalogue.participants.filter { (weekGaps[it.key] ?: 0) > 0 && it.isDueOn(sunday, holidays) }.map { it.key }
     val coverableWeeks = shortWeeks.takeIf { today == sunday }.orEmpty()
+    val watched = ledger.trackers.filterTo(mutableSetOf()) { ref -> ledger.watchedFrom[ref]?.let { it <= today } == true }
     // A sick day asks nothing, also of a view whose record is about the holiday before it.
-    val optional = ledger.trackers.takeUnless { holidays.isSick(today) }.orEmpty().filterTo(mutableSetOf()) { ref ->
+    val optional = watched.takeUnless { holidays.isSick(today) }.orEmpty().filterTo(mutableSetOf()) { ref ->
         val observation = ledger.observations.getValue(ref)
-        ledger.watchedFrom[ref]?.let { it <= today } == true && observation.optionalOn(today) && today !in observation.recordedAt
+        observation.optionalOn(today) && today !in observation.recordedAt
     }
     val quietOffered = optional + shortWeeks.takeIf { today != sunday }.orEmpty()
     // Every bank with an observation is watched, so this is a bank that came without one, as an
@@ -330,6 +333,7 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
         trackerWeeklyNudges = weeklyRemainders.filterValues { it > 0 }.takeIf { today.dayOfWeek.value >= DayOfWeek.FRIDAY.value }.orEmpty(),
         trackerTokenRequirements = requirements,
         tokenOpenTrackers = todaySoFar.missedTrackers.filterTo(mutableSetOf()) { requirements[it] != 0 } + openWithoutMo + coverableWeeks,
+        watchedTrackersToday = watched,
         optionalTrackersToday = optional,
         quietOfferedTrackers = quietOffered,
         weekJudgedTrackers = weekGaps.keys,
