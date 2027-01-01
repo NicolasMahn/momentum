@@ -11,7 +11,7 @@ import de.nicolasmahn.momentum.domain.mo.checkpointsToSetAside
 import de.nicolasmahn.momentum.domain.mo.habitDayMinuteOf
 import de.nicolasmahn.momentum.domain.mo.moOverdueTrackers
 import de.nicolasmahn.momentum.domain.mo.restingTrackersToday
-import de.nicolasmahn.momentum.domain.mo.settledByChoice
+import de.nicolasmahn.momentum.domain.mo.isQuiet
 import de.nicolasmahn.momentum.domain.mo.tokensCover
 import de.nicolasmahn.momentum.domain.mo.trackerDueMinutes
 import de.nicolasmahn.momentum.domain.substance.SubstanceNoneDay
@@ -100,7 +100,7 @@ class SaidAheadTest {
         val resting = mood(state, wednesday, tasks(ActivityTrackerRef))
         assertEquals(setOf(ActivityTrackerRef), resting.quietedTrackersToday)
         assertTrue(ActivityTrackerRef in resting.restingTrackersToday)
-        assertTrue(ActivityTrackerRef in resting.settledByChoice)
+        assertTrue(resting.isQuiet(ActivityTrackerRef))
         assertEquals(TrackerHomeStatus.Free(FreeReason.RestDay), home(state, wednesday, tasks(ActivityTrackerRef))[ActivityTrackerRef])
         // A rest day leaves the calendar plain, today as on any day the close dealt one.
         assertEquals(emptyMap<TrackerRef, DayCover>(), resting.saidTodayCovers())
@@ -242,7 +242,7 @@ class SaidAheadTest {
 
         val quiet = mood(short, thursday, tasks(reading))
         assertEquals(setOf(reading), quiet.quietedTrackersToday)
-        assertTrue(reading in quiet.settledByChoice)
+        assertTrue(quiet.isQuiet(reading))
         assertEquals(emptyList<Int>(), quiet.trackerDueMinutes(reading, reminders))
         // It holds no token, covers nothing, and the calendar shows nothing for it.
         assertTrue(quiet.chosenTrackersToday.isEmpty())

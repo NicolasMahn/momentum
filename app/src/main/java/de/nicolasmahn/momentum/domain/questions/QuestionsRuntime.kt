@@ -7,6 +7,7 @@ import de.nicolasmahn.momentum.domain.TrackerRuntimeProvider
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.include
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.isExcusedOn
 import de.nicolasmahn.momentum.domain.isOptionalOn
 import de.nicolasmahn.momentum.domain.isUnjudgedOn
 import de.nicolasmahn.momentum.domain.mo.MoContentKey
@@ -52,6 +53,7 @@ internal object QuestionsRuntime : TrackerRuntimeProvider {
                     label = questions.label,
                     content = MoContentKey(MoViewKind.Questions, questions.mo.motif),
                     checkpoint = questions.checkpoint,
+                    asksWhileExcused = { day -> questions.recordDayFor(day)?.let { !questions.isExcusedOn(it, daysOff) && !records.isLogged(questions.ref, it) } ?: false },
                     optionalOn = { day -> questions.recordJudgedOn(day)?.let { questions.isOptionalOn(it, daysOff) } ?: false },
                 ))
             }

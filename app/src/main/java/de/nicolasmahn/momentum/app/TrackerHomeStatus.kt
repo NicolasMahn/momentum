@@ -18,7 +18,8 @@ internal fun trackerHomeStatus(progress: DayProgress?): TrackerHomeStatus = when
  * Each task's standing today as its Home row shows it. One that can stay open at no cost
  * ([freeToday]) is settled once Mo does not ask for it: an open mark would ask for something that
  * need not be done. A reservation settles the row only once Mo has nothing left to ask.
- * [started] are the tasks with a first record. Before it a week's amount asks nothing yet.
+ * [started] are the tasks with a first record. Before it a week's amount asks nothing yet, but one
+ * that is not asked for shows so.
  *
  * A week's amount in the streak is judged on its Sunday, so that day it is done only once the
  * week's goal is reached: minutes that leave the week short still cost a token at the close.
@@ -32,7 +33,7 @@ internal fun MoMood.homeStatuses(started: Set<TrackerRef>): Map<TrackerRef, Trac
     // goal is reached, open until then.
     val weeks = trackerWeeklyRemainders.filterKeys { it !in trackerProgress && it in started }
         .mapValues { (_, remainder) -> if (remainder == 0) TrackerHomeStatus.Kept else open }
-    val unjudged = freeReasons.filterValues { it != FreeReason.WeekOpen }.mapValues { open }
+    val unjudged = freeReasons.filter { (ref, reason) -> reason != FreeReason.WeekOpen || ref in quietedTrackersToday }.mapValues { open }
     return (unjudged + recorded + weeks).mapValues { (ref, status) ->
         val free = freeToday(ref)
         when {

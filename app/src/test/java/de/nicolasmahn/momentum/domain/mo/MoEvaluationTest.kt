@@ -127,7 +127,7 @@ class MoEvaluationTest {
             val standing = MoNeed.entries.filterTo(mutableSetOf()) { unchosen.tokensCover(it.view.trackerRef) || unchosen.canQuiet(it.view.trackerRef) }
             val plain = moMood(state, visibility, today, holidays, standing.mapTo(linkedSetOf()) { it.view.trackerRef })
             assertEquals("$today", plain, moMoodWithStoredChoices(state, visibility, today, holidays, MoChoices(standing.mapTo(linkedSetOf()) { it.view.trackerRef })))
-            assertEquals("$today", standing.mapTo(linkedSetOf()) { it.view.trackerRef }, plain.settledByChoice)
+            assertEquals("$today", standing.mapTo(linkedSetOf()) { it.view.trackerRef }, plain.settledByToken + plain.quietedTrackersToday)
             // Every task chosen, the ones that stand count and the rest are as if not chosen.
             assertEquals("$today", plain, moMoodWithStoredChoices(state, visibility, today, holidays, MoChoices(MoNeed.entries.mapTo(linkedSetOf()) { it.view.trackerRef })))
             assertEquals("$today", plain, MoEvaluation(state, visibility, today, holidays).moodWithStoredChoices(MoNeed.entries.toSet()))

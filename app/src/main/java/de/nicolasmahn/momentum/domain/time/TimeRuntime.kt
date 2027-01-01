@@ -5,6 +5,7 @@ import de.nicolasmahn.momentum.domain.TrackerRuntimeProvider
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.include
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.isExcusedOn
 import de.nicolasmahn.momentum.domain.mo.MoContentKey
 import de.nicolasmahn.momentum.domain.mo.MoRecordIndex
 import de.nicolasmahn.momentum.domain.mo.MoViewKind
@@ -40,6 +41,7 @@ internal object TimeRuntime : TrackerRuntimeProvider {
                     ObservationTarget.WeeklyAmount(
                         { records.minutesInWeek(timer.id, it) }, { timer.weekAsks(it, daysOff) },
                         { timer.judgesWeekOn(it, daysOff) },
+                        { timer.isExcusedOn(it, daysOff) },
                     ),
                     shown(ref), shown(ref),
                     expectedInWeek = 1,

@@ -15,7 +15,7 @@ import de.nicolasmahn.momentum.domain.mo.MoChoices
 import de.nicolasmahn.momentum.domain.mo.MoEvaluation
 import de.nicolasmahn.momentum.domain.mo.canQuiet
 import de.nicolasmahn.momentum.domain.mo.moOverdueTrackers
-import de.nicolasmahn.momentum.domain.mo.settledByChoice
+import de.nicolasmahn.momentum.domain.mo.isQuiet
 import de.nicolasmahn.momentum.domain.mo.trackerDueMinutes
 import de.nicolasmahn.momentum.domain.questions.QuestionEntry
 import de.nicolasmahn.momentum.domain.questions.QuestionsEdit
@@ -70,7 +70,7 @@ class OptionalOnHolidayTest {
         val quiet = evaluation.moodWith(zz)
         assertEquals(TrackerHomeStatus.Free(FreeReason.OptionalDay), evaluation.home(zz))
         assertEquals(emptyList<Int>(), quiet.trackerDueMinutes(waist, reminders))
-        assertTrue(waist in quiet.settledByChoice)
+        assertTrue(quiet.isQuiet(waist))
         assertTrue(quiet.canQuiet(waist))
         assertEquals(asked.streak, quiet.streak)
         assertEquals(asked.keptTrackersToday, quiet.keptTrackersToday)

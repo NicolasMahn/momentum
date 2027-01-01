@@ -6,7 +6,7 @@ import de.nicolasmahn.momentum.domain.mo.DefaultRewardStart
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.mo.MoChoices
 import de.nicolasmahn.momentum.domain.mo.moMoodWithStoredChoices
-import de.nicolasmahn.momentum.domain.mo.settledByChoice
+import de.nicolasmahn.momentum.domain.mo.isQuiet
 import de.nicolasmahn.momentum.persistence.PreferencesFeatureVisibilityRepository
 import de.nicolasmahn.momentum.persistence.PreferencesTrackerRepository
 import de.nicolasmahn.momentum.core.time.currentHabitDate
@@ -43,9 +43,9 @@ internal fun moRewardInputsSource(context: Context): MoRewardInputsSource {
 }
 
 /**
- * Whether a choice stopped today's asking: for the whole of a task with no [checkpointId], or for
- * one checkpoint of it. A reminder asks this before it speaks, so a rest day said in the app, or a
- * token set aside, is as quiet in a notification as it is with Mo.
+ * Whether nothing is asked today: for the whole of a task with no [checkpointId], or for one
+ * checkpoint of it. A reminder asks this before it speaks, so a day the app shows with the "Zz", or
+ * a token set aside, is as quiet in a notification as it is with Mo.
  */
 internal fun interface QuietedByChoice {
     fun isQuiet(ref: TrackerRef, checkpointId: String?): Boolean
@@ -69,7 +69,7 @@ internal fun quietedByChoice(context: Context): QuietedByChoice {
                 storedChoices = rewards.choices,
                 rewardStart = rewards.rewardStart,
             )
-            ref in mood.settledByChoice || (checkpointId != null && checkpointId in mood.checkpointsSetAside[ref].orEmpty())
+            mood.isQuiet(ref, checkpointId)
         }.getOrDefault(false)
     }
 }

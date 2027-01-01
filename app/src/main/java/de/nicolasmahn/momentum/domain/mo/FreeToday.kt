@@ -1,6 +1,8 @@
 package de.nicolasmahn.momentum.domain.mo
 
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.reward.RewardParticipant
 
 /** Why leaving a task open today costs nothing. */
 enum class FreeReason {
@@ -10,7 +12,7 @@ enum class FreeReason {
     /** It is optional on a holiday. */
     OptionalDay,
 
-    /** Its week's amount can still be reached after today. */
+    /** Its week's amount is still short, and the streak does not judge the week today. */
     WeekOpen,
 
     /** One of its rest days covers today. */
@@ -20,7 +22,8 @@ enum class FreeReason {
 /**
  * A task that can stay open today at no cost: neither a token nor the streak. Mo's "Zz" stands for
  * it. [asked] says whether he asks for it all the same, and [canSwitch] whether a person decides
- * that; where nothing is due there is nothing to ask for.
+ * that for the day; where nothing is due there is nothing to ask for, unless the view's own rule
+ * for holidays is changed first.
  */
 data class FreeToday(val reason: FreeReason, val asked: Boolean, val canSwitch: Boolean)
 
@@ -28,6 +31,9 @@ data class FreeToday(val reason: FreeReason, val asked: Boolean, val canSwitch: 
  * The one rule for what need not be done today: null for a task that is done, set aside with a
  * token, or would cost something if left open. Home, the view's header, the due times and the
  * reminders read it here, so they cannot disagree.
+ *
+ * A day without a judgment that is still asked for stays out on purpose: a sick day, whose
+ * reminders come all the same, and a question about a sick yesterday.
  */
 fun MoMood.freeToday(ref: TrackerRef): FreeToday? {
     if (ref in missingTrackersToday || ref in chosenTrackersToday) return null
@@ -44,3 +50,32 @@ fun MoMood.freeToday(ref: TrackerRef): FreeToday? {
 
 /** Whether a person decides if Mo asks for [ref] today, at no cost either way. */
 fun MoMood.canQuiet(ref: TrackerRef): Boolean = freeToday(ref)?.canSwitch == true
+
+/**
+ * The reasons [freeToday] reads beside the rest days. Of [shortWeeks], the banks whose week's amount
+ * is still short, those in [judgedToday] would cost tokens and have none. Only a view in the streak
+ * can have nothing due; outside it there is no streak to leave alone.
+ */
+internal fun MoLedger.freeReasons(
+    watched: Set<TrackerRef>,
+    inStreak: Set<TrackerRef>,
+    shortWeeks: List<RewardParticipant<TrackerRef>>,
+    judgedToday: Set<TrackerRef>,
+    holidays: HolidaySchedule,
+): Map<TrackerRef, FreeReason> = buildMap {
+    shortWeeks.filter { it.key in inStreak && it.key !in judgedToday && it.began?.let { began -> began <= today } == true }.forEach {
+        val target = observations[it.key]?.target as? ObservationTarget.WeeklyAmount
+        put(it.key, if (target?.excusedOn(today) == true) FreeReason.NothingDue else FreeReason.WeekOpen)
+    }
+    if (holidays.isSick(today)) return@buildMap
+    watched.forEach { ref ->
+        val observation = observations.getValue(ref)
+        val target = observation.target as? ObservationTarget.Daily ?: return@forEach
+        when {
+            today in observation.recordedAt -> Unit
+            observation.optionalOn(today) -> put(ref, FreeReason.OptionalDay)
+            ref !in inStreak || observation.asksWhileExcused(today) -> Unit
+            target.excusedOn(today) || target.asksNothingOn(today) -> put(ref, FreeReason.NothingDue)
+        }
+    }
+}

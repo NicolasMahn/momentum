@@ -73,6 +73,9 @@ fun MoMood.checkpointsToSetAside(ref: TrackerRef): Set<String> {
 internal val MoMood.settledByToken: Set<TrackerRef>
     get() = chosenTrackersToday - missingTrackersToday
 
-/** Tasks a person has quieted for today by reserving tokens, choosing rest or quieting what costs nothing today. */
-val MoMood.settledByChoice: Set<TrackerRef>
-    get() = settledByToken + quietedTrackersToday
+/**
+ * Whether nothing is asked today for [ref], or for its [checkpointId]: a token is set aside, or the
+ * day is free and Mo leaves it alone ([freeToday]).
+ */
+fun MoMood.isQuiet(ref: TrackerRef, checkpointId: String? = null): Boolean =
+    ref in settledByToken || freeToday(ref)?.asked == false || (checkpointId != null && checkpointId in checkpointsSetAside[ref].orEmpty())

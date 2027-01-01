@@ -41,8 +41,8 @@ data class TrackerObservation(
      * is optional on. Its [target] excuses such a day until it holds a record.
      */
     val optionalOn: (LocalDate) -> Boolean = { false },
-    /** Whether its reminder also asks on a day nothing is judged, as Substances' check-in about yesterday does. */
-    val asksWhileExcused: Boolean = false,
+    /** Whether its reminder still asks on a day nothing is judged, as about a yesterday that was sick. */
+    val asksWhileExcused: (LocalDate) -> Boolean = { false },
     /** Whether the shared workout reminder asks for this task on the day, for a task with no checkpoint of its own. */
     val workoutReminderOn: (LocalDate) -> Boolean = { false },
     val partialActionRelief: Boolean = false,
@@ -80,6 +80,8 @@ sealed interface ObservationTarget {
         val amountIn: (monday: LocalDate) -> Int,
         val requiredIn: (monday: LocalDate) -> Int,
         val judgesOn: (sunday: LocalDate) -> Boolean,
+        /** A day that asks nothing of the view, whatever its week still lacks. */
+        val excusedOn: (LocalDate) -> Boolean = { false },
     ) : ObservationTarget
 }
 

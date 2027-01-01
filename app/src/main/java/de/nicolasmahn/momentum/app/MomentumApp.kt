@@ -860,8 +860,8 @@ internal fun MomentumApp(
             return module.views.firstOrNull { it.ref == ref }?.onSetAside
         }
         // Every view with a bank on show supports reservations, even outside Mo's tasks, and
-        // quieting a day that costs nothing needs no bank.
-        return if (ref in mood.streak.standings || mood.canQuiet(ref)) ({ chosen -> setAside(ref, chosen) }) else null
+        // quieting a day that costs nothing needs no bank. Rest days belong to the streak.
+        return if (ref in mood.streak.standings || (mood.canQuiet(ref) && ref !in mood.freeTrackersToday)) ({ chosen -> setAside(ref, chosen) }) else null
     }
 
     LaunchedEffect(requestedNavigation, shownVisibility) {
@@ -1107,7 +1107,7 @@ internal fun MomentumApp(
                                 IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.testTag("settings_search")) {
                                     Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search))
                                 }
-                            }) else standingRef?.takeIf { workout == null }?.takeIf { bank != null || restDays != null || makeOptional != null || mood.freeToday(it) != null }?.let { ref ->
+                            }) else standingRef?.takeIf { workout == null }?.takeIf { bank != null || restDays != null || makeOptional != null || (mood.freeToday(it) != null && reservationCommand(it) != null) }?.let { ref ->
                                 {
                                     val command = reservationCommand(ref)
                                     MoTaskStanding(
