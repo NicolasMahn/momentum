@@ -47,7 +47,7 @@ import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.core.ui.MomentumCardColors
 import de.nicolasmahn.momentum.feature.mo.PassToken
 import de.nicolasmahn.momentum.feature.mo.QuietMark
-import de.nicolasmahn.momentum.feature.mo.RestToken
+import de.nicolasmahn.momentum.domain.mo.FreeReason
 import de.nicolasmahn.momentum.feature.tracker.TrackerHomeStatus
 
 /**
@@ -84,8 +84,7 @@ internal fun HomeRow(
     // The row is the view, as its Home tile was: its whole face wears the view's tint, and one
     // darker shade is both its outline and its ledge. Kept, it turns over into the view's full
     // color, everything on it in the ink drawn on that color: the day is done, and it shows. A
-    // rest day, a day a token covers and a day Mo was asked not to ask turn over too: they are
-    // settled for today.
+    // day a token covers and a free day Mo does not ask for turn over too: they are settled.
     val face = if (status is TrackerHomeStatus.Open || status == TrackerHomeStatus.None) colors else colors.keptFace()
     val card = MomentumCardColors(container = face.container, content = face.onContainer, border = face.ledge, ledge = face.ledge)
     MomentumCard(
@@ -148,8 +147,8 @@ private const val TitleShare = 3f
 private const val PictureShare = 2f
 
 /**
- * What the row's end says: a check once the day is kept, the token that settled it on a rest day
- * or a day a token covers, Mo's Zz on a day he was asked not to ask, and the empty ring it fills
+ * What the row's end says: a check once the day is kept, the token on a day a token covers, Mo's
+ * Zz on a day that costs nothing and he does not ask for, and the empty ring it fills
  * until then. [identity] is the row's icon in the colors of its face.
  */
 @Composable
@@ -158,13 +157,12 @@ private fun HomeStatusMark(status: TrackerHomeStatus, identity: ViewIdentity) {
     val description = when (status) {
         TrackerHomeStatus.Done -> stringResource(R.string.app_home_task_done)
         TrackerHomeStatus.Kept -> stringResource(R.string.app_home_task_kept)
-        TrackerHomeStatus.Rest -> stringResource(R.string.app_home_task_rest)
         TrackerHomeStatus.Covered -> stringResource(R.string.app_home_task_covered)
-        TrackerHomeStatus.Quiet -> stringResource(R.string.mo_quiet_today)
+        is TrackerHomeStatus.Free -> stringResource(if (status.reason == FreeReason.RestDay) R.string.app_home_task_rest else R.string.mo_quiet_today)
         is TrackerHomeStatus.Open -> when {
             status.parts > 1 -> stringResource(R.string.app_home_task_parts_done, status.done, status.parts)
-            status.onHoliday -> stringResource(R.string.app_home_task_optional_holiday)
-            status.optional -> stringResource(R.string.app_home_task_optional)
+            status.free == FreeReason.OptionalDay -> stringResource(R.string.app_home_task_optional_holiday)
+            status.free == FreeReason.RestDay -> stringResource(R.string.app_home_task_optional)
             else -> stringResource(R.string.app_home_task_open)
         }
         TrackerHomeStatus.None -> null
@@ -174,11 +172,9 @@ private fun HomeStatusMark(status: TrackerHomeStatus, identity: ViewIdentity) {
         TrackerHomeStatus.Done, TrackerHomeStatus.Kept -> Box(mark.clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(22.dp))
         }
-        // No check: nothing was done, and the token is the one such a day wears in every calendar.
-        TrackerHomeStatus.Rest -> RestToken(mark)
         TrackerHomeStatus.Covered -> PassToken(identity, mark)
-        // The same "Zz" the view's header offers, where the open ring stood.
-        TrackerHomeStatus.Quiet -> QuietMark(colors.label, mark)
+        // No check: nothing was done. The same "Zz" the view's header shows, where the open ring stood.
+        is TrackerHomeStatus.Free -> QuietMark(colors.label, mark)
         is TrackerHomeStatus.Open, TrackerHomeStatus.None -> {
             val ring = colors.ledge
             Canvas(mark) { drawCircle(ring, radius = size.minDimension / 2 - 1.5.dp.toPx(), style = Stroke(3.dp.toPx())) }

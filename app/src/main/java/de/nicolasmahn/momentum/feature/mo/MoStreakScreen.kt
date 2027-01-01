@@ -71,6 +71,8 @@ import de.nicolasmahn.momentum.core.ui.theme.MoIce
 import de.nicolasmahn.momentum.core.ui.theme.MoIceLedge
 import de.nicolasmahn.momentum.core.ui.theme.MoSlate
 import de.nicolasmahn.momentum.core.ui.theme.MoSlateLedge
+import de.nicolasmahn.momentum.domain.mo.FreeReason
+import de.nicolasmahn.momentum.domain.mo.freeToday
 import de.nicolasmahn.momentum.domain.mo.MoDayMark
 import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.TrackerRef
@@ -335,10 +337,11 @@ internal data class TrackerBankReservation(
  */
 internal fun MoMood.bankReservation(ref: TrackerRef, command: ((Boolean) -> Unit)?): TrackerBankReservation? {
     val reserved = ref in chosenTrackersToday
-    val rest = !reserved && canChooseRest(ref)
+    val free = freeToday(ref)
+    val rest = free?.reason == FreeReason.RestDay && free.canSwitch
     if (command == null && !reserved && !rest) return null
     return TrackerBankReservation(
-        selected = reserved || ref in restChosenTrackers,
+        selected = reserved || (rest && ref in quietedTrackersToday),
         count = tokensSetAside(ref),
         allowed = command != null && (rest || canSetAside(ref)),
         rest = rest,

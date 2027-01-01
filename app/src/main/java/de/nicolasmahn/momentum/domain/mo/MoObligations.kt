@@ -43,7 +43,7 @@ fun MoMood.trackerStillOwed(ref: TrackerRef): List<DayPart> = trackerStillOpen(r
  * for, a planned workout nothing was said about, is not one of them.
  */
 val MoMood.restingTrackersToday: List<TrackerRef>
-    get() = freeTrackersToday.filter { it !in missingTrackersToday && trackerStillOwed(it).isEmpty() }
+    get() = freeTrackersToday.filter { freeToday(it)?.asked == false }
 
 /**
  * When each still-owed part of [ref] is due today, as minutes since the habit day began at 04:00,
@@ -54,6 +54,6 @@ val MoMood.restingTrackersToday: List<TrackerRef>
  */
 fun MoMood.trackerDueMinutes(ref: TrackerRef, reminders: ReminderSettings): List<Int> {
     val owed = trackerObligations(reminders)[ref]?.map { it.since }
-        ?: if (((trackerWeeklyRemainders[ref] ?: 0) > 0 || ref in optionalTrackersToday) && ref !in chosenTrackersToday && ref !in quietTrackersToday) listOf(trackerCheckpoints[ref].orEmpty().singleOrNull()?.dueTime(reminders.timing) ?: reminders.timing.checkIn) else emptyList()
+        ?: if (freeToday(ref)?.asked ?: ((trackerWeeklyRemainders[ref] ?: 0) > 0 && ref !in chosenTrackersToday)) listOf(trackerCheckpoints[ref].orEmpty().singleOrNull()?.dueTime(reminders.timing) ?: reminders.timing.checkIn) else emptyList()
     return owed.map(::habitDayMinuteOf).sorted()
 }

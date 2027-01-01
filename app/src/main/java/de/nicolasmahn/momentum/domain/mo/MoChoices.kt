@@ -35,13 +35,6 @@ internal fun MoMood.tokensCover(ref: TrackerRef, available: Int): Boolean {
 }
 
 /**
- * Whether [ref] can be told to rest today: a free day covers it, so the close deals that day
- * whatever is said, and its plan still asks. Saying so spends nothing.
- */
-fun MoMood.canRest(ref: TrackerRef): Boolean =
-    ref in freeTrackersToday && ref !in missingTrackersToday && trackerStillOwed(ref).isNotEmpty()
-
-/**
  * Whether [ref]'s tokens are set aside a checkpoint at a time: a checklist Mo watches that has
  * several. Its bank rarely covers a whole day at once, and a morning missed should not have to
  * wait for the evening to be said.
@@ -82,7 +75,4 @@ internal val MoMood.settledByToken: Set<TrackerRef>
 
 /** Tasks a person has quieted for today by reserving tokens, choosing rest or quieting what costs nothing today. */
 val MoMood.settledByChoice: Set<TrackerRef>
-    get() = settledByToken + restChosenTrackers + quietTrackersToday
-
-/** Whether [ref] can be quieted today at no cost, or was and can be asked again. */
-fun MoMood.canQuiet(ref: TrackerRef): Boolean = ref in quietTrackersToday || ref in quietOfferedTrackers
+    get() = settledByToken + quietedTrackersToday

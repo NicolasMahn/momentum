@@ -8,6 +8,7 @@ import de.nicolasmahn.momentum.core.ui.LeaveGuard
 import de.nicolasmahn.momentum.core.ui.ViewIdentity
 import de.nicolasmahn.momentum.domain.TrackerStatistics
 import de.nicolasmahn.momentum.domain.reward.TrackerReward
+import de.nicolasmahn.momentum.domain.mo.FreeReason
 import de.nicolasmahn.momentum.domain.mo.TrackerObservation
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.TrackerTypeId
@@ -48,8 +49,12 @@ internal interface TrackerView {
     val startSession: (() -> Unit)? get() = null
     val onSetAside: ((Boolean) -> Unit)? get() = null
 
-    /** What the header's "Zz" says and changes on [today], a holiday this view's rule does not leave optional; null on any other day. */
-    fun holidayAsk(today: LocalDate, daysOff: HolidaySchedule): HolidayAsk? = null
+    /**
+     * Makes this view optional on holidays from [today], a holiday its rule leaves due or not due,
+     * and says whether that was stored; null on any other day. Only an optional day can be quieted
+     * or asked for by itself, so the first use of the header's "Zz" goes through it.
+     */
+    fun makeOptional(today: LocalDate, daysOff: HolidaySchedule): (() -> Boolean)? = null
     /** Null uses the shared reward standing; a kind may supply more detailed factual progress. */
     val homeStatus: TrackerHomeStatus? get() = null
     val homeOrder: Int get() = 1000
@@ -70,17 +75,6 @@ internal interface TrackerView {
     @Composable fun Screen(host: TrackerScreenHost)
     @Composable fun Settings(host: TrackerSettingsHost)
 }
-
-/**
- * A view on a holiday that is either due or not due. Only an optional day can be quieted or asked
- * for by itself, so the first use of the "Zz" makes the view optional on holidays.
- */
-internal class HolidayAsk(
-    /** Whether nothing is asked today, as while the view is not due. */
-    val quiet: Boolean,
-    /** Stores the rule from today on and says whether it did. */
-    val makeOptional: () -> Boolean,
-)
 
 internal interface TrackerCreation {
     val typeId: TrackerTypeId
@@ -181,12 +175,10 @@ internal sealed interface TrackerHomeStatus {
     data object None : TrackerHomeStatus
     data object Done : TrackerHomeStatus
     data object Kept : TrackerHomeStatus
-    /** A free day covers today and nothing is asked of the task, as Activity on a rest day its week names. */
-    data object Rest : TrackerHomeStatus
-    /** Mo was asked not to ask for it today, which costs nothing: a week still short, or an optional day. */
-    data object Quiet : TrackerHomeStatus
+    /** Leaving it open costs nothing and Mo does not ask for it. */
+    data class Free(val reason: FreeReason) : TrackerHomeStatus
     /** A token is set aside for today, so the task is settled without a record. */
     data object Covered : TrackerHomeStatus
-    /** [optional] while a free day would cover it, [onHoliday] while it is only asked for because it is optional on a holiday. */
-    data class Open(val done: Int, val parts: Int, val optional: Boolean = false, val onHoliday: Boolean = false) : TrackerHomeStatus
+    /** [free] says why it could stay open at no cost, null while it could not. */
+    data class Open(val done: Int, val parts: Int, val free: FreeReason? = null) : TrackerHomeStatus
 }

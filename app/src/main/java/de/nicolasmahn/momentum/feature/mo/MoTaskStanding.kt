@@ -32,7 +32,7 @@ import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.ActivityTrackerRef
 import androidx.annotation.StringRes
-import de.nicolasmahn.momentum.domain.mo.canRest
+import de.nicolasmahn.momentum.domain.mo.freeToday
 import de.nicolasmahn.momentum.domain.mo.choosesByCheckpoint
 import de.nicolasmahn.momentum.domain.mo.tokensCover
 import de.nicolasmahn.momentum.domain.mo.tokensHeld
@@ -59,10 +59,7 @@ internal fun MoMood.tokensOnCheckpoints(ref: TrackerRef): Boolean = streak.stand
  * spent, as a reserved token is, though the walk only takes it at the close.
  */
 internal fun MoMood.restDaysLeft(ref: TrackerRef): Int =
-    ((streak.freeDaysLeftByTracker[ref] ?: 0) - if (ref in restChosenTrackers) 1 else 0).coerceAtLeast(0)
-
-/** Whether [ref] can be told to rest today, or told so already and free to take it back. */
-internal fun MoMood.canChooseRest(ref: TrackerRef): Boolean = ref in restChosenTrackers || canRest(ref)
+    ((streak.freeDaysLeftByTracker[ref] ?: 0) - if (ref in quietedTrackersToday) 1 else 0).coerceAtLeast(0)
 
 /** The tokens held for [ref]: all it leaves open once they cover it, else one for each checkpoint set aside. */
 internal fun MoMood.tokensSetAside(ref: TrackerRef): Int =
@@ -80,14 +77,10 @@ internal fun MoMood.tokensLeft(ref: TrackerRef): Int = (tokensHeld(ref) - tokens
  * switch the streak view offers: pressing it reserves a token, and [reserved] shows it. A task
  * judged by its week is reserved for [thisWeek], any other for today.
  *
- * While a rest day covers a day the plan still asks for, [onRest] makes the rest days the same
- * kind of switch: pressing it says the day is a rest day, and [resting] shows it.
- *
- * While leaving today open costs nothing, no token is needed: a week's amount can still be made up
- * before its Sunday, and a holiday can make a view optional or not due. One still due on a holiday becomes optional by
- * using the switch. [onQuiet] then puts Mo's "Zz" before
- * the tokens, a switch that asks him not to ask today, and [quiet] shows it. The tokens stay as
- * they are.
+ * While leaving today open costs nothing ([freeToday]), Mo's "Zz" stands before the tokens, and
+ * [quiet] says he does not ask. Where a person decides that, [onQuiet] makes it a switch; where
+ * nothing is due it is a mark. Activity's rest days are limited, so their number stands beside it
+ * also on a day none of them covers, and the "Zz" is then muted.
  */
 @Composable
 internal fun MoTaskStanding(
@@ -99,8 +92,6 @@ internal fun MoTaskStanding(
     reserved: Boolean = false,
     onReserve: ((Boolean) -> Unit)? = null,
     thisWeek: Boolean = false,
-    resting: Boolean = false,
-    onRest: ((Boolean) -> Unit)? = null,
     quiet: Boolean = false,
     onQuiet: ((Boolean) -> Unit)? = null,
 ) {
@@ -109,52 +100,41 @@ internal fun MoTaskStanding(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (restDays != null) {
-            val spoken = pluralStringResource(R.plurals.mo_rest_days_left, restDays, restDays)
+        if (onQuiet != null || quiet || restDays != null) {
+            val left = restDays?.let { pluralStringResource(R.plurals.mo_rest_days_left, it, it) }
             val content: @Composable () -> Unit = {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RestToken(Modifier.size(24.dp), empty = restDays == 0)
-                    Count(restDays)
+                    val ink = if (onQuiet != null || quiet) LocalViewColors.current.label else MaterialTheme.colorScheme.onSurfaceVariant
+                    QuietMark(ink, Modifier.size(24.dp))
+                    if (restDays != null) Count(restDays)
                 }
             }
-            if (onRest != null) {
-                val action = stringResource(R.string.mo_rest_today_action)
-                val state = stringResource(if (resting) R.string.mo_resting_today else R.string.mo_can_rest_today)
+            if (onQuiet != null) {
+                val action = stringResource(if (restDays != null) R.string.mo_rest_today_action else R.string.mo_quiet_today_action)
+                val state = stringResource(
+                    when {
+                        restDays != null -> if (quiet) R.string.mo_resting_today else R.string.mo_can_rest_today
+                        else -> if (quiet) R.string.mo_quiet_today else R.string.mo_asks_today
+                    },
+                )
                 MomentumCard(
-                    onClick = { onRest(!resting) },
+                    onClick = { onQuiet(!quiet) },
                     modifier = Modifier.semantics {
-                        contentDescription = "$spoken. $action"
+                        contentDescription = listOfNotNull(left, action).joinToString(". ")
                         stateDescription = state
                     },
-                    selected = resting,
+                    selected = quiet,
                     role = Role.Switch,
-                    testTag = "top_rest_days",
+                    testTag = "top_quiet",
                 ) {
                     Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) { content() }
                 }
             } else {
-                Box(Modifier.testTag("top_rest_days").semantics(mergeDescendants = true) { contentDescription = spoken }) {
-                    content()
-                }
-            }
-        }
-        if (onQuiet != null) {
-            val action = stringResource(R.string.mo_quiet_today_action)
-            val state = stringResource(if (quiet) R.string.mo_quiet_today else R.string.mo_asks_today)
-            MomentumCard(
-                onClick = { onQuiet(!quiet) },
-                modifier = Modifier.semantics {
-                    contentDescription = action
-                    stateDescription = state
-                },
-                selected = quiet,
-                role = Role.Switch,
-                testTag = "top_quiet",
-            ) {
-                QuietMark(LocalViewColors.current.label, Modifier.padding(horizontal = 8.dp, vertical = 4.dp).size(24.dp))
+                val spoken = listOfNotNull(left, if (quiet) stringResource(R.string.mo_quiet_today) else null).joinToString(". ")
+                Box(Modifier.testTag("top_quiet").semantics(mergeDescendants = true) { contentDescription = spoken }) { content() }
             }
         }
         if (tokens != null) {

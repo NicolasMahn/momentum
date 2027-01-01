@@ -63,10 +63,10 @@ internal class MeasurementTrackerModule(
             override val statistics get() = statisticsIndex.facts(configuration)
             override val opensOnReminderDate = true
 
-            override fun holidayAsk(today: LocalDate, daysOff: HolidaySchedule): HolidayAsk? {
+            override fun makeOptional(today: LocalDate, daysOff: HolidaySchedule): (() -> Boolean)? {
                 val rule = configuration.whenAway.on(today)
                 if (daysOff.dayOff(today) != DayOff.Away || rule == WhenAway.Optional || state.isMeasurementLogged(configuration.id, today.toString())) return null
-                return HolidayAsk(quiet = rule == WhenAway.Excused) {
+                return {
                     actions.save(configuration.id, listOf(MeasurementEdit.SetWhenAway(WhenAway.Optional))) != ViewWrite.NotStored
                 }
             }

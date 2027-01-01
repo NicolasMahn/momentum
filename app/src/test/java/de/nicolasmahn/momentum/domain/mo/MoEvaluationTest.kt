@@ -90,25 +90,23 @@ class MoEvaluationTest {
             val refs = MoNeed.entries.map { it.view.trackerRef }
             // A token covers a task only while its bank covers all of it, and a task rests only where a free day covers it.
             val covered = refs.filterTo(linkedSetOf()) { unchosen.tokensCover(it) }
-            val resting = refs.filterTo(linkedSetOf()) { unchosen.canRest(it) }
-            // A week's amount before its Sunday is only quieted for the day.
+            // What costs nothing today is only quieted for the day.
             val quiet = refs.filterTo(linkedSetOf()) { unchosen.canQuiet(it) }
             assertEquals("$today", unchosen.missingTrackersToday - covered, chosen.missingTrackersToday)
             assertEquals("$today", covered, chosen.chosenTrackersToday)
-            assertEquals("$today", resting, chosen.restChosenTrackers)
+            assertEquals("$today", quiet, chosen.quietedTrackersToday)
             // Everything else is as it was: the streak, the banks and every fact read from the records.
             assertEquals("$today", unchosen.copy(
                 missingTrackersToday = chosen.missingTrackersToday,
                 selectedTrackerChoices = covered,
-                restChosenTrackers = resting,
-                quietTrackersToday = quiet,
+                quietedTrackersToday = quiet,
                 checkpointsSetAside = chosen.checkpointsSetAside,
                 trackerMissedParts = chosen.trackerMissedParts,
                 trackerWeeklyNudges = unchosen.trackerWeeklyNudges - covered - quiet,
                 trackerProgress = unchosen.trackerProgress.filterNot { (ref, progress) -> ref in covered && !progress.isStarted },
             ), chosen)
             coveredSomewhere = coveredSomewhere || covered.isNotEmpty()
-            restingSomewhere = restingSomewhere || resting.isNotEmpty()
+            restingSomewhere = restingSomewhere || chosen.restingTrackersToday.any { it in quiet }
         }
         assertTrue(coveredSomewhere && restingSomewhere)
     }
@@ -126,7 +124,7 @@ class MoEvaluationTest {
             val unchosen = moMood(state, visibility, today, holidays)
             assertEquals("$today", unchosen, moMoodWithStoredChoices(state, visibility, today, holidays))
 
-            val standing = MoNeed.entries.filterTo(mutableSetOf()) { unchosen.tokensCover(it.view.trackerRef) || unchosen.canRest(it.view.trackerRef) || unchosen.canQuiet(it.view.trackerRef) }
+            val standing = MoNeed.entries.filterTo(mutableSetOf()) { unchosen.tokensCover(it.view.trackerRef) || unchosen.canQuiet(it.view.trackerRef) }
             val plain = moMood(state, visibility, today, holidays, standing.mapTo(linkedSetOf()) { it.view.trackerRef })
             assertEquals("$today", plain, moMoodWithStoredChoices(state, visibility, today, holidays, MoChoices(standing.mapTo(linkedSetOf()) { it.view.trackerRef })))
             assertEquals("$today", standing.mapTo(linkedSetOf()) { it.view.trackerRef }, plain.settledByChoice)

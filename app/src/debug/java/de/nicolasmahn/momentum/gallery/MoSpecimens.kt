@@ -108,7 +108,7 @@ internal val moSpecimens: List<GallerySpecimen> = listOf(
             }
             // A planned day a rest day covers: pressing the rest days says today is one, and holds no token.
             ViewTheme(demoTrackerIdentity(DemoTask.Activity.view.trackerRef).colors) {
-                MoTaskStanding(DemoTask.Activity.view.trackerRef, label = demoTrackerLabel(DemoTask.Activity), tokens = 1, restDays = if (resting) 1 else 2, resting = resting, onRest = { resting = it })
+                MoTaskStanding(DemoTask.Activity.view.trackerRef, label = demoTrackerLabel(DemoTask.Activity), tokens = 1, restDays = if (resting) 1 else 2, quiet = resting, onQuiet = { resting = it })
             }
             // Before its Sunday, the same week: Mo's "Zz" quiets him for today, and the tokens stay.
             ViewTheme(demoTrackerIdentity(DemoTask.Reading.view.trackerRef).colors) {

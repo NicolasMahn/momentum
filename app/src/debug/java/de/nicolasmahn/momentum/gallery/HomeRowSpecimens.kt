@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import de.nicolasmahn.momentum.domain.mo.FreeReason
 import de.nicolasmahn.momentum.app.HomeBottomBar
 import de.nicolasmahn.momentum.app.HomeDayPicture
 import de.nicolasmahn.momentum.app.HomeDayPictureStyle
@@ -39,8 +40,8 @@ internal val homeRowSpecimens: List<GallerySpecimen> = listOf(
     GallerySpecimen("HomeRow, pinned beside a tracker") { HomeRowsSpecimen(HomeDayPictureStyle.Bars, selected = 2) },
     GallerySpecimen("HomeRow, dots") { HomeRowsSpecimen(HomeDayPictureStyle.Dots) },
     GallerySpecimen("HomeRow, a day in progress and a day done") { HomeRowStatesSpecimen() },
-    GallerySpecimen("HomeRow, a rest day, a quiet day and days a token covers") {
-        val statuses = mapOf(2 to TrackerHomeStatus.Quiet, 3 to TrackerHomeStatus.Rest)
+    GallerySpecimen("HomeRow, a free day and days a token covers") {
+        val statuses = mapOf(2 to TrackerHomeStatus.Free(FreeReason.WeekOpen))
         HomeRowsSpecimen(HomeDayPictureStyle.Bars, sampleRows.mapIndexed { index, row -> SampleRow(row.title, row.icon, row.hue, row.picture, statuses[index] ?: TrackerHomeStatus.Covered) })
     },
 )

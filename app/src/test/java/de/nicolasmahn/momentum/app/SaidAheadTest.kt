@@ -6,7 +6,6 @@ import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.mo.MoChoices
 import de.nicolasmahn.momentum.domain.mo.MoMood
-import de.nicolasmahn.momentum.domain.mo.canRest
 import de.nicolasmahn.momentum.domain.mo.canQuiet
 import de.nicolasmahn.momentum.domain.mo.checkpointsToSetAside
 import de.nicolasmahn.momentum.domain.mo.habitDayMinuteOf
@@ -18,7 +17,7 @@ import de.nicolasmahn.momentum.domain.mo.trackerDueMinutes
 import de.nicolasmahn.momentum.domain.substance.SubstanceNoneDay
 import de.nicolasmahn.momentum.domain.substance.joiningStreak
 import de.nicolasmahn.momentum.feature.mo.bankReservation
-import de.nicolasmahn.momentum.feature.mo.canChooseRest
+import de.nicolasmahn.momentum.domain.mo.FreeReason
 import de.nicolasmahn.momentum.feature.mo.canSetAside
 import de.nicolasmahn.momentum.feature.mo.restDaysLeft
 import de.nicolasmahn.momentum.feature.mo.saidTodayCovers
@@ -93,23 +92,23 @@ class SaidAheadTest {
     @Test fun aPlannedDayARestDayCoversCanBeSaidToRestAndThenNothingAsksForIt() {
         val state = EverydayViews.state()
         val asked = mood(state, wednesday)
-        assertTrue(asked.canRest(ActivityTrackerRef))
+        assertTrue(asked.canQuiet(ActivityTrackerRef))
         assertFalse(asked.canSetAside(ActivityTrackerRef))
-        assertEquals(TrackerHomeStatus.Open(0, 1, optional = true), home(state, wednesday)[ActivityTrackerRef])
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.RestDay), home(state, wednesday)[ActivityTrackerRef])
         assertEquals(listOf(ActivityTrackerRef), moOverdueTrackers(asked, reminders, LocalTime.of(19, 1)).filter { it == ActivityTrackerRef })
 
         val resting = mood(state, wednesday, tasks(ActivityTrackerRef))
-        assertEquals(setOf(ActivityTrackerRef), resting.restChosenTrackers)
+        assertEquals(setOf(ActivityTrackerRef), resting.quietedTrackersToday)
         assertTrue(ActivityTrackerRef in resting.restingTrackersToday)
         assertTrue(ActivityTrackerRef in resting.settledByChoice)
-        assertEquals(TrackerHomeStatus.Rest, home(state, wednesday, tasks(ActivityTrackerRef))[ActivityTrackerRef])
+        assertEquals(TrackerHomeStatus.Free(FreeReason.RestDay), home(state, wednesday, tasks(ActivityTrackerRef))[ActivityTrackerRef])
         // A rest day leaves the calendar plain, today as on any day the close dealt one.
         assertEquals(emptyMap<TrackerRef, DayCover>(), resting.saidTodayCovers())
         assertEquals(emptyMap<TrackerRef, DayCover>(), asked.saidTodayCovers())
         assertEquals(emptyList<Int>(), resting.trackerDueMinutes(ActivityTrackerRef, reminders))
         assertFalse(ActivityTrackerRef in moOverdueTrackers(resting, reminders, LocalTime.of(23, 0)))
         // It can be taken back, and no token is held for it.
-        assertTrue(resting.canChooseRest(ActivityTrackerRef))
+        assertTrue(resting.canQuiet(ActivityTrackerRef))
         assertEquals(0, resting.tokensSetAside(ActivityTrackerRef))
         assertEquals(asked.tokensLeft(ActivityTrackerRef), resting.tokensLeft(ActivityTrackerRef))
         assertTrue(resting.chosenTrackersToday.isEmpty())
@@ -121,17 +120,17 @@ class SaidAheadTest {
     @Test fun aDayThatAlreadyRestsOrHasNoRestDayLeftIsNotOfferedARestDay() {
         // The week is done: Saturday rests without a word, and saying so changes nothing.
         val weekDone = EverydayViews.state(*active(wednesday, thursday, thursday.plusDays(1)))
-        assertFalse(mood(weekDone, saturday).canChooseRest(ActivityTrackerRef))
+        assertFalse(mood(weekDone, saturday).canQuiet(ActivityTrackerRef))
         assertEquals(mood(weekDone, saturday), mood(weekDone, saturday, tasks(ActivityTrackerRef)))
 
         // Both rest days went on Wednesday and Thursday: Saturday is owed, and only a token covers it.
         val state = EverydayViews.state()
         val owed = mood(state, saturday)
-        assertFalse(owed.canChooseRest(ActivityTrackerRef))
+        assertFalse(owed.canQuiet(ActivityTrackerRef))
         assertTrue(owed.canSetAside(ActivityTrackerRef))
         val covered = mood(state, saturday, tasks(ActivityTrackerRef))
         assertEquals(setOf(ActivityTrackerRef), covered.chosenTrackersToday)
-        assertTrue(covered.restChosenTrackers.isEmpty())
+        assertTrue(covered.quietedTrackersToday.isEmpty())
         assertEquals(mapOf(ActivityTrackerRef to DayCover.Token), covered.saidTodayCovers())
         assertEquals(TrackerHomeStatus.Covered, home(state, saturday, tasks(ActivityTrackerRef))[ActivityTrackerRef])
     }
@@ -141,13 +140,13 @@ class SaidAheadTest {
     @Test fun aRestDayTheWeekNamesAsksOnceAPlannedDayTookItsRest() {
         val state = EverydayViews.state(*active(wednesday, thursday))
         val asked = mood(state, saturday)
-        assertTrue(asked.canRest(ActivityTrackerRef))
+        assertTrue(asked.canQuiet(ActivityTrackerRef))
         assertFalse(ActivityTrackerRef in asked.restingTrackersToday)
-        assertEquals(TrackerHomeStatus.Open(0, 1, optional = true), home(state, saturday)[ActivityTrackerRef])
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.RestDay), home(state, saturday)[ActivityTrackerRef])
 
         val resting = mood(state, saturday, tasks(ActivityTrackerRef))
         assertTrue(ActivityTrackerRef in resting.restingTrackersToday)
-        assertEquals(TrackerHomeStatus.Rest, home(state, saturday, tasks(ActivityTrackerRef))[ActivityTrackerRef])
+        assertEquals(TrackerHomeStatus.Free(FreeReason.RestDay), home(state, saturday, tasks(ActivityTrackerRef))[ActivityTrackerRef])
         assertOnlyTheAskingChanged(asked, resting)
 
         // With Friday trained the week is done, and Saturday rests without a word.
@@ -242,13 +241,13 @@ class SaidAheadTest {
         assertEquals(listOf(habitDayMinuteOf(LocalTime.of(18, 0))), open.trackerDueMinutes(reading, reminders))
 
         val quiet = mood(short, thursday, tasks(reading))
-        assertEquals(setOf(reading), quiet.quietTrackersToday)
+        assertEquals(setOf(reading), quiet.quietedTrackersToday)
         assertTrue(reading in quiet.settledByChoice)
         assertEquals(emptyList<Int>(), quiet.trackerDueMinutes(reading, reminders))
         // It holds no token, covers nothing, and the calendar shows nothing for it.
         assertTrue(quiet.chosenTrackersToday.isEmpty())
         assertEquals(open.tokensLeft(reading), quiet.tokensLeft(reading))
-        assertEquals(TrackerHomeStatus.Quiet, home(short, thursday, tasks(reading))[reading])
+        assertEquals(TrackerHomeStatus.Free(FreeReason.WeekOpen), home(short, thursday, tasks(reading))[reading])
         assertEquals(emptyMap<TrackerRef, DayCover>(), quiet.saidTodayCovers())
         assertTrue(quiet.canQuiet(reading))
         assertOnlyTheAskingChanged(open, quiet)
@@ -269,7 +268,7 @@ class SaidAheadTest {
         val covered = mood(short, sunday, tasks(reading))
         assertFalse(reading in covered.missingTrackersToday)
         assertEquals(setOf(reading), covered.chosenTrackersToday)
-        assertTrue(covered.quietTrackersToday.isEmpty())
+        assertTrue(covered.quietedTrackersToday.isEmpty())
         assertEquals(TrackerHomeStatus.Covered, home(short, sunday, tasks(reading))[reading])
         assertEquals(emptyList<Int>(), covered.trackerDueMinutes(reading, reminders))
         assertEquals(1, covered.tokensSetAside(reading))
