@@ -38,8 +38,6 @@
     <string name="measurement_sick_not_due">Sick, not due</string>
     <!-- The button under the chart while today is open. It opens the Holidays page with today chosen. -->
     <string name="measurement_plan_holiday">I\'m on holiday</string>
-    <!-- The same button on a holiday while the measurement is due or not due. It changes that setting. -->
-    <string name="measurement_optional_on_holiday">Make it optional on holiday</string>
     <!-- %s: the value. -->
     <string name="measurement_trend">Trend %s</string>
 

@@ -84,7 +84,7 @@ internal fun MoMood.tokensLeft(ref: TrackerRef): Int = (tokensHeld(ref) - tokens
  * kind of switch: pressing it says the day is a rest day, and [resting] shows it.
  *
  * While leaving today open costs nothing, no token is needed: a week's amount can still be made up
- * before its Sunday, and a holiday can make a view optional. [onQuiet] then puts Mo's "Zz" before
+ * before its Sunday, and a holiday can make a view optional or not due. [onQuiet] then puts Mo's "Zz" before
  * the tokens, a switch that asks him not to ask today, and [quiet] shows it. The tokens stay as
  * they are.
  */

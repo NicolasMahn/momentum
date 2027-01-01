@@ -47,6 +47,9 @@ internal interface TrackerView {
     val opensOnReminderDate: Boolean
     val startSession: (() -> Unit)? get() = null
     val onSetAside: ((Boolean) -> Unit)? get() = null
+
+    /** What the header's "Zz" says and changes on [today], a holiday this view's rule does not leave optional; null on any other day. */
+    fun holidayAsk(today: LocalDate, daysOff: HolidaySchedule): HolidayAsk? = null
     /** Null uses the shared reward standing; a kind may supply more detailed factual progress. */
     val homeStatus: TrackerHomeStatus? get() = null
     val homeOrder: Int get() = 1000
@@ -67,6 +70,17 @@ internal interface TrackerView {
     @Composable fun Screen(host: TrackerScreenHost)
     @Composable fun Settings(host: TrackerSettingsHost)
 }
+
+/**
+ * A view on a holiday that is either due or not due. Only an optional day can be quieted or asked
+ * for by itself, so the first use of the "Zz" makes the view optional on holidays.
+ */
+internal class HolidayAsk(
+    /** Whether nothing is asked today, as while the view is not due. */
+    val quiet: Boolean,
+    /** Stores the rule from today on and says whether it did. */
+    val makeOptional: () -> Boolean,
+)
 
 internal interface TrackerCreation {
     val typeId: TrackerTypeId

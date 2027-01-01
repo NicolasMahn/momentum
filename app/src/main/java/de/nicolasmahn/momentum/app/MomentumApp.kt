@@ -1062,6 +1062,9 @@ internal fun MomentumApp(
                         // A checklist with several checkpoints shows its tokens on them, not here.
                         val bank = standingRef?.takeUnless(mood::tokensOnCheckpoints)?.let { mood.streak.standings[it] }
                         val restDays = mood.restDaysLeft(ActivityTrackerRef).takeIf { standingRef == ActivityTrackerRef && mood.plannedRestDays() > 0 }
+                        // Mo asks only for the views he has begun to watch, so only those have anything to quiet.
+                        val holidayAsk = shownTracker?.takeIf { it.ref == standingRef && it.ref in mood.watchedTrackersToday }
+                            ?.holidayAsk(moEvaluation.today, holidaySchedule)
                         val pageFeature = when (val page = shownPage) {
                             is SettingsPage.Feature -> page.feature
                             SettingsPage.Substances -> DashboardFeature.Substances
@@ -1108,7 +1111,7 @@ internal fun MomentumApp(
                                 IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.testTag("settings_search")) {
                                     Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.settings_search))
                                 }
-                            }) else standingRef?.takeIf { workout == null }?.takeIf { bank != null || restDays != null || mood.canQuiet(it) }?.let { ref ->
+                            }) else standingRef?.takeIf { workout == null }?.takeIf { bank != null || restDays != null || holidayAsk != null || mood.canQuiet(it) }?.let { ref ->
                                 {
                                     val command = reservationCommand(ref)
                                     MoTaskStanding(
@@ -1124,8 +1127,9 @@ internal fun MomentumApp(
                                         thisWeek = ref in mood.weekJudgedTrackers,
                                         resting = ref in mood.restChosenTrackers,
                                         onRest = command?.takeIf { mood.canChooseRest(ref) },
-                                        quiet = ref in mood.quietTrackersToday,
-                                        onQuiet = command?.takeIf { mood.canQuiet(ref) },
+                                        quiet = holidayAsk?.quiet ?: (ref in mood.quietTrackersToday),
+                                        onQuiet = holidayAsk?.let { ask -> { chosen -> if (ask.makeOptional()) setAside(ref, chosen) } }
+                                            ?: command?.takeIf { mood.canQuiet(ref) },
                                     )
                                 }
                             },
