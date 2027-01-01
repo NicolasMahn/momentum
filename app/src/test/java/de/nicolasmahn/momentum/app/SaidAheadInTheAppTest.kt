@@ -137,14 +137,14 @@ class SaidAheadInTheAppTest {
         ).applyingActivityEdits(listOf(ActivityEdit.SetWeek(WeekPlan.of(*planned))), today.minusDays(30))
         show(state)
         press("home_log_activity")
-        compose.onNodeWithTag("top_rest_days").assert(pressable)
+        compose.onNodeWithTag("top_quiet").assert(pressable)
         compose.onNodeWithTag("top_tokens").assert(notPressable)
-        press("top_rest_days")
+        press("top_quiet")
         assertEquals(PassChoices(today, setOf(ActivityTrackerRef)), stored())
-        compose.onNodeWithTag("top_rest_days").assert(selected)
+        compose.onNodeWithTag("top_quiet").assert(selected)
         // No token is held for a rest day.
         compose.onNodeWithTag("top_tokens").assert(notPressable)
-        press("top_rest_days")
+        press("top_quiet")
         assertEquals(PassChoices(today), stored())
     }
 }

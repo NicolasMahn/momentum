@@ -37,7 +37,6 @@ import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.feature.mo.Mo
 import de.nicolasmahn.momentum.feature.mo.MoEventTakeover
 import de.nicolasmahn.momentum.feature.mo.PassToken
-import de.nicolasmahn.momentum.feature.mo.RestToken
 import de.nicolasmahn.momentum.feature.mo.drawFreezeCube
 import de.nicolasmahn.momentum.feature.mo.drawStreakCoin
 import de.nicolasmahn.momentum.feature.mo.MoLook
@@ -72,15 +71,13 @@ internal val moSpecimens: List<GallerySpecimen> = listOf(
             key(round) { MoEventTakeover(events[round % events.size], mood, onDone = { round += 1 }) }
         }
     },
-    GallerySpecimen("Mo's tokens: a pass per habit, an empty bank, rest days and a freeze") {
+    GallerySpecimen("Mo's tokens: a pass per habit, an empty bank and a freeze") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DemoTask.entries.forEach { PassToken(it.view.trackerRef, Modifier.size(48.dp)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 PassToken(DemoTask.Weight.view.trackerRef, Modifier.size(48.dp), empty = true)
-                RestToken(Modifier.size(40.dp))
-                RestToken(Modifier.size(40.dp), empty = true)
                 Canvas(Modifier.size(40.dp)) { drawFreezeCube() }
                 Canvas(Modifier.size(40.dp)) { drawStreakCoin() }
             }
@@ -108,11 +105,15 @@ internal val moSpecimens: List<GallerySpecimen> = listOf(
             }
             // A planned day a rest day covers: pressing the rest days says today is one, and holds no token.
             ViewTheme(demoTrackerIdentity(DemoTask.Activity.view.trackerRef).colors) {
-                MoTaskStanding(DemoTask.Activity.view.trackerRef, label = demoTrackerLabel(DemoTask.Activity), tokens = 1, restDays = if (resting) 1 else 2, resting = resting, onRest = { resting = it })
+                MoTaskStanding(DemoTask.Activity.view.trackerRef, label = demoTrackerLabel(DemoTask.Activity), tokens = 1, restDays = if (resting) 1 else 2, quiet = resting, onQuiet = { resting = it })
             }
             // Before its Sunday, the same week: Mo's "Zz" quiets him for today, and the tokens stay.
             ViewTheme(demoTrackerIdentity(DemoTask.Reading.view.trackerRef).colors) {
                 MoTaskStanding(DemoTask.Reading.view.trackerRef, label = demoTrackerLabel(DemoTask.Reading), tokens = 3, restDays = null, quiet = quiet, onQuiet = { quiet = it })
+            }
+            // Nothing due today: the "Zz" is a mark and cannot be pressed.
+            ViewTheme(demoTrackerIdentity(DemoTask.Care.view.trackerRef).colors) {
+                MoTaskStanding(DemoTask.Care.view.trackerRef, label = demoTrackerLabel(DemoTask.Care), tokens = 1, restDays = null, quiet = true)
             }
             // On its Sunday, a week short of its goal: the tokens are reserved for the week, as many as it lacks.
             ViewTheme(demoTrackerIdentity(DemoTask.Reading.view.trackerRef).colors) {

@@ -52,6 +52,7 @@ internal object SubstanceRuntime : TrackerRuntimeProvider {
                 participatesInMood = substances.mo.enabled,
                 progressPolicy = TrackerProgressPolicy.RecordedParts,
                 answeredCheckInFor = answered,
+                asksWhileExcused = { true },
                 // Outside the streak Home can show a real check-in, but never an assumed one.
                 partKeptOn = { _, day -> (substances.countsTowardStreakOn(day) || plan.logged(day)) && plan.kept(day) },
                 owedPartsOn = { day -> if (plan.logged(day)) emptyList() else listOf(WholeDay) },

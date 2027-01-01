@@ -17,6 +17,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import de.nicolasmahn.momentum.domain.mo.FreeReason
 import org.junit.Test
 
 /** Home puts what is due first, in the order of the day: due within the hour or past due, then what has no time, then later, then what is done. */
@@ -38,7 +39,7 @@ class HomeOrderTest {
     }
 
     @Test fun aTaskAFreeDayWouldCoverStandsByItsTimeLikeAnyOther() {
-        val offered = open.copy(optional = true)
+        val offered = open.copy(free = FreeReason.RestDay)
         for (due in listOf(listOf(now - 10), listOf(now + 30), listOf(now + 300))) {
             assertEquals(homeRowRank(open, due, now), homeRowRank(offered, due, now))
         }
@@ -97,7 +98,7 @@ class HomeOrderTest {
     @Test fun aPlannedWorkoutAFreeDayWouldCoverIsDueAtItsReminder() {
         val state = mondayAfternoon()
         val (mood, statuses) = statuses(state, monday)
-        assertEquals(TrackerHomeStatus.Open(0, 1, optional = true), statuses[ActivityTrackerRef])
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.RestDay), statuses[ActivityTrackerRef])
 
         // Activity and Reading are both due at 18:00, and Activity is first in Home's own order.
         assertEquals(listOf(ActivityTrackerRef, reading, care), order(state, LocalTime.of(17, 49), monday).take(3))
@@ -115,18 +116,18 @@ class HomeOrderTest {
     @Test fun aRestDayAFreeDayCoversRestsAndSinksToTheKeptRows() {
         val saturday = LocalDate.parse("2026-11-14")
         val weekDone = state(*active("2026-11-11", "2026-11-12", "2026-11-13"))
-        assertEquals(TrackerHomeStatus.Rest, statuses(weekDone, saturday).second[ActivityTrackerRef])
+        assertEquals(TrackerHomeStatus.Free(FreeReason.RestDay), statuses(weekDone, saturday).second[ActivityTrackerRef])
         assertEquals(ActivityTrackerRef, order(weekDone, LocalTime.of(21, 30), saturday).last { it != SubstancesTrackerRef })
 
         // The week is one day short and no planned day is left: the last free day covers Saturday
         // or Sunday, so Saturday is offered as a planned day is, not rested on unasked.
         val oneShort = state(*active("2026-11-11", "2026-11-12"))
-        assertEquals(TrackerHomeStatus.Open(0, 1, optional = true), statuses(oneShort, saturday).second[ActivityTrackerRef])
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.RestDay), statuses(oneShort, saturday).second[ActivityTrackerRef])
     }
 
     @Test fun aPlannedDayAFreeDayCoversIsOfferedAndADayWithNoneLeftIsOpen() {
         // Wednesday is planned, so the free day that covers it does not make it a rest day.
-        assertEquals(TrackerHomeStatus.Open(0, 1, optional = true), statuses(state(), LocalDate.parse("2026-11-11")).second[ActivityTrackerRef])
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.RestDay), statuses(state(), LocalDate.parse("2026-11-11")).second[ActivityTrackerRef])
         // Both free days went on Wednesday and Thursday: Friday and Saturday are owed.
         assertEquals(TrackerHomeStatus.Open(0, 1), statuses(state(), LocalDate.parse("2026-11-14")).second[ActivityTrackerRef])
     }

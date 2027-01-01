@@ -62,17 +62,6 @@ internal fun DrawScope.drawPassToken(colors: ViewColors, stamp: VectorPainter?) 
     }
 }
 
-/** A rest token: a planned day off from activity. */
-internal fun DrawScope.drawRestToken() = inTokenBox {
-    drawCircle(MoRestTokenLedge, 42f, Offset(50f, 54f))
-    drawCircle(MoRestToken, 42f, Offset(50f, 46f))
-    // A crescent: the moon with a bite taken out of it by the token's own face.
-    drawCircle(MoRestTokenMoon, 20f, Offset(52f, 46f))
-    drawCircle(MoRestToken, 17f, Offset(61f, 39f))
-    drawStar(Offset(72f, 62f), 6f, MoRestTokenMoon)
-    drawStar(Offset(30f, 30f), 4f, MoRestTokenMoon)
-}
-
 /** The same pass drawn in Mo's world, where there are no icons: a hexagon in the given colours. */
 internal fun DrawScope.drawWorldToken(centre: Offset, radius: Float, face: Color, ledge: Color, mark: Color) {
     drawPath(hexagon(centre, radius, depth = radius * 0.2f), ledge)
@@ -102,11 +91,6 @@ internal fun PassToken(ref: TrackerRef, modifier: Modifier = Modifier, empty: Bo
 internal fun PassToken(identity: ViewIdentity, modifier: Modifier = Modifier, empty: Boolean = false) {
     val stamp = rememberVectorPainter(identity.icon)
     Canvas(modifier.faded(empty)) { drawPassToken(identity.colors, stamp) }
-}
-
-@Composable
-internal fun RestToken(modifier: Modifier = Modifier, empty: Boolean = false) {
-    Canvas(modifier.faded(empty)) { drawRestToken() }
 }
 
 /** A freeze as a picture; an [empty] slot shows the cube faded, like an empty token slot. */

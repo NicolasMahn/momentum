@@ -36,6 +36,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import de.nicolasmahn.momentum.domain.mo.FreeReason
 import org.junit.Test
 
 /**
@@ -132,6 +133,20 @@ class HomeChecklistBadgeTest {
         val switched = state(medication, monday to complete).applyEdit(medication.id, ChecklistEdit.SetAbout(AboutDay.Yesterday), tuesday)
         assertNull(badge(switched, tuesday))
         assertEquals(DayProgress(done = 0, parts = 2), badge(switched, tuesday.plusDays(1)))
+    }
+
+    @Test fun aWeeklyChecklistIsSettledWhileItsFreeDaysCoverTheDayAndOpenOnceTheyAreSpent() {
+        val weekly = medication.copy(
+            checkpoints = medication.checkpoints.take(1),
+            items = listOf(ChecklistItem("itm_walk", "Walk", target = ChecklistTarget.PerWeek(3))),
+        )
+        val ref = TrackerRef(TrackerTypeId("checklist"), weekly.id)
+        fun home(day: LocalDate, vararg records: Pair<LocalDate, Set<String>>) =
+            MoEvaluation(state(weekly, *records), only(), day, HolidaySchedule(), rewardStart = monday).moodWithTrackerChoices(emptySet()).homeStatuses(started = emptySet())[ref]
+
+        (0L..3L).forEach { assertEquals(TrackerHomeStatus.Free(FreeReason.NothingDue), home(monday.plusDays(it))) }
+        assertEquals(TrackerHomeStatus.Open(0, 1), home(monday.plusDays(4)))
+        assertEquals(TrackerHomeStatus.Done, home(tuesday, tuesday to setOf("cpt_morning/itm_walk")))
     }
 
     @Test fun aChecklistOutsideTheStreakHasNoBadge() {

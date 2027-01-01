@@ -15,7 +15,7 @@ import de.nicolasmahn.momentum.domain.mo.MoChoices
 import de.nicolasmahn.momentum.domain.mo.MoEvaluation
 import de.nicolasmahn.momentum.domain.mo.canQuiet
 import de.nicolasmahn.momentum.domain.mo.moOverdueTrackers
-import de.nicolasmahn.momentum.domain.mo.settledByChoice
+import de.nicolasmahn.momentum.domain.mo.isQuiet
 import de.nicolasmahn.momentum.domain.mo.trackerDueMinutes
 import de.nicolasmahn.momentum.domain.questions.QuestionEntry
 import de.nicolasmahn.momentum.domain.questions.QuestionsEdit
@@ -30,6 +30,7 @@ import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import de.nicolasmahn.momentum.domain.mo.FreeReason
 import org.junit.Test
 
 /**
@@ -60,16 +61,16 @@ class OptionalOnHolidayTest {
         val evaluation = evaluation(WhenAway.Optional)
         val asked = evaluation.moodWith(MoChoices())
         assertTrue(asked.canQuiet(waist))
-        assertEquals(TrackerHomeStatus.Open(0, 1, onHoliday = true), evaluation.home())
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.OptionalDay), evaluation.home())
         assertEquals(1, asked.trackerDueMinutes(waist, reminders).size)
         // It is an offer, so it is never late.
         assertFalse(waist in moOverdueTrackers(asked, reminders, LocalTime.of(23, 0)))
 
         val zz = MoChoices(tasks = setOf(waist))
         val quiet = evaluation.moodWith(zz)
-        assertEquals(TrackerHomeStatus.Quiet, evaluation.home(zz))
+        assertEquals(TrackerHomeStatus.Free(FreeReason.OptionalDay), evaluation.home(zz))
         assertEquals(emptyList<Int>(), quiet.trackerDueMinutes(waist, reminders))
-        assertTrue(waist in quiet.settledByChoice)
+        assertTrue(quiet.isQuiet(waist))
         assertTrue(quiet.canQuiet(waist))
         assertEquals(asked.streak, quiet.streak)
         assertEquals(asked.keptTrackersToday, quiet.keptTrackersToday)
@@ -81,7 +82,8 @@ class OptionalOnHolidayTest {
         assertEquals(excused.streak, optional.streak)
         assertEquals(excused.state, optional.state)
         assertFalse(excused.canQuiet(waist))
-        assertEquals(null, evaluation(WhenAway.Excused).home())
+        // Nothing is due, so Home shows nothing open.
+        assertEquals(TrackerHomeStatus.Free(FreeReason.NothingDue), evaluation(WhenAway.Excused).home())
 
         val due = evaluation(WhenAway.Due).moodWith(MoChoices())
         assertFalse(due.canQuiet(waist))
@@ -95,7 +97,7 @@ class OptionalOnHolidayTest {
         assertEquals(TrackerHomeStatus.Done, logged.home())
         assertTrue(waist in mood.keptTrackersToday)
         assertFalse(mood.canQuiet(waist))
-        assertTrue(mood.quietTrackersToday.isEmpty())
+        assertTrue(mood.quietedTrackersToday.isEmpty())
         assertTrue(mood.streak.days > evaluation(WhenAway.Optional).moodWith(MoChoices()).streak.days)
     }
 
@@ -107,7 +109,7 @@ class OptionalOnHolidayTest {
 
         val unlogged = mood(joined)
         assertTrue(unlogged.canQuiet(waist))
-        assertEquals(TrackerHomeStatus.Open(0, 1, onHoliday = true), unlogged.homeStatuses(started = emptySet())[waist])
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.OptionalDay), unlogged.homeStatuses(started = emptySet())[waist])
 
         val outside = mood(testMadeMeasurement(), MeasurementLog(joined.id, start.toString(), 1, 80.0))
         assertFalse(outside.canQuiet(waist))

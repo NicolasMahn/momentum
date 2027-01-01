@@ -54,6 +54,7 @@ internal object ChecklistRuntime : TrackerRuntimeProvider {
                         records.progress(checklist, recorded).checkpoints.filter { it.checkpoint.id == part.checkpointId }.all { it.unmet.isEmpty() }
                     } == true },
                     owedPartsOn = { day -> checklist.recordJudgedOn(day)?.let { recorded -> parts(day).filter { records.progress(checklist, recorded).owesAt(it.checkpointId) } }.orEmpty() },
+                    asksWhileExcused = { day -> records.progress(checklist, checklist.recordDayFor(day)).let { progress -> progress.checkpoints.any { progress.owesAt(it.checkpoint.id) } } },
                     participatesInMood = checklist.mo.enabled,
                     label = checklist.label,
                     content = MoContentKey(MoViewKind.Checklist, checklist.mo.motif),

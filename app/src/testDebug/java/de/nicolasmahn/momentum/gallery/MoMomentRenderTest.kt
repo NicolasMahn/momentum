@@ -52,7 +52,6 @@ import de.nicolasmahn.momentum.feature.mo.MoLevelTakeover
 import de.nicolasmahn.momentum.feature.mo.MoLook
 import de.nicolasmahn.momentum.feature.mo.MoLossTakeover
 import de.nicolasmahn.momentum.feature.mo.PassToken
-import de.nicolasmahn.momentum.feature.mo.RestToken
 import de.nicolasmahn.momentum.feature.mo.drawSpentCoin
 import de.nicolasmahn.momentum.feature.mo.drawStreakCoin
 import de.nicolasmahn.momentum.feature.mo.drawWorldRestToken
@@ -253,7 +252,6 @@ private fun RewardSizes() {
                 Canvas(icon) { drawStreakCoin() }
                 FreezeToken(icon)
                 Canvas(icon) { drawSpentCoin() }
-                RestToken(icon)
                 PassToken(demoTrackerIdentity(DemoTask.Weight), icon)
             }
         }
@@ -265,7 +263,6 @@ private fun RewardSizes() {
             Row {
                 Canvas(Modifier.size(size.dp)) { drawWorldToken(center, this.size.width * 0.4f, colors.accent, colors.ledge, colors.onAccent) }
                 Canvas(Modifier.size(size.dp)) { drawWorldRestToken(center, this.size.width * 0.4f) }
-                RestToken(Modifier.size(size.dp), empty = true)
                 PassToken(demoTrackerIdentity(DemoTask.Activity), Modifier.size(size.dp), empty = true)
             }
         }

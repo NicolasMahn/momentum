@@ -8,7 +8,9 @@ Activity is now called Sport.
 
 Reminders only need notifications allowed.
 
-Weight: pick the trend its chart shows. On holiday, Zz can skip a day.
+Weight: pick the trend its chart shows.
+
+Zz on Home: nothing needed today.
 
 Substance goals count on the recorded day. Logging yesterday checks Substances off on Home.
 

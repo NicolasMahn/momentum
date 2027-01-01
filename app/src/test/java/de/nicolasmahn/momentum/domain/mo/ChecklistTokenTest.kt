@@ -161,11 +161,11 @@ class ChecklistTokenTest {
         val mood = moMood(state, visible, saturday, chosenCheckpoints = mapOf(ref to setOf("morning")))
         assertEquals(setOf("morning"), mood.checkpointsSetAside[ref])
         assertTrue(mood.todayIsSetAside)
-        assertFalse(ref in mood.settledByChoice)
+        assertFalse(mood.isQuiet(ref))
         assertTrue(mood.homeStatuses(setOf(ref))[ref] is TrackerHomeStatus.Open)
         assertEquals(listOf(CheckpointPart("evening")), mood.trackerObligations(ReminderSettings())[ref]?.map { it.part })
         val whole = moMood(state, visible, saturday, chosenTrackers = setOf(ref))
-        assertTrue(ref in whole.settledByChoice)
+        assertTrue(whole.isQuiet(ref))
         assertEquals(TrackerHomeStatus.Covered, whole.homeStatuses(setOf(ref))[ref])
         assertTrue(whole.trackerObligations(ReminderSettings())[ref].isNullOrEmpty())
     }
