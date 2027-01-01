@@ -2,7 +2,6 @@ package de.nicolasmahn.momentum.domain.mo
 
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
-import de.nicolasmahn.momentum.domain.reward.RewardParticipant
 
 /** Why leaving a task open today costs nothing. */
 enum class FreeReason {
@@ -52,20 +51,25 @@ fun MoMood.freeToday(ref: TrackerRef): FreeToday? {
 fun MoMood.canQuiet(ref: TrackerRef): Boolean = freeToday(ref)?.canSwitch == true
 
 /**
- * The reasons [freeToday] reads beside the rest days. Of [shortWeeks], the banks whose week's amount
- * is still short, those in [judgedToday] would cost tokens and have none. Only a view in the streak
- * can have nothing due; outside it there is no streak to leave alone.
+ * The reasons [freeToday] reads beside the rest days. [weekGaps] are the gaps each bank judged by
+ * its week's amount still has; those in [judgedToday] would cost tokens, so they have no reason. A
+ * week spent wholly on holiday asks for no amount, which is nothing due and not a goal reached. Only
+ * a view in the streak can have nothing due; outside it there is no streak to leave alone.
  */
 internal fun MoLedger.freeReasons(
     watched: Set<TrackerRef>,
     inStreak: Set<TrackerRef>,
-    shortWeeks: List<RewardParticipant<TrackerRef>>,
+    weekGaps: Map<TrackerRef, Int>,
     judgedToday: Set<TrackerRef>,
     holidays: HolidaySchedule,
 ): Map<TrackerRef, FreeReason> = buildMap {
-    shortWeeks.filter { it.key in inStreak && it.key !in judgedToday && it.began?.let { began -> began <= today } == true }.forEach {
+    catalogue.participants.filter { it.key in inStreak && it.key !in judgedToday && it.began?.let { began -> began <= today } == true }.forEach {
+        val gaps = weekGaps[it.key] ?: return@forEach
         val target = observations[it.key]?.target as? ObservationTarget.WeeklyAmount
-        put(it.key, if (target?.excusedOn(today) == true) FreeReason.NothingDue else FreeReason.WeekOpen)
+        when {
+            target?.excusedOn(today) == true -> if (gaps > 0 || target.amountIn(today.monday()) == 0) put(it.key, FreeReason.NothingDue)
+            gaps > 0 -> put(it.key, FreeReason.WeekOpen)
+        }
     }
     if (holidays.isSick(today)) return@buildMap
     watched.forEach { ref ->

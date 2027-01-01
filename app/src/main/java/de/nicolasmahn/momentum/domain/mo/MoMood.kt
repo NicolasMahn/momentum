@@ -285,10 +285,9 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
     // A week's amount is covered on its Sunday, the day the walk judges it. Before it the week can
     // still be made up, so the asking can be quieted for a day, which takes no token.
     val sunday = monday.plusDays(DayOfWeek.SUNDAY.value - 1L)
-    val shortWeeks = ledger.catalogue.participants.filter { (weekGaps[it.key] ?: 0) > 0 }
-    val coverableWeeks = shortWeeks.filter { today == sunday && it.isDueOn(sunday, holidays) }.mapTo(mutableSetOf()) { it.key }
+    val coverableWeeks = ledger.catalogue.participants.filter { today == sunday && (weekGaps[it.key] ?: 0) > 0 && it.isDueOn(sunday, holidays) }.mapTo(mutableSetOf()) { it.key }
     val watched = ledger.trackers.filterTo(mutableSetOf()) { ref -> ledger.watchedFrom[ref]?.let { it <= today } == true }
-    val freeReasons = ledger.freeReasons(watched, streak.standings.keys, shortWeeks, judgedToday = coverableWeeks, holidays)
+    val freeReasons = ledger.freeReasons(watched, streak.standings.keys, weekGaps, judgedToday = coverableWeeks, holidays)
     // Every bank with an observation is watched, so this is a bank that came without one, as an
     // extension module's may. A week target with a rest day left is dealt that day at the close,
     // so no token is due.

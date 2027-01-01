@@ -45,7 +45,7 @@ class FreeTodayTest {
     private val start = LocalDate.parse("2026-11-09")
     private val sick = LocalDate.parse("2026-11-13")
     private val holidays = HolidaySchedule(
-        holidays = listOf(DayRange(LocalDate.parse("2026-11-18"), LocalDate.parse("2026-11-26"))),
+        holidays = listOf(DayRange(LocalDate.parse("2026-11-18"), LocalDate.parse("2026-12-01"))),
         sickDays = listOf(DayRange(sick, sick)),
     )
 
@@ -76,7 +76,7 @@ class FreeTodayTest {
 
     @Test fun homeTheDueTimesTheRemindersAndTheTokensAgreeOnWhatIsFree() {
         val reasons = mutableSetOf<FreeReason>()
-        for (away in listOf(WhenAway.Due, WhenAway.Optional, WhenAway.Excused)) for (since in listOf(null, start.plusDays(2))) for (day in 0L until 21L) {
+        for (away in listOf(WhenAway.Due, WhenAway.Optional, WhenAway.Excused)) for (since in listOf(null, start.plusDays(2))) for (day in 0L until 28L) {
             val today = start.plusDays(day)
             val state = state(away, readingSince = since)
             val evaluation = MoEvaluation(state, FeatureVisibilitySettings(), today, holidays, rewardStart = LocalDate.parse("2026-10-01"))
@@ -91,6 +91,8 @@ class FreeTodayTest {
                     val status = home[ref]
                     // What was recorded today shows its check, also while the week is still short.
                     if (status != TrackerHomeStatus.Done) assertEquals(at, free != null && !free.asked, status is TrackerHomeStatus.Free)
+                    // A week that asks for nothing was not kept: nothing was read in it.
+                    if (ref == EverydayViews.reading && today > start.plusDays(6)) assertNotEquals(at, TrackerHomeStatus.Kept, status)
                     if (free == null) {
                         // An open circle is either a cost, or about a day someone was sick.
                         val aboutSickDay = holidays.isSick(today) || holidays.isSick(today.minusDays(1))

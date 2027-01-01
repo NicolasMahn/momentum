@@ -30,9 +30,9 @@ internal fun MoMood.homeStatuses(started: Set<TrackerRef>): Map<TrackerRef, Trac
         if (ref in weekJudgedTrackers && ref in tokenOpenTrackers && streak.standings[ref]?.openToday == true) open else trackerHomeStatus(progress)
     }
     // A week's amount judges no single day, so its row stands for the week: kept once the week's
-    // goal is reached, open until then.
+    // goal is reached, open until then. A week that asks for nothing has no goal to reach.
     val weeks = trackerWeeklyRemainders.filterKeys { it !in trackerProgress && it in started }
-        .mapValues { (_, remainder) -> if (remainder == 0) TrackerHomeStatus.Kept else open }
+        .mapValues { (ref, remainder) -> if (remainder == 0 && freeReasons[ref] != FreeReason.NothingDue) TrackerHomeStatus.Kept else open }
     val unjudged = freeReasons.filter { (ref, reason) -> reason != FreeReason.WeekOpen || ref in quietedTrackersToday }.mapValues { open }
     return (unjudged + recorded + weeks).mapValues { (ref, status) ->
         val free = freeToday(ref)
