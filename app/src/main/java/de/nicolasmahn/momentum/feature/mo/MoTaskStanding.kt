@@ -56,10 +56,11 @@ internal fun MoMood.tokensOnCheckpoints(ref: TrackerRef): Boolean = streak.stand
 
 /**
  * The rest days [ref] has left this week as a person sees them: one chosen for today is already
- * spent, as a reserved token is, though the walk only takes it at the close.
+ * spent, as a reserved token is, though the walk only takes it at the close. A holiday Sport is not
+ * due on takes none.
  */
 internal fun MoMood.restDaysLeft(ref: TrackerRef): Int =
-    ((streak.freeDaysLeftByTracker[ref] ?: 0) - if (ref in quietedTrackersToday) 1 else 0).coerceAtLeast(0)
+    ((streak.freeDaysLeftByTracker[ref] ?: 0) - if (ref in quietedTrackersToday && ref in freeTrackersToday) 1 else 0).coerceAtLeast(0)
 
 /** The tokens held for [ref]: all it leaves open once they cover it, else one for each checkpoint set aside. */
 internal fun MoMood.tokensSetAside(ref: TrackerRef): Int =

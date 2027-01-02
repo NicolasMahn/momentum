@@ -32,6 +32,7 @@ import de.nicolasmahn.momentum.domain.reminder.timing
 import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.settings.ViewRef
 import de.nicolasmahn.momentum.domain.trackerRef
+import de.nicolasmahn.momentum.feature.mo.restDaysLeft
 import de.nicolasmahn.momentum.feature.tracker.TrackerHomeStatus
 import de.nicolasmahn.momentum.reminder.offers
 import de.nicolasmahn.momentum.reminder.owes
@@ -131,7 +132,11 @@ class FreeTodayTest {
         assertFalse(mood(HolidaySchedule()).isQuiet(ActivityTrackerRef))
         val away = mood(holidays)
         assertFalse(away.isQuiet(ActivityTrackerRef))
-        assertTrue(mood(holidays, MoChoices(tasks = setOf(ActivityTrackerRef))).isQuiet(ActivityTrackerRef))
+        val quieted = mood(holidays, MoChoices(tasks = setOf(ActivityTrackerRef)))
+        assertTrue(quieted.isQuiet(ActivityTrackerRef))
+        // The holiday covers the day, so the Zz spends none of the week's rest days.
+        assertTrue(away.restDaysLeft(ActivityTrackerRef) > 0)
+        assertEquals(away.restDaysLeft(ActivityTrackerRef), quieted.restDaysLeft(ActivityTrackerRef))
         val workoutAtSix = EverydayViews.reminders.copy(workout = WorkoutReminderSettings(enabled = true, fixedTime = ReminderTime(18, 0)))
         assertEquals(listOf(14 * 60), away.trackerDueMinutes(ActivityTrackerRef, workoutAtSix))
     }

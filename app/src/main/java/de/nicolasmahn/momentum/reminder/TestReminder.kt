@@ -9,6 +9,7 @@ import de.nicolasmahn.momentum.domain.DailyView
 import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.isExcusedOn
+import de.nicolasmahn.momentum.domain.measurement.MeasurementConfiguration
 import de.nicolasmahn.momentum.domain.mo.MoMood
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.trackerRef
@@ -126,6 +127,7 @@ internal fun loggedTestReminder(view: LoggedView, today: LocalDate, daysOff: Hol
 }
 
 private fun LoggedView.isInStreakOn(day: LocalDate): Boolean = when (this) {
+    is MeasurementConfiguration -> rewards?.takesPartOn(day)
     is DailyView -> standardRewards?.takesPartOn(day)
     is TimeConfiguration -> rewards?.takesPartOn(day)
     else -> null
