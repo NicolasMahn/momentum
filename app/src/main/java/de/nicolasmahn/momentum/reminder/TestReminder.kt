@@ -4,6 +4,7 @@ import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ChecklistItem
 import de.nicolasmahn.momentum.domain.checklist.ChecklistProgress
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
+import de.nicolasmahn.momentum.domain.checklist.offeredAt
 import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.isExcusedOn
@@ -89,7 +90,8 @@ internal sealed interface TestReminder {
  * coordinator hands it to its notifier. Null when nothing is due at this checkpoint: then the
  * reminder stays quiet and there is nothing to send. [progress] is that of the record today asks
  * about, today's own or yesterday's on a checklist about yesterday, read from the week's records,
- * so a week item is named only on a day skipping it would cost.
+ * so a week item is named on a day skipping it would cost and, in the streak, on one its week can
+ * spare, which is asked for unless the "Zz" is pressed.
  */
 internal fun checklistTestReminder(
     checklist: ChecklistConfiguration,
@@ -99,7 +101,9 @@ internal fun checklistTestReminder(
 ): TestReminder.Checklist? {
     // An item that logs only misses is never owed, so no reminder names it; a checkpoint where
     // every due item does has nothing to send.
-    val due = progress.checkpoints.firstOrNull { it.checkpoint.id == checkpoint.id }?.let { it.due - it.exceptionsOnly.toSet() }?.takeIf { it.isNotEmpty() } ?: return null
+    val due = progress.checkpoints.firstOrNull { it.checkpoint.id == checkpoint.id }?.let { it.due - it.exceptionsOnly.toSet() }?.takeIf { it.isNotEmpty() }
+        ?: checklist.offeredAt(checkpoint.id, progress).takeIf { it.isNotEmpty() && progress.sparesToday && checklist.rewards?.takesPartOn(today) == true }
+        ?: return null
     return TestReminder.Checklist(checklist, checkpoint, due, today)
 }
 

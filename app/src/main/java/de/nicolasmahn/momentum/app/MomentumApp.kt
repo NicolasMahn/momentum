@@ -819,13 +819,16 @@ internal fun MomentumApp(
      * Leaves a task as it is for today, or takes that back: the close deals it its rest day or
      * spends its tokens, and a week's amount before its Sunday is only quieted for the day. Said
      * of a whole checklist, it replaces what was said of its checkpoints. A week's choice an
-     * earlier version stored is taken back with it.
+     * earlier version stored is taken back with it. Taking back the "Zz" of a day the plan leaves
+     * out is a choice of its own, to be asked, and putting it back is none.
      */
     fun setAside(ref: TrackerRef, setAside: Boolean) {
         val stored = choicesToday()
+        val quietAnyway = moEvaluation.moodWith(MoChoices()).freeToday(ref)?.asked == false
         onPassChoicesChange(
             stored.copy(
-                trackers = if (setAside) stored.trackers + ref else stored.trackers - ref,
+                asked = if (!setAside && quietAnyway) stored.asked + ref else stored.asked - ref,
+                trackers = if (setAside && !quietAnyway) stored.trackers + ref else stored.trackers - ref,
                 checkpoints = stored.checkpoints - ref,
                 weeks = stored.weeks - ref,
             ),

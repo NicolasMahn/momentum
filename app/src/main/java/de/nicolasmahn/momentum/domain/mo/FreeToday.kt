@@ -1,12 +1,16 @@
 package de.nicolasmahn.momentum.domain.mo
 
 import de.nicolasmahn.momentum.domain.TrackerRef
+import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 
 /** Why leaving a task open today costs nothing. */
 enum class FreeReason {
-    /** Nothing of it is due: a checklist whose week has free days left, or a view not due on holiday. */
+    /** Its plan leaves the day out: a view not due on holiday, or a checklist due on other days or done for the week. */
     NothingDue,
+
+    /** A checklist due some times a week still lacks one, and its week has days to spare. */
+    SpareDay,
 
     /** It is optional on a holiday. */
     OptionalDay,
@@ -20,9 +24,9 @@ enum class FreeReason {
 
 /**
  * A task that can stay open today at no cost: neither a token nor the streak. Mo's "Zz" stands for
- * it. [asked] says whether he asks for it all the same, and [canSwitch] whether a person decides
- * that for the day; where nothing is due there is nothing to ask for, unless the view's own rule
- * for holidays is changed first.
+ * it. [asked] says whether he asks for it all the same. He does unless the plan itself leaves the
+ * day out, and a person can switch either for the day ([canSwitch]) while there is something to ask
+ * for: not once it was recorded anyway, or where nothing could be recorded.
  */
 data class FreeToday(val reason: FreeReason, val asked: Boolean, val canSwitch: Boolean)
 
@@ -37,14 +41,14 @@ data class FreeToday(val reason: FreeReason, val asked: Boolean, val canSwitch: 
 fun MoMood.freeToday(ref: TrackerRef): FreeToday? {
     if (ref in missingTrackersToday || ref in chosenTrackersToday) return null
     val reason = if (ref in freeTrackersToday) FreeReason.RestDay else freeReasons[ref] ?: return null
-    val quieted = ref in quietedTrackersToday
-    val canSwitch = when (reason) {
-        FreeReason.NothingDue -> false
-        FreeReason.OptionalDay, FreeReason.WeekOpen -> true
-        // A rest day the plan names is not asked for. Choosing one takes back what was still owed.
-        FreeReason.RestDay -> quieted || trackerStillOwed(ref).isNotEmpty()
+    val canSwitch = reason != FreeReason.NothingDue || ref in freeCheckpoints
+    val asked = when (reason) {
+        FreeReason.NothingDue -> canSwitch && ref in askedTrackersToday
+        FreeReason.SpareDay, FreeReason.OptionalDay, FreeReason.WeekOpen -> ref !in quietedTrackersToday
+        // A rest day the plan names owes nothing until it is asked for; [MoEvaluation.moodWith] applies either choice to what is owed.
+        FreeReason.RestDay -> trackerStillOwed(ref).isNotEmpty()
     }
-    return FreeToday(reason, asked = canSwitch && !quieted, canSwitch = canSwitch)
+    return FreeToday(reason, asked, canSwitch)
 }
 
 /** Whether a person decides if Mo asks for [ref] today, at no cost either way. */
@@ -79,7 +83,20 @@ internal fun MoLedger.freeReasons(
             today in observation.recordedAt -> Unit
             observation.optionalOn(today) -> put(ref, FreeReason.OptionalDay)
             ref !in inStreak || observation.asksWhileExcused(today) -> Unit
-            target.excusedOn(today) || target.asksNothingOn(today) -> put(ref, FreeReason.NothingDue)
+            target.excusedOn(today) -> put(ref, FreeReason.NothingDue)
+            target.asksNothingOn(today) -> put(ref, if (observation.sparesOn(today)) FreeReason.SpareDay else FreeReason.NothingDue)
         }
+    }
+}
+
+/**
+ * The checkpoints each task in [reasons] can be asked for at today though it is free. One that was
+ * recorded anyway, or has nothing to record, is left out: there is nothing to ask.
+ */
+internal fun MoLedger.freeCheckpoints(reasons: Set<TrackerRef>): Map<TrackerRef, List<Checkpoint>> = buildMap {
+    reasons.forEach { ref ->
+        val observation = observations[ref]?.takeIf { today !in it.recordedAt } ?: return@forEach
+        val offered = observation.offeredCheckpointsOn
+        if (offered == null) put(ref, listOfNotNull(observation.checkpoint)) else offered(today).takeIf { it.isNotEmpty() }?.let { put(ref, it) }
     }
 }

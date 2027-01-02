@@ -60,6 +60,10 @@ data class MoMood(
     val watchedTrackersToday: Set<TrackerRef> = emptySet(),
     /** Why a task outside [freeTrackersToday] can stay open today at no cost; [freeToday] is the rule that reads it. */
     val freeReasons: Map<TrackerRef, FreeReason> = emptyMap(),
+    /** Where a task in [freeReasons] can be asked for today; one with nothing to ask for is missing. */
+    val freeCheckpoints: Map<TrackerRef, List<Checkpoint>> = emptyMap(),
+    /** The tasks their plan leaves out today and a person wants to be asked for all the same. */
+    val askedTrackersToday: Set<TrackerRef> = emptySet(),
     /** The tasks that cost nothing today and a person asked Mo not to ask for. Tomorrow he asks again. */
     val quietedTrackersToday: Set<TrackerRef> = emptySet(),
     /** The checkpoints a token is set aside for today, one token each. */
@@ -167,7 +171,8 @@ internal class MoEvaluation(
      * protection without creating a record or a completion, and the streak is left as the walk
      * made it.
      *
-     * A task rests while a free day covers it and its plan still asks. A token covers a task
+     * A free task is quieted where Mo would ask for it, and asked for where its plan leaves the
+     * day out; a choice of what holds anyway changes nothing. A token covers a task
      * while its bank covers all it leaves open. A checklist with several checkpoints takes its
      * tokens one checkpoint at a time, in their order while the bank lasts, and a choice of the
      * whole checklist stands for all it still owes. The checklist is protected once each
@@ -175,7 +180,8 @@ internal class MoEvaluation(
      */
     fun moodWith(choices: MoChoices): MoMood {
         if (choices.isEmpty) return unchosen
-        val quieted = choices.tasks.filterTo(LinkedHashSet()) { unchosen.canQuiet(it) }
+        val quieted = choices.tasks.filterTo(LinkedHashSet()) { unchosen.freeToday(it)?.asked == true }
+        val asked = choices.asked.filterTo(LinkedHashSet()) { ref -> unchosen.freeToday(ref)?.let { it.canSwitch && !it.asked } == true }
         val resting = quieted.filter { it in unchosen.freeTrackersToday }
         val checkpoints = unchosen.missingTrackersToday.filter { unchosen.choosesByCheckpoint(it) }.mapNotNull { ref ->
             val owed = unchosen.owedTokenCheckpoints(ref)
@@ -186,7 +192,7 @@ internal class MoEvaluation(
         }
         val covered = choices.tasks.filterTo(LinkedHashSet()) { !unchosen.choosesByCheckpoint(it) && unchosen.tokensCover(it) } +
             checkpoints.filter { (_, _, whole) -> whole }.map { (ref) -> ref }
-        if (quieted.isEmpty() && checkpoints.isEmpty() && covered.isEmpty()) return unchosen
+        if (quieted.isEmpty() && asked.isEmpty() && checkpoints.isEmpty() && covered.isEmpty()) return unchosen
         // What a choice settles is no longer asked for: it joins the parts Mo does not ask today.
         val unasked = resting.associateWith { unchosen.trackerStillOpen(it) } +
             checkpoints.associate { (ref, setAside) -> ref to unchosen.trackerMissedParts[ref].orEmpty() + setAside.map(::CheckpointPart) }
@@ -198,8 +204,9 @@ internal class MoEvaluation(
             missingTrackersToday = unchosen.missingTrackersToday - settled,
             selectedTrackerChoices = covered,
             quietedTrackersToday = quieted,
+            askedTrackersToday = asked,
             checkpointsSetAside = checkpoints.associate { (ref, setAside) -> ref to setAside },
-            trackerMissedParts = unchosen.trackerMissedParts + unasked,
+            trackerMissedParts = unchosen.trackerMissedParts - asked + unasked,
             trackerWeeklyNudges = unchosen.trackerWeeklyNudges - covered - quieted,
             trackerProgress = unchosen.trackerProgress.filterNot { (ref, progress) -> ref in settled && !progress.isStarted },
         )
@@ -320,6 +327,7 @@ private fun moodBeforePasses(ledger: MoLedger, holidays: HolidaySchedule): MoMoo
         tokenOpenTrackers = todaySoFar.missedTrackers.filterTo(mutableSetOf()) { requirements[it] != 0 } + openWithoutMo + coverableWeeks,
         watchedTrackersToday = watched,
         freeReasons = freeReasons,
+        freeCheckpoints = ledger.freeCheckpoints(freeReasons.keys),
         weekJudgedTrackers = weekGaps.keys,
         trackerOrder = ledger.trackers.toList(),
         tokenEarningBasisByTracker = ledger.catalogue.entries.associate { it.ref to it.earningBasisOn(today.minusDays(1)) },

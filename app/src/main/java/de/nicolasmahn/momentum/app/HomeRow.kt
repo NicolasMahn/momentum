@@ -162,7 +162,7 @@ private fun HomeStatusMark(status: TrackerHomeStatus, identity: ViewIdentity) {
         is TrackerHomeStatus.Open -> when {
             status.parts > 1 -> stringResource(R.string.app_home_task_parts_done, status.done, status.parts)
             status.free == FreeReason.OptionalDay -> stringResource(R.string.app_home_task_optional_holiday)
-            status.free == FreeReason.RestDay -> stringResource(R.string.app_home_task_optional)
+            status.free == FreeReason.RestDay || status.free == FreeReason.SpareDay -> stringResource(R.string.app_home_task_optional)
             else -> stringResource(R.string.app_home_task_open)
         }
         TrackerHomeStatus.None -> null

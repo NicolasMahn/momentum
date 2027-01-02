@@ -16,7 +16,7 @@ import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.checklist
 import de.nicolasmahn.momentum.domain.checklist.isInUse
-import de.nicolasmahn.momentum.domain.checklist.obligations
+import de.nicolasmahn.momentum.domain.checklist.offeredAt
 import de.nicolasmahn.momentum.domain.checklist.progressOf
 import de.nicolasmahn.momentum.domain.checklist.recordDayFor
 import de.nicolasmahn.momentum.domain.checklist.tickAllDueAt
@@ -38,6 +38,7 @@ import de.nicolasmahn.momentum.feature.measurement.words
 import de.nicolasmahn.momentum.persistence.TrackerUpdateResult
 import de.nicolasmahn.momentum.core.time.nowMillis
 import de.nicolasmahn.momentum.domain.ref
+import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.trackerRef
 import de.nicolasmahn.momentum.domain.time.TimeConfiguration
 import de.nicolasmahn.momentum.domain.time.minutesOn
@@ -296,7 +297,9 @@ internal fun loggedReminderMessage(view: LoggedView, days: ReminderDays, minutes
         text = when (view.kind) {
             LoggedViewKind.Measurement -> uiText(R.string.measurement_reminder_open)
             LoggedViewKind.Questions -> uiText(if (days.aboutYesterday) R.string.questions_reminder_open_yesterday else R.string.questions_reminder_open)
-            LoggedViewKind.Time -> pluralText(R.plurals.time_reminder_week_remaining, requireNotNull(minutesToGo) { "A timer reminder requires the remaining weekly minutes." })
+            LoggedViewKind.Time -> minutesToGo?.let { pluralText(R.plurals.time_reminder_week_remaining, it) }
+                // Asked for in a week a holiday leaves without an amount.
+                ?: uiText(R.string.time_reminder_open)
         },
     )
 
@@ -330,12 +333,8 @@ internal fun AppState.owes(view: LoggedView, day: LocalDate, daysOff: HolidaySch
     return minutesToGo(view, day, daysOff) > 0 && (!logged || view.streakJudgesWeekOn(day, daysOff))
 }
 
-/**
- * The minutes the words of [view]'s reminder about [day] name: what a time view's week still asks
- * for. Null for a measurement and a questions view, whose words name no number.
- */
-internal fun AppState.minutesToName(view: LoggedView, day: LocalDate, daysOff: HolidaySchedule): Int? =
-    (view as? TimeConfiguration)?.let { minutesToGo(it, day, daysOff) }
+/** Whether [view] has a record to offer on [day] though it may not be due: none is there yet. */
+internal fun AppState.offers(view: LoggedView, day: LocalDate): Boolean = !isLoggedOn(view.ref, day.toString())
 
 /**
  * Whether what was stored for [dateKey] of [view], the records going from [before] to this state,
@@ -426,23 +425,34 @@ internal class ChecklistReminderCoordinator(
     private fun remindOfChecklist(state: AppState, checklistId: String, checkpointId: String, key: String, today: LocalDate): Boolean? {
         val checklist = state.checklist(checklistId)?.takeIf { featureVisibility.load().shows(it) } ?: return null
         val checkpoint = checklist.checkpoints.firstOrNull { it.id == checkpointId && it.remind } ?: return null
-        val settings = reminderSettings()
         // Only what is due is owed, in the record the day asks about: today's, or yesterday's on a
         // checklist about yesterday. An item excused while away is not due, and a week item only
-        // on a day skipping it would cost; on its free days it is offered without a nudge.
+        // on a day skipping it would cost. With nothing due it asks while the "Zz" is off.
         val days = checklist.reminderDaysOn(today)
-        val owed = state.progressOf(checklist, days.recordDay.toString(), awayDays())
-            .obligations(settings.timing)
-            .firstOrNull { it.checkpoint.id == checkpointId }
-            ?: return null
+        val open = state.askedAt(checklist, checkpointId, days).ifEmpty { return null }
         if (quietedByChoice.isQuiet(ViewRef.Checklist(checklistId).trackerRef, checkpointId)) return null
-        val shown = notifier.show(checklist, checkpoint, owed.open, key, days, quietly = false)
+        val shown = notifier.show(checklist, checkpoint, open, key, days, quietly = false)
         if (shown) runtime.posted(key, days)
         return shown
     }
 
+    /** What [checklist]'s reminder about [days] names at [checkpointId]: what is owed there, or what is offered on a free day that is asked for. */
+    private fun AppState.askedAt(checklist: ChecklistConfiguration, checkpointId: String, days: ReminderDays): List<ChecklistItem> {
+        val progress = progressOf(checklist, days.recordDay.toString(), awayDays())
+        return progress.openAt(checkpointId).ifEmpty {
+            checklist.offeredAt(checkpointId, progress).takeIf { it.isNotEmpty() && asksWhileFree(ViewRef.Checklist(checklist.id).trackerRef, days) }.orEmpty()
+        }
+    }
+
+    /** Whether [view] has something to ask about [days]: by its own rule ([owes]), or on a free day that is asked for. */
+    private fun AppState.asks(view: LoggedView, days: ReminderDays): Boolean =
+        owes(view, days.recordDay, awayDays()) || (offers(view, days.recordDay) && asksWhileFree(view.ref.trackerRef, days))
+
+    /** The choice is today's, so it says nothing of a notification left from a day before. */
+    private fun asksWhileFree(ref: TrackerRef, days: ReminderDays): Boolean = days.dueDay.toString() == todayKey() && quietedByChoice.asksWhileFree(ref)
+
     /**
-     * Notifies while the view still asks ([owes]): while the day today asks about holds no record
+     * Notifies while the view still asks ([asks]): while the day today asks about holds no record
      * of a measurement or a questions view, today itself or yesterday for a questions view about
      * yesterday, and while a time view's week is short of what it asks and the day holds nothing of
      * it, or, on the Sunday the streak judges its week, while the week is short. It stays silent once that
@@ -454,7 +464,7 @@ internal class ChecklistReminderCoordinator(
     private fun remindOfLogged(state: AppState, ref: LoggedViewRef, checkpointId: String, key: String, today: LocalDate): Boolean? {
         val view = state.loggedView(ref)?.takeIf { featureVisibility.load().shows(ref) } ?: return null
         if (view.checkpoint.takeIf { it.id == checkpointId }?.remind != true) return null
-        val days = view.reminderDaysOn(today)?.takeIf { state.owes(view, it.recordDay, awayDays()) } ?: return null
+        val days = view.reminderDaysOn(today)?.takeIf { state.asks(view, it) } ?: return null
         if (quietedByChoice.isQuiet(ref.trackerRef, null)) return null
         val shown = say(state, view, key, days, quietly = false)
         if (shown) runtime.posted(key, days)
@@ -463,7 +473,7 @@ internal class ChecklistReminderCoordinator(
 
     /** Says [view]'s reminder about [days], in the words the records in [state] give it. */
     private fun say(state: AppState, view: LoggedView, key: String, days: ReminderDays, quietly: Boolean): Boolean =
-        loggedNotifier.show(view, state.minutesToName(view, days.recordDay, awayDays()), key, days, quietly)
+        loggedNotifier.show(view, (view as? TimeConfiguration)?.let { state.minutesToGo(it, days.recordDay, awayDays()) }?.takeIf { it > 0 }, key, days, quietly)
 
     /**
      * A save changed [checklistId]'s records from [before] to [after]: a notification on show about
@@ -474,7 +484,7 @@ internal class ChecklistReminderCoordinator(
     fun onRecordsSaved(before: AppState, after: AppState, checklistId: String) {
         onShow().forEach { (key, days) ->
             val slot = slotNamed(key)?.takeIf { it.kind == ReminderViewKind.Checklist && it.viewId == checklistId } ?: return@forEach
-            val owedBefore = before.checklist(checklistId)?.let { before.progressOf(it, days.recordDay.toString(), awayDays()).openAt(slot.checkpointId) }.orEmpty()
+            val owedBefore = before.checklist(checklistId)?.let { before.askedAt(it, slot.checkpointId, days) }.orEmpty()
             refreshChecklist(after, slot, key, days, shown = owedBefore)
         }
     }
@@ -492,7 +502,7 @@ internal class ChecklistReminderCoordinator(
             val slot = slotNamed(key)?.takeIf { it.loggedView == view } ?: return@forEach
             if (days.recordDay.toString() != dateKey) return@forEach
             if (after.answersWithMinutes(before, view, dateKey)) return@forEach takeDown(key)
-            val askedBefore = before.loggedView(view)?.let { before.owes(it, days.recordDay, awayDays()) } ?: false
+            val askedBefore = before.loggedView(view)?.let { before.asks(it, days) } ?: false
             refreshLogged(after, slot, key, days, said = askedBefore)
         }
     }
@@ -533,10 +543,13 @@ internal class ChecklistReminderCoordinator(
         val state = readable() ?: return false.also { gateway.keepUnsaved(key, markAllDoneFailed) }
         val checklist = state.checklist(checklistId)
         if (checklist == null || !featureVisibility.load().shows(checklist)) return false.also { takeDown(key) }
+        // What the notification named: pressing it answers a free day too, also once the day has turned.
+        val progress = state.progressOf(checklist, days.recordDay.toString(), awayDays())
+        val open = progress.openAt(checkpointId).ifEmpty { checklist.offeredAt(checkpointId, progress) }
         var before: AppState? = null
         val result = trackerRepository.update { current ->
             before = current
-            current.checklist(checklistId)?.let { tickAllDueAt(current, it, days.recordDay.toString(), checkpointId, timestampMillis(), awayDays()) } ?: current
+            current.checklist(checklistId)?.let { tickAllDueAt(current, it, days.recordDay.toString(), checkpointId, timestampMillis(), awayDays(), offered = open) } ?: current
         }
         if (result is TrackerUpdateResult.Updated) {
             onRecordsSaved(requireNotNull(before), result.state, checklistId)
@@ -544,7 +557,6 @@ internal class ChecklistReminderCoordinator(
             return true
         }
         val checkpoint = checklist.checkpoints.firstOrNull { it.id == checkpointId }
-        val open = state.progressOf(checklist, days.recordDay.toString(), awayDays()).openAt(checkpointId)
         if (checkpoint == null || !notifier.unsaved(checklist, checkpoint, open, key, days)) takeDown(key)
         return false
     }
@@ -588,7 +600,7 @@ internal class ChecklistReminderCoordinator(
     private fun refreshChecklist(state: AppState, slot: SlotName, key: String, days: ReminderDays, shown: List<ChecklistItem>?) {
         val checklist = state.checklist(slot.viewId)
         val checkpoint = checklist?.checkpoints?.firstOrNull { it.id == slot.checkpointId }
-        val owed = if (checklist == null) emptyList() else state.progressOf(checklist, days.recordDay.toString(), awayDays()).openAt(slot.checkpointId)
+        val owed = if (checklist == null) emptyList() else state.askedAt(checklist, slot.checkpointId, days)
         // A token set aside in the app answers the notification as a tick does: it has nothing left to ask.
         if (checklist == null || checkpoint == null || owed.isEmpty() || quietedByChoice.isQuiet(ViewRef.Checklist(slot.viewId).trackerRef, slot.checkpointId)) {
             takeDown(key)
@@ -598,13 +610,13 @@ internal class ChecklistReminderCoordinator(
     }
 
     /**
-     * The notification of a logged view goes once it asks nothing any more ([owes]), the view is
+     * The notification of a logged view goes once it asks nothing any more ([asks]), the view is
      * gone, a choice in the app settled it, or the day it asked about is no longer due. While it still asks it is said again,
      * quietly, unless it [said] so already: its words may have changed, as after a rename.
      */
     private fun refreshLogged(state: AppState, slot: SlotName, key: String, days: ReminderDays, said: Boolean) {
         val view = slot.loggedView?.let(state::loggedView)?.takeIf { it.checkpoint.id == slot.checkpointId }
-        if (view == null || !state.owes(view, days.recordDay, awayDays()) || quietedByChoice.isQuiet(view.ref.trackerRef, null)) {
+        if (view == null || !state.asks(view, days) || quietedByChoice.isQuiet(view.ref.trackerRef, null)) {
             takeDown(key)
         } else if (!said) {
             say(state, view, key, days, quietly = true)

@@ -135,7 +135,7 @@ class HomeChecklistBadgeTest {
         assertEquals(DayProgress(done = 0, parts = 2), badge(switched, tuesday.plusDays(1)))
     }
 
-    @Test fun aWeeklyChecklistIsSettledWhileItsFreeDaysCoverTheDayAndOpenOnceTheyAreSpent() {
+    @Test fun aWeeklyChecklistAsksWhileItsFreeDaysCoverTheDayAndUntilItsWeekIsDone() {
         val weekly = medication.copy(
             checkpoints = medication.checkpoints.take(1),
             items = listOf(ChecklistItem("itm_walk", "Walk", target = ChecklistTarget.PerWeek(3))),
@@ -144,9 +144,11 @@ class HomeChecklistBadgeTest {
         fun home(day: LocalDate, vararg records: Pair<LocalDate, Set<String>>) =
             MoEvaluation(state(weekly, *records), only(), day, HolidaySchedule(), rewardStart = monday).moodWithTrackerChoices(emptySet()).homeStatuses(started = emptySet())[ref]
 
-        (0L..3L).forEach { assertEquals(TrackerHomeStatus.Free(FreeReason.NothingDue), home(monday.plusDays(it))) }
+        (0L..3L).forEach { assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.SpareDay), home(monday.plusDays(it))) }
         assertEquals(TrackerHomeStatus.Open(0, 1), home(monday.plusDays(4)))
         assertEquals(TrackerHomeStatus.Done, home(tuesday, tuesday to setOf("cpt_morning/itm_walk")))
+        val walks = (0L..2L).map { monday.plusDays(it) to setOf("cpt_morning/itm_walk") }.toTypedArray()
+        assertEquals(TrackerHomeStatus.Free(FreeReason.NothingDue), home(monday.plusDays(3), *walks))
     }
 
     @Test fun aChecklistOutsideTheStreakHasNoBadge() {

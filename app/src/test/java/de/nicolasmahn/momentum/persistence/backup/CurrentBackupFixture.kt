@@ -122,6 +122,7 @@ internal object CurrentBackupFixture {
         checkpoints = mapOf(TrackerRef(TrackerTypeId("checklist"), "chk_custom") to setOf("morning", "evening")),
         // 2026-10-12 is the Monday of the fixture's week.
         weeks = mapOf(TrackerRef(TrackerTypeId("time"), "tim_custom") to day.minusDays(1)),
+        asked = setOf(TrackerRef(TrackerTypeId("questions"), "eating_custom")),
     )
     val ruleStart: LocalDate = day.minusDays(10)
 

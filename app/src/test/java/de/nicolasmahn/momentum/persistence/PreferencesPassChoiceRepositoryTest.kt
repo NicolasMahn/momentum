@@ -39,17 +39,18 @@ class PreferencesPassChoiceRepositoryTest {
         val older = """{"version":2,"day":"2026-10-04","trackers":[{"type":"counter","id":"shared-id"},{"type":"time","id":"shared-id"}]}"""
         assertEquals(choice, PassChoicesCodec.decode(older))
         assertEquals(MoChoices(tasks = setOf(counter, timer)), PassChoicesCodec.decode(older).on(day))
-        // A backup holding it restores, though saving it again writes the two empty collections.
+        // A backup holding it restores, though saving it again writes the empty collections.
         validateRestoreCompatibility(snapshot(mapOf(PreferencesPassChoiceRepository.SettingsKey to older)))
         val saved = JSONObject(PassChoicesCodec.encode(PassChoicesCodec.decode(older)))
         assertEquals(0, saved.getJSONArray("checkpointChoices").length())
         assertEquals(0, saved.getJSONArray("weekChoices").length())
+        assertEquals(0, saved.getJSONArray("askedChoices").length())
     }
 
     @Test fun checkpointAndWeekChoicesSurviveBackupAndHoldForTheirDayAndTheirWeek() {
         val checklist = TrackerRef(TrackerTypeId("checklist"), "care")
         val monday = LocalDate.parse("2026-09-28")
-        val chosen = PassChoices(day, setOf(counter), checkpoints = mapOf(checklist to setOf("morning", "evening")), weeks = mapOf(timer to monday))
+        val chosen = PassChoices(day, setOf(counter), checkpoints = mapOf(checklist to setOf("morning", "evening")), weeks = mapOf(timer to monday), asked = setOf(checklist))
         val store = MemoryStore()
         assertTrue(PreferencesPassChoiceRepository(store).save(chosen))
         val restored = BackupArchive.decode(BackupArchive.encode(snapshot(store.values)))
@@ -58,7 +59,7 @@ class PreferencesPassChoiceRepositoryTest {
         assertEquals(chosen, loaded)
 
         // A day's choices end with their day; a week's hold from its Monday to its Sunday.
-        assertEquals(MoChoices(setOf(counter, timer), mapOf(checklist to setOf("morning", "evening"))), loaded.on(day))
+        assertEquals(MoChoices(setOf(counter, timer), mapOf(checklist to setOf("morning", "evening")), setOf(checklist)), loaded.on(day))
         assertEquals(MoChoices(setOf(timer)), loaded.on(monday))
         assertEquals(MoChoices(), loaded.on(day.plusDays(1)))
         assertEquals(MoChoices(), loaded.on(monday.minusDays(1)))

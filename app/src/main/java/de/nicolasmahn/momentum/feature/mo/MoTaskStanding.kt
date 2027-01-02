@@ -78,8 +78,8 @@ internal fun MoMood.tokensLeft(ref: TrackerRef): Int = (tokensHeld(ref) - tokens
  * judged by its week is reserved for [thisWeek], any other for today.
  *
  * While leaving today open costs nothing ([freeToday]), Mo's "Zz" stands before the tokens, and
- * [quiet] says he does not ask. Where a person decides that, [onQuiet] makes it a switch; where
- * nothing is due it is a mark. Activity's rest days are limited, so their number stands beside it
+ * [quiet] says he does not ask. [onQuiet] makes it a switch; it is a mark only where there is
+ * nothing to ask for. Activity's rest days are limited, so their number stands beside it
  * also on a day none of them covers, and the "Zz" is then muted.
  */
 @Composable

@@ -1,5 +1,9 @@
 package de.nicolasmahn.momentum.app
 
+import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
+import de.nicolasmahn.momentum.domain.reminder.ReminderTime
+import de.nicolasmahn.momentum.domain.mo.FreeToday
+import de.nicolasmahn.momentum.domain.checklist.AboutDay
 import de.nicolasmahn.momentum.domain.ActivityTrackerRef
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.SubstancesTrackerRef
@@ -11,6 +15,7 @@ import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
 import de.nicolasmahn.momentum.domain.checklist.obligations
+import de.nicolasmahn.momentum.domain.checklist.offeredAt
 import de.nicolasmahn.momentum.domain.checklist.progressOf
 import de.nicolasmahn.momentum.domain.checklist.recordDayFor
 import de.nicolasmahn.momentum.domain.holiday.DayRange
@@ -29,6 +34,7 @@ import de.nicolasmahn.momentum.domain.settings.FeatureVisibilitySettings
 import de.nicolasmahn.momentum.domain.settings.ViewRef
 import de.nicolasmahn.momentum.domain.trackerRef
 import de.nicolasmahn.momentum.feature.tracker.TrackerHomeStatus
+import de.nicolasmahn.momentum.reminder.offers
 import de.nicolasmahn.momentum.reminder.owes
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -66,12 +72,13 @@ class FreeTodayTest {
         )
     }
 
-    /** Whether the view's own reminder has something to ask today, or null for Sport, which has the workout reminder. */
+    /** Whether the view's own reminder has something to ask today, due or offered on a free day, or null for Sport, which has the workout reminder. */
     private fun AppState.reminderAsks(ref: TrackerRef, today: LocalDate): Boolean? =
         checklists.firstOrNull { ViewRef.Checklist(it.id).trackerRef == ref }?.let { checklist ->
-            progressOf(checklist, checklist.recordDayFor(today).toString(), holidays).obligations(EverydayViews.reminders.timing).isNotEmpty()
+            val progress = progressOf(checklist, checklist.recordDayFor(today).toString(), holidays)
+            progress.obligations(EverydayViews.reminders.timing).isNotEmpty() || checklist.checkpoints.any { checklist.offeredAt(it.id, progress).isNotEmpty() }
         } ?: loggedViews.firstOrNull { it.ref.trackerRef == ref }?.let { view ->
-            view.recordDayFor(today)?.let { owes(view, it, holidays) } == true
+            view.recordDayFor(today)?.let { owes(view, it, holidays) || offers(view, it) } == true
         }
 
     @Test fun homeTheDueTimesTheRemindersAndTheTokensAgreeOnWhatIsFree() {
@@ -83,7 +90,8 @@ class FreeTodayTest {
             val started = evaluation.observations.filter { it.firstDay != null && it.ref != SubstancesTrackerRef }.mapTo(mutableSetOf()) { it.ref }
             val asked = evaluation.moodWith(MoChoices())
             val quieted = evaluation.moodWith(MoChoices(tasks = started))
-            for (mood in listOf(asked, quieted)) {
+            val wanted = evaluation.moodWith(MoChoices(asked = started))
+            for (mood in listOf(asked, quieted, wanted)) {
                 val home = mood.homeStatuses(started)
                 started.filter { it in mood.streak.standings }.forEach { ref ->
                     val at = "$ref on $today, $away, reading since $since"
@@ -110,7 +118,10 @@ class FreeTodayTest {
                 }
             }
             assertTrue("$today", started.none { quieted.freeToday(it)?.asked == true })
+            // The Zz goes off as it goes on, wherever there is something to ask for.
+            started.mapNotNull { wanted.freeToday(it) }.forEach { assertEquals("$today", it.canSwitch, it.asked) }
             assertEquals("$today", asked.streak, quieted.streak)
+            assertEquals("$today", asked.streak, wanted.streak)
         }
         assertEquals(FreeReason.entries.toSet(), reasons)
     }
@@ -119,9 +130,26 @@ class FreeTodayTest {
     @Test fun aHolidaySportIsNotDueOnIsQuietForItsReminder() {
         val wednesday = LocalDate.parse("2026-11-18")
         val state = EverydayViews.state(today = wednesday).let { it.copy(activity = it.activityRules.copy(whenAway = Dated.always(WhenAway.Excused))) }
-        fun mood(daysOff: HolidaySchedule) = MoEvaluation(state, FeatureVisibilitySettings(), wednesday, daysOff, rewardStart = LocalDate.parse("2026-10-01")).moodWith(MoChoices())
+        fun mood(daysOff: HolidaySchedule, choices: MoChoices = MoChoices()) = MoEvaluation(state, FeatureVisibilitySettings(), wednesday, daysOff, rewardStart = LocalDate.parse("2026-10-01")).moodWith(choices)
         assertFalse(mood(HolidaySchedule()).isQuiet(ActivityTrackerRef))
         assertTrue(mood(holidays).isQuiet(ActivityTrackerRef))
+
+        // Asked for all the same, its reminder comes at its own time, and Home names that time.
+        val wanted = mood(holidays, MoChoices(asked = setOf(ActivityTrackerRef)))
+        assertFalse(wanted.isQuiet(ActivityTrackerRef))
+        val workoutAtSix = EverydayViews.reminders.copy(workout = WorkoutReminderSettings(enabled = true, fixedTime = ReminderTime(18, 0)))
+        assertEquals(listOf(14 * 60), wanted.trackerDueMinutes(ActivityTrackerRef, workoutAtSix))
+    }
+
+    /** Made today, a question about yesterday has no day to answer yet, so there is nothing to switch on. */
+    @Test fun aQuestionAboutYesterdayMadeTodayOffersNothing() {
+        val today = LocalDate.parse("2026-11-18")
+        val state = EverydayViews.state(today = today).let { state ->
+            state.copy(questions = state.questions.map { it.copy(about = Dated.always(AboutDay.Yesterday), madeOn = today, mo = it.mo.copy(enabled = false), rewards = it.rewards?.copy(periods = listOf(RewardPeriod(today)))) }, questionEntries = emptyList())
+        }
+        val ref = state.questions.first().ref.trackerRef
+        val mood = MoEvaluation(state, FeatureVisibilitySettings(), today, rewardStart = LocalDate.parse("2026-10-01")).moodWith(MoChoices(asked = setOf(ref)))
+        assertEquals(FreeToday(FreeReason.NothingDue, asked = false, canSwitch = false), mood.freeToday(ref))
     }
 
     /** A timer in the streak from its first week, with nothing logged yet: pressing the Zz shows on Home. */

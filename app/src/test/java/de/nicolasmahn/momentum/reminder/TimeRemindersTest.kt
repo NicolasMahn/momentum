@@ -3,8 +3,10 @@ package de.nicolasmahn.momentum.reminder
 import de.nicolasmahn.momentum.R
 import de.nicolasmahn.momentum.core.text.UiText
 import de.nicolasmahn.momentum.core.text.pluralText
+import de.nicolasmahn.momentum.core.text.uiText
 import de.nicolasmahn.momentum.domain.AppState
 import de.nicolasmahn.momentum.domain.LoggedView
+import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.checklist.MoMotif
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
@@ -290,7 +292,6 @@ class TimeRemindersTest {
     @Test fun theWordsNameTheMinutesToGoAndThePreviewSaysTheWholeWeek() {
         val fortyToGo = MoReminderMessage(title = UiText.Verbatim("Piano"), text = pluralText(R.plurals.time_reminder_week_remaining, 40))
         assertEquals(fortyToGo, loggedReminderMessage(piano, ReminderDays(wednesday, wednesday), minutesToGo = 40))
-        assertTrue(runCatching { loggedReminderMessage(piano, ReminderDays(wednesday, wednesday)) }.isFailure)
 
         val off = testMadeTime(goal = 70)
         val test = requireNotNull(loggedTestReminder(off, wednesday, HolidaySchedule()))
@@ -312,6 +313,19 @@ class TimeRemindersTest {
 
     /** What a view's notification was posted with. */
     private data class Said(val label: String, val minutesToGo: Int?, val key: String, val days: ReminderDays, val quietly: Boolean)
+
+    /** A week spent wholly on holiday asks for no minutes, so a reminder wanted all the same names none. */
+    @Test fun aReminderWantedInAWeekOnHolidayNamesNoMinutes() {
+        val notDue = testMadeTime(goal = 70).reminding().copy(whenAway = Dated.always(WhenAway.Excused))
+        val wanted = object : QuietedByChoice {
+            override fun isQuiet(ref: TrackerRef, checkpointId: String?) = false
+            override fun asksWhileFree(ref: TrackerRef) = true
+        }
+        val fixture = Fixture(state(notDue), awayDays = HolidaySchedule(listOf(DayRange(monday, monday.plusDays(6)))), quietedByChoice = wanted)
+        fixture.coordinator.onReminderDue(ReminderViewKind.Time, "tim_k2p9", "day")
+        assertEquals(listOf<Int?>(null), fixture.said.map { it.minutesToGo })
+        assertEquals(uiText(R.string.time_reminder_open), loggedReminderMessage(notDue, notDue.reminderDaysOn(wednesday)!!, minutesToGo = null).text)
+    }
 
     private inner class Fixture(
         var state: AppState,

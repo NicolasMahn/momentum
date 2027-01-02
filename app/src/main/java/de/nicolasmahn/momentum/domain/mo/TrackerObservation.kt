@@ -41,6 +41,10 @@ data class TrackerObservation(
      * is optional on. Its [target] excuses such a day until it holds a record.
      */
     val optionalOn: (LocalDate) -> Boolean = { false },
+    /** Whether a day its target asks nothing of is one of a week's days to spare, with the week not done. */
+    val sparesOn: (LocalDate) -> Boolean = { false },
+    /** Where a checklist has something to tick on a day nothing is due; null for a view that is recorded as a whole. */
+    val offeredCheckpointsOn: ((LocalDate) -> List<Checkpoint>)? = null,
     /** Whether its reminder still asks on a day nothing is judged, as about a yesterday that was sick. */
     val asksWhileExcused: (LocalDate) -> Boolean = { false },
     /** Whether the shared workout reminder asks for this task on the day, for a task with no checkpoint of its own. */

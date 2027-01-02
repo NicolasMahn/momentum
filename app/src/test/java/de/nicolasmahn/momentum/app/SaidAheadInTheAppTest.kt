@@ -27,6 +27,11 @@ import de.nicolasmahn.momentum.persistence.PreferencesPassChoiceRepository
 import java.time.DayOfWeek
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
+import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
+import de.nicolasmahn.momentum.domain.checklist.Dated
+import de.nicolasmahn.momentum.domain.checklist.WhenAway
+import de.nicolasmahn.momentum.domain.holiday.DayRange
+import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,7 +55,7 @@ class SaidAheadInTheAppTest {
     private val notSelected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, false)
     private fun spoken(words: String) = SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(words))
 
-    private fun show(state: AppState) {
+    private fun show(state: AppState, holidays: HolidaySchedule = HolidaySchedule()) {
         var choices by mutableStateOf<PassChoices?>(null)
         compose.setContent {
             WorkoutTrackerTheme {
@@ -59,6 +64,7 @@ class SaidAheadInTheAppTest {
                     rewardStart = today.minusDays(30),
                     onStateChange = { error("A choice cannot change recorded facts") },
                     onActivitySave = ActivitySaveNotExpected,
+                    holidaySchedule = holidays,
                     passChoices = choices,
                     onPassChoicesChange = { updated -> repository.save(updated).also { if (it) choices = updated } },
                 )
@@ -114,6 +120,42 @@ class SaidAheadInTheAppTest {
         press(switch)
         assertEquals(PassChoices(today), stored())
     }
+
+    /** A checklist due three times a week, added today: its week is short, and nothing is due yet. */
+    @Test fun aChecklistWithDaysToSpareIsAskedForUntilItsZzIsPressed() {
+        show(EverydayViews.state(today = today).thriceWeeklySupplements())
+        press("home_checklist_supplements")
+        compose.onNodeWithTag("top_quiet").assert(pressable).assert(notSelected)
+        press("top_quiet")
+        compose.onNodeWithTag("top_quiet").assert(selected)
+        assertEquals(PassChoices(today, setOf(EverydayViews.supplements)), stored())
+        press("top_quiet")
+        compose.onNodeWithTag("top_quiet").assert(notSelected)
+        assertEquals(PassChoices(today), stored())
+    }
+
+    /** On a holiday it is not due on, the Zz is on from the start, and it goes off and on like any other. */
+    @Test fun aChecklistNotDueOnHolidayCanBeAskedFor() {
+        val state = EverydayViews.state(today = today).let { state ->
+            state.copy(checklists = state.checklists.map { list -> list.copy(items = list.items.map { it.copy(whenAway = Dated.always(WhenAway.Excused)) }) })
+        }
+        show(state, HolidaySchedule(listOf(DayRange(today, today))))
+        press("home_checklist_supplements")
+        compose.onNodeWithTag("top_quiet").assert(pressable).assert(selected)
+        press("top_quiet")
+        compose.onNodeWithTag("top_quiet").assert(notSelected)
+        assertEquals(PassChoices(today, asked = setOf(EverydayViews.supplements)), stored())
+        // Back to how the day was: a choice left behind would hold if the day turned out to be due.
+        press("top_quiet")
+        compose.onNodeWithTag("top_quiet").assert(selected)
+        assertEquals(PassChoices(today), stored())
+    }
+
+    private fun AppState.thriceWeeklySupplements() = copy(
+        checklists = checklists.map { list ->
+            if (list.id == "supplements") list.copy(items = list.items.map { it.copy(from = today, target = ChecklistTarget.PerWeek(3)) }) else list
+        },
+    )
 
     @Test fun substancesWithoutMoIsSetAsideFromItsHeader() {
         // Joined to the streak today with Mo off, and yesterday's record, which today judges, is missing.

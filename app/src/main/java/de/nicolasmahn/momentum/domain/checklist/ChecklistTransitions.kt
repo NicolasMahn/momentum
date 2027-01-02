@@ -81,7 +81,8 @@ private fun DayRecord.replacing(keys: Set<String>, selected: DayRecord): DayReco
 /**
  * Ticks everything asked at one checkpoint on [dateKey], keeping what was already recorded. A week
  * item is due there only on a day skipping it would cost, so a free day's is left as it is, and an
- * item that logs only misses asks for no tick, so it stays as it is: assumed, or missed.
+ * item that logs only misses asks for no tick, so it stays as it is: assumed, or missed. [offered]
+ * are items to tick there although they are not due, as a reminder on such a day named them.
  */
 fun tickAllDueAt(
     state: AppState,
@@ -90,8 +91,9 @@ fun tickAllDueAt(
     checkpointId: String,
     timestampMillis: Long,
     daysOff: HolidaySchedule,
+    offered: List<ChecklistItem> = emptyList(),
 ): AppState {
-    val due = state.progressOf(checklist, dateKey, daysOff).dueTicksAt(checkpointId)
+    val due = state.progressOf(checklist, dateKey, daysOff).dueTicksAt(checkpointId) + offered.map { tickOf(checkpointId, it.id) }
     return state.withRecord(checklist.id, dateKey, state.recordOn(checklist.id, dateKey).ticking(due), timestampMillis)
 }
 
