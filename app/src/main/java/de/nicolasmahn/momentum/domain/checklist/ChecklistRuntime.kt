@@ -54,7 +54,7 @@ internal object ChecklistRuntime : TrackerRuntimeProvider {
                         records.progress(checklist, recorded).checkpoints.filter { it.checkpoint.id == part.checkpointId }.all { it.unmet.isEmpty() }
                     } == true },
                     owedPartsOn = { day -> checklist.recordJudgedOn(day)?.let { recorded -> parts(day).filter { records.progress(checklist, recorded).owesAt(it.checkpointId) } }.orEmpty() },
-                    sparesOn = { day -> checklist.recordJudgedOn(day)?.let { recorded -> records.progress(checklist, recorded).weekItems.any { it.isSpared } } == true },
+                    sparesOn = { day -> checklist.recordJudgedOn(day)?.let { recorded -> records.progress(checklist, recorded).sparesToday } == true },
                     offeredCheckpointsOn = { day ->
                         checklist.recordJudgedOn(day)?.let { records.progress(checklist, it) }?.let { progress ->
                             checklist.checkpoints.filter { checklist.offeredAt(it.id, progress).isNotEmpty() }

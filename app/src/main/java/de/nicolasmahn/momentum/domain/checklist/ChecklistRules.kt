@@ -206,6 +206,9 @@ data class ChecklistProgress(
      */
     val asksNothing: Boolean get() = checkpoints.isEmpty()
 
+    /** Whether nothing is due only because the week has days to spare: it still lacks an item ([WeekItemProgress.isSpared]). */
+    val sparesToday: Boolean get() = asksNothing && weekItems.any { it.isSpared }
+
     /** One token per checkpoint. A week item can be answered at any one of its checkpoints. */
     val gaps: Int get() = tokenCheckpoints.size
 

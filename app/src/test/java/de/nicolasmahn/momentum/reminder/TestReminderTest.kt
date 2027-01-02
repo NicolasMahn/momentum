@@ -21,6 +21,7 @@ import de.nicolasmahn.momentum.domain.compatibility.careChecklist
 import de.nicolasmahn.momentum.domain.care.careState
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ChecklistItem
+import de.nicolasmahn.momentum.domain.checklist.ChecklistRewards
 import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
@@ -129,6 +130,15 @@ class TestReminderTest {
         assertEquals(true, opening.opens)
         assertEquals(test.words(mood = null), opening.words(mood = null))
         assertEquals(test, opening.opening(false))
+    }
+
+    /** In the streak a day the week can spare is asked for, so the preview names it; outside it nothing asks, and it stays empty. */
+    @Test fun aDayToSpareIsPreviewedOnlyInTheStreak() {
+        val outside = medication.copy(items = listOf(medication.items.first().copy(target = ChecklistTarget.PerWeek(1))), rewards = null)
+        val inStreak = outside.copy(rewards = ChecklistRewards(maxPasses = 3, everyKeptDays = 7))
+        val checkpoint = outside.checkpoints.first()
+        assertNull(checklistTestReminder(outside, checkpoint, progressOf(outside), today))
+        assertEquals(outside.items, checklistTestReminder(inStreak, checkpoint, progressOf(inStreak), today)?.open)
     }
 
     @Test fun aCheckpointWithNothingDueTodayHasNothingToSend() {
