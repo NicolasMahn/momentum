@@ -610,7 +610,7 @@ internal class ChecklistReminderCoordinator(
     }
 
     /**
-     * The notification of a logged view goes once it asks nothing any more ([owes]), the view is
+     * The notification of a logged view goes once it asks nothing any more ([asks]), the view is
      * gone, a choice in the app settled it, or the day it asked about is no longer due. While it still asks it is said again,
      * quietly, unless it [said] so already: its words may have changed, as after a rename.
      */
