@@ -56,10 +56,11 @@ internal fun MoMood.tokensOnCheckpoints(ref: TrackerRef): Boolean = streak.stand
 
 /**
  * The rest days [ref] has left this week as a person sees them: one chosen for today is already
- * spent, as a reserved token is, though the walk only takes it at the close.
+ * spent, as a reserved token is, though the walk only takes it at the close. A holiday Sport is not
+ * due on takes none.
  */
 internal fun MoMood.restDaysLeft(ref: TrackerRef): Int =
-    ((streak.freeDaysLeftByTracker[ref] ?: 0) - if (ref in quietedTrackersToday) 1 else 0).coerceAtLeast(0)
+    ((streak.freeDaysLeftByTracker[ref] ?: 0) - if (ref in quietedTrackersToday && ref in freeTrackersToday) 1 else 0).coerceAtLeast(0)
 
 /** The tokens held for [ref]: all it leaves open once they cover it, else one for each checkpoint set aside. */
 internal fun MoMood.tokensSetAside(ref: TrackerRef): Int =
@@ -78,8 +79,7 @@ internal fun MoMood.tokensLeft(ref: TrackerRef): Int = (tokensHeld(ref) - tokens
  * judged by its week is reserved for [thisWeek], any other for today.
  *
  * While leaving today open costs nothing ([freeToday]), Mo's "Zz" stands before the tokens, and
- * [quiet] says he does not ask. [onQuiet] makes it a switch; it is a mark only where there is
- * nothing to ask for. Activity's rest days are limited, so their number stands beside it
+ * [quiet] says he does not ask. [onQuiet] makes it a switch. Activity's rest days are limited, so their number stands beside it
  * also on a day none of them covers, and the "Zz" is then muted.
  */
 @Composable

@@ -62,8 +62,8 @@ class HomeOrderTest {
     }
 
     /** Home's rows top to bottom at [time] on [day], as HomeScreen sorts them. */
-    private fun order(state: AppState, time: LocalTime, day: LocalDate = thursday): List<TrackerRef> {
-        val (mood, statuses) = statuses(state, day)
+    private fun order(state: AppState, time: LocalTime, day: LocalDate = thursday, setAside: Set<TrackerRef> = emptySet()): List<TrackerRef> {
+        val (mood, statuses) = statuses(state, day, setAside)
         return listOf(ActivityTrackerRef, supplements, care, weight, eating, reading, SubstancesTrackerRef).sortedBy { ref ->
             homeRowRank(statuses[ref] ?: TrackerHomeStatus.None, mood.trackerDueMinutes(ref, reminders), habitDayMinuteOf(time))
                 .let { (group, minute) -> group.ordinal * 24 * 60 + minute }
@@ -113,14 +113,16 @@ class HomeOrderTest {
     private fun active(vararg days: String) = days.map { "activityEntries" to """{"id":"a$it","activity":"gym","name":"Gym","dateKey":"$it","timestampMillis":1}""" }.toTypedArray()
 
     // The week plans Monday to Friday, and the history is active on Monday and Tuesday.
-    @Test fun aRestDayAFreeDayCoversRestsAndSinksToTheKeptRows() {
+    @Test fun aRestDaySinksToTheKeptRowsOnceItsZzIsPressed() {
         val saturday = LocalDate.parse("2026-11-14")
         val weekDone = state(*active("2026-11-11", "2026-11-12", "2026-11-13"))
-        assertEquals(TrackerHomeStatus.Free(FreeReason.RestDay), statuses(weekDone, saturday).second[ActivityTrackerRef])
-        assertEquals(ActivityTrackerRef, order(weekDone, LocalTime.of(21, 30), saturday).last { it != SubstancesTrackerRef })
+        val resting = setOf(ActivityTrackerRef)
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.RestDay), statuses(weekDone, saturday).second[ActivityTrackerRef])
+        assertEquals(TrackerHomeStatus.Free(FreeReason.RestDay), statuses(weekDone, saturday, resting).second[ActivityTrackerRef])
+        assertEquals(ActivityTrackerRef, order(weekDone, LocalTime.of(21, 30), saturday, resting).last { it != SubstancesTrackerRef })
 
         // The week is one day short and no planned day is left: the last free day covers Saturday
-        // or Sunday, so Saturday is offered as a planned day is, not rested on unasked.
+        // or Sunday, so Saturday is offered as a planned day is.
         val oneShort = state(*active("2026-11-11", "2026-11-12"))
         assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.RestDay), statuses(oneShort, saturday).second[ActivityTrackerRef])
     }
@@ -140,13 +142,14 @@ class HomeOrderTest {
         assertEquals(HomeRowGroup.Kept, homeRowRank(TrackerHomeStatus.Covered, mood.trackerDueMinutes(supplements, reminders), 600).first)
     }
 
-    @Test fun aWeeklyTimerIsOpenAtItsTimeUntilTheWeeksGoalIsReachedThenKept() {
+    @Test fun aWeeklyTimerIsOpenAtItsTimeAlsoOnceTheWeeksGoalIsReachedUntilItsZzIsPressed() {
         val below = order(state("timeLogs" to """{"time":"reading","dateKey":"2026-11-11","timestampMillis":1,"minutes":20}"""), LocalTime.of(17, 30))
         // Due within the hour, so it stands with what is past due, after what has waited since the
         // morning, and below Thursday's workout, due at the same 18:00 and first in Home's own order.
         assertEquals(listOf(care, weight, eating, supplements, ActivityTrackerRef, reading), below.take(6))
         val reached = state("timeLogs" to """{"time":"reading","dateKey":"2026-11-11","timestampMillis":1,"minutes":60}""")
-        assertEquals(reading, order(reached, LocalTime.of(17, 30)).last())
+        assertEquals(below, order(reached, LocalTime.of(17, 30)))
+        assertEquals(reading, order(reached, LocalTime.of(17, 30), setAside = setOf(reading)).last())
     }
 
     // 2026-11-22: on a Sunday, minutes that left the week short wore the check, though the close

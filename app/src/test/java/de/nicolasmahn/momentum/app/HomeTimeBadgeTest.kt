@@ -116,8 +116,7 @@ class HomeTimeBadgeTest {
 
     /**
      * The tile through the app, on the real day: done once today holds minutes, in the streak or
-     * out of it, except on a judged Sunday whose week is still short, and nothing before the first
-     * record. The token page has its row, the bank under its name with this week's minutes toward
+     * out of it, except on a judged Sunday whose week is still short, and open until then. The token page has its row, the bank under its name with this week's minutes toward
      * the next token.
      */
     @Test fun theTileIsDoneByTodaysMinutesAndTheTokenPageHasItsRowInMinutes() {
@@ -131,9 +130,9 @@ class HomeTimeBadgeTest {
         show(piano(today to 20, since = weeksAgo))
         assertEquals(if (today.dayOfWeek == DayOfWeek.SUNDAY) "Still open today" else "Done today", spokenBadge())
 
-        // Before its first factual record there is no Mo task to call overdue.
+        // In the streak it is open before its first record as on any other day.
         show(piano(since = weeksAgo))
-        assertNull(spokenBadge())
+        assertEquals("Still open today", spokenBadge())
 
         compose.onNodeWithTag("home_streak").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()

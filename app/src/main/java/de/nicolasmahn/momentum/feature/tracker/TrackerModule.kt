@@ -50,9 +50,9 @@ internal interface TrackerView {
     val onSetAside: ((Boolean) -> Unit)? get() = null
 
     /**
-     * Makes this view optional on holidays from [today], a holiday its rule leaves due or not due,
-     * and says whether that was stored; null on any other day. Only an optional day can be quieted
-     * or asked for by itself, so the first use of the header's "Zz" goes through it.
+     * Makes this view optional on holidays from [today], a holiday its rule leaves due,
+     * and says whether that was stored; null on any other day. A day that is due cannot be quieted
+     * at no cost, so the first use of the header's "Zz" goes through it.
      */
     fun makeOptional(today: LocalDate, daysOff: HolidaySchedule): (() -> Boolean)? = null
     /** Null uses the shared reward standing; a kind may supply more detailed factual progress. */

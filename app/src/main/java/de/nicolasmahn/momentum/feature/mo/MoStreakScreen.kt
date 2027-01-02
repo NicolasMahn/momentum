@@ -338,7 +338,7 @@ internal data class TrackerBankReservation(
 internal fun MoMood.bankReservation(ref: TrackerRef, command: ((Boolean) -> Unit)?): TrackerBankReservation? {
     val reserved = ref in chosenTrackersToday
     val free = freeToday(ref)
-    val rest = free?.reason == FreeReason.RestDay && free.canSwitch
+    val rest = free?.reason == FreeReason.RestDay
     if (command == null && !reserved && !rest) return null
     return TrackerBankReservation(
         selected = reserved || (rest && free?.asked == false),

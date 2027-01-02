@@ -117,14 +117,17 @@ class SaidAheadTest {
         assertOnlyTheAskingChanged(asked, resting)
     }
 
-    @Test fun aDayThatAlreadyRestsCanBeAskedForAndOneWithNoRestDayLeftIsNotOfferedOne() {
-        // The week is done: Saturday rests without a word, and saying so changes nothing. Asking for it does.
+    @Test fun aDoneWeekIsAskedForUntilTheZzAndADayWithNoRestDayLeftIsNotOfferedOne() {
+        // The week is done: Saturday stays open until the Zz is pressed, and Mo is not angry about it.
         val weekDone = EverydayViews.state(*active(wednesday, thursday, thursday.plusDays(1)))
-        val wanted = mood(weekDone, saturday, MoChoices(asked = setOf(ActivityTrackerRef)))
-        assertFalse(ActivityTrackerRef in wanted.restingTrackersToday)
-        assertEquals(1, wanted.trackerDueMinutes(ActivityTrackerRef, reminders).size)
-        assertEquals(mood(weekDone, saturday).streak, wanted.streak)
-        assertEquals(mood(weekDone, saturday), mood(weekDone, saturday, tasks(ActivityTrackerRef)))
+        val open = mood(weekDone, saturday)
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.RestDay), home(weekDone, saturday)[ActivityTrackerRef])
+        assertEquals(1, open.trackerDueMinutes(ActivityTrackerRef, reminders).size)
+        assertFalse(ActivityTrackerRef in moOverdueTrackers(open, reminders, LocalTime.of(23, 0)))
+        val resting = mood(weekDone, saturday, tasks(ActivityTrackerRef))
+        assertEquals(TrackerHomeStatus.Free(FreeReason.RestDay), home(weekDone, saturday, tasks(ActivityTrackerRef))[ActivityTrackerRef])
+        assertEquals(emptyList<Int>(), resting.trackerDueMinutes(ActivityTrackerRef, reminders))
+        assertOnlyTheAskingChanged(open, resting)
 
         // Both rest days went on Wednesday and Thursday: Saturday is owed, and only a token covers it.
         val state = EverydayViews.state()
@@ -152,7 +155,7 @@ class SaidAheadTest {
         assertEquals(TrackerHomeStatus.Free(FreeReason.RestDay), home(state, saturday, tasks(ActivityTrackerRef))[ActivityTrackerRef])
         assertOnlyTheAskingChanged(asked, resting)
 
-        // With Friday trained the week is done, and Saturday rests without a word.
+        // With Friday trained the week is done, and an open Saturday no longer holds back the day.
         val done = EverydayViews.state(*active(wednesday, thursday, thursday.plusDays(1)))
         assertTrue(ActivityTrackerRef in mood(done, saturday).restingTrackersToday)
     }
@@ -280,18 +283,23 @@ class SaidAheadTest {
         assertOnlyTheAskingChanged(open, covered)
     }
 
-    @Test fun aWeeksChoiceIsDroppedOnceTheGoalIsReachedOrTheTokensFallShortOnItsSunday() {
+    @Test fun aWeekReachedIsOpenUntilItsZzAndOneTooShortForItsTokensIsNotCovered() {
         // 58 minutes missing are four gaps, and the bank holds one token: Sunday cannot cover the
         // week, though a day before it can still be quieted.
         val farShort = EverydayViews.state()
         assertFalse(mood(farShort, sunday).canSetAside(reading))
         assertEquals(mood(farShort, sunday), mood(farShort, sunday, tasks(reading)))
         assertTrue(mood(farShort, thursday).canQuiet(reading))
-        // Reached: there is nothing left to quiet or cover, and the row reads as kept.
+        // Reached: a later day is open until it is logged or its Zz is pressed, and takes no token.
         val reached = EverydayViews.state(read(wednesday, 60))
-        assertFalse(mood(reached, thursday).canQuiet(reading))
-        assertEquals(mood(reached, thursday), mood(reached, thursday, tasks(reading)))
-        assertEquals(TrackerHomeStatus.Kept, home(reached, thursday, tasks(reading))[reading])
+        assertTrue(mood(reached, thursday).canQuiet(reading))
+        assertFalse(mood(reached, sunday).canSetAside(reading))
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.NothingDue), home(reached, thursday)[reading])
+        assertEquals(TrackerHomeStatus.Free(FreeReason.NothingDue), home(reached, thursday, tasks(reading))[reading])
+        assertOnlyTheAskingChanged(mood(reached, thursday), mood(reached, thursday, tasks(reading)))
+        // Logged that day, there is nothing left to quiet, whether the week is done or not.
+        assertFalse(mood(EverydayViews.state(read(thursday, 60)), thursday).canQuiet(reading))
+        assertFalse(mood(EverydayViews.state(read(thursday, 5)), thursday).canQuiet(reading))
     }
 
     // 4. A view the stored flag never enrolled, watched because it counts toward the streak.

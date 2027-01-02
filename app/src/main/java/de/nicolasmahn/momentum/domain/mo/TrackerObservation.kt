@@ -32,8 +32,9 @@ data class TrackerObservation(
     val partKeptOn: (DayPart, LocalDate) -> Boolean = { _, day -> day in recordedAt },
     val owedPartsOn: ((LocalDate) -> List<DayPart>)? = null,
     /**
-     * Whether Mo still asks for a day a free day covers. A plan can rest on a day, or its week can
-     * already be done, and then an open day is nothing to wait for. A missed day is always asked.
+     * Whether Mo still waits for a day a free day covers, and is angry once it is late. A plan can
+     * rest on a day, or its week can already be done, and then an open day is nothing to wait for.
+     * A missed day is always waited for.
      */
     val asksWhileFreeOn: (LocalDate) -> Boolean = { true },
     /**

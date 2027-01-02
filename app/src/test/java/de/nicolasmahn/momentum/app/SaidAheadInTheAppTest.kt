@@ -107,11 +107,13 @@ class SaidAheadInTheAppTest {
     }
 
     @Test fun aWeekOfReadingIsQuietedBeforeItsSundayAndCoveredOnIt() {
-        // Fifty minutes today leave less than a quarter of the goal missing, which one token covers.
-        show(EverydayViews.state("timeLogs" to """{"time":"reading","dateKey":"$today","timestampMillis":2,"minutes":50}""", today = today))
+        // On a Sunday fifty minutes leave less than a quarter of the goal missing, which one token covers. On any other day nothing is logged yet.
+        val sunday = today.dayOfWeek == DayOfWeek.SUNDAY
+        val read = listOf("timeLogs" to """{"time":"reading","dateKey":"$today","timestampMillis":2,"minutes":50}""").filter { sunday }
+        show(EverydayViews.state(*read.toTypedArray(), today = today))
         press("home_time_reading")
         // On its Sunday the token is the switch; before it, Mo's "Zz" is, and the tokens are not.
-        val switch = if (today.dayOfWeek == DayOfWeek.SUNDAY) "top_tokens" else "top_quiet"
+        val switch = if (sunday) "top_tokens" else "top_quiet"
         compose.onNodeWithTag(switch).assert(pressable)
         if (switch == "top_quiet") compose.onNodeWithTag("top_tokens").assert(!pressable)
         press(switch)
@@ -134,21 +136,45 @@ class SaidAheadInTheAppTest {
         assertEquals(PassChoices(today), stored())
     }
 
-    /** On a holiday it is not due on, the Zz is on from the start, and it goes off and on like any other. */
-    @Test fun aChecklistNotDueOnHolidayCanBeAskedFor() {
+    /** On a holiday it is not due on, the Zz waits to be pressed as on any other day. */
+    @Test fun aChecklistNotDueOnHolidayIsAskedForUntilItsZzIsPressed() {
         val state = EverydayViews.state(today = today).let { state ->
             state.copy(checklists = state.checklists.map { list -> list.copy(items = list.items.map { it.copy(whenAway = Dated.always(WhenAway.Excused)) }) })
         }
         show(state, HolidaySchedule(listOf(DayRange(today, today))))
         press("home_checklist_supplements")
-        compose.onNodeWithTag("top_quiet").assert(pressable).assert(selected)
-        press("top_quiet")
-        compose.onNodeWithTag("top_quiet").assert(notSelected)
-        assertEquals(PassChoices(today, asked = setOf(EverydayViews.supplements)), stored())
-        // Back to how the day was: a choice left behind would hold if the day turned out to be due.
+        compose.onNodeWithTag("top_quiet").assert(pressable).assert(notSelected)
         press("top_quiet")
         compose.onNodeWithTag("top_quiet").assert(selected)
+        assertEquals(PassChoices(today, setOf(EverydayViews.supplements)), stored())
+        press("top_quiet")
+        compose.onNodeWithTag("top_quiet").assert(notSelected)
         assertEquals(PassChoices(today), stored())
+    }
+
+    /** Today is left out of Sport's plan. Its Zz is off all the same, on Home too, until it is pressed. */
+    @Test fun sportOnADayItsPlanLeavesOutWaitsForItsZz() {
+        val planned = DayOfWeek.entries.filter { it != today.dayOfWeek }.toTypedArray()
+        val state = EverydayViews.state(
+            *(1L..6L).map { "activityEntries" to """{"id":"b$it","activity":"gym","name":"Gym","dateKey":"${today.minusDays(it)}","timestampMillis":1}""" }.toTypedArray(),
+            today = today,
+        ).applyingActivityEdits(listOf(ActivityEdit.SetWeek(WeekPlan.of(*planned))), today.minusDays(30))
+        show(state)
+        press("home_log_activity")
+        compose.onNodeWithTag("top_quiet").assert(pressable).assert(notSelected)
+        press("top_quiet")
+        compose.onNodeWithTag("top_quiet").assert(selected)
+        assertEquals(PassChoices(today, setOf(ActivityTrackerRef)), stored())
+    }
+
+    /** A Sport tracker just made, with nothing logged: its Zz can be pressed from the first day. */
+    @Test fun sportWithoutAFirstRecordHasItsZz() {
+        show(EverydayViews.state(today = today).copy(activityEntries = emptyList(), sessions = emptyList()))
+        press("home_log_activity")
+        compose.onNodeWithTag("top_quiet").assert(pressable).assert(notSelected)
+        press("top_quiet")
+        compose.onNodeWithTag("top_quiet").assert(selected)
+        assertEquals(PassChoices(today, setOf(ActivityTrackerRef)), stored())
     }
 
     private fun AppState.thriceWeeklySupplements() = copy(

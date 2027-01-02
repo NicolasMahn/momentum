@@ -69,7 +69,7 @@ class ActivityAskTest {
         assertEquals(listOf(ActivityTrackerRef), overdue(active(0, 1), 2, LocalTime.of(21, 0), off))
     }
 
-    @Test fun aRestDayThePlannedDaysLeftCanFinishTheWeekIsNeverAskedFor() {
+    @Test fun aRestDayThePlannedDaysLeftCanFinishTheWeekNeverMakesHimAngry() {
         // Monday, Wednesday and Friday: with Wednesday done, Friday alone finishes the week.
         val state = active(0, 2).planning(MONDAY, WEDNESDAY, FRIDAY)
 
@@ -77,11 +77,8 @@ class ActivityAskTest {
         assertEquals(emptyList<TrackerRef>(), overdue(state, 3, LocalTime.of(23, 0)))
         assertEquals(emptyMap<TrackerRef, List<Int>>(), moAskedTrackers(moMood(state, activityOnly, on(3)), workoutAtSix, LocalTime.of(23, 0)).waited)
 
-        // Asked for all the same, it is due at the check-in, on Home and with Mo: the workout reminder comes on planned days only.
-        val wanted = MoEvaluation(state, activityOnly, on(3)).moodWith(MoChoices(asked = setOf(ActivityTrackerRef)))
-        assertEquals(emptyList<TrackerRef>(), moOverdueTrackers(wanted, workoutAtSix, LocalTime.of(19, 1)))
-        assertEquals(listOf(ActivityTrackerRef), moOverdueTrackers(wanted, workoutAtSix, LocalTime.of(23, 0)))
-        assertEquals(listOf(habitDayMinuteOf(LocalTime.of(20, 0))), wanted.trackerDueMinutes(ActivityTrackerRef, workoutAtSix))
+        // Home leaves it open all the same, at the check-in: the workout reminder comes on planned days only.
+        assertEquals(listOf(habitDayMinuteOf(LocalTime.of(20, 0))), moMood(state, activityOnly, on(3)).trackerDueMinutes(ActivityTrackerRef, workoutAtSix))
     }
 
     // Wednesday, planned, was rested on, so Saturday or Sunday must be trained: Saturday is asked

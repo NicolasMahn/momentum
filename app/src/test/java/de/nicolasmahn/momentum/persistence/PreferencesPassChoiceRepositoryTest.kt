@@ -59,7 +59,7 @@ class PreferencesPassChoiceRepositoryTest {
         assertEquals(chosen, loaded)
 
         // A day's choices end with their day; a week's hold from its Monday to its Sunday.
-        assertEquals(MoChoices(setOf(counter, timer), mapOf(checklist to setOf("morning", "evening")), setOf(checklist)), loaded.on(day))
+        assertEquals(MoChoices(setOf(counter, timer), mapOf(checklist to setOf("morning", "evening"))), loaded.on(day))
         assertEquals(MoChoices(setOf(timer)), loaded.on(monday))
         assertEquals(MoChoices(), loaded.on(day.plusDays(1)))
         assertEquals(MoChoices(), loaded.on(monday.minusDays(1)))

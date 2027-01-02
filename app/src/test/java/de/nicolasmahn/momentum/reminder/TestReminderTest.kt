@@ -55,6 +55,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import de.nicolasmahn.momentum.domain.time.testReadingTime
 import de.nicolasmahn.momentum.domain.checklist.Dated
@@ -195,6 +196,15 @@ class TestReminderTest {
         val awayMonday = HolidaySchedule(holidays = listOf(DayRange(monday, monday)))
         assertEquals(60, loggedTestReminder(reading, today, awayMonday)?.minutesToGo)
         assertEquals(52, loggedTestReminder(reading.copy(whenAway = Dated.always(WhenAway.Excused)), today, awayMonday)?.minutesToGo)
+    }
+
+    /** In the streak, a holiday Weight is not due on is asked for until its Zz is pressed, so the preview has words for it. */
+    @Test fun aWeightInTheStreakIsPreviewedOnAHolidayItIsNotDueOn() {
+        val day = LocalDate.parse("2026-10-14")
+        val weight = testWeightMeasurement().copy(whenAway = Dated.always(WhenAway.Excused))
+        val away = HolidaySchedule(holidays = listOf(DayRange(day, day)))
+        assertTrue(loggedTestReminder(weight, day, away) != null)
+        assertNull(loggedTestReminder(weight.copy(rewards = null), day, away))
     }
 
     /** The test sends what the coordinator would for the day it is tapped on, the planned activity with its next routine day, whatever the day: the week's days decide only when the real one comes. */

@@ -23,8 +23,9 @@ import org.json.JSONTokener
  *
  * [trackers] and [checkpoints] hold for [day] alone: whole tasks, and single checkpoints of a
  * checklist that has several. [weeks] names tasks judged by their week's amount, each with the
- * Monday of the week it was chosen for, and holds until that week ends. [asked] names, for [day]
- * alone, tasks to ask for although their plan leaves the day out.
+ * Monday of the week it was chosen for, and holds until that week ends. [asked] is what
+ * release 1767 stored for the "Zz" it turned on by itself. Nothing reads it; it is kept so that a
+ * backup holding it still restores without a loss.
  */
 data class PassChoices(
     val day: LocalDate,
@@ -39,7 +40,6 @@ data class PassChoices(
     fun on(today: LocalDate): MoChoices = MoChoices(
         tasks = forDay(today) + weeks.filterValues { it == today.monday() }.keys,
         checkpoints = if (day == today) checkpoints else emptyMap(),
-        asked = if (day == today) asked else emptySet(),
     )
 
     /** These choices carried to [today]: a day's choices end with their day, a week's with its week. */
