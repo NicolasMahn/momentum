@@ -145,8 +145,10 @@ class SaidAheadInTheAppTest {
         press("top_quiet")
         compose.onNodeWithTag("top_quiet").assert(notSelected)
         assertEquals(PassChoices(today, asked = setOf(EverydayViews.supplements)), stored())
+        // Back to how the day was: a choice left behind would hold if the day turned out to be due.
         press("top_quiet")
         compose.onNodeWithTag("top_quiet").assert(selected)
+        assertEquals(PassChoices(today), stored())
     }
 
     private fun AppState.thriceWeeklySupplements() = copy(

@@ -297,7 +297,9 @@ internal fun loggedReminderMessage(view: LoggedView, days: ReminderDays, minutes
         text = when (view.kind) {
             LoggedViewKind.Measurement -> uiText(R.string.measurement_reminder_open)
             LoggedViewKind.Questions -> uiText(if (days.aboutYesterday) R.string.questions_reminder_open_yesterday else R.string.questions_reminder_open)
-            LoggedViewKind.Time -> pluralText(R.plurals.time_reminder_week_remaining, requireNotNull(minutesToGo) { "A timer reminder requires the remaining weekly minutes." })
+            LoggedViewKind.Time -> minutesToGo?.let { pluralText(R.plurals.time_reminder_week_remaining, it) }
+                // Asked for in a week a holiday leaves without an amount.
+                ?: uiText(R.string.time_reminder_open)
         },
     )
 
@@ -331,16 +333,8 @@ internal fun AppState.owes(view: LoggedView, day: LocalDate, daysOff: HolidaySch
     return minutesToGo(view, day, daysOff) > 0 && (!logged || view.streakJudgesWeekOn(day, daysOff))
 }
 
-/** Whether [view] has a record to offer on [day] though it may not be due: none is there yet, and a time view's goal leaves minutes to name. */
-internal fun AppState.offers(view: LoggedView, day: LocalDate, daysOff: HolidaySchedule): Boolean =
-    !isLoggedOn(view.ref, day.toString()) && minutesToName(view, day, daysOff).let { it == null || it > 0 }
-
-/**
- * The minutes the words of [view]'s reminder about [day] name: what a time view's week still asks
- * for, or its usual goal where a holiday leaves the week nothing to ask. Null for a measurement and a questions view, whose words name no number.
- */
-internal fun AppState.minutesToName(view: LoggedView, day: LocalDate, daysOff: HolidaySchedule): Int? =
-    (view as? TimeConfiguration)?.let { time -> minutesToGo(time, day, daysOff).takeIf { it > 0 } ?: minutesToGo(time, day, HolidaySchedule()) }
+/** Whether [view] has a record to offer on [day] though it may not be due: none is there yet. */
+internal fun AppState.offers(view: LoggedView, day: LocalDate): Boolean = !isLoggedOn(view.ref, day.toString())
 
 /**
  * Whether what was stored for [dateKey] of [view], the records going from [before] to this state,
@@ -452,7 +446,7 @@ internal class ChecklistReminderCoordinator(
 
     /** Whether [view] has something to ask about [days]: by its own rule ([owes]), or on a free day that is asked for. */
     private fun AppState.asks(view: LoggedView, days: ReminderDays): Boolean =
-        owes(view, days.recordDay, awayDays()) || (offers(view, days.recordDay, awayDays()) && asksWhileFree(view.ref.trackerRef, days))
+        owes(view, days.recordDay, awayDays()) || (offers(view, days.recordDay) && asksWhileFree(view.ref.trackerRef, days))
 
     /** The choice is today's, so it says nothing of a notification left from a day before. */
     private fun asksWhileFree(ref: TrackerRef, days: ReminderDays): Boolean = days.dueDay.toString() == todayKey() && quietedByChoice.asksWhileFree(ref)
@@ -479,7 +473,7 @@ internal class ChecklistReminderCoordinator(
 
     /** Says [view]'s reminder about [days], in the words the records in [state] give it. */
     private fun say(state: AppState, view: LoggedView, key: String, days: ReminderDays, quietly: Boolean): Boolean =
-        loggedNotifier.show(view, state.minutesToName(view, days.recordDay, awayDays()), key, days, quietly)
+        loggedNotifier.show(view, (view as? TimeConfiguration)?.let { state.minutesToGo(it, days.recordDay, awayDays()) }?.takeIf { it > 0 }, key, days, quietly)
 
     /**
      * A save changed [checklistId]'s records from [before] to [after]: a notification on show about
@@ -490,7 +484,7 @@ internal class ChecklistReminderCoordinator(
     fun onRecordsSaved(before: AppState, after: AppState, checklistId: String) {
         onShow().forEach { (key, days) ->
             val slot = slotNamed(key)?.takeIf { it.kind == ReminderViewKind.Checklist && it.viewId == checklistId } ?: return@forEach
-            val owedBefore = before.checklist(checklistId)?.let { before.progressOf(it, days.recordDay.toString(), awayDays()).openAt(slot.checkpointId) }.orEmpty()
+            val owedBefore = before.checklist(checklistId)?.let { before.askedAt(it, slot.checkpointId, days) }.orEmpty()
             refreshChecklist(after, slot, key, days, shown = owedBefore)
         }
     }
@@ -508,7 +502,7 @@ internal class ChecklistReminderCoordinator(
             val slot = slotNamed(key)?.takeIf { it.loggedView == view } ?: return@forEach
             if (days.recordDay.toString() != dateKey) return@forEach
             if (after.answersWithMinutes(before, view, dateKey)) return@forEach takeDown(key)
-            val askedBefore = before.loggedView(view)?.let { before.owes(it, days.recordDay, awayDays()) } ?: false
+            val askedBefore = before.loggedView(view)?.let { before.asks(it, days) } ?: false
             refreshLogged(after, slot, key, days, said = askedBefore)
         }
     }

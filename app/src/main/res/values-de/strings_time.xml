@@ -62,6 +62,9 @@
         <item quantity="other">Noch %d Minuten diese Woche</item>
     </plurals>
 
+    <!-- The same reminder where a holiday leaves the week no minutes to ask for, and the person wants to be asked anyway. -->
+    <string name="time_reminder_open">Heute noch nicht erfasst</string>
+
     <!-- Settings: a time view a person made. The name of the page that sets one up, and what its setup creates. -->
     <string name="time_setup_create">Timer erstellen</string>
     <!-- Leaving the setup after something was typed or chosen. -->

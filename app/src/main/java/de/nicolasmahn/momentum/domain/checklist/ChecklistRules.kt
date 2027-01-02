@@ -499,7 +499,7 @@ data class Obligation(
 
 /**
  * What is still owed and since when. A reminder decides whether to notify, Mo whether it is late.
- * A week item is owed only on a day skipping it would cost; on its free days it is offered without a nudge.
+ * A week item is owed only on a day skipping it would cost; what its free days can be asked for is [offeredAt].
  */
 fun ChecklistProgress.obligations(timing: Timing): List<Obligation> = checkpoints
     .filter { it.open.isNotEmpty() }

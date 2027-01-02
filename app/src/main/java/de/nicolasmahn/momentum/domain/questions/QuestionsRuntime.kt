@@ -53,6 +53,8 @@ internal object QuestionsRuntime : TrackerRuntimeProvider {
                     label = questions.label,
                     content = MoContentKey(MoViewKind.Questions, questions.mo.motif),
                     checkpoint = questions.checkpoint,
+                    // A view about yesterday asks about no day on the day it was made.
+                    offeredCheckpointsOn = { day -> questions.recordDayFor(day)?.takeUnless { records.isLogged(questions.ref, it) }?.let { listOf(questions.checkpoint) }.orEmpty() },
                     asksWhileExcused = { day -> questions.recordDayFor(day)?.let { !questions.isExcusedOn(it, daysOff) && !records.isLogged(questions.ref, it) } ?: false },
                     optionalOn = { day -> questions.recordJudgedOn(day)?.let { questions.isOptionalOn(it, daysOff) } ?: false },
                 ))
