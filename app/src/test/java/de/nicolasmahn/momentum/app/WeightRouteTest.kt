@@ -25,6 +25,7 @@ import de.nicolasmahn.momentum.core.time.currentHabitDate
 import de.nicolasmahn.momentum.persistence.PassChoices
 import de.nicolasmahn.momentum.domain.holiday.DayRange
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
+import de.nicolasmahn.momentum.domain.isExcusedOn
 import de.nicolasmahn.momentum.domain.isOptionalOn
 import de.nicolasmahn.momentum.domain.checklist.Dated
 import de.nicolasmahn.momentum.domain.checklist.WhenAway
@@ -110,16 +111,16 @@ class WeightRouteTest {
     }
 
     @Test
-    fun aWeightNotDueOnHolidayShowsTheZzOnAndCanBeAskedForAgain() {
+    fun aWeightNotDueOnHolidayIsQuietedWithTheZzAndKeepsItsRule() {
         val app = HolidayApp(WhenAway.Excused)
+        compose.onNodeWithTag("top_quiet").assertIsNotSelected()
+
+        click("top_quiet")
         compose.onNodeWithTag("top_quiet").assertIsSelected()
+        assertTrue(app.weight.isExcusedOn(currentHabitDate(), app.schedule))
 
         click("top_quiet")
         compose.onNodeWithTag("top_quiet").assertIsNotSelected()
-        assertTrue(app.weight.isOptionalOn(currentHabitDate(), app.schedule))
-
-        click("top_quiet")
-        compose.onNodeWithTag("top_quiet").assertIsSelected()
         assertEquals(listOf(app.recorded), app.state.measurementLogs)
     }
 

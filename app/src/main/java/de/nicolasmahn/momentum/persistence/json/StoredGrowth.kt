@@ -190,7 +190,7 @@ internal const val CheckpointChoicesField = "checkpointChoices"
 /** The tasks judged by their week that tokens are set aside for, each with its week's Monday. No choice was made where it is missing. */
 internal const val WeekChoicesField = "weekChoices"
 
-/** The tasks to ask for on the choices' day although their plan leaves it out. No choice was made where it is missing. */
+/** What release 1767 stored for a "Zz" it had turned on by itself. Read and written for its backups, and used for nothing. */
 internal const val AskedChoicesField = "askedChoices"
 
 /** The tracker state as rows (Block 38), named here so the declaration does not reach into the rows package. */

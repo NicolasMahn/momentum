@@ -76,16 +76,16 @@ class OptionalOnHolidayTest {
         assertEquals(asked.keptTrackersToday, quiet.keptTrackersToday)
     }
 
-    @Test fun skippedDaysCostWhatDaysNotDueCostAndADayNotDueCanBeAskedFor() {
+    @Test fun skippedDaysCostWhatDaysNotDueCostAndADayNotDueIsAskedForUntilTheZz() {
         val optional = evaluation(WhenAway.Optional).moodWith(MoChoices())
         val excused = evaluation(WhenAway.Excused).moodWith(MoChoices())
         assertEquals(excused.streak, optional.streak)
         assertEquals(excused.state, optional.state)
-        // Nothing is due, so Home shows nothing open.
-        assertEquals(TrackerHomeStatus.Free(FreeReason.NothingDue), evaluation(WhenAway.Excused).home())
-        val wanted = MoChoices(asked = setOf(waist))
-        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.NothingDue), evaluation(WhenAway.Excused).home(wanted))
-        assertEquals(excused.streak, evaluation(WhenAway.Excused).moodWith(wanted).streak)
+        // The Zz never starts on by itself, and pressing it changes nothing but the asking.
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.NothingDue), evaluation(WhenAway.Excused).home())
+        val zz = MoChoices(tasks = setOf(waist))
+        assertEquals(TrackerHomeStatus.Free(FreeReason.NothingDue), evaluation(WhenAway.Excused).home(zz))
+        assertEquals(excused.streak, evaluation(WhenAway.Excused).moodWith(zz).streak)
 
         val due = evaluation(WhenAway.Due).moodWith(MoChoices())
         assertFalse(due.canQuiet(waist))

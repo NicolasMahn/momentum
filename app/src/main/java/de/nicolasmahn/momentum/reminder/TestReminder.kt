@@ -5,6 +5,7 @@ import de.nicolasmahn.momentum.domain.checklist.ChecklistItem
 import de.nicolasmahn.momentum.domain.checklist.ChecklistProgress
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.checklist.offeredAt
+import de.nicolasmahn.momentum.domain.DailyView
 import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.isExcusedOn
@@ -90,8 +91,8 @@ internal sealed interface TestReminder {
  * coordinator hands it to its notifier. Null when nothing is due at this checkpoint: then the
  * reminder stays quiet and there is nothing to send. [progress] is that of the record today asks
  * about, today's own or yesterday's on a checklist about yesterday, read from the week's records,
- * so a week item is named on a day skipping it would cost and, in the streak, on one its week can
- * spare, which is asked for unless the "Zz" is pressed.
+ * so a week item is named on a day skipping it would cost. In the streak a day nothing is due on is
+ * asked for too, unless the "Zz" is pressed.
  */
 internal fun checklistTestReminder(
     checklist: ChecklistConfiguration,
@@ -102,7 +103,7 @@ internal fun checklistTestReminder(
     // An item that logs only misses is never owed, so no reminder names it; a checkpoint where
     // every due item does has nothing to send.
     val due = progress.checkpoints.firstOrNull { it.checkpoint.id == checkpoint.id }?.let { it.due - it.exceptionsOnly.toSet() }?.takeIf { it.isNotEmpty() }
-        ?: checklist.offeredAt(checkpoint.id, progress).takeIf { it.isNotEmpty() && progress.sparesToday && checklist.rewards?.takesPartOn(today) == true }
+        ?: checklist.offeredAt(checkpoint.id, progress).takeIf { it.isNotEmpty() && checklist.rewards?.takesPartOn(today) == true }
         ?: return null
     return TestReminder.Checklist(checklist, checkpoint, due, today)
 }
@@ -111,16 +112,24 @@ internal fun checklistTestReminder(
  * What the reminder of a logged view sends [today] if nothing were logged yet: the
  * day today asks about for a measurement and a questions view, the week today is in for a time
  * view, with all that week asks still to go. Null where today asks about no day, as on the day a
- * view about yesterday was made, where the day asked about is an away day the view is not due on,
- * by its rule of that day, and where a time view's week asks nothing: then the reminder stays
- * quiet and there is nothing to send.
+ * view about yesterday was made, on a sick day, and outside the streak where the day asked about is
+ * an away day the view is not due on: then the reminder stays quiet and there is nothing to send. In
+ * the streak such a day is asked for unless the "Zz" is pressed, without minutes where its week asks none.
  */
 internal fun loggedTestReminder(view: LoggedView, today: LocalDate, daysOff: HolidaySchedule): TestReminder.Logged? {
-    val days = view.reminderDaysOn(today)?.takeUnless { view.isExcusedOn(it.recordDay, daysOff) } ?: return null
+    val days = view.reminderDaysOn(today) ?: return null
+    val excused = view.isExcusedOn(days.recordDay, daysOff)
+    if (excused && (daysOff.isSick(today) || !view.isInStreakOn(today))) return null
     if (view !is TimeConfiguration) return TestReminder.Logged(view, days)
     val weekAsks = view.weekAsks(days.recordDay.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)), daysOff)
-    return TestReminder.Logged(view, days, minutesToGo = weekAsks).takeIf { weekAsks > 0 }
+    return TestReminder.Logged(view, days, minutesToGo = weekAsks.takeIf { it > 0 }).takeIf { weekAsks > 0 || excused }
 }
+
+private fun LoggedView.isInStreakOn(day: LocalDate): Boolean = when (this) {
+    is DailyView -> standardRewards?.takesPartOn(day)
+    is TimeConfiguration -> rewards?.takesPartOn(day)
+    else -> null
+} == true
 
 /**
  * Mo's check-in as if every task he asks about today were still open: the ones missing and the

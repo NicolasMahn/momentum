@@ -23,17 +23,15 @@ enum class FreeReason {
 }
 
 /**
- * A task that can stay open today at no cost: neither a token nor the streak. Mo's "Zz" stands for
- * it. [asked] says whether he asks for it all the same. He does unless the plan itself leaves the
- * day out, and a person can switch either for the day ([canSwitch]) while there is something to ask
- * for: not once it was recorded anyway, or where nothing could be recorded.
+ * A task that can stay open today at no cost: neither a token nor the streak. Mo's "Zz" is its
+ * switch, and only a person turns it on: he asks ([asked]) until they do.
  */
-data class FreeToday(val reason: FreeReason, val asked: Boolean, val canSwitch: Boolean)
+data class FreeToday(val reason: FreeReason, val asked: Boolean)
 
 /**
  * The one rule for what need not be done today: null for a task that is done, set aside with a
- * token, or would cost something if left open. Home, the view's header, the due times and the
- * reminders read it here, so they cannot disagree.
+ * token, or would cost something if left open, and for one with nothing to ask for. Home, the
+ * view's header, the due times and the reminders read it here, so they cannot disagree.
  *
  * A day without a judgment that is still asked for stays out on purpose: a sick day, whose
  * reminders come all the same, and a question about a sick yesterday.
@@ -41,18 +39,12 @@ data class FreeToday(val reason: FreeReason, val asked: Boolean, val canSwitch: 
 fun MoMood.freeToday(ref: TrackerRef): FreeToday? {
     if (ref in missingTrackersToday || ref in chosenTrackersToday) return null
     val reason = if (ref in freeTrackersToday) FreeReason.RestDay else freeReasons[ref] ?: return null
-    val canSwitch = reason != FreeReason.NothingDue || ref in freeCheckpoints
-    val asked = when (reason) {
-        FreeReason.NothingDue -> canSwitch && ref in askedTrackersToday
-        FreeReason.SpareDay, FreeReason.OptionalDay, FreeReason.WeekOpen -> ref !in quietedTrackersToday
-        // A rest day the plan names owes nothing until it is asked for; [MoEvaluation.moodWith] applies either choice to what is owed.
-        FreeReason.RestDay -> trackerStillOwed(ref).isNotEmpty()
-    }
-    return FreeToday(reason, asked, canSwitch)
+    if (reason == FreeReason.NothingDue && ref !in freeCheckpoints) return null
+    return FreeToday(reason, asked = ref !in quietedTrackersToday)
 }
 
 /** Whether a person decides if Mo asks for [ref] today, at no cost either way. */
-fun MoMood.canQuiet(ref: TrackerRef): Boolean = freeToday(ref)?.canSwitch == true
+fun MoMood.canQuiet(ref: TrackerRef): Boolean = freeToday(ref) != null
 
 /**
  * The reasons [freeToday] reads beside the rest days. [weekGaps] are the gaps each bank judged by

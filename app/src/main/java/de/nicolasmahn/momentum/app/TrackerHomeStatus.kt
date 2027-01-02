@@ -4,6 +4,7 @@ import de.nicolasmahn.momentum.domain.DayProgress
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.mo.FreeReason
 import de.nicolasmahn.momentum.domain.mo.MoMood
+import de.nicolasmahn.momentum.domain.mo.canQuiet
 import de.nicolasmahn.momentum.domain.mo.freeToday
 import de.nicolasmahn.momentum.domain.mo.settledByToken
 import de.nicolasmahn.momentum.feature.tracker.TrackerHomeStatus
@@ -16,8 +17,8 @@ internal fun trackerHomeStatus(progress: DayProgress?): TrackerHomeStatus = when
 
 /**
  * Each task's standing today as its Home row shows it. One that can stay open at no cost
- * ([freeToday]) is settled once Mo does not ask for it: an open mark would ask for something that
- * need not be done. A reservation settles the row only once Mo has nothing left to ask.
+ * ([freeToday]) is open until its "Zz" is pressed. A reservation settles the row
+ * only once Mo has nothing left to ask.
  * [started] are the tasks with a first record. Before it a week's amount asks nothing yet, but one
  * that is not asked for shows so.
  *
@@ -33,7 +34,7 @@ internal fun MoMood.homeStatuses(started: Set<TrackerRef>): Map<TrackerRef, Trac
     // goal is reached, open until then. A week that asks for nothing has no goal to reach.
     val weeks = trackerWeeklyRemainders.filterKeys { it !in trackerProgress && it in started }
         .mapValues { (ref, remainder) -> if (remainder == 0 && freeReasons[ref] != FreeReason.NothingDue) TrackerHomeStatus.Kept else open }
-    val unjudged = freeReasons.filter { (ref, reason) -> reason != FreeReason.WeekOpen || ref in quietedTrackersToday }.mapValues { open }
+    val unjudged = freeReasons.filter { (ref, reason) -> canQuiet(ref) && (reason != FreeReason.WeekOpen || ref in quietedTrackersToday) }.mapValues { open }
     return (unjudged + recorded + weeks).mapValues { (ref, status) ->
         val free = freeToday(ref)
         when {

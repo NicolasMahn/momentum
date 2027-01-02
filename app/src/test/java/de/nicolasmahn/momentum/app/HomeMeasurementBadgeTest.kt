@@ -150,7 +150,7 @@ class HomeMeasurementBadgeTest {
         show(joined(logged = false), holidaySchedule = sickToday)
         assertNull(spokenBadge())
         show(joined(logged = false, MeasurementEdit.SetWhenAway(WhenAway.Excused)), holidaySchedule = awayToday)
-        assertNull(spokenBadge())
+        assertEquals("Still open today", spokenBadge())
         // Reward participation and Mo enrollment are independent.
         show(joined(logged = false).applyingMeasurementEdits(waist.id, listOf(MeasurementEdit.LeaveRewards), today))
         assertEquals("Still open today", spokenBadge())

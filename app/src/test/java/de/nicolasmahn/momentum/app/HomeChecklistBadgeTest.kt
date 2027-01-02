@@ -135,7 +135,7 @@ class HomeChecklistBadgeTest {
         assertEquals(DayProgress(done = 0, parts = 2), badge(switched, tuesday.plusDays(1)))
     }
 
-    @Test fun aWeeklyChecklistAsksWhileItsFreeDaysCoverTheDayAndUntilItsWeekIsDone() {
+    @Test fun aWeeklyChecklistAsksOnEveryDayItsZzIsNotPressed() {
         val weekly = medication.copy(
             checkpoints = medication.checkpoints.take(1),
             items = listOf(ChecklistItem("itm_walk", "Walk", target = ChecklistTarget.PerWeek(3))),
@@ -148,7 +148,8 @@ class HomeChecklistBadgeTest {
         assertEquals(TrackerHomeStatus.Open(0, 1), home(monday.plusDays(4)))
         assertEquals(TrackerHomeStatus.Done, home(tuesday, tuesday to setOf("cpt_morning/itm_walk")))
         val walks = (0L..2L).map { monday.plusDays(it) to setOf("cpt_morning/itm_walk") }.toTypedArray()
-        assertEquals(TrackerHomeStatus.Free(FreeReason.NothingDue), home(monday.plusDays(3), *walks))
+        // A week already done is no exception: the Zz is never on by itself.
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.NothingDue), home(monday.plusDays(3), *walks))
     }
 
     @Test fun aChecklistOutsideTheStreakHasNoBadge() {

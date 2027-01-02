@@ -2,7 +2,6 @@ package de.nicolasmahn.momentum.app
 
 import de.nicolasmahn.momentum.domain.reminder.WorkoutReminderSettings
 import de.nicolasmahn.momentum.domain.reminder.ReminderTime
-import de.nicolasmahn.momentum.domain.mo.FreeToday
 import de.nicolasmahn.momentum.domain.checklist.AboutDay
 import de.nicolasmahn.momentum.domain.ActivityTrackerRef
 import de.nicolasmahn.momentum.domain.AppState
@@ -40,6 +39,7 @@ import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -90,8 +90,7 @@ class FreeTodayTest {
             val started = evaluation.observations.filter { it.firstDay != null && it.ref != SubstancesTrackerRef }.mapTo(mutableSetOf()) { it.ref }
             val asked = evaluation.moodWith(MoChoices())
             val quieted = evaluation.moodWith(MoChoices(tasks = started))
-            val wanted = evaluation.moodWith(MoChoices(asked = started))
-            for (mood in listOf(asked, quieted, wanted)) {
+            for (mood in listOf(asked, quieted)) {
                 val home = mood.homeStatuses(started)
                 started.filter { it in mood.streak.standings }.forEach { ref ->
                     val at = "$ref on $today, $away, reading since $since"
@@ -111,34 +110,30 @@ class FreeTodayTest {
                     assertFalse(at, ref in mood.missingTrackersToday || ref in mood.tokenOpenTrackers)
                     assertEquals(at, free.asked, mood.trackerDueMinutes(ref, EverydayViews.reminders).isNotEmpty())
                     assertEquals(at, !free.asked, mood.isQuiet(ref))
-                    // A mark nobody chose never stands over a reminder that would come, nor an open circle over silence.
-                    if (!free.canSwitch) assertNotEquals(at, true, state.reminderAsks(ref, today))
+                    // No open circle stands over silence.
                     if (free.asked && status is TrackerHomeStatus.Open) assertNotEquals(at, false, state.reminderAsks(ref, today))
                     if (!free.asked) assertFalse(at, ref in mood.trackerWeeklyNudges)
                 }
             }
+            // Nobody pressed a Zz, so none is on; pressed, every one is.
+            assertTrue("$today", started.none { asked.freeToday(it)?.asked == false })
             assertTrue("$today", started.none { quieted.freeToday(it)?.asked == true })
-            // The Zz goes off as it goes on, wherever there is something to ask for.
-            started.mapNotNull { wanted.freeToday(it) }.forEach { assertEquals("$today", it.canSwitch, it.asked) }
             assertEquals("$today", asked.streak, quieted.streak)
-            assertEquals("$today", asked.streak, wanted.streak)
         }
         assertEquals(FreeReason.entries.toSet(), reasons)
     }
 
-    /** What the workout reminder asks before it speaks: a planned day Sport is not due on is as quiet as Home says. */
-    @Test fun aHolidaySportIsNotDueOnIsQuietForItsReminder() {
+    /** What the workout reminder asks before it speaks: on a planned day Sport is not due on it comes at its own time until the Zz is pressed. */
+    @Test fun aHolidaySportIsNotDueOnIsAskedForUntilItsZzIsPressed() {
         val wednesday = LocalDate.parse("2026-11-18")
         val state = EverydayViews.state(today = wednesday).let { it.copy(activity = it.activityRules.copy(whenAway = Dated.always(WhenAway.Excused))) }
         fun mood(daysOff: HolidaySchedule, choices: MoChoices = MoChoices()) = MoEvaluation(state, FeatureVisibilitySettings(), wednesday, daysOff, rewardStart = LocalDate.parse("2026-10-01")).moodWith(choices)
         assertFalse(mood(HolidaySchedule()).isQuiet(ActivityTrackerRef))
-        assertTrue(mood(holidays).isQuiet(ActivityTrackerRef))
-
-        // Asked for all the same, its reminder comes at its own time, and Home names that time.
-        val wanted = mood(holidays, MoChoices(asked = setOf(ActivityTrackerRef)))
-        assertFalse(wanted.isQuiet(ActivityTrackerRef))
+        val away = mood(holidays)
+        assertFalse(away.isQuiet(ActivityTrackerRef))
+        assertTrue(mood(holidays, MoChoices(tasks = setOf(ActivityTrackerRef))).isQuiet(ActivityTrackerRef))
         val workoutAtSix = EverydayViews.reminders.copy(workout = WorkoutReminderSettings(enabled = true, fixedTime = ReminderTime(18, 0)))
-        assertEquals(listOf(14 * 60), wanted.trackerDueMinutes(ActivityTrackerRef, workoutAtSix))
+        assertEquals(listOf(14 * 60), away.trackerDueMinutes(ActivityTrackerRef, workoutAtSix))
     }
 
     /** Made today, a question about yesterday has no day to answer yet, so there is nothing to switch on. */
@@ -148,8 +143,8 @@ class FreeTodayTest {
             state.copy(questions = state.questions.map { it.copy(about = Dated.always(AboutDay.Yesterday), madeOn = today, mo = it.mo.copy(enabled = false), rewards = it.rewards?.copy(periods = listOf(RewardPeriod(today)))) }, questionEntries = emptyList())
         }
         val ref = state.questions.first().ref.trackerRef
-        val mood = MoEvaluation(state, FeatureVisibilitySettings(), today, rewardStart = LocalDate.parse("2026-10-01")).moodWith(MoChoices(asked = setOf(ref)))
-        assertEquals(FreeToday(FreeReason.NothingDue, asked = false, canSwitch = false), mood.freeToday(ref))
+        val mood = MoEvaluation(state, FeatureVisibilitySettings(), today, rewardStart = LocalDate.parse("2026-10-01")).moodWith(MoChoices())
+        assertNull(mood.freeToday(ref))
     }
 
     /** A timer in the streak from its first week, with nothing logged yet: pressing the Zz shows on Home. */
