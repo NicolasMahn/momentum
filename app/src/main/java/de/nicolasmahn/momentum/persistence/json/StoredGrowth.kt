@@ -56,6 +56,7 @@ internal object AddedAfterBaseline {
         AddedField(StoredPayload.TrackerState, AnswersOwner, AnswerHueField, WhenAbsent.NotRecorded),
         AddedField(StoredPayload.PassChoices, "", CheckpointChoicesField, WhenAbsent.NoRecords),
         AddedField(StoredPayload.PassChoices, "", WeekChoicesField, WhenAbsent.NoRecords),
+        AddedField(StoredPayload.PassChoices, "", AskedChoicesField, WhenAbsent.NoRecords),
     )
 
     /** Every store added after schema 32. A backup from before it lacks the store, and restoring that backup leaves it empty. */
@@ -188,6 +189,9 @@ internal const val CheckpointChoicesField = "checkpointChoices"
 
 /** The tasks judged by their week that tokens are set aside for, each with its week's Monday. No choice was made where it is missing. */
 internal const val WeekChoicesField = "weekChoices"
+
+/** The tasks to ask for on the choices' day although their plan leaves it out. No choice was made where it is missing. */
+internal const val AskedChoicesField = "askedChoices"
 
 /** The tracker state as rows (Block 38), named here so the declaration does not reach into the rows package. */
 internal const val RowsStoreName = "momentum_rows"

@@ -76,14 +76,16 @@ class OptionalOnHolidayTest {
         assertEquals(asked.keptTrackersToday, quiet.keptTrackersToday)
     }
 
-    @Test fun skippedDaysCostWhatDaysNotDueCostAndTheOtherAnswersOfferNoZz() {
+    @Test fun skippedDaysCostWhatDaysNotDueCostAndADayNotDueCanBeAskedFor() {
         val optional = evaluation(WhenAway.Optional).moodWith(MoChoices())
         val excused = evaluation(WhenAway.Excused).moodWith(MoChoices())
         assertEquals(excused.streak, optional.streak)
         assertEquals(excused.state, optional.state)
-        assertFalse(excused.canQuiet(waist))
         // Nothing is due, so Home shows nothing open.
         assertEquals(TrackerHomeStatus.Free(FreeReason.NothingDue), evaluation(WhenAway.Excused).home())
+        val wanted = MoChoices(asked = setOf(waist))
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.NothingDue), evaluation(WhenAway.Excused).home(wanted))
+        assertEquals(excused.streak, evaluation(WhenAway.Excused).moodWith(wanted).streak)
 
         val due = evaluation(WhenAway.Due).moodWith(MoChoices())
         assertFalse(due.canQuiet(waist))

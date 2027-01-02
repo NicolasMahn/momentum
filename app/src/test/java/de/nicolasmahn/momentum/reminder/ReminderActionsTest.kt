@@ -7,6 +7,7 @@ import de.nicolasmahn.momentum.domain.LoggedView
 import de.nicolasmahn.momentum.domain.checklist.ChecklistConfiguration
 import de.nicolasmahn.momentum.domain.checklist.ChecklistDay
 import de.nicolasmahn.momentum.domain.checklist.ChecklistItem
+import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.Dated
@@ -104,6 +105,17 @@ class ReminderActionsTest {
         assertEquals(emptySet<String>(), record.misses)
         assertTrue(medicationKey in fixture.gateway.dismissed)
         assertEquals(emptyMap<String, ReminderDays>(), fixture.runtime.posted())
+    }
+
+    /** On a day the week can spare nothing is due, but the notification named the item, so the button ticks it, also a day later. */
+    @Test fun markAllDoneTicksWhatADayToSpareOffered() {
+        val weekly = medication.copy(items = listOf(ChecklistItem("itm_walk", "Walk", target = ChecklistTarget.PerWeek(1))))
+        val fixture = Fixture(AppState(checklists = listOf(weekly)))
+        fixture.runtime.posted(medicationKey, yesterday)
+
+        assertTrue(fixture.coordinator.onMarkAllDone(weekly.id, "morning", yesterday))
+        assertEquals(setOf("morning/itm_walk"), fixture.state.recordOn(weekly.id, yesterday.recordDay.toString()).ticks)
+        assertTrue(medicationKey in fixture.gateway.dismissed)
     }
 
     @Test fun markAllDoneThatCannotBeSavedIsSaidAgain() {

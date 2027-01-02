@@ -106,6 +106,7 @@ class StoredGrowthTest {
             AddedField(StoredPayload.TrackerState, "questions[].questions[].answers[]", "hue", WhenAbsent.NotRecorded),
             AddedField(StoredPayload.PassChoices, "", "checkpointChoices", WhenAbsent.NoRecords),
             AddedField(StoredPayload.PassChoices, "", "weekChoices", WhenAbsent.NoRecords),
+            AddedField(StoredPayload.PassChoices, "", "askedChoices", WhenAbsent.NoRecords),
         )
         assertEquals(pinned, AddedAfterBaseline.fields)
     }
@@ -251,13 +252,13 @@ class StoredGrowthTest {
     private fun weightBankIn(state: JSONObject): JSONObject = state.getJSONArray("measurements").let { all -> (0 until all.length()).map(all::getJSONObject) }
         .single { it.getString("id") == "weight" }.getJSONObject("rewards")
 
-    /** The choices as stored since a checkpoint and a week can be chosen: read, and saved again as they were. */
+    /** The choices as stored since a checkpoint and a week can be chosen: read, and saved again with the one collection added since. */
     @Test
     fun choicesByCheckpointAndWeekAreReadAndSavedAsStored() {
         val stored = sample(ChoicesByCheckpointAndWeek).stores.getValue(PreferencesTrackerRepository.PREFERENCES_NAME).getValue(PreferencesPassChoiceRepository.SettingsKey)
         val choices = PassChoicesCodec.decode(stored)
         assertTrue(choices.trackers.isNotEmpty() && choices.checkpoints.isNotEmpty() && choices.weeks.isNotEmpty())
-        assertEquals(stored, PassChoicesCodec.encode(choices))
+        assertEquals(JSONObject(stored).put("askedChoices", JSONArray()).toString(), PassChoicesCodec.encode(choices))
     }
 
     @Test

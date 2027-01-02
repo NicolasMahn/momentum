@@ -7,7 +7,8 @@ import de.nicolasmahn.momentum.domain.TrackerRef
  * What a person said ahead of a close: leave this as it is. [tasks] names whole tasks for today:
  * one judged by its week's amount is covered on its Sunday and quieted for the day before it, and
  * one optional today is quieted;
- * [checkpoints] names single checkpoints of a checklist that has several, for today.
+ * [checkpoints] names single checkpoints of a checklist that has several, for today. [asked] is the
+ * other way round: tasks the plan leaves out today that Mo should ask for all the same.
  *
  * A choice decides nothing. The close does what it would have done anyway: it deals the rest day
  * or spends the tokens, if they cover. So a choice only stops the asking, and one the facts no
@@ -16,8 +17,9 @@ import de.nicolasmahn.momentum.domain.TrackerRef
 data class MoChoices(
     val tasks: Set<TrackerRef> = emptySet(),
     val checkpoints: Map<TrackerRef, Set<String>> = emptyMap(),
+    val asked: Set<TrackerRef> = emptySet(),
 ) {
-    val isEmpty: Boolean get() = tasks.isEmpty() && checkpoints.values.all { it.isEmpty() }
+    val isEmpty: Boolean get() = tasks.isEmpty() && asked.isEmpty() && checkpoints.values.all { it.isEmpty() }
 }
 
 /** The tokens [ref]'s bank holds, none where it has no bank on show. */

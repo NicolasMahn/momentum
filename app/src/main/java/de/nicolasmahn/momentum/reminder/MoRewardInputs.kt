@@ -5,6 +5,8 @@ import de.nicolasmahn.momentum.domain.holiday.HolidaySchedule
 import de.nicolasmahn.momentum.domain.mo.DefaultRewardStart
 import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.mo.MoChoices
+import de.nicolasmahn.momentum.domain.mo.MoMood
+import de.nicolasmahn.momentum.domain.mo.freeToday
 import de.nicolasmahn.momentum.domain.mo.moMoodWithStoredChoices
 import de.nicolasmahn.momentum.domain.mo.isQuiet
 import de.nicolasmahn.momentum.persistence.PreferencesFeatureVisibilityRepository
@@ -49,6 +51,9 @@ internal fun moRewardInputsSource(context: Context): MoRewardInputsSource {
  */
 internal fun interface QuietedByChoice {
     fun isQuiet(ref: TrackerRef, checkpointId: String?): Boolean
+
+    /** Whether [ref] is asked for today although leaving it open costs nothing, so its reminder speaks with nothing due. */
+    fun asksWhileFree(ref: TrackerRef): Boolean = false
 }
 
 /**
@@ -57,11 +62,11 @@ internal fun interface QuietedByChoice {
  */
 internal fun quietedByChoice(context: Context): QuietedByChoice {
     val appContext = context.applicationContext
-    return QuietedByChoice { ref, checkpointId ->
-        runCatching {
+    return object : QuietedByChoice {
+        private fun mood(): MoMood {
             val today = currentHabitDate()
             val rewards = moRewardInputsSource(appContext).load(today)
-            val mood = moMoodWithStoredChoices(
+            return moMoodWithStoredChoices(
                 state = PreferencesTrackerRepository(appContext).load(),
                 featureVisibility = PreferencesFeatureVisibilityRepository(appContext).load(),
                 today = today,
@@ -69,7 +74,10 @@ internal fun quietedByChoice(context: Context): QuietedByChoice {
                 storedChoices = rewards.choices,
                 rewardStart = rewards.rewardStart,
             )
-            mood.isQuiet(ref, checkpointId)
-        }.getOrDefault(false)
+        }
+
+        override fun isQuiet(ref: TrackerRef, checkpointId: String?) = runCatching { mood().isQuiet(ref, checkpointId) }.getOrDefault(false)
+
+        override fun asksWhileFree(ref: TrackerRef) = runCatching { mood().freeToday(ref)?.asked == true }.getOrDefault(false)
     }
 }

@@ -5,6 +5,7 @@ import de.nicolasmahn.momentum.domain.TrackerRef
 import de.nicolasmahn.momentum.domain.TrackerTypeId
 import de.nicolasmahn.momentum.domain.mo.MoChoices
 import de.nicolasmahn.momentum.domain.mo.monday
+import de.nicolasmahn.momentum.persistence.json.AskedChoicesField
 import de.nicolasmahn.momentum.persistence.json.CheckpointChoicesField
 import de.nicolasmahn.momentum.persistence.json.WeekChoicesField
 import de.nicolasmahn.momentum.persistence.json.addedCollection
@@ -22,13 +23,15 @@ import org.json.JSONTokener
  *
  * [trackers] and [checkpoints] hold for [day] alone: whole tasks, and single checkpoints of a
  * checklist that has several. [weeks] names tasks judged by their week's amount, each with the
- * Monday of the week it was chosen for, and holds until that week ends.
+ * Monday of the week it was chosen for, and holds until that week ends. [asked] names, for [day]
+ * alone, tasks to ask for although their plan leaves the day out.
  */
 data class PassChoices(
     val day: LocalDate,
     val trackers: Set<TrackerRef> = emptySet(),
     val checkpoints: Map<TrackerRef, Set<String>> = emptyMap(),
     val weeks: Map<TrackerRef, LocalDate> = emptyMap(),
+    val asked: Set<TrackerRef> = emptySet(),
 ) {
     fun forDay(today: LocalDate): Set<TrackerRef> = if (day == today) trackers else emptySet()
 
@@ -36,6 +39,7 @@ data class PassChoices(
     fun on(today: LocalDate): MoChoices = MoChoices(
         tasks = forDay(today) + weeks.filterValues { it == today.monday() }.keys,
         checkpoints = if (day == today) checkpoints else emptyMap(),
+        asked = if (day == today) asked else emptySet(),
     )
 
     /** These choices carried to [today]: a day's choices end with their day, a week's with its week. */
@@ -82,6 +86,7 @@ internal object PassChoicesCodec {
         .put(WeekChoicesField, JSONArray().apply {
             choices.weeks.toSortedMap(order).forEach { (ref, monday) -> put(ref.toJson().put("monday", monday.toString())) }
         })
+        .put(AskedChoicesField, JSONArray().apply { choices.asked.sortedWith(order).forEach { put(it.toJson()) } })
         .toString()
 
     fun decode(raw: String): PassChoices {
@@ -98,11 +103,14 @@ internal object PassChoicesCodec {
             entry.toRef(extra = "monday") to readDate(entry.get("monday")).also { require(it.dayOfWeek == DayOfWeek.MONDAY) { "A pass week starts on a Monday" } }
         }
         require(weeks.size == weeks.map { it.first }.toSet().size) { "Duplicate pass week" }
+        val asked = json.addedCollection(AskedChoicesField).objects().map { it.toRef(extra = null) }
+        require(asked.size == asked.toSet().size) { "Duplicate asked tracker" }
         return PassChoices(
             day = readDate(json.get("day")),
             trackers = trackers.toSet(),
             checkpoints = checkpoints.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() },
             weeks = weeks.toMap(),
+            asked = asked.toSet(),
         )
     }
 
@@ -139,5 +147,5 @@ internal object PassChoicesCodec {
     }
 
     private val Baseline = setOf("version", "day", "trackers")
-    private val Added = setOf(CheckpointChoicesField, WeekChoicesField)
+    private val Added = setOf(CheckpointChoicesField, WeekChoicesField, AskedChoicesField)
 }

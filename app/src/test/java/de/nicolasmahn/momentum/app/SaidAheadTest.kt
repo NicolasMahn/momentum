@@ -117,10 +117,13 @@ class SaidAheadTest {
         assertOnlyTheAskingChanged(asked, resting)
     }
 
-    @Test fun aDayThatAlreadyRestsOrHasNoRestDayLeftIsNotOfferedARestDay() {
-        // The week is done: Saturday rests without a word, and saying so changes nothing.
+    @Test fun aDayThatAlreadyRestsCanBeAskedForAndOneWithNoRestDayLeftIsNotOfferedOne() {
+        // The week is done: Saturday rests without a word, and saying so changes nothing. Asking for it does.
         val weekDone = EverydayViews.state(*active(wednesday, thursday, thursday.plusDays(1)))
-        assertFalse(mood(weekDone, saturday).canQuiet(ActivityTrackerRef))
+        val wanted = mood(weekDone, saturday, MoChoices(asked = setOf(ActivityTrackerRef)))
+        assertFalse(ActivityTrackerRef in wanted.restingTrackersToday)
+        assertEquals(1, wanted.trackerDueMinutes(ActivityTrackerRef, reminders).size)
+        assertEquals(mood(weekDone, saturday).streak, wanted.streak)
         assertEquals(mood(weekDone, saturday), mood(weekDone, saturday, tasks(ActivityTrackerRef)))
 
         // Both rest days went on Wednesday and Thursday: Saturday is owed, and only a token covers it.

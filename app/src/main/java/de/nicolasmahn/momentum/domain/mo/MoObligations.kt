@@ -49,11 +49,14 @@ val MoMood.restingTrackersToday: List<TrackerRef>
  * When each still-owed part of [ref] is due today, as minutes since the habit day began at 04:00,
  * earliest first: the times Mo counts from ([trackerObligations]), so Home and Mo agree on what is
  * late. A week's amount not reached yet is due at its own checkpoint every day of the week, and so
- * is a task optional today, unless it is quieted for today or, on its Sunday, tokens are set aside
+ * is a free task Mo asks for ([freeToday]), unless it is quieted for today or, on its Sunday, tokens are set aside
  * for it. A task not owed today is empty.
  */
 fun MoMood.trackerDueMinutes(ref: TrackerRef, reminders: ReminderSettings): List<Int> {
-    val owed = trackerObligations(reminders)[ref]?.map { it.since }
-        ?: if (freeToday(ref)?.asked ?: ((trackerWeeklyRemainders[ref] ?: 0) > 0 && ref !in chosenTrackersToday)) listOf(trackerCheckpoints[ref].orEmpty().singleOrNull()?.dueTime(reminders.timing) ?: reminders.timing.checkIn) else emptyList()
+    val owed = trackerObligations(reminders)[ref]?.map { it.since } ?: run {
+        val asked = freeToday(ref)?.asked ?: ((trackerWeeklyRemainders[ref] ?: 0) > 0 && ref !in chosenTrackersToday)
+        val checkpoints = freeCheckpoints[ref] ?: trackerCheckpoints[ref].orEmpty()
+        if (asked) checkpoints.map { it.dueTime(reminders.timing) }.ifEmpty { listOf(reminders.timing.checkIn) } else emptyList()
+    }
     return owed.map(::habitDayMinuteOf).sorted()
 }

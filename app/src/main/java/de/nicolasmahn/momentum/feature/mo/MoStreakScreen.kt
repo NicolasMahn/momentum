@@ -341,7 +341,7 @@ internal fun MoMood.bankReservation(ref: TrackerRef, command: ((Boolean) -> Unit
     val rest = free?.reason == FreeReason.RestDay && free.canSwitch
     if (command == null && !reserved && !rest) return null
     return TrackerBankReservation(
-        selected = reserved || (rest && ref in quietedTrackersToday),
+        selected = reserved || (rest && free?.asked == false),
         count = tokensSetAside(ref),
         allowed = command != null && (rest || canSetAside(ref)),
         rest = rest,

@@ -13,6 +13,7 @@ import de.nicolasmahn.momentum.domain.checklist.ChecklistRewards
 import de.nicolasmahn.momentum.domain.checklist.RewardPeriod
 import de.nicolasmahn.momentum.domain.checklist.applyEdit
 import de.nicolasmahn.momentum.domain.checklist.ChecklistItem
+import de.nicolasmahn.momentum.domain.checklist.ChecklistTarget
 import de.nicolasmahn.momentum.domain.checklist.Checkpoint
 import de.nicolasmahn.momentum.domain.checklist.CheckpointTime
 import de.nicolasmahn.momentum.domain.checklist.Dated
@@ -177,6 +178,30 @@ class ChecklistRemindersTest {
         val elsewhere = Fixture(AppState(checklists = listOf(medication)), quietedByChoice = QuietedByChoice { asked, checkpoint -> asked != ref || checkpoint != "morning" })
         elsewhere.coordinator.onReminderDue("chk_7f3a", "morning")
         assertEquals(listOf("Levothyroxine", "Ibuprofen 400"), elsewhere.notified.single())
+    }
+
+    /** Three times a week, with the week's days to spare: nothing is due, and the reminder speaks exactly while the app asks. */
+    @Test fun aDayToSpareIsRemindedOfWhileItIsAskedFor() {
+        val weekly = medication.copy(items = listOf(medication.items[0].copy(target = ChecklistTarget.PerWeek(1))))
+        var asks = true
+        val choice = object : QuietedByChoice {
+            override fun isQuiet(ref: de.nicolasmahn.momentum.domain.TrackerRef, checkpointId: String?) = !asks
+            override fun asksWhileFree(ref: de.nicolasmahn.momentum.domain.TrackerRef) = asks
+        }
+        val fixture = Fixture(AppState(checklists = listOf(weekly)), quietedByChoice = choice)
+        fixture.coordinator.onReminderDue("chk_7f3a", "morning")
+        assertEquals(listOf("Levothyroxine"), fixture.notified.single())
+        // Pressing the Zz takes the notification away, and the next alarm says nothing.
+        asks = false
+        fixture.coordinator.refreshPosted()
+        assertEquals(1, fixture.gateway.dismissed.size)
+        fixture.coordinator.onReminderDue("chk_7f3a", "morning")
+        assertEquals(1, fixture.notified.size)
+        // Once the week is done there is nothing to name.
+        asks = true
+        fixture.state = fixture.state.copy(checklistDays = listOf(ChecklistDay("chk_7f3a", today, 2L, setOf("morning/itm_levo"))))
+        fixture.coordinator.onReminderDue("chk_7f3a", "morning")
+        assertEquals(1, fixture.notified.size)
     }
 
     /** Away, an excused item owes nothing: a checklist with every item excused stays quiet, and a mixed one names only the item still due. */

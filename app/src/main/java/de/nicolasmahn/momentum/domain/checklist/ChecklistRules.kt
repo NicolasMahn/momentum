@@ -298,6 +298,12 @@ data class WeekItemProgress(
     /** Whether it is due today: one of the asked days, done or a gap until it is. On a free or an extra day it is not. */
     val countsToday: Boolean get() = standing == WeekStanding.Done || isGap
 
+    /**
+     * Whether its week still lacks a time though today can be spared. A week that is too short to
+     * ask for one, as the week it was added in, still offers the first.
+     */
+    val isSpared: Boolean get() = isFree && done < asked.coerceAtLeast(1)
+
     /** Whether the week is a week item's, every day of it, or the away days of a daily or some-days item on holiday. */
     val isWeekItem: Boolean get() = target is ChecklistTarget.PerWeek
 }
@@ -495,6 +501,19 @@ data class Obligation(
 fun ChecklistProgress.obligations(timing: Timing): List<Obligation> = checkpoints
     .filter { it.open.isNotEmpty() }
     .map { Obligation(it.checkpoint, it.open, it.checkpoint.dueTime(timing)) }
+
+/**
+ * What can be asked for at [checkpointId] on a day nothing is due: the week items the week still
+ * lacks, or else anything that can be ticked there, as long as the day holds no tick. Empty on a
+ * day something is due, whose [obligations] say what to ask.
+ */
+fun ChecklistConfiguration.offeredAt(checkpointId: String, progress: ChecklistProgress): List<ChecklistItem> {
+    if (!progress.asksNothing) return emptyList()
+    val spared = progress.weekItems.filter { it.isSpared }.map { it.item }
+    if (spared.isEmpty() && progress.recorded.ticks.isNotEmpty()) return emptyList()
+    return recordableOn(progress.date).checkpoints.firstOrNull { it.checkpoint.id == checkpointId }?.items.orEmpty()
+        .filter { if (spared.isEmpty()) !it.exceptionsOnly.on(progress.date) else it in spared }
+}
 
 /**
  * When Mo starts counting: the checkpoint's own time while it reminds, and the check-in time while
