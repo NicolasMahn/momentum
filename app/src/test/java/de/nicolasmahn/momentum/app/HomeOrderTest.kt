@@ -142,13 +142,14 @@ class HomeOrderTest {
         assertEquals(HomeRowGroup.Kept, homeRowRank(TrackerHomeStatus.Covered, mood.trackerDueMinutes(supplements, reminders), 600).first)
     }
 
-    @Test fun aWeeklyTimerIsOpenAtItsTimeUntilTheWeeksGoalIsReachedThenKept() {
+    @Test fun aWeeklyTimerIsOpenAtItsTimeAlsoOnceTheWeeksGoalIsReachedUntilItsZzIsPressed() {
         val below = order(state("timeLogs" to """{"time":"reading","dateKey":"2026-11-11","timestampMillis":1,"minutes":20}"""), LocalTime.of(17, 30))
         // Due within the hour, so it stands with what is past due, after what has waited since the
         // morning, and below Thursday's workout, due at the same 18:00 and first in Home's own order.
         assertEquals(listOf(care, weight, eating, supplements, ActivityTrackerRef, reading), below.take(6))
         val reached = state("timeLogs" to """{"time":"reading","dateKey":"2026-11-11","timestampMillis":1,"minutes":60}""")
-        assertEquals(reading, order(reached, LocalTime.of(17, 30)).last())
+        assertEquals(below, order(reached, LocalTime.of(17, 30)))
+        assertEquals(reading, order(reached, LocalTime.of(17, 30), setAside = setOf(reading)).last())
     }
 
     // 2026-11-22: on a Sunday, minutes that left the week short wore the check, though the close

@@ -113,7 +113,8 @@ class MadeTimeRouteTest {
     fun timersFollowOtherKindsAndRecordedMinutesWearTheDoneBadge() {
         compose.setContent { App() }
 
-        val tiles = listOf("home_measurement_${waist.id}", "home_questions_${sleep.id}", "home_time_reading", "home_time_${piano.id}", "home_time_${guitar.id}")
+        // Reading is in the streak, so it is open and stands above what asks nothing.
+        val tiles = listOf("home_time_reading", "home_measurement_${waist.id}", "home_questions_${sleep.id}", "home_time_${piano.id}", "home_time_${guitar.id}")
         val places = tiles.map(::place)
         assertEquals(places.sortedWith(compareBy({ it.first }, { it.second })), places)
         assertTrue(said("Piano") && said("Guitar"))

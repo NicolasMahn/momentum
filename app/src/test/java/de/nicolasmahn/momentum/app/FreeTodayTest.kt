@@ -101,6 +101,11 @@ class FreeTodayTest {
                     if (status != TrackerHomeStatus.Done) assertEquals(at, free != null && !free.asked, status is TrackerHomeStatus.Free)
                     // A week that asks for nothing was not kept: nothing was read in it.
                     if (ref == EverydayViews.reading && today > start.plusDays(6)) assertNotEquals(at, TrackerHomeStatus.Kept, status)
+                    // The one rule: outside a sick day, what was not logged costs something, is asked for, or was set aside.
+                    val logged = evaluation.observations.first { it.ref == ref }.recordedAt.containsKey(today)
+                    if (mood === asked && free == null && !logged && !holidays.isSick(today) && !holidays.isSick(today.minusDays(1))) {
+                        assertTrue(at, ref in mood.missingTrackersToday || ref in mood.tokenOpenTrackers || ref in mood.keptTrackersToday)
+                    }
                     if (free == null) {
                         // An open circle is either a cost, or about a day someone was sick.
                         val aboutSickDay = holidays.isSick(today) || holidays.isSick(today.minusDays(1))

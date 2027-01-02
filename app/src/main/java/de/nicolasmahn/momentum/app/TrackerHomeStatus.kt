@@ -19,8 +19,7 @@ internal fun trackerHomeStatus(progress: DayProgress?): TrackerHomeStatus = when
  * Each task's standing today as its Home row shows it. One that can stay open at no cost
  * ([freeToday]) is open until its "Zz" is pressed. A reservation settles the row
  * only once Mo has nothing left to ask.
- * [started] are the tasks with a first record. Before it a week's amount asks nothing yet, but one
- * that is not asked for shows so.
+ * [started] are the tasks with a first record. Outside the streak a week's amount asks nothing before it.
  *
  * A week's amount in the streak is judged on its Sunday, so that day it is done only once the
  * week's goal is reached: minutes that leave the week short still cost a token at the close.
@@ -30,11 +29,11 @@ internal fun MoMood.homeStatuses(started: Set<TrackerRef>): Map<TrackerRef, Trac
     val recorded = trackerProgress.mapValues { (ref, progress) ->
         if (ref in weekJudgedTrackers && ref in tokenOpenTrackers && streak.standings[ref]?.openToday == true) open else trackerHomeStatus(progress)
     }
-    // A week's amount judges no single day, so its row stands for the week: kept once the week's
-    // goal is reached, open until then. A week that asks for nothing has no goal to reach.
+    // A week's amount judges no single day, so outside the streak its row stands for the week: kept
+    // once the week's goal is reached, open until then. In the streak every day has its own "Zz".
     val weeks = trackerWeeklyRemainders.filterKeys { it !in trackerProgress && it in started }
         .mapValues { (ref, remainder) -> if (remainder == 0 && freeReasons[ref] != FreeReason.NothingDue) TrackerHomeStatus.Kept else open }
-    val unjudged = freeReasons.filter { (ref, reason) -> canQuiet(ref) && (reason != FreeReason.WeekOpen || ref in quietedTrackersToday) }.mapValues { open }
+    val unjudged = freeReasons.filterKeys(::canQuiet).mapValues { open }
     return (unjudged + recorded + weeks).mapValues { (ref, status) ->
         val free = freeToday(ref)
         when {

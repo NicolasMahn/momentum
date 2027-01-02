@@ -283,18 +283,23 @@ class SaidAheadTest {
         assertOnlyTheAskingChanged(open, covered)
     }
 
-    @Test fun aWeeksChoiceIsDroppedOnceTheGoalIsReachedOrTheTokensFallShortOnItsSunday() {
+    @Test fun aWeekReachedIsOpenUntilItsZzAndOneTooShortForItsTokensIsNotCovered() {
         // 58 minutes missing are four gaps, and the bank holds one token: Sunday cannot cover the
         // week, though a day before it can still be quieted.
         val farShort = EverydayViews.state()
         assertFalse(mood(farShort, sunday).canSetAside(reading))
         assertEquals(mood(farShort, sunday), mood(farShort, sunday, tasks(reading)))
         assertTrue(mood(farShort, thursday).canQuiet(reading))
-        // Reached: there is nothing left to quiet or cover, and the row reads as kept.
+        // Reached: a later day is open until it is logged or its Zz is pressed, and takes no token.
         val reached = EverydayViews.state(read(wednesday, 60))
-        assertFalse(mood(reached, thursday).canQuiet(reading))
-        assertEquals(mood(reached, thursday), mood(reached, thursday, tasks(reading)))
-        assertEquals(TrackerHomeStatus.Kept, home(reached, thursday, tasks(reading))[reading])
+        assertTrue(mood(reached, thursday).canQuiet(reading))
+        assertFalse(mood(reached, sunday).canSetAside(reading))
+        assertEquals(TrackerHomeStatus.Open(0, 1, free = FreeReason.NothingDue), home(reached, thursday)[reading])
+        assertEquals(TrackerHomeStatus.Free(FreeReason.NothingDue), home(reached, thursday, tasks(reading))[reading])
+        assertOnlyTheAskingChanged(mood(reached, thursday), mood(reached, thursday, tasks(reading)))
+        // Logged that day, there is nothing left to quiet, whether the week is done or not.
+        assertFalse(mood(EverydayViews.state(read(thursday, 60)), thursday).canQuiet(reading))
+        assertFalse(mood(EverydayViews.state(read(thursday, 5)), thursday).canQuiet(reading))
     }
 
     // 4. A view the stored flag never enrolled, watched because it counts toward the streak.
